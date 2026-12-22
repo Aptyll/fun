@@ -64,7 +64,7 @@ export function buildFx(pipe: Pipeline): THREE.Scene {
       float v = ring(r,1.98,0.03)*arcs(a,3.0,0.72,0.05) + ring(r,1.84,0.02) *0.5+ ring(r,1.50,0.05)*arcs(a,6.0,0.55,-0.08)
               + smoothstep(0.06,0.0,abs(r-1.68))*arcs(a,60.0,0.35,0.012)*0.8 + ring(r,1.2,0.02) + ring(r,0.93,0.05)*arcs(a,4.0,0.8,0.14);
       float wave = fract(uTime*0.42); v += ring(r, 0.4+wave*1.7, 0.10)*(1.0-wave)*0.9;
-      float core = exp(-r*r*7.0)*1.7 + exp(-r*r*1.2)*0.20;
+      float core = exp(-r*r*9.0)*1.3 + exp(-r*r*1.2)*0.20;
       vec3 c = vec3(0.30,0.55,1.0)*v*1.15 + mix(vec3(0.22,0.42,1.0), vec3(0.62,0.92,1.0), exp(-r*2.0))*core;
       gl_FragColor = vec4(c*(0.92+0.08*sin(uTime*3.1))*softDepth(0.12)*smoothstep(3.2,2.4,r), 1.0);
     }`);

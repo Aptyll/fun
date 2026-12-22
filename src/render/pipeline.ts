@@ -15,20 +15,24 @@ float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056,0.005837
 /** Ground-truth-style ambient occlusion at half size: two horizon slices with a wide and a tight radius. */
 const AO = /* glsl */ `
 varying vec2 vUv; ${RECON} uniform float uScale;
+vec2 snap(vec2 uv){ return (floor(uv/uTexel)+0.5)*uTexel; } // a half-size pixel centre falls between depth texels
 void main(){
-  vec3 P = viewPos(vUv);
-  if (texture2D(tDepth, vUv).r >= 1.0) { gl_FragColor = vec4(1.0); return; }
-  vec3 dx1 = viewPos(vUv+vec2(uTexel.x,0.))-P, dx2 = P-viewPos(vUv-vec2(uTexel.x,0.));
-  vec3 dy1 = viewPos(vUv+vec2(0.,uTexel.y))-P, dy2 = P-viewPos(vUv-vec2(0.,uTexel.y));
+  vec2 uv = snap(vUv);
+  vec3 P = viewPos(uv);
+  if (texture2D(tDepth, uv).r >= 1.0) { gl_FragColor = vec4(1.0); return; }
+  vec3 dx1 = viewPos(uv+vec2(uTexel.x,0.))-P, dx2 = P-viewPos(uv-vec2(uTexel.x,0.));
+  vec3 dy1 = viewPos(uv+vec2(0.,uTexel.y))-P, dy2 = P-viewPos(uv-vec2(0.,uTexel.y));
   vec3 N = normalize(cross(abs(dx1.z)<abs(dx2.z)?dx1:dx2, abs(dy1.z)<abs(dy2.z)?dy1:dy2));
-  float a0 = ign(gl_FragCoord.xy)*6.2831, r0 = ign(gl_FragCoord.yx+17.0);
+  // 4x4 repeating pattern, so the 4x4 filter in the next pass averages it out exactly
+  vec2 c4 = mod(floor(gl_FragCoord.xy), 4.0);
+  float a0 = (c4.x*4.0 + c4.y)/16.0*6.2831, r0 = fract((c4.x + c4.y*4.0)*7.0/16.0);
   float occ = 0.0, wsum = 0.0;
   for (int i=0;i<14;i++){
     float f = (float(i)+r0)/14.0;
     float a = a0 + float(i)*2.399963;
     float R = 1.35*f + 0.05;
     vec2 o = vec2(cos(a), sin(a))*R*uScale/(-P.z);
-    vec3 D = viewPos(vUv + o) - P;
+    vec3 D = viewPos(snap(uv + o)) - P;
     float l = length(D);
     float w = 1.0 - smoothstep(0.7, 2.0, l);
     occ += max(0.0, dot(N, D/max(l,1e-3)) - 0.12) * w;
@@ -65,7 +69,7 @@ void main(){
   }
   // --- mist ---
   float along = dot(wp.xz-uFocus.xz, vec2(0.45,-0.9));
-  vec3 deep = vec3(0.050,0.036,0.060), pale = vec3(0.265,0.205,0.262), warm = vec3(0.36,0.23,0.21);
+  vec3 deep = vec3(0.082,0.062,0.084), pale = vec3(0.335,0.255,0.300), warm = vec3(0.36,0.23,0.21);
   // where the ray meets the mist sea far below, used for colour and for the backdrop
   float tSea = (uCam.y+26.0)/max(-rd.y, 0.02);
   vec2 sea = uCam.xz + rd.xz*min(tSea, 160.0);
@@ -136,12 +140,12 @@ void main(){
   if (bl > 0.02){ vec3 s=c; for(int i=1;i<10;i++){ float a=float(i)*2.4; s+=texture2D(tColor, vUv+vec2(cos(a),sin(a))*sqrt(float(i)/9.0)*uTexel*bl).rgb; } c=s/10.0; }
   c += texture2D(tBloom, vUv).rgb*0.15;
   c *= uExposure;
-  c *= mix(1.0, 0.30, smoothstep(0.10, 0.52, r2));
+  c *= mix(1.0, 0.24, smoothstep(0.07, 0.50, r2));
   c = film(c);
   float l = dot(c, vec3(0.2126,0.7152,0.0722));
-  c = mix(vec3(l), c, 1.10);
+  c = mix(vec3(l), c, 0.92);
   // violet shadows, amber lights
-  c += vec3(0.020,0.004,0.036)*(1.0-smoothstep(0.0,0.42,l));
+  c += vec3(0.018,0.006,0.026)*(1.0-smoothstep(0.0,0.42,l));
   c *= mix(vec3(1.0), vec3(1.045,1.0,0.93), smoothstep(0.25,0.85,l));
   c = clamp(c, 0.0, 1.0);
   c = mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c));
@@ -153,7 +157,7 @@ const LEVELS = 6;
 
 /** Opaque world in HDR with MSAA, then AO + mist, additive effects, bloom, and the grade. */
 export class Pipeline {
-  exposure = 0.74;
+  exposure = 0.70;
   aoEnabled = true;
   glows: { pos: THREE.Vector3; color: THREE.Color; power: number }[] = [];
   private world!: THREE.WebGLRenderTarget;

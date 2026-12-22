@@ -39,7 +39,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     const wind = o.wind === 'leaf'
-      ? `vec3 wo = windOffset(wp.xyz, aSway*0.16, aPhase); wp.xyz += wo;`
+      ? `vec3 wo = windOffset(wp.xyz, aSway*0.16, aPhase); wp.xyz += wo; vKeep = aPhase/6.2832;`
       : o.wind === 'grass'
         ? `float bend = aSway*aSway; wp.xyz += windOffset(wp.xyz, bend*0.26, aPhase);
            vec2 away = wp.xz - uHero.xz; float hd = length(away);
@@ -50,6 +50,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos; uniform float uTime; uniform sampler2D uNoise; uniform vec3 uHero;
         ${o.wind ? 'attribute float aSway; attribute float aPhase;' : ''}
+        ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${WIND} ${o.vertexHead ?? ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.vertexBody ?? ''}`)
       .replace('#include <project_vertex>', `
@@ -65,8 +66,15 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos; uniform float uTime; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
+        ${o.wind === 'leaf' ? 'varying float vKeep; uniform vec3 uHero;' : ''}
         ${o.fragHead ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        ${o.wind === 'leaf' ? `{
+          // foliage between the camera and the hero thins out leaf by leaf
+          vec3 h = uHero + vec3(0.0,1.0,0.0), ax = normalize(cameraPosition - h), rel = vWPos - h;
+          float along = dot(rel, ax), off = length(rel - ax*along);
+          if (vKeep < (1.0 - smoothstep(1.3, 2.9, off))*smoothstep(0.6, 1.8, along)*0.93) discard;
+        }` : ''}
         ${o.color ?? ''}
         ${o.ground ? `{
           vec2 guv = (vWPos.xz - uGroundRect.xy) * uGroundRect.zw;

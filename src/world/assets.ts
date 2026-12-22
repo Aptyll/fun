@@ -14,7 +14,13 @@ export interface Assets {
 const base = import.meta.env.BASE_URL;
 
 async function kit(name: string, opts: PatchOptions, tweak: (m: THREE.MeshStandardMaterial) => void = () => {}): Promise<Kit> {
-  const g = await new GLTFLoader().loadAsync(`${base}models/${name}.glb`);
+  const loader = new GLTFLoader();
+  // decode embedded textures through <img>: strict hosts forbid fetching blob: URLs
+  loader.register((p) => {
+    p.textureLoader = new THREE.TextureLoader(p.options.manager);
+    return { name: 'image-element-textures' };
+  });
+  const g = await loader.loadAsync(`${base}models/${name}.glb`);
   const geo: Kit['geo'] = {};
   let mat: THREE.MeshStandardMaterial | undefined;
   g.scene.traverse((o) => {
@@ -41,7 +47,7 @@ export async function loadAssets(): Promise<Assets> {
   const json = async (f: string) => (await fetch(`${base}models/${f}`)).json();
   const [stone, cliffs, trees, machines, hero, pads, rig, ground, groundN, noise] = await Promise.all([
     kit('stone', { ground: 0.55, rim: 0.35 }),
-    kit('cliffs', { ground: 0.9, rim: 0.3 }),
+    kit('cliffs', { ground: 0.3, rim: 0.4 }),
     kit('trees', { ground: 0.8, rim: 0.4 }),
     kit('machines', { ground: 0.25, rim: 0.5 }, (m) => { m.emissiveIntensity = 1.9; }),
     kit('hero', { rim: 1.1 }, (m) => { m.emissiveIntensity = 4; }),

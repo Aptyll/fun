@@ -6,9 +6,10 @@ import { instanced, place, type Placement } from './scatter';
 
 const col = (h: string) => new THREE.Color(h);
 
+type Pad = [number, number, number, number, number];
 interface Palette { deep: THREE.Color; mid: THREE.Color; top: THREE.Color; accent: THREE.Color; core: THREE.Color }
-const EMBER: Palette = { deep: col('#8c2f14'), mid: col('#c24a18'), top: col('#e8702a'), accent: col('#f79a3c'), core: col('#4a1a10') };
-const YELLOW: Palette = { deep: col('#9a5a1c'), mid: col('#d79a2e'), top: col('#f3c758'), accent: col('#ffe08a'), core: col('#5a3214') };
+const EMBER: Palette = { deep: col('#8a3a1c'), mid: col('#bd5722'), top: col('#dc7c38'), accent: col('#eda04c'), core: col('#6e2a14') };
+const YELLOW: Palette = { deep: col('#8f4f1e'), mid: col('#cb842c'), top: col('#e6a548'), accent: col('#f4c673'), core: col('#6e431a') };
 
 class Builder {
   p: number[] = []; n: number[] = []; c: number[] = []; s: number[] = []; h: number[] = []; i: number[] = [];
@@ -43,8 +44,22 @@ function leaf(b: Builder, at: THREE.Vector3, dir: THREE.Vector3, face: THREE.Vec
   b.i.push(o, l2, l1, o, t, l2, o, r1, r2, o, r2, t);
 }
 
+/** Breaks each big pad into overlapping lobes so crowns read as clouds of leaves, not topiary. */
+function cluster(pads: Pad[]): Pad[] {
+  const r = rng(515), out: Pad[] = [];
+  for (const [x, y, z, pr, ph] of pads) {
+    out.push([x, y, z, pr * 0.74, ph * 0.8]);
+    const n = pr > 1.5 ? 7 : pr > 1.0 ? 5 : 3, a0 = r() * 6.28;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * 6.28 + (r() - 0.5) * 0.7, q = pr * (0.52 + r() * 0.22), s = pr * (0.34 + r() * 0.17);
+      out.push([x + Math.cos(a) * q, y + ph * (r() * 0.62 - 0.28), z + Math.sin(a) * q, s, s * 0.74]);
+    }
+  }
+  return out;
+}
+
 /** Layered, shingled canopy pads with a dark core so light never leaks straight through. */
-function canopy(pads: [number, number, number, number, number][], pal: Palette, seed: number, density: number, L: number): THREE.BufferGeometry {
+function canopy(pads: Pad[], pal: Palette, seed: number, density: number, L: number): THREE.BufferGeometry {
   const b = new Builder(), r = rng(seed);
   const lo = Math.min(...pads.map((p) => p[1] - p[4])), hi = Math.max(...pads.map((p) => p[1] + p[4]));
   const d = new THREE.Vector3(), at = new THREE.Vector3(), n = new THREE.Vector3(), dir = new THREE.Vector3(), c = new THREE.Color();
@@ -61,7 +76,7 @@ function canopy(pads: [number, number, number, number, number][], pal: Palette, 
       d.set(Math.cos(a) * s, y, Math.sin(a) * s);
       // lumpy silhouette: sub-clusters bulge out of each pad
       const lump = noise2(d.x * 2.6 + px * 3 + 40, d.z * 2.6 + d.y * 2 + pz * 3 + 40, seed);
-      const rad = 0.80 + 0.26 * lump + r() * 0.09;
+      const rad = 0.76 + 0.36 * lump + r() * 0.10;
       at.set(px + d.x * pr * rad, py + d.y * ph * rad, pz + d.z * pr * rad);
       n.set(d.x / pr, d.y / ph, d.z / pr).normalize();
       dir.copy(n).multiplyScalar(0.35).add(new THREE.Vector3(d.x * 0.6 + (r() - 0.5) * 1.3, -0.55 + (r() - 0.5) * 0.7, d.z * 0.6 + (r() - 0.5) * 1.3)).normalize();
@@ -128,6 +143,24 @@ export const TREES: TreeSpot[] = [
   { k: 'treeB', x: -20, z: -16.4, s: 0.9, ry: 1.1 }, { k: 'treeC', x: -7.2, z: 17.8, s: 1.2, ry: 0 }, { k: 'treeB', x: -16, z: 17.6, s: 0.95, ry: 2.9 },
 ];
 
+/** Loose leaves lying on stone and soil, thickest under the canopies. */
+function litter(): THREE.Group {
+  const b = new Builder();
+  leaf(b, new THREE.Vector3(-0.5, 0, 0), new THREE.Vector3(1, 0, 0), UP, 1, 0.6, UP, new THREE.Color(1, 1, 1), 0, 0);
+  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
+  const r = rng(333), out: Placement[] = [];
+  for (let i = 0; i < 15000; i++) {
+    const near = r() < 0.6, t = TREES[Math.floor(r() * TREES.length)], a = r() * 6.28, q = Math.pow(r(), 0.7) * 5.5;
+    const x = near ? t.x + Math.cos(a) * q : -61 + r() * 74, z = near ? t.z + Math.sin(a) * q : -24 + r() * 46, p = pathDist(x, z);
+    if (edgeDist(x, z) < 0.3 || (!near && r() > (p < 0.6 ? 0.75 : 0.3))) continue;
+    // drifts gather along the paving edges
+    if (p < -1.2 && r() < 0.55) continue;
+    const c = EMBER.deep.clone().lerp(near && t.yellow ? YELLOW.top : EMBER.top, r()).multiplyScalar(0.7 + r() * 0.4);
+    out.push({ m: place(x, heightAt(x, z) + (p < 0 ? 0.10 : 0.05) + r() * 0.02, z, r() * 6.28, 0.13 + r() * 0.11, (r() - 0.5) * 0.6, (r() - 0.5) * 0.6), c });
+  }
+  return instanced(b.geo(), mat, out, { cast: false });
+}
+
 export function buildFoliage(A: Assets): THREE.Group {
   const root = new THREE.Group();
   const leafMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }), { wind: 'leaf', translucent: 0.34 });
@@ -141,10 +174,12 @@ export function buildFoliage(A: Assets): THREE.Group {
     root.add(instanced(A.trees.geo[k], A.trees.mat, spots.map(at), { cell: 24 }));
     for (const y of [false, true]) {
       const list = spots.filter((t) => !!t.yellow === y).map(at);
-      if (list.length) root.add(instanced(canopy(A.pads[k], y ? YELLOW : EMBER, 11, 66, 0.3), leafMat, list, { cell: 24 }));
+      if (list.length) root.add(instanced(canopy(cluster(A.pads[k]), y ? YELLOW : EMBER, 11, 78, 0.235), leafMat, list, { cell: 24 }));
     }
     for (const t of spots) block(t.x, t.z, (k === 'treeA' ? 1.15 : k === 'treeB' ? 0.85 : 0.6) * t.s);
   }
+
+  root.add(litter());
 
   // low yellow shrubs hug the path and the drop
   const r = rng(900), shrubs: Placement[][] = [[], [], []];

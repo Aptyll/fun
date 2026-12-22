@@ -91,7 +91,7 @@ async function start() {
   const blue = new THREE.PointLight(new THREE.Color(0.30, 0.50, 1.0), 95, 15, 1.8);
   blue.position.copy(tp);
   scene.add(blue);
-  pipe.glows.push({ pos: tp.clone().setY(tp.y + 0.8), color: new THREE.Color(0.20, 0.30, 0.95), power: 0.20 });
+  pipe.glows.push({ pos: tp.clone().setY(tp.y + 0.8), color: new THREE.Color(0.20, 0.30, 0.95), power: 0.075 });
   const lamps = LAMPS.map((l) => {
     const p = new THREE.PointLight(new THREE.Color(1.0, 0.45, 0.15), 26, 9, 1.8);
     p.position.copy(lampHead(l));
@@ -175,6 +175,7 @@ async function start() {
     return;
   }
 
+  if (query.has('debug')) Object.assign(window, { fun: { hero } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0;

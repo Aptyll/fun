@@ -73,9 +73,12 @@ export function buildTerrain(A: Assets): THREE.Group {
   return root;
 }
 
+/** Enlarges the modelled 0.8 m stones. */
+const SLAB = 1.22;
+
 /** Interlocking flagstones in a rotated 0.8 m grid that crumble away at the path edges. */
 function buildPaving(A: Assets): THREE.Group {
-  const root = new THREE.Group(), r = rng(77), cell = 0.8, ang = 0.3, ca = Math.cos(ang), sa = Math.sin(ang);
+  const root = new THREE.Group(), r = rng(77), cell = 0.8 * SLAB, ang = 0.3, ca = Math.cos(ang), sa = Math.sin(ang);
   const kinds: { n: string; a: number; b: number }[] = [
     { n: 'slab9', a: 3, b: 2 }, { n: 'slab7', a: 2, b: 2 }, { n: 'slab8', a: 2, b: 2 }, { n: 'slab4', a: 2, b: 1 }, { n: 'slab5', a: 2, b: 1 }, { n: 'slab6', a: 2, b: 1 },
     { n: 'slab0', a: 1, b: 1 }, { n: 'slab1', a: 1, b: 1 }, { n: 'slab2', a: 1, b: 1 }, { n: 'slab3', a: 1, b: 1 },
@@ -102,9 +105,9 @@ function buildPaving(A: Assets): THREE.Group {
       if (!fits) continue;
       for (let y = 0; y < b; y++) for (let x = 0; x < a; x++) used.add(`${i + x},${j + y}`);
       const [x, z] = toW((i + a / 2) * cell, (j + b / 2) * cell);
-      const v = 0.72 + r() * 0.34, c = new THREE.Color(v * (0.98 + r() * 0.06), v * 0.97, v * (0.94 + r() * 0.08));
+      const v = 0.58 + r() * 0.42, c = new THREE.Color(v * (0.98 + r() * 0.06), v * 0.97, v * (0.94 + r() * 0.08));
       const flip = r() < 0.5 ? Math.PI : 0;
-      lists[k.n].push({ m: place(x, heightAt(x, z) - 0.225 + r() * 0.05, z, ang + (turn ? Math.PI / 2 : 0) + flip + (r() - 0.5) * 0.05, 1, (r() - 0.5) * 0.035, (r() - 0.5) * 0.035), c });
+      lists[k.n].push({ m: place(x, heightAt(x, z) - 0.225 * SLAB + r() * 0.06, z, ang + (turn ? Math.PI / 2 : 0) + flip + (r() - 0.5) * 0.07, SLAB, (r() - 0.5) * 0.035, (r() - 0.5) * 0.035), c });
       break;
     }
   }
