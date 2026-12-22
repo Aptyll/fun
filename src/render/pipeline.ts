@@ -1,0 +1,268 @@
+import * as THREE from 'three';
+import { U } from './material';
+
+const FS_VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+function pass(frag: string, uniforms: Record<string, THREE.IUniform>) {
+  return new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
+}
+
+const RECON = /* glsl */ `
+uniform sampler2D tDepth; uniform mat4 uInvProj; uniform mat4 uInvView; uniform vec2 uTexel;
+vec3 viewPos(vec2 uv){ float d = texture2D(tDepth, uv).r; vec4 p = uInvProj * vec4(uv*2.0-1.0, d*2.0-1.0, 1.0); return p.xyz/p.w; }
+float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056,0.00583715)))); }`;
+
+/** Ground-truth-style ambient occlusion at half size: two horizon slices with a wide and a tight radius. */
+const AO = /* glsl */ `
+varying vec2 vUv; ${RECON} uniform float uScale;
+void main(){
+  vec3 P = viewPos(vUv);
+  if (texture2D(tDepth, vUv).r >= 1.0) { gl_FragColor = vec4(1.0); return; }
+  vec3 dx1 = viewPos(vUv+vec2(uTexel.x,0.))-P, dx2 = P-viewPos(vUv-vec2(uTexel.x,0.));
+  vec3 dy1 = viewPos(vUv+vec2(0.,uTexel.y))-P, dy2 = P-viewPos(vUv-vec2(0.,uTexel.y));
+  vec3 N = normalize(cross(abs(dx1.z)<abs(dx2.z)?dx1:dx2, abs(dy1.z)<abs(dy2.z)?dy1:dy2));
+  float a0 = ign(gl_FragCoord.xy)*6.2831, r0 = ign(gl_FragCoord.yx+17.0);
+  float occ = 0.0, wsum = 0.0;
+  for (int i=0;i<14;i++){
+    float f = (float(i)+r0)/14.0;
+    float a = a0 + float(i)*2.399963;
+    float R = 1.35*f + 0.05;
+    vec2 o = vec2(cos(a), sin(a))*R*uScale/(-P.z);
+    vec3 D = viewPos(vUv + o) - P;
+    float l = length(D);
+    float w = 1.0 - smoothstep(0.7, 2.0, l);
+    occ += max(0.0, dot(N, D/max(l,1e-3)) - 0.12) * w;
+    wsum += 1.0;
+  }
+  float ao = clamp(1.0 - occ/wsum*2.3, 0.0, 1.0);
+  gl_FragColor = vec4(ao, ao, ao, 1.0);
+}`;
+
+/** Joins colour, occlusion and layered chasm mist. */
+const AIR = /* glsl */ `
+varying vec2 vUv; ${RECON}
+uniform sampler2D tColor, tAO, uNoise; uniform float uTime; uniform vec3 uCam; uniform vec2 uAOTexel; uniform vec3 uFocus;
+uniform vec4 uGlow[4]; uniform vec3 uGlowCol[4]; uniform float uAOOn;
+float linZ(vec2 uv){ return viewPos(uv).z; }
+float inscatter(vec3 ro, vec3 rd, vec3 c, float t){ // light scattered along the view ray from a point
+  vec3 q = ro - c; float b = dot(rd,q), h = 1.0/sqrt(max(dot(q,q)-b*b, 0.25));
+  return h*(atan((t+b)*h) - atan(b*h));
+}
+void main(){
+  vec3 col = texture2D(tColor, vUv).rgb;
+  float d = texture2D(tDepth, vUv).r;
+  vec4 vp = uInvProj*vec4(vUv*2.0-1.0, d*2.0-1.0, 1.0); vp /= vp.w;
+  vec3 wp = (uInvView*vec4(vp.xyz,1.0)).xyz;
+  vec3 rd = normalize(wp-uCam); float t = length(wp-uCam);
+  if (d < 1.0 && uAOOn > 0.5) {
+    float s=0.0, w=0.0;
+    for (int y=-2;y<=1;y++) for (int x=-2;x<=1;x++){
+      vec2 u = vUv + (vec2(x,y)+0.5)*uAOTexel;
+      float k = 1.0/(0.02+abs(linZ(u)-vp.z)); s += texture2D(tAO,u).r*k; w += k;
+    }
+    float ao = s/w;
+    col *= mix(vec3(0.20,0.11,0.17), vec3(1.0), ao);
+  }
+  // --- mist ---
+  float along = dot(wp.xz-uFocus.xz, vec2(0.45,-0.9));
+  vec3 deep = vec3(0.050,0.036,0.060), pale = vec3(0.265,0.205,0.262), warm = vec3(0.36,0.23,0.21);
+  // where the ray meets the mist sea far below, used for colour and for the backdrop
+  float tSea = (uCam.y+26.0)/max(-rd.y, 0.02);
+  vec2 sea = uCam.xz + rd.xz*min(tSea, 160.0);
+  float big = texture2D(uNoise, sea*0.0075 + vec2(uTime*0.0011, 0.0)).b;
+  float mid = texture2D(uNoise, sea*0.021 + vec2(-uTime*0.0022, uTime*0.0012)).r;
+  vec3 air = mix(deep, pale, smoothstep(0.22, 0.85, big*0.65 + mid*0.45));
+  air = mix(air, warm, 0.35*smoothstep(0.55, 0.95, mid)*smoothstep(0.3,0.8,big));
+  // depth haze below the plateau
+  float below = max(0.0, -1.2 - wp.y);
+  float path = below/max(-rd.y, 0.1);
+  float f = 1.0 - exp(-path*0.125);
+  f = max(f, 1.0-exp(-max(0.0, t-46.0)*0.028));
+  if (d >= 1.0) f = 1.0;
+  col = mix(col, air, f);
+  // drifting sheets at several depths, each only in front of what is already there
+  float jitter = ign(gl_FragCoord.xy)*0.6;
+  for (int i=0;i<5;i++){
+    float h = -2.4 - float(i)*3.1 - jitter;
+    float ts = (h-uCam.y)/min(rd.y,-0.02);
+    if (ts > 0.0){
+      vec2 p = uCam.xz + rd.xz*ts;
+      float sp = 0.006 + float(i)*0.002;
+      float n = texture2D(uNoise, p*(0.017+0.003*float(i)) + vec2(uTime*sp, uTime*sp*0.4) + float(i)*0.37).r;
+      float n2 = texture2D(uNoise, p*0.052 - vec2(uTime*sp*1.7, 0.0) + float(i)*0.71).g;
+      float a = smoothstep(0.42, 0.95, n*0.7+n2*0.36) * 0.34 * clamp((t-ts)*0.35, 0.0, 1.0);
+      if (d >= 1.0) a = smoothstep(0.42, 0.95, n*0.7+n2*0.36)*0.34;
+      col = mix(col, air*1.18 + pale*0.16, a);
+    }
+  }
+  // thin ground haze lifts the far side of the plateau
+  float haze = (1.0-exp(-max(0.0,t-26.0)*0.014))*0.32;
+  col = mix(col, mix(pale, warm, 0.55)*0.95, haze*step(d,0.99999)*(1.0-f));
+  for (int i=0;i<4;i++) if (uGlow[i].w > 0.0) col += uGlowCol[i]*uGlow[i].w*inscatter(uCam, rd, uGlow[i].xyz, min(t, 90.0));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const DOWN = /* glsl */ `
+varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uFirst;
+vec3 s(vec2 o){ vec3 c = texture2D(tSrc, vUv+o*uTexel).rgb; if(uFirst>0.5){ c=min(c,vec3(24.0)); float l=max(max(c.r,c.g),c.b); c*=max(0.0,l-0.85)/max(l,1e-4); c/=1.0+l*0.06; } return c; }
+void main(){
+  vec3 a = s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.));
+  vec3 b = s(vec2(-2.,-2.))+s(vec2(2.,-2.))+s(vec2(-2.,2.))+s(vec2(2.,2.));
+  vec3 c = s(vec2(0.,-2.))+s(vec2(-2.,0.))+s(vec2(2.,0.))+s(vec2(0.,2.));
+  gl_FragColor = vec4(a*0.125 + b*0.03125 + c*0.0625 + s(vec2(0.))*0.125, 1.0);
+}`;
+
+const UP = /* glsl */ `
+varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uGain;
+vec3 s(float x,float y){ return texture2D(tSrc, vUv+vec2(x,y)*uTexel).rgb; }
+void main(){
+  vec3 c = s(0.,0.)*4. + (s(-1.,0.)+s(1.,0.)+s(0.,-1.)+s(0.,1.))*2. + s(-1.,-1.)+s(1.,-1.)+s(-1.,1.)+s(1.,1.);
+  gl_FragColor = vec4(c/16.0*uGain, 1.0);
+}`;
+
+/** Filmic curve, split-tone grade, edge softness, vignette and grain. */
+const GRADE = /* glsl */ `
+varying vec2 vUv; uniform sampler2D tColor, tBloom; uniform float uTime, uExposure, uAspect; uniform vec2 uTexel;
+vec3 film(vec3 x){ x=max(vec3(0.),x); return (x*(2.35*x+0.06))/(x*(2.2*x+0.62)+0.16); }
+float h12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+void main(){
+  vec2 q = (vUv-0.5)*vec2(uAspect,1.0)/max(uAspect,1.0)*1.15;
+  float r2 = dot(q,q);
+  // lens softness toward the frame edge keeps the eye on the hero
+  float bl = smoothstep(0.13, 0.42, r2)*2.4;
+  vec3 c = texture2D(tColor, vUv).rgb;
+  vec3 n = texture2D(tColor, vUv+uTexel*vec2(0,1)).rgb+texture2D(tColor, vUv-uTexel*vec2(0,1)).rgb+texture2D(tColor, vUv+uTexel*vec2(1,0)).rgb+texture2D(tColor, vUv-uTexel*vec2(1,0)).rgb;
+  c = max(c + clamp(c - n*0.25, -0.12, 0.12)*0.15*(1.0-min(bl,1.0)), 0.0);
+  if (bl > 0.02){ vec3 s=c; for(int i=1;i<10;i++){ float a=float(i)*2.4; s+=texture2D(tColor, vUv+vec2(cos(a),sin(a))*sqrt(float(i)/9.0)*uTexel*bl).rgb; } c=s/10.0; }
+  c += texture2D(tBloom, vUv).rgb*0.15;
+  c *= uExposure;
+  c *= mix(1.0, 0.30, smoothstep(0.10, 0.52, r2));
+  c = film(c);
+  float l = dot(c, vec3(0.2126,0.7152,0.0722));
+  c = mix(vec3(l), c, 1.10);
+  // violet shadows, amber lights
+  c += vec3(0.020,0.004,0.036)*(1.0-smoothstep(0.0,0.42,l));
+  c *= mix(vec3(1.0), vec3(1.045,1.0,0.93), smoothstep(0.25,0.85,l));
+  c = clamp(c, 0.0, 1.0);
+  c = mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c));
+  c += (h12(gl_FragCoord.xy + fract(uTime)*91.0)-0.5)*0.016;
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
+const LEVELS = 6;
+
+/** Opaque world in HDR with MSAA, then AO + mist, additive effects, bloom, and the grade. */
+export class Pipeline {
+  exposure = 0.74;
+  aoEnabled = true;
+  glows: { pos: THREE.Vector3; color: THREE.Color; power: number }[] = [];
+  private world!: THREE.WebGLRenderTarget;
+  private ao!: THREE.WebGLRenderTarget;
+  private air!: THREE.WebGLRenderTarget;
+  private down: THREE.WebGLRenderTarget[] = [];
+  private up: THREE.WebGLRenderTarget[] = [];
+  private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  private qs = new THREE.Scene();
+  private qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  readonly soft = { tDepth: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2() } };
+  private mAO; private mAir; private mDown; private mUp; private mGrade;
+
+  constructor(private renderer: THREE.WebGLRenderer, private samples = 4) {
+    const recon = () => ({ tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() } });
+    this.mAO = pass(AO, { ...recon(), uScale: { value: 1 } });
+    this.mAir = pass(AIR, {
+      ...recon(), tColor: { value: null }, tAO: { value: null }, uNoise: U.uNoise, uTime: U.uTime, uCam: { value: new THREE.Vector3() }, uAOOn: { value: 1 },
+      uAOTexel: { value: new THREE.Vector2() }, uFocus: { value: new THREE.Vector3() },
+      uGlow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uGlowCol: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
+    });
+    this.mDown = pass(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
+    this.mUp = pass(UP, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uGain: { value: 1 } });
+    this.mUp.blending = THREE.AdditiveBlending;
+    this.mUp.transparent = true;
+    this.mGrade = pass(GRADE, { tColor: { value: null }, tBloom: { value: null }, uTime: U.uTime, uExposure: { value: 1 }, uAspect: { value: 1 }, uTexel: { value: new THREE.Vector2() } });
+    this.quad.frustumCulled = false;
+    this.qs.add(this.quad);
+  }
+
+  setSize(w: number, h: number) {
+    for (const t of [this.world, this.ao, this.air, ...this.down, ...this.up]) t?.dispose();
+    const hdr = { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false } as const;
+    this.world = new THREE.WebGLRenderTarget(w, h, { ...hdr, depthBuffer: true, samples: this.samples });
+    this.world.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    this.ao = new THREE.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2), { depthBuffer: false });
+    this.air = new THREE.WebGLRenderTarget(w, h, hdr);
+    this.down = [];
+    this.up = [];
+    for (let i = 0; i < LEVELS; i++) {
+      w = Math.max(2, w >> 1);
+      h = Math.max(2, h >> 1);
+      this.down.push(new THREE.WebGLRenderTarget(w, h, hdr));
+    }
+  }
+
+  private draw(m: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {
+    this.quad.material = m;
+    this.renderer.setRenderTarget(target);
+    this.renderer.render(this.qs, this.qc);
+  }
+
+  render(scene: THREE.Scene, fx: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) {
+    const r = this.renderer, { width: w, height: h } = this.world;
+    r.autoClear = true;
+    r.setRenderTarget(this.world);
+    r.render(scene, cam);
+    r.autoClear = false;
+    const depth = this.world.depthTexture;
+    for (const m of [this.mAO, this.mAir]) {
+      m.uniforms.tDepth.value = depth;
+      m.uniforms.uInvProj.value.copy(cam.projectionMatrixInverse);
+      m.uniforms.uInvView.value.copy(cam.matrixWorld);
+      m.uniforms.uTexel.value.set(1 / w, 1 / h);
+    }
+    if (this.aoEnabled) {
+      this.mAO.uniforms.uScale.value = cam.projectionMatrix.elements[5] * 0.5;
+      this.draw(this.mAO, this.ao);
+    }
+    const a = this.mAir.uniforms;
+    a.uAOOn.value = this.aoEnabled ? 1 : 0;
+    a.tColor.value = this.world.texture;
+    a.tAO.value = this.ao.texture;
+    a.uAOTexel.value.set(1 / this.ao.width, 1 / this.ao.height);
+    a.uCam.value.copy(cam.position);
+    a.uFocus.value.copy(focus);
+    for (let i = 0; i < 4; i++) {
+      const g = this.glows[i];
+      a.uGlow.value[i].set(g?.pos.x ?? 0, g?.pos.y ?? 0, g?.pos.z ?? 0, g?.power ?? 0);
+      if (g) a.uGlowCol.value[i].set(g.color.r, g.color.g, g.color.b);
+    }
+    this.draw(this.mAir, this.air);
+
+    this.soft.tDepth.value = depth;
+    this.soft.uRes.value.set(w, h);
+    this.soft.uNF.value.set(cam.near, cam.far);
+    r.setRenderTarget(this.air);
+    r.render(fx, cam);
+
+    let src = this.air;
+    this.down.forEach((t, i) => {
+      this.mDown.uniforms.tSrc.value = src.texture;
+      this.mDown.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
+      this.mDown.uniforms.uFirst.value = i === 0 ? 1 : 0;
+      this.draw(this.mDown, t);
+      src = t;
+    });
+    for (let i = LEVELS - 1; i > 0; i--) {
+      this.mUp.uniforms.tSrc.value = this.down[i].texture;
+      this.mUp.uniforms.uTexel.value.set(1 / this.down[i].width, 1 / this.down[i].height);
+      this.mUp.uniforms.uGain.value = 0.75;
+      this.draw(this.mUp, this.down[i - 1]);
+    }
+    const g = this.mGrade.uniforms;
+    g.tColor.value = this.air.texture;
+    g.tBloom.value = this.down[0].texture;
+    g.uExposure.value = this.exposure;
+    g.uAspect.value = w / h;
+    g.uTexel.value.set(1 / w, 1 / h);
+    this.draw(this.mGrade, null);
+  }
+}
