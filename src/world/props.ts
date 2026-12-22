@@ -107,6 +107,15 @@ export function buildProps(A: Assets): THREE.Group {
     ['spire0', 17, 18, -7, 1.2], ['spire1', -6, -30, 0, 1.4], ['spire0', -20, -33, 3, 1.4], ['spire1', -38, -36, 1, 1.5], ['spire0', 20, 28, -6, 1.2], ['spire0', 32, -36, -10, 1.6],
   ];
   far.forEach(([n, x, z, y, s], i) => put(C, n, place(x, y, z, i * 2.1, s), 0.85));
+  // canyon walls across the drop: big faces turned toward the ruin, fading into the mist
+  const canyon: [number, number, number, number, number][] = [
+    [22.5, 3.5, -0.6, -1.35, 1.25], [23.5, -1.5, -4.2, -1.5, 1.35], [27, -8, -9, -1.2, 1.6], [31, -6, -10, -1.3, 1.6], [29, -15, -12, -0.9, 1.6],
+    [21, -25, -13, -0.45, 1.6], [13.5, -26, -12, -0.1, 1.7], [5, -25, -11, 0.05, 1.6], [-2, -25, -7, 0.2, 1.6], [21, 9.5, -3, -1.6, 1.4], [19, 15.5, -6, -1.9, 1.5],
+  ];
+  canyon.forEach(([x, z, y, ry, s], i) => put(C, `cliff${i % 3}`, place(x, y, z, ry, s), 0.9));
+  // a raised shoulder behind the wall gives the clearing a backdrop
+  put(C, 'cliff1', place(-1.2, 2.6, -13.6, 0.35, [0.8, 0.9, 0.9])); put(C, 'cliff0', place(-5.4, 3.8, -15.8, 0.1, [0.9, 0.9, 0.9])); put(C, 'cliff2', place(2.2, 0.9, -11.8, 0.5, [0.65, 0.8, 0.7]));
+
   const bridge = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number) => {
     const L = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0);
     for (let t = 0; t < L; t += 1.5) {

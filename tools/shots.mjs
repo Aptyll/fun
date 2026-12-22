@@ -12,6 +12,12 @@ const SHOTS = {
   road: { x: -17, z: 5, h: -1.6, zoom: 1.0 },
   plaza: { x: -33, z: 3, h: 0.4, zoom: 1.15 },
   wild: { x: -46, z: 1.5, h: 0.4, zoom: 1.1 },
+  run0: { x: -7, z: 2, h: 1.2, run: 0.620, zoom: 0.2 },
+  run1: { x: -7, z: 2, h: 1.2, run: 0.712, zoom: 0.2 },
+  run2: { x: -7, z: 2, h: 1.2, run: 0.804, zoom: 0.2 },
+  run3: { x: -7, z: 2, h: 1.2, run: 0.896, zoom: 0.2 },
+  run4: { x: -7, z: 2, h: 1.2, run: 0.988, zoom: 0.2 },
+  run5: { x: -7, z: 2, h: 1.2, run: 1.080, zoom: 0.2 },
   south: { x: -3, z: 16, h: 0.4, zoom: 1.1 },
 };
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
@@ -26,7 +32,7 @@ page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
-for (const n of names.length ? names : Object.keys(SHOTS)) {
+for (const n of names.length ? names : Object.keys(SHOTS).filter((n) => !/\d$/.test(n))) {
   const [info, data] = await page.evaluate((o) => {
     const i = window.fun.shot(o);
     return [i, document.querySelector('#view').toDataURL('image/jpeg', 0.93)];

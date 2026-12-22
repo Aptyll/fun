@@ -6,7 +6,7 @@ import { instanced, place, type Placement } from './scatter';
 
 const MIN: [number, number] = [-66, -30], SIZE: [number, number] = [84, 58];
 const C = (h: string) => new THREE.Color(h);
-const STRAW = C('#b5743a'), RUST = C('#9c4c24'), SOIL = C('#5d3b33'), PATH = C('#7d5d50'), GOLD = C('#c98f45');
+const STRAW = C('#9c7a4a'), RUST = C('#8a5a3a'), SOIL = C('#5a463f'), PATH = C('#76655c'), GOLD = C('#b3935a');
 
 /** Broad painted colour of the ground; grass roots and prop bases sample the same map. */
 export function groundColor(x: number, z: number, out = new THREE.Color()): THREE.Color {

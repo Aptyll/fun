@@ -60,7 +60,7 @@ function cluster(pads: Pad[]): Pad[] {
 
 /** Layered, shingled canopy pads with a dark core so light never leaks straight through. */
 function canopy(pads: Pad[], pal: Palette, seed: number, density: number, L: number): THREE.BufferGeometry {
-  const b = new Builder(), r = rng(seed);
+  const b = new Builder(), r = rng(seed), coreIndex: number[] = [];
   const lo = Math.min(...pads.map((p) => p[1] - p[4])), hi = Math.max(...pads.map((p) => p[1] + p[4]));
   const d = new THREE.Vector3(), at = new THREE.Vector3(), n = new THREE.Vector3(), dir = new THREE.Vector3(), c = new THREE.Color();
   for (const [px, py, pz, pr, ph] of pads) {
@@ -68,7 +68,7 @@ function canopy(pads: Pad[], pal: Palette, seed: number, density: number, L: num
     for (let i = 0; i < ip.count; i++) {
       d.set(ip.getX(i), ip.getY(i), ip.getZ(i));
       b.v(at.set(px + d.x * pr * 0.8, py + d.y * ph * 0.74, pz + d.z * pr * 0.8), d, pal.core, 0.4, 0);
-      b.i.push(base + i);
+      coreIndex.push(base + i);
     }
     const count = Math.round(4.6 * pr * (pr + ph) * density), padHue = (r() - 0.5) * 0.5;
     for (let i = 0; i < count; i++) {
@@ -88,7 +88,16 @@ function canopy(pads: Pad[], pal: Palette, seed: number, density: number, L: num
       leaf(b, at, dir, face, L * (0.75 + r() * 0.6), L * 0.6 * (0.8 + r() * 0.4), shade, c, 0.5 + r() * 0.5, r() * 6.28);
     }
   }
-  return b.geo();
+  // cores first, then leaves in random order: the shadow pass can stop early and still cover the crown
+  const tris = b.i, n12 = tris.length / 12;
+  for (let i = n12 - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    for (let k = 0; k < 12; k++) [tris[i * 12 + k], tris[j * 12 + k]] = [tris[j * 12 + k], tris[i * 12 + k]];
+  }
+  b.i = coreIndex.concat(tris);
+  const g = b.geo();
+  g.userData.shadowCount = coreIndex.length + Math.floor(n12 * 0.35) * 12;
+  return g;
 }
 
 function tuft(seed: number, blades: number, h: number, w: number, spread: number): THREE.BufferGeometry {
@@ -140,6 +149,9 @@ export const TREES: TreeSpot[] = [
   { k: 'treeA', x: -30, z: 14.6, s: 1.05, ry: 2.6 }, { k: 'treeB', x: -39, z: 14, s: 1.0, ry: 5.6 }, { k: 'treeB', x: -25.4, z: -5.4, s: 0.9, ry: 1.3 },
   { k: 'treeA', x: -40.5, z: -9.2, s: 1.1, ry: 0.3 }, { k: 'treeB', x: -49, z: -10, s: 1.0, ry: 2.2, yellow: true }, { k: 'treeA', x: -51.4, z: 2, s: 0.9, ry: 4.1 },
   { k: 'treeC', x: -45, z: 0.4, s: 1.2, ry: 0.7 }, { k: 'treeB', x: -50, z: 16.2, s: 1.1, ry: 3.7 }, { k: 'treeC', x: -34, z: -13.4, s: 1.2, ry: 1.9 },
+  // out in the mist, on top of the far canyon walls
+  { k: 'treeB', x: 27.5, z: -9, y: -9, s: 1.1, ry: 1 }, { k: 'treeA', x: 14, z: -27, y: -12, s: 0.95, ry: 2 }, { k: 'treeC', x: 20.6, z: -26, y: -13, s: 1.3, ry: 3, yellow: true },
+  { k: 'treeB', x: 5.5, z: -26, y: -11, s: 0.95, ry: 4, yellow: true }, { k: 'treeC', x: 24, z: -2.6, y: -4.2, s: 1.4, ry: 5 },
   { k: 'treeB', x: -20, z: -16.4, s: 0.9, ry: 1.1 }, { k: 'treeC', x: -7.2, z: 17.8, s: 1.2, ry: 0 }, { k: 'treeB', x: -16, z: 17.6, s: 0.95, ry: 2.9 },
 ];
 
@@ -161,6 +173,15 @@ function litter(): THREE.Group {
   return instanced(b.geo(), mat, out, { cast: false });
 }
 
+/** Random order lets slower machines draw a fraction of each tile without visible gaps. */
+function shuffle<T>(a: T[], r: () => number): T[] {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const grassTiles: THREE.InstancedMesh[] = [];
+function tagged(g: THREE.Group) { grassTiles.push(...(g.children as THREE.InstancedMesh[])); return g; }
+export const thinGrass = (keep: number) => grassTiles.forEach((m) => { m.count = Math.ceil(m.count * keep); });
+
 export function buildFoliage(A: Assets): THREE.Group {
   const root = new THREE.Group();
   const leafMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }), { wind: 'leaf', translucent: 0.34 });
@@ -174,7 +195,13 @@ export function buildFoliage(A: Assets): THREE.Group {
     root.add(instanced(A.trees.geo[k], A.trees.mat, spots.map(at), { cell: 24 }));
     for (const y of [false, true]) {
       const list = spots.filter((t) => !!t.yellow === y).map(at);
-      if (list.length) root.add(instanced(canopy(cluster(A.pads[k]), y ? YELLOW : EMBER, 11, 78, 0.235), leafMat, list, { cell: 24 }));
+      if (!list.length) continue;
+      const crown = canopy(cluster(A.pads[k]), y ? YELLOW : EMBER, 11, 78, 0.235), group = instanced(crown, leafMat, list, { cell: 24 });
+      for (const m of group.children) {
+        m.onBeforeShadow = () => crown.setDrawRange(0, crown.userData.shadowCount);
+        m.onAfterShadow = () => crown.setDrawRange(0, Infinity);
+      }
+      root.add(group);
     }
     for (const t of spots) block(t.x, t.z, (k === 'treeA' ? 1.15 : k === 'treeB' ? 0.85 : 0.6) * t.s);
   }
@@ -205,7 +232,7 @@ export function buildFoliage(A: Assets): THREE.Group {
   grassMat.onBeforeCompile = (s, q) => { keepG.call(grassMat, s, q); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
   const geos = [tuft(1, 9, 0.5, 0.05, 0.24), tuft(2, 8, 0.72, 0.045, 0.2), tuft(3, 10, 0.34, 0.05, 0.28)], lists: Placement[][] = [[], [], []];
   const fl: Placement[] = [], flG = flower(5);
-  const c1 = col('#b8763a'), c2 = col('#9a5228'), c3 = col('#cf9a50'), c4 = col('#75492f');
+  const c1 = col('#ab8248'), c2 = col('#96683a'), c3 = col('#c9a866'), c4 = col('#6f5a40');
   for (let x = -62; x < 15; x += 0.27) for (let z = -25; z < 23; z += 0.27) {
     const wx = x + (r() - 0.5) * 0.3, wz = z + (r() - 0.5) * 0.3, e = edgeDist(wx, wz);
     if (e < 0.25) continue;
@@ -217,7 +244,7 @@ export function buildFoliage(A: Assets): THREE.Group {
     lists[k].push({ m: place(wx, heightAt(wx, wz) - 0.03, wz, r() * 6.28, 0.8 + r() * 0.55), c });
     if (r() < 0.05 * smooth(0.5, 0.7, noise2(wx * 0.4, wz * 0.4, 81)) + 0.004 * tall) fl.push({ m: place(wx, heightAt(wx, wz), wz, r() * 6.28, 0.8 + r() * 0.5) });
   }
-  geos.forEach((g, i) => root.add(instanced(g, grassMat, lists[i], { cell: 12, cast: false })));
+  geos.forEach((g, i) => root.add(tagged(instanced(g, grassMat, shuffle(lists[i], r), { cell: 12, cast: false }))));
   root.add(instanced(flG, leafMat, fl, { cast: false }));
   return root;
 }

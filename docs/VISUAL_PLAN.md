@@ -13,6 +13,6 @@ All models and textures are original.
 
 ## Next
 - [ ] Tune for real graphics cards (built and checked with software rendering only)
-- [ ] More colour separation between ground, stone and foliage
-- [ ] Taller canyon walls behind the ruin
+- [x] Colour separation between ground, stone and foliage
+- [x] Canyon walls and misty trees across the drop
 - [ ] Enemies and hit effects in the same style, then loot with light beams by rarity

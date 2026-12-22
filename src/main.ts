@@ -4,7 +4,7 @@ import { U } from './render/material';
 import { loadAssets } from './world/assets';
 import { heightAt, TELEPORTER } from './world/layout';
 import { buildTerrain } from './world/terrain';
-import { buildFoliage } from './world/foliage';
+import { buildFoliage, thinGrass } from './world/foliage';
 import { buildProps, lampHead, LAMPS } from './world/props';
 import { buildFallingLeaves, buildFx } from './world/fx';
 import { Hero } from './game/hero';
@@ -178,7 +178,7 @@ async function start() {
   if (query.has('debug')) Object.assign(window, { fun: { hero } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
-  let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0;
+  let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false;
   const loop = (now: number) => {
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw);
     last = now; t += dt;
@@ -191,7 +191,10 @@ async function start() {
       fps.textContent = `${f.toFixed(0)} fps\n${canvas.width}×${canvas.height}`;
       // trade resolution for smoothness on slower machines
       slow = f < 48 ? slow + 1 : 0;
-      if (slow >= 3 && scale > 0.5) { scale = Math.max(0.5, scale * 0.85); slow = 0; resize(); }
+      if (slow >= 3 && scale > 0.5) { 
+        scale = Math.max(0.5, scale * 0.85); slow = 0; resize();
+        if (scale < 0.75 && !lite) { lite = true; thinGrass(0.55); sun.shadow.mapSize.set(2048, 2048); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+      }
       acc = frames = 0;
     }
     requestAnimationFrame(loop);

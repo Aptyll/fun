@@ -65,13 +65,14 @@ export class Hero {
     const J = this.j, s = Math.sin(this.stride), c = Math.cos(this.stride), idle = 1 - run, br = Math.sin(t * 1.7);
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.heading;
-    J.hips.position.y = 1.02 + run * (Math.abs(c) * 0.09 - 0.06) - idle * (0.03 + br * 0.006);
-    J.hips.rotation.set(run * 0.12, run * s * 0.12 - idle * 0.25, -this.turn * 0.18 * run);
-    J.torso.rotation.set(run * 0.24 + idle * (0.03 + br * 0.012), -run * s * 0.28 + idle * 0.2, 0);
-    J.head.rotation.set(-run * 0.2 - idle * 0.03, run * s * 0.12 + idle * (0.12 + Math.sin(t * 0.6) * 0.14), 0);
-    const leg = (up: THREE.Mesh, lo: THREE.Mesh, p: number, q: number, side: number) => {
-      up.rotation.set(-p * 0.92 * run - idle * (side > 0 ? 0.16 : -0.1), 0, side * idle * 0.12);
-      lo.rotation.x = run * (0.25 + Math.max(0, q) * 1.25) + idle * 0.12;
+    J.hips.position.y = 1.02 + run * (Math.cos(this.stride * 2) * 0.055 - 0.075) - idle * (0.03 + br * 0.006);
+    J.hips.rotation.set(run * 0.16, run * s * 0.2 - idle * 0.25, -this.turn * 0.22 * run + run * c * 0.05);
+    J.torso.rotation.set(run * 0.26 + idle * (0.03 + br * 0.012), -run * s * 0.42 + idle * 0.2, -run * c * 0.06);
+    J.head.rotation.set(-run * 0.3 - idle * 0.03, run * s * 0.2 + idle * (0.12 + Math.sin(t * 0.6) * 0.14), 0);
+    // thigh swings forward (negative x); the knee folds only while the leg travels forward
+    const leg = (up: THREE.Mesh, lo: THREE.Mesh, p: number, forward: number, side: number) => {
+      up.rotation.set(-(p * 0.85 + 0.28) * run - idle * (side > 0 ? 0.16 : -0.1), 0, side * idle * 0.12);
+      lo.rotation.x = run * (0.22 + Math.pow(Math.max(0, forward), 1.3) * 1.6) + idle * 0.12;
     };
     leg(J.legL, J.shinL, s, c, 1);
     leg(J.legR, J.shinR, -s, -c, -1);
@@ -80,7 +81,7 @@ export class Hero {
     // sword arm: carried low and back at a run, rested outward when idle
     J.armR.rotation.set(run * (0.62 - s * 0.22) + idle * (-0.12 + br * 0.02), 0, -0.42 - run * 0.1);
     J.foreR.rotation.set(-0.35 * run - idle * 0.5, 0, 0);
-    J.sword.rotation.set(run * 2.35 + idle * 2.35, 0, run * -0.35 + idle * -0.3);
+    J.sword.rotation.set(run * 3.78 + idle * 2.35, 0, run * 0.25 + idle * -0.3);
     const flap = Math.sin(t * 7.5) * 0.05 * run + Math.sin(t * 1.9) * 0.025;
     J.cape.rotation.set(run * 0.62 + flap, 0, -this.turn * 0.35 + Math.sin(t * 5.2) * 0.03 * run);
     J.skirt.rotation.set(run * 0.17 + flap * 0.4, -run * s * 0.08, 0);
