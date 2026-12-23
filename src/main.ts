@@ -16,6 +16,7 @@ import { WayOn } from './world/way';
 import { World } from './world/world';
 import { CombatFx } from './world/combatfx';
 import { Enemies } from './enemies/enemies';
+import { WorldEvents } from './events/events';
 import { Telegraphs } from './world/telegraph';
 import { showBench } from './dev/bench';
 import { FxPreview } from './dev/fxpreview';
@@ -181,6 +182,7 @@ async function start() {
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
   quests?.enter(world);
   social.begin({ hero, camera, view: canvas, input, talk: quests?.talk, keep });
+  const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
     if (busy() || e.ctrlKey || e.metaKey || e.altKey) return; // keys belong to the open screen, or to the browser
@@ -189,6 +191,7 @@ async function start() {
     if (!query.has('debug')) return;
     if (e.code === 'KeyU') world.sky.nextHour(); // to try the light and weather
     if (e.code === 'KeyY') world.sky.nextWeather();
+    if (e.code === 'KeyO') events.begin();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); eye.scroll(e.deltaY); }, { passive: false });
   const follow = (dt: number) => eye.follow(dt, hero, boss.lean(), screen);
@@ -224,6 +227,7 @@ async function start() {
   const travel = async (next: MapDef) => {
     await Promise.all([loadAssets(next.skin), Enemies.fetch(next.encounters)]); // download before letting go of the old map, so a lost connection leaves it standing
     loot.leave();
+    events.leave();
     props?.dispose();
     combat.clear();
     warnings.clear();
@@ -302,6 +306,7 @@ async function start() {
         camera,
         combat,
         enemies,
+        events,
         fall,
         fight,
         help,
@@ -344,6 +349,7 @@ async function start() {
             enemies.update(dt, t);
             loot.update(dt, t);
             follow(dt);
+            events.update(dt, false);
             world.sky.advance(dt);
           },
         }),
@@ -378,6 +384,7 @@ async function start() {
     boss,
     bossEvents,
     combat,
+    events,
     fall,
     fight,
     hero,
@@ -471,6 +478,7 @@ async function start() {
       eye.intro = title.share > 0 ? { view, share: title.share } : null;
       if (!eye.intro) title = null;
     }
+    events.update(held, begun && !busy(), stage.on);
     world.sky.advance(held);
     quality.frame(raw * 1000); // before drawing: a new picture size empties the canvas
     tick(t);
