@@ -1,4 +1,4 @@
-import { given, learnedAt, levelOf, progressOf, RANK } from '../game/levels';
+import { experienceOf, given, learnedAt, levelOf, RANK } from '../game/levels';
 import { read, write } from '../game/save';
 import type { Move } from './moves';
 
@@ -75,10 +75,14 @@ export class Forms {
   has(id: FormId) { for (const m of [this.picked, this.also]) for (const f of m.values()) if (f === id) return true; return false; }
   /** 1 to 30. */
   get level() { return levelOf(this.earned); }
-  /** 0 to 1 on the way to the next level, or null at the last one. */
-  get progress() { return progressOf(this.earned); }
+  /** Experience since this level began, and how much the next one takes. Null at the last level. */
+  get experience() { return experienceOf(this.earned); }
+  /** Experience since the very start. */
+  get total() { return this.earned; }
   /** Whether the hero has this ability yet. */
   knows(move: Move) { const role = this.list.find((a) => a.move === move)?.role; return !role || this.level >= learnedAt(role); }
+  /** The level that brings an ability. */
+  levelOf(move: Move) { return learnedAt(this.list.find((a) => a.move === move)?.role ?? ''); }
   /** A learned ability that has never been used, if there is one. */
   get fresh() { return this.learnable.find((m) => this.knows(m) && !this.used.has(m)); }
   /** Remembers that an ability was used, so nothing points at it any more. */

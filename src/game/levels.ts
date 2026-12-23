@@ -28,10 +28,10 @@ export const RANK = { most: 5, damage: 0.1, sooner: 0.05 };
 
 /** Level for this much experience. */
 export const levelOf = (earned: number) => 1 + TOTAL.filter((n) => n <= earned).length;
-/** 0 to 1 on the way to the next level, or null at the last one. */
-export function progressOf(earned: number) {
+/** Experience since this level began, and how much the next one takes. Null at the last level. */
+export function experienceOf(earned: number) {
   const level = levelOf(earned), from = TOTAL[level - 2] ?? 0;
-  return level >= CAP ? null : (earned - from) / (TOTAL[level - 1] - from);
+  return level >= CAP ? null : { have: earned - from, need: TOTAL[level - 1] - from };
 }
 /** How many times a gift has come by this level. */
 export const given = (gift: Gift, level: number) => Object.entries(GIFTS).filter(([at, g]) => g === gift && +at <= level).length;

@@ -34,6 +34,7 @@ import { soundBoss } from './boss/sounds';
 import { type Find, Props } from './props/props';
 import { read, takeTurn, write } from './game/save';
 import { found } from './props/found';
+import { clock, reached, rememberClock } from './game/clock';
 import { Fall } from './game/fall';
 import * as journey from './game/journey';
 import { atlas, loadAtlas, mapOpen } from './ui/atlas';
@@ -50,8 +51,7 @@ import { AbilityScreen } from './ui/abilities';
 import { Quests } from './quests/quests';
 import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
-import { HealthBar } from './ui/healthbar';
-import { SkillRow } from './ui/skillrow';
+import { Hud, slots } from './ui/hud';
 import * as loading from './ui/loading';
 import { pauseMenu } from './ui/pause';
 import { elsewhere } from './ui/elsewhere';
@@ -158,9 +158,8 @@ async function start() {
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
-  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
-  const skills = new SkillRow(hero, hero.forms.list.filter((a) => a.role !== 'dodge'), document.querySelector('#health')!);
-  if (!still && !previewFx) remember(hero.forms);
+  const hud = new Hud(hero, slots(hero.forms.list), document.querySelector('#hint')!), caption = new Caption();
+  if (!still && !previewFx) { remember(hero.forms); rememberClock(); hero.forms.watch((up) => { if (up) reached(hero.forms.level); }); }
   const abilities = new AbilityScreen(hero.forms);
   fight.on('death', ({ target }) => { if (target.side === 'enemy' && !(target as { noLoot?: boolean }).noLoot) hero.forms.learn(target.health.max); });
   let home = spawn; // where the hero comes back after falling
@@ -225,7 +224,7 @@ async function start() {
   fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
   const SKILLS = hero.forms.list.filter((a) => a.role !== 'dodge').map((a, i) => [`skill${i + 1}` as Action, a.move] as const);
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move));
-  skills.follow(input);
+  hud.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
   quests?.enter(world);
   const fps = document.querySelector<HTMLElement>('#fps')!;
@@ -359,9 +358,9 @@ async function start() {
         enemies,
         fall,
         fight,
-        healthBar,
         help,
         hero,
+        hud,
         input,
         keys,
         loot,
@@ -376,7 +375,6 @@ async function start() {
         scenes: { opening, ending: ending(() => lamp) } as Record<string, Script>,
         set,
         settings,
-        skills,
         sounds,
         stage,
         sun,
@@ -519,21 +517,21 @@ async function start() {
     if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250 && !mapOpen()) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));
     t += dt;
+    if (!title) clock.seconds += Math.min(0.25, raw); // time in the world, for the pace of levels
     const held = screen.open ? 0 : dt; // the fight and the day wait while the gear screen is open
     portal(held);
     if (owed && !stage.on && !busy() && Math.hypot(hero.pos.x + 50, hero.pos.z + 3) < 7) void playEnding();
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
-    for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move)) strike(move);
+    for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move) && hero.affords(move)) strike(move);
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));
     if (!busy() && !stage.on) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);
     music.update(dt);
     loot.update(held, t);
-    healthBar.update(dt, t);
+    hud.update(dt, t);
     action.update(dt, world.map);
-    skills.update(held);
     if (!stage.on) caption.update(dt);
     if (begun && !busy() && !stage.on) help.update(dt, enemies.heat > 0, warnings.near(hero.pos, 8));
     follow(dt);
