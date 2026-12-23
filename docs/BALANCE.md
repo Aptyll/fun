@@ -18,6 +18,7 @@ single number, and change `PLAYERS` once real people have played.
 - Each map starts two levels above the one before, for enemies and for chests, so gear keeps improving.
 - A fall never costs gear. Beaten enemies stay beaten for four minutes, long enough to walk back. After that a fight returns one level higher, two at most.
 - Bosses never get weaker. Someone stuck needs better dodging or better gear.
+- No blow should take more than about 70% of the health of a hero with the usual gear for that place. Without gear, the last boss fells a hero in one or two blows.
 
 ## Where to change it
 `src/game/difficulty.ts` holds the numbers for all enemies and bosses together. Single enemies: the first lines of their files in `src/enemies/`.
