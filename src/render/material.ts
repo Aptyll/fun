@@ -333,7 +333,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           vec3 gn = inverseTransformDirection(normal, viewMatrix);
           vec3 pool = texture2D(uGlowMap, (vWPos.xz + gn.xz*0.9 - uSunRect.xy)*uSunRect.zw).rgb;
           float over = vWPos.y - (texture2D(uGroundMap, (vWPos.xz - uGroundRect.xy)*uGroundRect.zw).a*4.0 - 2.0);
-          reflectedLight.indirectDiffuse += material.diffuseColor * pool * uHush * (1.0 - smoothstep(0.4, 4.5, over)) * smoothstep(-6.0, -0.5, over);
+          reflectedLight.indirectDiffuse += material.diffuseColor * pool * uHush * ${village ? 'woke * ' : ''}(1.0 - smoothstep(0.4, 4.5, over)) * smoothstep(-6.0, -0.5, over);
         }` : ''}`)
       .replace('#include <opaque_fragment>', `
         ${o.late ?? ''}
