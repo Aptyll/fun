@@ -61,7 +61,7 @@ export async function loadAssets(): Promise<Assets> {
     }),
     kit('trees', { ground: 0.8, rim: 0.4, branch: true }),
     kit('machines', { ground: 0.25, rim: 0.5 }, (m) => { m.emissiveIntensity = 1.25; }),
-    kit('hero', { hero: true }, (m) => { m.emissiveIntensity = 4; }),
+    kit('hero', { abyss: true, hero: true }, (m) => { m.emissiveIntensity = 4; }),
     json('trees.json'), json('hero.json'), tex('ground.webp', true), tex('ground_n.webp', false), tex('noise.png', false), tex('leaves.webp', false),
   ]);
   return { stone, cliffs, canyon, trees, machines, hero, pads, rig, ground, groundN, noise, leaves };

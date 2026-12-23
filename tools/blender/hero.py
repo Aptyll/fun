@@ -1,4 +1,4 @@
-"""The Warden: ivory coat, layered steel, crimson cape, ember greatsword.
+"""The Warden: an ember spirit in a deep crimson hood, ivory coat and layered steel, with an ember greatsword.
 
 One skinned body plus cloth sheets and the sword. Bones have no rest rotation, so
 the game poses them directly; joints and cloth rest shapes live in hero.json.
@@ -12,7 +12,7 @@ from sculpt import *
 S40, C40 = 0.643, 0.766
 RIG = {"hips": (None, (0, 0, 0.98)), "spine": ("hips", (0, 0, 1.10)), "chest": ("spine", (0, 0.01, 1.27)),
        "neck": ("chest", (0, 0.02, 1.56)), "head": ("neck", (0, 0.0, 1.655)),
-       "hair0": ("head", (0, 0.15, 1.89)), "hair1": ("hair0", (0, 0.215, 1.77)), "hair2": ("hair1", (0, 0.24, 1.62)), "hair3": ("hair2", (0, 0.245, 1.47))}
+       "tail0": ("head", (0, 0.200, 1.865)), "tail1": ("tail0", (0, 0.262, 1.77)), "tail2": ("tail1", (0, 0.284, 1.66)), "tail3": ("tail2", (0, 0.286, 1.55))}
 for n, s in (("L", 1), ("R", -1)):
     RIG.update({
         "clav" + n: ("chest", (s * 0.07, 0.0, 1.49)), "pad" + n: ("clav" + n, (s * 0.235, 0.01, 1.475)), "arm" + n: ("clav" + n, (s * 0.24, 0.01, 1.47)),
@@ -24,6 +24,7 @@ AT = {k: Vector(p) for k, (_, p) in RIG.items()}
 HAND, HEAD = 1.22, 1.13  # heroic proportions: oversized hands and head
 GRIP = 0.088 * HAND  # wrist to the centre of the closed fist
 CLOTH = {}
+EYES = []  # measured from the head joint, for the glow sprites
 
 
 def mats():
@@ -35,8 +36,10 @@ def mats():
     paint("gold", dark="#80491a", mid="#cf9038", light="#f7cd6c", edge="#fff3c0", cavity="#30141c", wear=0.8, wear_r=0.008, bump=0.04, ao_dist=0.05, scale=5, rough=0.33, metal=0.75)
     paint("leather", dark="#33212a", mid="#573a38", light="#80594a", edge="#b8906e", cavity="#160a12", wear=0.7, wear_r=0.01, bump=0.15, ao_dist=0.08, scale=5, rough=0.72)
     paint("trouser", dark="#2a2733", mid="#443e4c", light="#5f5663", edge="#82788a", cavity="#120e18", wear=0.4, wear_r=0.01, bump=0.12, ao_dist=0.09, scale=5, streak=(1, 1, 0.4), rough=0.85)
-    paint("skin", dark="#c07e64", mid="#e8ae8e", light="#fbd3b4", edge="#ffd8ba", cavity="#8a4040", wear=0.25, wear_r=0.012, bump=0.02, ao_dist=0.045, scale=4, rough=0.55)
-    paint("hair", dark="#9d93ac", mid="#d8d1dc", light="#ffffff", edge="#ffffff", cavity="#4a3a5c", wear=0.8, wear_r=0.012, bump=0.2, ao_dist=0.05, scale=5, streak=(2.5, 2.5, 0.4), rough=0.55)
+    paint("hood", dark="#420a18", mid="#7a1626", light="#ab2a33", edge="#ec7a64", cavity="#1c0612", wear=0.7, wear_r=0.012, bump=0.16, ao_dist=0.10, scale=3.5, streak=(1.4, 1.4, 0.2), rough=0.78)
+    paint("char", dark="#1c1518", mid="#2c2124", light="#43322f", edge="#7a4a34", cavity="#0a0607", wear=0.6, wear_r=0.01, bump=0.25, ao_dist=0.05, scale=6, rough=0.8, embers="#ff7a1c")
+    paint("void", dark="#000000", mid="#000000", light="#000000", edge="#000000", cavity="#000000", bump=0, wear=0, rough=1.0)
+    paint("eye", dark="#ffb52e", mid="#ffc844", light="#ffe08a", emit="#ffb42a", bump=0, wear=0)
     paint("ink", dark="#1a1018", mid="#241620", light="#33202c", cavity="#0a0508", bump=0, wear=0, rough=0.6)
     paint("glow", dark="#ff7a20", mid="#ff9a38", light="#ffd080", emit="#ff7a1c", bump=0, wear=0)
     paint("vial", dark="#d01838", mid="#ff3050", light="#ff8090", emit="#e01838", bump=0, wear=0, rough=0.2)
@@ -233,7 +236,7 @@ def hand(s):
     th = [at(-0.055, 0.0, 0.040), at(-0.030, -0.028, 0.056), at(0.004, -0.040, 0.046), at(0.026, -0.036, 0.034)]
     f = blend(0.010, f, *[limb(p, q, 0.019 - 0.001 * i, 0.017) for i, (p, q) in enumerate(zip(th, th[1:]))])
     lo, hi = np.array(H + D * 0.05) - 0.14, np.array(H + D * 0.05) + 0.14
-    fist = [clay(f, lo, hi, 0.0065, "leather", 1300, smooth=1)]
+    fist = [clay(f, lo, hi, 0.0065, "char", 1300, smooth=1)]
 
     def back(u, v):  # plate over the back of the hand
         w = -0.052 + 0.104 * u
@@ -326,92 +329,107 @@ def collar():
         d = np.sqrt(((r - 1) * 0.115) ** 2 + ((p[:, 2] - z) * 0.80) ** 2)
         fold = 0.007 * np.sin(np.arctan2((p[:, 2] - z), (r - 1) * 0.115) * 3 + a * 2.0) + 0.004 * np.sin(a * 5 + p[:, 2] * 60)
         return d - 0.046 - fold
-    c = clay(cowl, (-0.22, -0.24, 1.42), (0.22, 0.22, 1.64), 0.009, "crimson", 1700, smooth=1)
+    c = clay(cowl, (-0.22, -0.24, 1.42), (0.22, 0.22, 1.64), 0.009, "hood", 1700, smooth=1)
     skin(c, lambda p: {"chest": 0.6, "neck": 0.4}, ORDER)
 
     def tall(u, v):  # standing collar, open at the front
         a = math.radians(38 + 284 * u)
         h = 0.5 - 0.5 * math.cos(a)
         r = 0.176 - 0.028 * v
-        return (r * math.sin(a), 0.022 - r * 0.93 * math.cos(a), 1.505 + (0.055 + 0.085 * h) * (1 - v) + 0.0 * v)
+        return (r * math.sin(a), 0.022 - r * 0.93 * math.cos(a), 1.505 + (0.045 + 0.050 * h) * (1 - v))
     t = plate(tall, 22, 4, 0.010, "ivory", "gold", 0.0075, sides="LRT")
     skin(t, "chest", ORDER)
     return [c] + t
 
 
 def head():
+    """No face: a deep hood, darkness, and two gold eyes. The hood's long point swings on the tail bones."""
     o = AT["head"]
     V = lambda x, y, z: (o.x + x, o.y + y, o.z + z)
-    f = blend(0.035, ball(V(0, 0.018, 0.205), (0.118, 0.142, 0.138)), ball(V(0, -0.040, 0.095), (0.088, 0.088, 0.085)), limb(V(-0.028, -0.103, 0.022), V(0.028, -0.103, 0.022), 0.026, 0.026))
-    f = blend(0.022, f, ball(V(0.066, -0.075, 0.118), 0.036), ball(V(-0.066, -0.075, 0.118), 0.036), limb(V(-0.066, -0.100, 0.188), V(0.066, -0.100, 0.188), 0.026, 0.026),
-              limb(V(-0.078, 0.0, 0.055), V(-0.030, -0.095, 0.025), 0.026, 0.022), limb(V(0.078, 0.0, 0.055), V(0.030, -0.095, 0.025), 0.026, 0.022))
-    f = carve(0.016, f, ball(V(0.047, -0.150, 0.150), (0.032, 0.034, 0.019)), ball(V(-0.047, -0.150, 0.150), (0.032, 0.034, 0.019)))
-    f = blend(0.012, f, limb(V(0, -0.125, 0.168), V(0, -0.156, 0.108), 0.012, 0.0185), ball(V(0.014, -0.140, 0.100), 0.0125), ball(V(-0.014, -0.140, 0.100), 0.0125))
-    f = blend(0.008, f, limb(V(-0.022, -0.124, 0.063), V(0.022, -0.124, 0.063), 0.0085, 0.0085), limb(V(-0.017, -0.124, 0.050), V(0.017, -0.124, 0.050), 0.0095, 0.0095))
-    f = carve(0.006, f, limb(V(-0.030, -0.139, 0.0565), V(0.030, -0.139, 0.0565), 0.0035, 0.0035))
-    for s in (1, -1):
-        f = blend(0.012, f, ball(V(s * 0.119, 0.012, 0.132), (0.016, 0.026, 0.040)))
-        f = carve(0.008, f, ball(V(s * 0.136, 0.004, 0.136), (0.010, 0.014, 0.024)))
-    f = blend(0.03, f, limb((0, 0.022, 1.53), V(0, 0.020, 0.07), 0.064, 0.062))
-    face = clay(f, (o.x - 0.17, o.y - 0.2, 1.50), (o.x + 0.17, o.y + 0.2, o.z + 0.37), 0.0072, "skin", 2600, smooth=1)
-    skin(face, along(("neck", None, 0), ("head", 1.655, 0.07))(lambda q: q.z), ORDER)
-    eyes = []
-    for s in (1, -1):
-        e = lathe([(0.001, -0.016), (0.012, -0.012), (0.0165, 0), (0.012, 0.012), (0.001, 0.016)], "ivory", 10, loc=V(s * 0.047, -0.113, 0.151), rot=(0, 90, 0), scale=(1.0, 0.9, 1.75))
-        i = ell_ball(0.0105, "glow", V(s * 0.043, -0.124, 0.151))
-        pu = ell_ball(0.0045, "ink", V(s * 0.0425, -0.1325, 0.151))
-        lash = lock([V(s * 0.018, -0.131, 0.158), V(s * 0.045, -0.136, 0.171), V(s * 0.076, -0.112, 0.160)], 0.0065, 0.004, "ink", V(0, 0, 0.15), root=0.5)
-        brow = lock([V(s * 0.013, -0.140, 0.180), V(s * 0.045, -0.138, 0.200), V(s * 0.088, -0.098, 0.206)], 0.0125, 0.009, "hair", V(0, 0, 0.17), root=0.8)
-        eyes += [e, i, pu, lash, brow]
-    eyes.append(tube([V(0.052, -0.121, 0.205), V(0.062, -0.121, 0.165), V(0.066, -0.115, 0.125), V(0.060, -0.112, 0.095)], [0.001, 0.0032, 0.0032, 0.001], "crimson", 5, subdiv=2))  # scar
-    eyes.append(tube([V(-0.031, -0.124, 0.053), V(-0.012, -0.1345, 0.0565), V(0.012, -0.1345, 0.0565), V(0.032, -0.123, 0.055)], [0.001, 0.003, 0.003, 0.001], "ink", 5, subdiv=2))
-    # hair: a cap with swept-back locks, loose fringe, and a long tail
-    C = V(0, 0.02, 0.17)
-    capf = blend(0.02, ball(V(0, 0.032, 0.222), (0.129, 0.146, 0.134)), ball(V(0, 0.09, 0.16), (0.105, 0.085, 0.10)))
-    face_cut = blend(0.03, ball(V(0, -0.15, 0.12), (0.105, 0.115, 0.125)), ball(V(0, -0.03, 0.02), (0.2, 0.1, 0.09)))
-    hair = [clay(carve(0.02, capf, face_cut), V(-0.17, -0.17, 0.0), V(0.17, 0.22, 0.40), 0.010, "hair", 900)]
-    L = []
-    rnd = random.Random(5)
-    for row, (z, y, n, lift, ln, w) in enumerate(((0.300, -0.085, 5, 0.100, 0.24, 0.052), (0.330, -0.020, 6, 0.075, 0.26, 0.052), (0.318, 0.060, 5, 0.045, 0.22, 0.054))):
-        for i in range(n):
-            t = (i / (n - 1) * 2 - 1)
-            a = t * 1.15
-            x = math.sin(a) * (0.112 + 0.012 * row)
-            zz = z - (1 - math.cos(a)) * 0.17
-            j = rnd.uniform(-1, 1)
-            up = lift * (1 - 0.55 * abs(t)) * (1 + 0.35 * j)
-            out = x * 0.75 + j * 0.012
-            L.append(([V(x * 0.96, y, zz - 0.02), V(x + out * 0.25, y + ln * 0.25, zz + up * 0.75), V(x + out * 0.5, y + ln * 0.62, zz + up * 0.72 - 0.02), V(x + out * 0.85 + j * 0.01, y + ln * (1.0 + 0.14 * j), zz + up * (0.1 + 0.8 * (i % 2)) - 0.045)], w * (1 + 0.2 * j), 0.020))
-    for s in (1, -1):  # temples and nape
-        L += [([V(s * 0.105, -0.065, 0.250), V(s * 0.134, -0.080, 0.195), V(s * 0.134, -0.068, 0.120), V(s * 0.118, -0.082, 0.060)], 0.023, 0.012),
-              ([V(s * 0.118, -0.010, 0.225), V(s * 0.150, 0.030, 0.190), V(s * 0.150, 0.075, 0.115), V(s * 0.150, 0.110, 0.040)], 0.036, 0.018),
-              ([V(s * 0.095, 0.080, 0.190), V(s * 0.118, 0.130, 0.140), V(s * 0.112, 0.155, 0.060), V(s * 0.125, 0.175, -0.010)], 0.038, 0.018),
-              ([V(s * 0.030, 0.120, 0.170), V(s * 0.050, 0.160, 0.110), V(s * 0.055, 0.165, 0.030), V(s * 0.065, 0.185, -0.035)], 0.036, 0.018)]
-    # fringe falling over one brow
-    L += [([V(-0.020, -0.090, 0.300), V(-0.052, -0.150, 0.300), V(-0.088, -0.158, 0.240), V(-0.098, -0.142, 0.175)], 0.027, 0.013),
-          ([V(0.010, -0.090, 0.305), V(-0.008, -0.160, 0.305), V(-0.034, -0.176, 0.250), V(-0.036, -0.168, 0.196)], 0.023, 0.012),
-          ([V(0.035, -0.090, 0.300), V(0.062, -0.146, 0.305), V(0.096, -0.146, 0.250), V(0.112, -0.120, 0.180)], 0.026, 0.013)]
-    hair += [lock(p, w, t, "hair", C) for p, w, t in L]
-    skin(eyes + hair, "head", ORDER)
-    tie = cyl(0.034, 0.045, "gold", 10, 0.006, loc=(0, 0.150, 1.865), rot=(-52, 0, 0))
-    skin([tie], "hair0", ORDER)
-    h = [AT["hair%d" % i] for i in range(4)]
-    end = h[3] + Vector((0, 0.0, -0.17))
-    tail = []
-    for dx, w, k in ((0, 0.050, 1.0), (0.030, 0.036, 0.86), (-0.032, 0.036, 0.90), (0.012, 0.032, 1.08)):
-        dy = 0.0 if dx == 0 else -0.012
-        pts = [h[0] + Vector((dx * 0.2, 0.0, 0))] + [q + Vector((dx * 1.2, dy, 0)) for q in h[1:]] + [h[3].lerp(end, k) + Vector((dx * 1.6, dy, 0))]
-        tail.append(lock(pts, w, 0.026, "hair", (dx, 0.0, 1.62), root=0.45, belly=0.45))
-    skin(tail, along(("hair0", None, 0), ("hair1", -h[1].z, 0.10), ("hair2", -h[2].z, 0.12), ("hair3", -h[3].z, 0.12))(lambda q: -q.z), ORDER)
-    out = [face] + eyes + hair + [tie] + tail
+    outer = blend(0.07, ball(V(0, 0.035, 0.185), (0.186, 0.195, 0.180)), ball(V(0, -0.075, 0.150), (0.152, 0.140, 0.165)),
+                  limb(V(0, -0.080, 0.262), V(0, 0.060, 0.335), 0.062, 0.085), limb(V(0, 0.060, 0.315), V(0, 0.185, 0.235), 0.090, 0.070),
+                  limb(V(0, 0.015, -0.135), V(0, 0.020, 0.060), 0.168, 0.150, (1.12, 0.92, 1)))
+    # soft folds fanning back from the brow and gathering at the neck
+    folded = ripple(outer, 0.0065, lambda p: np.sin(np.arctan2(p[:, 0], p[:, 2] - (o.z + 0.10)) * 9 + p[:, 1] * 9) * np.clip((p[:, 1] - o.y + 0.10) / 0.15, 0, 1)
+                    + 0.8 * np.sin((p[:, 2] - o.z) * 75 + np.abs(p[:, 0]) * 28) * np.exp(-((p[:, 2] - o.z + 0.01) / 0.06) ** 2))
+    # the opening faces forward and up, so the eyes stay visible from the high game camera
+    tilt = math.radians(24)
+    D = np.array((0, -math.cos(tilt), math.sin(tilt)))
+    Up = np.array((0, math.sin(tilt), math.cos(tilt)))
+    mid = np.array(V(0, 0.0, 0.148))
+
+    def rim(a):  # pointed at the top, rounded at the chin
+        c = math.cos(a)
+        return 0.134 * math.sin(a) * (1 - 0.42 * max(0, c) ** 1.4 - 0.16 * max(0, -c) ** 2), (0.172 if c > 0 else 0.140) * math.copysign(abs(c) ** (0.80 if c > 0 else 0.92), c)
+    A = [rim(TAU * i / 72) for i in range(72)]
+    ang = np.unwrap([math.atan2(x, z) for x, z in A])
+    rad = np.array([math.hypot(x, z) for x, z in A])
+
+    def opening(p):
+        q = p - mid
+        x, z, d = q[:, 0], q @ Up, q @ D
+        t = np.mod(np.arctan2(x, z), TAU)
+        return np.maximum(np.hypot(x, z) - np.interp(t, np.append(ang, ang[0] + TAU), np.append(rad, rad[0])), 0.02 - d)
+    inner = blend(0.05, ball(V(0, 0.035, 0.185), (0.162, 0.172, 0.160)), ball(V(0, -0.075, 0.150), (0.134, 0.150, 0.148)))
+    shell = carve(0.006, folded, inner, opening)
+    hood = clay(shell, V(-0.26, -0.28, -0.26), V(0.26, 0.32, 0.48), 0.0085, "hood", 5600, smooth=1)
+    hood.data.materials.append(MATS["plum"])  # the lining darkens toward the void
+    mids = np.array([tuple(q.center) for q in hood.data.polygons])
+    for q, d in zip(hood.data.polygons, inner(mids)):
+        q.material_index = int(d < 0.006)
+    skin(hood, along(("chest", None, 0), ("neck", 1.565, 0.05), ("head", 1.655, 0.09))(lambda q: q.z), ORDER)
+
+    def surface(f, x, z):  # first hit of f looking in along the opening
+        p = mid + np.array((x, 0, 0)) + Up * z + D * 0.4
+        for _ in range(80):
+            p = p - D * float(f(p[None])[0]) * 0.8
+        return p
+    edge = [Vector(surface(outer, x * 1.03, z * 1.03)) for x, z in A]
+    trim = tube(edge + edge[:2], 0.0110, "gold", 6, subdiv=1)
+    roll = tube([p + Vector(D) * -0.016 + (p - Vector(mid)).normalized() * 0.017 for p in edge + edge[:2]], 0.017, "hood", 7, subdiv=1)
+    seam = []
+    for t in np.linspace(0.04, 0.93, 16):  # raised stitching from the peak of the opening over the crown
+        d = np.array((0, -math.cos(t * 2.5 + 0.55), math.sin(t * 2.5 + 0.55)))
+        p = np.array(V(0, 0.030, 0.190)) + d * 0.45
+        for _ in range(60):
+            p = p - d * float(outer(p[None])[0]) * 0.7
+        seam.append(p + d * 0.003)
+    face = [trim, roll, tube(seam, [0.004] + [0.0085] * 14 + [0.004], "gold", 6, subdiv=2)]
+    for g in (prism([(0, 0.050), (0.030, 0.012), (0.018, -0.022), (0, -0.040), (-0.018, -0.022), (-0.030, 0.012)], 0.026, "gold", 0.005), prism([(0, 0.028), (0.014, 0.006), (0, -0.022), (-0.014, 0.006)], 0.040, "glow", 0.003)):
+        face.append(xf(g, loc=edge[0] + Vector((0, -0.004, 0.012)), rot=(-38, 0, 0)))  # brow piece with an ember
+    dark = blend(0.04, ball(V(0, 0.045, 0.185), (0.155, 0.140, 0.155)), ball(V(0, 0.005, 0.10), (0.130, 0.105, 0.12)))
+    face.append(clay(dark, V(-0.18, -0.18, -0.06), V(0.18, 0.22, 0.38), 0.015, "void", 700))
+    for s in (1, -1):  # large slanted eyes that float just in front of the dark
+        shape = [(-0.036, -0.016), (-0.020, -0.028), (0.004, -0.030), (0.027, -0.018), (0.044, 0.006), (0.054, 0.036), (0.030, 0.027), (0.004, 0.015), (-0.022, 0.000)]
+        bm = bmesh.new()
+        rows = [[bm.verts.new(Vector(surface(dark, s * (0.058 + x * k), 0.002 + z * k)) + Vector(D) * off) for x, z in shape] for off, k in ((0.030, 1.0), (0.042, 0.70))]
+        for i in range(len(shape)):
+            j = (i + 1) % len(shape)
+            bm.faces.new((rows[0][i], rows[0][j], rows[1][j], rows[1][i]))
+        bm.faces.new(rows[1])
+        bm.faces.new(rows[0][::-1])
+        face.append(kit._finish(bm, "eye", "eye", 0, 0))
+    skin(face, "head", ORDER)
+    # the hood's point: a long soft tail with gold rings and an ember tassel
+    h = [AT["tail%d" % i] for i in range(4)]
+    end = h[3] + Vector((0, 0.0, -0.115))
+    tail = [tube([Vector(V(0, 0.110, 0.250))] + h + [end], [0.082, 0.068, 0.053, 0.041, 0.030, 0.012], "hood", 12, subdiv=5, ridges=4, ridge=0.07, twist=0.25)]
+    for q, d, R in ((h[1].lerp(h[2], 0.45), h[2] - h[1], 0.050), (h[3], end - h[3], 0.036)):
+        ring = lathe([(R * 0.86, -0.014), (R, -0.010), (R * 1.06, 0.0), (R, 0.010), (R * 0.86, 0.014)], "gold", 12)
+        m = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix().to_4x4()
+        m.translation = q
+        ring.data.transform(m)
+        tail.append(ring)
+    tail.append(lathe([(0.001, -0.050), (0.016, -0.026), (0.020, -0.004), (0.010, 0.016), (0.001, 0.020)], "glow", 8, loc=end + Vector((0, 0, -0.018))))
+    tail.append(lathe([(0.012, -0.004), (0.022, 0.002), (0.020, 0.018), (0.010, 0.024)], "gold", 8, loc=end + Vector((0, 0, -0.006))))
+    skin(tail, along(("head", None, 0), ("tail0", -h[0].z + 0.01, 0.08), ("tail1", -h[1].z, 0.10), ("tail2", -h[2].z, 0.11), ("tail3", -h[3].z, 0.11))(lambda q: -q.z), ORDER)
+    eyes = [sum((v.co for v in e.data.vertices), Vector()) / len(e.data.vertices) for e in face[-2:]]
+    out = [hood] + face + tail
     m = enlarge(out, (0, 0.01, 1.60), HEAD, 0.045)
-    for k in ("head", "hair0", "hair1", "hair2", "hair3"):
+    for k in ("head", "tail0", "tail1", "tail2", "tail3"):
         AT[k] = m @ AT[k]
+    EYES.extend(m @ e - AT["head"] for e in eyes)
     return out
-
-
-def ell_ball(r, mat, loc):
-    return lathe([(0.001, -r), (r * 0.7, -r * 0.7), (r, 0), (r * 0.7, r * 0.7), (0.001, r)], mat, 8, loc=loc)
 
 
 def cape():
@@ -496,6 +514,7 @@ def build():
     out = [group("body", body), group("cape", [cape()], (3, 0, 0)), group("tailL", [tails(1)], (-3, 0, 0)), group("tailR", [tails(-1)], (-5, 0, 0)),
            group("tabard", [tabard()], (5, 0, 0)), group("sword", sword(), (7, 0, 0))]
     for o in out:
+        o.data.validate()
         print(o.name, sum(len(p.vertices) - 2 for p in o.data.polygons), "tris", flush=True)
     return out
 
@@ -508,11 +527,11 @@ if __name__ == "__main__":
             ob.location = (0, 0, 0)
         o[-1].location = (-0.9, 0.0, 0.45)
         root = prev.rsplit(".", 1)[0]
-        for tag, cam, look, fov, res in (("front", (1.6, -5.2, 1.9), (-0.1, 0, 1.05), 25, (760, 760)), ("back", (-2.2, 4.8, 2.6), (-0.1, 0, 1.05), 25, (760, 760)), ("face", (0.55, -1.5, 1.95), (0, 0, 1.78), 26, (640, 640))):
+        for tag, cam, look, fov, res in (("front", (1.6, -5.2, 1.9), (-0.1, 0, 1.05), 25, (760, 760)), ("back", (-2.2, 4.8, 2.6), (-0.1, 0, 1.05), 25, (760, 760)), ("face", (0.7, -1.75, 2.35), (0, 0, 1.74), 26, (640, 640))):
             preview("hero", o, f"{root}_{tag}.png", cam=cam, look=look, fov=fov, res=res, spp=8)
     else:
         bake("hero", o, 2048, spp=10, emissive=True, margin=0.002, draft=draft, attributes=True)
         g = lambda p: [round(p[0], 4), round(p[2], 4), round(-p[1], 4)]
-        js = dict(grip=GRIP, bones=[dict(name=k, parent=p, at=g(AT[k] - (AT[p] if p else Vector()))) for k, (p, _) in RIG.items()],
+        js = dict(grip=GRIP, eyes=[g(e) for e in EYES], bones=[dict(name=k, parent=p, at=g(AT[k] - (AT[p] if p else Vector()))) for k, (p, _) in RIG.items()],
                   cloth={k: dict(c, rest=[x for p in c["rest"] for x in g(p)]) for k, c in CLOTH.items()})
         json.dump(js, open(os.path.join(OUT, "hero.json"), "w"))

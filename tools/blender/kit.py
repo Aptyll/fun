@@ -281,11 +281,12 @@ def srgb(h):
 
 def paint(name, dark, mid, light, edge=None, cavity="#2a1a2c", top=None, rough=0.85, metal=0.0,
           wear=0.5, wear_r=0.05, bump=0.25, ao_dist=0.6, scale=1.0, cracks=0.0, streak=None,
-          emit=None, emit_power=1.0, worn_metal=0.0):
+          emit=None, emit_power=1.0, worn_metal=0.0, embers=None):
     """Register a hand-painted looking material.
 
     dark/mid/light drive brushy patches, `edge` the worn edge highlight, `top`
-    tints upward faces (dust, moss), `streak` gives directional grain (x,y,z).
+    tints upward faces (dust, moss), `streak` gives directional grain (x,y,z),
+    `embers` lights a net of glowing cracks in that colour.
     """
     mat = bpy.data.materials.new(name)
     if mat.node_tree is None:
@@ -360,9 +361,15 @@ def paint(name, dark, mid, light, edge=None, cavity="#2a1a2c", top=None, rough=0
         r = g.n("NodeReroute")
         r.name = "R_" + nm
         g.put(r.inputs[0], s)
-    r = g.n("ShaderNodeRGB")
+    if embers:
+        cr = g.n("ShaderNodeTexVoronoi", {"Vector": wco, "Scale": 2.6 * scale}, feature="DISTANCE_TO_EDGE").outputs[0]
+        hot = g.m("MULTIPLY", g.rng(cr, 0.034, 0.006), g.rng(g.noise(co, 1.5 * scale, 2), 0.46, 0.62))
+        glow = g.mix(hot, (0, 0, 0), srgb(embers))
+    else:
+        glow = g.n("ShaderNodeCombineColor", {0: em[0], 1: em[1], 2: em[2]}).outputs[0]
+    r = g.n("NodeReroute")
     r.name = "R_emit"
-    r.outputs[0].default_value = (*em, 1)
+    g.put(r.inputs[0], glow)
     out.name = "OUT"
     MATS[name] = mat
     return mat
