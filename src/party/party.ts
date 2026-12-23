@@ -136,8 +136,9 @@ export class Party {
 
   /** Those who were with the player last time take their places again, without a word. */
   gather(all: Member[]) {
+    const before = this.members.length;
     for (const m of all) if (!this.full && !this.has(m.id)) { this.members.push(m); m.join(this.leader); }
-    this.changed('members');
+    if (this.members.length > before) this.changed('members'); // with nobody there is nothing to store
   }
 
   /** `dt` is game time, so nothing runs out behind a menu. */

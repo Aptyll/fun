@@ -64,6 +64,7 @@ import { buttons, keys } from './input/bindings';
 import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
+import { Adventurers } from './adventurers';
 import { AbilityScreen } from './ui/abilities';
 import { toggleBook } from './ui/book';
 import { quest } from './quests/quest';
@@ -138,7 +139,7 @@ async function start() {
   scene.add(hero.root);
   const hud = new Hud(hero, slots(hero.forms.list), document.querySelector('#hint')!), caption = new Caption();
   if (!still && !previewFx) { remember(hero.forms); rememberClock(); hero.forms.watch((up) => { if (up) reached(hero.forms.level); }); }
-  const practice = new Practice({ A, pipe, scene, fx, camera, eye, hero, world: () => world, shine: () => light.shine(world.sky.live), company: (on) => { enemies.show(on); quests?.show(on); },
+  const practice = new Practice({ A, pipe, scene, fx, camera, eye, hero, world: () => world, shine: () => light.shine(world.sky.live), company: (on) => { enemies.show(on); quests?.show(on); adventurers.show(on); },
     dress: (h) => { new Look(A, h.outfit).wear(loot.gear.worn); h.wield(loot.gear.worn.blade?.kind); } });
   const carry = () => carries(hero.forms.list);
   carry();
@@ -203,7 +204,7 @@ async function start() {
   gamepad.rumble.listen(fight);
   input.add(gamepad);
   input.add(new Desktop(input, canvas, camera, fight.fighters));
-  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); }, people: () => quests?.folk ?? [] }));
+  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); adventurers.show(f); }, people: () => quests?.folk ?? [] }));
   stage.bystanders.push((on) => { enemies.blind = on; if (!on) pipe.lens.rest(); });
   onScreens(() => { input.paused = busy() || stage.on; });
   stage.changed = () => { input.paused = busy() || stage.on; };
@@ -237,6 +238,9 @@ async function start() {
   quests?.enter(world);
   social.begin({ hero, camera, view: canvas, input, talk: quests?.talk, keep });
   const together = setupParty({ hero, input, enemies, boss: () => boss.now, taken: () => !!quests?.talk.taken, keep, before: document.querySelector('#hint')! }), { party } = together;
+  const adventurers = new Adventurers({ pipe, scene, glow: fx, hero, fight, fx: combat, enemies, social, together, lit: (id) => query.has('folk') || (ROUTE.some((m) => m.id === 'hearthwick') ? villages.villageLit('hearthwick') : !!quests?.log.restored(id)), low: () => quality.level.name === 'low', keep });
+  if (!preview) await adventurers.enter(world.map);
+  together.gather((id) => adventurers.rejoin(id));
   const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), warm: () => pipe.warm(scene, fx, camera), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, quiet: () => !!quests && quiet(), asked: query.get('event') });
   // the map of this land: the land itself from above, under mist where the hero has not been
   const explored = new Explored(keep);
@@ -289,6 +293,7 @@ async function start() {
     await Promise.all([loadAssets(next.skin), Enemies.fetch(next.encounters)]); // download before letting go of the old map, so a lost connection leaves it standing
     loot.leave();
     events.leave();
+    adventurers.leave();
     props?.dispose();
     combat.clear();
     warnings.clear();
@@ -302,6 +307,7 @@ async function start() {
     props = await furnish();
     await enemies.enter(fights(next), tier());
     quests?.enter(world);
+    await adventurers.enter(next, next.arrive);
     meet();
     letGo([scene, fx], (kit) => ['weapons', 'wear'].includes(kit) || kit.startsWith('worn/')); // what the hero may put on at any moment stays
     spare(next.skin);
@@ -327,6 +333,7 @@ async function start() {
       fun: {
         // For the tools. One name to a line, in order: a shared line clashes in every merge
         abilities,
+        adventurers,
         classes: CLASSES,
         clock,
         climb: { levels, TOTAL },
@@ -393,6 +400,7 @@ async function start() {
           advance(dt, t, want) {
             social.move(dt);
             hero.update(dt, t, stage.steer ?? preview?.steer(want) ?? want);
+            adventurers.update(dt, t);
             enemies.update(dt, t);
             loot.update(dt, t);
             together.update(dt);
@@ -429,6 +437,7 @@ async function start() {
   gamepad.onPress = () => { mixer.wake(); stage.nudge(); };
   if (query.has('debug')) Object.assign(window, { fun: { // one name to a line here too
     action,
+    adventurers,
     boss,
     bossEvents,
     clock,
@@ -528,6 +537,7 @@ async function start() {
     const balm = world.map.balm?.(hero.pos.x, hero.pos.z);
     if (balm && !hero.down) hero.health.heal(hero.health.max * balm * held);
     stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));
+    if (!stage.on) adventurers.update(held, t);
     if (!busy()) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer: not on the title screen, and in a scene they are blind
     music.fight(enemies.heat);
     music.update(dt);
