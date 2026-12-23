@@ -15,6 +15,7 @@ import { Geodling } from './geodling';
 import { Gusts } from './gusts';
 import { Hazards } from './hazards';
 import { Prismsnail } from './prismsnail';
+import { forget, reveal } from './reveal';
 import { Rustling } from './rustling';
 import { Scrapjaw } from './scrapjaw';
 
@@ -84,6 +85,7 @@ export class Enemies {
     this.due = []; this.all = []; this.standing = []; this.fights = [];
     this.hazards.clear();
     this.heat = 0; this.lastTurn = -1e9;
+    forget();
   }
 
   private fill(plan: Encounter, level: number): Fight {
@@ -162,6 +164,7 @@ export class Enemies {
     this.beams.update();
     this.gusts.update(t);
     this.bars.update(dt, this.standing);
+    reveal(dt, this.standing, pos);
     const near = this.standing.reduce((n, e) => n + (e.hunting ? e.nature.menace * (e.elite ? 2 : 1) : 0), 0);
     this.heat = this.hero.down ? 0 : Math.min(1, near);
   }
