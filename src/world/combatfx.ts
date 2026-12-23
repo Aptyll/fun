@@ -377,10 +377,13 @@ interface Drop extends LootDrop { from: THREE.Vector3; thrown: number; down: num
 
 // ---------------------------------------------------------------- facade
 
+const LIGHT_PUSH = 3.4, HEAVY_PUSH = 9.5; // m/s given to the camera
+
 export interface ImpactOptions {
   /** Direction the blow travels; sparks fly on along it. */ dir?: THREE.Vector3;
   surface?: Surface;
   /** 1 is a normal hit; about 1.8 for a heavy or critical one. */ power?: number;
+  /** Colour of the flash and sparks, in place of the surface's own. */ tint?: THREE.Color;
   /** Ground height below the hit, where sparks bounce. */ floor?: number;
 }
 
@@ -425,7 +428,7 @@ export class CombatFx {
 
   /** Flash, cut mark, sparks and debris where a blow lands. */
   impact(at: THREE.Vector3, o: ImpactOptions = {}) {
-    const S = SURFACE[o.surface ?? 'metal'], pw = o.power ?? 1, floor = o.floor ?? at.y - 1, r = this.r;
+    const look = SURFACE[o.surface ?? 'metal'], S = o.tint ? { ...look, hot: o.tint } : look, pw = o.power ?? 1, floor = o.floor ?? at.y - 1, r = this.r;
     const dir = (o.dir ?? new THREE.Vector3(0, 0, 1)).clone().normalize(), v = new THREE.Vector3(), p = new THREE.Vector3();
     const heavy = pw > 1.4, amt = Math.sqrt(pw);
     const cone = (spread: number, speed: number, up: number) => v.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(spread).add(dir).normalize().multiplyScalar(speed).setY(v.y + up);
@@ -439,7 +442,18 @@ export class CombatFx {
     this.sprite(Kind.Flash, at, v.set(0, 0, 0), 0.13, S.hot, 1.9 * amt, floor, 1);
     if (heavy) this.sprite(Kind.GroundRing, p.set(at.x, floor + 0.06, at.z), v.set(0, 0, 0), 0.42, S.hot, 1.6 * amt, floor, 1);
     this.light(at, S.hot, 3 * amt, 0.24);
-    if (!this.calm) this.kickVel.addScaledVector(dir, heavy ? 3.4 : 0.9);
+    if (!this.calm) { // about 2.5 pixels for a normal blow and 7 for a heavy one at 1080p; blows that land together share one push
+      const most = Math.max(this.kickVel.length(), heavy ? HEAVY_PUSH : LIGHT_PUSH);
+      this.kickVel.addScaledVector(dir, heavy ? HEAVY_PUSH : LIGHT_PUSH).clampLength(0, most);
+    }
+  }
+
+  /** A blow slips past: a thin ring of light and a few embers, with no flash, so it never looks like a hit. */
+  slip(at: THREE.Vector3, floor: number) {
+    const c = SURFACE.ember.hot, v = new THREE.Vector3(), r = this.r;
+    this.sprite(Kind.Ring, at, v, 0.3, c, 2.6, floor, 1);
+    this.sprite(Kind.GroundRing, v.set(at.x, floor + 0.06, at.z).clone(), v.set(0, 0, 0), 0.36, c, 1.5, floor, 1);
+    for (let i = 0; i < 14; i++) { const a = r() * 6.283; this.sprite(Kind.Ember, at, v.set(Math.cos(a) * 2.6, 0.4 + r(), Math.sin(a) * 2.6), 0.4 + r() * 0.4, c, 0.07 + r() * 0.05, floor, 3); }
   }
 
   /** Dust thrown outward along the ground: footfalls, landings, heavy blows. `reach` is roughly how far it rolls, in metres. */
