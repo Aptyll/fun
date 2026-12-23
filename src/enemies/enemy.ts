@@ -147,7 +147,7 @@ export abstract class Enemy implements Fighter {
     }
     if (this.asleep) this.delay = 1e-3;
     else if (this.state === 'return') this.go('stalk');
-    else if (this.stagger(hit)) { this.drop(); this.go('stagger'); }
+    else if (!hit.lingering && this.stagger(hit)) { this.drop(); this.go('stagger'); }
   }
 
   /** What the last blow leaves behind: by default all of its parts, scattered. */

@@ -43,6 +43,8 @@ export interface Blow {
   kind: string;
   /** True when another blow caused this one, such as a spark jumping on. Effects that answer to blows must ignore echoes, or they never end. */
   echo?: boolean;
+  /** Fire and the like that keeps burning: it hurts, but nobody flinches or loses their footing. */
+  lingering?: boolean;
   crit?: boolean;
   /** Way the blow travels. Left out: from attacker to target. */
   dir?: THREE.Vector3;

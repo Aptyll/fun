@@ -13,23 +13,23 @@ page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${flags.map ? `&map=${flags.map}` : ''}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
 const rows = await page.evaluate(() => {
-  const { world, scene, shot } = window.fun, { map } = world, out = [];
-  let lamps = 0, moving = 0;
+  const { world, scene, quality, shot } = window.fun, { map } = world, out = [];
+  let lamps = 0;
   scene.traverseVisible((o) => { if (o.isPointLight || o.isSpotLight) lamps++; });
   const size = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
-  scene.traverseVisible((o) => { if (o.isMesh && o.castShadow && !o.isInstancedMesh) moving += size(o.geometry); });
+  const movers = () => quality.sun.casting.reduce((n, o) => n + (o.isInstancedMesh ? 0 : size(o.geometry)), 0);
   const roads = map.layout.paths.flatMap((p) => p.pts), spots = [[map.spawn.x, map.spawn.z], ...roads.filter((_, i) => i % 2 === 0)];
   for (const [x, z] of spots) {
     shot({ x, z, zoom: 1.2 });
     const { calls, tris } = shot({ x, z, zoom: 1.2 }); // the second frame has its shadows ready
-    out.push({ x, z, calls, tris });
+    out.push({ x, z, calls, tris, moving: movers() });
   }
-  return { id: map.id, lamps, moving, out };
+  return { id: map.id, lamps, out };
 });
 await browser.close();
 let over = 0;
 const check = (v, max) => { const bad = v > max; over += bad; return bad ? ' OVER' : ''; };
-for (const { x, z, calls, tris } of rows.out)
-  console.log(`${rows.id} (${x.toFixed(1)}, ${z.toFixed(1)})`.padEnd(24), `${(tris / 1e6).toFixed(2)} M triangles${check(tris, LIMIT.triangles)}`.padEnd(26), `${calls} draws${check(calls, LIMIT.calls)}`);
-console.log(`lamps ${rows.lamps} of ${LIMIT.lamps}${check(rows.lamps, LIMIT.lamps)}, moving things ${Math.round(rows.moving / 1e3)}k of ${LIMIT.moving / 1e3}k triangles${check(rows.moving, LIMIT.moving)}`);
+for (const { x, z, calls, tris, moving } of rows.out)
+  console.log(`${rows.id} (${x.toFixed(1)}, ${z.toFixed(1)})`.padEnd(24), `${(tris / 1e6).toFixed(2)} M triangles${check(tris, LIMIT.triangles)}`.padEnd(26), `${calls} draws${check(calls, LIMIT.calls)}`.padEnd(16), `moving ${Math.round(moving / 1e3)}k${check(moving, LIMIT.moving)}`);
+console.log(`lamps ${rows.lamps} of ${LIMIT.lamps}${check(rows.lamps, LIMIT.lamps)}`);
 process.exit(over ? 1 : 0);
