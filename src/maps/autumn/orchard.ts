@@ -5,10 +5,6 @@ import { block, heightAt, type P2, rimDist, rng, smooth } from '../../world/layo
 import type { SunPool } from '../../world/light';
 import * as THREE from 'three';
 import type { Assets } from '../../world/assets';
-import { patch } from '../../render/material';
-import type { Pipeline } from '../../render/pipeline';
-import { villageLit } from '../../quests/villages';
-import { additive } from '../../world/fx';
 import { canopy, col, crowns, leafMaterial, type Pad, type Palette } from '../../world/foliage';
 import { instanced, place, type Placement } from '../../world/scatter';
 import PADS from './orchard.json';
@@ -55,19 +51,6 @@ export const ORCHARD_CLUTTER: NonNullable<PropPlan['clutter']> = [[51.4, 7.6, 1.
 /** Apples rolled from the upset basket down the lane, further and further apart, towards the lamp. They are the only guide here. */
 const ROLLED: P2[] = [[62, 2.9], [59.2, 3.2], [55.6, 4.6], [30.2, 5.7], [29.4, 6.2], [28.2, 5.9], [26.8, 6.9], [25, 6.6], [22.8, 7.9], [20.2, 8.1], [17, 9], [13.4, 8], [9.4, 7.2]];
 
-/** Hearthwick's lamp stands dark over the mist: the place the whole walk is about. */
-const FAR = { x: 19.2, y: -25.6, z: -22, s: 8.4 };
-
-/** Every few seconds a thin gleam runs over its glass, as if something in there still remembered. Once it is lit it burns steadily, even from here. */
-export function farGleam(pipe: Pipeline): THREE.Object3D[] {
-  const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), additive(pipe, /* glsl */ `varying vec2 vUv; uniform float uSize; void main(){ vUv=uv; vec4 v=modelViewMatrix*vec4(0.,0.,0.,1.); v.xyz+=normalize(-v.xyz)*2.5; v.xy+=position.xy*uSize; gl_Position=projectionMatrix*v; }`,
-    /* glsl */ `varying vec2 vUv; uniform float uLit; void main(){ vec2 p=(vUv-0.5)*2.0; float r=length(p), t=fract(uTime/7.0)*7.0;
-      float run=exp(-pow((p.x*0.9+p.y*0.5-(t-0.9)*0.55)*9.0,2.0))*exp(-pow(p.x*3.2,2.0)-pow(p.y*2.4,2.0))*smoothstep(0.0,0.4,t)*smoothstep(1.9,1.2,t), ember=exp(-r*r*16.0)*(0.5+0.5*sin(uTime*0.9))*0.12;
-      gl_FragColor=vec4(vec3(1.0,0.62,0.26)*(mix(run*1.5+ember, exp(-r*r*14.0)*2.2+pow(max(0.,1.-r),2.5)*0.7, uLit))*softDepth(0.6),1.0); }`, { uLit: { value: villageLit('hearthwick') ? 1 : 0 }, uSize: { value: FAR.s * 0.62 } }));
-  o.position.set(FAR.x, FAR.y + 7.3 * 0.12 * FAR.s, FAR.z);
-  return [o];
-}
-
 export function buildOrchard(A: Assets): THREE.Group {
   const root = new THREE.Group();
   const K = A.own.orchard, leaves = leafMaterial(A, { translucent: 0.4, lit: 0.22 }), at = (x: number, z: number, ry = 0, s = 1, up = -0.03) => place(x, heightAt(x, z) + up, z, ry, s);
@@ -93,12 +76,11 @@ export function buildOrchard(A: Assets): THREE.Group {
   }
   root.add(D.build());
 
-  const far = new THREE.Mesh(K.geo.farlamp, patch(new THREE.MeshStandardMaterial({ map: (K.mat as THREE.MeshStandardMaterial).map, roughness: 0.9 }), { open: true })); far.applyMatrix4(place(FAR.x, FAR.y, FAR.z, 0.2, FAR.s)); root.add(far);
   return root;
 }
 
 /** Nearer walls and the ruins below make room: what stood east of the clearing now stands east of the orchard. */
-export const beyond = (plan: CanyonPlan['crags']) => plan.map((c) => (c.x > 15 && c.z > -30 ? { ...c, x: c.x + 60 } : c));
+export const beyond = (plan: CanyonPlan['crags']) => plan.map((c) => (c.x > 15 && c.z > -30 ? { ...c, x: c.x + 60 } : c)).concat({ k: 'crag2', x: 19.6, y: -27, z: -23, ry: 1.1, s: 0.8 }); // the last one carries the far Hearthwick (hearthwick.ts)
 export const roadsBeyond = (plan: CanyonPlan['roads']) => plan.map((p) => (p.a[2] > -30 ? { ...p, a: [p.a[0] + 60, p.a[1], p.a[2]] as typeof p.a, b: [p.b[0] + 60, p.b[1], p.b[2]] as typeof p.b } : p));
 
 export function dressOrchard(D: Dresser) {

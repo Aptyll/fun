@@ -36,3 +36,14 @@ a flame that loops and two scorch marks as heat, cover and light. `src/world/pai
 | `TRAILS`, `SwordTrail.restyle` | How each kind of blade cuts the air |
 
 Look at every change with `tools/fx.mjs`, `tools/abilities.mjs`, `tools/legends.mjs` and `tools/brawl.mjs`. The last one prints how far the warnings stand out: compare with `main` before merging.
+
+## Finds on the ground
+
+The find comes first, its light second. All light stands behind it as seen by the camera (`behind()` in `combatfx.ts`), nothing bright crosses it, and each rank behaves differently instead of only glowing more:
+
+- Common drops, hops once and lies there without any glow.
+- Magic lies too, with a thin steady blue line around it (`edged()` in `look.ts`) and a glint that runs along it every two seconds. No column.
+- Rare lands on its feet, turns slowly, and has a thin violet column.
+- Legendary flies highest and longest, the ground around it darkens, it strikes home, and after a breath (`BREATH`) light opens behind it and calms to a low gold column.
+
+Flight time and height of each rank are in the `RARITY` table, which `loot.ts` reads too. Pictures: `node tools/treasure.mjs`.

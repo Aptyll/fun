@@ -10,7 +10,7 @@ import type { Look } from './look';
 import { isMake, MAKES, type Make } from './maketable';
 import { nextPiece, setOf } from './sets';
 
-const FLIGHT = 0.52, REACH = 1.0, NEAR = 3.4; // seconds in the air (as combatfx draws it), metres to pick up, metres to show the name
+const REACH = 1.0, NEAR = 3.4; // metres to pick up, metres to show the name
 
 /** How likely a foe leaves something: the tougher it is, the likelier. A Rustling gives 15%, a Scrapjaw 35%. Packs are low, so one drop never hides another. */
 const chanceOf = (health: number) => Math.min(0.5, 0.1 + health * 0.0021);
@@ -97,7 +97,7 @@ export class Loot {
     label.style.color = RARITY[item.rarity].css;
     label.textContent = nameOf(item);
     this.layer.append(label);
-    this.lying.push({ item, beam, model, label, from, born: this.time, turn: Math.random() * 6.283, full: false });
+    this.lying.push({ item, beam, model, label, from, born: this.time, turn: (Math.random() - 0.5) * 1.8, full: false });
     if (this.lying.length > 40) this.leave(this.lying.find((l) => l.item.rarity === 'common') ?? this.lying[0], true);
     return item;
   }
@@ -158,7 +158,7 @@ export class Loot {
     const { hero, gear } = this;
     if (gear.bag.length >= BAG) return null;
     const near = (l: Lying) => l.beam.at.distanceToSquared(who);
-    return this.lying.filter((l) => !l.held && !l.full && this.time - l.born > FLIGHT + seconds && l.beam.at.distanceTo(hero.pos) < far).sort((a, b) => near(a) - near(b)).map((l) => ({
+    return this.lying.filter((l) => !l.held && !l.full && this.time - l.born > RARITY[l.item.rarity].flight + seconds && l.beam.at.distanceTo(hero.pos) < far).sort((a, b) => near(a) - near(b)).map((l) => ({
       at: l.beam.at.clone(), rarity: l.item.rarity,
       /** Still there to be brought. */ waits: () => this.lying.includes(l),
       /** Takes it up. It is then wherever `by` is, and the hero gets it as soon as that comes close. */ lift: (by: THREE.Vector3) => { l.held = by; l.beam.take(); },
@@ -210,14 +210,25 @@ export class Loot {
     });
   }
 
+  /** How a find tumbles, lands and stays, each rank in its own way. `k` is its way through the air, `age` seconds on the ground, `face` turns it to the camera. */
+  private pose(l: Lying, k: number, age: number, t: number, face: number) {
+    const { rotation: r, position: p } = l.model, { rarity } = l.item, air = 1 - k, on = age > 0 && !l.held;
+    if (rarity === 'common' || rarity === 'magic') { // drops, hops once and lies as it fell
+      const hop = on ? Math.max(0, 1 - age / 0.26) : 0;
+      r.set(air * 7, face + l.turn + air * 3, on ? Math.sin(hop * 9) * hop * 0.22 : 0);
+      p.y += Math.sin(hop * Math.PI) * 0.2;
+    } else if (rarity === 'rare') r.set(air * 6.283, face + Math.sin(t * 0.55 + l.turn * 4) * 0.55 * Math.min(1, Math.max(0, age)) + air * 5, on ? 0.3 * Math.exp(-6 * age) * Math.sin(17 * age) : 0); // lands on its feet and turns this way and that
+    else r.set(air * air * 12.566, face, on ? 0.09 * Math.exp(-5 * age) * Math.sin(42 * age) : 0); // strikes home and quivers
+  }
+
   update(dt: number, t: number, camera: THREE.Camera) {
     this.time = t;
     const { hero } = this, p = new THREE.Vector3(), rows: { x: number; y: number }[] = [];
     for (const l of [...this.lying]) {
-      const k = Math.min(1, (t - l.born) / FLIGHT), { at } = l.beam;
+      const { flight, arc } = RARITY[l.item.rarity], k = Math.min(1, (t - l.born) / flight), { at } = l.beam;
       if (l.held) { at.copy(l.held); l.from.copy(at); }
-      l.model.position.lerpVectors(l.from, at, k).y += 6 * k * (1 - k);
-      l.model.rotation.set((1 - k) * 7, l.turn + (1 - k) * 3, 0);
+      l.model.position.lerpVectors(l.from, at, k).y += 4 * arc * k * (1 - k);
+      this.pose(l, k, t - l.born - flight, t, Math.atan2(camera.position.x - at.x, camera.position.z - at.z));
       const d = Math.hypot(at.x - hero.pos.x, at.z - hero.pos.z), near = d < NEAR && k === 1;
       l.beam.focus += ((near ? 1 : 0) - l.beam.focus) * (1 - Math.exp(-8 * dt));
       if (d < REACH && k === 1 && t - l.born > 0.75 && !hero.down) this.pick(l);

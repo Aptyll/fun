@@ -31,9 +31,9 @@ export type MoveName = 'butt' | 'pounce' | 'kick' | 'run' | 'flock' | 'storm';
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds, before `bossTempo`. */
 export const PLAN: { moves: Partial<Record<MoveName, number>>; speed: number; rest: number; /** Runs over the lake, one after another. */ runs: number; /** Rows of snowballs. */ rows: number;
   /** Places where the ice gives way after a leap. */ cracks: number; /** Seconds from one snowstorm to the next. */ storm: number }[] = [
-  { moves: { butt: 3, pounce: 2, run: 2, flock: 1 }, speed: 1, rest: 1.05, runs: 1, rows: 1, cracks: 2, storm: Infinity },
-  { moves: { butt: 3, pounce: 2, run: 2, flock: 2 }, speed: 1.1, rest: 0.7, runs: 2, rows: 2, cracks: 3, storm: 42 },
-  { moves: { butt: 3, pounce: 2, run: 2, flock: 2 }, speed: 1.2, rest: 0.45, runs: 3, rows: 3, cracks: 4, storm: 34 },
+  { moves: { butt: 3, pounce: 2, run: 2, flock: 1 }, speed: 1.05, rest: 0.8, runs: 1, rows: 1, cracks: 2, storm: Infinity },
+  { moves: { butt: 3, pounce: 2, run: 2, flock: 2 }, speed: 1.15, rest: 0.52, runs: 2, rows: 2, cracks: 3, storm: 42 },
+  { moves: { butt: 3, pounce: 2, run: 2, flock: 2 }, speed: 1.25, rest: 0.34, runs: 3, rows: 3, cracks: 4, storm: 34 },
 ];
 
 /** Metres a second: circling the hero, and on a run. The hero runs at 5.6. */

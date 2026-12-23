@@ -20,13 +20,18 @@ import { floorAt } from '../game/ground';
 export type Rarity = 'common' | 'magic' | 'rare' | 'legendary';
 export type Surface = 'metal' | 'stone' | 'leaf' | 'ember' | 'arcane' | 'wood' | 'clay' | 'ice' | 'lily' | 'petal';
 
-/** One table for loot colours, so beams, name labels and icons always agree. `beam` is metres, 0 for none. */
-export const RARITY: Record<Rarity, { css: string; color: THREE.Color; beam: number; tier: number }> = {
-  common: { css: '#e9dfd2', color: new THREE.Color(0.80, 0.74, 0.66), beam: 0, tier: 0 },
-  magic: { css: '#7fb2ff', color: new THREE.Color(0.08, 0.32, 1.0), beam: 3.4, tier: 1 },
-  rare: { css: '#c79bff', color: new THREE.Color(0.46, 0.10, 1.0), beam: 4.8, tier: 2 },
-  legendary: { css: '#ffc14d', color: new THREE.Color(1.0, 0.33, 0.03), beam: 7.4, tier: 3 },
+/**
+ * One table for finds, so light, name labels and icons always agree. `beam` is the height of the light behind it in metres, 0 for none. `flight` seconds in
+ * the air and `arc` metres it is thrown up: the better the find, the longer it can be followed.
+ */
+export const RARITY: Record<Rarity, { css: string; color: THREE.Color; beam: number; tier: number; flight: number; arc: number }> = {
+  common: { css: '#e9dfd2', color: new THREE.Color(0.80, 0.74, 0.66), beam: 0, tier: 0, flight: 0.46, arc: 1.2 },
+  magic: { css: '#7fb2ff', color: new THREE.Color(0.08, 0.32, 1.0), beam: 0, tier: 1, flight: 0.5, arc: 1.5 },
+  rare: { css: '#c79bff', color: new THREE.Color(0.36, 0.10, 1.0), beam: 4.8, tier: 2, flight: 0.6, arc: 1.9 },
+  legendary: { css: '#ffc14d', color: new THREE.Color(1.0, 0.33, 0.03), beam: 7.4, tier: 3, flight: 0.8, arc: 2.8 },
 };
+/** Seconds between a legendary find's landing and the light that opens behind it. */
+const BREATH = 0.45;
 
 /** `fire`: painted bursts of flame. `shards`: glowing splinters. `leaves`: drift down and lie still. `chips` are cut stone, wood or clay in the `chip` colour. */
 interface SurfaceLook { hot: THREE.Color; sparks: number; embers: number; chips: number; leaves: number; shards: number; fire: number; dust: number; chip: THREE.Color; smoke: THREE.Color }
@@ -371,82 +376,89 @@ export class SwordTrail {
 
 // ---------------------------------------------------------------- loot
 
-const DROPS = 48, MOTES = 9, FLIGHT = 0.52;
+// The find comes first: all its light stands behind it as seen by the camera, and nothing bright is ever drawn across it.
+const DROPS = 48, MOTES = 9;
 
 // where the item is now: thrown from aFrom at aFrom.w, resting at aAt from aAt.w on
 const DROP_HEAD = /* glsl */ `
 attribute vec4 aFrom, aAt, aCol, aSt; // start+time thrown, rest+time landed, colour+beam height, seed+tier+time taken+focus
-float air(){ return clamp((uTime-aFrom.w)/max(aAt.w-aFrom.w,1e-3), 0.0, 1.0); }
-vec3 item(){ float k = air(); vec3 p = mix(aFrom.xyz, aAt.xyz, k); p.y += 4.0*k*(1.0-k)*1.5; return p; }
+const float ARC[4] = float[4](${Object.values(RARITY).map((o) => o.arc.toFixed(2)).join(', ')});
+vec3 item(float late){ float k = clamp((uTime-late-aFrom.w)/max(aAt.w-aFrom.w,1e-3), 0.0, 1.0); vec3 p = mix(aFrom.xyz, aAt.xyz, k); p.y += 4.0*k*(1.0-k)*ARC[int(aSt.y+0.5)]; return p; }
 float gone(){ return clamp((uTime-aSt.z)/0.35, 0.0, 1.0); }
+float awake(){ return uTime-aAt.w-(aSt.y > 2.5 ? ${BREATH.toFixed(2)} : 0.06); } // seconds since its light opened
+vec3 behind(){ return normalize(vec3(aAt.x-cameraPosition.x, 0.0, aAt.z-cameraPosition.z)); }
 `;
 
-const BEAM_VERT = /* glsl */ `${DROP_HEAD} varying vec2 vUv; varying vec4 vCol; varying vec4 vS;
+const BEAM_VERT = /* glsl */ `${DROP_HEAD} varying vec2 vUv; varying vec4 vCol; varying vec4 vS; varying float vT;
 void main(){
-  float t = uTime-aAt.w, g = gone(), H = aCol.w; vUv = vec2(position.x*2.0, position.y+0.5); vCol = aCol; vS = vec4(aSt.xyw, g);
+  float t = awake(), g = gone(), H = aCol.w, open = aSt.y > 2.5 ? exp(-t*2.6) : 0.4*exp(-t*5.0); vUv = vec2(position.x*2.0, position.y+0.5); vCol = aCol; vS = vec4(aSt.xyw, g); vT = open;
   if (t < 0.0 || H <= 0.0 || g >= 1.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
-  float rise = 1.0-exp(-t*9.0); H *= rise*(1.0+0.35*exp(-t*5.0)*sin(min(t*9.0,3.1416)));
-  vec3 toCam = cameraPosition-aAt.xyz, side = normalize(vec3(toCam.z,0.0,-toCam.x));
-  float w = (0.42+0.14*aSt.y)*(1.0+1.6*exp(-t*6.0)+0.25*aSt.w)*(1.0-g);
-  vec3 p = aAt.xyz + side*vUv.x*w + vec3(0.0, vUv.y*H*(1.0+g*0.6), 0.0);
+  H *= 1.0-exp(-t*7.0);
+  vec3 b = behind(), side = vec3(-b.z,0.0,b.x);
+  float w = (aSt.y > 2.5 ? 0.62 : 0.40)*(1.0+1.3*open+0.2*aSt.w)*(1.0-g);
+  vec3 p = aAt.xyz + b*0.62 + side*vUv.x*w + vec3(0.0, vUv.y*H*(1.0+g*0.6), 0.0);
   gl_Position = projectionMatrix*viewMatrix*vec4(p,1.0);
 }`;
-const BEAM_FRAG = /* glsl */ `varying vec2 vUv; varying vec4 vCol; varying vec4 vS;
+const BEAM_FRAG = /* glsl */ `varying vec2 vUv; varying vec4 vCol; varying vec4 vS; varying float vT;
 void main(){
-  float x = abs(vUv.x), y = vUv.y, seed = vS.x*9.0, tier = vS.y, f = pow(1.0-y, 1.7);
+  float x = abs(vUv.x), y = vUv.y, seed = vS.x*9.0, f = pow(1.0-y, 1.4);
   float n = texture2D(uNoise, vec2(vUv.x*0.16+seed, y*0.10-uTime*0.10)).g, m = texture2D(uNoise, vec2(vUv.x*0.42+seed*1.7, y*0.05-uTime*0.16)).r;
-  float streak = smoothstep(0.40,0.85,n)*0.8 + smoothstep(0.52,0.92,m)*1.3;
-  float wide = exp(-x*x*6.0)*(1.0-x*x), core = exp(-x*x*(170.0-24.0*tier))*(0.85+0.15*sin(uTime*2.6+seed*20.0));
-  vec3 c = vCol.rgb, hot = mix(c, vec3(1.0,0.92,0.84), 0.42);
-  vec3 o = c*wide*(0.45+streak*(0.9+0.25*tier))*f*2.3 + hot*core*f*(1.9+0.5*tier) + c*exp(-y*13.0)*wide*1.5;
-  float k = softDepth(0.25)*(1.0-vS.w)*(1.0+0.45*vS.z);
-  gl_FragColor = vec4(o*k, clamp(wide*f*0.60+core*f*0.3,0.0,0.75)*k);
+  float streak = smoothstep(0.40,0.85,n)*0.8 + smoothstep(0.52,0.92,m)*1.2;
+  float wide = exp(-x*x*5.0)*(1.0-x*x), core = exp(-x*x*90.0)*(0.88+0.12*sin(uTime*2.6+seed*20.0));
+  vec3 c = vCol.rgb, hot = mix(c, vec3(1.0,0.92,0.84), 0.16);
+  vec3 o = (c*wide*(0.40+0.75*streak) + hot*core*0.95)*f*(1.0+1.5*vT);
+  float k = softDepth(0.25)*(1.0-vS.w)*(1.0+0.35*vS.z);
+  gl_FragColor = vec4(o*k, clamp((wide*0.62+core*0.25)*f,0.0,0.75)*k); // it covers a little of what is behind it, so its colour also holds in full sun
 }`;
 
-const SEAL_VERT = /* glsl */ `${DROP_HEAD} varying vec2 vUv; varying vec4 vCol; varying vec4 vS; varying float vT;
-void main(){ vT = uTime-aAt.w; vUv = position.xy*2.0; vCol = aCol; vS = vec4(aSt.xyw, gone());
-  if (vT < 0.0 || vS.w >= 1.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
-  float s = 0.62+0.26*aSt.y; vec3 p = aAt.xyz + vec3(position.x,0.0,-position.y)*2.0*s; p.y += 0.09;
-  gl_Position = projectionMatrix*viewMatrix*vec4(p,1.0); }`;
-const SEAL_FRAG = /* glsl */ `varying vec2 vUv; varying vec4 vCol; varying vec4 vS; varying float vT;
-void main(){
-  float r = length(vUv), a = atan(vUv.y,vUv.x)/6.28318, tier = vS.y, seed = vS.x, on = 1.0-exp(-vT*5.0);
-  float n = texture2D(uNoise, vec2(r*0.10-uTime*0.02+seed, a*2.0)).r;
-  float pool = exp(-r*r*7.0)*0.9;
-  float R = 0.80-0.12*exp(-vT*7.0), ring = exp(-pow((r-R)/0.022,2.0))*(0.35+0.65*smoothstep(0.35,0.65,n));
-  float arcs = exp(-pow((r-0.62)/0.018,2.0))*step(fract(a*(2.0+tier)+uTime*0.07),0.62);
-  float rays = pow(0.5+0.5*cos((a+uTime*0.018+seed)*6.28318*8.0),10.0)*smoothstep(0.98,0.10,r)*(0.6+0.4*sin(uTime*1.7+seed*30.0));
-  float v = pool + step(0.5,tier)*ring*0.9 + step(1.5,tier)*arcs*0.9 + step(2.5,tier)*rays*0.75;
-  gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0,0.95,0.88), 0.12*pool)*v*(1.5+0.35*tier)*on*(1.0-vS.w)*(1.0+0.5*vS.z)*softDepth(0.05), 0.0);
+const SEAL_VERT = /* glsl */ `${DROP_HEAD} varying vec2 vP, vB; varying vec4 vCol; varying vec4 vS; varying float vT, vDown;
+void main(){ vT = awake(); vDown = uTime-aAt.w; vCol = aCol; vS = vec4(aSt.xyw, gone()); vB = behind().xz;
+  float R = aSt.y > 2.5 ? 3.4 : 1.3; vP = vec2(position.x,-position.y)*2.0*R; vec3 p = aAt.xyz + vec3(vP.x,0.09,vP.y);
+  gl_Position = aSt.y < 0.5 || vS.w >= 1.0 || (vT < 0.0 && aSt.y < 2.5) ? vec4(2.0,2.0,2.0,1.0) : projectionMatrix*viewMatrix*vec4(p,1.0); }`;
+const SEAL_FRAG = /* glsl */ `varying vec2 vP, vB; varying vec4 vCol; varying vec4 vS; varying float vT, vDown;
+void main(){ // in metres. Light on the ground beside and behind the find; under it the ground stays as it is
+  float r = length(vP), tier = vS.y, on = 1.0-exp(-max(vT,0.0)*5.0), back = 0.35+0.65*smoothstep(-0.5,0.9,dot(vP/max(r,1e-3),vB));
+  float a = atan(vP.y,vP.x)/6.28318, n = texture2D(uNoise, vec2(a*3.0+vS.x, r*0.12-uTime*0.02)).r, m = texture2D(uNoise, vP*0.22+vS.x*3.0).g;
+  float pool = smoothstep(0.10,0.55,r)*exp(-r*r*(tier > 2.5 ? 0.75 : 1.7))*back*(0.75+0.5*m)*(tier < 1.5 ? 0.85*smoothstep(0.25,0.6,m+0.35*n) : 0.42);
+  float rim = step(1.5,tier)*exp(-pow((r-0.86-0.06*n)/0.022,2.0))*smoothstep(0.38,0.62,n)*back*0.55;
+  // light runs out over the ground in a few long, uneven tongues, then draws back
+  float grown = 1.0-exp(-max(vT,0.0)*4.0), tongue = texture2D(uNoise, vec2(a+vS.x*7.0, 0.31)).r, far = (0.7+3.4*smoothstep(0.42,0.75,tongue))*grown;
+  float rays = step(2.5,tier)*smoothstep(0.40,0.72,tongue)*(0.45+0.9*m)*smoothstep(0.3,0.8,r)*pow(clamp(1.0-r/max(far,0.01),0.0,1.0),1.3)*back*1.7*exp(-max(vT,0.0)*1.5);
+  float hush = tier > 2.5 ? smoothstep(-0.28,0.02,vDown)*mix(0.14,0.42,smoothstep(1.7,0.5,vDown))*smoothstep(3.3,0.5,r) : 0.0; // the ground around holds its breath
+  hush = max(hush, 0.30*on*smoothstep(1.0,0.25,r)); // and a little shade under every find, so white mail stands out on snow
+  gl_FragColor = vec4(vCol.rgb*(pool+rim+rays)*on*(1.0+0.5*vS.z), hush)*(1.0-vS.w)*softDepth(0.05);
 }`;
 
 const MOTE_VERT = /* glsl */ `${DROP_HEAD} varying vec2 vUv; varying vec4 vCol; varying float vA;
 float h(float n){ return fract(sin(n)*43758.5453); }
 void main(){
-  int id = gl_InstanceID % ${MOTES}; float s = aSt.x*91.7+float(id)*7.31, g = gone(), t = uTime-aAt.w; vUv = position.xy*2.0; vCol = aCol; vA = 0.0;
-  if (g >= 1.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
-  vec4 v; float sz;
-  if (id == 0) { // glint on the item itself, brightest while it is in the air
-    vec3 p = item(); p.y += 0.12; v = viewMatrix*vec4(p,1.0); v.xyz += normalize(-v.xyz)*0.35;
-    float tw = pow(0.5+0.5*sin(uTime*1.9+aSt.x*50.0),6.0); vA = t < 0.0 ? 1.0 : 0.22+0.6*tw+0.8*exp(-t*6.0); sz = t < 0.0 ? 0.75 : 0.40+0.25*tw; vA = -vA*(1.0-g);
+  int id = gl_InstanceID % ${MOTES}; float s = aSt.x*91.7+float(id)*7.31, g = gone(), down = uTime-aAt.w, t = awake(), tier = aSt.y; vUv = position.xy*2.0; vCol = aCol; vA = 0.0;
+  vec4 v; float sz; gl_Position = vec4(2.0,2.0,2.0,1.0);
+  if (g >= 1.0 || tier < 0.5) return;
+  if (down < 0.0) { // in the air: a tail of light that follows the find
+    if (id > 5) return;
+    float i = float(id)+1.0; v = viewMatrix*vec4(item(0.022*i)+vec3(0.0,0.15,0.0),1.0); v.xyz += normalize(v.xyz)*0.35; sz = (0.15+0.05*tier)*(1.0-0.12*i); vA = 0.55*(1.0-i/7.0)*smoothstep(0.0,0.05,uTime-aFrom.w-0.022*i);
+  } else if (tier < 1.5) { // now and then a glint runs along its edge
+    float u = fract((down-0.25)/2.1)*2.1/0.42; if (id > 0 || u > 1.0 || down < 0.25) return;
+    v = viewMatrix*vec4(aAt.xyz+vec3(0.0,0.30,0.0),1.0); v.xy += vec2(-0.55+1.1*u, 0.10+0.12*u); v.xyz += normalize(-v.xyz)*0.5; sz = 0.34*sin(u*3.1416); vA = -0.8*sin(u*3.1416)*(1.0-g);
   } else {
-    if (t < 0.0 || float(id) > aSt.y*3.0-1.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
-    float k = fract(h(s)+uTime*(0.20+0.22*h(s+1.0))), a = h(s+2.0)*6.283+uTime*0.7*(h(s+3.0)-0.5), rad = (0.16+0.42*h(s+4.0))*(1.0-0.5*k);
-    vec3 p = aAt.xyz + vec3(cos(a)*rad, 0.1+k*(1.0+0.42*aCol.w), sin(a)*rad); v = viewMatrix*vec4(p,1.0); sz = 0.05+0.05*h(s+5.0);
+    if (t < 0.0 || float(id) > tier*2.0) return;
+    float k = fract(h(s)+uTime*(0.16+0.16*h(s+1.0))), a = h(s+2.0)*6.283+uTime*0.7*(h(s+3.0)-0.5), rad = (0.16+0.30*h(s+4.0))*(1.0-0.5*k);
+    v = viewMatrix*vec4(aAt.xyz + behind()*0.62 + vec3(cos(a)*rad, 0.1+k*(1.0+0.42*aCol.w), sin(a)*rad),1.0); sz = 0.04+0.04*h(s+5.0);
     vA = smoothstep(0.0,0.12,k)*(1.0-k)*(1.0-g)*smoothstep(0.0,0.5,t);
   }
   v.xy += position.xy*sz*2.0; gl_Position = projectionMatrix*v;
 }`;
 const MOTE_FRAG = /* glsl */ `varying vec2 vUv; varying vec4 vCol; varying float vA;
-void main(){ float r = length(vUv); vec3 hot = mix(vCol.rgb, vec3(1.0,0.96,0.9), 0.6);
-  vec2 q = abs(vUv); float star = max(0.0,1.0-r)*(0.035/(q.x+0.035)+0.035/(q.y+0.035)) + exp(-r*r*16.0)*0.8;
-  gl_FragColor = vec4(vA < 0.0 ? mix(vCol.rgb,hot,star)*star*-vA*3.2*softDepth(0.2) : hot*smoothstep(1.0,0.1,r)*vA*3.4*softDepth(0.1), 0.0); }`;
+void main(){ float r = length(vUv); vec3 hot = mix(vCol.rgb, vec3(1.0,0.96,0.9), 0.4);
+  vec2 q = abs(vUv); float star = max(0.0,1.0-r)*(0.03/(q.x+0.03)*smoothstep(0.5,0.0,q.x+q.y*0.25)+0.03/(q.y+0.03)) + exp(-r*r*30.0)*0.6;
+  gl_FragColor = vec4(vA < 0.0 ? mix(vCol.rgb,vec3(1.0,0.96,0.9),min(1.0,star))*star*-vA*2.4 : hot*smoothstep(1.0,0.1,r)*vA*2.4*softDepth(0.1), 0.0); }`;
 
 const DROP_LIGHT = /* glsl */ `${DROP_HEAD} varying vec3 vC, vCol, vRay; varying float vR;
-void main(){
-  float t = uTime-aAt.w, g = gone(), r = 1.5+0.55*aSt.y; if (g >= 1.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
-  vCol = aCol.rgb*(0.55+0.55*aSt.y)*(t < 0.0 ? 0.6 : 1.0+1.7*exp(-t*5.0)+0.4*aSt.w)*(0.93+0.07*sin(uTime*2.6+aSt.x*20.0))*(1.0-g);
-  vec3 c = item()+vec3(0.0,0.45,0.0); ${SPLASH_QUAD}
+void main(){ // from behind and above, so it draws the edge of the find and not its face
+  float down = uTime-aAt.w, t = awake(), g = gone(), r = 1.4+0.45*aSt.y; if (g >= 1.0 || aSt.y < 0.5) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
+  vCol = aCol.rgb*vec3(aSt.y > 1.5 && aSt.y < 2.5 ? 0.55 : 1.0, 1.0, 1.0)*(aSt.y > 2.5 ? 0.85 : 0.30)*(down < 0.0 ? 0.5 : t < 0.0 ? 0.0 : (1.0-exp(-t*8.0))*(1.0+1.3*exp(-t*3.0)+0.4*aSt.w))*(0.95+0.05*sin(uTime*2.6+aSt.x*20.0))*(1.0-g);
+  vec3 c = item(0.0)+behind()*0.75+vec3(0.0,0.55,0.0); ${SPLASH_QUAD}
 }`;
 
 /** One item on the ground. Keep it to place a name label, and call `take` on pickup. */
@@ -457,7 +469,7 @@ export interface LootDrop {
   /** 0 to 1: brightens the beam, for example as the hero comes close. */ focus: number;
   /** Folds the beam away and, if given a target, draws sparks to it. */ take(to?: THREE.Vector3): void;
 }
-interface Drop extends LootDrop { from: THREE.Vector3; thrown: number; down: number; seed: number; taken: number; burst: boolean; ember: number }
+interface Drop extends LootDrop { from: THREE.Vector3; thrown: number; down: number; seed: number; taken: number; burst: boolean; open: boolean; ember: number }
 
 // ---------------------------------------------------------------- facade
 
@@ -829,12 +841,20 @@ export class CombatFx {
     }
   }
 
-  /** Throws an item from a kill to where it will rest, then raises its beam. */
+  /** A find meets the ground: dust and grit in the colours of this land, more of it the more it weighs. */
+  private thud(at: THREE.Vector3, tier: number) {
+    const { r, litter: L } = this, p = new THREE.Vector3(), v = new THREE.Vector3(), big = tier === 3, n = [3, 3, 5, 9][tier];
+    for (let i = 0; i < n; i++) { const a = ((i + r()) / n) * 6.283, go = (big ? 4.4 : 1.5) + r(); this.sprite(Kind.Puff, p.set(at.x + Math.cos(a) * 0.35, at.y + 0.12, at.z + Math.sin(a) * 0.35), v.set(Math.cos(a) * go, 0.3 + r() * 0.5, Math.sin(a) * go), 0.5 + r() * 0.4, L.dust, (big ? 0.85 : 0.5) + r() * 0.35, at.y, 3.2); }
+    for (let i = 0; i < n * 2; i++) { const a = r() * 6.283, go = 0.8 + r() * (big ? 3.2 : 1.2); this.sprite(L.leaf && i % 2 ? Kind.Leaf : Kind.Chip, p.set(at.x + Math.cos(a) * 0.3, at.y + 0.1, at.z + Math.sin(a) * 0.3), v.set(Math.cos(a) * go, (big ? 3 : 1.4) + r() * 2, Math.sin(a) * go), 0.6 + r() * 0.6, L.leaf && i % 2 ? L.leaf : L.lump, 0.06 + r() * (big ? 0.12 : 0.05), at.y, 1.6); }
+    if (big && !settings.calm) this.kickVel.y -= LIGHT_PUSH * 1.3;
+  }
+
+  /** Throws an item from a kill to where it will rest, then opens the light behind it. */
   loot(from: THREE.Vector3, at: THREE.Vector3, rarity: Rarity): LootDrop {
     if (this.drops.length === DROPS) this.drops.splice(Math.max(0, this.drops.findIndex((d) => RARITY[d.rarity].tier === 0)), 1); // oldest common goes first
-    const down = this.time + FLIGHT;
+    const down = this.time + RARITY[rarity].flight;
     const d: Drop = {
-      rarity, from: from.clone(), at: at.clone(), thrown: this.time, down, seed: this.r(), taken: 1e9, burst: false, ember: 0, focus: 0,
+      rarity, from: from.clone(), at: at.clone(), thrown: this.time, down, seed: this.r(), taken: 1e9, burst: false, open: false, ember: 0, focus: 0,
       landed: () => this.time >= down,
       take: (to) => {
         if (d.taken < 1e9) return;
@@ -881,21 +901,24 @@ export class CombatFx {
     for (const d of this.drops) if (time >= d.down && d.taken > time) this.marks.add('diamond', d.at.x, d.at.y + 0.1, d.at.z + 0.75, RARITY[d.rarity].tier); // in front of it, clear of its name
     this.marks.show();
     this.drops.forEach((d, i) => {
-      const { color: c, beam, tier } = RARITY[d.rarity];
+      const { color: c, beam, tier, flight, arc } = RARITY[d.rarity];
       const rows = { aFrom: [d.from.x, d.from.y, d.from.z, d.thrown], aAt: [d.at.x, d.at.y, d.at.z, d.down], aCol: [c.r, c.g, c.b, beam], aSt: [d.seed, tier, d.taken, d.focus] };
       for (const [k, v] of Object.entries(rows) as [keyof typeof rows, number[]][]) { this.dr[k].array.set(v, i * 4); this.mo[k].array.set(v, i * 4); }
       if (time < d.down) {
-        const k = (time - d.thrown) / FLIGHT;
-        for (d.ember += dt * (18 + tier * 14); d.ember > 1; d.ember--) {
-          TMP.lerpVectors(d.from, d.at, k).y += 6 * k * (1 - k);
+        const k = (time - d.thrown) / flight;
+        for (d.ember += dt * tier * 16; d.ember > 1; d.ember--) {
+          TMP.lerpVectors(d.from, d.at, k).y += 4 * arc * k * (1 - k);
           this.sprite(Kind.Ember, TMP, TMP2.set(this.r() - 0.5, this.r() * 0.4, this.r() - 0.5), 0.3 + this.r() * 0.3, c, 0.09 + 0.05 * this.r(), d.at.y, 2);
         }
       } else if (!d.burst) {
         d.burst = true;
         sounds.play(`loot.land.${d.rarity}`, { at: d.at });
         if (d.rarity === 'legendary') mixer.duck('music', 3, 1.6);
-        this.sprite(Kind.GroundRing, TMP.copy(d.at).setY(d.at.y + 0.07), TMP2.set(0, 0, 0), 0.4 + tier * 0.1, c, 0.7 + tier * 0.55, d.at.y, 1);
-        for (let i = 0; i < tier * 7; i++) {
+        this.thud(d.at, tier);
+      }
+      if (!d.open && time >= d.down + (tier === 3 ? BREATH : 0) && d.taken > time) {
+        d.open = true;
+        for (let i = 0; i < tier * 6; i++) {
           const a = this.r() * 6.283, s = 1.5 + this.r() * 2.5;
           this.sprite(Kind.Spark, d.at, TMP2.set(Math.cos(a) * s, 2.5 + this.r() * 4, Math.sin(a) * s), 0.4 + this.r() * 0.4, c, 0.035 + this.r() * 0.02, d.at.y, 1.5);
         }

@@ -11,9 +11,10 @@ import { ENCOUNTERS } from './encounters';
 import { FIND_POOLS, FINDS } from './finds';
 import { buildFoliage } from './foliage';
 import { buildFallingLeaves } from './leaves';
+import { buildFarHearthwick, farGleam } from './hearthwick';
 import { buildLedge, LEDGE_FIGHT, LEDGE_FIRE, LEDGE_FOUND, LEDGE_POOLS, ledgeGround, ledgeWater, onLedge } from './ledge';
 import { CRAGS, LAMPS, LANTERNS, LAST_LIGHT, LAYOUT, NORTH_ROAD, ROADS, SUN_POOLS } from './plan';
-import { buildOrchard, EAST, farGleam, mown, WAKE } from './orchard';
+import { buildOrchard, EAST, mown, WAKE } from './orchard';
 import { buildProps } from './props';
 import { autumnSky } from './sky';
 import { buildTraces, TRACE_POOLS, TRACES } from './traces';
@@ -68,7 +69,7 @@ export const autumn: MapDef = {
   *build(A) { return [
     yield* piece(() => buildProps(A, [...LAMPS, ...LANTERNS])),
     yield* buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')] }),
-    yield* buildFoliage(A), yield* piece(() => buildOrchard(A)), yield* piece(buildFallingLeaves), yield* buildLedge(A), yield* piece(() => buildTraces(A)),
+    yield* buildFoliage(A), yield* piece(() => buildOrchard(A)), yield* piece(buildFallingLeaves), yield* buildLedge(A), yield* piece(() => buildTraces(A)), yield* piece(buildFarHearthwick),
   ]; },
   *air(_, pipe) { return [...(yield* ledgeWater(pipe)), ...farGleam(pipe)]; },
 };

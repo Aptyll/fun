@@ -42,27 +42,35 @@ export const loadWear = () => load('wear');
 /** Downloads the file a look is in, once. `geo[id]` with `mat` is the look. A blade goes straight into the hero's hand: grip at the origin, point 1.66 up. A bow is held by its middle, in the left hand. */
 export const loadLook = (id: string) => load(HOME.get(kindOf(id)) ?? (BLADES.has(kindOf(id)) ? 'weapons' : BOWS.has(kindOf(id)) ? 'bows' : HOOKS[kindOf(id)] ? 'crooks' : 'wear'));
 
-/** An item at rest on the ground, above the origin, facing the camera. Undefined until the file it is in has loaded. */
-export function lying(id: string): THREE.Object3D | undefined {
+/** An item at rest on the ground, above the origin, facing the camera. `stands`: upright, a blade planted by its point, for finds that deserve a stage. Undefined until the file it is in has loaded. */
+export function lying(id: string, stands = false): THREE.Object3D | undefined {
   const from = Object.values(ready).find((k) => k.geo[id]);
   if (!from) return;
-  const m = new THREE.Mesh(from.geo[id], from.mat), o = new THREE.Group(), { lean, size } = REST[kindOf(id)], blade = BLADES.has(kindOf(id)), bow = BOWS.has(kindOf(id)), staff = HOOKS[kindOf(id)];
+  const m = new THREE.Mesh(from.geo[id], from.mat), o = new THREE.Group(), { lean: rest, size } = REST[kindOf(id)], blade = BLADES.has(kindOf(id)), bow = BOWS.has(kindOf(id)), staff = HOOKS[kindOf(id)], lean = stands ? rest * 0.45 : rest;
   m.castShadow = m.receiveShadow = true;
   o.scale.setScalar(size);
   // blades lie along X, propped on one arm of the guard; the rest leans back
-  if (blade) {
+  if (stands && blade) m.quaternion.setFromEuler(new THREE.Euler(-0.30, 0.25, Math.PI - 0.16, 'YXZ'));
+  else if (stands && (bow || staff)) {
+    m.quaternion.setFromEuler(new THREE.Euler(-0.25, 0, 0.14, 'YXZ'));
+    if (bow) m.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, -1.35));
+    else m.add(lampOf(m, from.mat, staff));
+  } else if (blade) {
     m.quaternion.setFromEuler(new THREE.Euler(-lean, 0, -Math.PI / 2 + 0.35, 'YXZ'));
     m.position.set(0, 0.62, 0).applyQuaternion(m.quaternion).negate();
   } else if (bow) m.quaternion.setFromEuler(new THREE.Euler(-lean, 0, -Math.PI / 2 + 0.35, 'YXZ')).multiply(new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, -1.35)); // its curve lies flat to the camera
   else if (staff) { // along X like a blade, its lamp tipped over beside it
     m.quaternion.setFromEuler(new THREE.Euler(-lean, 0, -Math.PI / 2 + 0.35, 'YXZ'));
     m.position.set(0, 0.35, 0).applyQuaternion(m.quaternion).negate();
-    const l = new THREE.Mesh(m.geometry.userData.lamp, from.mat);
-    l.castShadow = l.receiveShadow = true; l.position.set(...staff); l.rotation.z = 0.5;
-    m.add(l);
+    m.add(lampOf(m, from.mat, staff)).children[0].rotation.z = 0.5;
   } else m.quaternion.setFromEuler(new THREE.Euler(-lean, 0.3, 0, 'YXZ'));
   o.add(m);
   o.updateMatrixWorld(true);
-  m.position.y -= new THREE.Box3().setFromObject(o, true).min.y / size; // nothing sinks into the paving
+  m.position.y -= new THREE.Box3().setFromObject(o, true).min.y / size + (stands && blade ? 0.26 : 0); // nothing sinks into the paving, but a planted blade stands in it
   return o;
+}
+function lampOf(m: THREE.Mesh, mat: THREE.Material, at: [number, number, number]) {
+  const l = new THREE.Mesh(m.geometry.userData.lamp, mat);
+  l.castShadow = l.receiveShadow = true; l.position.set(...at);
+  return l;
 }

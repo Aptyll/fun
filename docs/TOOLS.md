@@ -53,6 +53,7 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | `between.mjs` | Films a change of place: start, portal, gate and fall, or the picture of each land (`views`) |
 | `moves.mjs`, `motion.mjs`, `film.mjs` | The hero: every move frame by frame; starting, stopping, turning and chaining blows; a short film |
 | `worn.mjs`, `arms.mjs` | Gear on the hero in every rarity; each item held, shouldered and lying under its beam |
+| `treasure.mjs` | One find of each rank thrown, landing and lying, at game size and close. `--fight` puts them into a fight with live warnings |
 | `gear.mjs` | The gear screen with a full bag, in several states and sizes |
 | `hud.mjs` | The display along the bottom of the screen, in several states and window sizes |
 | `practice.mjs` | The ability screen. `--shows` pictures every ability as the hero shows it there |
@@ -64,6 +65,7 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | `fx.mjs`, `abilities.mjs`, `legends.mjs` | Combat effects, ability forms (*built*) and the powers of gear (*built*), moment by moment |
 | `brawl.mjs` | *Built*. One staged fight on every map, with a number for how clearly enemy warnings stand out |
 | `kill.mjs` | How each enemy ends: later moments side by side, eight at once, or a film |
+| `windups.mjs` | The pose before each blow: moments side by side, with the warnings, without them, or in plain black |
 | `fight.mjs`, `elites.mjs`, `boss.mjs` | A fight, an elite with a chosen power, each move of a boss |
 | `storm.mjs` | A storm of falling stars with a simple player in it, and how it went |
 | `foes.mjs` | Any enemy standing in a map beside the hero |
