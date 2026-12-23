@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isFirst } from '../../render/first';
 import { isCastOnly } from '../../render/shadow';
 
 /** Each height of water reflects its own few things, so each has a layer of its own, from here up. */
@@ -43,7 +44,7 @@ export class Mirror {
     const lots = this.levels.map(() => new Map<string, { from: THREE.InstancedMesh; m: THREE.Matrix4; c: THREE.Color | null }[]>());
     world.traverse((o) => {
       const from = o as THREE.InstancedMesh, box = new THREE.Box3();
-      if (!from.isMesh) return;
+      if (!from.isMesh || isFirst(from)) return;
       if (!from.isInstancedMesh) { box.setFromObject(from); this.shores.forEach((s, k) => { if (s.shows(box)) from.layers.enable(LAYER + k); }); return; }
       if (isCastOnly(from) || skip(from)) return;
       if (!from.geometry.boundingBox) from.geometry.computeBoundingBox();

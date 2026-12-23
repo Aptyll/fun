@@ -19,13 +19,14 @@ export function place(x: number, y: number, z: number, ry = 0, s: number | [numb
 export function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, items: Placement[], opt: { cell?: number; cast?: boolean; receive?: boolean; order?: number } = {}): THREE.Group {
   const { cell = 18, cast = true, receive = true, order = 0 } = opt, g = new THREE.Group();
   if (!items.length) return g;
-  const herd = new Herd(geo, mat, items);
+  const herd = new Herd(geo, mat, items, order === 0) /* what has a later place lies flat or far below, and hides little */;
   g.userData.herd = herd;
   for (const m of herd.meshes) {
     m.renderOrder = order; // what hides most is drawn first, what lies underneath last
     m.receiveShadow = receive;
     g.add(m);
   }
+  if (herd.first.length) g.add(...herd.first);
   if (!cast) return g;
   const tiles = new Map<string, Placement[]>();
   for (const it of items) {

@@ -90,7 +90,7 @@ export const CANYON_COLOR = `{
   diffuseColor.rgb *= mix(vec3(0.62,0.58,0.70), vec3(1.0), smoothstep(-48.0, -8.0, vWPos.y));
 }`;
 const DRESS = {
-  stone: { ground: 0.55, rim: 0.35, tall: true }, paving: DUSTY, cliffs: { ground: 0.3, rim: 0.4 }, canyon: { rim: 0.22, open: true, color: CANYON_COLOR },
+  stone: { ground: 0.55, rim: 0.35, tall: true }, paving: DUSTY, cliffs: { ground: 0.3, rim: 0.4, sunk: true }, canyon: { rim: 0.22, open: true, color: CANYON_COLOR },
   trees: { ground: 0.8, rim: 0.4, branch: true }, machines: { ground: 0.25, rim: 0.5 }, props: { ground: 0.16, rim: 0.5 },
 } satisfies Record<string, PatchOptions>;
 type Shared = keyof typeof DRESS;

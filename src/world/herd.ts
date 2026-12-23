@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { asFirst, firstOf } from '../render/first';
 
 /**
  * Draws many copies of one model, but only those the camera can see. Copies are kept in small map cells; when a new cell
@@ -26,6 +27,8 @@ export interface Placement { m: THREE.Matrix4; c?: THREE.Color }
 const CELL = 2;
 /** Wind and the hero push plants this far out of the bounds they were made with, in metres. */
 const LEAN = 0.8;
+/** Radius in metres from which a solid model hides enough behind it to be worth a second, depth-only draw. */
+const BIG = 1.2;
 /** Cells this far outside the picture are drawn too, so that walking does not refill the buffer every step. */
 const SPARE = 1.2;
 /**
@@ -63,6 +66,8 @@ const _f = new THREE.Frustum(), _m = new THREE.Matrix4();
 export class Herd {
   /** One mesh for each level of detail. */
   readonly meshes: THREE.InstancedMesh[];
+  /** For solid models, twins of those that lay down depth before anything is painted. They share the same copies. */
+  readonly first: THREE.InstancedMesh[] = [];
   private cells: Cell[] = [];
   private mats: Float32Array; private tints: Float32Array | null;
   private shown = new Uint8Array(0);
@@ -70,7 +75,8 @@ export class Herd {
   private part = 1; private plain = false;
   private offs: number[]; private lean: number;
 
-  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, items: Placement[]) {
+  /** `covers`: these stand in front of other things, so lay down their depth first if they are solid and big enough. */
+  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, items: Placement[], covers = false) {
     const lighter = (geo.userData.lighter ?? []) as Lighter[], n = items.length;
     if (!geo.boundingSphere) geo.computeBoundingSphere();
     const bins = new Map<string, Placement[]>();
@@ -112,6 +118,13 @@ export class Herd {
     whole.instanceMatrix.array.set(this.mats);
     if (this.tints) whole.instanceColor!.array.set(this.tints);
     whole.count = n;
+    const depth = covers && this.cells.some((c) => c.scale * geo.boundingSphere!.radius > BIG) ? firstOf(mat) : null;
+    if (depth) for (const m of this.meshes) {
+      const f = asFirst(new THREE.InstancedMesh(m.geometry, depth, 0));
+      f.instanceMatrix = m.instanceMatrix;
+      f.frustumCulled = false;
+      this.first.push(f);
+    }
     herds.add(this);
     this.meshes[0].addEventListener('dispose', () => herds.delete(this));
   }
@@ -150,6 +163,7 @@ export class Herd {
       if (tints) (m.instanceColor!.array as Float32Array).set(tints.subarray(c.from * 3, (c.from + n) * 3), m.count * 3);
       m.count += n;
     }
+    this.first.forEach((f, i) => { f.count = meshes[i].count; f.visible = f.count > 0; });
     for (const m of meshes) {
       m.visible = m.count > 0;
       if (!m.count) continue;
