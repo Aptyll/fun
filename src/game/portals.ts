@@ -170,7 +170,7 @@ export class Portals {
   /** Call every frame: charges the teleporter and the ways on while the hero stands in them. */
   update(dt: number) {
     const { hero, world, boss } = this.realm;
-    for (const w of this.ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting)) {
+    for (const w of this.ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting, boss.now?.fighting ? 1 : boss.dread)) {
       const by = w === this.gate && beyond(world.map);
       if (by) void this.pass(by); else this.consult();
     }

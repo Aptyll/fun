@@ -466,6 +466,7 @@ export interface ImpactOptions {
   /** 1 is a normal hit; about 1.8 for a heavy or critical one. */ power?: number;
   /** Colour of the flash, fire and sparks, in place of the surface's own. */ tint?: THREE.Color;
   /** Ground height below the hit, where sparks bounce. */ floor?: number;
+  /** The player has no part in it, so the camera stays still. */ apart?: boolean;
 }
 
 export class CombatFx {
@@ -496,7 +497,7 @@ export class CombatFx {
     fx.add(this.touches.mesh);
     this.lights = new Quads(this.li, splash(pipe, /* glsl */ `attribute vec4 aPos, aVel; varying vec3 vC, vCol, vRay; varying float vR; // position+birth, colour+life
       void main(){ float k = (uTime-aPos.w)/abs(aVel.w); if (k < 0.0 || k >= 1.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
-        float r = 2.9; vec3 c = aPos.xyz; vCol = aVel.rgb*pow(1.0-k,1.6); ${SPLASH_QUAD} }`), -2);
+        float r = 4.4; vec3 c = aPos.xyz; vCol = aVel.rgb*0.6*pow(1.0-k,1.6); ${SPLASH_QUAD} }`), -2);
     this.sprites = new Quads(this.sp, glow(pipe, SPRITE_VERT, SPRITE_FRAG), 4);
     this.dropQuads = [
       new Quads(this.dr, splash(pipe, DROP_LIGHT), -1),
@@ -542,7 +543,7 @@ export class CombatFx {
     if (!small) this.sprite(Kind.Slash, at, dir, heavy ? 0.16 : 0.12, S.hot, (heavy ? 1.75 : 1.45) * amt * (0.6 + 0.4 * glare), floor, 1);
     if (heavy && glare > 0.4 && !settings.calm) this.sprite(Kind.Flash, at, dir, 0.16, S.hot, 1.5 * amt * Math.sqrt(glare), floor, 1);
     this.light(at, S.hot, 1.1 * amt * glare, 0.26);
-    if (!settings.calm) { // about 2.5 pixels for a normal blow and 7 for a heavy one at 1080p; blows that land together share one push
+    if (!settings.calm && !o.apart) { // about 2.5 pixels for a normal blow and 7 for a heavy one at 1080p; blows that land together share one push
       const most = Math.max(this.kickVel.length(), heavy ? HEAVY_PUSH : LIGHT_PUSH);
       this.kickVel.addScaledVector(dir, heavy ? HEAVY_PUSH : LIGHT_PUSH).clampLength(0, most);
     }
