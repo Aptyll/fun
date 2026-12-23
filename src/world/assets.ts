@@ -62,9 +62,20 @@ async function download(name: string, quiet: boolean): Promise<Kit> {
   return { geo, mat };
 }
 
+/** Frees a model that is no longer on screen. Asking for it again reads it from the browser's cache. */
+export function forget(name: string) {
+  const p = files.get(name);
+  files.delete(name);
+  p?.then(({ geo, mat }) => {
+    for (const g of Object.values(geo)) { g.dispose(); shared.delete(g); }
+    for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) t?.dispose();
+    mat.dispose();
+  }, () => {});
+}
+
 /** A kit with its own copy of the material, so each map can dress it differently. */
-export async function kit(name: string, opts: PatchOptions, glow = 1): Promise<Kit> {
-  const { geo, mat } = await file(name), m = mat.clone();
+export async function kit(name: string, opts: PatchOptions, glow = 1, quiet = false): Promise<Kit> {
+  const { geo, mat } = await file(name, quiet), m = mat.clone();
   m.emissiveIntensity = glow;
   return { geo, mat: patch(m, opts) };
 }

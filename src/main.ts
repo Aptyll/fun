@@ -209,6 +209,7 @@ async function start() {
     U.uTime.value = t;
     U.uHero.value.copy(hero.pos);
     world.update(dt, t, hero.pos);
+    U.uEmber.value.multiplyScalar(hero.worn.light);
     shine(world.sky.live);
     aim();
     quality.clock.start();
