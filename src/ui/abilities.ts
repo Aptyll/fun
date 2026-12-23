@@ -52,7 +52,7 @@ export class AbilityScreen {
   open() { this.show(); open(this.root); }
 
   private show() {
-    const { forms, root } = this, { spare, progress } = forms;
+    const { forms, root } = this, { spare, experience: xp } = forms;
     for (const a of forms.list) {
       for (const o of root.querySelectorAll<HTMLElement>(`[data-row="${a.move}"]`)) o.hidden = !forms.knows(a.move);
       const has = forms.of(a.move);
@@ -64,10 +64,10 @@ export class AbilityScreen {
       }
     }
     const words = root.querySelector('.words')!, way = root.querySelector<HTMLElement>('.way')!;
-    words.textContent = spare > 1 ? `Choose a form for ${spare} abilities` : spare ? 'Choose a form for one ability' : progress === null ? 'Change forms whenever you like' : 'Beat enemies to earn the next choice';
+    words.textContent = spare > 1 ? `Choose a form for ${spare} abilities` : spare ? 'Choose a form for one ability' : !xp ? 'Change forms whenever you like' : `Level ${forms.level}. Beat enemies to reach the next`;
     words.parentElement!.classList.toggle('free', spare > 0);
-    way.hidden = spare > 0 || progress === null;
-    way.style.setProperty('--v', `${Math.round((progress ?? 1) * 100)}%`);
+    way.hidden = spare > 0 || !xp;
+    way.style.setProperty('--v', `${Math.round((xp ? xp.have / xp.need : 1) * 100)}%`);
     const { fresh } = forms, line = fresh ? `skill${forms.list.findIndex((a) => a.move === fresh) + 1}|New ability: ${forms.list.find((a) => a.move === fresh)!.name}` : spare ? 'forms|New ability form' : '';
     if (line && line !== this.line) { // one thing at a time, and the ability first
       const [use, words] = line.split('|');

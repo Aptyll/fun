@@ -87,6 +87,14 @@ export async function visits({ browser, serve, check, must }) {
     const back = await visit(), now = await owned(back);
     must(JSON.stringify(now) === JSON.stringify(mine) && await back.evaluate(() => !fun.quests.log.of('road').found.length), 'The first hero did not come back as they were');
   });
+  await check('the walk, the level and the time played are there on the next visit', async () => {
+    const page = await visit();
+    await page.evaluate(() => { fun.walk.start(3); fun.clock.seconds = 5000; fun.hero.forms.learn(1100); });
+    await page.close({ runBeforeUnload: false });
+    const again = await visit(), now = await again.evaluate(() => ({ walk: fun.walk.now, level: fun.hero.forms.level, seconds: fun.clock.seconds, five: fun.clock.levels[5], packs: fun.fights().length > places.world.map.encounters.length }));
+    must(now.walk === 3 && now.level >= 5 && now.seconds >= 5000 && now.five >= 5000 && now.packs, `It came back as ${JSON.stringify(now)}`);
+    await again.close({ runBeforeUnload: false });
+  });
   await check('no errors over several visits', () => must(!errors.length, [...new Set(errors)].slice(0, 5).join('\n          ')));
   await context.close();
   server.close();

@@ -10,8 +10,8 @@ within seconds and the world cannot show it.
   ability cost stays pale for a moment. Exact numbers appear when the mouse rests on it, and so do the words for everything else.
 - **Abilities**, in the order of their keys, the dodge apart at the end. Dark with a number: seconds until it is ready. Blue: not enough energy.
   "Level 3": what comes with that level. The plate shows the player's own key, or the button of the controller in use.
-- **Experience**, the golden bar, and the level in its middle. Every level brings a new ability or a choice of form, never only a number
-  (`LEVELS` in `src/hero/forms.ts`).
+- **Experience**, the golden bar, and the level in its middle. Every level adds health and damage, and the first ones also bring
+  an ability or a form (`GIFTS` in `src/game/levels.ts`, and `docs/LEVELS.md`). Resting the mouse on it shows the time played. At level 30 the bar is full and stays so.
 
 Energy lives in `src/hero/energy.ts`: what each ability costs, how fast it returns, and what a plain attack that lands brings back. The dodge is always free.
 The display shows the abilities of the class being played, and energy costs go by an ability's role, so both fit every class. The frame is modelled in `tools/blender/hud.py` and the ability pictures are

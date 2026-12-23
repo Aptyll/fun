@@ -97,6 +97,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/game/fall.ts` | Zero health: the fall, and rising again at the way in |
 | `src/items/art.ts` | Item art by kind and rarity, such as `greatsword-rare`: icon address, blade for the hero's hand, model lying on the ground |
 | `src/ui/screens.ts`, `theme.css` | Opening, closing and pausing for anything that covers the world, and its look. `docs/MENUS.md` has the markup |
+| `src/game/levels.ts`, `src/game/walk.ts`, `src/enemies/roam.ts` | Levels 1 to 30, walking the road again with tougher enemies, and the packs that roam then: `docs/LEVELS.md` |
 | `src/ui/atlas.ts`, `src/game/journey.ts` | The travel map a teleporter opens, and which places have been reached |
 | `src/world/way.ts` | The second portal, at the far end of a map |
 | `src/ui/title.ts`, `pause.ts`, `options.ts`, `credits.ts` | The title over the living world, the pause menu, settings and credits. The name is in `src/game/name.ts`; `?play` skips the title |

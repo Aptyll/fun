@@ -20,7 +20,9 @@ export interface Journey {
   /** The hero has given this place its light back. */
   restored(id: string): boolean;
   /** Runs once the hero has walked along the road to the chosen place. The map fades by itself. */
-  go(id: string): void;
+  go(id: string, walk?: number): void;
+  /** The walks along the road that are open, once there is more than one: the one the hero is on, the furthest, how many there are, the level of their first enemies, and the one to offer. */
+  walks?: { now: number; open: number; all: number; level(n: number): number; offer: number };
   /** Runs when the player stays. */
   stay?(): void;
 }
@@ -64,9 +66,10 @@ export function atlas(j: Journey) {
   const can = (id: string) => j.been(id) || id === j.ahead || id === j.next;
   const when = (i: number) => `--when:${(0.25 + i * 0.22).toFixed(2)}s`; // the lamps catch one after another, along the road
   // where one Enter leads: on along the road, or else to somewhere seen before
-  const first = j.next ?? j.ahead ?? route.slice(index(j.here) + 1).concat(route).find((p) => can(p.id) && p.id !== j.here)?.id ?? j.here;
+  let walk = j.walks?.offer ?? 0;
+  const first = walk !== (j.walks?.now ?? 0) ? route[0].id : j.next ?? j.ahead ?? route.slice(index(j.here) + 1).concat(route).find((p) => can(p.id) && p.id !== j.here)?.id ?? j.here;
   root.innerHTML = `<div class="atlas-mist" style="background-image:url('${file('mist')}')"></div>
-    <div class="atlas-stage"><h2>The Lamp Road</h2>
+    <div class="atlas-stage"><h2>The Lamp Road</h2>${j.walks ? `<div class="atlas-walks" role="group" aria-label="Which walk along the road"><button class="ui-item ui-small" data-walk="-1" aria-label="An earlier walk">‹</button><span role="status"></span><button class="ui-item ui-small" data-walk="1" aria-label="A later walk">›</button></div>` : ''}
       <svg class="atlas-road" viewBox="0 0 1600 900" aria-hidden="true"><defs>${GLOW}</defs>${ROADS.slice(0, route.length - 1).map((d, i) => `
         <g class="${j.restored(route[i].id) ? 'lit' : ''} ${can(route[i + 1].id) ? '' : 'far'}" style="${when(i + 0.5)}"><path class="atlas-shine" d="${d}"/><path class="atlas-bed" d="${d}"/></g>`).join('')}</svg>
       ${route.map(({ id, name }, i) => {
@@ -107,7 +110,7 @@ export function atlas(j: Journey) {
   hero.style.transform = stand(SPOTS[j.here]?.foot ?? [800, 450]);
 
   /** Walks the hero along the road, which takes about a second however far it is. */
-  const walk = async (to: string) => {
+  const stroll = async (to: string) => {
     const a = index(j.here), b = index(to), way: P[] = [SPOTS[j.here].foot], on = Math.sign(b - a);
     for (let i = a; i !== b; i += on) {
       const road = roads[on > 0 ? i : i - 1], n = road.getTotalLength();
@@ -127,10 +130,11 @@ export function atlas(j: Journey) {
   const stay = () => { if (going) return; gone(); j.stay?.(); };
   const choose = async (id: string) => {
     if (going) return;
-    if (id === j.here) return stay();
+    const other = !!j.walks && walk !== j.walks.now;
+    if (id === j.here && !other) return stay();
     going = true;
-    await walk(id);
-    j.go(id);
+    await stroll(id);
+    if (other) j.go(id, walk); else j.go(id);
     root.classList.add('leaving'); // the loading screen is closing underneath
     setTimeout(gone, 420);
   };
@@ -139,17 +143,26 @@ export function atlas(j: Journey) {
     b.onpointermove = () => { if (!b.disabled && !going && document.activeElement !== b) b.focus({ preventScroll: true }); };
   }
   root.querySelector<HTMLElement>('[data-back]')!.onclick = stay;
+  const count = root.querySelector('.atlas-walks span'), tell = () => {
+    if (!j.walks || !count) return;
+    count.textContent = `Walk ${walk} of ${j.walks.all}, enemies from level ${j.walks.level(walk)}`;
+    for (const b of root.querySelectorAll<HTMLButtonElement>('[data-walk]')) b.disabled = walk + +b.dataset.walk! < 1 || walk + +b.dataset.walk! > j.walks.open;
+  };
+  for (const b of root.querySelectorAll<HTMLButtonElement>('[data-walk]')) b.onclick = () => { if (going) return; walk += +b.dataset.walk!; tell(); if (b.disabled) root.querySelector<HTMLElement>(`[data-place="${first}"]`)?.focus(); };
+  tell();
   // left and right follow the road; up and down step to the neighbour that lies that way
   root.addEventListener('keydown', (e) => {
     const way = /^Arrow(Left|Right|Up|Down)$/.exec(e.code)?.[1];
     if (!way) return;
     e.preventDefault();
+    const at = document.activeElement as HTMLElement, turns = [...root.querySelectorAll<HTMLButtonElement>('[data-walk]:not(:disabled)')];
+    if (turns.includes(at as HTMLButtonElement) && way !== 'Down') { if (way !== 'Up') turns[way === 'Left' ? 0 : turns.length - 1].focus(); return; }
     const open = places.filter((b) => !b.disabled), i = open.indexOf(document.activeElement as HTMLButtonElement), out = root.querySelector<HTMLElement>('[data-back]')!;
-    if (i < 0) { (way === 'Down' ? undefined : root.querySelector<HTMLElement>(`[data-place="${first}"]`))?.focus(); return; }
+    if (i < 0) { (way === 'Down' && at === out ? undefined : root.querySelector<HTMLElement>(`[data-place="${first}"]`))?.focus(); return; }
     if (way === 'Left' || way === 'Right') { open[i + (way === 'Right' ? 1 : -1)]?.focus(); return; }
     const y = (b?: HTMLElement) => (b ? SPOTS[b.dataset.place!].at[1] : NaN), up = way === 'Up' ? -1 : 1;
     const to = [open[i + 1], open[i - 1]].find((b) => (y(b) - y(open[i])) * up > 50);
-    if (to) to.focus(); else if (way === 'Down') out.focus();
+    if (to) to.focus(); else if (way === 'Down') out.focus(); else turns.at(-1)?.focus();
   });
   shown = true;
   open(root, { back: stay });
