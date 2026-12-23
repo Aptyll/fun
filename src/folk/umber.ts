@@ -25,17 +25,3 @@ export const UMBER: FolkLook = {
 
 /** Beside the spring, on the way in: x, z, facing. */
 export const STAND: [number, number, number] = [-1.2, 3.4, 0.45];
-
-// She asks more than she tells, and lets a thought trail off. Light is warm or cold to her, and glass rings true or flat.
-export const LINES = {
-  hello: [
-    'Who’s that? You’re warm. You’re not a lamp, are you? Lamps don’t shuffle.',
-    'I’m Umber. I blow glass. Would you stand a little closer? Oh, now that’s a good clear heat.',
-    'Can you hear the wood ringing? It used to be a chord. One note has gone flat, and I can’t think which...',
-  ],
-  chat: [
-    'Another warm one came through. Small, in a lamp, with a kind voice beside it. Maren, was it?',
-    'I had a pupil once. Tallow. Such careful hands... Was he always so afraid of breaking things? I never asked.',
-    'Is it blue in here? It feels blue.',
-  ],
-};

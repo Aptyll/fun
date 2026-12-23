@@ -27,17 +27,3 @@ export const ANSEL: FolkLook = {
 
 /** By the cabin: x, z, facing. */
 export const STAND: [number, number, number] = [-15.3, -3.9, 0.45];
-
-// He whispers, in very short sentences, and is sorry about the noise.
-export const LINES = {
-  hello: [
-    'Oh. Hello. Sorry. Was I loud?',
-    'I’m Ansel. I ring the bell. I did, I mean. They told me to stop, so I stopped.',
-    'There’s wool in this little one too. Just to be safe.',
-  ],
-  chat: [
-    'A woman came by with one small lamp. Maren. She whispered back. Nobody ever whispers back.',
-    'Snow is good. It’s the only thing here quieter than me.',
-    'I dream about it sometimes. One big ring. Then I wake up and say sorry.',
-  ],
-};
