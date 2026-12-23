@@ -77,14 +77,36 @@ async function download(name: string): Promise<Model> {
   return { geo, mat, joints, marks, reach };
 }
 
+interface Cloth { folds: { value: number }; /** Middle (x, z), foot and height of each piece in the unposed model: x, foot, z, height. */ first: { value: THREE.Vector4 }; second: { value: THREE.Vector4 }; /** The two bones, and how flat each is pressed in the end. */ which: { value: THREE.Vector4 } }
+/** Clothes that nobody wears any more: the collar falls shut, the hem spreads unevenly, and folds run through them. */
+const FOLDS = /* glsl */ `
+uniform float uFolds; uniform vec4 uClothA, uClothB, uCloth;
+void lay(inout vec3 p, inout vec3 n) {
+  bool one = abs(skinIndex.x - uCloth.x) < 0.5; if (!one && abs(skinIndex.x - uCloth.y) > 0.5) return;
+  vec4 c = one ? uClothA : uClothB; float flat_ = one ? uCloth.z : uCloth.w, turn = one ? 0.0 : 2.1;
+  vec2 q = p.xz - vec2(c.x, c.z); float h = clamp((p.y - c.y)/c.w, 0.0, 1.0), a = atan(q.x, q.y) + turn, k = uFolds;
+  float hem = 1.0 + 0.24*sin(a*2.0 + 0.7) + 0.13*sin(a*5.0 + 1.9), shut = mix(1.0, 0.04, smoothstep(0.35, 0.95, h)); // the higher, the nearer to the middle
+  float wave = a*4.0 + 1.5*sin(a*3.0) + h*2.5, crease = 0.075*(1.0 - 0.6*h);
+  p.xz = vec2(c.x, c.z) + q*mix(1.0, hem*shut, k);
+  p.y += k*(crease*sin(wave) + 0.05*sin(q.x*7.0 + 1.0)*h)/flat_;
+  vec2 side = vec2(cos(a - turn), -sin(a - turn)), out_ = vec2(sin(a - turn), cos(a - turn));
+  vec3 up = normalize(vec3(0.0, 1.0, 0.0) + vec3(out_.x, 0.0, out_.y)*0.45*(1.0 - h) - vec3(side.x, 0.0, side.y)*cos(wave)*1.1);
+  n = normalize(mix(n, vec3(up.x, up.y/flat_, up.z), k));
+}`;
+
 /** The shared look of an enemy, plus a flash and a glow that belong to one body. */
-function skin(model: Model, flash: { value: number }, tint: { value: THREE.Vector4 }, warmth: { value: number }, spent: { value: number }) {
+function skin(model: Model, flash: { value: number }, tint: { value: THREE.Vector4 }, after: { warmth: { value: number }; spent: { value: number }; dull: { value: number } }, cloth: Cloth) {
   const m = patch(model.mat.clone(), { hero: true }), base = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = (sh, r) => {
     base.call(m, sh, r);
-    sh.uniforms.uFlash = flash; sh.uniforms.uTint = tint; sh.uniforms.uWarmth = warmth; sh.uniforms.uSpent = spent;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFlash, uWarmth, uSpent; uniform vec4 uTint;')
+    sh.uniforms.uFlash = flash; sh.uniforms.uTint = tint; sh.uniforms.uWarmth = after.warmth; sh.uniforms.uSpent = after.spent; sh.uniforms.uDull = after.dull;
+    sh.uniforms.uFolds = cloth.folds; sh.uniforms.uClothA = cloth.first; sh.uniforms.uClothB = cloth.second; sh.uniforms.uCloth = cloth.which;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${FOLDS}`)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 laid = position; if (uFolds > 0.0) lay(laid, objectNormal);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += laid - position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFlash, uWarmth, uSpent, uDull; uniform vec4 uTint;')
       .replace('#include <map_fragment>', `#include <map_fragment>
+      diffuseColor.rgb *= 1.0 - uDull;
       if (uSpent > 0.0) { vec3 c = diffuseColor.rgb; diffuseColor.rgb = mix(c, vec3(0.10, 0.075, 0.09), uSpent*smoothstep(0.12, 0.3, c.r - c.g*1.4)*smoothstep(0.04, 0.16, c.b - c.g)); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1.0, 0.42, 0.07)*max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)), uWarmth);`)
@@ -162,7 +184,7 @@ export class Body {
       return (this.parts[j.name] = { bone, rest, joint: j });
     });
     list.forEach((p) => (p.joint.parent >= 0 ? list[p.joint.parent].bone : this.root).add(p.bone));
-    this.mat = skin(model, this.flash, this.tint, this.warmth, this.spent);
+    this.mat = skin(model, this.flash, this.tint, { warmth: this.warmth, spent: this.spent, dull: this.dull }, this.cloth);
     this.mesh = new THREE.SkinnedMesh(model.geo, this.mat);
     casts(this.mesh).receiveShadow = true;
     this.root.add(this.mesh);
@@ -220,6 +242,9 @@ export class Body {
   readonly warmth = { value: 0 };
   /** 0 to 1: the pink of the Glare has left it, so nothing that lies on the ground looks like a danger. */
   readonly spent = { value: 0 };
+  /** 0 to 1: its stone has gone dull. */
+  readonly dull = { value: 0 };
+  private cloth: Cloth = { folds: { value: 0 }, first: { value: new THREE.Vector4() }, second: { value: new THREE.Vector4() }, which: { value: new THREE.Vector4(-1, -1, 1, 1) } };
 
   /** Turns and shifts a part from its rest pose. */
   pose(name: string, rx = 0, ry = 0, rz = 0, dx = 0, dy = 0, dz = 0, scale = 1) {
@@ -262,8 +287,17 @@ export class Body {
   burst(way: THREE.Vector3, force: number, end: Ending, rnd: () => number) {
     this.glow = 0;
     this.outlined = 0;
+    const { cloth, model } = this, slack = Object.entries(end.parts ?? {}).filter(([n, t]) => t.slumps && this.parts[n]).slice(0, 2);
+    slack.forEach(([n, t], i) => {
+      const { at, box } = this.parts[n].joint;
+      (i ? cloth.second : cloth.first).value.set(at.x + (box.min.x + box.max.x) / 2, at.y + box.min.y, at.z + (box.min.z + box.max.z) / 2, box.max.y - box.min.y);
+      cloth.which.value.setComponent(i, model.joints.findIndex((j) => j.name === n)).setComponent(i + 2, t.slumps!);
+    });
     return (this.remains = new Remains(this.root, this.parts, way, force, end, rnd));
   }
+
+  /** 0 to 1: how far the clothes that slump have fallen into folds. */
+  set folds(k: number) { this.cloth.folds.value = k; }
 
   /** Runs when one of its feet comes down. */
   onStep?: () => void;

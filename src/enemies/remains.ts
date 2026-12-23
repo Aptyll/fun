@@ -14,7 +14,7 @@ export interface Throw {
   /** Turns off the line of the blow, in radians. */ aside?: number;
   spin?: number;
   /** Slides on over the ground instead of catching on it. */ skids?: boolean;
-  /** Comes to rest on other parts, this many metres up. */ bed?: number;
+  /** Comes to rest on other parts, this many metres up, or below 0 that deep in the ground. */ bed?: number;
   /** Keeps hold of what hangs on it: these parts stay fastened. */ holds?: readonly string[];
   /** Cloth with nobody in it: sinks into itself down to this share of its height, and spreads. */ slumps?: number;
   /** Comes to rest on its side with its top away from the player's eye, so what is in it shows. */ tips?: boolean;
@@ -123,7 +123,7 @@ export class Remains {
       if (c.slumps < 1) {
         const k = THREE.MathUtils.smoothstep(this.age - c.wait, 0, 0.42), y = 1 + (c.slumps - 1) * k;
         c.half.y *= y / bone.scale.y;
-        bone.scale.set(1 + (1 - y) * 0.35, y, 1 + (1 - y) * 0.35);
+        bone.scale.set(1 + (1 - y) * 0.3, y, 1 + (1 - y) * 0.3);
       }
       if (!c.rest) this.fly(c, dt);
       if (!c.brief && this.age > c.sinks) {
@@ -163,14 +163,14 @@ export class Remains {
     // on the ground: it tips onto the flat side that is nearest
     let best = -9, up = AXES[1], sign = 1;
     const wide = Math.max(c.half.x, c.half.y, c.half.z);
-    [c.half.x, c.half.y, c.half.z].forEach((h, i) => { const k = Math.abs(AXES[i].y) - (0.9 * h) / wide; if (k > best && !(c.tips && i === 1)) { best = k; up = AXES[i]; sign = Math.sign(up.y) || 1; } });
+    [c.half.x, c.half.y, c.half.z].forEach((h, i) => { const k = Math.abs(AXES[i].y) - (2 * h) / wide; if (k > best && !(c.tips && i === 1)) { best = k; up = AXES[i]; sign = Math.sign(up.y) || 1; } });
     const axis = B.copy(up).multiplyScalar(sign), off = axis.angleTo(UP);
     if (!c.brief && off > 1e-3) bone.quaternion.premultiply(Q.setFromAxisAngle(A.crossVectors(axis, UP).normalize(), off * (1 - Math.exp(-11 * dt))));
     if (over < 0) p.y -= over;
     if (c.tips) bone.quaternion.premultiply(Q.setFromAxisAngle(UP, wrap(AWAY - Math.atan2(AXES[1].x, AXES[1].z)) * (1 - Math.exp(-5 * dt)))); // a lantern rolls round before it lies still
     const hard = -v.y * s;
     if (!c.landed) { c.landed = true; if (!c.brief) this.onLand?.(A.set(x, floorAt(x, z), z).clone(), hard, wide * 2 * s); }
-    const hop = hard > 1.4 && !c.bed;
+    const hop = hard > 1.4 && c.bed === 0;
     if (v.y < 0) v.y = hop ? -v.y * (c.skids ? 0.18 : 0.34) : 0;
     if (hop && !c.skids) { v.x *= 0.72; v.z *= 0.72; }
     const drag = Math.exp(-(c.skids ? 1.5 : 6.5) * dt), turn = Math.exp(-(c.skids ? 5 : 10) * dt);

@@ -20,7 +20,7 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3();
 const END: Ending = {
   fan: 0.4, go: [3, 6.2], up: [1.6, 3.6], lies: 2.1,
   parts: {
-    body: { go: 4.4, up: 1.3, aside: 0, spin: 1.2, wait: 0.07, skids: true, holds: ['shell_l', 'shell_r', 'shell_b', 'mortar'], stays: 0.3 },
+    body: { go: 4.4, up: 1.3, aside: 0, spin: 4, wait: 0.07, skids: true, tips: true, holds: ['shell_l', 'shell_r', 'shell_b', 'mortar'], stays: 0.3 },
     jaw: { go: 3.2 }, stack: { go: 7, up: 4.4 },
   },
 };

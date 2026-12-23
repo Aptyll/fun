@@ -24,12 +24,12 @@ const END: Ending = {
   parts: {
     shin_l: { wait: 0, go: 0.3, up: 0, aside: 1.5, spin: 0.6 }, shin_r: { wait: 0, go: 0.3, up: 0, aside: -1.5, spin: 0.6 },
     leg_l: { wait: 0.02, go: 0.8, up: 0.3, aside: 0.9, spin: 2 }, leg_r: { wait: 0.02, go: 0.8, up: 0.3, aside: -0.9, spin: 2 }, rubble: { wait: 0.05, go: 0.2, up: 0, spin: 0.5 },
-    body: { wait: 0.06, go: 0.2, up: 0, spin: 0.4 },
-    slab_l: { wait: 0.12, go: 1.3, up: 0.6, aside: 0.8, spin: 2 }, slab_r: { wait: 0.12, go: 1.3, up: 0.6, aside: -0.8, spin: 2 },
+    body: { wait: 0.06, go: 0.2, up: 0, spin: 0.4, bed: -0.15 },
+    slab_l: { wait: 0.1, go: 3.4, up: 1.6, aside: 0.45, spin: 5 }, slab_r: { wait: 0.12, go: 1.3, up: 0.6, aside: -0.8, spin: 2 },
     arm_l: { wait: 0.16, go: 1.1, up: 0.2, aside: 1.0, spin: 1 }, hand_l: { wait: 0.12, go: 0.9, up: 0, aside: 1.2, spin: 1 },
-    chest: { wait: 0.18, go: 0.7, up: 0, spin: 0.7, bed: 0.42, holds: ['sapling'], stays: 0.2 },
-    arm_r: { wait: 0.2, go: 1.2, up: 0.2, aside: -1.0, spin: 1 }, hand_r: { wait: 0.24, go: 1.4, up: 0.4, aside: -0.8, spin: 1.2 },
-    head: { wait: 0.26, go: 2.6, up: 1.2, aside: 0.1, spin: 5 },
+    chest: { wait: 0.18, go: 0.8, up: 0, spin: 0.9, bed: -0.42, stays: 0.2 }, sapling: { wait: 0.2, go: 1.9, up: 0.8, aside: -0.35, spin: 2.4 },
+    arm_r: { wait: 0.2, go: 1.2, up: 0.2, aside: -1.0, spin: 1 }, hand_r: { wait: 0.24, go: 1.4, up: 0.4, aside: -0.8, spin: 1.2, bed: -0.2 },
+    head: { wait: 0.22, go: 4.4, up: 1.6, aside: 0.1, spin: 5 },
   },
 };
 
@@ -144,6 +144,9 @@ export class Ruinbound extends Enemy {
     if (power > 1.4) { fx.billow(at, reach, 18); fx.jolt(P.set(0, -1.7, 0)); }
     for (const prop of fight.within('prop', at, reach)) fight.strike(prop, { from: null, dir: prop.pos.clone().sub(at), damage: this.damage * 2, kind: 'crush', power: 1.6 });
   }
+
+  /** Its stone goes dull, so nobody takes the heap for something that still stands. */
+  protected override mourn() { this.body.dull.value = 0.3 * ease(0.1, 1, this.body.remains!.age); }
 
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x + this.home.z * 1.3, asleep = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);

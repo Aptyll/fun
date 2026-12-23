@@ -24,8 +24,9 @@ const OUT = 2.8; // seconds after the blow at which its lantern goes out, last o
 const END: Ending = {
   lasting: ['lantern', 'lamp', 'coat', 'cape', 'scarf', 'head'], fan: 0.3, go: [0.8, 3], up: [0.4, 2], lies: 1.7,
   parts: {
-    coat: { wait: 0.04, go: 1.1, up: 0, spin: 0.25, slumps: 0.3 },
-    cape: { wait: 0.06, go: 1.5, up: 0.2, spin: 0.35, slumps: 0.5, bed: 0.16, holds: ['scarf'] },
+    coat: { wait: 0.04, go: 1.1, up: 0, spin: 0, slumps: 0.15 },
+    cape: { wait: 0.06, go: 1.7, up: 0.2, spin: 0, slumps: 0.22, bed: 0.1 },
+    scarf: { wait: 0.05, go: 2.3, up: 0.9, aside: 0.5, spin: 1.5 },
     head: { wait: 0.03, go: 3.3, up: 2.4, aside: 0.05, spin: 4.5, skids: true, tips: true, stays: 1.0 },
     lamp: { go: 3.4, up: 2.4, aside: 0.5, spin: 5 },
     lantern: { go: 3, up: 2.8, aside: -0.45, spin: 5 },
@@ -149,6 +150,7 @@ export class Lampwright extends Enemy {
 
   protected override mourn(dt: number) {
     const { body, arena } = this, { age } = body.remains!, left = 1 - ease(OUT - 0.5, OUT, age), at = body.remains!.where('head', P);
+    body.folds = ease(0.05, 0.5, age);
     body.warmth.value = Math.min(1, age / 0.25);
     const gutter = settings.calm ? 1 : 0.8 + 0.2 * Math.sin(age * 31) * Math.sin(age * 17);
     body.glow = 2.2 * left * gutter;
