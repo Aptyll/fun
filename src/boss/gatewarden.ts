@@ -24,7 +24,8 @@ const PIER = ['stoneBack', 'stoneChest', 'stoneShoulder', 'stoneThigh']; // bott
 /** What the fight needs from the game around it. */
 export interface Stage { A: Assets; scene: THREE.Scene; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
   /** Throws one reward from the machine to the ground. */ reward: (from: THREE.Vector3, at: THREE.Vector3, rarity: Rarity) => unknown;
-  /** The way is free: now, or already when the hero comes back. */ opened: () => void }
+  /** The way is free: now, or already when the hero comes back. */ opened: () => void;
+  /** Prepares shaders for whatever just joined the scene. */ warm: () => Promise<void> }
 
 type State = 'asleep' | 'wake' | 'ready' | 'move' | 'run' | 'shift' | 'leave' | 'calm';
 interface Act { name: ClipName; t: number; speed: number; end: number; cues: [number, () => void][];
@@ -626,6 +627,4 @@ export class Gatewarden implements Fighter {
     this.body.mesh.skeleton.dispose();
     this.bar.dispose();
   }
-  /** Prepares shaders for whatever just joined the scene. */
-  warm: () => Promise<void>;
 }
