@@ -25,7 +25,7 @@ export class Padcroak extends Enemy {
   private spin: number; private wait: number; private flopWait = 0; private pause = 0.3; private hop = 0; private dir = new THREE.Vector3();
   private from = new THREE.Vector3(); private to = new THREE.Vector3(); private air = 0; private caught = false; private slope = 0; private blind = 0; private perch: THREE.Vector3 | null = null;
   // eased pose values
-  private hide = 1; private swell = 0; private gape = 0; private squash = 0; private tilt = 0; private long = 0; private bright = 0;
+  private hide = 1; private swell = 0; private gape = 0; private squash = 0; private tilt = 0; private long = 0; private bright = 0; private crouch = 0;
 
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
     super(PADCROAK, model, arena, x, z, heading, rank);
@@ -176,29 +176,30 @@ export class Padcroak extends Enemy {
 
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.9 + this.home.z, asleep = state === 'asleep', s = body.root.scale.x;
-    const swell = state === 'swell' ? ease(0, SWELL * 0.75, age) : 0, squat = state === 'squat' ? ease(0, 0.35, age) : 0, flop = state === 'flop', flat = state === 'splat' ? 1 - ease(SPLAT - 0.3, SPLAT, age) : 0;
+    const swell = state === 'swell' ? ease(0, 0.26, age) * (0.92 + 0.08 * ease(0.26, SWELL, age)) : 0, squat = state === 'squat' ? ease(0, 0.2, age) : 0, shoot = state === 'swell' ? ease(SWELL - SHOOT, SWELL, age) : 0, flop = state === 'flop', flat = state === 'splat' ? 1 - ease(SPLAT - 0.3, SPLAT, age) : 0;
     const out = state === 'reel' || state === 'stuck', hit = state === 'stagger' ? 1 - ease(0.1, 0.5, age) : 0;
     this.hide = damp(this.hide, asleep ? 1 : 0, asleep ? 4 : 13, dt);
     const flatPad = asleep && this.hide > 0.97; // no more than its pad to see, and no shadow to speak of
     body.only(flatPad ? 'pad' : null);
     body.mesh.castShadow = !flatPad;
-    this.swell = damp(this.swell, swell, swell ? 10 : 22, dt);
+    this.swell = damp(this.swell, swell * (1 - shoot), shoot ? 40 : 22, dt); this.crouch = damp(this.crouch, squat, flop ? 40 : 22, dt);
     this.gape = damp(this.gape, out ? 1 : (state === 'swell' && age > SWELL - SHOOT ? 1 : 0) + (flop ? 0.5 : 0) + hit * 0.4, 32, dt);
-    this.squash = damp(this.squash, squat * 0.8 + flat + hit * 0.3, 20, dt);
-    this.tilt = damp(this.tilt, flop ? -0.6 + (age / FLIGHT) * 1.0 : this.hop > 0 ? (0.5 - this.hop / HOP) * 0.7 : -squat * 0.15 - swell * 0.18 - hit * 0.3, 22, dt);
+    this.squash = damp(this.squash, squat + flat + hit * 0.3, 20, dt);
+    this.tilt = damp(this.tilt, flop ? -0.6 + (age / FLIGHT) * 1.0 : this.hop > 0 ? (0.5 - this.hop / HOP) * 0.7 : -squat * 0.42 - swell * (1 - shoot) * 0.5 + shoot * 0.15 - hit * 0.3, 22, dt);
     this.bright = damp(this.bright, asleep ? Math.max(0, Math.sin(t * 0.9 + seed) - 0.85) * 3 : 0.9 + this.swell * 2.4 + squat * 1.5 - flat * 0.4, 16, dt);
     body.glow = this.bright;
 
     const breath = Math.sin(t * 2.6 + seed), H = this.hide, croak = asleep ? 0 : Math.max(0, Math.sin(t * 1.3 + seed)) ** 6 * 0.35;
     const shake = this.swell * Math.sin(t * 44) * 0.012 + (state === 'stuck' && age > 0.5 ? Math.sin(t * 26) * 0.05 : 0);
-    body.pose('body', this.tilt, 0, shake + hit * Math.sin(age * 20) * 0.15, 0, breath * 0.012 - H * 0.84 - this.squash * 0.2 + this.air / s, -this.swell * 0.12 + (out ? 0.1 : 0));
+    body.pose('body', this.tilt, 0, shake + hit * Math.sin(age * 20) * 0.15, 0, breath * 0.012 - H * 0.84 - this.squash * 0.2 + this.swell * 0.12 + this.air / s, -this.swell * 0.2 - this.crouch * 0.14 + (out ? 0.1 : 0));
+    body.stretch('body', 1 + this.crouch * 0.16, 1 - this.crouch * 0.24, 1 + this.crouch * 0.06); // pressed flat before it jumps
     const small = 1 - H * 0.55; // drawn in, so that only the pad shows
     body.pose('head', -0.38 * this.gape - this.swell * 0.12, 0, 0, 0, -0.12 * H, -0.2 * H, small);
     body.pose('jaw', 0.3 * this.gape, 0, 0, 0, -0.2 * H, -0.2 * H, small);
     const puff = Math.max(this.swell, croak);
-    body.pose('pouch', 0, 0, 0, 0, -0.05 * puff, 0.09 * puff, 1 + puff * 0.75);
+    body.pose('pouch', 0, 0, 0, 0, -0.05 * puff, 0.2 * puff, 1 + puff * 1.35);
     for (const n of ['eye_l', 'eye_r']) body.pose(n, flat * 0.4, 0, 0, 0, -0.18 * H - 0.1 * flat + Math.max(0, Math.sin(t * 2.1 + seed * 2) - 0.96) * -2, 0);
-    body.pose('pad', Math.sin(t * 9) * 0.02 * this.swell, 0, Math.sin(t * 0.7 + seed) * 0.03 * H, 0, 0.05 * this.squash, 0);
+    body.pose('pad', Math.sin(t * 9) * 0.02 * this.swell + this.swell * 0.85 - this.crouch * 0.1, 0, Math.sin(t * 0.7 + seed) * 0.03 * H, 0, 0.05 * this.squash, 0);
 
     // tongue: a straight stretch from the mouth, with its sticky end
     const shot = state === 'swell' ? ease(SWELL - SHOOT, SWELL, age) * LONG : state === 'reel' ? this.long * (1 - ease(0, REEL, age)) : state === 'stuck' ? LONG * (1 - ease(STUCK - 0.35, STUCK, age)) : 0;

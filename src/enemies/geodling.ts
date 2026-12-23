@@ -116,21 +116,21 @@ export class Geodling extends Enemy {
 
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x + this.home.z * 1.7, hidden = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
-    const rear = state === 'rear' ? ease(0, REAR * 0.6, age) : 0, drop = state === 'rear' ? ease(REAR - 0.12, REAR, age) : 0, set = state === 'set' ? 1 - ease(SET - 0.35, SET, age) : 0;
+    const rear = state === 'rear' ? ease(0, 0.26, age) * (0.93 + 0.07 * ease(0.26, REAR, age)) : 0, drop = state === 'rear' ? ease(REAR - 0.12, REAR, age) : 0, set = state === 'set' ? 1 - ease(SET - 0.35, SET, age) : 0;
     const hit = state === 'stagger' ? 1 - ease(0.2, 0.7, age) : 0, wake = state === 'wake' ? Math.sin(Math.PI * Math.min(1, age / 0.8)) : 0, close = state === 'close' ? 1 - ease(0, 0.5, age) : 0;
     this.sink = damp(this.sink, hidden ? 1 : set * 0.55, state === 'set' ? 40 : hidden ? 4 : 10, dt);
-    this.lift = damp(this.lift, rear * (1 - drop), drop > 0 ? 60 : 11, dt);
-    this.crack = damp(this.crack, close + rear * 0.35 * (1 - drop) + set * 0.2 + hit * 0.5 + wake * 0.4 + (1 - this.health.ratio) * 0.35, 12, dt);
+    this.lift = damp(this.lift, rear * (1 - drop), drop > 0 ? 60 : 20, dt);
+    this.crack = damp(this.crack, close + rear * 1.1 * (1 - drop) + set * 0.2 + hit * 0.5 + wake * 0.4 + (1 - this.health.ratio) * 0.35, drop > 0 ? 50 : 16, dt);
     this.step = damp(this.step, 0, 13, dt);
     this.bright = damp(this.bright, hidden ? 0.05 : 0.8 + rear * 2.2 + close * 2 - set * 0.4 - hit * 0.3 + (1 - this.health.ratio) * 0.5, 14, dt);
     body.glow = this.bright;
     const shake = wake * Math.sin(t * 52) * 0.05 + hit * Math.sin(age * 26) * 0.08, waddle = Math.sin(this.age * 8) * 0.05 * Math.min(1, v * 0.5);
-    body.pose('body', -this.lift * 0.42 + set * 0.12 + Math.min(0.1, v * 0.03), 0, waddle + shake, 0, -this.sink * 0.17 + this.lift * 0.42 - this.step * 0.035 + (hidden ? 0 : Math.sin(t * 2.2 + seed) * 0.01), -this.lift * 0.1);
+    body.pose('body', -this.lift * 0.78 + set * 0.12 + Math.min(0.1, v * 0.03), 0, waddle + shake, 0, -this.sink * 0.17 + this.lift * 0.46 - this.step * 0.035 + (hidden ? 0 : Math.sin(t * 2.2 + seed) * 0.01), -this.lift * 0.22);
     for (const [n, side] of [['half_l', 1], ['half_r', -1]] as const) body.pose(n, 0, side * this.crack * 0.1, side * -this.crack * 0.13, side * this.crack * 0.07, 0, 0);
     this.feet.update(dt, this.vel, { time: 0.17, slack: 0.09 + v * 0.09, lift: 0.18 }, 1 - (hidden ? 0.15 : 0));
     if (this.lift > 0.03) for (const l of ['fl', 'fr']) { // forefeet off the ground
-      const f = this.feet.feet.find((o) => o.limb === `leg_${l}`)!, up = this.lift * 0.75;
-      body.reach(f.limb, P.copy(f.at).addScaledVector(Q.set(Math.sin(this.heading), 0, Math.cos(this.heading)), up * 0.25).setY(f.at.y + up));
+      const f = this.feet.feet.find((o) => o.limb === `leg_${l}`)!, up = this.lift * 1.05;
+      body.reach(f.limb, P.copy(f.at).addScaledVector(Q.set(Math.sin(this.heading), 0, Math.cos(this.heading)), up * 0.4).setY(f.at.y + up));
     }
   }
 }
