@@ -59,7 +59,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging tail of the hood |
 | `src/hero/emberguard.ts`, `fallingstar.ts`, `callings.ts` | The two abilities learned on the way (`LEARNED` in `forms.ts` says when): what they do and how they look, and their clips |
 | `src/hero/forms.ts`, `formplay.ts`, `formfx.ts` | Ability forms: the two ways each ability can grow and when choices open; what they do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K, or the right stick pressed in) |
-| `src/hero/cloth.ts` | Cape, coat tails and tabard simulation |
+| `src/hero/cloth.ts` | Cape, coat tails and tabard simulation. Pleats and ornaments finer than its grid come from the model and keep their own shading |
 | `src/hero/effects.ts` | Slam burst, eye glow and the embers the hero sheds in a fight |
 | `src/folk/` | Friendly characters: `folk.ts` moves them, one file each for their looks and their lines |
 | `src/quests/` | Quests by map. `road.ts` is the first one; `log.ts` remembers progress. How to add one: `docs/QUESTS.md` |

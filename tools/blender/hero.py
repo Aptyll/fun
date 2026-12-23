@@ -196,7 +196,7 @@ def boot(s):
     c = plate(lambda u, v: cop(1 - u, v), 12, 8, 0.009, "steel", "gold", 0.007)
     c.append(prism([(0, 0.035), (0.022, 0), (0, -0.045), (-0.022, 0)], 0.02, "gold", 0.004, loc=(k.x, k.y - 0.112, k.z + 0.012)))
     skin(c, lambda p: {"shin" + n: 0.55, "thigh" + n: 0.45}, ORDER)
-    enlarge(out, (x, y + 0.02, 0), 1.20)
+    enlarge(out, (x, y + 0.02, 0), 1.13)
     return out + g + c
 
 

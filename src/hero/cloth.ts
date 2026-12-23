@@ -144,8 +144,8 @@ export class Cloth {
         vx += a * wv[o]; vy += b * wv[o]; vz += c * wv[o];
       }
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      const l = Math.hypot(nx, ny, nz) || 1e-6; nx /= l; ny /= l; nz /= l;
-      const h = off[q] * s, i = q * 3, lu = Math.hypot(ux, uy, uz) || 1e-6; ux /= lu; uy /= lu; uz /= lu;
+      const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1e-6; nx /= l; ny /= l; nz /= l;
+      const h = off[q] * s, i = q * 3, lu = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1e-6; ux /= lu; uy /= lu; uz /= lu;
       P[i] = x + nx * h; P[i + 1] = y + ny * h; P[i + 2] = z + nz * h;
       const a = lean[i], b = lean[i + 1], c = lean[i + 2];
       Q[i] = ux * a + (ny * uz - nz * uy) * b + nx * c;
