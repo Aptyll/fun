@@ -13,17 +13,18 @@ MOMENTS = dict(
     wick=0.8,       # the hero sets the wick
     catch=7,        # the flame catches
     home=9,         # the first window lights
-    loaf=10.5, kettle=12, foxes=13.5,  # the pictures in the mist
-    hush=15,        # from here nothing at all
+    loaf=10, kettle=11.3, foxes=13.2,  # the pictures in the mist
+    hush=15.5,        # from here nothing at all
     lantern=21,     # one light, far away
     more=24,        # others behind it
     posy=32,        # she stops in the square and looks
-    sit=33.5,       # people sit down, each at their own place
-    corin=37.5,     # her father comes in
-    duck=41.5,      # she holds it out
-    line=45,        # Nell speaks: only air under her
-    wide=48,        # the last picture, and the tune
-    end=52)
+    sit=34,       # people sit down, each at their own place
+    corin=37.2,     # her father comes in
+    duck=41,      # she holds it out
+    hug=47.9,       # she runs the last step into his arms
+    line=51.4,      # Nell speaks: only air under her
+    wide=55,        # the last picture, and the tune
+    end=60)
 T = MOMENTS
 at = {'hope': 0, 'lantern': T['lantern'], 'square': T['posy'], 'wide': T['wide']}
 END = T['end'] + 2
@@ -86,10 +87,19 @@ def compose():
     s.line('cello', 'cellos', [(f, n, 57), (f + n, n, 62), (f + 2 * n, 2 * n, 64)], Curve([(f, .44), (d - n, .64), (d, .5)]), early=.09)
     air('A3 C#4', f + 2 * n, d, Curve([(f, .14), (d, .3)]), 'pad', ('violins', 'violins'))
     # ---- the duck: she answers
-    w = t['line']
-    s.line('cello', 'cellos', [(d, w - d, 54)], Curve([(d, .5), (w, .3)]), early=.09)
-    s.line('clarinet', 'clarinet', [(d + .3, 1.2, 78), (d + 1.5, w - d - 1.5, 74)], Curve([(d, .36), (d + 1, .5), (w, .24)]), early=.03)
+    w, e = t['line'], t['hug']
+    s.line('cello', 'cellos', [(d, e - d, 54)], Curve([(d, .5), (e, .34)]), early=.09)
+    s.line('clarinet', 'clarinet', [(d + .3, 1.2, 78), (d + 1.5, 2.6, 74)], Curve([(d, .36), (d + 1, .5), (d + 4.1, .2)]), early=.03)
     s.pluck('piano', 'piano', [(d, 3, 62, .32), (d + .06, 3, 69, .28), (d + .12, 3, 74, .26)], release=1)
+    air('B3 D4', d + 1.5, e, Curve([(d + 1.5, .08), (e, .28)]), 'pad', ('violins', 'violins'))
+    # ---- in his arms: the call once more, father and daughter together, and it is allowed to arrive
+    y = (w - e) / 4
+    hold = Curve([(e - .1, .3), (e + 2 * y, .6), (w - .4, .34), (w, .16)])
+    s.line('cello', 'cellos', [(e, y, 57), (e + y, y, 62), (e + 2 * y, 2 * y - .2, 66)], hold, early=.09)
+    s.line('clarinet', 'clarinet', [(e + y, y, 74), (e + 2 * y, 2 * y - .2, 78)], Curve([(e + y, .3), (e + 2.5 * y, .46), (w, .14)]), early=.03)
+    air('D3 A3', e, e + 2 * y, hold, 'pad', ('cellos', 'violins'))
+    air('B2 F#3 D4', e + 2 * y, w - .4, hold)
+    s.pluck('harp', 'harp', [(e + .5 * k, 1.6, n, .26) for k, n in enumerate(chord('D3 A3 D4 F#4 B3 D4 F#4'))], release=1)
     z = t['wide']
     air('D3 A3', w - .4, z, Curve([(w - .4, .10), (w + .6, .24), (z - .6, .24), (z, .4)]), 'pad', ('cellos', 'cellos'))
 

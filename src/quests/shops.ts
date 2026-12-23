@@ -43,7 +43,8 @@ const pim = (shop: Shop, name: string): Conversation => {
 };
 
 export function keepShop({ world, talk, shop }: Here): Errand {
-  const { orla: smith, pim: trader } = folkOf(world).people, told: Memory = talk.memory, fresh = () => !told.has('orla.gift'), unmet = () => !told.has('pim.met');
+  const { orla: smith, pim: trader } = folkOf(world).people, told: Memory = talk.memory, after = () => told.has('nell.oswin'); // the first evening belongs to Nell: until she has spoken, no shop asks for attention, though both answer whoever comes
+  const fresh = () => after() && !told.has('orla.gift'), unmet = () => after() && !told.has('pim.met');
   let open = false;
   return {
     folk: [], // they live here, see people.ts

@@ -2,19 +2,18 @@ import * as THREE from 'three';
 import { DIFFICULTY } from '../../game/difficulty';
 import { lakeDist } from '../../maps/bellfrost/plan';
 import type { Fighter, Hit, Prey } from '../../game/combat';
-import { floorAt, glide } from '../../game/ground';
+import { floorAt } from '../../game/ground';
 import { Health } from '../../game/health';
 import { found } from '../../props/found';
 import { type Light, PropGlow, Shine } from '../../props/glow';
 import { BossBar } from '../../ui/bossbar';
-import { kit } from '../../world/assets';
 import type { Rarity } from '../../world/combatfx';
-import { url } from '../../world/files';
 import { BLOCKERS } from '../../world/layout';
 import type { Telegraph } from '../../world/telegraph';
-import { Boss, damp, type Stage } from '../boss';
+import { damp, wrap } from '../../game/ease';
+import { Boss, machine, type Stage } from '../boss';
 import type { Pose } from '../keys';
-import { GOLD, type Joints, PINK, wrap } from '../puppet';
+import { GOLD, PINK } from '../puppet';
 import { SheepBody } from './body';
 import { AT, BELL_LOW, blank, BLOW, type ClipName, CLIPS, FREE, GUARD, REST, RUN, SLEEP } from './poses';
 import { type Ball, type Hole, LakeIce, Whiteout } from './snow';
@@ -43,7 +42,7 @@ export class Bellwether extends Boss<ClipName> {
   readonly health = new Health(HEALTH);
   heading = home.heading;
   state: State = 'asleep';
-  protected readonly dust = DRIFT; protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
+  protected readonly dust = DRIFT; protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly place = PLACE; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
   protected bar = new BossBar(NAME, this.health, PARTS, this.balance);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
   private ice = new LakeIce(HOLE.most, (SNOWBALL.side * 2 + 1) * 3, HOLE.radius);
@@ -51,11 +50,11 @@ export class Bellwether extends Boss<ClipName> {
   private lantern: Light; private warm: Light; private chime: Light; private mark: Light; private pools: Light[];
   private holes: Break[] = []; private balls: Snowball[] = [];
   private look: [number, number] = [0, 0];
-  private rest = 0; private lastMove = ''; private again = 0; private behind = 0; private did: Partial<Record<MoveName, number>> = {}; private way = 1; private away = 0; private sinceStorm = 0;
+  private behind = 0; private did: Partial<Record<MoveName, number>> = {}; private way = 1; private sinceStorm = 0;
   private storm = false; private hidden = false;
   private runs = 0; private ran = 0; private readonly struck = new Set<Prey>(); private lane: Telegraph | null = null;
   private crust = BELL.crust; private tapped = 0; private rang = -99; private listening = false;
-  private shake = 0; private wary = false; private gone = false; private settling = false; private roam = 0; private lying = false; private lastT = 0;
+  private settling = false; private roam = 0; private lying = false; private lastT = 0;
   /** Its head and its hind quarters are solid too. */
   private solid = [{ x: NOWHERE, z: NOWHERE, r: 0.62 }, { x: NOWHERE, z: NOWHERE, r: 1.15 }];
 
@@ -79,10 +78,7 @@ export class Bellwether extends Boss<ClipName> {
 
   /** Downloads it and puts it at its place. */
   static async arrive(stage: Stage) {
-    const [k, j] = await Promise.all([
-      kit('bellwether', { hero: true, rim: 0.5, color: 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.12))*0.94; diffuseColor.rgb *= 1.0 - 0.9*texture2D(emissiveMap, vEmissiveMapUv).r;' }), // the light's own colour only, no white paint under it
-      fetch(url('models/bellwether.json')).then((r) => r.json() as Promise<Joints>),
-    ]);
+    const [k, j] = await machine('bellwether', 0.5, 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.12))*0.94; ');
     return new Bellwether(stage, new SheepBody(k, j));
   }
 
@@ -93,8 +89,6 @@ export class Bellwether extends Boss<ClipName> {
   /** Its forelegs are through the ice, it listens, or it is on its knees. */
   protected get helpless() { return this.listening || this.balance.open || this.act?.name === 'stuck'; }
   get armour() { return this.open ? ARMOUR.open : ARMOUR.wool; }
-  get safe() { return this.state === 'shift' || this.state === 'leave'; }
-  get fighting() { return this.state !== 'asleep' && this.state !== 'leave' && this.state !== 'calm'; }
   /** The bell hangs low enough to strike. */
   /** Not while its balance is broken: one opening must not lead straight into the next. */
   get low() { if (this.balance.open) return false; const a = this.act, w = a && this.state === 'move' && BELL_LOW[a.name]; return !!w && this.crust > 0 && a.t > w[0] && a.t < w[1]; }
@@ -106,10 +100,7 @@ export class Bellwether extends Boss<ClipName> {
   hurt(hit: Hit) {
     this.body.glow.flash = this.open ? 0.8 : 0.4;
     this.shake = Math.max(this.shake, this.open ? 0.5 : 0.25);
-    if (hit.fatal) return this.soften();
-    if (this.state === 'asleep') return this.wake();
-    if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) return this.shift();
-    if (hit.broke) return this.topple();
+    if (this.stagger(hit)) return;
     if (hit.from === this.s.hero && !hit.echo && !hit.lingering) this.tap();
   }
 
@@ -386,7 +377,7 @@ export class Bellwether extends Boss<ClipName> {
 
   // ------------------------------------------------------------ the course of the fight
 
-  private wake() {
+  wake() {
     this.state = 'wake';
     this.tell('start');
     this.after(1.4, () => { this.bar.show(true); this.bar.say(LINES.start, this.time, 4.4); });
@@ -394,7 +385,7 @@ export class Bellwether extends Boss<ClipName> {
   }
 
   /** The next part begins: a cluster of ice breaks off its back, and light that was caught in it escapes to the hero. */
-  private shift() {
+  protected shift() {
     this.calmDown(); this.clear();
     const k = this.part++;
     this.state = 'shift'; this.listening = false; this.up = 0;
@@ -404,7 +395,7 @@ export class Bellwether extends Boss<ClipName> {
     this.play('stamp', { cues: [[0.5, () => this.shed(k)], [BLOW.stamp, () => {
       const { hero, fx } = this.s;
       this.thud(this.at(0, 1.4), 3.6, 1.9); this.tell('blow', 'stamp', this.pos);
-      for (const p of this.prey) if (this.near(this.pos, p) < 5) this.blow('gust', 0, 11, 1, p);
+      this.gust();
       hero.health.heal(MERCY.part);
       fx.stream(this.pos.clone().setY(this.pos.y + 2.6), hero.pos.clone().setY(hero.pos.y + 1.1), GOLD);
       fx.burst(hero.pos.clone().setY(hero.pos.y + 1), GOLD, 0.7, hero.pos.y);
@@ -418,8 +409,8 @@ export class Bellwether extends Boss<ClipName> {
   }
 
   /** Freed: the last of the ice falls, its bell rings, and it lies down where it can see the road. */
-  private soften() {
-    const { fx, owe } = this.s;
+  protected soften() {
+    const { fx } = this.s;
     this.calmDown(); this.clear();
     this.state = 'calm'; this.listening = false; this.up = 0;
     this.vel.set(0, 0, 0); this.shake = 1;
@@ -429,13 +420,10 @@ export class Bellwether extends Boss<ClipName> {
     this.play('soften', { cues: [[0.5, () => { for (let k = 0; k < 3; k++) if (this.body.shards[k]) this.shed(k); }], [1.1, () => { for (let k = 2; k >= 0; k--) if (this.body.crust[k] > 0) this.chip(k); this.crust = 0; }], [2.6, () => this.sound(1)]], then: () => { this.settling = true; this.roam = 0; } }, 0.1);
     this.after(2.8, () => this.bar.say(LINES.calm, this.time, 4));
     const drops: Rarity[] = ['legendary', 'rare', 'rare', 'magic', 'magic', 'common'];
-    const throws = owe(drops, REWARD); // stored together with the victory, so closing the game now costs neither and gives neither twice
-    found.add(FREED);
-    drops.forEach((_, i) => this.after(2.2 + i * 0.16, () => {
-      const a = this.heading + (i - 2.5) * 0.36, d = 3.4 + (i % 2) * 1.0, at = V(this.pos.x + Math.sin(a) * d, 0, this.pos.z + Math.cos(a) * d), off = Math.hypot(at.x - arena.x, at.z - arena.z);
-      if (off > arena.r - 0.5) at.set(arena.x + ((at.x - arena.x) / off) * (arena.r - 0.5), 0, arena.z + ((at.z - arena.z) / off) * (arena.r - 0.5));
-      throws[i](this.body.point('body', 1.4, 0, 0.3), at.setY(floorAt(at.x, at.z) + 0.05)); // out of its panniers
-    }));
+    this.reward(drops, REWARD, () => this.body.point('body', 1.4, 0, 0.3), (i) => { // out of its panniers
+      const a = this.heading + (i - 2.5) * 0.36, d = 3.4 + (i % 2) * 1.0;
+      return this.inside(V(this.pos.x + Math.sin(a) * d, 0, this.pos.z + Math.cos(a) * d));
+    })(2.2);
     fx.burst(this.body.point('body', 0, 1.2, 0), GOLD, 1.2, this.pos.y);
   }
 
@@ -489,21 +477,17 @@ export class Bellwether extends Boss<ClipName> {
     if (this.rest > 0) return;
     if (this.sinceStorm > P.storm) return this.begin('storm');
     const fits: Record<MoveName, boolean> = { butt: d < 5.6 && Math.abs(off) < 2.0, pounce: d < 9.5, run: true, flock: d > 2.2, kick: false, storm: false };
-    const all = (Object.entries(P.moves) as [MoveName, number][]).filter(([m]) => fits[m] && !(m === this.lastMove && (this.again > 0 || m !== 'butt')));
+    const all = this.options(P.moves, fits, 'butt');
     if (!all.length) return;
     // what it has not done for a while comes sooner
-    const due = all.map(([m, w]) => [m, w * (1 + Math.min(4, (this.time - (this.did[m] ?? 0)) / 8))] as const);
-    let r = rnd() * due.reduce((n, [, w]) => n + w, 0);
-    this.begin(due.find(([, w]) => (r -= w) <= 0)?.[0] ?? due[0][0]);
+    this.begin(this.weigh(all.map(([m, w]) => [m, w * (1 + Math.min(4, (this.time - (this.did[m] ?? 0)) / 8))] as const)));
   }
 
   /** Starts a move now. Also used by tools/boss.mjs to look at one move at a time. */
   begin(m: MoveName) {
-    this.spent();
-    this.again = m === this.lastMove ? this.again + 1 : 0;
-    this.lastMove = m; this.did[m] = this.time; this.vel.set(0, 0, 0);
+    this.chose(m);
+    this.did[m] = this.time;
     if (rnd() < 0.5) this.way *= -1;
-    this.state = 'move';
     this.tell('warn', m);
     if (m === 'storm') this.blizzard(); else this[m]();
   }
@@ -516,29 +500,22 @@ export class Bellwether extends Boss<ClipName> {
     if (far > 42 && (this.state === 'asleep' || this.lying)) { this.white.mesh.visible = false; return; }
     this.runLater(t);
 
-    if (this.state === 'asleep') {
-      if (far > PLACE.wake + 2) this.wary = false;
-      if (!this.wary && far < PLACE.wake && !hero.down) this.wake();
-    } else if (this.state === 'ready') this.think(dt);
+    if (this.state === 'asleep') this.listen(far);
+    else if (this.state === 'ready') this.think(dt);
     else if (this.state === 'run') this.race(dt);
     else if (this.state === 'leave' || this.settling) {
       this.roam += dt;
       if (this.settling && this.roam > 9) { this.pos.x = damp(this.pos.x, home.x, 3, dt); this.pos.z = damp(this.pos.z, home.z, 3, dt); } // whatever kept it, it gets there
-      if (Math.hypot(this.pos.x - home.x, this.pos.z - home.z) > 0.25) { this.walk(dt, home, 2.8); this.turn(dt, home, 2.8); if (this.settling) this.nudge(dt); }
-      else {
-        this.vel.set(0, 0, 0);
-        const d = wrap(home.heading - this.heading);
-        this.heading += clamp(d, -1.8 * dt, 1.8 * dt);
-        if (Math.abs(d) < 0.03) {
-          if (this.settling) { this.settling = false; this.play('lie', { then: () => { this.block(); this.sound(0.5); this.tell('end'); } }, 0.4); }
-          else { this.state = 'asleep'; this.wary = true; this.ease(1.4); body.shards.fill(1); }
-        }
+      const at = this.goTo(dt, home, { walk: 2.8, turn: 2.8 });
+      if (at === 'walking' && this.settling) this.nudge(dt);
+      if (at === 'there') {
+        if (this.settling) { this.settling = false; this.play('lie', { then: () => { this.block(); this.sound(0.5); this.tell('end'); } }, 0.4); }
+        else { this.doze(1.4); body.shards.fill(1); }
       }
     }
     if (this.fighting) {
       this.sinceStorm += dt; // its other moves count too, or a second storm never comes
-      this.away = Math.hypot(hero.pos.x - arena.x, hero.pos.z - arena.z) > PLACE.leash || hero.health.dead ? this.away + dt : 0;
-      if (this.away > 1.2) this.leave();
+      if (this.left(dt)) this.leave();
     }
     this.poise(dt);
     this.melt(dt); this.roll(dt); this.spread(0);
@@ -550,7 +527,7 @@ export class Bellwether extends Boss<ClipName> {
     if (this.act) {
       const a = this.advance(dt, this.act);
       if (a) {
-        if (this.state === 'move' || this.state === 'wake') { this.ease(0.3); this.state = 'ready'; this.rest = PLAN[this.part].rest * (0.8 + rnd() * 0.4); }
+        if (this.state === 'move' || this.state === 'wake') { this.recover(0.3, PLAN[this.part].rest); }
         a.then?.();
       }
     }
@@ -605,20 +582,12 @@ export class Bellwether extends Boss<ClipName> {
     this.bar.update(dt, t);
   }
 
-  /** On its way to lie down it asks the hero to step aside rather than walking through them. */
-  private nudge(dt: number) {
-    const { hero } = this.s, x = hero.pos.x - this.pos.x, z = hero.pos.z - this.pos.z, d = Math.hypot(x, z);
-    if (d < 2.6 && d > 0.01) glide(hero.pos, (x / d) * 3 * dt, (z / d) * 3 * dt, hero.radius);
-  }
-
   /** Takes it off the map. */
   dispose() {
-    if (this.fighting) this.tell('reset');
-    this.gone = true;
-    this.calmDown(); this.clear();
-    this.s.fight.remove(this); this.s.fight.remove(this.target);
+    this.retire(...this.solid, this.trunk);
+    this.clear();
+    this.s.fight.remove(this.target);
     for (const h of this.holes) this.unblock(h);
-    for (const b of [...this.solid, this.trunk]) { const i = b ? BLOCKERS.indexOf(b) : -1; if (i >= 0) BLOCKERS.splice(i, 1); }
     this.ice.dispose(); this.white.dispose(); this.glow.dispose();
     this.body.dispose();
     this.bar.dispose();

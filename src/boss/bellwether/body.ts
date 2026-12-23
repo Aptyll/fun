@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { floorAt } from '../../game/ground';
 import type { Kit } from '../../world/assets';
 import type { Pose } from '../keys';
-import { type Joints, ONE, Puppet, wrap } from '../puppet';
+import { wrap } from '../../game/ease';
+import { type Joints, ONE, Puppet } from '../puppet';
 import { AT } from './poses';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0), clamp = THREE.MathUtils.clamp;

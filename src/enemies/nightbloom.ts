@@ -4,7 +4,8 @@ import type { Prey } from '../game/combat';
 import { floorAt } from '../game/ground';
 import type { Telegraph } from '../world/telegraph';
 import { Feet, type Model } from './body';
-import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
+import { damp } from '../game/ease';
+import { type Arena, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const NIGHTBLOOM: Nature = {
   kind: 'nightbloom', surface: 'petal', health: 105, damage: 21, radius: 0.65, height: 1.5, weight: 3.5, scale: 1.25, nimble: 5, turning: 4, menace: 0.42, balance: { size: 4, opens: 1.9, gain: 1 },

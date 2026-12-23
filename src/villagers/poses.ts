@@ -75,12 +75,20 @@ export interface Work {
   length: number;
   keys: Key[];
   shake?: Move['shake'];
-  /** Share of a round at which it lands: the blow of a hammer, the pull of a needle. `Villager.onStrike` hears it. */
-  strike?: number;
+  /** Share of a round at which it lands, or several: the blow of a hammer, the pull of a needle. `Villager.onStrike` hears it. */
+  strike?: number | number[];
 }
-const BEND: [number, number, number] = [-0.12, -0.52, 0.62];
+const BEND: [number, number, number] = [-0.12, -0.52, 0.62], LIFT: [number, number, number] = [-0.08, -0.06, 0.66], HALF: [number, number, number] = [-0.10, -0.28, 0.66];
 export const WORKS = {
-  knead: { length: 1.33, keys: [{ t: 0, spine: [0.24, 0, 0], head: [0.18, 0, 0], armL: BEND, armR: BEND }], shake: [['spine', 0, 0.07, 0.75], ['armL', 2, 0.08, 0.75], ['armR', 2, 0.08, 0.75], ['armL', 1, 0.05, 0.75], ['armR', 1, 0.05, 0.75]] },
+  /** Fists into the dough: once, a long push, then twice. Never even, so that whoever only hears it can't tell what it is. */
+  knead: { length: 3.4, strike: [0.17, 0.55, 0.66], keys: [
+    { t: 0, spine: [0.24, 0, 0], head: [0.18, 0, 0], armL: BEND, armR: BEND },
+    { t: 0.11, spine: [0.08, 0, 0], head: [0.24, 0, 0], armL: LIFT, armR: LIFT }, { t: 0.17, spine: [0.32, 0, 0], head: [0.12, 0, 0], armL: BEND, armR: BEND },
+    { t: 0.40, spine: [0.30, 0, 0], head: [0.16, 0, 0], armL: BEND, armR: BEND },
+    { t: 0.49, spine: [0.08, 0, 0], head: [0.24, 0, 0], armL: LIFT, armR: LIFT }, { t: 0.55, spine: [0.32, 0, 0], head: [0.12, 0, 0], armL: BEND, armR: BEND },
+    { t: 0.61, spine: [0.20, 0, 0], head: [0.18, 0, 0], armL: HALF, armR: HALF }, { t: 0.66, spine: [0.31, 0, 0], head: [0.13, 0, 0], armL: BEND, armR: BEND },
+    { t: 1, spine: [0.24, 0, 0], head: [0.18, 0, 0], armL: BEND, armR: BEND },
+  ], shake: [['armL', 2, 0.05, 0.9], ['armR', 2, 0.05, 0.9]] },
   sweep: { length: 1.67, keys: [{ t: 0, spine: [0.16, 0, 0], head: [0.14, 0, 0], armL: [-0.20, -0.34, 0.56], armR: [-0.05, -0.62, 0.52] }], shake: [['spine', 1, 0.24, 0.6], ['armL', 0, 0.10, 0.6], ['armR', 0, 0.14, 0.6]] },
   warm: { length: 1, keys: [{ t: 0, spine: [0.12, 0, 0], head: [0.10, 0, 0], armL: [-0.06, -0.38, 0.72], armR: [-0.06, -0.38, 0.72], wristL: [0.5, 0, 0], wristR: [0.5, 0, 0] }], shake: [['wristL', 1, 0.14, 0.9], ['wristR', 1, 0.14, 0.9]] },
   read: { length: 1, keys: [{ t: 0, head: [0.30, 0, 0], armL: [-0.16, -0.24, 0.60], armR: [-0.16, -0.24, 0.60], wristL: [-0.7, 0, 0], wristR: [-0.7, 0, 0] }], shake: [['head', 1, 0.07, 0.35]] },

@@ -59,6 +59,17 @@ def _(k):  # a window fills with light: a wick takes, and one warm note opens
 def mist(seed): return .12 * swell(low(air(1.6, 260, 520, seed), 700), .35)
 
 
+@sound('knock.village', 3, -22, spread=.02, most=3, gap=.05)
+def _(k):  # knuckles on a post of ash wood, with an empty room behind it
+    return room(low(cut(mix(.8 * bend(src('knock-wood'), [-5, -6, -5][k]), .3 * thump(180, 110, .05)), .2), 1900), .2)
+
+
+@sound('dough.village', 4, -25, spread=.05, most=1, gap=.3, near=24)
+def _(k):  # dough thrown on a board, heard through mist: before the baker is seen it could be anything
+    slap = low(cut(bend(src('bag-drop'), [-3, -5, -4, -6][k]), .2), 520)
+    return room(mix(.6 * thump([118, 108, 124, 112][k], 58, .1), .7 * slap, .12 * low(cut(bend(src('hit-slap'), -9 + k % 2), .12), 900)), .1)
+
+
 @sound('wake.village.loaf', 1, -19, most=1, near=20)
 def _(k):  # a baker knocks on the bottom of a loaf: hollow means done
     tap = low(cut(bend(src('knock-hollow'), 2), .22), 2000)

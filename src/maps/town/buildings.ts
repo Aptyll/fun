@@ -6,7 +6,7 @@ import type { Pieces } from '../../world/land';
 import { block, heightAt, pathDist, rng } from '../../world/layout';
 import { instanced, place } from '../../world/scatter';
 import { onSill, raise } from './holds';
-import { ANVIL, at, BENCHES, BOARD, FIRE, FORGE, HOLDS, home, house, HOUSES, LAMPS, LANTERNS, LINES, LOGS, POLES, POSTBOX, STALLS, SUPPER_BLOCKS, TABLES, WELL } from './plan';
+import { ANVIL, at, BENCHES, BOARD, FIRE, FORGE, HOLDS, home, house, HOUSES, LAMPS, LANTERNS, LINES, LOGS, POLES, POSTBOX, STALLS, SUPPER_BLOCKS, TABLES, TROUGH, WELL } from './plan';
 
 type Spot = { x: number; z: number; ry: number };
 const stand = (s: Spot, y = 0) => place(s.x, heightAt(s.x, s.z) + y, s.z, s.ry);
@@ -93,6 +93,9 @@ export function* buildTown(A: Assets): Pieces<THREE.Group> {
     if (!has(n)) continue;
     const [x1, z1] = at(h, x, z); D.put(P, n, place(x1, heightAt(x1, z1), z1, r() * 6)); block(x1, z1, 0.5);
   }
+
+  if (has('crate')) D.put(P, 'crate', place(TROUGH.x, heightAt(TROUGH.x, TROUGH.z), TROUGH.z, TROUGH.ry, [0.72, TROUGH.h / 0.94, 0.46])); // squat enough to knead on
+  for (const x of [-0.18, 0.18]) block(...at(TROUGH, x, 0), 0.26, true);
 
   // --- the cliff the town stands on
   D.skirt((x, z) => pathDist(x, z) < 1.4);
