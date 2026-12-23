@@ -24,8 +24,8 @@ export const SHARED: StepInfo[] = [
   ] },
 ];
 export const HEART: StepInfo[] = [
-  { id: 'heart1', ask: 'What feeds you?', level: 4, options: LATER ? HEART1 : [] },
-  { id: 'heart2', ask: 'Where do you stand?', level: 9, options: LATER ? HEART2 : [] },
+  { id: 'heart1', ask: 'What feeds you?', level: 4, options: HEART1 },
+  { id: 'heart2', ask: 'Where do you stand?', level: 9, options: HEART2 },
   { id: 'heart3', ask: 'What if it goes wrong?', level: 14, options: LATER ? HEART3 : [] },
   { id: 'heart4', ask: 'How do touches behave?', level: 19, options: LATER ? HEART4 : [] },
   { id: 'heart5', ask: 'What do follow-ups give you?', level: 25, options: LATER ? HEART5 : [] },
