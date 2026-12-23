@@ -16,6 +16,7 @@ It wakes when the hero comes within 9.5 m. Three lamps stand round the ground.
 
 - While the lamps are out it takes little damage. The hero lights one by going up to it or striking it. When all three burn, it is dazzled for
   about five seconds with its shutters flung open, and takes half as much again.
+- It puts them out again and again: the time between counts while it attacks, but not while it is shut or dazzled.
 - Drawing in opens its shutters too, for whoever dares to stay close. Staying close for long makes it draw in sooner.
 - Every blow is marked on the ground first. Volleys never overlap. The ground glows for half a second where a ring will start.
 - One blow can't carry it past the end of a part. Each part that ends gives the hero 30 health, each lamp 4.
@@ -34,6 +35,7 @@ It also works on a later visit, and puts the open lamp in place at once.
 - Balance: `node tools/bossbot.mjs --map=glasswood --gear=3 --rarity=magic`. The test player needs
   0.3 s to react, like a person. In level 3 magic gear it won 8 of 8 at skill 1 (one to six light hits at most, about 175 s) and 3 of 3 at skill
   0.75, with as little as 20 health left. In level 3 rare gear it won 3 of 3 at 0.75, in about 75 s. No person has played it yet.
+  Since the lamps go out more often (4 to 5 times a fight instead of 2) magic gear won 4 of 4 in 140 to 156 s and rare gear 3 of 3 in 58 to 74 s, with a more careful test player.
 
 ## A boss for another map
 Extend `Boss` (`src/boss/boss.ts`: parts, warnings, timed blows, rings, health bar) and `Puppet` (`src/boss/puppet.ts`: moving parts, limbs that reach),

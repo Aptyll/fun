@@ -33,6 +33,7 @@ export default {
     }
     if (!snufferRun(1.5, () => { safe(); return b.open; })) return 'Three burning lamps did not open its shutters';
     if (b.armour >= 0) return `Open, its armour was ${b.armour}`;
+    if (!snufferRun(40, () => { safe(); return b.lamps.every((l) => !l.lit); })) return 'It did not put the lamps out a second time within 40 seconds';
   },
   'a fallen hero sends it back to its post, healed, with the lamps lit': () => {
     const { boss, hero, fight } = fun, b = boss.now;
