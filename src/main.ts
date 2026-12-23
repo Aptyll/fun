@@ -1,18 +1,21 @@
 import * as THREE from 'three';
 import { Pipeline } from './render/pipeline';
 import { U } from './render/material';
+import { CHOICES } from './render/governor';
+import { Quality } from './render/quality';
+import { SunShadow } from './render/shadow';
 import { after, FIRST, MAPS } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets, prefetch } from './world/assets';
 import { refine, survive } from './world/refine';
 import * as layout from './world/layout';
 import { TELEPORTER } from './world/layout';
-import { thinGrass } from './world/foliage';
 import { World } from './world/world';
 import type { FullMood } from './sky/blend';
 import { CombatFx, type LootDrop } from './world/combatfx';
 import { Enemies } from './enemies/enemies';
 import { Telegraphs } from './world/telegraph';
+import { showBench } from './dev/bench';
 import { FxPreview } from './dev/fxpreview';
 import { ActionSounds, propSounds } from './audio/action';
 import { menuSounds } from './audio/menu';
@@ -62,11 +65,9 @@ const pipe = new Pipeline(renderer, 4);
 // --- light rig, coloured by the map's mood
 const sun = new THREE.DirectionalLight(), sunDir = U.uSunDir.value, sky = new THREE.HemisphereLight();
 sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.05;
-sun.shadow.radius = 2.4;
-Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 });
+const shadow = new SunShadow(renderer, sun, 4096), quality = new Quality(renderer, camera, pipe, shadow);
 scene.add(sun, sun.target, sky);
 
 let envTarget: THREE.WebGLRenderTarget | undefined;
@@ -113,23 +114,7 @@ function aim() {
   camera.lookAt(look);
   camera.position.add(kick);
   camera.updateMatrixWorld();
-  // snap the shadow frustum to whole texels so edges do not crawl while walking
-  const texel = 48 / 4096, right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(), up = new THREE.Vector3().crossVectors(sunDir, right);
-  const p = look.clone().add(new THREE.Vector3(0, 0, -2));
-  const a = Math.round(p.dot(right) / texel) * texel, b = Math.round(p.dot(up) / texel) * texel, c = p.dot(sunDir);
-  sun.target.position.copy(right.multiplyScalar(a).addScaledVector(up, b).addScaledVector(sunDir, c));
-  sun.position.copy(sun.target.position).addScaledVector(sunDir, 55);
-  sun.target.updateMatrixWorld();
-}
-
-let scale = 1;
-function resize() {
-  const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight), pr = Math.min(devicePixelRatio, 2) * scale;
-  renderer.setPixelRatio(pr);
-  renderer.setSize(w, h, false);
-  pipe.setSize(Math.floor(w * pr), Math.floor(h * pr));
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
+  shadow.aim(look, sunDir);
 }
 
 async function start() {
@@ -137,6 +122,7 @@ async function start() {
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
   const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
+  canvas.addEventListener('webglcontextrestored', () => reflect(world.map)); // baked on the graphics card, so it goes when the card is taken away
   void Enemies.fetch(world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
   if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
@@ -154,6 +140,7 @@ async function start() {
   fx.add(hero.effects);
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero) : null;
 
+  quality.hold(CHOICES.high); // the test viewpoints always show the best
   // until items exist, finds are lights that the hero gathers by walking over them
   let lights: LootDrop[] = [];
   const find = (f: Find) => { if (Math.random() < f.chance) lights.push(combat.loot(f.from, f.to, f.best ?? 'common')); };
@@ -162,9 +149,6 @@ async function start() {
   let props = await furnish();
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings);
   if (!preview) await enemies.enter(world.map.encounters);
-
-  resize();
-  addEventListener('resize', resize);
 
   // --- input: every device reports to `input`, and the game reads from it
   const input = new Input();
@@ -221,7 +205,9 @@ async function start() {
     world.update(dt, t, hero.pos);
     shine(world.sky.live);
     aim();
+    quality.clock.start();
     pipe.render(scene, fx, camera, look);
+    quality.clock.stop();
   };
 
   // --- travel: stand on the teleporter until it fires, then step off it somewhere else
@@ -240,6 +226,7 @@ async function start() {
     enter();
     props = await furnish();
     await enemies.enter(next.encounters);
+    await pipe.warm(scene, fx, camera);
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     home = next.arrive;
     input.reset(); armed = false;
@@ -282,7 +269,7 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, enemies, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, enemies, preview, camera, sun, quality, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -322,6 +309,15 @@ async function start() {
   }
 
   mixer.listen();
+  if (query.has('bench')) {
+    await pipe.warm(scene, fx, camera);
+    await refine();
+    loading.lift();
+    const { spawn: s, lamps } = world.map, spots = [s, ...[0, 1, 2].map((i) => lamps[Math.floor((i * lamps.length) / 3)]).filter(Boolean).map(([x, z]) => ({ x, z }))];
+    await showBench({ renderer, quality, map: world.map.id, spots, draw(spot, n) { focus.set(spot.x + Math.sin(n * 0.02) * 2, 0.8, spot.z); zoom = 1.1; tick(5 + n / 60); } });
+    zoom = 1;
+  }
+  quality.follow();
   menuSounds();
   const action = new ActionSounds(hero, fight);
   const music = new Music();
@@ -347,15 +343,15 @@ async function start() {
     hero.place(Title.hero.x, Title.hero.z, Title.hero.heading);
     focus.set(hero.pos.x, 0.8, hero.pos.z);
   }
-  let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false, drawn = 0;
+  let last = performance.now(), t = 5, acc = 0, frames = 0, drawn = 0;
   const loop = (now: number) => {
     const raw = (now - last) / 1000;
     const dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
     last = now;
     requestAnimationFrame(loop);
     ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') });
-    if (travelling) return;
-    if (paused()) { input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
+    if (travelling) { quality.pause(); return; }
+    if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));
     t += dt;
     portal(dt);
@@ -377,20 +373,15 @@ async function start() {
     }
     world.sky.advance(dt);
     tick(t);
+    quality.frame(raw * 1000);
     acc += raw; frames++;
     if (acc > 0.75) {
       const f = frames / acc;
-      fps.textContent = `${f.toFixed(0)} fps\n${canvas.width}×${canvas.height}`;
-      // trade resolution for smoothness on slower machines
-      slow = f < 48 ? slow + 1 : 0;
-      if (slow >= 3 && scale > 0.5) { 
-        scale = Math.max(0.5, scale * 0.85); slow = 0; resize();
-        if (scale < 0.75 && !lite) { lite = true; thinGrass(0.55); sun.shadow.mapSize.set(2048, 2048); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-      }
+      fps.textContent = `${f.toFixed(0)} fps\n${canvas.width}×${canvas.height}\n${quality.label}${quality.card ? `\ncard ${quality.card.toFixed(1)} ms` : ''}`;
       acc = frames = 0;
     }
   };
-  await Promise.all([scene, fx].map((s) => renderer.compileAsync(s, camera))); // every shader at once: drivers do that in parallel, but one by one if the first frame asks for them
+  await pipe.warm(scene, fx, camera);
   if (!preview) caption.arrive(world.map.name);
   requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); void refine().then(() => prefetch(after(world.map).skin)); });
 }

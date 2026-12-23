@@ -69,6 +69,7 @@ export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, dress?
   });
   const mesh = new THREE.Mesh(g, mat);
   mesh.receiveShadow = true;
+  mesh.renderOrder = 3; // mostly hidden under everything else
   root.add(mesh);
   root.add(buildPaving(A.paving));
   return root;
