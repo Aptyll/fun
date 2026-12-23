@@ -2,6 +2,7 @@ import { CLASS_CLIPS } from '../classes/moves';
 import { LEFTY } from '../classes/who';
 import { BOW_GUARD, BOW_REST, BOW_RUN } from '../classes/wayfinder/moves';
 import { SAGE_GUARD, SAGE_REST, SAGE_RUN } from '../classes/sage/moves';
+import type { TRAILS } from '../world/combatfx';
 import type { Attack } from './attacks';
 import { GUARD, MOVES, REST, TRAIL } from './moves';
 import { clip, mirror, pose, type Clip, type Pose } from './pose';
@@ -119,16 +120,18 @@ export interface Style {
   rest?: Pose; run?: Pose;
   /** Pressing attack repeatedly walks through these. */
   chain: (keyof typeof CLIPS)[];
+  /** How the blade cuts the air (TRAILS in combatfx.ts). */
+  trail: keyof typeof TRAILS;
 }
 export type StyleName = 'greatsword' | 'cleaver' | 'longblade' | 'crook' | 'longbow' | 'shortbow' | 'greatbow';
 export const STYLES: Record<StyleName, Style> = {
-  greatsword: { guard: GUARD, chain: ['slash', 'backslash', 'slam'] },
-  cleaver: { guard: HEFT, chain: ['reap', 'fell'] },
-  longblade: { guard: WARD, chain: ['nick', 'flick', 'flurry', 'pierce'] },
-  crook: { guard: SAGE_GUARD, rest: SAGE_REST, run: SAGE_RUN, chain: ['mote', 'glint', 'gleam'] },
-  longbow: { guard: BOW_GUARD, rest: BOW_REST, run: BOW_RUN, chain: ['loose', 'quickshot', 'longshot'] },
-  shortbow: { guard: BOW_GUARD, rest: BOW_REST, run: BOW_RUN, chain: ['quickshot', 'loose', 'quickshot', 'longshot'] },
-  greatbow: { guard: BOW_GUARD, rest: BOW_REST, run: BOW_RUN, chain: ['heavyshot', 'heavyshot', 'longshot'] },
+  greatsword: { guard: GUARD, chain: ['slash', 'backslash', 'slam'], trail: 'greatsword' },
+  cleaver: { guard: HEFT, chain: ['reap', 'fell'], trail: 'cleaver' },
+  longblade: { guard: WARD, chain: ['nick', 'flick', 'flurry', 'pierce'], trail: 'longblade' },
+  crook: { guard: SAGE_GUARD, rest: SAGE_REST, run: SAGE_RUN, chain: ['mote', 'glint', 'gleam'], trail: 'greatsword' },
+  longbow: { guard: BOW_GUARD, rest: BOW_REST, run: BOW_RUN, chain: ['loose', 'quickshot', 'longshot'], trail: 'longblade' },
+  shortbow: { guard: BOW_GUARD, rest: BOW_REST, run: BOW_RUN, chain: ['quickshot', 'loose', 'quickshot', 'longshot'], trail: 'longblade' },
+  greatbow: { guard: BOW_GUARD, rest: BOW_REST, run: BOW_RUN, chain: ['heavyshot', 'heavyshot', 'longshot'], trail: 'longblade' },
 };
 /** The style for a kind of blade. `own` is the class's first one, for what it starts with and any kind without a style. */
 export const styleFor = (kind?: string, own: StyleName = 'greatsword') => {

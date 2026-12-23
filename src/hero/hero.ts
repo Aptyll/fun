@@ -10,8 +10,8 @@ import { HERO_BASE, Stats } from '../game/stats';
 import { AIRBORNE, type Attack, ATTACKS, LEAP, TEMPO, WAIT } from './attacks';
 import { Feet, Join, Momentum } from './body';
 import { Cloth, type Capsule } from './cloth';
-import { EmberWave, Impact, SpiritFire, struckFlash } from './effects';
-import { SwordTrail } from '../world/combatfx';
+import { EmberWave, SpiritFire, struckFlash } from './effects';
+import { SwordTrail, TRAILS } from '../world/combatfx';
 import { EmberGuard } from './emberguard';
 import { FallingStar, STAR } from './fallingstar';
 import { FormPlay } from './formplay';
@@ -62,7 +62,6 @@ export class Hero implements Fighter {
   readonly worn: Worn;
   private solids: Record<string, Capsule & { from: [string, number, number, number]; to: [string, number, number, number] }> = {};
   private trail: SwordTrail;
-  private impact: Impact;
   private fire: SpiritFire;
   private eyes: THREE.Vector3[];
 
@@ -159,11 +158,10 @@ export class Hero implements Fighter {
     for (const { cloth } of Object.values(sheets)) this.root.add(cloth.mesh);
     this.worn = new Worn(pipe, this.root, this.rig, { plates, sheets }, { body: skinned, sheet, treat: (m) => { struckFlash(m, this.struck); } });
     this.trail = new SwordTrail(pipe);
-    this.impact = new Impact(pipe);
     this.fire = new SpiritFire(pipe);
-    this.waves = new EmberWave(pipe);
+    this.waves = new EmberWave(pipe, this.combat.fx);
     this.eyes = A.rig.eyes.map((e) => new THREE.Vector3(...e));
-    this.effects.add(this.trail.mesh, this.impact.group, this.fire.group, this.waves.mesh, this.worn.halo);
+    this.effects.add(this.trail.mesh, this.fire.group, this.waves.mesh, this.worn.halo);
     this.play = new FormPlay(pipe, this, combat, this.forms, {
       cut: (move, target, how) => this.cut(move, target, how),
       hasten: (seconds) => { for (const { move: m } of this.forms.list) if (m !== 'roll' && this.again[m]) this.again[m] -= seconds; },
@@ -182,7 +180,7 @@ export class Hero implements Fighter {
   /** Fights in the way of this kind of blade from the next blow on. */
   wield(kind?: string) {
     const style = styleFor(kind, CLASS.style);
-    if (style.chain !== this.style.chain) { this.style = style; this.combo = 0; }
+    if (style.chain !== this.style.chain) { this.style = style; this.combo = 0; this.trail.restyle(TRAILS[style.trail]); }
   }
 
   static floor(x: number, z: number) { return floorAt(x, z); }
@@ -262,7 +260,6 @@ export class Hero implements Fighter {
     this.rate.fill(0);
     this.legs = 1;
     this.fresh = true;
-    this.impact.clear();
     this.fire.clear();
   }
 
@@ -342,6 +339,10 @@ export class Hero implements Fighter {
     const A = this.play.shape(move);
     const at = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(A.ahead).add(this.pos);
     this.combat.tell('swing', { hero: this, move, at, heading: this.heading });
+    if (move === 'pierce') { // a streak drawn over the blade, on past its point
+      const { base, tip } = this.blade(new THREE.Vector3(), new THREE.Vector3()), along = tip.clone().sub(base).normalize();
+      this.combat.fx.thrust(tip.clone().addScaledVector(along, -2.3), tip.clone().addScaledVector(along, 0.9), this.pos.y);
+    }
     if (move === 'wave') { this.play.send(this.waves, now.reach); return; }
     for (const side of ['enemy', 'prop'] as const) for (const target of this.combat.within(side, at, A.reach * now.reach, this.heading, A.arc)) this.cut(move, target, A);
   }
@@ -353,7 +354,7 @@ export class Hero implements Fighter {
     this.combat.strike(target, { from: this, origin, kind: move, crit, dir, echo: move === 'roll', /* a dodge is not an attack, so gear does not answer to it */ damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power });
   }
 
-  /** `want` is the desired direction of travel (length up to 1). `face` optionally points the hero elsewhere, for aiming while moving. */
+  /** `want` is the desired direction of travel (length up to 1). `face` optionally points the hero elsewhere, for aiming while moving or standing. */
   update(dt: number, t: number, want: THREE.Vector3, face?: number) {
     // --- moves
     let M = this.move ? CLIPS[this.move] : null;
@@ -391,10 +392,10 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
       const d = wrap(this.aim - this.heading);
       this.turnBy(d, 46, dt);
       this.turn = damp(this.turn, 0, 8, dt);
-    } else if (v > 0.4 && rooted) {
+    } else if ((v > 0.4 || face !== undefined) && rooted) {
       const d = wrap((face ?? Math.atan2(this.vel.x, this.vel.z)) - this.heading);
-      this.turnBy(d, 22, dt);
-      this.turn = damp(this.turn, d, 8, dt);
+      this.turnBy(d, v > 0.4 ? 22 : 16, dt);
+      this.turn = damp(this.turn, v > 0.4 ? d : 0, 8, dt);
     } else { this.turn = damp(this.turn, 0, 8, dt); this.spinning = 0; }
 
     // --- base pose: stance blended with the gait
@@ -457,7 +458,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
       if (M.impact && this.moveT >= M.impact && was < M.impact) {
         const at = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(1.75).add(this.pos);
         at.y = Hero.floor(at.x, at.z);
-        this.impact.fire(at, t, this.move === 'leap' ? this.play.landed(at, t) : ATTACKS[this.move!]?.crack ?? 1);
+        this.combat.fx.slam(at, this.move === 'leap' ? 1.15 * this.play.landed(at, t) : 0.85 * (ATTACKS[this.move!]?.crack ?? 1));
       }
     } else { this.legs = 1; out.set(base); }
 
@@ -523,7 +524,6 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
       c.skin();
     }
     this.trail.update(t);
-    this.impact.update(t);
     this.burn(dt, t);
     this.fresh = false;
   }

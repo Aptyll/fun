@@ -1,6 +1,7 @@
 // Plays the built game in a browser and fails when something a player would notice is broken.
 // Usage: npm run build && npm run check        Pictures of every map land in shots/check/.
 //        npm run check -- rules   runs only some parts: live, maps, rules, visits.
+//        npm run check -- rules:2/3   the second third of the files in tools/checks/, for machines that share the work.
 //        On GitHub it runs on every pull request, and once more in the merge line (tools/merge-line.mjs) with everyone who waits.
 // To cover a new feature, add a file to tools/checks/ (combat.mjs is an example). It needs no change here.
 import { createRequire } from 'node:module';
@@ -201,14 +202,23 @@ function drawMap() {
 
 const ready = (page, errors) => page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 }).then(() => {}, () => { throw new Error(`It never became ready. ${errors[0] ?? 'No error was printed.'}`); });
 
-/** The rules of the game, one file per area in tools/checks/. Nothing is drawn, so these are quick. A file that exports `query`, such as 'class=wayfinder', gets a page opened with it. */
-async function rules() {
-  const files = readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort(), pages = new Map([['', []]]);
-  for (const f of files) { const { default: list, query = '' } = await import(`./checks/${f}`); if (!pages.has(query)) pages.set(query, []); pages.get(query).push([f.slice(0, -4), list]); }
-  for (const [query, areas] of pages) {
+/**
+ * The rules of the game, one file per area in tools/checks/. Nothing is drawn, so these are quick.
+ * A file that exports `query`, such as 'class=wayfinder', gets a page opened with it.
+ */
+async function rules(share = '1/1') {
+  const [mine, of] = share.split('/').map(Number), all = readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort(), files = all.filter((_, i) => i % of === mine - 1);
+  must(files.length, `No rules in share ${share}`);
+  const areas = new Map(await Promise.all(all.map(async (f) => [f, await import(`./checks/${f}`)]))), queries = new Set(files.map((f) => areas.get(f).query ?? ''));
+  for (const query of queries) {
     const { page, errors, close } = await open(`still${query && `&${query}`}`, { width: 64, height: 36 }), where = query && ` with ${query}`;
-    if (await check(`the rules page starts${where}`, () => ready(page, errors)))
-      for (const [area, list] of areas) for (const [name, run] of Object.entries(list)) await check(`${area}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
+    if (await check(`the rules page starts${where}`, () => ready(page, errors))) {
+      for (const { setup } of areas.values()) if (setup) await page.evaluate(setup); // helpers that several files use
+      for (const f of files.filter((f) => (areas.get(f).query ?? '') === query)) {
+        await page.evaluate(() => { fun.loot.leave(); fun.loot.gear.reset(); }); // finds from the file before would make the hero stronger by chance
+        for (const [name, run] of Object.entries(areas.get(f).default)) await check(`${f.slice(0, -4)}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
+      }
+    }
     await check(`no errors in the rules${where}`, clean(errors));
     await close();
   }
@@ -219,13 +229,14 @@ await check('size of the whole game', () => {
   must(total <= LIMITS.wholeGame, `${total.toFixed(0)} MB, over the ${LIMITS.wholeGame} MB limit`);
   return `${total.toFixed(1)} of ${LIMITS.wholeGame} MB`;
 });
-const parts = { live: playLive, maps: visitMaps, rules, visits: () => visits({ browser, serve, check, must }) }, asked = process.argv.slice(2), unknown = asked.filter((a) => !parts[a]);
+const parts = { live: playLive, maps: visitMaps, rules, visits: () => visits({ browser, serve, check, must }) }, asked = process.argv.slice(2).filter((a) => !a.startsWith('rules:')), share = process.argv.find((a) => a.startsWith('rules:'))?.slice(6), unknown = asked.filter((a) => !parts[a]);
 if (unknown.length) { console.error(`No part called ${unknown.join(', ')}. Choose from ${Object.keys(parts).join(', ')}.`); process.exit(2); }
 // A crash in one part is a failure of its own and does not hide what the others found.
 // Two lanes: the rules only calculate, the others draw. Two parts drawing at once starve each other on a small machine until waits run out.
+if (share) asked.push('rules');
 const lanes = [['rules'], ['live', 'visits', 'maps']];
 await Promise.all(lanes.map(async (lane) => {
-  for (const n of lane) if (!asked.length || asked.includes(n)) await parts[n]().catch((e) => report(`${n} ran to the end`, `${e.message ?? e}`));
+  for (const n of lane) if (!asked.length || asked.includes(n)) await parts[n](n === 'rules' ? share : undefined).catch((e) => report(`${n} ran to the end`, `${e.message ?? e}`));
 }));
 await browser.close();
 const failed = results.filter((r) => r.problem);
