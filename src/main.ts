@@ -4,14 +4,20 @@ import { U } from './render/material';
 import { after, FIRST, MAPS } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets } from './world/assets';
+import * as layout from './world/layout';
 import { TELEPORTER } from './world/layout';
 import { thinGrass } from './world/foliage';
 import { World } from './world/world';
 import type { FullMood } from './sky/blend';
 import { CombatFx, type LootDrop } from './world/combatfx';
+import { Enemies } from './enemies/enemies';
 import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
+import { ActionSounds, propSounds } from './audio/action';
+import { menuSounds } from './audio/menu';
+import { Ambience } from './audio/ambience';
 import { mixer } from './audio/mixer';
+import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { type Find, Props } from './props/props';
@@ -19,12 +25,16 @@ import { Fall } from './game/fall';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
+import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { Touch } from './input/touch';
+import { Caption } from './ui/caption';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
 import * as loading from './ui/loading';
-import { back, busy, onScreens, paused } from './ui/screens';
+import { pauseMenu } from './ui/pause';
+import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
+import { Title, type View } from './ui/title';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
@@ -84,19 +94,27 @@ function reflect({ mood }: MapDef) {
   scene.environment = t.texture;
 }
 
-const focus = new THREE.Vector3(), kick = new THREE.Vector3(); // kick: small camera push from hits
+const focus = new THREE.Vector3(), look = new THREE.Vector3(), kick = new THREE.Vector3(); // kick: small camera push from hits
 let zoom = 1;
 const PITCH = THREE.MathUtils.degToRad(47), DIST = 33;
 let pitch = PITCH; // only the test viewpoints lower the camera
+let intro: { view: View; share: number } | null = null; // the title's camera, and how much of it is mixed in
 function aim() {
-  const d = DIST * zoom;
-  camera.position.set(focus.x, focus.y + Math.sin(pitch) * d, focus.z + Math.cos(pitch) * d);
-  camera.lookAt(focus);
+  let d = DIST * zoom, tilt = pitch;
+  look.copy(focus);
+  if (intro) {
+    const { view, share: k } = intro;
+    look.lerp(new THREE.Vector3(view.x, view.y, view.z), k);
+    d += (DIST * view.zoom - d) * k;
+    tilt += (view.pitch - tilt) * k;
+  }
+  camera.position.set(look.x, look.y + Math.sin(tilt) * d, look.z + Math.cos(tilt) * d);
+  camera.lookAt(look);
   camera.position.add(kick);
   camera.updateMatrixWorld();
   // snap the shadow frustum to whole texels so edges do not crawl while walking
   const texel = 48 / 4096, right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(), up = new THREE.Vector3().crossVectors(sunDir, right);
-  const p = focus.clone().add(new THREE.Vector3(0, 0, -2));
+  const p = look.clone().add(new THREE.Vector3(0, 0, -2));
   const a = Math.round(p.dot(right) / texel) * texel, b = Math.round(p.dot(up) / texel) * texel, c = p.dot(sunDir);
   sun.target.position.copy(right.multiplyScalar(a).addScaledVector(up, b).addScaledVector(sunDir, c));
   sun.position.copy(sun.target.position).addScaledVector(sunDir, 55);
@@ -118,10 +136,12 @@ async function start() {
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
   const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
+  void Enemies.fetch(world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
+  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, get world() { return world; } } }); // tools/check.mjs walks the maps through this
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
-  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);
+  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
   const skills = new SkillRow(hero, [{ move: 'whirl', key: 'Q' }, { move: 'leap', key: 'E' }, { move: 'wave', key: 'R' }], document.querySelector('#health')!);
   let home = spawn; // where the hero comes back after falling
   const fall = new Fall(fight, hero, () => {
@@ -137,14 +157,19 @@ async function start() {
   let lights: LootDrop[] = [];
   const find = (f: Find) => { if (Math.random() < f.chance) lights.push(combat.loot(f.from, f.to, f.best ?? 'common')); };
   const gather = () => { lights = lights.filter((l) => { if (!l.landed() || Math.hypot(l.at.x - hero.pos.x, l.at.z - hero.pos.z) > 0.9) return true; l.take(hero.pos.clone().setY(hero.pos.y + 1.1)); return false; }); };
-  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find) : null);
+  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, propSounds) : null);
   let props = await furnish();
+  const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings);
+  if (!preview) await enemies.enter(world.map.encounters);
 
   resize();
   addEventListener('resize', resize);
 
   // --- input: every device reports to `input`, and the game reads from it
   const input = new Input();
+  const gamepad = new GamepadSource(input);
+  gamepad.rumble.listen(fight);
+  input.add(gamepad);
   const slots: Partial<Record<Action, Move>> = { dodge: 'roll', skill1: 'whirl', skill2: 'leap', skill3: 'wave' };
   input.add(new Touch(input, canvas, (a) => (slots[a] ? hero.ready(slots[a]) : 1)));
   input.add(new Desktop(input, canvas, camera));
@@ -158,6 +183,7 @@ async function start() {
   };
   input.on('attack', () => strike('attack'));
   input.on('dodge', () => hero.act('roll'));
+  fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
   input.on('skill1', () => strike('whirl'));
   input.on('skill2', () => strike('leap'));
   input.on('skill3', () => strike('wave'));
@@ -168,6 +194,8 @@ async function start() {
     if (busy()) return; // keys belong to the open screen
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
+    if (e.code === 'KeyT') world.sky.nextHour(); // temporary, to try the light and weather
+    if (e.code === 'KeyY') world.sky.nextWeather();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
   const comfortable = () => (input.device === 'touch' && innerHeight < 500 ? 0.75 : 1); // closer on a phone held sideways, where everything is small
@@ -197,7 +225,7 @@ async function start() {
     world.update(dt, t, hero.pos);
     shine(world.sky.live);
     aim();
-    pipe.render(scene, fx, camera, focus);
+    pipe.render(scene, fx, camera, look);
   };
 
   // --- travel: stand on the teleporter until it fires, then step off it somewhere else
@@ -205,15 +233,17 @@ async function start() {
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let armed = true, travelling = false; // armed: the hero has been off the pad since the last jump
   const travel = async (next: MapDef) => {
-    await loadAssets(next.skin); // download before letting go of the old map, so a lost connection leaves it standing
+    await Promise.all([loadAssets(next.skin), Enemies.fetch(next.encounters)]); // download before letting go of the old map, so a lost connection leaves it standing
     props?.dispose();
     lights = [];
     combat.clear();
     warnings.clear();
+    enemies.clear();
     world.dispose();
     world = await World.load(next, pipe);
     enter();
     props = await furnish();
+    await enemies.enter(next.encounters);
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     home = next.arrive;
     input.reset(); armed = false;
@@ -228,6 +258,7 @@ async function start() {
       await wait(450); // the veil closes first
       await travel(next);
       sign.textContent = next.name;
+      caption.arrive(next.name);
       sign.style.opacity = '1';
       setTimeout(() => { sign.style.opacity = '0'; }, 3200);
     } catch (e) {
@@ -253,7 +284,7 @@ async function start() {
   if (still) {
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, enemies, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -262,6 +293,7 @@ async function start() {
           if (z) zoomTo = z;
           const dir = new THREE.Vector3(want[0], 0, want[1]);
           hero.update(dt, t, preview?.steer(dir) ?? dir);
+          enemies.update(dt, t);
           follow(dt);
           world.sky.advance(dt);
           tick(t);
@@ -292,16 +324,37 @@ async function start() {
   }
 
   mixer.listen();
+  menuSounds();
+  const action = new ActionSounds(hero, fight);
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, mixer, music, input, get map() { return world.map.id; } } });
+  let ambience: Ambience | null = null;
+  mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
+  gamepad.onPress = () => mixer.wake();
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, combat, get props() { return props; }, mixer, music, sounds, action, input, get world() { return world; }, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
+  const hint = document.querySelector<HTMLElement>('#hint')!;
+  if (preview) hint.textContent = 'Plays by itself. Take over any time: right click attacks, 5 drops one of each rarity, WASD or click to walk.';
+  /** Runs once the player has control. Anything that greets a new game belongs here, not at load time. */
+  const begin = () => {
+    onMenuKey(() => { if (!travelling) pauseMenu(input); });
+    setTimeout(() => { hint.style.opacity = '0'; }, 20000);
+  };
+  // `?map=`, `?play` and the effects preview go straight in
+  let title: Title | null = null;
+  if (preview || query.has('map') || query.has('play')) begin();
+  else {
+    title = new Title(begin);
+    hero.place(Title.hero.x, Title.hero.z, Title.hero.heading);
+    focus.set(hero.pos.x, 0.8, hero.pos.z);
+  }
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false, drawn = 0;
   const loop = (now: number) => {
     const raw = (now - last) / 1000;
     const dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
     last = now;
     requestAnimationFrame(loop);
+    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling);
     if (travelling) return;
     if (paused()) { input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));
@@ -310,9 +363,17 @@ async function start() {
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
+    enemies.update(dt, t);
     healthBar.update(dt, t);
+    action.update(dt, world.map);
     skills.update(dt);
+    caption.update(dt);
     follow(dt);
+    if (title) {
+      const view = title.update(Math.min(0.1, raw), t);
+      intro = title.share > 0 ? { view, share: title.share } : null;
+      if (!intro) title = null;
+    }
     world.sky.advance(dt);
     tick(t);
     acc += raw; frames++;
@@ -328,10 +389,8 @@ async function start() {
       acc = frames = 0;
     }
   };
+  if (!preview) caption.arrive(world.map.name);
   requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); });
-  const hint = document.querySelector<HTMLElement>('#hint')!;
-  if (preview) hint.textContent = 'Plays by itself. Take over any time: right click attacks, 5 drops one of each rarity, WASD or click to walk.';
-  setTimeout(() => { hint.style.opacity = '0'; }, 20000);
 }
 
 start().catch((e) => {

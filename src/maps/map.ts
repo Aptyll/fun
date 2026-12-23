@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { Encounter } from '../enemies/enemies';
 import type { Pipeline } from '../render/pipeline';
 import type { SkyPlan } from '../sky/sky';
 import type { Assets, Skin } from '../world/assets';
@@ -8,6 +9,7 @@ import type { Glimmer } from '../world/fx';
 import type { Layout } from '../world/layout';
 import type { GlowPool, SunPool } from '../world/light';
 import type { GroundPaint, Rect } from '../world/terrain';
+import type { WildlifePlan } from '../wildlife';
 
 /** Every colour and light level that gives a map its weather and time of day. */
 export interface Mood {
@@ -39,6 +41,9 @@ export interface Mood {
   fog?: THREE.Color;
 }
 
+/** Ground there are footstep sounds for. */
+export type Footing = 'grass' | 'stone' | 'metal' | 'snow' | 'sand' | 'wood';
+
 /** One place in the game. Add it to the list in src/maps/index.ts. */
 export interface MapDef {
   id: string;
@@ -60,6 +65,8 @@ export interface MapDef {
   /** Coloured light on the ground without real lights: blossoms, crystals, embers. */
   glowPools?: GlowPool[];
   ground: GroundPaint;
+  /** What footsteps sound like: off the paving, on it, and on the teleporter. Left out: grass, stone and metal. */
+  footing?: Partial<Record<'open' | 'path' | 'pad', Footing>>;
   /** Things to break, open and solve. */
   props?: PropPlan;
   /** Average linear brightness of the ground texture, if the skin brings its own. */
@@ -73,6 +80,10 @@ export interface MapDef {
   lanterns?: Lamp[];
   /** Changes to the shared materials, such as settled snow, and any models only this map uses. */
   skin?: Skin;
+  /** Birds, animals and butterflies. */
+  wildlife?: WildlifePlan;
+  /** Where fights happen. Left out: a peaceful place. */
+  encounters?: Encounter[];
   /** Everything specific to the map. Runs after the ground and paving exist. */
   build(A: Assets): THREE.Object3D[];
   /** Extra objects for the glow layer, drawn after the mist: water, falls, light. `pipe.soft` holds the finished world's depth and colour. */

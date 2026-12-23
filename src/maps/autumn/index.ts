@@ -3,12 +3,14 @@ import { buildCanyon, tinyTree } from '../../world/canyon';
 import { edgeDist, fbm2, pathDist, smooth } from '../../world/layout';
 import type { GroundPaint } from '../../world/terrain';
 import type { MapDef, Mood } from '../map';
+import { ENCOUNTERS } from './encounters';
 import { FIND_POOLS, FINDS } from './finds';
 import { buildFoliage } from './foliage';
 import { buildFallingLeaves } from './leaves';
 import { CRAGS, LAMPS, LANTERNS, LAYOUT, ROADS, SUN_POOLS } from './plan';
 import { buildProps } from './props';
 import { autumnSky } from './sky';
+import { WILDLIFE } from './wildlife';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 const STRAW = C('#9c7a4a'), RUST = C('#8a5a3a'), SOIL = C('#5a463f'), PATH = C('#76655c'), GOLD = C('#b3935a');
@@ -37,7 +39,8 @@ export const autumn: MapDef = {
   id: 'autumn', name: 'Amber Cliffs', loading: 'Gathering leaves',
   layout: LAYOUT, bounds: [-66, -30, 84, 58], sunRect: [-72, -36, 112, 72],
   spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 4.4, z: -2.6, heading: 4.9 },
-  lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS,
+  lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, encounters: ENCOUNTERS,
+  wildlife: WILDLIFE,
   mood, sky: autumnSky(mood), lanterns: LANTERNS,
   build: (A) => [
     buildProps(A, [...LAMPS, ...LANTERNS]),

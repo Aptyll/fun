@@ -5,13 +5,15 @@ import { dusty } from '../../world/paving';
 import { Tracks } from '../../world/tracks';
 import { GROUND_COLOR, type GroundPaint, type Rect } from '../../world/terrain';
 import type { MapDef } from '../map';
+import { FIND_POOLS, FINDS } from './finds';
 import { buildLake, ICE_LOOK } from './ice';
 import { BELL, CABIN, CRAGS, LAMPS, LAYOUT, ROADS, SUN_POOLS } from './plan';
 import { buildProps, farPine } from './props';
 import { buildWeather } from './weather';
+import { WILDLIFE } from './wildlife';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
-const SNOW = rgb(0.70, 0.77, 0.88), SHADE = rgb(0.56, 0.66, 0.84), TROD = rgb(0.47, 0.50, 0.57), SOIL = C('#6a5b58');
+const SNOW = rgb(0.74, 0.77, 0.83), SHADE = rgb(0.56, 0.66, 0.84), TROD = rgb(0.47, 0.50, 0.57), SOIL = C('#6a5b58');
 
 const ground: GroundPaint = (x, z, out) => {
   const a = fbm2(x * 0.16, z * 0.16, 221), b = fbm2(x * 0.42, z * 0.42, 231), p = pathDist(x, z), e = edgeDist(x, z);
@@ -32,15 +34,16 @@ let tracks: Tracks | undefined;
 
 /** A mountain pass at first light: rose gold on cobalt snow, a frozen lake, and the great bell that guides travellers in. */
 export const bellfrost: MapDef = {
-  id: 'bellfrost', name: 'Bellfrost', loading: 'Following the bell through the snow',
+  id: 'bellfrost', name: 'Bellfrost', loading: 'Looking for the bell in the snow',
   layout: LAYOUT, bounds: BOUNDS, sunRect: [-50, -32, 100, 64],
+  footing: { open: 'snow' },
   spawn: { x: -27.4, z: -1.4, heading: 1.4 }, arrive: { x: -27.6, z: -1.5, heading: 1.4 },
   lamps: LAMPS, lampReach: [0.76, 1.95],
   fires: [[BELL[0] - 0.3, 2.5, BELL[1] + 2.5], [CABIN.x + 0.4, 1.5, CABIN.z + 3.5]],
-  pools: SUN_POOLS, ground, edgeFrom: [-0.66, 0.42, -0.62],
+  pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, wildlife: WILDLIFE, edgeFrom: [-0.66, 0.42, -0.62],
   mood: {
-    sunDir: [-0.66, 0.80, -0.36], sun: rgb(1.0, 0.68, 0.42), sunPower: 5.4,
-    sky: rgb(0.19, 0.37, 1.05), bounce: rgb(0.20, 0.29, 0.62), skyPower: 1.05,
+    sunDir: [-0.66, 0.80, -0.36], sun: rgb(1.0, 0.63, 0.33), sunPower: 6.2,
+    sky: rgb(0.19, 0.37, 1.05), bounce: rgb(0.20, 0.29, 0.62), skyPower: 0.92,
     envLow: rgb(0.10, 0.14, 0.24), envHigh: rgb(0.22, 0.36, 0.66), envSun: rgb(3.4, 2.0, 1.1), envPower: 0.42,
     backdrop: rgb(0.28, 0.38, 0.52), deep: rgb(0.070, 0.100, 0.215), pale: rgb(0.40, 0.49, 0.74), warm: rgb(0.86, 0.60, 0.62), haze: rgb(0.20, 0.28, 0.42),
     shadowTint: rgb(0.0010, 0.0022, 0.0080), lightTint: rgb(1.04, 1.0, 0.95), exposure: 0.58,
@@ -61,7 +64,7 @@ export const bellfrost: MapDef = {
           normal = normalize(normal + (viewMatrix*vec4(g.x, 0.0, g.y, 0.0)).xyz*0.9);
         }`,
       },
-      stone: { snow: 0.80, color: cool(0.55) }, cliffs: { snow: 0.78, color: cool(0.40) + 'diffuseColor.rgb *= 1.45;' }, machines: { snow: 0.62 }, trees: { snow: 0.7 },
+      stone: { snow: 0.80, color: cool(0.55) }, cliffs: { snow: 0.78, color: cool(0.40) + 'diffuseColor.rgb *= 1.45;' }, machines: { snow: 0.62 }, trees: { snow: 0.7 }, props: { snow: 0.5 },
       canyon: { snow: 0.70, color: `{
         vec2 q = vec2(vWPos.x + vWPos.z*0.8, vWPos.y*0.55 + (vWPos.z - vWPos.x)*0.5);
         float d1 = texture2D(uNoise, q*0.11).r, d2 = texture2D(uNoise, q.yx*0.27).g, d3 = texture2D(uNoise, q*0.75).r;

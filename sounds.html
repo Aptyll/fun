@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sound board</title>
+<meta name="claude:search" content="Sound board for an isometric action RPG. Press a button to hear each sound effect: sword swings, hits on metal, stone, leaves and magic, dodges, footsteps by ground, loot drops by rarity, healing and menus. Short scenes play them together, with or without music. Dark plum background with gold text.">
+<style>
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: #1b1320; color: var(--ink); font: 500 17px/1.45 var(--text); }
+  main { max-width: 1120px; margin: auto; padding: 32px 20px 120px; }
+  h1 { margin: 0 0 4px; font: 400 44px/1.1 var(--display); }
+  h2 { margin: 40px 0 4px; font: 400 28px/1.2 var(--display); }
+  p { margin: 0 0 14px; max-width: 62ch; color: var(--ink-soft); }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; min-height: 44px; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .scenes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+  .scenes button { padding: 8px 20px; background: linear-gradient(#f0c878, #c98245); color: #24141a; clip-path: var(--point); padding-inline: 26px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 2px 28px; }
+  .row { display: grid; grid-template-columns: 1fr auto; align-items: center; border-bottom: 1px solid #f0c8781f; }
+  .play { background: none; text-align: left; padding: 8px 0; }
+  .play:hover, .row.on .play b { color: var(--gold); }
+  .play b { display: block; font-weight: 500; }
+  .play span { color: var(--ink-soft); font-size: 14px; }
+  .flag { background: none; color: var(--ink-soft); font-size: 15px; padding: 4px 10px; }
+  .flag[aria-pressed='true'] { background: #f0c878; color: #24141a; }
+  .bar { position: fixed; inset: auto 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; padding: 6px 20px; background: #120c16; }
+  .bar label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  .bar input[type='range'] { width: 110px; accent-color: #f0c878; }
+  .bar input[type='checkbox'] { width: 20px; height: 20px; accent-color: #f0c878; }
+  .bar button { margin-left: auto; padding: 4px 18px; background: #f6e6d01f; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sound board</h1>
+  <p>Press any name to hear it. Pressing again plays another recording of the same sound. Mark what you want changed, then copy your notes.</p>
+  <div class="scenes" id="scenes"></div>
+  <div id="groups"></div>
+</main>
+<div class="bar">
+  <label><input type="checkbox" id="music"> Music underneath</label>
+  <label>Music <input type="range" id="music-volume" min="0" max="1" step="0.05"></label>
+  <label>Effects <input type="range" id="effects-volume" min="0" max="1" step="0.05"></label>
+  <button id="copy">Copy my notes</button>
+</div>
+<script type="module" src="/src/dev/soundboard.ts"></script>
+</body>
+</html>
