@@ -20,6 +20,7 @@ export { damp };
 /** What a fight needs from the game around it. */
 export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Scene; /** Effects drawn after the mist. */ glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
   /** Makes and stores all rewards at once, and gives one throw to the ground for each. */ owe: (rarities: Rarity[], level: number) => ((from: THREE.Vector3, at: THREE.Vector3) => void)[];
+  /** How much tougher everything is here than on the first walk along the road. */ times: () => { health: number; harm: number };
   /** The way is free: now, or already when the hero comes back. */ opened: (boss: string) => void;
   /** Prepares shaders for whatever just joined the scene. */ warm: () => Promise<void> }
 
@@ -39,6 +40,7 @@ const GLOW = 0.5;
 export abstract class Boss<C extends string = string> implements Fighter {
   readonly side = 'enemy'; readonly weight = Infinity;
   /** It hands out its own rewards, so nothing random drops as well. */ readonly noLoot = true;
+  slowed = 0;
   abstract readonly kind: string; abstract readonly radius: number; abstract readonly height: number;
   abstract readonly health: Health;
   abstract readonly pos: THREE.Vector3;
@@ -72,6 +74,10 @@ export abstract class Boss<C extends string = string> implements Fighter {
   abstract hurt(hit: Hit): void;
   abstract update(dt: number, t: number): void;
   abstract dispose(): void;
+
+  /** On later walks along the road it has more health and hits harder. */
+  toughen(health: number, harm: number) { this.health.resize(this.health.max * health); this.harm = harm; }
+  private harm = 1;
 
   /** One blow never skips a part of the fight. */
   limit(damage: number) {
@@ -130,7 +136,7 @@ export abstract class Boss<C extends string = string> implements Fighter {
   }
 
   protected blow(kind: string, damage: number, push: number, power: number) {
-    return this.s.fight.strike(this.s.hero, { from: this, kind, damage: damage * DIFFICULTY.bossHarm, push, power });
+    return this.s.fight.strike(this.s.hero, { from: this, kind, damage: damage * DIFFICULTY.bossHarm * this.harm, push, power });
   }
 
   /** The ground takes the blow whether or not the hero does. */
@@ -178,7 +184,7 @@ export abstract class Boss<C extends string = string> implements Fighter {
 
   protected walk(dt: number, to: { x: number; z: number } | null, speed: number) {
     const v = V();
-    if (to) v.set(to.x - this.pos.x, 0, to.z - this.pos.z).normalize().multiplyScalar(speed);
+    if (to) v.set(to.x - this.pos.x, 0, to.z - this.pos.z).normalize().multiplyScalar(speed * (1 - this.slowed));
     this.vel.x = damp(this.vel.x, v.x, 5, dt); this.vel.z = damp(this.vel.z, v.z, 5, dt);
     this.shiftBy(this.vel.x * dt, this.vel.z * dt);
   }

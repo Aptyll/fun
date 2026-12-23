@@ -94,7 +94,7 @@ export class Bowstring {
     this.mesh = new THREE.Mesh(g, additive(pipe,
       /* glsl */ `attribute vec4 aDir; varying float vS; void main(){ vS=sign(aDir.w); vec4 v=viewMatrix*vec4(position,1.); vec2 d=(viewMatrix*vec4(aDir.xyz,0.)).xy; d=length(d)>1e-4?normalize(d):vec2(1.,0.);
         v.xyz-=normalize(v.xyz)*0.03; v.xy+=vec2(-d.y,d.x)*aDir.w; gl_Position=projectionMatrix*v; }`,
-      /* glsl */ `varying float vS; uniform float uHeat; void main(){ float x=abs(vS); gl_FragColor=vec4((vec3(1.0,0.40,0.08)*pow(1.0-x,2.0)*0.55*uHeat+vec3(1.0,0.78,0.42)*exp(-x*x*30.0)*(0.7+0.5*uHeat))*softDepth(0.03),1.0); }`, { uHeat: this.heat }));
+      /* glsl */ `varying float vS; uniform float uHeat; void main(){ float x=abs(vS); gl_FragColor=vec4((vec3(1.0,0.40,0.08)*pow(1.0-x,2.0)*0.55*uHeat+vec3(1.0,0.78,0.42)*exp(-x*x*30.0)*(0.12+0.72*uHeat))*softDepth(0.03),1.0); }`, { uHeat: this.heat }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 2;
     const { at } = hero.rig.joints.handR; // the middle of the fist lies past the wrist
     this.hand = at.clone().normalize().multiplyScalar(0.107);
@@ -132,7 +132,7 @@ export class Bowstring {
       }
     }
     this.pos.needsUpdate = this.dirs.needsUpdate = true;
-    this.heat.value = (0.5 + 1.1 * this.drawn + (this.hum ? Math.exp(-this.hummed * 9) : 0)) * hero.life;
+    this.heat.value = (0.16 + 1.3 * this.drawn + (this.hum ? Math.exp(-this.hummed * 9) : 0)) * hero.life;
   }
 }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pebbles } from '../../world/probe';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Assets } from '../../world/assets';
 import { canopy, col, grassMaterial, leafMaterial, type Pad, type Palette, tagged, tuft } from '../../world/foliage';
@@ -20,13 +21,11 @@ const NEAR = [0, 1], STEP = 0.8;
 
 export function buildCragPlants(A: Assets): THREE.Group {
   const root = new THREE.Group(), r = rng(909), open = { open: true }, leaves = leafMaterial(A, open), blades = grassMaterial(open);
-  const grass: Placement[] = [], ivy: Placement[] = [], ray = new THREE.Raycaster(), from = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
+  const grass: Placement[] = [], ivy: Placement[] = [];
   const c1 = col('#3c7f74'), c2 = col('#6fae8e');
   for (const i of NEAR) {
-    const c = CRAGS[i], rock = new THREE.Mesh(A.canyon.geo[c.k], new THREE.MeshBasicMaterial()), spring = SPRINGS.find(([k]) => k === i);
-    rock.matrixAutoUpdate = false;
-    rock.matrixWorld.copy(place(c.x, c.y, c.z, c.ry, c.s ?? 1));
-    const probe = (x: number, z: number) => { ray.set(from.set(c.x + x, 40, c.z + z), down); const h = ray.intersectObject(rock)[0]; return h?.face ? { y: h.point.y, flat: h.face.normal.y > 0.8 } : null; };
+    const c = CRAGS[i], drop = pebbles(A.canyon.geo[c.k], place(c.x, c.y, c.z, c.ry, c.s ?? 1)), spring = SPRINGS.find(([k]) => k === i);
+    const probe = (x: number, z: number) => { const h = drop(c.x + x, 40, c.z + z); return h?.face ? { y: h.point.y, flat: h.face.normal.y > 0.8 } : null; };
     const wet = (x: number, z: number, more: number) => !!spring && Math.abs(x - spring[1]) < spring[2] * 0.5 + more && z > -1.5;
     for (let x = -15; x < 15; x += STEP) for (let z = -11; z < 13; z += STEP) {
       const px = x + (r() - 0.5) * STEP, pz = z + (r() - 0.5) * STEP, p = probe(px, pz);

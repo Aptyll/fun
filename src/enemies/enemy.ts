@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FoeVoice } from '../audio/foes';
-import { DIFFICULTY } from '../game/difficulty';
+import { DIFFICULTY, fierceness, toughness } from '../game/difficulty';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
@@ -13,12 +13,13 @@ import type { Telegraph, Telegraphs } from '../world/telegraph';
 import type { Beams } from './beams';
 import type { Gusts } from './gusts';
 import type { Hazards } from './hazards';
+import type { Shelter } from './shelter';
 import { Body, type Model } from './body';
 import { type Power, type PowerName, TINT, TOUGH } from './powers';
 
 /** What an enemy can see and use. One per game, handed to every enemy. */
 export interface Arena {
-  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams; readonly gusts: Gusts;
+  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams; readonly gusts: Gusts; readonly shelter: Shelter;
   /** Every enemy still standing. */
   readonly crowd: readonly Enemy[];
   /**
@@ -44,6 +45,8 @@ export interface Nature {
 
 /** `power`: what an elite can do beyond its kind, see powers.ts. */
 export interface Rank { level: number; elite: boolean; power?: PowerName }
+
+const SHELTERED = 100; // armour: half of every blow gets through
 
 export { damp, wrap };
 export const ease = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
@@ -74,6 +77,10 @@ export abstract class Enemy implements Fighter {
   readonly level: number; readonly elite: boolean;
   /** Set for summoned helpers, which drop nothing. */
   noLoot = false;
+  /** 0 to 1: how far it stands in the light of a Lampwright, which takes most of every blow. See shelter.ts. */
+  sheltered = 0;
+  /** It carries such a light itself, and stands in nobody's. */
+  readonly keepsLight: boolean = false;
   slowed = 0;
   /** Set by whoever places it, when its rank names one. */
   power: Power | null = null;
@@ -99,12 +106,12 @@ export abstract class Enemy implements Fighter {
   gone = false;
 
   constructor(readonly nature: Nature, model: Model, protected arena: Arena, x: number, z: number, heading: number, rank: Rank) {
-    const s = nature.scale * (rank.power ? TOUGH.size : rank.elite ? 1.25 : 1), grow = rank.level - 1;
+    const s = nature.scale * (rank.power ? TOUGH.size : rank.elite ? 1.25 : 1);
     this.kind = nature.kind; this.surface = nature.surface;
     this.level = rank.level; this.elite = rank.elite;
     this.radius = nature.radius * s; this.height = nature.height * s; this.weight = nature.weight * (rank.elite ? 2 : 1);
-    this.health = new Health(Math.round(nature.health * (1 + DIFFICULTY.bulk * grow) * (rank.elite ? 2.4 : 1) + (rank.power ? TOUGH.health * (1 + DIFFICULTY.bulk * grow) : 0)));
-    this.damage = nature.damage * DIFFICULTY.harm * (1 + DIFFICULTY.sting * grow) * (rank.power ? TOUGH.damage : rank.elite ? 1.15 : 1);
+    this.health = new Health(Math.round(nature.health * toughness(rank.level) * (rank.elite ? 2.4 : 1) + (rank.power ? TOUGH.health * toughness(rank.level) : 0)));
+    this.damage = nature.damage * DIFFICULTY.harm * fierceness(rank.level) * (rank.power ? TOUGH.damage : rank.elite ? 1.15 : 1);
     this.body = new Body(model);
     this.body.root.scale.setScalar(s);
     this.voice = new FoeVoice(this);
@@ -118,6 +125,8 @@ export abstract class Enemy implements Fighter {
   protected abstract animate(dt: number): void;
   /** Called when a blow broke its balance. Return false to stand firm. */
   protected abstract stagger(hit: Hit): boolean;
+
+  get armour() { return this.sheltered > 0.5 ? SHELTERED : 0; }
 
   get asleep() { return this.state === 'asleep'; }
   /** It knows about the hero and means harm. */
@@ -173,6 +182,7 @@ export abstract class Enemy implements Fighter {
   hurt(hit: Hit) {
     this.body.flash.value = hit.quiet ? 0.16 : settings.calm || hit.lingering ? 0.25 : 0.6; // light that hits again and again would bleach it
     this.voice.hurt(hit);
+    if (this.sheltered > 0.5 && !hit.lingering) this.arena.fx.impact(hit.at, { dir: hit.dir, surface: 'arcane', power: 0.5, floor: this.pos.y });
     this.shove.add(hit.shove);
     this.slanting.addScaledVector(hit.dir, 6.5 * Math.min(1.4, hit.power)).setY(0);
     if (hit.fatal) {
@@ -215,7 +225,7 @@ export abstract class Enemy implements Fighter {
   update(dt: number) {
     const { body } = this, { root } = body;
     body.flash.value = Math.max(0, body.flash.value - dt * 6);
-    body.outlined = damp(body.outlined, this.hunting ? 1 : 0, 6, dt); // a sleeper keeps its disguise
+    body.outlined = damp(body.outlined, this.hunting ? 1 + this.sheltered * 1.3 : 0, 6, dt); // a sleeper keeps its disguise
     if (this.health.dead) { this.gone ||= body.scatter(dt, floorAt); return; }
     const real = dt;
     this.dazed = Math.max(0, this.dazed - dt);

@@ -39,7 +39,7 @@ const WIDE = 15; // metres to the side for the widest pan
 const MARK = 0.1; // seconds into the tape where its click sits
 const names = Object.keys(bank) as SoundName[];
 /** Enemies that stay silent until their sounds are remade soft, because Noah found the first ones sharp and like static (2026-12-23). */
-const SILENT = new Set(['ruinbound', 'lampwright']);
+const SILENT = new Set<string>();
 const COMMON = ''; // the file with everything that is not an enemy's
 /** Which file a sound is in: its enemy's, as in warn.scrapjaw.bite or enemy.step.scrapjaw. */
 const home = (name: SoundName) => (name in foes ? name.split('.').find((part) => `./bank/foes/${part}.mp3` in TAPES)! : COMMON);
