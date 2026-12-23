@@ -1,25 +1,28 @@
-// The gear screen: comparing, sorting, clearing out, and doing all of it from the keyboard. Same rules as combat.mjs,
-// except that the first check leaves `withBag` on the page for the others.
+// The gear screen: comparing, sorting, clearing out, and doing all of it from the keyboard. Same rules as combat.mjs.
+
+/** Runs before the checks of every file, so other files can use `withBag` too. */
+export const setup = () => {
+  /** A fresh start with something worn everywhere, `n` more finds in the bag, and the screen open. Everything is put back afterwards. */
+  window.withBag = async (n, run) => {
+    const RARE = ['common', 'magic', 'rare', 'legendary'];
+    const { hero, loot } = fun, { gear, screen } = loot, { x, z } = hero.pos;
+    const find = (rarity, slot) => { const i = loot.loot.drop({ x, z }, { rarity, slot, exact: true }); gear.take(i); return i; };
+    const size = document.head.appendChild(document.createElement('style')); size.textContent = '#gear { inset: 0 auto auto 0 !important; width: 500px !important; height: 900px !important; }'; // the check's window is tiny, and neighbours depend on real sizes
+    gear.reset();
+    try {
+      for (const s of ['blade', 'cloak', 'mail', 'keepsake']) find('rare', s);
+      for (let i = 0; i < n; i++) find(RARE[i % 4], ['blade', 'cloak', 'mail', 'keepsake'][i % 3]);
+      screen.toggle(true);
+      const root = document.querySelector('#gear'), slots = () => [...root.querySelectorAll('.bag .slot.has')];
+      const button = (text) => [...root.querySelectorAll('.tools button')].find((b) => !b.hidden && b.textContent.startsWith(text));
+      const key = (code) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
+      return await run({ gear, screen, root, slots, button, key, find });
+    } finally { if (screen.open) screen.toggle(false); loot.leave(); gear.reset(); size.remove(); }
+  };
+};
 
 export default {
   'the bag opens with the most useful items first': () => {
-    /** A fresh start with something worn everywhere, `n` more finds in the bag, and the screen open. Everything is put back afterwards. */
-    window.withBag = async (n, run) => {
-      const RARE = ['common', 'magic', 'rare', 'legendary'];
-      const { hero, loot } = fun, { gear, screen } = loot, { x, z } = hero.pos;
-      const find = (rarity, slot) => { const i = loot.loot.drop({ x, z }, { rarity, slot, exact: true }); gear.take(i); return i; };
-      const size = document.head.appendChild(document.createElement('style')); size.textContent = '#gear { inset: 0 auto auto 0 !important; width: 500px !important; height: 900px !important; }'; // the check's window is tiny, and neighbours depend on real sizes
-      gear.reset();
-      try {
-        for (const s of ['blade', 'cloak', 'mail', 'keepsake']) find('rare', s);
-        for (let i = 0; i < n; i++) find(RARE[i % 4], ['blade', 'cloak', 'mail', 'keepsake'][i % 3]);
-        screen.toggle(true);
-        const root = document.querySelector('#gear'), slots = () => [...root.querySelectorAll('.bag .slot.has')];
-        const button = (text) => [...root.querySelectorAll('.tools button')].find((b) => !b.hidden && b.textContent.startsWith(text));
-        const key = (code) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
-        return await run({ gear, screen, root, slots, button, key, find });
-      } finally { if (screen.open) screen.toggle(false); loot.leave(); gear.reset(); size.remove(); }
-    };
     return withBag(12, ({ gear, slots }) => {
       const marks = slots().map((b) => b.classList.contains('better')), last = marks.lastIndexOf(true), first = marks.indexOf(false);
       if (gear.bag.length !== 12) return `${gear.bag.length} of 12 items left after sorting`;
@@ -35,7 +38,7 @@ export default {
       gear.wear(i);
       if ('Health' in said && Math.abs(stats.now.health - said.Health) > 0.6) wrong.push(`Health was ${stats.now.health}, not ${said.Health}`);
       if ('Damage' in said && Math.abs(stats.now.damage - said.Damage) > 0.6) wrong.push(`Damage was ${stats.now.damage}, not ${said.Damage}`);
-      if (!('Damage' in said) && Math.abs(stats.now.damage - old.damage) > 0.06) wrong.push('A change in damage was not mentioned');
+      if (!('Damage' in said) && Math.abs(stats.now.damage - old.damage) > 0.101) wrong.push('A change in damage was not mentioned'); // the card shows one decimal, so less can read the same
       gear.wear(gear.bag[slots().indexOf(b)]);
     }
     return wrong[0];

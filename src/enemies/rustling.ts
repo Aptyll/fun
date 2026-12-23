@@ -17,7 +17,6 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3(), LAND = new THREE.Vector3
 /** Pack ambusher. Hides as a shrub, circles just out of reach, and leaps when its turn comes. */
 export class Rustling extends Enemy {
   protected lasting = ['crown', 'back_l', 'back_r', 'tail']; // it comes apart into leaves and nothing else
-  protected puffs = 2;
   private feet: Feet;
   private spin: number; // which way it circles
   private range = 4; private rethink = 0; private wait: number;
