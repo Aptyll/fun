@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sounds } from '../../audio/ambience/sources';
 import type { Assets } from '../../world/assets';
 import { Dresser } from '../../world/dress';
 import { Builder, canopy, col, grassMaterial, leafMaterial, shuffle, tagged, tuft, type Palette } from '../../world/foliage';
@@ -86,6 +87,7 @@ export function buildProps(A: Assets): THREE.Object3D[] {
 
   // --- the great bell on its terrace
   const [bx, bz] = BELL, by = heightAt(bx, bz) + 0.06, turn = 0.16;
+  sounds('bell', bx, bz);
   D.put(F, 'belfry', place(bx, by, bz, turn));
   D.put(F, 'bell', place(bx, by + 5.42, bz, turn + 0.3));
   for (const s of [-1, 1]) for (const q of [-1.2, 0, 1.2]) block(bx + s * 2.65 * Math.cos(turn) + q * Math.sin(turn), bz - s * 2.65 * Math.sin(turn) + q * Math.cos(turn), 0.75);
