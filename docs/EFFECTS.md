@@ -42,7 +42,7 @@ Look at every change with `tools/fx.mjs`, `tools/abilities.mjs`, `tools/legends.
 The find comes first, its light second. All light stands behind it as seen by the camera (`behind()` in `combatfx.ts`), nothing bright crosses it, and each rank behaves differently instead of only glowing more:
 
 - Common drops, hops once and lies there without any glow.
-- Magic lies too, and a blue glint runs along its edge every few seconds. No column.
+- Magic lies too, with a thin steady blue line around it (`edged()` in `look.ts`) and a glint that runs along it every two seconds. No column.
 - Rare lands on its feet, turns slowly, and has a thin violet column.
 - Legendary flies highest and longest, the ground around it darkens, it strikes home, and after a breath (`BREATH`) light opens behind it and calms to a low gold column.
 

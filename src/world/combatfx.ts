@@ -419,12 +419,13 @@ const SEAL_FRAG = /* glsl */ `varying vec2 vP, vB; varying vec4 vCol; varying ve
 void main(){ // in metres. Light on the ground beside and behind the find; under it the ground stays as it is
   float r = length(vP), tier = vS.y, on = 1.0-exp(-max(vT,0.0)*5.0), back = 0.35+0.65*smoothstep(-0.5,0.9,dot(vP/max(r,1e-3),vB));
   float a = atan(vP.y,vP.x)/6.28318, n = texture2D(uNoise, vec2(a*3.0+vS.x, r*0.12-uTime*0.02)).r, m = texture2D(uNoise, vP*0.22+vS.x*3.0).g;
-  float pool = smoothstep(0.10,0.55,r)*exp(-r*r*(tier > 2.5 ? 0.75 : 1.7))*back*(0.75+0.5*m)*(tier < 1.5 ? 0.30 : 0.42);
+  float pool = smoothstep(0.10,0.55,r)*exp(-r*r*(tier > 2.5 ? 0.75 : 1.7))*back*(0.75+0.5*m)*(tier < 1.5 ? 0.85*smoothstep(0.25,0.6,m+0.35*n) : 0.42);
   float rim = step(1.5,tier)*exp(-pow((r-0.86-0.06*n)/0.022,2.0))*smoothstep(0.38,0.62,n)*back*0.55;
   // light runs out over the ground in a few long, uneven tongues, then draws back
   float grown = 1.0-exp(-max(vT,0.0)*4.0), tongue = texture2D(uNoise, vec2(a+vS.x*7.0, 0.31)).r, far = (0.7+3.4*smoothstep(0.42,0.75,tongue))*grown;
   float rays = step(2.5,tier)*smoothstep(0.40,0.72,tongue)*(0.45+0.9*m)*smoothstep(0.3,0.8,r)*pow(clamp(1.0-r/max(far,0.01),0.0,1.0),1.3)*back*1.7*exp(-max(vT,0.0)*1.5);
-  float hush = tier > 2.5 ? smoothstep(-0.28,0.02,vDown)*mix(0.16,0.52,smoothstep(1.7,0.5,vDown))*smoothstep(3.3,0.9,r) : 0.0; // the ground around holds its breath
+  float hush = tier > 2.5 ? smoothstep(-0.28,0.02,vDown)*mix(0.14,0.42,smoothstep(1.7,0.5,vDown))*smoothstep(3.3,0.5,r) : 0.0; // the ground around holds its breath
+  hush = max(hush, 0.30*on*smoothstep(1.0,0.25,r)); // and a little shade under every find, so white mail stands out on snow
   gl_FragColor = vec4(vCol.rgb*(pool+rim+rays)*on*(1.0+0.5*vS.z), hush)*(1.0-vS.w)*softDepth(0.05);
 }`;
 
@@ -438,7 +439,7 @@ void main(){
     if (id > 5) return;
     float i = float(id)+1.0; v = viewMatrix*vec4(item(0.022*i)+vec3(0.0,0.15,0.0),1.0); v.xyz += normalize(v.xyz)*0.35; sz = (0.15+0.05*tier)*(1.0-0.12*i); vA = 0.55*(1.0-i/7.0)*smoothstep(0.0,0.05,uTime-aFrom.w-0.022*i);
   } else if (tier < 1.5) { // now and then a glint runs along its edge
-    float u = fract((down-0.25)/3.4)*3.4/0.42; if (id > 0 || u > 1.0 || down < 0.25) return;
+    float u = fract((down-0.25)/2.1)*2.1/0.42; if (id > 0 || u > 1.0 || down < 0.25) return;
     v = viewMatrix*vec4(aAt.xyz+vec3(0.0,0.30,0.0),1.0); v.xy += vec2(-0.55+1.1*u, 0.10+0.12*u); v.xyz += normalize(-v.xyz)*0.5; sz = 0.34*sin(u*3.1416); vA = -0.8*sin(u*3.1416)*(1.0-g);
   } else {
     if (t < 0.0 || float(id) > tier*2.0) return;
@@ -842,8 +843,8 @@ export class CombatFx {
 
   /** A find meets the ground: dust and grit in the colours of this land, more of it the more it weighs. */
   private thud(at: THREE.Vector3, tier: number) {
-    const { r, litter: L } = this, p = new THREE.Vector3(), v = new THREE.Vector3(), big = tier === 3, n = [3, 3, 5, 11][tier];
-    for (let i = 0; i < n; i++) { const a = ((i + r()) / n) * 6.283, go = (big ? 4.4 : 1.5) + r(); this.sprite(Kind.Puff, p.set(at.x + Math.cos(a) * 0.35, at.y + 0.12, at.z + Math.sin(a) * 0.35), v.set(Math.cos(a) * go, 0.3 + r() * 0.5, Math.sin(a) * go), 0.5 + r() * 0.4, L.dust, (big ? 1.1 : 0.55) + r() * 0.4, at.y, 3.8); }
+    const { r, litter: L } = this, p = new THREE.Vector3(), v = new THREE.Vector3(), big = tier === 3, n = [3, 3, 5, 9][tier];
+    for (let i = 0; i < n; i++) { const a = ((i + r()) / n) * 6.283, go = (big ? 4.4 : 1.5) + r(); this.sprite(Kind.Puff, p.set(at.x + Math.cos(a) * 0.35, at.y + 0.12, at.z + Math.sin(a) * 0.35), v.set(Math.cos(a) * go, 0.3 + r() * 0.5, Math.sin(a) * go), 0.5 + r() * 0.4, L.dust, (big ? 0.85 : 0.5) + r() * 0.35, at.y, 3.2); }
     for (let i = 0; i < n * 2; i++) { const a = r() * 6.283, go = 0.8 + r() * (big ? 3.2 : 1.2); this.sprite(L.leaf && i % 2 ? Kind.Leaf : Kind.Chip, p.set(at.x + Math.cos(a) * 0.3, at.y + 0.1, at.z + Math.sin(a) * 0.3), v.set(Math.cos(a) * go, (big ? 3 : 1.4) + r() * 2, Math.sin(a) * go), 0.6 + r() * 0.6, L.leaf && i % 2 ? L.leaf : L.lump, 0.06 + r() * (big ? 0.12 : 0.05), at.y, 1.6); }
     if (big && !settings.calm) this.kickVel.y -= LIGHT_PUSH * 1.3;
   }
