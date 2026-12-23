@@ -35,6 +35,8 @@ const PLACES = {
     south: { x: -4, z: 13, h: 1.4, run: 0.8, zoom: 1.1 },
     ice: { x: 3, z: 2.6, h: 0.8, zoom: 0.5 },
     east: { x: 32, z: -2.4, h: 1.4, fx: 34, zoom: 1.3 },
+    bridge: { x: -21.2, z: 21, h: 3.0, fz: 19, zoom: 1.15 },
+    bridgeout: { x: -22.0, z: 28, h: 3.0, zoom: 1.0 },
   },
   moonwater: {
     falls: { x: -1.6, z: 27.8, h: 2.4, fx: 1.4, fz: 25.4, zoom: 1.2 },
@@ -95,6 +97,8 @@ const AUTUMN = {
   run: { x: -14, z: 4.6, h: 1.7, run: 0.62, zoom: 0.62 },
   road: { x: -17, z: 5, h: -1.6, zoom: 1.0 },
   plaza: { x: -33, z: 3, h: 0.4, zoom: 1.15 },
+  bridge: { x: -38.6, z: -20, h: 3.2, fz: -25, zoom: 1.2 },
+  bridgeout: { x: -40, z: -35, h: 3.2, zoom: 1.0 },
   wild: { x: -46, z: 1.5, h: 0.4, zoom: 1.1 },
   run0: { x: -7, z: 2, h: 1.2, run: 0.620, zoom: 0.2 },
   run1: { x: -7, z: 2, h: 1.2, run: 0.712, zoom: 0.2 },

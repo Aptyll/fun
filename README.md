@@ -56,6 +56,7 @@ This list is moving. Please add new rows to [docs/CODE.md](docs/CODE.md), and ne
 | `src/world/telegraph.ts` | Pink warnings on the ground before an enemy's blow: circle, fan, lane and travelling ring |
 | `src/props/` | Breakables, chests, and the bell and lantern puzzles. A map lists its own in `props` (see `plan.ts`; `src/maps/autumn/finds.ts` is an example). One draw call for all of them |
 | `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees, from the map's plan. Scenery only, no collision or shadows |
+| `src/world/causeway.ts` | Bridges to walk from one land into the next: [docs/CROSSINGS.md](docs/CROSSINGS.md) |
 | `src/game/flight.ts` | Everything that flies and strikes: arrows, bolts of light. Swept collision, piercing, homing, scenery in the way. Knows nothing about looks |
 | `src/classes/wayfinder/` | The archer: stances and moves (`moves.ts`), abilities and their numbers (`abilities.ts`), what flies and strikes (`craft.ts`), string and arrows (`bow.ts`), leaves. |
 | `src/world/ribbons.ts` | Streaks of light behind things that fly, all in one draw call |
