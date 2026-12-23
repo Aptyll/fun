@@ -4,6 +4,7 @@ import type { Blow, Combat, Fighter } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { settings } from '../game/settings';
 import type { Pipeline } from '../render/pipeline';
+import { cards, roaming } from '../world/cards';
 import { painted } from '../world/fx';
 import type { Attack } from './attacks';
 import { GUARD_HOLD } from './callings';
@@ -32,11 +33,9 @@ export class EmberGuard {
   private due: Blow | null = null; // answered on the next update, once the attacker is done with its own turn
 
   constructor(pipe: Pipeline, private hero: Hero, private combat: Combat, private forms: Forms, private show: AbilityFx, private cut: (target: Fighter, how: Attack) => void) {
-    const uniforms = { uOn: this.on, uHit: this.hit, uTint: this.tint, uWay: this.way }, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1);
-    g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.instanceCount = TONGUES;
-    g.setAttribute('aI', new THREE.InstancedBufferAttribute(Float32Array.from({ length: TONGUES }, (_, i) => i), 1));
+    const uniforms = { uOn: this.on, uHit: this.hit, uTint: this.tint, uWay: this.way };
     // a ring of flames standing around him. The blow makes those on its side leap up. Those that walk with him run around him in three packs
-    const wall = new THREE.Mesh(g, painted(pipe,
+    const wall = roaming(cards({ aI: [Array.from({ length: TONGUES }, (_, i) => i), 1] }), painted(pipe,
       /* glsl */ `attribute float aI; varying vec2 vQ; varying float vS, vHot; uniform float uOn, uTime; uniform vec4 uHit; uniform vec3 uWay; void main(){
         float h=fract(aI*0.618), h2=fract(aI*0.381+0.3), row=mod(aI,3.0), run=step(0.5,uWay.z), at=(aI+h*0.8)/${TONGUES}.0; at=mix(at,(floor(at*3.0)+pow(fract(at*3.0),0.8)*0.80)/3.0,run);
         float a=at*6.28318+uTime*uWay.x*6.28318, r=(1.12+0.13*row)*(0.6+0.4*uOn); vS=h; vQ=position.xy+0.5;
@@ -46,13 +45,12 @@ export class EmberGuard {
         v.xy+=vec2(position.x*0.82,position.y+0.36)*size-back*vQ.y*vQ.y*size; gl_Position=projectionMatrix*v; }`,
       /* glsl */ `varying vec2 vQ; varying float vS, vHot; uniform float uOn; uniform vec3 uTint; void main(){ vec3 d=tongue(uTime*(1.1+0.5*vS)+vS*9.0, vS>0.5?vQ:vec2(1.0-vQ.x,vQ.y));
         float a=smoothstep(0.55-0.5*uOn,0.8-0.5*uOn,d.g); gl_FragColor=vec4(burn(d.r*0.92+0.05*a+0.22*vHot,uTint)*(0.75+0.5*d.b),0.80)*a*softDepth(0.12); }`, uniforms));
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), painted(pipe,
+    const floor = roaming(new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), painted(pipe,
       /* glsl */ `varying vec2 vP; void main(){ vP=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position.x,0.14,position.z,1.); }`,
       /* glsl */ `varying vec2 vP; uniform float uOn; uniform vec4 uHit; uniform vec3 uTint; void main(){ float r=length(vP), a=atan(vP.y,vP.x)/6.28318; if(r>2.4) discard;
         float n=texture2D(uNoise, vec2(a*3.0+uTime*0.10, r*0.4-uTime*0.3)).r, R=1.24*(0.6+0.4*uOn), ring=exp(-pow((r-R)/(0.05+0.10*n),2.0)), bed=exp(-pow((r-R)/0.42,2.0));
         float hot=exp(-uHit.z*5.0)*uHit.w, h=0.10+0.34*bed*n+0.42*ring+0.25*hot*bed, on=smoothstep(0.12,0.55,bed*(0.45+0.9*n)+ring);
         gl_FragColor=vec4(burn(h,uTint),0.45)*on*uOn*softDepth(0.14); }`, uniforms));
-    wall.frustumCulled = floor.frustumCulled = false;
     wall.renderOrder = 1;
     this.group.add(floor, wall);
     this.group.visible = false;
