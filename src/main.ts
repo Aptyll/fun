@@ -26,6 +26,7 @@ import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { type Find, Props } from './props/props';
 import { Fall } from './game/fall';
+import { onSetting } from './game/settings';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
@@ -344,6 +345,9 @@ async function start() {
     focus.set(hero.pos.x, 0.8, hero.pos.z);
   }
   let last = performance.now(), t = 5, acc = 0, frames = 0, drawn = 0;
+  // both empty the picture, so a paused game draws it again at once
+  onSetting('quality', () => { drawn = 0; });
+  addEventListener('resize', () => { drawn = 0; });
   const loop = (now: number) => {
     const raw = (now - last) / 1000;
     const dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
