@@ -55,13 +55,14 @@ export default {
     snufferRun(3);
     hero.place(-36, 2, -1.6);
     if (!snufferRun(40, () => b.state === 'asleep')) return `It never went back to rest (${b.state})`;
-    if (b.health.ratio < 1) return 'It rested without mending';
+    if (Math.abs(b.health.ratio - (b.part ? b.parts[b.part - 1] : 1)) > 0.001) return `It rested in part ${b.part + 1} with ${Math.round(b.health.ratio * 100)}% health`;
     if (!b.lamps.every((l) => l.lit)) return 'It left lamps dark';
     snufferRun(10);
     if (hero.down) return 'The hero stayed down';
   },
   'huge blows cannot skip a part, and in the end it is a lamp, dark and unharmed': () => {
     const { boss, hero, fight } = fun, b = boss.now, seen = new Set();
+    b.part = 0; b.health.heal(1e9); // the parts beaten before the fall above would stay beaten
     hero.place(-47, 0, -1.6);
     const played = []; // what its music would be told
     fun.scoreBoss({ bossFight: (who, step) => played.push(`${who} ${step}`), bossLight: () => {} });
