@@ -4,7 +4,8 @@ import type { Blow, Hit, Prey } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { BLOCKERS, edgeDist } from '../world/layout';
 import { Feet, type Model } from './body';
-import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
+import { damp } from '../game/ease';
+import { type Arena, clearWay, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const DRUMLIN: Nature = {
   kind: 'drumlin', surface: 'ice', health: 46, damage: 27, radius: 0.55, height: 1.0, weight: 1.3, scale: 1.2, nimble: 7, turning: 9, menace: 0.32, balance: { size: 4, opens: 1.4 }, skittish: true,

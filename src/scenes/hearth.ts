@@ -4,6 +4,7 @@ import type { Pipeline } from '../render/pipeline';
 import { type Assets, forget, type Kit, kit } from '../world/assets';
 import { tinyTree } from '../world/canyon';
 import { additive, painted } from '../world/fx';
+import { HOLDS, HOUSES } from '../maps/town/plan';
 import { heightAt, noise2, rng } from '../world/layout';
 import { place } from '../world/scatter';
 import { drop } from './lights';
@@ -15,19 +16,20 @@ export interface HearthKit { near: Kit; far: Kit }
 let coming: Promise<HearthKit> | null = null;
 /** The models, once `fetchHearth` is through. */
 export let hearthKit: HearthKit | null = null;
-/** Downloads the models of the opening (public/models/hearth.glb). Safe to call often. */
-export const fetchHearth = () => (coming ??= Promise.all([kit('hearth', { ground: 0.1, rim: 0.5, lit: 0.6 }, 0, true), kit('hearth', { open: true, rim: 0.3 }, 0, true)])
+/** Downloads the models of the opening: hearth.glb and hamlet.glb. Safe to call often. */
+export const fetchHearth = () => (coming ??= Promise.all([kit('hearth', { ground: 0.1, rim: 0.5, lit: 0.6 }, 0, true), kit('hamlet', { open: true, rim: 0.3 }, 0, true)])
   .then(([near, far]) => (hearthKit = { near, far }), (e) => { coming = null; throw e; }));
 /** Frees them again, since the opening plays once. */
-export function forgetHearth() { if (coming) { coming = hearthKit = null; forget('hearth'); } }
+export function forgetHearth() { if (coming) { coming = hearthKit = null; forget('hearth'); forget('hamlet'); } }
 
 /** The village in the distance: middle of its hill, and how large it is built. */
 const HILL = { x: -152, y: -7, z: 4 };
-/** Its houses: model, x and z from the great lamp, heading, and which of the four parts of the village goes dark with it. */
-const HOUSES: [string, number, number, number, number][] = [
-  ['belfry', -7, -9.5, 1.2, 2], ['house1', -8, 6.5, 1.9, 1], ['house0', 1.5, -11, 1.3, 1], ['house1', 5.5, 10, 1.75, 2], ['house2', 8, -5.5, 1.45, 0], ['house0', 9.5, 3.2, 1.7, 3],
-  ['house2', 11, 13.5, 1.9, 0], ['house0', 9, -14, 1.2, 3], ['house2', -2, 15, 2.1, 3], ['house1', -14, -1.5, 1.6, 0], ['house2', 3, -18.5, 1.0, 2], ['house0', -9, 17, 2.0, 0],
-];
+/** How far from the lamp its homes stand, against the real village (src/maps/town/plan.ts). */
+const CLOSE = 0.88;
+/** Which of the four parts of the village each home goes dark with. The unfinished one never had a light. */
+const DARKENS: Record<string, number> = { kettle: 0, smithy: 0, hare: 1, chapel: 1, loaf: 2, foxes: 3, keep: 3 };
+/** Hearthwick's own homes, turned so that its south road, by which the hero will come, leads to the table: model, x and z from the great lamp, heading. */
+const HOMES = [...HOLDS, ...HOUSES].map((h) => ({ of: h.id === 'unfinished' ? 'site' : h.id, x: h.z * CLOSE, z: -h.x * CLOSE, ry: h.ry + Math.PI / 2 }));
 /** Where the table stands. */
 const TABLE = { x: -57.0, z: 6.5, turn: 1.40 };
 
@@ -91,21 +93,16 @@ export class Hearth {
     this.solid.add(top);
     this.own.push(top);
     for (let i = 0; i < 6; i++) this.lights.push(twin(far.mat)); // four parts of the village, the great lamp, the small lamps on the way up
-    for (const [k, dx, dz, ry, part] of HOUSES) {
-      const at = place(hx + dx, hy + rise(dx, dz) - 0.25, hz + dz, ry, 0.92);
-      add(far, k, at);
-      add(far, `${k}_lit`, at, this.lights[part]);
-    }
-    const mast = place(hx, hy + rise(0, 0) - 0.1, hz, 0.4, 1.35);
-    add(far, 'biglamp', mast);
-    add(far, 'biglamp_lit', mast, this.lights[4]);
-    this.lamp.set(hx, hy + rise(0, 0) + 10, hz);
-    for (let i = -3; i <= 3; i++) if (i !== 0) { const dz = i * 5.6, dx = 18.5 - Math.abs(i) * 1.1; add(far, 'wall', place(hx + dx, hy + rise(dx, dz) - 0.7, hz + dz, Math.PI / 2 - i * 0.12, 0.95)); }
+    for (const { of, x: dx, z: dz, ry } of HOMES) add(far, of, place(hx + dx, hy + rise(dx, dz) - 0.25, hz + dz, ry), this.lights[DARKENS[of]] ?? far.mat);
+    const mast = place(hx, hy + rise(0, 0) - 0.1, hz, 0.4, 1.2);
+    add(far, 'lamp', mast);
+    add(far, 'lamp_lit', mast, this.lights[4]);
+    this.lamp.set(hx, hy + rise(0, 0) + 6.7, hz);
     // small lamps and broken walls beside the road
     [[21, 1], [29, -1], [38, 1], [48, -1]].forEach(([dx, side]) => {
       const dz = way(dx) + side * 2.9, at = place(hx + dx, hy + rise(dx, dz) - 0.1, hz + dz, dx, 0.36);
-      add(far, 'biglamp', at);
-      add(far, 'biglamp_lit', at, this.lights[5]);
+      add(far, 'lamp', at);
+      add(far, 'lamp_lit', at, this.lights[5]);
     });
     for (const [dx, side, s] of [[23.5, -1, 0.5], [26, 1, 0.42], [33.5, 1, 0.5], [36, -1, 0.4], [43, -1, 0.5]]) { const dz = way(dx) + side * 3.3; add(far, 'wall', place(hx + dx, hy + rise(dx, dz) - 0.35, hz + dz, Math.atan2(way(dx + 1) - way(dx - 1), -2), s)); }
     // autumn trees between the houses
@@ -113,7 +110,7 @@ export class Hearth {
     const shapes = [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')], spots: THREE.Matrix4[][] = [[], [], []];
     for (let i = 0; i < 900 && spots.flat().length < 70; i++) {
       const dx = (r() - 0.5) * 54, dz = (r() - 0.5) * 58, d = Math.hypot(dx, dz * 0.93);
-      if (d > 27 || d < 5 || (dx > 4 && Math.abs(dz) < 6) || (dx > -5 && Math.abs(dz) < 23 && r() < 0.93) || HOUSES.some(([, ox, oz]) => Math.hypot(ox - dx, oz - dz) < 4.4)) continue;
+      if (d > 27 || d < 5 || (dx > 4 && Math.abs(dz) < 6) || (dx > -5 && Math.abs(dz) < 23 && r() < 0.93) || HOMES.some((h) => Math.hypot(h.x - dx, h.z - dz) < 6.5)) continue;
       spots[i % 3].push(place(hx + dx, hy + rise(dx, dz) - 0.2, hz + dz, r() * 6.28, 0.62 + r() * 0.5));
     }
     // bushes break up the edge of the hill and sit along the walls and the road
@@ -196,7 +193,7 @@ export class Hearth {
 
   /** `parts` are the four quarters of the village, `lamp` its great lamp and `road` the small ones on the way up, 0 to 1; `candle` the flame on the table. */
   light(parts: number[], lamp: number, road: number, candle: number) {
-    parts.forEach((k, i) => { this.lights[i].emissiveIntensity = 5 * k; });
+    parts.forEach((k, i) => { this.lights[i].emissiveIntensity = 3 * k; });
     this.lights[4].emissiveIntensity = 7 * lamp;
     this.lights[5].emissiveIntensity = 6 * road;
     this.halo.uLamp.value = lamp; this.halo.uTown.value = parts.reduce((s, k) => s + k, 0) / parts.length;

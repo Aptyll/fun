@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { type Joints, ONE, Puppet, wrap } from '../../boss/puppet';
+import { wrap } from '../../game/ease';
+import { type Joints, ONE, Puppet } from '../../boss/puppet';
 import { floorAt } from '../../game/ground';
 import type { Kit } from '../../world/assets';
 import type { Road } from './road';

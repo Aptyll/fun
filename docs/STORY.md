@@ -75,6 +75,9 @@ table. Every word people say until the lamp is lit is in `src/story/firsthour.ts
 - The forty knocked all night, then went back into the mist on one rope. Barnaby held the end of it, and put it down to pick up his kettle.
 - Nell stayed to bake. She heard them knock all night, and could not move the gate. One long table stands in the square, laid for forty. On her sill are nine loaves, one a day, for Oswin, who is not one of the forty.
 - One toy: Posy's wooden duck. It waits for her father at the gate, the Gatewarden remembers it, and Posy brings it home.
+- Linden reached the shut gate first, and ran on past the others without a word. They think he got lost like everyone else. After the lamp he tells only the
+  hero, and Nell asks. Telling her and keeping it are both kind, and Hearthwick remembers which it was. Nobody ever says which was right.
+- Whoever knocks at a dark house in Hearthwick is asked by Nell not to. She heard the forty knock all night. She doesn't explain; the player can.
 
 ## How people live
 **Homes are built to be found.** Mist rises with every dusk, and what people fear most is not finding their own door. So every family has a

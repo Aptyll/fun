@@ -2,13 +2,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { casts, joinShade } from '../render/shade';
 import type { Kit } from '../world/assets';
-import { wrap } from '../game/ease';
 import { settings } from '../game/settings';
 
 export type Joints = Record<string, { parent: string | null; at: [number, number, number] }>;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = V(1, 0, 0);
 export const ONE = V(1, 1, 1);
-export { wrap };
 
 /** Tint for everything that glows: hot pink in the Glare, gold once it is over. */
 export const PINK = new THREE.Color(1.0, 0.07, 0.34), GOLD = new THREE.Color(1.0, 0.56, 0.16);
