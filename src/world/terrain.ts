@@ -55,8 +55,8 @@ function* normals(pos: number[], idx: number[]): Pieces<THREE.BufferAttribute> {
   return n;
 }
 
-/** Metres along one side of a piece of ground. A view shows about four to six of them. */
-const TILE = 24;
+/** Metres along one side of a piece of ground. A view shows two to four of them. Smaller ones save few triangles more and cost draws, which Moonwater has none to spare. */
+const TILE = 40;
 /** Cuts the ground into pieces that are left out when they are off screen. They share their points, so nothing shows where they meet. */
 function tiles(g: THREE.BufferGeometry) {
   const at = g.getAttribute('position'), index = g.index!, piles = new Map<string, number[]>();
