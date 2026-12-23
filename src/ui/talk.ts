@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import './theme';
 import type { Folk } from '../folk/folk';
 import type { Hero } from '../hero/hero';
-import type { Device, Input } from '../input/input';
+import type { Input } from '../input/input';
+import '../input/hints'; // <button-hint> shows the controller's button by itself
 
 /** Someone who can be talked to. */
 export interface Speaker {
@@ -14,7 +15,6 @@ export interface Speaker {
 }
 
 const REACH = 2.7, LEAVE = 4.6; // metres: close enough to talk, and far enough to have walked away
-const BUTTON: Record<Device, string> = { desktop: 'T', gamepad: 'Ⓨ', touch: 'Tap' };
 
 const CSS = `
 #talk { position: fixed; left: 0; top: 0; max-width: min(330px, 78vw); width: max-content; padding: 11px 16px 12px; border-radius: 14px; background: #1b1320e8; color: var(--ink);
@@ -39,7 +39,7 @@ export class Talk {
   private then?: () => void;
   private note = '';
   private shown = '';
-  private key: string;
+  private key = '';
   private at = new THREE.Vector3();
   private size = { w: 0, h: 0 };
   private wanted: Speaker | null = null; // clicked from afar: talk on arrival
@@ -51,8 +51,9 @@ export class Talk {
     this.box.id = 'talk';
     this.box.setAttribute('role', 'status');
     document.body.append(this.box);
-    this.key = BUTTON[input.device];
-    input.onDevice((d) => { this.key = BUTTON[d]; });
+    const label = () => { this.key = `<kbd><button-hint for="interact">${input.device === 'touch' ? 'Tap' : 'T'}</button-hint></kbd>`; };
+    label();
+    input.onDevice(label);
     input.on('interact', () => this.press());
     this.box.addEventListener('pointerdown', (e) => { if (!input.paused) { e.stopPropagation(); this.press(true); } });
     view.addEventListener('pointerdown', (e) => {
@@ -122,7 +123,7 @@ export class Talk {
     if (this.wanted && this.input.move.lengthSq() === 0 && !near) this.wanted = null; // stopped short: they changed their mind
     const who = this.with ?? near?.who ?? this.people.find((s) => s.news())?.who;
     if (!who || this.input.paused) { this.show('', ''); return; }
-    const key = `<kbd>${this.key}</kbd>`;
+    const { key } = this;
     if (this.with) this.show(`<b>${who.def.name}</b>${this.lines[0]}${this.note && this.lines.length === 1 ? `<em>${key}${this.note}</em>` : key}`, '');
     else if (near) this.show(`<b>${who.def.name}</b>${key}`, 'brief');
     else this.show('…', 'far');
