@@ -29,6 +29,15 @@ export default {
     let first = '';
     if (!run(12, () => (first ||= foe.state === 'tuck' ? 'swoop' : foe.state === 'lift' ? 'gust' : ''))) wrong = 'It never attacked';
     else if (first !== 'swoop') wrong = 'It opened with a ' + first;`),
+  'a Galewing swoops past a hero who stepped off its line': check('galewing', `
+    if (!run(12, () => foe.state === 'swoop')) wrong = 'It never swooped';
+    else {
+      const { x, z } = foe.pos, way = foe.way;
+      hero.place(x + way.x * 2.5 + way.z * 1.25, z + way.z * 2.5 - way.x * 1.25, 0);
+      seen.clear();
+      run(2, () => foe.state === 'rundown');
+      if (seen.has('swoop')) wrong = 'It hit the hero 0.3 m outside the painted line';
+    }`),
   'the paint of a warning lies on the ground, up and down the dunes too': async () => {
     const { hero, warnings, travel, THREE } = fun, start = places.world.map.id, wrong = [];
     await travel('reach');
