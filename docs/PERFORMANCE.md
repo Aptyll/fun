@@ -26,7 +26,8 @@ The hero alone is about 67 k. Aim for 15 k triangles or fewer for an enemy that 
 - **Changing the number of lights** rebuilds every shader and freezes the picture. Keep a light in the scene and set its intensity to 0 instead.
   A character's lamp stands in the world before the character does, for that reason. `tools/checks/smooth.mjs` guards it.
 - **What arrives during play goes through `prepare()`** (`src/render/usher.ts`) before it joins the scene: characters, bosses, dropped items. It builds
-  the shaders in the background and sends textures one at a time. Without it the first frame that shows the thing waits for all of it.
+  the shaders in the background. Without it the first frame that shows the thing waits for them. Leave textures to that first frame: each upload
+  between frames can hold the page until the graphics card has caught up, which froze the first minute on GitHub's machines.
 - **One material, one kind of mesh.** If a skinned and a plain mesh share a material, or a tinted and an untinted herd, three looks the shader up again at every switch, in every frame. Give each kind its own copy with `twin()`.
 - **In code that runs every frame** make no new vectors, arrays or closures, and use `Math.sqrt` rather than `Math.hypot`, which is slow in Chrome. Short-lived memory is what the browser stops the game to clean up.
 - **Every `SkinnedMesh` needs a `boundingSphere`,** or three measures all its points in the first frame.

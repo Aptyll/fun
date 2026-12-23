@@ -6,7 +6,7 @@ import { CHOICES } from './render/governor';
 import { LightRig } from './render/lightrig';
 import { Quality } from './render/quality';
 import { SunShadow } from './render/shadow';
-import { openHouse, send } from './render/usher';
+import { openHouse } from './render/usher';
 import { after, FIRST, MAPS, ROUTE } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets, prefetch, spare } from './world/assets';
@@ -277,7 +277,6 @@ async function start() {
     world.charge = 0;
     travelling = false;
     loading.lift();
-    void send([scene, fx]); // what stands further on, before the hero gets there
   };
   /** Opens the travel map with the next place already picked. Every portal does the same, and none is ever locked. */
   const consult = () => atlas({
@@ -493,7 +492,7 @@ async function start() {
   };
   await pipe.warm(scene, fx, camera);
   if (!preview) caption.arrive(world.map.name);
-  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void refine().finally(() => quality.settling(false)).then(() => { void send([scene, fx]); void loadAtlas(); return prefetch(after(world.map).skin); }); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void refine().finally(() => quality.settling(false)).then(() => { void loadAtlas(); return prefetch(after(world.map).skin); }); });
 }
 
 start().catch((e) => {
