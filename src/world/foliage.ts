@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { patch } from '../render/material';
+import { patch, type PatchOptions } from '../render/material';
 import type { Assets } from './assets';
 import { type Herd, lighten, rejoin, simplify } from './herd';
 import { rng, smooth } from './layout';
@@ -221,8 +221,8 @@ export const softNormals = (m: THREE.MeshStandardMaterial, map = '', tint = '') 
 export const petalMaterial = () => softNormals(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }), { wind: 'leaf', translucent: 0.34 }));
 
 // alpha is a distance field: coverage gives each tiny leaf an antialiased edge without sorting
-export const leafMaterial = (A: Assets) => softNormals(patch(new THREE.MeshStandardMaterial({ map: A.leaves, vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true }), {
-  wind: 'leaf', translucent: 0.3, keep: 'fract(vKeep + textureLod(map, vMapUv, 0.0).g)',
+export const leafMaterial = (A: Assets, more: PatchOptions = {}) => softNormals(patch(new THREE.MeshStandardMaterial({ map: A.leaves, vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true }), {
+  wind: 'leaf', translucent: 0.3, keep: 'fract(vKeep + textureLod(map, vMapUv, 0.0).g)', ...more,
 }), /* glsl */ `
   vec4 spray = texture2D(map, vMapUv);
   diffuseColor.a = spray.a;
@@ -230,4 +230,4 @@ export const leafMaterial = (A: Assets) => softNormals(patch(new THREE.MeshStand
   float tone = spray.r*1.55 * mix(0.62, 1.08, spray.b);
   diffuseColor.rgb *= tone * mix(vec3(1.0, 0.72, 0.6), vec3(1.0), smoothstep(0.2, 0.75, tone)) * mix(vec3(0.94, 0.84, 0.8), vec3(1.05, 1.08, 1.06), spray.g);`);
 
-export const grassMaterial = () => softNormals(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { wind: 'grass', translucent: 0.2 }));
+export const grassMaterial = (more: PatchOptions = {}) => softNormals(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { wind: 'grass', translucent: 0.2, ...more }));
