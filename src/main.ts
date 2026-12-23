@@ -74,6 +74,7 @@ import { afterwards, ending, type GreatLamp } from './scenes/ending';
 import { FREED } from './boss/snuffer/tuning';
 import { opening } from './scenes/opening';
 import { seen } from './scenes/seen';
+import { social } from './social/social';
 import { Title } from './ui/title';
 import { tameWindow } from './ui/window';
 
@@ -114,7 +115,8 @@ async function start() {
   const enter = () => { light.reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
   canvas.addEventListener('webglcontextrestored', () => light.reflect(world.map)); // baked on the graphics card, so it goes when the card is taken away
-  void Enemies.fetch(world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
+  const beginning = still ? undefined : world.map.spawn; // pictures and tests want every enemy at once
+  void Enemies.fetch(beginning ? Enemies.close(world.map.encounters, beginning) : world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
   if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
@@ -153,7 +155,7 @@ async function start() {
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings, camera);
   if (still) enemies.luck = () => 1;
   enemies.onBeaten = ({ opens }) => { if (opens) props?.unseal(opens); };
-  if (!previewFx) await enemies.enter(fights(world.map), tier());
+  if (!previewFx) await enemies.enter(fights(world.map), tier(), beginning);
   const boss = new BossFights({
     A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings,
     times: () => walk.times(place()),
@@ -210,6 +212,7 @@ async function start() {
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
   if (quests) quests.talk.danger = () => enemies.heat > 0 || !!boss.now?.fighting;
   quests?.enter(world);
+  social.begin({ hero, camera, view: canvas, input, talk: quests?.talk, keep });
   const together = setupParty({ hero, input, enemies, boss: () => boss.now, taken: () => !!quests?.talk.taken, keep, before: document.querySelector('#hint')! }), { party } = together;
   const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), warm: () => pipe.warm(scene, fx, camera), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
   const fps = document.querySelector<HTMLElement>('#fps')!;
@@ -243,6 +246,7 @@ async function start() {
     light.shine(world.sky.live);
     eye.aim();
     quests?.talk.update(dt);
+    social.update(dt, stage.on || paused() || !!eye.intro || 'talking' in document.documentElement.dataset);
     quality.clock.start();
     quests?.talk.paint(renderer, scene);
     pipe.render(scene, fx, camera, eye.look);
@@ -377,6 +381,7 @@ async function start() {
         scoreBoss,
         set,
         settings,
+        social,
         sounds,
         stage,
         sun,
@@ -395,6 +400,7 @@ async function start() {
         ...stills({
           renderer, eye, hero, tick,
           advance(dt, t, want) {
+            social.move(dt);
             hero.update(dt, t, stage.steer ?? preview?.steer(want) ?? want);
             enemies.update(dt, t);
             loot.update(dt, t);
@@ -448,6 +454,7 @@ async function start() {
     music,
     party,
     quests,
+    social,
     sounds,
     stage,
     THREE,
@@ -515,7 +522,10 @@ async function start() {
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
     for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move) && hero.affords(move)) strike(move);
+    social.move(dt);
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
+    const balm = world.map.balm?.(hero.pos.x, hero.pos.z);
+    if (balm && !hero.down) hero.health.heal(hero.health.max * balm * held);
     stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));
     if (!busy() && !stage.on) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);
@@ -548,7 +558,7 @@ async function start() {
   };
   await pipe.warm(scene, fx, camera);
   if (!preview) caption.arrive(world.map.name);
-  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void refine().finally(() => quality.settling(false)).then(() => { void send([scene, fx]); void loadAtlas(); return prefetch(after(world.map).skin); }); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void enemies.follow().then(async (more) => { if (more) await pipe.warm(scene, fx, camera); }); void refine().finally(() => quality.settling(false)).then(() => { void send([scene, fx]); void loadAtlas(); return prefetch(after(world.map).skin); }); });
 }
 
 start().catch((e) => {

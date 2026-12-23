@@ -17,6 +17,7 @@ const SCENES = {
   boss: { seconds: 90, from: 60, start: [-43, 7.6], fight: true, boss: true, unhurt: true, script: [[30, 'boss', 0.67], [55, 'boss', 0.34], [80, 'boss', 0.01]] },
   snuffer: { seconds: 90, from: 60, map: 'glasswood', start: [-43, -1], fight: true, boss: true, unhurt: true, script: [[30, 'boss', 0.67], [60, 'boss', 0.33], [84, 'boss', 0.01]] },
   heron: { seconds: 90, from: 60, map: 'moonwater', start: [-45.4, 15.6], fight: true, boss: true, unhurt: true, script: [[25, 'boss', 0.69], [55, 'boss', 0.35], [84, 'boss', 0.01]] },
+  harbour: { seconds: 80, from: 60, map: 'reach', fight: true, boss: true, unhurt: true, script: [[28, 'boss', 0.67], [54, 'boss', 0.34], [74, 'boss', 0.01]] },
   travel: { seconds: 40, from: 90, peaceful: true, start: [-1, -0.4], walk: [[3, -2], [8.2, -3.9]], next: [[12, 1], [16, 3]] },
   menus: { seconds: 24, from: 40, peaceful: true, start: [-12, 4.2], script: [[5, 'play', 'ui.open'], [6, 'play', 'ui.move'], [6.4, 'play', 'ui.move'], [6.8, 'play', 'ui.move'], [7.6, 'play', 'ui.select'], [9, 'play', 'ui.equip'], [10, 'play', 'ui.upgrade'], [12.5, 'play', 'ui.deny'], [14, 'play', 'ui.back'], [15, 'play', 'ui.close']], still: [5, 15] },
   snow: { seconds: 60, from: 60, map: 'bellfrost', fight: true, hunt: true, unhurt: true },
@@ -86,7 +87,9 @@ const record = async ([name, scene]) => {
     /** Stands the hero a few steps from the nearest enemy still asleep. */
     const next = () => { const foe = enemies.all.filter((e) => e.asleep).sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0]; if (foe) { hero.place(foe.pos.x + 3.5, foe.pos.z + 1, -1.6); foe.rouse(); } for (const e of enemies.all) if (e.asleep || e === foe) e.health.max = e.health.current = 400; }; // long lived, so that every attack is heard
     let calm = 9;
-    if (!scene.hunt) hero.place(...scene.start, -1.6);
+    if (scene.start) hero.place(...scene.start, -1.6);
+    else if (scene.boss) hero.place(fun.boss.place.x + 3.5, fun.boss.place.z + 1, -1.6);
+    if (scene.boss) hero.stats.set('mix', { add: { health: 1000 } }); // some blows fell a plain hero at once, and the rest would be silence
 
     const walk = [...(scene.walk ?? [])], script = [...(scene.script ?? [])], still = scene.still ?? [1e9, 0], V = THREE.Vector3;
     let t = 20, ready = 0, away = 0, charge = 0, turn = 0, stuck = 0, late = t + 6;
@@ -140,7 +143,7 @@ const record = async ([name, scene]) => {
         charge = Math.min(1, Math.max(0, charge + (Math.hypot(hero.pos.x - x, hero.pos.z - z) < 1.7 ? dt / 1.5 : -dt * 2)));
         if (charge === 1) { away = 2.5; return; }
       }
-      if (scene.unhurt && hero.health.ratio < 0.4) hero.health.heal(200);
+      if (scene.unhurt && hero.health.ratio < 0.4) hero.health.heal(1e4);
       if (scene.hunt) { calm = enemies.all.some((e) => e.hunting && !e.gone) ? 0 : calm + dt; if (calm > 2) { calm = 0; next(); } }
       const [want, act] = decide();
       fun.fall.update(1 / FPS);

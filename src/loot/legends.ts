@@ -39,6 +39,7 @@ export class Legends {
   private lamps: Lamp[] = [];
   private grown = 0; private oak: { at: THREE.Vector3; born: number } | null = null; // grown: how far the acorn has come
   private whirl = 0;
+  private song = 0; private idle = 0; private burst = -1; private ploughed: THREE.Vector3[] = [];
   private felt: Record<string, WeakMap<Fighter, number>> = { road: new WeakMap(), leaves: new WeakMap() };
 
   constructor(private fight: Combat, private fx: CombatFx, private hero: Hero, private gear: Gear, private art: LegendFx) {
@@ -57,6 +58,10 @@ export class Legends {
       if (roleOf(move) === 'arrive' && this.has.road) this.light();
     });
     fight.on('before', ({ target, blow }) => {
+      if (this.has.farsight && blow.from === hero && !blow.echo && target.side === 'enemy') {
+        const { from, full, damage } = LEGEND.farsight;
+        blow.damage *= 1 + damage * this.has.farsight * Math.max(0, Math.min(1, (flat(target.pos, hero.pos) - from) / (full - from)));
+      }
       if (target !== hero || blow.damage <= 0 || blow.kind === 'mist') return;
       if (this.oak && flat(this.oak.at, hero.pos) < LEGEND.oak.range) blow.damage *= 1 - LEGEND.oak.guard;
       if (this.has.glass && this.glass >= LEGEND.glass.blows) {
@@ -103,11 +108,16 @@ export class Legends {
   private landed(h: Hit) {
     if (h.from !== this.hero || h.echo || h.target.side !== 'enemy') return;
     if (this.has.swallows) this.flock = Math.min(LEGEND.swallows.most, this.flock + 1);
+    if (this.has.plough && (closes(h.kind) || roleOf(h.kind) === 'ahead') && this.time - this.burst > 0.1) { this.burst = this.time; this.ploughed.push(h.target.pos.clone()); }
     if (this.counted === this.time) return;
     this.counted = this.time;
     if (this.has.glass && this.glass < LEGEND.glass.blows && ++this.glass === LEGEND.glass.blows) sounds.play('legend.glass.whole');
+    if (this.has.wren && this.idle < 0.1) { this.song = Math.min(LEGEND.wren.most, this.song + 1); this.sing(); }
     this.grow(1);
   }
+
+  /** Shortbow: how fast it makes the archer, by how many blows it has sung. */
+  private sing() { this.hero.stats.set('wren', this.song && this.has.wren ? { more: { attackSpeed: LEGEND.wren.each * this.has.wren * this.song } } : undefined); }
 
   /** Greatsword: every swing makes the suns flare; a finishing blow or a leap leaves one behind. */
   private flare(plant: THREE.Vector3 | null) {
@@ -168,9 +178,10 @@ export class Legends {
   /** Puts everything out, for travel, after a fall and when an item comes off. */
   clear() {
     this.suns = []; this.rings = []; this.flying = []; this.lamps = []; this.hush = [];
-    this.quiet = this.flock = this.glass = this.grown = this.whirl = 0;
+    this.quiet = this.flock = this.glass = this.grown = this.whirl = this.song = 0;
     this.oak = this.shards = null;
-    this.slipped = false; this.slowUntil = -1;
+    this.slipped = false; this.slowUntil = -1; this.ploughed = [];
+    this.sing();
     this.hero.stats.set('power.hush');
     this.art.begin(); this.art.end();
   }
@@ -181,12 +192,32 @@ export class Legends {
     this.time += dt;
     if (has.suns) this.drawSuns();
     if (has.bell) this.toll(dt);
+    if (has.wren) this.stay(dt);
+    if (this.ploughed.length) this.turn();
     if (has.swallows) this.fly(dt);
     if (has.hush) this.still();
     if (has.glass) this.shell();
     if (has.road) this.shine();
     if (has.oak) this.shade(dt);
     if (has.leaves) this.leaves(dt);
+  }
+
+  /** Shortbow: its song lasts as long as the archer keeps moving. */
+  private stay(dt: number) {
+    const { vel } = this.hero;
+    this.idle = Math.hypot(vel.x, vel.z) > 1 ? 0 : this.idle + dt;
+    if (this.song && this.idle > LEGEND.wren.rest) { this.song = 0; this.sing(); }
+    if (this.song) this.fx.embers(here(this.hero.pos.x, this.hero.pos.y + 1.1, this.hero.pos.z), dt * this.song * 5, { spread: 0.35, speed: 0.9, size: 0.8 });
+  }
+
+  /** Greatbow: the ground opens where the arrow struck. Done a moment after the blow, so blows do not nest. */
+  private turn() {
+    for (const at of this.ploughed.splice(0)) {
+      at.y = floorAt(at.x, at.z);
+      this.fx.nova(at, LEGEND.plough.range);
+      this.fx.billow(at, 1.4, 8);
+      for (const f of this.foes(at, LEGEND.plough.range)) this.strike(f, 'plough', LEGEND.plough.damage * this.has.plough!, 1, 4, at);
+    }
   }
 
   private drawSuns() {

@@ -31,3 +31,6 @@ umber
 finds
 refuge
 errands
+wayfinder
+bows
+sage

@@ -79,13 +79,13 @@ export class Bindings<U extends string, C extends string | number> {
 export const keys = new Bindings<KeyUse, string>({
   walkTo: ['Mouse0'], up: ['KeyW', 'ArrowUp'], left: ['KeyA', 'ArrowLeft'], down: ['KeyS', 'ArrowDown'], right: ['KeyD', 'ArrowRight'],
   attack: ['KeyF'], dodge: ['Space'], skill1: ['Mouse2'], skill2: ['Digit1'], skill3: ['Digit2'], skill4: ['Digit3'], skill5: ['Digit4'],
-  interact: ['KeyT'], welcome: ['KeyY'], decline: ['KeyX'], inventory: ['KeyI', 'KeyC'], map: ['Tab', 'KeyM'], forms: ['KeyK'], stand: ['ShiftLeft'], mute: ['KeyN'], pause: [],
-}, ['KeyQ', 'KeyE', 'KeyR', 'KeyG', 'KeyH', 'KeyV', 'KeyB', 'KeyZ', 'KeyJ', 'KeyL', 'KeyO', 'KeyP'], 'keys', (c): c is string => typeof c === 'string' && usableKey(c), (_, i) => i > 0);
+  interact: ['KeyT'], welcome: ['KeyY'], decline: ['KeyX'], inventory: ['KeyI', 'KeyC'], map: ['Tab', 'KeyM'], forms: ['KeyK'], chat: ['Enter'], emotes: ['KeyG'], stand: ['ShiftLeft'], mute: ['KeyN'], pause: [],
+}, ['KeyQ', 'KeyE', 'KeyR', 'KeyH', 'KeyV', 'KeyB', 'KeyZ', 'KeyJ', 'KeyL', 'KeyO', 'KeyP'], 'keys', (c): c is string => typeof c === 'string' && usableKey(c), (_, i) => i > 0);
 
-/** Controller buttons by position. Pause and the d-pad stay where they are, so the menus always work. Every button is taken: the map has none, because a teleporter opens it, and an answer to someone who wants to join the party goes with the talk button. */
+/** Controller buttons by position. Pause and the d-pad stay where they are, so the menus always work. Every button is taken: the map has none, because a teleporter opens it, emotes are in the menu that opens on someone, and an answer to someone who wants to join the party goes with the talk button. */
 export const buttons = new Bindings<Action, number>({
   attack: [BTN.left, BTN.rt], dodge: [BTN.down], skill1: [BTN.up], skill2: [BTN.right], skill3: [BTN.rb], skill4: [BTN.lb], skill5: [BTN.lt], interact: [BTN.l3],
-  welcome: [], decline: [], inventory: [BTN.view], map: [], forms: [BTN.r3], pause: [BTN.start],
+  welcome: [], decline: [], inventory: [BTN.view], map: [], forms: [BTN.r3], chat: [], emotes: [], pause: [BTN.start],
 }, [BTN.lt, BTN.l3, BTN.lb, BTN.rb, BTN.r3, BTN.rt, BTN.up, BTN.right, BTN.left, BTN.down, BTN.view], 'buttons', (c): c is number => typeof c === 'number' && usableButton(c));
 
 /** Escape is the way out of everything, and the others belong to the browser or the system. */
