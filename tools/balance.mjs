@@ -77,7 +77,8 @@ function install() {
 
   // the boss stands apart from the ordinary fights; here it is simply the sixth
   const { boss } = fun, BOSS = PLANS.length, TIER = Object.keys(places.MAPS).indexOf(map.id), extra = fun.tier();
-  const GUARD = { autumn: { at: [-50, 9], from: [-43, 8], wake: 0 }, glasswood: { at: [-47, -1], from: [-42, 3], wake: 0 } }[map.id]; // in front of its post, close enough to wake it
+  const GUARD = { autumn: { at: [-50, 9], from: [-43, 8], wake: 0 }, glasswood: { at: [-47, -1], from: [-42, 3], wake: 0 },
+    reach: { at: [-70.0, -1.0], from: [-63.0, -1.0], wake: 0 } }[map.id]; // in front of its post, close enough to wake it. The Heron is not here: this player doesn't know to climb out of its flood
   window.count = PLANS.length + (GUARD ? 1 : 0);
   // from one fight to the nearest that is left, and the boss last
   window.order = [];

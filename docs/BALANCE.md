@@ -22,30 +22,31 @@ single number, and change `PLAYERS` once real people have played.
 
 ## Where to change it
 `src/game/difficulty.ts` holds the numbers for all enemies and bosses together. Single enemies: the first lines of their files in `src/enemies/`.
-Bosses: `src/boss/tuning.ts` and `src/boss/snuffer/tuning.ts`. Who stands where: `encounters.ts` of each map.
+Bosses: `src/boss/tuning.ts` and `tuning.ts` in each folder of `src/boss/`. Who stands where: `encounters.ts` of each map.
 
 ## Measured on 2026-12-23, falls per map
-Eight runs each (16 for Golden Reach), with the hero who runs 7 m/s, with gear, elites and the learned abilities. A few unlucky runs fall very often and pull the average up, so the middle run is given too.
+First walk, with levels, gear, elites, abilities and the hero who runs 7 m/s. Eight runs each unless noted. A few unlucky runs fall very often and pull the average up, so the middle run is given too.
 
 | Map | Average player (middle run) | Careful player |
 | --- | --- | --- |
-| Amber Cliffs with the Gatewarden | 0.9 (1) | 0.4 |
-| Golden Reach, before its boss | 2.0 (2) | 0.2 |
-| Glasswood with the Great Snuffer | 9.8 (2) | 0.0 |
+| Amber Cliffs with the Gatewarden | 1.1 (1) | 0.1 |
+| Bellfrost, before its boss | 1.4 (1) | 0.0 |
+| Moonwater Gardens, before its boss | 0.3 (0) | 0.1 |
+| Golden Reach with the Harbourmaster | 2.4 (1), 16 runs | 0.3 |
+| Glasswood with the Great Snuffer | 2.9 (1) | 0.3 |
 
-One of the eight average runs in Glasswood fell 41 times, nearly all to the boss; without it the average is about 5.
-The Gatewarden takes a little over a minute, the Great Snuffer about two and a half for a careful player.
-A weak player, who answers one warning in three and never learns, fell about 22 times in the Amber Cliffs (5 runs, before the hero got faster). That is the price of a difficult
+Moonwater is still mild for the average player: its fights are short, and more enemies there would go over the drawing limit.
+The Gatewarden and the Harbourmaster take about a minute and a half, the Great Snuffer about two.
+A weak player, who answers one warning in three and never learns, falls about 22 times in the Amber Cliffs (4 runs). That is the price of a difficult
 game; lower `harm`, `bossHarm` or the Gatewarden's `DAMAGE` if real beginners give up there.
-Bellfrost and Moonwater Gardens are not measured yet.
+The Thirsty Heron is measured by its own test player, this tool's player does not climb out of its flood.
 
 ### With levels and later walks, same day
 Average player, falls per map. Two runs each unless noted, so these only show that no walk is hopeless or trivial. The hero has no new ability power after level 9.
 
 | Walk (enemy level) | Amber Cliffs | Golden Reach | Glasswood |
 | --- | --- | --- | --- |
-| 1 | 0.5 (6 runs) | 1.0 (2 runs, before the last change) | 2.2 (5 runs) |
-| 2 (10) | 7.0 (2 and 12) | | |
+| 2 (10) | 1.5 (6 runs, ringing Scrapjaw softened) | | |
 | 6 (16) | 4.0 | | |
 | 11 (23) | 5.0 | | |
 | 15 (29) | | 2.5 | |

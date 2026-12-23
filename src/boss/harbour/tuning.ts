@@ -12,7 +12,8 @@ export const LINES = {
   end: 'Cast off, little ember. Go safely.',
 };
 
-export const HEALTH = 6000;
+/** About a minute and a half in the gear and levels the road here gives. */
+export const HEALTH = 9500;
 /** Shares of health at which part 2 and part 3 begin. */
 export const PARTS = [0.68, 0.34];
 /** Damage it takes is multiplied by 100 / (100 + armour). `caught` counts while its chain is stuck on a mooring post. */
@@ -20,9 +21,9 @@ export const ARMOUR = { usual: 15, caught: -35 };
 /** Health handed back to the hero as each part ends. */
 export const MERCY = 30;
 /** Item level of what it drops. */
-export const REWARD = 5;
+export const REWARD = 9;
 
-export const DAMAGE = { cast: 37, haul: 43, whirl: 37, reel: 33, pinch: 31, stamp: 28, gale: 45, devil: 17 };
+export const DAMAGE = { cast: 41, haul: 47, whirl: 41, reel: 37, pinch: 36, stamp: 32, gale: 50, devil: 14 };
 export type MoveName = 'cast' | 'whirl' | 'pinch' | 'stamp' | 'gale' | 'devils';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */
