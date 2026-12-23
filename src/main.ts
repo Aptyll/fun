@@ -44,6 +44,7 @@ import { type Find, Props } from './props/props';
 import { read, takeTurn, write } from './game/save';
 import { pagesFound } from './lore/found';
 import { found } from './props/found';
+import { Walker } from './game/crossing';
 import { type Encounter } from './enemies/enemies';
 import { roam } from './enemies/roam';
 import { TOTAL, worth } from './game/levels';
@@ -76,6 +77,7 @@ import { HelpLine } from './ui/helpline';
 import { Hud, slots } from './ui/hud';
 import { Tracker } from './ui/tracker';
 import * as loading from './ui/loading';
+import * as mist from './ui/mist';
 import { pauseMenu } from './ui/pause';
 import { elsewhere } from './ui/elsewhere';
 import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
@@ -183,7 +185,8 @@ async function start() {
     get world() { return world; },
     get quests() { return quests; },
     get input() { return input; },
-    travel: (next) => travel(next),
+    travel: (next, spot) => travel(next, spot),
+    ashore: (from) => walker.ashore(from),
     lifted: () => void send([scene, fx]), // what stands further on, before the hero gets there
   });
   const meet = () => {
@@ -283,7 +286,7 @@ async function start() {
   };
 
   // --- travel: one map goes and the next one comes. The portals decide when and where to
-  const travel = async (next: MapDef, to = next.arrive) => {
+  const travel = async (next: MapDef, spot = next.arrive) => {
     await Promise.all([loadAssets(next.skin), Enemies.fetch(next.encounters)]); // download before letting go of the old map, so a lost connection leaves it standing
     loot.leave();
     events.leave();
@@ -305,12 +308,17 @@ async function start() {
     spare(next.skin);
     if (!still) await hurry(Promise.race([refine(), new Promise((r) => setTimeout(r, 2500))])); // sharpen what this map brought while the veil is down
     await pipe.warm(scene, fx, camera);
-    portals.land(to);
+    portals.land(spot, next.arrive);
     explored.enter(next);
     if (!still) void prefetch(after(next).skin);
   };
   const tracker = new Tracker();
   loot.loot.here = world.map.id;
+  const walker = new Walker(
+    (to) => { mist.gather(); void prefetch(to.skin).then(() => Enemies.fetch(to.encounters)).catch(() => {}); },
+    () => { events.leave(); void mist.close(world.map.mood); },
+    (way) => void portals.cross(way),
+  );
   portals.begin();
 
   soundBoss(() => boss.place);
@@ -379,6 +387,7 @@ async function start() {
         get ways() { return portals.ways; },
         get world() { return world; },
         travel: (id: string) => travel(MAPS[id]).then(refine),
+        walker,
         atlas,
         ...stills({
           renderer, eye, hero, tick,
@@ -509,13 +518,14 @@ async function start() {
     t += dt;
     if (!title) clock.seconds += Math.min(0.25, raw); // time in the world, for the pace of levels
     const held = screen.open ? 0 : dt; // the fight and the day wait while the gear screen is open
+    if (!stage.on && !preview) walker.update(dt, world.map, hero);
     if (!preview) portals.update(held);
     if (owed && !stage.on && !busy() && Math.hypot(hero.pos.x + 50, hero.pos.z + 3) < 7) void playEnding();
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
     for (const [slot, on] of SKILLS) { const move = on(); if (input.isHeld(slot, 260) && hero.ready(move) && hero.affords(move)) strike(move); }
     social.move(dt);
-    hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
+    hero.update(dt, t, stage.steer ?? walker.steer ?? preview?.steer(input.move) ?? input.move, input.aim && !walker.steer ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     const balm = world.map.balm?.(hero.pos.x, hero.pos.z);
     if (balm && !hero.down) hero.health.heal(hero.health.max * balm * held);
     stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));

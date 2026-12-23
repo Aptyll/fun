@@ -125,7 +125,7 @@ export class Forms {
   /** The level that brings an ability. */
   levelOf(move: Move) { const a = this.all.find((o) => o.move === move); return a ? learnedAt(a.role, this.all.find((o) => o.role === a.role) !== a) : 1; }
   /** A learned ability on a key that has never been used, if there is one. */
-  get fresh() { return this.carried.find((a) => this.unused(a))?.move; }
+  get fresh() { return this.carried.filter((a) => this.unused(a)).sort((a, b) => this.levelOf(b.move) - this.levelOf(a.move))[0]?.move; }
   /** A second ability for some key that the player has not looked at yet. */
   get offered() { return this.all.find((a) => !this.carried.includes(a) && this.unused(a)); }
   private unused(a: AbilityInfo) { return this.levelOf(a.move) > 1 && this.knows(a.move) && !this.used.has(a.move); }

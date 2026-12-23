@@ -7,6 +7,7 @@ import { buildRain } from '../sky/rain';
 import { Sky } from '../sky/sky';
 import { arrived } from '../ui/loading';
 import { loadAssets, ownedByKits } from './assets';
+import { buildCauseway, causewayMist, deckPools } from './causeway';
 import { lampHead } from './dress';
 import { forgetGrass } from './foliage';
 import { buildFx } from './fx';
@@ -61,7 +62,8 @@ export class World {
     U.uSoilMean.value = map.soilMean ?? 0.19;
     U.uPad.value.set(TELEPORTER[0], 0, TELEPORTER[1]);
     U.uNoise.value = A.noise;
-    U.uSunMap.value = this.sunMap = sunMap(map.pools, map.sunRect, map.lanterns, map.lampReach);
+    const roads = Object.values(map.roads ?? {});
+    U.uSunMap.value = this.sunMap = sunMap([...map.pools, ...roads.flatMap(deckPools)], map.sunRect, map.lanterns, map.lampReach);
     const had = U.uGlowMap.value !== null;
     U.uGlowMap.value = this.glowMap = map.glowPools?.length ? glowMap(map.glowPools, map.sunRect) : null;
     const slept = WITH.village;
@@ -69,13 +71,14 @@ export class World {
     if (had !== (this.glowMap !== null) || slept !== WITH.village) A.hero.mat.needsUpdate = true; // the one material that outlives a map
     const [x, z, w, d] = map.sunRect;
     U.uSunRect.value.set(x, z, 1 / w, 1 / d);
-    this.solid.add(buildTerrain(A, map.bounds, map.ground, map.skin?.dress?.ground), ...map.build(A));
+    this.solid.add(buildTerrain(A, map.bounds, map.ground, map.skin?.dress?.ground), ...map.build(A), ...roads.map((c) => buildCauseway(A, c)));
     for (const [x, , z] of map.fires ?? []) sounds('lamp', x, z);
     this.solid.traverse((o) => { if (o.userData.lamp !== undefined) this.glass[o.userData.lamp] = o as (typeof this.glass)[number]; });
     const reach = map.lampReach, lanterns = map.lanterns ?? [], fires = (map.fires ?? []).map(([x, y, z]) => new THREE.Vector3(x, heightAt(x, z) + y, z));
     const heads = map.lamps.map((l) => lampHead(l, reach)), at = [...heads, ...fires];
     this.glow = buildFx(pipe, [...heads, ...lanterns.map((l) => lampHead(l, reach)), ...fires], map.pools, mood.glimmer, this.lit, this.burn);
     this.glow.add((this.rain = buildRain(pipe)));
+    for (const c of roads) this.glow.add(causewayMist(pipe, c, mood.pale));
     if (map.air) this.glow.add(...map.air(A, pipe));
     this.village = map.village ? new Village(map.id, map.village, pipe, this.sky, this.solid) : null;
     if (this.village) this.glow.add(this.village.glow);
