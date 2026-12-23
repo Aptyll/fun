@@ -39,7 +39,7 @@ export interface VillagerLook {
   height: number;
   /** Where people know them from, such as "at the Loaf". */
   from?: string;
-  /** How their face sits in the picture beside a talk: its height, how much is shown, as shares of `height`, and how far they are turned. */
+  /** The picture beside a talk: how far under the face it is centred, how much it shows, both in heads, and how far they are turned. */
   portrait?: { up?: number; show?: number; turn?: number };
   manner?: Manner;
 }
@@ -143,6 +143,17 @@ export class Villager {
   get here() { return !!this.body; }
   /** Metres by which their hips are lower than when they stand. */
   get sunk() { return this.body && this.stance !== 'stand' ? max(0, -this.pose.hip[1] * this.body.leg) : 0; }
+  private readonly sits = { at: new THREE.Vector3(), size: 0 };
+  /** Where their face is for the picture beside a talk. It follows them only half the way, or they would seem to sit still while the room moves. */
+  get likeness() {
+    if (!this.body) return null;
+    const { head } = this.body.joints, { sits } = this;
+    sits.size = this.body.data.height - head.rest.y;
+    sits.at.copy(head.pos).lerp(head.rest, 0.5); sits.at.y = head.rest.y - this.sunk;
+    sits.at.y += sits.size * 0.45;
+    sits.at.applyMatrix4(this.root.matrixWorld);
+    return sits;
+  }
   get visible() { return this.root.visible; }
   set visible(on) { this.root.visible = on; }
 

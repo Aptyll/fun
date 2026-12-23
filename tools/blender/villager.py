@@ -226,6 +226,8 @@ class Villager:
         with open(os.path.join(kit.OUT, self.name + ".json"), "w") as f:
             json.dump(js, f, separators=(",", ":"))
 
+    closer = None  # which paints get more of the picture: see bake() in kit.py
+
     def finish(self, res=1536, look=None, fov=24):
         """Bakes it, or renders it with --preview=FILE [--turn=DEGREES] [--rise=METRES] [--face] [--open=0..1]."""
         draft, prev = args()
@@ -257,6 +259,8 @@ class Villager:
                 o.location = (0, 0, 0)
             whole = group("body", parts)
             whole.select_set(True)
+            while whole.data.color_attributes:  # they are in the picture now
+                whole.data.color_attributes.remove(whole.data.color_attributes[0])
             for kind in ("color", "orm"):
                 bleed(bpy.data.images[f"{self.name}_{kind}"])
             im = bpy.data.images[self.name + "_orm"]
@@ -264,7 +268,7 @@ class Villager:
             im.pack()
         os.makedirs(kit.OUT, exist_ok=True)
         self.write()
-        bake(self.name, parts, res, spp=8, emissive=False, draft=draft, attributes=True, settle=back)
+        bake(self.name, parts, res, spp=8, emissive=False, draft=draft, attributes=True, settle=back, closer=self.closer)
 
 
 def bleed(im):

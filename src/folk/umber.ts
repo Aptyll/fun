@@ -1,25 +1,16 @@
-import { type FolkLook, habit } from './folk';
+import { Vector3 } from 'three';
+import type { FolkLook } from './folk';
 
-/** The old glassblower of Glasswood: a mole who taught Tallow, and is still fond of him. She sees little and hears everything. */
+const PIPE = new Vector3(0.12, 0.90, 0.42).normalize();
+
+/** The old glassblower of Glasswood, who taught Tallow and is still fond of him. She sees little and hears everything. */
 export const UMBER: FolkLook = {
-  name: 'Umber', model: 'umber', scale: 1.1, height: 1.6, radius: 0.65, portrait: { up: 0.80, show: 0.80, turn: 0.15 },
-  joints: { head: [0, 0.98, 0.10], lids: [0, 0.98, 0.10], arm: [-0.33, 0.85, 0.04], lantern: [0.60, 1.44, 0.50] },
-  glass: [0.005, 0.15, 0.005],
-  manner({ head, arm, lantern }, { t, root, wave, talk, joy, idle, breath }) {
-    // a glassblower never stops turning the pipe
-    lantern.rotation.set(0, t * 0.9, 0);
-    // she tips her head to hear the crystals ring, and warms a hand at whoever is close
-    const listen = habit(t, 12, 4, 4) * idle;
-    head.rotation.z += listen * 0.30 + talk * 0.10 * Math.sin(t * 1.3);
-    head.rotation.x += -0.12 * listen;
-    head.rotation.y += -0.25 * listen + wave * 0.40 * Math.sin(t * 0.9); // she waves warmly, and not quite at you
-    arm.rotation.set(
-      -1.7 * wave * (1 - joy) - 2.2 * joy - 0.35 * listen + (1 - wave) * (0.03 * breath - talk * (0.30 + 0.12 * Math.sin(t * 1.9))),
-      talk * 0.25 * Math.sin(t * 1.4),
-      wave * (0.25 + 0.40 * Math.sin(t * 4.2)) + joy * (0.2 + 0.35 * Math.sin(t * 7)),
-    );
-    root.rotation.z += joy * 0.13 * Math.sin(t * 7);
-    root.position.y += joy * 0.05 * Math.abs(Math.sin(t * 7));
+  name: 'Umber', model: 'umber', height: 1.56, radius: 0.65,
+  manner: { walk: 0.9, sway: 0.09, bounce: 0.6, lean: 0.06, stoop: 0.08, wide: 0.05, hip: 0.1, skirt: true, awake: 0.95 },
+  lamp: { is: 'pipe', at: [0.42, 0.86, 0.36] }, grip: [0.42, 0.85, 0.28],
+  habit(who, { t, idle, once, has }) {
+    has.pipe?.quaternion.setFromAxisAngle(PIPE, t * 0.9); // a glassblower never stops turning the pipe
+    if (idle && once(12, 4)) who.gesture('hearken'); // the crystals ring, and she tips her head to hear
   },
 };
 

@@ -77,11 +77,11 @@ that is skipped or cut short loses nothing. No village can be lit yet; the first
 
 | Who | Where | What they are | How they talk |
 | --- | --- | --- | --- |
-| Barnaby | Amber Cliffs | Old tortoise, pedlar | Unhurried, dry, always about the kettle |
-| Ansel | Bellfrost, by the cabin | Very large bear, the bell-ringer. Told to silence the bell, he obeyed and regrets it | Whispers. Very short sentences. Sorry about the noise |
+| Barnaby | Amber Cliffs | Old pedlar with his shop on his back | Unhurried, dry, always about the kettle |
+| Ansel | Bellfrost, by the cabin | A very large man, the bell-ringer. Told to silence the bell, he obeyed and regrets it | Whispers. Very short sentences. Sorry about the noise |
 | Hester | Moonwater Gardens, by the lily pool | Heron, head gardener. Still lays the table for twelve | Exact numbers. Corrects herself. Never rounds |
-| Tamsin | Golden Reach, by the awning at the ship | Jerboa, last hand of the sky-ship, in her captain's coat | A rush of ship's words. "Captain says." "Log it" |
-| Umber | Glasswood, by the spring | Old mole, glassblower. Taught Tallow and is still fond of him. Nearly blind | Asks more than she tells, trails off. Light is warm or cold, glass rings true or flat |
+| Tamsin | Golden Reach, by the awning at the ship | Young, the last hand of the sky-ship, in her captain's coat | A rush of ship's words. "Captain says." "Log it" |
+| Umber | Glasswood, by the spring | Old glassblower. Taught Tallow and is still fond of him. Nearly blind | Asks more than she tells, trails off. Light is warm or cold, glass rings true or flat |
 
 Keep fights further off than anyone stands to talk, so saying hello never wakes one; `tools/checks/company.mjs` checks it. Each has met Maren, always a little too late to keep her. Their lanterns are dark until a quest lights them through `flame`.
 Once their quest is done they have three things to say in turn (`folk.next`), and `manner` gets `glad`, so a habit can change too: Ansel stops hushing and swings his own bell.

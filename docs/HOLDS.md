@@ -14,7 +14,7 @@ People live in a land where mist rises every evening and only light keeps it off
 
 What belongs to everybody uses the same hands. The chapel is two hands together. The storehouse is a closed hand. The smithy is one open hand, and because sparks and straw don't mix its fingers are plates from the old machines. The inn is many hands.
 
-Each home belongs to its people: the shape first (the inn wide and low, the hare's narrow and tall as ears), then one cool colour on door and cord, then what stands about it.
+Each home belongs to its people: the shape first (the inn wide and low, the postman's narrow and tall), then one cool colour on door and cord, then what stands about it.
 
 ## How one is built
 

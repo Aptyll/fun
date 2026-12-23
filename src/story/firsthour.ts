@@ -93,7 +93,7 @@ export function barnaby(freed: () => boolean): Conversation {
       replies: [go],
     },
     task: { say: ['Would you? They’ll be ever so hungry.'], quest: LAMP.id, yes: 'yes', no: 'no' },
-    yes: { say: () => [...(freed() ? [] : ['You’ll want the wick first. No wick, no lamp. The Gatewarden has it, at the end of the road.']), 'Nell will still be in there. Badger. Bakes. Tell her forty for supper, and that we’re sorry we’re late.'] },
+    yes: { say: () => [...(freed() ? [] : ['You’ll want the wick first. No wick, no lamp. The Gatewarden has it, at the end of the road.']), 'Nell will still be in there. Loud. Bakes. Tell her forty for supper, and that we’re sorry we’re late.'] },
     no: { say: ['No hurry. Well. Some hurry.'] },
   } };
 }
@@ -132,12 +132,12 @@ export const NELL_AFTER: Conversation = {
   start: (m) => (!m.has('nell.oswin') ? 'count' : m.has('linden.why') && !asked(m) ? 'linden' : 'again'),
   parts: {
     count: {
-      say: ['Most of them went straight to bed. Nine days on their feet.', 'One’s still outside the south gate, thinking I can’t see his ears.', { text: 'And nine loaves, and no Oswin. Two days, he said.', face: 'worried' }],
+      say: ['Most of them went straight to bed. Nine days on their feet.', 'One’s still outside the south gate, thinking I can’t see his cap.', { text: 'And nine loaves, and no Oswin. Two days, he said.', face: 'worried' }],
       replies: [{ text: 'I’ll bring him home.', to: 'bring', remember: 'nell.promise' }, { text: 'I’ll look for him.', to: 'look' }],
     },
-    bring: { say: ['Don’t promise, love. Just look. Here. Take a bun.'], to: 'hare' },
-    look: { say: ['Take a bun. Take two. One’s for him.'], to: 'hare' },
-    hare: { say: ['And if you pass that hare, tell him his soup’s going cold.'], remember: 'nell.oswin' },
+    bring: { say: ['Don’t promise, love. Just look. Here. Take a bun.'], to: 'soup' },
+    look: { say: ['Take a bun. Take two. One’s for him.'], to: 'soup' },
+    soup: { say: ['And if you pass our postman, tell him his soup’s going cold.'], remember: 'nell.oswin' },
     /** The one choice of the hour. Neither answer is better: they lead to two different kindnesses. */
     linden: {
       say: ['You’ve been out to Linden. Did he say why he won’t come in?'],

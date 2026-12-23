@@ -5,12 +5,15 @@ import { U } from '../render/material';
 export interface Sitter {
   readonly pos: THREE.Vector3; readonly root: THREE.Object3D;
   /** Metres by which they are lower than when they stand, such as on a bench. */ readonly sunk?: number;
-  /** `portrait`: where the face is, as a share of the height, and how much of the height the picture shows. */
+  /** Middle of their face in the world, and how tall their head is, for whoever is built like a person. */
+  readonly likeness?: { at: THREE.Vector3; size: number } | null;
+  /** `portrait`: how far below the middle of the face the picture is centred, and how much it shows, in heads. Without a face: both as shares of the height. */
   readonly def: { height: number; portrait?: { up?: number; show?: number; turn?: number } };
 }
 
 const LAYER = 20; // only lights and the one being painted are in it
 const EXPOSURE = 0.62;
+const HEADS = 2.3; // how many of their heads the picture is tall
 const EVERY = 1000 / 30; // ms between pictures
 
 const COPY = /* glsl */ `
@@ -46,7 +49,7 @@ function studio(scene: THREE.Scene, who: THREE.Object3D, camera: THREE.Camera) {
       const at = o.position.clone(), shade = o.shadow.intensity;
       o.position.copy(o.target.position).addScaledVector(side, -0.62).addScaledVector(up, 0.62).addScaledVector(back, 0.75);
       o.updateMatrixWorld(); o.target.updateMatrixWorld();
-      o.shadow.intensity = 0; l.color.copy(KEY); l.intensity = 4.2;
+      o.shadow.intensity = 0; l.color.copy(KEY); l.intensity = 2.3;
       undo.push(() => { o.position.copy(at); o.updateMatrixWorld(); o.shadow.intensity = shade; });
     } else if (l.groundColor) { l.color.copy(ABOVE); l.groundColor.copy(BELOW); l.intensity = 1.5; }
     else if (!who.getObjectById(o.id)) l.intensity = 0; // their own lantern still shines on them
@@ -104,8 +107,9 @@ export class Portrait {
     }
     who.root.traverse((o) => o.layers.enable(LAYER)); // the model may have arrived or changed since
 
-    const { height, portrait } = who.def, show = height * (portrait?.show ?? 0.62), a = who.root.rotation.y + (portrait?.turn ?? 0.35), far = show / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    look.copy(who.pos); look.y += height * (portrait?.up ?? 0.74) - (who.sunk ?? 0);
+    const { height, portrait } = who.def, { likeness: face } = who, show = face ? face.size * (portrait?.show ?? HEADS) : height * (portrait?.show ?? 0.62), a = who.root.rotation.y + (portrait?.turn ?? 0.35), far = show / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    if (face) look.copy(face.at).setY(face.at.y - face.size * (portrait?.up ?? 0.20));
+    else { look.copy(who.pos); look.y += height * (portrait?.up ?? 0.74) - (who.sunk ?? 0); }
     camera.position.set(look.x + Math.sin(a) * far, look.y + far * 0.10, look.z + Math.cos(a) * far);
     camera.lookAt(look);
 

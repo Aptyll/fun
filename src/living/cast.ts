@@ -20,18 +20,18 @@ export type Trait = 'brave' | 'timid' | 'giving' | 'proud' | 'restless' | 'stead
 export const TRAITS: Trait[] = ['brave', 'timid', 'giving', 'proud', 'restless', 'steady'];
 
 /** People the main story needs: they can be hurt, or lost and found again, but they never die and never move away. */
-export const DEAR: { name: string; animal: string; village: number; trade: Trade; trait: Trait; kin?: string }[] = [
-  { name: 'Nell', animal: 'badger', village: 0, trade: 'maker', trait: 'steady', kin: 'Oswin' },
-  { name: 'Oswin', animal: 'badger', village: 0, trade: 'trader', trait: 'giving', kin: 'Nell' },
-  { name: 'Corin', animal: 'fox', village: 0, trade: 'keeper', trait: 'timid', kin: 'Posy' },
-  { name: 'Posy', animal: 'fox', village: 0, trade: 'child', trait: 'brave', kin: 'Corin' },
-  { name: 'Linden', animal: 'hare', village: 0, trade: 'hand', trait: 'timid' },
-  { name: 'Barnaby', animal: 'tortoise', village: 0, trade: 'elder', trait: 'giving' },
-  { name: 'Ansel', animal: 'goat', village: 1, trade: 'keeper', trait: 'timid', kin: 'Isolde' },
-  { name: 'Isolde', animal: 'goat', village: 1, trade: 'healer', trait: 'brave', kin: 'Ansel' },
-  { name: 'Hester', animal: 'otter', village: 2, trade: 'keeper', trait: 'proud' },
-  { name: 'Tamsin', animal: 'gull', village: 3, trade: 'keeper', trait: 'restless' },
-  { name: 'Umber', animal: 'mole', village: 4, trade: 'keeper', trait: 'steady' },
+export const DEAR: { name: string; village: number; trade: Trade; trait: Trait; kin?: string }[] = [
+  { name: 'Nell', village: 0, trade: 'maker', trait: 'steady', kin: 'Oswin' },
+  { name: 'Oswin', village: 0, trade: 'trader', trait: 'giving', kin: 'Nell' },
+  { name: 'Corin', village: 0, trade: 'keeper', trait: 'timid', kin: 'Posy' },
+  { name: 'Posy', village: 0, trade: 'child', trait: 'brave', kin: 'Corin' },
+  { name: 'Linden', village: 0, trade: 'hand', trait: 'timid' },
+  { name: 'Barnaby', village: 0, trade: 'elder', trait: 'giving' },
+  { name: 'Ansel', village: 1, trade: 'keeper', trait: 'timid', kin: 'Isolde' },
+  { name: 'Isolde', village: 1, trade: 'healer', trait: 'brave', kin: 'Ansel' },
+  { name: 'Hester', village: 2, trade: 'keeper', trait: 'proud' },
+  { name: 'Tamsin', village: 3, trade: 'keeper', trait: 'restless' },
+  { name: 'Umber', village: 4, trade: 'keeper', trait: 'steady' },
 ];
 
 /** Everyone else in a village on the day its lamp is first lit. */
@@ -41,14 +41,12 @@ const HERS = `Ada Alba Anwen Bea Blythe Calla Celia Cora Dara Della Edda Elsie E
 Maeve Marigold May Mina Myrtle Neve Nora Olive Orla Pearl Petra Poppy Rhoda Ruth Sorrel Tabitha Tamar Thea Tilda Una Ursa Vera Willa Winnie`.split(/\s+/);
 const HIS = `Abel Arlo Asa Basil Bryn Cedar Clem Dale Dov Edmund Elias Emrys Ezra Flint Hale Heath Hollis Ike Ivo Jasper Jem Jonah Jory Judd Leif Lowen Lucan Martin Merle
 Moss Noll Odell Orin Otto Perrin Piers Quill Reed Rowan Saul Selby Silas Teal Thorne Tom Wade Wilf Zeb`.split(/\s+/);
-const ANIMALS = ['badger', 'hare', 'otter', 'mole', 'squirrel', 'hedgehog', 'goat', 'fox', 'beaver', 'stoat', 'dormouse', 'heron', 'owl', 'ram', 'marten', 'frog'];
 
 /** A name nobody in this world has, until the list runs out; then they come round again as "the Younger". Every second one is a woman's. */
 export const nameOf = (n: number, shift: number) => {
   const list = n % 2 ? HIS : HERS, k = n >> 1, again = Math.floor(k / list.length);
   return list[(k + shift) % list.length] + (again ? (again === 1 ? ' the Younger' : ` the ${again + 1}th`) : '');
 };
-export const animalOf = (roll: number) => ANIMALS[Math.floor(roll * ANIMALS.length)];
 
 /** Adventurers: emberfolk like the hero, with goals of their own. Names and tempers from the thread that builds them. `likes` weighs what each would rather do. */
 export type Temper = 'hurried' | 'careful' | 'competitive' | 'kind' | 'curious' | 'wise' | 'new' | 'solitary' | 'sociable' | 'daring' | 'gentle' | 'steady';

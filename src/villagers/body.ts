@@ -9,6 +9,8 @@ import type { Pose } from './poses';
 /** What tools/blender/villager.py writes beside each model. Metres, facing +z, feet at 0. */
 export interface BodyData {
   name: string; height: number; palm: number; eye: number;
+  /** People have lids, lips and brows in one skin with the face. `shut` is how far an upper lid turns to close, `curl` the axis the left hand's fingers bend round. */
+  human?: boolean; shut?: number; curl?: [number, number, number];
   bones: { name: string; parent: string | null; at: [number, number, number] }[];
 }
 interface Joint { at: THREE.Vector3; rest: THREE.Vector3; pos: THREE.Vector3; q: THREE.Quaternion; bone: THREE.Bone; up?: Joint }
@@ -51,11 +53,13 @@ export function openBody(model: string) {
   return p;
 }
 
+/** How open the lids are in a calm face: see `plain` in moods.ts. */
+const REST = { lid: 0.76, low: 0.74 };
 const SIDES = [['L', 1], ['R', -1]] as const;
 
 /**
  * One villager's skeleton and skin, all of it a single draw. `solve` turns a Pose into bones: hands and feet are told where to be, and arms and
- * legs bend to get there, so the same gesture works on a badger and on a child.
+ * legs bend to get there, so the same gesture works on a smith and on a child.
  */
 export class Body {
   readonly joints: Record<string, Joint> = {};
@@ -64,6 +68,8 @@ export class Body {
   readonly arm: number; readonly leg: number; readonly shin: number;
   /** Where the hands should be in the world, instead of where the pose has them, and how much. */
   readonly reach = { L: { to: V(), share: 0 }, R: { to: V(), share: 0 } };
+  /** How far the fingers of each hand are closed, 0 to 1. */
+  readonly grip = { L: 0, R: 0 };
   private order: Joint[] = [];
   private tail: Joint[] = [];
   private inv = new THREE.Matrix4();
@@ -146,20 +152,26 @@ export class Body {
       this.bend(`thigh${n}`, `shin${n}`, `foot${n}`, a6, a8.set(s * (0.10 + p.knees[0]), 0, 1).applyQuaternion(hips.q), FWD);
       foot.q.setFromEuler(e1.set(ft[3], s * 0.12, 0)).premultiply(q1.setFromAxisAngle(a1.set(0, 1, 0), hips.q.y * 2 * 0.5));
 
+      const { curl, human, shut = 0 } = this.data;
+      if (curl) this.hang(`curl${n}`, q2.copy(hand.q).multiply(q1.setFromAxisAngle(a1.set(curl[0], curl[1] * s, curl[2] * s), s * this.grip[n] * 1.25)));
+
       this.hang(`ear${n}`, q2.copy(head.q).multiply(q1.setFromEuler(e1.set(f.ears[s > 0 ? 0 : 1], 0, -s * f.splay))));
       this.hang(`tip${n}`, q2.copy(J[`ear${n}`].q).multiply(q1.setFromEuler(e1.set(f.tips[s > 0 ? 0 : 1], 0, -s * f.splay * 0.6))));
       // the face
       const r = this.data.eye, wink = s > 0 ? f.winkL : f.winkR, eyeQ = q1.setFromEuler(e1.set(f.look[1], f.look[0], 0));
       this.hang(`eye${n}`, q2.copy(head.q).multiply(eyeQ));
       const open = f.lid * (1 - wink), low = f.low * (1 - wink * 0.5);
-      this.hang(`lid${n}`, q2.copy(head.q).multiply(q1.setFromEuler(e1.set(0.30 - open * 1.10 + f.look[1] * 0.55, 0, -s * f.droop))));
-      this.hang(`low${n}`, q2.copy(head.q).multiply(q1.setFromEuler(e1.set(0.20 + low * 0.55, 0, -s * f.droop * 0.4))));
+      // a person's lids are modelled open as they are when nothing is the matter; loose half shells are modelled closed
+      const upper = human ? (open < REST.lid ? shut * 0.9 * (1 - open / REST.lid) : (REST.lid - open) * 0.45) + f.look[1] * 0.4 : 0.30 - open * 1.10 + f.look[1] * 0.55;
+      const lower = human ? (low - REST.low) * 0.35 - wink * 0.10 : 0.20 + low * 0.55;
+      this.hang(`lid${n}`, q2.copy(head.q).multiply(q1.setFromEuler(e1.set(upper, 0, -s * f.droop * (human ? 0.6 : 1)))));
+      this.hang(`low${n}`, q2.copy(head.q).multiply(q1.setFromEuler(e1.set(lower, 0, -s * f.droop * 0.4))));
       const brow = this.hang(`brow${n}`, q2.copy(head.q).multiply(q1.setFromEuler(e1.set(0, 0, -s * f.tilt))));
       brow.pos.add(a1.set(0, (f.brow - wink * 0.25) * r, 0).applyQuaternion(head.q));
-      const mouth = this.hang(`mouth${n}`, head.q);
-      mouth.pos.add(a1.set(s * Math.max(0, f.smile) * r * 0.55, f.smile * r * (f.smile > 0 ? 0.95 : 0.7), Math.max(0, f.smile) * r * 0.06).applyQuaternion(head.q));
+      const mouth = this.hang(`mouth${n}`, head.q), wide = human ? 0.55 : 1;
+      mouth.pos.add(a1.set(s * Math.max(0, f.smile) * r * 0.55 * wide, f.smile * r * (f.smile > 0 ? 0.95 : 0.7) * wide, Math.max(0, f.smile) * r * 0.06).applyQuaternion(head.q));
     }
-    this.hang('jaw', q2.copy(head.q).multiply(q1.setFromEuler(e1.set(f.jaw * 0.42, 0, 0))));
+    this.hang('jaw', q2.copy(head.q).multiply(q1.setFromEuler(e1.set(f.jaw * (this.data.human ? 0.30 : 0.42), 0, 0))));
     this.tail.forEach((_, i) => this.hang(`tail${i}`, q2.copy(this.tail[i].up!.q).multiply(q1.setFromEuler(e1.set(p.tail[0] * (i ? 1 : 0.5), p.tail[1] * (0.4 + i * 0.35), 0)))));
 
     m3.copy(world);

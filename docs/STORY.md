@@ -41,7 +41,7 @@ character ever says it as a lesson. After the first land, each one breaks the pa
 help, and has been stuck on a terrace in Lilybank. Families from Lilybank left for the sky-ships. Maren walked on from Sailrest into Glasswood.
 
 ## People
-Villagers are animals in clothes. Hooded figures are wanderers: the hero and the other adventurers.
+Villagers are people, bareheaded or in hats. Hooded figures are wanderers: the hero and the other adventurers.
 
 - **The hero** can be any class; all are emberfolk. A flame in the wind needs a hood, and the hero wears Maren's. The hero has no voice. In
   a talk the player may pick a short reply. The hero is no chosen one: anyone with a flame could light a lamp, but the others were afraid it
@@ -50,10 +50,10 @@ Villagers are animals in clothes. Hooded figures are wanderers: the hero and the
   last light and went ahead. Everybody on the road has just missed her. She leaves each of them better off: a seat, a supper, a word.
 - **Tallow**, a hedgehog, built the road's lamps with steady hands and a frightened heart. When scared he curls around what he loves with his spines
   out. He is afraid, not cruel, and truly believes he is saving the light. His voice from the machine is huge; he is very small.
-- **Barnaby**, tortoise, pedlar: unhurried, dry, the kettle. He comes from Hearthwick and speaks first.
-- **Nell**, badger, baker: broad and brisk. She never left, because somebody has to be there when Oswin comes home.
-- **Corin**, fox, lamplighter, thinks it was his fault. **Posy**, his small daughter, went looking for him while he looked for her.
-- **Linden**, hare, postman. He ran first that night and knocked on no door. He comes home last and stops at the edge of the light.
+- **Barnaby**, an old pedlar: unhurried, dry, the kettle. He comes from Hearthwick and speaks first.
+- **Nell**, the baker: broad and brisk. She never left, because somebody has to be there when Oswin comes home.
+- **Corin**, the lamplighter, thinks it was his fault. **Posy**, his small daughter, went looking for him while he looked for her.
+- **Linden**, the postman. He ran first that night and knocked on no door. He comes home last and stops at the edge of the light.
 - **Ansel, Hester, Tamsin, Umber**: see `QUESTS.md` for how they talk.
 
 **What people call the hero.** Strangers and guardians say "traveller". "Little ember" is earned: people say it once you have helped them.

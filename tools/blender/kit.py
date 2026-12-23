@@ -496,9 +496,10 @@ def _route(mode):
 
 # ------------------------------------------------------------------ bake + export
 
-def bake(name, objs, res=1024, spp=12, emissive=False, margin=0.004, draft=False, attributes=False, settle=None, relief=1, quality=88):
+def bake(name, objs, res=1024, spp=12, emissive=False, margin=0.004, draft=False, attributes=False, settle=None, relief=1, quality=88, closer=None):
     """Pack UVs for all objs in one atlas, bake it, and export public/models/<name>.glb. `settle` may rearrange the objects before export.
-    `relief` shrinks the pictures of relief and roughness (0.5 is half as wide): for things only seen from far off, nobody can tell. `quality` is that of the WebP files."""
+    `relief` shrinks the pictures of relief and roughness (0.5 is half as wide): for things only seen from far off, nobody can tell. `quality` is that of the WebP files.
+    `closer` gives some paints more of the picture than their size would ({"skin": 2} is twice as wide): for what is seen from close by, such as a face."""
     if draft:
         res, spp = res // 2, 3
     for o in objs:
@@ -515,6 +516,17 @@ def bake(name, objs, res=1024, spp=12, emissive=False, margin=0.004, draft=False
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=margin, area_weight=0.0,
                              correct_aspect=True, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode="OBJECT")
+    if closer:
+        for o in objs:
+            uv, k = o.data.uv_layers[0].uv, [closer.get(m.name, 1) for m in o.data.materials]
+            for p in o.data.polygons:
+                for i in p.loop_indices:
+                    uv[i].vector *= k[p.material_index]
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.select_all(action="SELECT")
+        bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=margin)
+        bpy.ops.object.mode_set(mode="OBJECT")
 
     # bake a joined copy so atlas margins never overwrite a neighbour
     bpy.ops.object.duplicate()
