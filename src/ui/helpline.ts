@@ -12,7 +12,7 @@ const TEXT: Record<Way, Record<Lesson, string>> = {
 };
 const KEY = 'fun.learned', WAIT = 2, STAY = 4, SAID = 9; // seconds: before the first line, a line's shortest stay, and how long other news stays
 
-/** The quiet line above the health bar. */
+/** The quiet line above the display. */
 export class HelpLine {
   private view = document.querySelector<HTMLElement>('#hint')!;
   private learned = new Set<string>(); // per way to play: knowing the keys says nothing about a controller

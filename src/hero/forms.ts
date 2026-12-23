@@ -48,6 +48,8 @@ export const ABILITIES: AbilityInfo[] = [
 export const STEPS = [120, 560, 1450, 2600, 4200, 6000];
 /** The abilities a new hero does not have yet, and at how much beaten health they come: the first before the plaza, the second before the Gatewarden. */
 export const LEARNED: Partial<Record<Role, number>> = { guard: 300, call: 1000 };
+/** Beaten health at which each level after the first begins. A level is never empty: it brings a choice of form or a new ability. */
+export const LEVELS = [...new Set([...STEPS, ...Object.values(LEARNED)])].sort((a, b) => a - b);
 /** No single enemy counts for more than this, so a boss brings one choice and not all of them. */
 const MOST = 600;
 
@@ -72,7 +74,9 @@ export class Forms {
 
   has(id: FormId) { for (const f of this.picked.values()) if (f === id) return true; return false; }
   /** Whether the hero has this ability yet. */
-  knows(move: Move) { const role = this.list.find((a) => a.move === move)?.role; return this.earned >= ((role && LEARNED[role]) ?? 0); }
+  knows(move: Move) { return this.earned >= this.due(move); }
+  /** Beaten health at which an ability comes. */
+  private due(move: Move) { const role = this.list.find((a) => a.move === move)?.role; return (role && LEARNED[role]) ?? 0; }
   /** A learned ability that has never been used, if there is one. */
   get fresh() { return this.learnable.find((m) => this.knows(m) && !this.used.has(m)); }
   /** Remembers that an ability was used, so nothing points at it any more. */
@@ -86,6 +90,16 @@ export class Forms {
     const i = STEPS.findIndex((s) => s > this.earned), from = STEPS[i - 1] ?? 0;
     return i < 0 ? null : (this.earned - from) / (STEPS[i] - from);
   }
+
+  /** The hero's level, from 1. */
+  get level() { return 1 + LEVELS.filter((s) => s <= this.earned).length; }
+  /** Experience since this level began, and how much the next one takes. Null at the highest level. */
+  get experience() {
+    const i = LEVELS.findIndex((s) => s > this.earned), from = LEVELS[i - 1] ?? 0;
+    return i < 0 ? null : { have: this.earned - from, need: LEVELS[i] - from };
+  }
+  /** The level that brings an ability. */
+  levelOf(move: Move) { return 1 + LEVELS.filter((s) => s <= this.due(move)).length; }
 
   /** Gives an ability this form. Picking the form it has lets go of it, so the choice can go to another ability. False when there is no choice left. */
   pick(id: FormId) {

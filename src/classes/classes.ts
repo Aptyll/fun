@@ -28,6 +28,8 @@ export interface Craft {
   readonly safe?: boolean;
   /** Share of the walking speed kept during a move, where it differs from its attack's `pace`. */
   pace?(move: Move): number | undefined;
+  /** A move that costs no energy this time, because it belongs to the one before. */
+  free?(move: Move): boolean;
   /** Another weapon was put in the hand. */
   hold?(geo: THREE.BufferGeometry, mat: THREE.Material): void;
   update(dt: number, t: number): void;

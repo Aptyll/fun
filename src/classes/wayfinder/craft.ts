@@ -73,6 +73,9 @@ export class WayCraft implements Craft {
     this.string.tip = { up: p.getY(top) - 0.02, back: -p.getZ(top) };
   }
 
+  /** The second of two vaults is part of the first. */
+  free(move: Move) { return move === 'vault' && this.clock < this.again; }
+
   begin(move: Move, aim?: number, far?: number, prey?: Fighter | null) {
     const { hero } = this, { forms } = hero;
     this.aim = aim ?? hero.heading; this.far = far ?? 8; this.prey = prey ?? null; this.last = move;

@@ -288,10 +288,8 @@ async function sizes() {
         const wrong = [], c = document.querySelector('#view'), r = c.getBoundingClientRect(), shape = c.width / c.height / (innerWidth / innerHeight);
         if (Math.abs(r.width - innerWidth) > 1 || Math.abs(r.height - innerHeight) > 1) wrong.push(`the picture is ${r.width}x${r.height} in a window of ${innerWidth}x${innerHeight}`);
         if (Math.abs(shape - 1) > 0.02) wrong.push(`the picture is stretched by ${((shape - 1) * 100).toFixed(0)}%`);
-        const boxes = ['#health', '#skills'].map((s) => [s, document.querySelector(s).getBoundingClientRect()]);
+        const boxes = ['#hud', '#hud .xp', ...[...document.querySelectorAll('#hud .place')].map((p) => `#hud [data-move=${p.dataset.move}]`)].map((s) => [s, document.querySelector(s).getBoundingClientRect()]);
         for (const [s, b] of boxes) if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) wrong.push(`${s} is partly outside the window`);
-        const [[, a], [, b]] = boxes;
-        if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) wrong.push('the abilities cover the health bar');
         if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight) wrong.push('the page scrolls');
         return wrong.join('; ');
       });

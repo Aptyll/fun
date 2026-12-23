@@ -7,7 +7,7 @@ const range = () => {
   let clock = window.rangeClock ?? 100;
   enemies.clear();
   layout.BLOCKERS.length = 0; // this page is only for the archer, so nothing is missed
-  hero.forms.fill({ earned: 1e9 }); hero.health.heal(1e9);
+  hero.forms.fill({ earned: 1e9 }); hero.health.heal(1e9); hero.energy.fill();
   const spot = places.world.map.spawn, foes = [], hits = [];
   hero.place(spot.x, spot.z, 0);
   const foe = (x, z, o = {}) => { const f = { side: 'enemy', kind: 'dummy', surface: 'metal', weight: Infinity, pos: new THREE.Vector3(spot.x + x, hero.pos.y, spot.z + z), radius: 0.4, height: 1.6, health: Object.assign(Object.create(Object.getPrototypeOf(hero.health)), { max: 1e5, current: 1e5 }), ...o }; fight.add(f); foes.push(f); return f; };
@@ -24,6 +24,22 @@ const range = () => {
 const shoot = (test) => `(() => { const range = ${range}, R = range(); try { return (${test})(R); } finally { R.done(); } })()`;
 
 export default {
+  'abilities take energy, a second vault does not, and plain arrows bring it back': shoot(({ hero, foe, run }) => {
+    const { energy, forms } = hero, free = forms.list.filter((a) => a.role !== 'dodge' && !energy.cost(a.move)).map((a) => a.name);
+    if (free.length) return `${free} costs nothing`;
+    forms.pick('secondwind');
+    hero.act('vault', 0, 5); run(0.8);
+    const one = energy.max - energy.current;
+    energy.current = 1; hero.act('vault', 0, 5); run(0.1);
+    if (one < 10) return `A vault took ${one}`;
+    if (hero.doing !== 'vault') return 'The second vault wanted energy';
+    if (energy.current < 1) return 'The second vault took energy';
+    run(1.5);
+    const gain = () => { energy.current = 0; hero.act('attack', 0, 8); run(0.8); return energy.current; }, miss = gain();
+    foe(hero.pos.x - places.world.map.spawn.x, hero.pos.z - places.world.map.spawn.z + 6);
+    const hit = gain();
+    if (hit < miss + 1.5) return `An arrow that hit brought ${hit.toFixed(1)}, one that missed ${miss.toFixed(1)}`;
+  }),
   'an arrow hits the one aimed at, not a nearer one off the line': shoot(({ hero, foe, run, of }) => {
     foe(0, 8); foe(2.4, 5);
     hero.act('attack', 0, 8); run(0.7);
