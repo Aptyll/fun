@@ -21,6 +21,7 @@ export const LIGHT = {
   lit: 0.15,
   mote: { speed: 19, turn: 2.4 },
   gleam: { speed: 15, turn: 1.8, dazzle: 1 },
+  toss: { speed: 15, turn: 1.8, dazzle: 0.7 },
   flare: { dazzle: 2.2 },
   farlight: { reach: 1.55, dazzle: 2 },
   afterglow: { seconds: 4, radius: 2.6, every: 0.5, damage: 0.22, dazzle: 0.7 },
@@ -43,6 +44,7 @@ export const LIGHT = {
 const GOLD = new THREE.Color(1.0, 0.47, 0.13), AMBER = new THREE.Color(1.0, 0.24, 0.035), SPARK = new THREE.Color(1.0, 0.50, 0.15);
 const MOTE: RibbonLook = { core: GOLD, tail: AMBER, width: 0.3, life: 0.24, head: 0.85 };
 const GLEAM: RibbonLook = { core: GOLD, tail: AMBER, width: 0.58, life: 0.32, head: 1.6 };
+const TOSS: RibbonLook = { core: GOLD, tail: AMBER, width: 0.5, life: 0.3, head: 1.4 };
 const STEP: RibbonLook = { core: GOLD, tail: AMBER, width: 1.15, life: 0.42, head: 2.2 };
 const T = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
 const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -75,7 +77,7 @@ class SageCraft implements Craft {
   private trailed = new THREE.Vector3(); private trailing = false;
   private seeds = 0;
 
-  constructor(pipe: Pipeline, private hero: Hero, private combat: Combat, private model: Kit) {
+  constructor(pipe: Pipeline, private hero: Hero, private combat: Combat, model: Kit) {
     this.light = new Lamplight(pipe);
     this.ribbons = new Ribbons(pipe);
     this.flight = new Flight(combat);
@@ -118,6 +120,9 @@ class SageCraft implements Craft {
   private ring(at: THREE.Vector3, radius: number, strength: number, seconds = 0.55) { this.waves.push({ at: at.clone(), radius, born: this.clock, seconds, strength: strength * (settings.calm ? 0.5 : 1), seed: this.seed() }); }
   private sparks(at: THREE.Vector3, n: number, spread: number, light: number, speed = 1.8) { this.combat.fx.embers(at, n, { spread, speed, size: 0.9, light, color: SPARK }); }
 
+  /** Each staff has a lamp of its own. */
+  hold(geo: THREE.BufferGeometry, mat: THREE.Material) { this.lamp.hang(geo, mat); }
+
   // --- moves
 
   begin(move: Move, aim?: number, far?: number, prey?: Fighter | null) {
@@ -136,6 +141,7 @@ class SageCraft implements Craft {
     switch (move) {
       case 'mote': case 'glint': this.send(move, A, MOTE, LIGHT.mote.speed, LIGHT.mote.turn); sounds.play('swing.light', { pitch: 5, gain: -5 }); return true;
       case 'gleam': this.send(move, A, GLEAM, LIGHT.gleam.speed, LIGHT.gleam.turn); sounds.play('swing.heavy', { pitch: 4, gain: -5 }); return true;
+      case 'toss': this.send(move, A, TOSS, LIGHT.toss.speed, LIGHT.toss.turn); sounds.play('swing.heavy', { pitch: 2, gain: -5 }); return true;
       case 'flare': this.flare(A); return true;
       case 'lightstep': this.leave(t); return true;
       case 'beam': this.beam(A); return true;
@@ -145,11 +151,11 @@ class SageCraft implements Craft {
   }
 
   /** A light flies from the lamp toward whom it is meant for. */
-  private send(move: 'mote' | 'glint' | 'gleam', A: Attack, look: RibbonLook, speed: number, homing: number) {
+  private send(move: 'mote' | 'glint' | 'gleam' | 'toss', A: Attack, look: RibbonLook, speed: number, homing: number) {
     const { hero, prey } = this, live = prey && !prey.health.dead ? prey : null, { pos, heading } = hero, from = this.lamp.at.clone();
     const near = live ? flat(live.pos, pos) - live.radius : 99, ahead = (from.x - pos.x) * Math.sin(heading) + (from.z - pos.z) * Math.cos(heading);
     if (near < ahead + 0.5 || flat(from, pos) > 2.5) from.set(pos.x, pos.y + 1.3, pos.z); // too close to pass the lamp: it starts from himself
-    const way = live ? Math.atan2(live.pos.x - from.x, live.pos.z - from.z) : this.aim ?? heading, burst = move === 'gleam';
+    const way = live ? Math.atan2(live.pos.x - from.x, live.pos.z - from.z) : this.aim ?? heading, burst = move === 'gleam' || move === 'toss';
     this.lamp.flash(burst ? 1.5 : 0.8);
     this.sparks(from, burst ? 10 : 4, 0.12, burst ? 1.6 : 0.8);
     this.shoot(from, way, { look, speed, homing, range: (A.range ?? 12) * Math.min(1.4, hero.stats.now.reach), to: live, hit: (f) => {
@@ -160,7 +166,7 @@ class SageCraft implements Craft {
       const reach = A.reach * hero.stats.now.reach, on = s.at.clone().setY(floorAt(s.at.x, s.at.z));
       this.ring(on, reach * 1.15, 1.1);
       this.sparks(s.at, 22, 0.4, 3, 2.6);
-      this.flash(move, on, { ...A, reach }, LIGHT.gleam.dazzle);
+      this.flash(move, on, { ...A, reach }, LIGHT[move as 'gleam' | 'toss'].dazzle);
     } });
   }
 
@@ -320,7 +326,8 @@ class SageCraft implements Craft {
   }
 
   private hang(kind: Hung['kind'], at: THREE.Vector3, height: number, size: number, seconds: number, radius: number, damage: number, burst: number) {
-    const mesh = this.spare.pop() ?? new THREE.Mesh(this.model.geo.lamp, this.model.mat);
+    const mesh = this.spare.pop() ?? new THREE.Mesh();
+    mesh.geometry = this.lamp.mesh.geometry; mesh.material = this.lamp.mesh.material; // like the one he carries
     mesh.castShadow = true; mesh.visible = true;
     this.hero.root.parent?.add(mesh);
     this.hung.push({ kind, mesh, at: at.clone(), height, size, born: this.clock, until: this.clock + seconds, next: this.clock + 0.3, radius, damage, burst, pulse: 0, seed: this.seed() });
@@ -329,11 +336,11 @@ class SageCraft implements Craft {
   private tend(h: Hung, dt: number) {
     const { light, clock, combat } = this, age = clock - h.born, left = h.until - clock, up = rise(0, 0.35, age), swell = rise(0.5, 0, left), sway = Math.sin(clock * 1.7 + h.seed * 6);
     const y = h.at.y + h.height * (h.kind === 'beacon' ? 0.55 + 0.45 * up : 1) + 0.06 * Math.sin(clock * 2.1 + h.seed * 9), s = h.size * (0.3 + 0.7 * up) * (1 + 0.12 * swell);
-    h.mesh.position.set(h.at.x, y + 0.17 * s, h.at.z); h.mesh.scale.setScalar(s); h.mesh.rotation.set(sway * 0.07, h.seed * 6 + clock * 0.25, Math.cos(clock * 1.3 + h.seed * 5) * 0.07);
+    h.mesh.position.set(h.at.x, y + this.lamp.wick * s, h.at.z); h.mesh.scale.setScalar(s); h.mesh.rotation.set(sway * 0.07, h.seed * 6 + clock * 0.25, Math.cos(clock * 1.3 + h.seed * 5) * 0.07);
     h.pulse *= Math.exp(-4.5 * dt);
     const k = up * (0.62 + 0.4 * h.pulse + 0.8 * swell), wick = T.set(h.at.x, y, h.at.z);
     light.glow(wick, (1.3 + 0.35 * h.pulse) * h.size * 0.8, k * 0.75, h.seed);
-    light.pool(h.at, h.radius * (0.4 + 0.6 * up), k * 1.1, { seed: h.seed });
+    light.pool(h.at, h.radius * (0.4 + 0.6 * up), k * 1.1, { seed: h.seed, edge: true });
     if (h.kind === 'beacon') for (let i = 0; i < 5; i++) { // light falling through its panes
       const a = (i / 5) * 6.283 + clock * 0.25 + h.seed * 6, r = h.radius * 0.62;
       light.shaft(wick, B.set(h.at.x + Math.cos(a) * r, h.at.y + 0.05, h.at.z + Math.sin(a) * r), 0.12 * h.size, h.radius * 0.7, k * 0.26, { stream: 0.4, seed: i * 0.21 + h.seed, fade: 0.9 });
@@ -393,7 +400,7 @@ class SageCraft implements Craft {
     this.places = this.places.filter((p) => {
       if (p.follows) { p.at.copy(hero.pos); if (hero.down) return false; }
       const k = rise(p.born, p.born + 0.3, clock) * rise(p.until, p.until - 0.5, clock);
-      light.pool(p.at, p.radius * 1.12, k * p.strength, { seed: p.seed });
+      light.pool(p.at, p.radius * 1.12, k * p.strength, { seed: p.seed, edge: true });
       this.combat.fx.embers(T.copy(p.at).setY(p.at.y + 0.15), dt * 7 * p.radius * k, { spread: p.radius * 0.7, speed: 0.55, size: 0.7, color: SPARK });
       if (clock >= p.next) { p.next += p.every; p.beat(p); }
       return clock < p.until;
@@ -425,7 +432,7 @@ class SageCraft implements Craft {
 
   private showShelter() {
     const { light, hero, clock, shelter: k } = this, { pos } = hero;
-    light.pool(pos, 2.3 * (0.6 + 0.4 * k), 0.8 * k, { seed: 0.7 });
+    light.pool(pos, 2.3 * (0.6 + 0.4 * k), 0.8 * k, { seed: 0.7, edge: true });
     for (let i = 0; i < 12; i++) { // curtains of light standing around him
       const a = (i / 12) * 6.283 + clock * 0.35, r = 1.25 + 0.1 * Math.sin(i * 2.4 + clock * 2), x = pos.x + Math.cos(a) * r, z = pos.z + Math.sin(a) * r;
       light.shaft(T.set(x, pos.y, z), B.set(x + Math.cos(a) * 0.12, pos.y + (1.7 + 0.5 * Math.sin(i * 1.7 + clock * 1.3)) * (0.4 + 0.6 * k), z + Math.sin(a) * 0.12), 0.7, 0.5, 0.8 * k, { stream: 0.7, seed: i * 0.13, fade: 1 });

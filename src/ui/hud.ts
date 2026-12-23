@@ -19,7 +19,7 @@ export interface Slot {
   move: Move;
   /** What the player presses for it. */
   use: Action;
-  /** Picture in public/hud/, painted by tools/textures/make_abilities.py and make_wayfinder_abilities.py. */
+  /** Picture in public/hud/, painted by tools/textures/make_abilities.py, make_wayfinder_abilities.py and make_sage_abilities.py. */
   icon: string;
   name: string;
   does: string;

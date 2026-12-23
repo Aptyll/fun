@@ -3,7 +3,7 @@ import { sounds } from '../audio/ambience/sources';
 import type { Assets, Kit } from './assets';
 import { block, BLOCKERS, edgeDist, heightAt, ledgeAt, OUTLINE, type P2, pathDist, rimDist, rng, TELEPORTER } from './layout';
 import { twin } from '../render/material';
-import { instanced, place, type Placement } from './scatter';
+import { instanced, place, type Placement, welded } from './scatter';
 
 /** x, z, facing */
 export type Lamp = [number, number, number];
@@ -45,9 +45,9 @@ export class Dresser {
         let nx = dz / L, nz = -dx / L;
         if (inside(x + nx, z + nz)) { nx = -nx; nz = -nz; }
         const ry = Math.atan2(nx, nz) + (this.r() - 0.5) * 0.3, s = 0.95 + this.r() * 0.25;
-        const face = this.pick('cliff', 3), sink = this.r() * 0.35, tint = 0.86 + this.r() * 0.2, open = bare?.(x, z) || (ring === OUTLINE && (ledgeAt(x, z)?.d ?? -9) > -0.8);
+        const face = this.pick('cliff', 3), sink = this.r() * 0.35, tint = 0.86 + this.r() * 0.2, way = ring === OUTLINE ? ledgeAt(x, z) : null, gap = (way?.d ?? -9) > -0.8, open = bare?.(x, z) || (gap && !way!.ledge.built);
         if (!open) this.put(A.cliffs, face, place(x - nx * 1.35, heightAt(x, z) - 0.05 - sink, z - nz * 1.35, ry, [s, 1, s]), tint);
-        const put: Dresser['put'] = (...a) => { if (!open) this.put(...a); };
+        const put: Dresser['put'] = (...a) => { if (!open && !gap) this.put(...a); };
         // rim dressing: boulders and tumbled blocks right on the lip
         if (Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]) > 5.6 && !clear?.(x, z)) { // `open` still draws its random numbers, so the rest of the rim stays as it was
           if (this.r() < 0.55) put(A.stone, this.pick('rock', 5), place(x - nx * (0.4 + this.r()), heightAt(x, z) - 0.25, z - nz * (0.4 + this.r()), this.r() * 6.28, 0.8 + this.r() * 0.6), 0.95);
@@ -122,9 +122,15 @@ export class Dresser {
     });
   }
 
-  build(): THREE.Group {
+  /** `weld`: kits whose models stand here only once or a few times. They become one mesh for each half of the map. */
+  build(weld: Kit[] = []): THREE.Group {
     this.stop(this.bag.get(this.A.stone) ?? {});
     const root = new THREE.Group();
+    for (const k of weld) {
+      const all = Object.entries(this.bag.get(k) ?? {}).flatMap(([n, list]) => list.map(({ m }) => ({ geo: k.geo[n], m })));
+      this.bag.delete(k);
+      for (const half of [all.filter((p) => p.m.elements[12] < 0), all.filter((p) => p.m.elements[12] >= 0)]) if (half.length) root.add(welded(half, k.mat));
+    }
     for (const [k, b] of this.bag) for (const [n, list] of Object.entries(b)) { const g = instanced(k.geo[n], k.mat, list, { cell: k === this.caps ? 50 : 22 }); g.name = n; root.add(g); }
     if (this.single.length) root.add(...this.single);
     return root;

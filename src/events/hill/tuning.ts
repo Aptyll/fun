@@ -19,6 +19,8 @@ export const WARN = { stomp: 1.25, sweep: 1.35, boulder: 1.45 };
 export const REST = { first: 3.4, last: 1.5 };
 /** After a crystal breaks it stumbles: so many seconds on its knees, and what it takes meanwhile is multiplied by this. */
 export const STUMBLE = { time: 5.5, takes: 1.5 };
+/** How bright its eyes and crystals are while it hurts. Freed, its eyes grow warm. */
+export const PAIN = 0.6;
 
 /** Metres per second, and radians per second. */
 export const WALK = 0.95, TURN = 0.5;

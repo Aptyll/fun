@@ -58,12 +58,14 @@ Health comes back a little with each enemy beaten, and slowly after a few second
 | The Bellwether | [docs/BELLWETHER.md](docs/BELLWETHER.md) |
 | The Gatewarden | [docs/BOSS.md](docs/BOSS.md) |
 | The heroes a player can choose from | [docs/CLASSES.md](docs/CLASSES.md) |
+| Walking from one land into the next | [docs/CROSSINGS.md](docs/CROSSINGS.md) |
 | Conversations | [docs/DIALOGUE.md](docs/DIALOGUE.md) |
 | Hits, fire, smoke and warnings | [docs/EFFECTS.md](docs/EFFECTS.md) |
 | Enemies, elites and fights | [docs/ENEMIES.md](docs/ENEMIES.md) |
 | World events | [docs/EVENTS.md](docs/EVENTS.md) |
 | The Harbourmaster | [docs/HARBOURMASTER.md](docs/HARBOURMASTER.md) |
 | The Thirsty Heron | [docs/HERON.md](docs/HERON.md) |
+| Hearthwick, the first village | [docs/HEARTHWICK.md](docs/HEARTHWICK.md) |
 | Anything on screen during play | [docs/HUD.md](docs/HUD.md) |
 | Levels and growth | [docs/LEVELS.md](docs/LEVELS.md) |
 | The world that runs by itself | [docs/LIVING_WORLD.md](docs/LIVING_WORLD.md) |

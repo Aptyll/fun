@@ -40,6 +40,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
 | `src/wildlife/` | Birds, animals, butterflies and fireflies. Each map lists its own; `docs/WILDLIFE.md` says how |
 | `src/world/*` | Terrain, foliage and effects shared by all maps |
+| `src/world/causeway.ts` | Bridges to walk from one land into the next: [CROSSINGS.md](CROSSINGS.md) |
 | `src/world/way.ts` | The second portal, at the far end of a map |
 
 ## The hero and the controls
