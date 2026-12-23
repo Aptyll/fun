@@ -114,13 +114,13 @@ export function theRoadHome(here: Here): Errand {
 /** The dark village: Nell explains, the hero gives the great lamp its wick and its flame, and the people come home. */
 export function theGreatLamp(here: Here): Errand {
   const { world, hero, log, sparks, talk } = here, { memory } = talk;
-  const village = world.village!, stands = village.def.stands ?? {}, p = log.of(HEARTHWICK), glass = village.lamp, foot = new THREE.Vector3(glass.x, floorAt(glass.x, glass.z), glass.z), chest = new THREE.Vector3();
+  const village = world.village!, stands = village.def.stands ?? {}, p = log.of(HEARTHWICK), glass = village.lamp, foot = new THREE.Vector3(glass.x, floorAt(glass.x, glass.z), glass.z);
   const { way } = world.map, north = way ? new THREE.Vector3(way.x, 0, way.z) : null; // `leaves`: she has just told of Oswin, and the light shows the way to him
   const lit = () => villageLit(HEARTHWICK), to = (s: Tale) => { if (p.step < s) { p.step = s; log.save(); } };
   const { nell, posy, corin, linden } = folkOf(world).people, folk: Folk[] = []; // the village's people live in people.ts, and the quest only talks to them
   /** Those who come home with the light and have something to say, from the moment they are there. */
   let away: [who: Villager, says: () => ReturnType<Speaker['begin']>][] = [[posy, inTurn(PASSING.posy)], [corin, () => CORIN], [linden, () => LINDEN]];
-  let gone = false, leaves = false, flare = false, answer = 0, home = lit(), seen = 0; // `home`: everyone has arrived, and the player had a moment with them (`seen`, in seconds). `answer`: seconds left of Nell's words about the wick
+  let gone = false, leaves = false, answer = 0, home = lit(), seen = 0; // `home`: everyone has arrived, and the player had a moment with them (`seen`, in seconds). `answer`: seconds left of Nell's words about the wick
   /** What Linden did is between him, the hero and Nell. It is no task: no guide points to it, and nothing is gained by it. */
   const answered = () => memory.has('linden.told') || memory.has('linden.kept'), asks = () => memory.has('nell.oswin') && memory.has('linden.why') && !answered();
   let waits = !answered(), soup = 0; // Linden, outside
@@ -134,7 +134,7 @@ export function theGreatLamp(here: Here): Errand {
       talk.add({ who: barnaby, news: () => false, begin: () => { if (!answered() || memory.has('barnaby.linden')) return { lines: PASSING.barnaby.home }; memory.add('barnaby.linden'); return { lines: memory.has('linden.told') ? PASSING.barnaby.told : PASSING.barnaby.kept }; } });
     }
   } else {
-    village.on('lit', () => { if (gone) return; flare = true; giveGains(hero.stats, log); hero.health.heal(hero.health.max); });
+    village.on('lit', () => { if (gone) return; giveGains(hero.stats, log); hero.health.heal(hero.health.max); });
   }
   for (const f of folk) world.solid.add(f.root);
 
@@ -147,8 +147,8 @@ export function theGreatLamp(here: Here): Errand {
     run() {
       if (!hasWick()) { answer = 4.5; talk.call(nell, CALLS.notYet, answer); return; } // the lamp itself says what is missing, also to a hero who walked past her
       sounds.play('heal', { at: foot, pitch: -7 });
+      here.wake();
       lightVillage(HEARTHWICK); // saved here, before anything is seen of it, so closing the game halfway loses nothing
-      village.relight();
     },
   });
   talk.add({
@@ -165,8 +165,6 @@ export function theGreatLamp(here: Here): Errand {
       dark.update(dt);
       if (!p.found.includes(HEARD) && memory.has('nell.met')) { p.found.push(HEARD); log.save(); }
       if (home && memory.has('nell.oswin') && p.step < Tale.Onward) { to(Tale.Onward); leaves = true; }
-      if (lit() && !village.lit) sparks.pour(chest.copy(hero.pos).setY(hero.pos.y + 1.1), glass, dt, t, 90); // until it catches
-      if (flare) { flare = false; sparks.burst(glass, t, 40, 2.4); }
       nell.hail = news();
       for (const f of folk) { f.speaking = talk.with === f; f.update(dt, t, hero.pos); }
       away = away.filter(([who, says]) => { if (!home || !who.visible) return true; talk.add({ who, news: () => false, begin: says }); return false; });
