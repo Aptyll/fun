@@ -116,9 +116,9 @@ export const homecoming: Script = ({ world, hero, pipe, fx, scene, company }) =>
       see(CORIN, STOP.x + 0.45, 1.08, STOP.z - 0.4, 0.165, 2, 334, true, { soft: 0.8 }), see(SEEN - 0.1, STOP.x + 0.42, 1.1, STOP.z - 0.4, 0.158, 2, 334, false, { soft: 0.8 }),
       see(SEEN, HALT.x, 1.45, HALT.z, 0.2, 3, -20, true), see(DUCK - 0.1, HALT.x, 1.5, HALT.z, 0.185, 3, -18),
       see(DUCK, STOP.x + 0.2, 0.85, STOP.z - 0.1, 0.17, 3, 162, true), see(MEET + 0.6, STOP.x + 0.2, 0.85, STOP.z - 0.1, 0.165, 3, 162),
-      see(MEET + 0.7, STOP.x + 0.6, 1.0, STOP.z - 0.8, 0.26, 6, 292, true), see(HOLD - 0.1, STOP.x + 0.5, 0.95, STOP.z - 0.6, 0.24, 6, 294),
-      // both faces, and nothing else moves for as long as it takes
-      see(HOLD, STOP.x + 0.2, 0.95, STOP.z - 0.8, 0.15, 4, 236, true, { soft: 0.5 }), see(NELL - 0.1, STOP.x + 0.2, 0.92, STOP.z - 0.8, 0.14, 4, 236, false, { soft: 0.5 }),
+      see(MEET + 0.7, STOP.x + 0.55, 1.0, STOP.z - 0.9, 0.26, 7, 14, true), see(HOLD - 0.1, STOP.x + 0.4, 0.95, STOP.z - 0.7, 0.24, 7, 12),
+      // her face, their own home behind them, and nothing else moves for as long as it takes. He stays on the right, as when he came running
+      see(HOLD, STOP.x + 0.1, 1.0, STOP.z - 0.8, 0.15, 9, 113, true, { soft: 0.5 }), see(NELL - 0.1, STOP.x + 0.1, 0.95, STOP.z - 0.8, 0.135, 8, 106, false, { soft: 0.5 }),
       see(NELL, NEIGHBOUR.x - 0.35, 1.25, NEIGHBOUR.z, 0.165, 1, -16, true, { soft: 0.6 }), see(WIDE - 0.1, NEIGHBOUR.x - 0.35, 1.25, NEIGHBOUR.z, 0.155, 1, -16, false, { soft: 0.6 }),
       { t: WIDE, cut: true, v: { ...wide, zoom: 1.66 } }, { t: cues.end - 2, v: { ...wide, zoom: 1.74 } },
     ],
