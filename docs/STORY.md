@@ -59,7 +59,8 @@ the road: trimming the lamps.
 
 ## In the game
 - `src/story/lines.ts` holds every story line outside conversations and fights. Change the wording there.
-- `src/ui/caption.ts` shows them low on the screen without stopping play. The opening plays once, and so does each place's line, on the
-  first visit. Add `?story` to the address to see them again.
+- `src/scenes/opening.ts` and `src/scenes/ending.ts` stage the opening and the ending (`docs/SCENES.md`). Each plays by itself once.
+- `src/ui/caption.ts` shows a place's line low on the screen on the first visit, without stopping play. Add `?story` to the address to see
+  everything again.
 - A new map only needs its `name` in `PLACES`. A missing one shows nothing.
-- The ending lines are written but not connected yet. The fight before them exists: the Great Snuffer is the great lamp itself (`docs/SNUFFER.md`).
+- The ending follows the last fight (`docs/SNUFFER.md`). A player who leaves before it plays gets it on walking up to the great lamp.

@@ -11,6 +11,9 @@ import type { Arena, Enemy, Rank } from './enemy';
 import { Beams } from './beams';
 import { Drumlin } from './drumlin';
 import { Floeguard } from './floeguard';
+import { EliteFx } from './elitefx';
+import { Names } from './names';
+import { grant, pickPower, type Power, type PowerName } from './powers';
 import { Dunedelver } from './dunedelver';
 import { Galewing } from './galewing';
 import { Geodling } from './geodling';
@@ -41,11 +44,13 @@ export interface Encounter {
   level?: number;
   waves: Spot[][];
 }
-export interface Spot { kind: Kind; x: number; z: number; elite?: boolean; noLoot?: boolean }
+export interface Spot { kind: Kind; x: number; z: number; /** Stronger, with a power: this one, or any that suits it. */ elite?: boolean; power?: PowerName; noLoot?: boolean }
 
 const APART = 0.42; // seconds between two blows, long enough to dodge one and see the next
 const FORGET = 21; // metres from the fight at which enemies give up the chase
 const REST = 240; // seconds until a beaten fight fills again, once the hero is far away
+const PACK = 3; // from so many enemies on, a fight may bring forth an elite that is not planned
+const CHANCE = { first: 0.3, again: 0.65 }; // of that, on the first visit and when the place has filled again
 const CLIMB = 4; // levels it can gain that way, so a long stay on one map does not run away
 
 interface Fight { plan: Encounter; level: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number }
@@ -57,25 +62,30 @@ export class Enemies {
   private all: Enemy[] = [];
   private standing: Enemy[] = [];
   private hazards: Hazards; private beams: Beams; private gusts: Gusts; private bars: Bars;
+  private light: EliteFx; private names: Names; private powers: Power[] = [];
+  /** Decides about unplanned elites, 0 to 1. Tests and pictures set it to `() => 1`, so nothing comes by chance. */
+  luck: () => number = Math.random;
   private arena: Arena;
   private lastTurn = 0;
   private due: { by: Enemy; at: number; flies: boolean }[] = []; // blows on their way
   /** 0 when nobody hunts the hero, towards 1 for a pack or a big enemy up close. */
   heat = 0;
 
-  constructor(pipe: Pipeline, private scene: THREE.Object3D, glow: THREE.Object3D, private hero: Hero, fight: Combat, fx: CombatFx, warnings: Telegraphs) {
+  constructor(pipe: Pipeline, private scene: THREE.Object3D, glow: THREE.Object3D, private hero: Hero, fight: Combat, fx: CombatFx, warnings: Telegraphs, camera: THREE.Camera) {
     const own = this;
     this.hazards = new Hazards(pipe, glow, fight, fx, warnings, hero);
     this.beams = new Beams(pipe, glow);
     this.gusts = new Gusts(pipe, glow);
     this.bars = new Bars(glow);
+    this.light = new EliteFx(pipe, glow, fight, hero);
+    this.names = new Names(camera);
     this.arena = {
       hero, fight, fx, warnings, hazards: this.hazards, beams: this.beams, gusts: this.gusts, rnd: rng(4711), time: 0,
       get crowd() { return own.standing; },
       turn: (e, lands, flies) => this.turn(e, lands, flies),
       join: (e, beside) => { this.add(e); this.fights.flatMap((f) => f.waves).find((w) => w.includes(beside))?.push(e); },
     };
-    fight.on('revive', () => { this.hazards.clear(); for (const f of this.fights) this.rest(f); });
+    fight.on('revive', () => { this.hazards.clear(); this.light.clear(); for (const f of this.fights) this.rest(f); });
   }
 
   /** Downloads the models a map's fights need. */
@@ -91,8 +101,13 @@ export class Enemies {
     this.fights = plans.map((plan) => this.fill(plan, plan.level ?? 1));
   }
 
+  /** Scenes hide everyone for a while. */
+  show(on: boolean) { for (const e of this.all) e.body.root.visible = on; }
+
   clear() {
+    for (const p of this.powers) p.dispose();
     for (const e of this.all) e.dispose();
+    this.powers = []; this.light.clear(); this.names.clear();
     this.due = []; this.all = []; this.standing = []; this.fights = [];
     this.hazards.clear();
     this.heat = 0; this.lastTurn = -1e9;
@@ -100,7 +115,11 @@ export class Enemies {
   }
 
   private fill(plan: Encounter, level: number): Fight {
-    const waves = plan.waves.map((w) => w.map((s) => this.spawn(s.kind, s.x, s.z, { level, elite: !!s.elite }, s.noLoot)));
+    const again = level > (plan.level ?? 1), all = plan.waves.flat(), late = plan.waves.at(-1)!;
+    // where many fight, one of the last wave may be more than it seems; easy places stay easy the first time
+    const risen = !all.some((s) => s.elite) && all.length >= PACK && level > 1 && this.luck() < (again ? CHANCE.again : CHANCE.first) ? late[Math.floor(this.luck() * late.length)] : null;
+    const rank = (s: Spot, w: Spot[]) => (s.elite || s === risen ? { level, elite: true, power: (!again && s.power) || pickPower(s.kind, w.length < 2, this.luck) } : { level, elite: false });
+    const waves = plan.waves.map((w) => w.map((s) => this.spawn(s.kind, s.x, s.z, rank(s, w), s.noLoot)));
     return { plan, level, wave: 0, waves, on: false, since: 0, done: 0 };
   }
 
@@ -108,6 +127,7 @@ export class Enemies {
   spawn(kind: Kind, x: number, z: number, rank: Rank = { level: 1, elite: false }, noLoot = false): Enemy {
     const e = new KINDS[kind](this.models[kind]!, this.arena, x, z, this.arena.rnd() * Math.PI * 2, rank);
     e.noLoot = noLoot;
+    if (rank.power) this.powers.push((e.power = grant(rank.power, e, this.arena, this.light)));
     this.add(e);
     return e;
   }
@@ -171,7 +191,11 @@ export class Enemies {
       this.all = this.all.filter((e) => !e.gone);
     }
     if (this.standing.some((e) => e.health.dead)) this.standing = this.standing.filter((e) => !e.health.dead);
+    for (const p of this.powers) p.update(dt);
+    if (this.powers.some((p) => p.over)) this.powers = this.powers.filter((p) => { if (p.over) p.dispose(); return !p.over; });
     this.hazards.update(t);
+    this.light.update(t);
+    this.names.update(t, this.standing, pos);
     this.beams.update();
     this.gusts.update(t);
     this.bars.update(dt, this.standing);
