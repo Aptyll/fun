@@ -304,7 +304,7 @@ export class Gatewarden extends Boss<ClipName> {
 
   /** Beaten. The pink goes out, a gold light comes on, and it sets its gate down over the road. */
   private soften() {
-    const { fx, reward } = this.s;
+    const { fx, owe } = this.s;
     this.calmDown();
     this.state = 'calm';
     this.vel.set(0, 0, 0); this.shake = 1;
@@ -316,12 +316,13 @@ export class Gatewarden extends Boss<ClipName> {
     this.play('soften', {}, 0.1);
     this.after(1.4, () => this.bar.say(LINES.calm, this.time, 3));
     const drops: Rarity[] = ['legendary', 'rare', 'rare', 'magic', 'magic', 'common'];
-    drops.forEach((rarity, i) => this.after(2.3 + i * 0.16, () => {
+    const throws = owe(drops, REWARD); // stored together with the victory, so closing the game now costs neither and gives neither twice
+    found.add(FREED);
+    drops.forEach((_, i) => this.after(2.3 + i * 0.16, () => {
       const a = this.heading + (i - (drops.length - 1) / 2) * 0.34, d = 3.0 + (i % 2) * 1.1, at = V(this.pos.x + Math.sin(a) * d, 0, this.pos.z + Math.cos(a) * d);
       const off = Math.hypot(at.x - arena.x, at.z - arena.z);
       if (off > arena.r - 0.5) at.set(arena.x + ((at.x - arena.x) / off) * (arena.r - 0.5), 0, arena.z + ((at.z - arena.z) / off) * (arena.r - 0.5));
-      if (i === 0) found.add(FREED); // not before the rewards are out
-      reward(this.body.point('torso', 0, 0.6, 1.1), at.setY(floorAt(at.x, at.z) + 0.05), rarity, REWARD);
+      throws[i](this.body.point('torso', 0, 0.6, 1.1), at.setY(floorAt(at.x, at.z) + 0.05));
     }));
     this.after(3.2, () => { this.spot = this.rested; });
     let t = 3.6;
