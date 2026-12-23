@@ -7,6 +7,7 @@ import { Flame } from '../scenes/lights';
 import { isHome, onHome, onVillageLit, villageLit } from '../quests/villages';
 import type { FullMood } from '../sky/blend';
 import type { Sky } from '../sky/sky';
+import { inThisLand } from '../world/land';
 import { heightAt } from '../world/layout';
 import { CUES } from './cues';
 import { buildDawn, type Dawn } from './dawn';
@@ -80,7 +81,7 @@ export class Village {
     sky.veil = (m) => this.veil(m);
     this.show(-1);
     this.recall();
-    this.deaf = [onVillageLit((id) => { if (id === map && !this.led) this.relight(); }), onHome(() => this.shut())];
+    this.deaf = [onVillageLit(inThisLand((id: string) => { if (id === map && !this.led) this.relight(); })), onHome(inThisLand(() => this.shut()))];
   }
 
   /** Puts everything as the saved game has it: the lamp, and who is home. The first map is built before that is known, so it is told once more. */
@@ -110,6 +111,9 @@ export class Village {
   settle() { this.led = false; this.show(1e6); }
 
   private show(seconds: number) {
+    const hour = this.def.hour ?? 'dusk';
+    if (seconds < 0) this.sky.keeps = hour;
+    else if (this.sky.keeps) { if (seconds < this.last) this.sky.begin(hour); else this.sky.keeps = null; } // it wakes into an evening, whenever the hero came; a village found awake has the hour of the world
     this.now = seconds;
     const { cues, lamp } = this, burns = smoothstep(seconds, cues.catch, cues.catch + 1.2), flare = Math.exp(-Math.max(0, seconds - cues.catch) * 1.4) * burns;
     this.radius = this.reach(seconds);
@@ -191,11 +195,12 @@ export class Village {
     this.horizon.sunward.set(m.sunDir[0], m.sunDir[2]).normalize();
   }
 
-  dispose() { this.deaf.forEach((f) => f()); U.uFront.value.set(0, 0, 0, 0); U.uMurk.value = 0; U.uLull.value = 0; U.uLamp.value.w = 0; this.shine.dispose(); this.signs.dispose(); }
+  dispose() { this.deaf.forEach((f) => f()); this.shine.dispose(); this.signs.dispose(); }
 }
 
-/** Asleep it looks the same by day and at night, so it is brightened at night, but only so far that it stays darker than it will be awake. */
+/** What a sleeping village's light is to the map's own, so that it looks the same at any hour. Limited as a whole and not colour by colour, which would tint it. */
 function ratio(out: THREE.Color, asleep: THREE.Color, power: number, own: Mood['sun'], ownPower: number) {
-  const r = (a: number, b: number) => Math.min(2.1, (a * power) / Math.max(1e-3, b * ownPower));
+  const r = (a: number, b: number) => (a * power) / Math.max(1e-3, b * ownPower);
   out.setRGB(r(asleep.r, own.r), r(asleep.g, own.g), r(asleep.b, own.b));
+  out.multiplyScalar(Math.min(1, 4 / Math.max(out.r, out.g, out.b)));
 }

@@ -35,5 +35,5 @@
 #asks button:hover kbd { color: inherit; }
 #asks .time { height: 2px; margin-top: 10px; background: var(--gold); transform-origin: 0 50%; opacity: .7; }
 
-[data-title] :is(#party, #asks), body:has(#gear:not([hidden])) #asks { opacity: 0 !important; visibility: hidden; }
+[data-title] :is(#party, #asks), body:has(:is(#gear, #pet):not([hidden])) #asks { opacity: 0 !important; visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #party .member { animation: none; } #asks { transition: none; } }

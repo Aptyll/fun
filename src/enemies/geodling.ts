@@ -7,9 +7,9 @@ import { Feet, type Model } from './body';
 import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const GEODLING: Nature = {
-  kind: 'geodling', surface: 'stone', health: 88, damage: 12, radius: 0.62, height: 1.6, weight: 2.4, scale: 1.05, nimble: 6, turning: 5, menace: 0.38,
+  kind: 'geodling', surface: 'stone', health: 88, damage: 12, radius: 0.62, height: 1.6, weight: 2.4, scale: 1.05, nimble: 6, turning: 5, menace: 0.38, balance: { size: 4.5, opens: 1.4 },
 };
-const HALF: Nature = { ...GEODLING, kind: 'geodling-half', health: 22, damage: 7, radius: 0.42, weight: 1.1, nimble: 10, turning: 10, menace: 0.2 };
+const HALF: Nature = { ...GEODLING, balance: undefined, kind: 'geodling-half', health: 22, damage: 7, radius: 0.42, weight: 1.1, nimble: 10, turning: 10, menace: 0.2 };
 
 const REAR = 0.8, STOMP = 1.9, RING = 5.2, SPREAD = 0.85, SET = 1.05; // rears up, crushes this circle, then a ring runs out this far in SPREAD seconds
 const AGAIN = 0.4; // an elite stomps twice, with this pause between
@@ -24,7 +24,7 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3(), UP = new THREE.Vector3(0
  */
 export class Geodling extends Enemy {
   private feet: Feet;
-  private wait: number; private stomps = 0; private firm = 0;
+  private wait: number; private stomps = 0;
   private ring: Telegraph | null = null; private rang = new Set<Prey>();
   private sink = 1; private lift = 0; private bright = 0; private crack = 0; private step = 0;
 
@@ -42,16 +42,12 @@ export class Geodling extends Enemy {
 
   get attacking() { return this.state === 'rear' || (this.state === 'set' && this.stomps > 1); }
 
-  protected stagger(hit: Hit) {
-    if (hit.power <= 1.4 || this.firm > 0) return false;
-    this.firm = 3;
-    return true;
-  }
+  protected stagger() { return false; }
 
   protected think(dt: number) {
     const { hero, warnings } = this.arena, to = this.toHero(P), d = to.length(), facing = Math.atan2(to.x, to.z);
     if (d > 1e-3) to.divideScalar(d);
-    this.wait -= dt * DIFFICULTY.tempo; this.firm -= dt;
+    this.wait -= dt * DIFFICULTY.tempo;
     switch (this.state) {
       case 'wake':
         this.face = facing;

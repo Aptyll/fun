@@ -46,7 +46,7 @@ export const MERCY = 30;
 export const REWARD = 3;
 
 /** Before `bossHarm` in src/game/difficulty.ts. What is easy to see coming hits hardest; rings and stomps, which catch careful players too, cost little. */
-export const DAMAGE = { slam: 23, sweep: 17, stone: 9, charge: 26, stomp: 9, wave: 6 };
+export const DAMAGE = { slam: 30, sweep: 22, stone: 12, charge: 34, stomp: 12, wave: 8 };
 export type MoveName = 'slam' | 'sweep' | 'toss' | 'charge' | 'stomp' | 'waves';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */

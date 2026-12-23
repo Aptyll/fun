@@ -45,6 +45,8 @@ export class Sky {
   private spells: Partial<Record<Weather, Spell>>;
   private time = asked.get('time');
   private kinds = asked.get('weather')?.split(',') ?? null;
+  /** An hour the map keeps to for now, such as the dusk over a sleeping village. Null lets time run. */
+  keeps: string | null = null;
   private rush = 0; // minutes still to hurry through
   private at: { from: string; to: string; k: number } = { from: '', to: '', k: 0 };
 
@@ -84,6 +86,17 @@ export class Sky {
     this.blend();
   }
 
+  /** Lets time run from the start of an hour, such as the evening on which a village wakes. It is always the next one, so the clock never runs back. */
+  begin(name: string) {
+    const i = this.hours.findIndex((h) => h.name === name), long = (h: { hold: number; turn: number }[]) => h.reduce((s, { hold, turn }) => s + hold + turn, 0), day = long(this.hours);
+    this.keeps = null;
+    if (i < 0) return;
+    const start = long(this.hours.slice(0, i));
+    clock = start + Math.max(0, Math.ceil((clock - start) / day)) * day;
+    this.rush = 0;
+    this.blend();
+  }
+
   /** Hurries through to the next time of day. */
   nextHour() {
     const { i, t } = this.locate(clock), h = this.hours[i];
@@ -120,7 +133,7 @@ export class Sky {
   }
 
   private blend() {
-    const { hours, live, at } = this, stay = hours.find((h) => h.name === this.time);
+    const { hours, live, at } = this, stay = hours.find((h) => h.name === (this.time ?? this.keeps));
     const { i, t } = stay ? { i: hours.indexOf(stay), t: 0 } : this.locate(clock), h = hours[i], next = hours[(i + 1) % hours.length];
     const k = smoothstep(t, h.hold, h.hold + h.turn);
     at.from = h.name; at.to = next.name; at.k = k;

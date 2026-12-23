@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
 import type { Pipeline } from '../render/pipeline';
+import { Balance, BREAK } from '../game/balance';
 import type { Combat, Fighter, Hit, Prey } from '../game/combat';
 import { gather } from '../enemies/prey';
 import type { Surface } from '../world/combatfx';
@@ -32,6 +33,7 @@ export interface Ring { x: number; z: number; r: number }
 export interface Act<C extends string> { name: C; t: number; speed: number; end: number; cues: [number, () => void][];
   /** Keeps turning towards its target until this moment of the clip. */ aim: number; follow?: () => void; then?: () => void }
 
+const OPENED = new THREE.Color(1.6, 0.9, 0.2);
 /** Seconds the ground glows before a ring leaves it. */
 const GLOW = 0.5;
 
@@ -51,6 +53,15 @@ export abstract class Boss<C extends string = string> implements Fighter {
   abstract get surface(): Surface;
   abstract get armour(): number;
   abstract get fighting(): boolean;
+  /** Blows wear it down like any big enemy. When it breaks, `topple` runs. */
+  readonly balance = new Balance(BREAK.boss, BREAK.bossPace);
+  /** Helpless already, for whatever reason: blows don't wear its balance then, or one opening would lead straight to the next. */
+  protected abstract get helpless(): boolean;
+  /** Its shell is shut: blows slide off and move nothing. */
+  protected get shell() { return false; }
+  /** Falls out of whatever it was doing and stands open for `balance.opens` seconds. */
+  protected abstract topple(): void;
+  get winding() { return this.state === 'move' && !this.helpless; }
   /** 0, 1 or 2: which part of the fight. */
   part = 0;
   protected abstract readonly clips: Record<C, Clip>;
@@ -121,6 +132,22 @@ export abstract class Boss<C extends string = string> implements Fighter {
   }
   /** A move for `foe` begins. The next one may be for somebody else. */
   protected spent() { this.since = this.foe === this.s.hero ? this.since + 1 : 0; this.chosen = false; }
+  /** Every frame: when it can be broken, and finding its feet again. */
+  protected poise(dt: number) {
+    const { balance: b, state } = this;
+    if (state === 'asleep' || state === 'leave' || state === 'calm') b.reset();
+    else if (state === 'shift') b.stand();
+    b.firm = state !== 'ready' && state !== 'move';
+    b.takes = this.helpless || this.shell ? 0 : 1;
+    b.update(dt);
+    if (this.fighting && this.helpless && (this.motes += dt * 34) > 1) { // gold sparks rise from it as long as it is helpless: strike now
+      this.motes %= 1;
+      const a = Math.random() * 6.283, r = this.radius * (0.8 + Math.random() * 0.5);
+      this.s.fx.mote(V(this.pos.x + Math.sin(a) * r, this.pos.y + 0.3 + Math.random() * this.height * 0.7, this.pos.z + Math.cos(a) * r), V(Math.sin(a) * 0.4, 1.6, Math.cos(a) * 0.4), OPENED);
+    }
+  }
+  private motes = 0;
+
   protected tell(what: BossMoment, move?: string, at?: THREE.Vector3) { tellBoss(what, { boss: this.kind, phase: this.part + 1, move, at }); }
 
   protected ease(seconds: number) { this.from.set(this.pose); this.fade = 0; this.fadeFor = seconds; }

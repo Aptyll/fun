@@ -1,6 +1,9 @@
 // The ground of the map being played: its outline, paths and heights. Each map supplies the data (see src/maps), and
 // everything that builds or walks the world asks here. useLayout() switches maps; every export below then follows.
+// Each land has its own copy (see land.ts).
 // World axes: +x is screen right, -z is screen up (away from the camera), y is height. 1 unit = 1 metre.
+
+import { perLand } from './land';
 
 export type P2 = [number, number];
 
@@ -64,7 +67,7 @@ export function useLayout(l: Layout) {
     const ring = catmull(k.outline, true, 6), xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
     return { ...k, ring, lines: ringOf(ring), box: [Math.min(...xs) - 6, Math.max(...xs) + 6, Math.min(...zs) - 6, Math.max(...zs) + 6] };
   });
-  BLOCKERS.length = 0;
+  BLOCKERS = [];
 }
 
 /**
@@ -206,7 +209,12 @@ export function rng(seed: number) {
   };
 }
 
-/** Circles the hero cannot walk through. Filled in as props are placed. */
-/** Where nobody can walk. `low` ones, such as a parapet, can be seen and reached over. */
-export const BLOCKERS: { x: number; z: number; r: number; low?: boolean }[] = [];
+/** Circles where nobody can walk, filled in as props are placed. `low` ones, such as a parapet, can be seen and reached over. */
+export let BLOCKERS: { x: number; z: number; r: number; low?: boolean }[] = [];
 export const block = (x: number, z: number, r: number, low = false) => BLOCKERS.push(low ? { x, z, r, low } : { x, z, r });
+
+perLand(
+  () => ({ TELEPORTER, OUTLINE, PLAZAS, relief, LEDGES, rim, roads, BLOCKERS, ice }),
+  (v) => { ({ TELEPORTER, OUTLINE, PLAZAS, relief, LEDGES, rim, roads, BLOCKERS, ice } = v); lastX = NaN; },
+  () => ({ TELEPORTER: [0, 0] as P2, OUTLINE: [], PLAZAS: [], relief: undefined, LEDGES: [], rim: new Lines(), roads: new Lines(), BLOCKERS: [], ice: undefined }),
+);

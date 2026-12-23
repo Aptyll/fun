@@ -1,4 +1,3 @@
 # Lists where two threads often add a line in the same place: keep both
-README.md merge=union
 docs/CODE.md merge=union
 tools/blender/kits.txt merge=union

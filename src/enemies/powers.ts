@@ -288,7 +288,7 @@ class Drawing extends Power {
     }
     const { pull } = this;
     pull.t += dt;
-    if (me.reeling) { this.unpull(); this.wait = every * 0.6; return; } // a heavy blow breaks it off
+    if (me.reeling) { this.unpull(); this.wait = every * 0.6; return; } // its balance broke
     if (pull.t < seconds) {
       for (const p of arena.prey) {
         const away = flat(me.pos, p.pos);

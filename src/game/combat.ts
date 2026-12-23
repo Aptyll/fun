@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CombatFx, Surface } from '../world/combatfx';
 import { HOSTILE } from '../world/telegraph';
+import type { Balance } from './balance';
 import { wrap } from './ease';
 import type { Health } from './health';
 
@@ -34,6 +35,10 @@ export interface Fighter {
    * Below a half the blow counts as turned aside: it clangs, and `hit.turned` is true.
    */
   lets?(blow: Blow, way: THREE.Vector3, power: number): number;
+  /** What its attackers wear down, see balance.ts. Without it, it can't be broken open. */
+  readonly balance?: Balance;
+  /** True while it winds up or strikes: blows wear its balance down faster then. */
+  readonly winding?: boolean;
   /** 0 to 1: how much slower it walks for now. Whoever sets it also takes it back. */
   slowed?: number;
   /** Runs after a blow took health, also for the last one. React here: flinch, slide along `hit.push`, fall apart when `hit.fatal`. */
@@ -63,6 +68,8 @@ export interface Blow {
   /** Fire and the like that keeps burning: it hurts, but nobody flinches or loses their footing. */
   lingering?: boolean;
   crit?: boolean;
+  /** How much it wears the target's balance down, times what its power says (1 unless given). */
+  wear?: number;
   /** Shows no flash, sparks and light of its own, because whoever deals it draws the whole effect. */
   quiet?: boolean;
   /** Way the blow travels. Left out: from attacker to target. */
@@ -86,6 +93,8 @@ export interface Hit extends Blow {
   power: number;
   /** A shield or shell took most of it. */
   turned: boolean;
+  /** This blow broke its balance. */
+  broke: boolean;
   /** Velocity to start sliding at, on the ground plane, weight already counted. */
   shove: THREE.Vector3;
 }
@@ -97,8 +106,12 @@ interface Events {
   hit: Hit;
   /** Health reached zero. `target.side` tells whether an enemy was beaten or the hero fell. */
   death: Hit;
+  /** A blow broke a fighter's balance: it stands open now. Follows its `hit`. */
+  break: Hit;
   /** A blow met a target that was `safe`. */
   evade: { target: Fighter; blow: Blow };
+  /** A fighter dodged a blow at the last moment. */
+  narrow: Fighter;
   /** The hero begins a move: 'slash', 'backslash', 'slam', 'whirl', 'roll' and so on. */
   act: { hero: Fighter; move: string };
   /** The moment a hero's attack lands, hit or miss. `at` is the middle of the area it covers. */
@@ -147,21 +160,34 @@ export class Combat {
     if (away.lengthSq() < 1e-6) away.set(0, 0, 1);
     away.normalize();
     const power = (blow.power ?? 1) * (blow.crit ? 1.35 : 1), share = target.lets?.(blow, away, power) ?? 1, turned = share < 0.5;
-    const lost = target.health.hit((share * blow.damage * 100) / (100 + (target.armour ?? 0)));
+    const lost = target.health.hit((share * (target.balance?.gain ?? 1) * blow.damage * 100) / (100 + (target.armour ?? 0)));
+    if (target.side === 'hero' && lost > 0 && !blow.lingering) blow.from?.balance?.steady();
+    const fatal = target.health.dead, broke = !fatal && !!target.balance?.bear(blow, power * Math.sqrt(power > 1.4 ? 1 : Math.min(1, share)), !!target.winding); // a guard softens light blows, and none of a heavy one
     const at = target.pos.clone().addScaledVector(away, -target.radius * 0.8).setY(target.pos.y + Math.min(1.1, target.height * 0.6));
     const hit: Hit = {
-      ...blow, target, lost, power, turned, at, fatal: target.health.dead, dir: (blow.dir ?? away).clone().normalize(),
+      ...blow, target, lost, power, turned, broke, at, fatal, dir: (blow.dir ?? away).clone().normalize(),
       shove: away.multiplyScalar((blow.push ?? 0) / target.weight),
     };
     const apart = target.side === 'ally' || blow.from?.side === 'ally'; // the camera and the held action answer to the player's own blows only
     if (!blow.quiet || turned) this.fx.impact(at, { dir: hit.dir, surface: turned ? 'metal' : target.surface, tint: target.side === 'hero' ? HOSTILE : undefined, power: turned ? 0.7 : power, floor: target.pos.y, apart });
     if (target.side === 'prop') this.pause(0.015);
     else if (!apart && (hit.fatal || power >= 0.5)) this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.02 * power); // quick blows barely hold the action and small burns not at all, or fights stutter
+    if (broke) this.crack(hit, apart);
     target.hurt?.(hit);
     this.tell('hit', hit);
+    if (broke) this.tell('break', hit);
     if (hit.fatal) this.tell('death', hit);
     return hit;
   }
+
+  /** The moment a balance breaks: time hangs, then the blow goes through. Time does not hang for blows that are not the player's own. */
+  private crack({ target, dir }: Hit, apart: boolean) {
+    if (!apart) { this.pause(0.12); this.linger(target.weight === Infinity ? 0.5 : 0.28); }
+    this.fx.sunder(target.pos.clone().setY(target.pos.y + target.height * 0.55), dir, Math.max(0.8, Math.min(2.4, target.height * 0.7)), target.pos.y);
+  }
+
+  /** `f` dodged at the last moment: the world hangs for a breath. */
+  narrow(f: Fighter) { this.linger(0.22); this.fx.narrow(f.pos.clone().setY(f.pos.y + f.height * 0.5), f.pos.y); this.tell('narrow', f); }
 
   /** Shows that a blow slipped past `f`. */
   slip(f: Fighter) { this.fx.slip(f.pos.clone().setY(f.pos.y + f.height * 0.5), f.pos.y); }

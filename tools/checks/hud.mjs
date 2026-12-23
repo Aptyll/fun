@@ -22,6 +22,15 @@ export default {
     hero.place(spawn.x, spawn.z, 0);
     if (hero.energy.ratio < 1) return 'The hero came back without full energy';
   },
+  'the orbs stay full when the window changes size behind a menu': () => {
+    const { health } = fun.hud, S = health.view.width, filled = () => { const { data } = health.g.getImageData(health.view.width / 2, Math.round(health.view.width * 0.7), 1, 1); return data[3] > 200 && data[0] > data[2]; };
+    health.update(1, 0, 100, 100);
+    if (!filled()) return 'The orb was empty to begin with';
+    health.resize(S / (health.r * 2) * 1.5); // and no update follows, as while the game is paused
+    const kept = filled();
+    health.resize(S / (health.r * 2));
+    return kept ? '' : 'The orb went blank';
+  },
   'energy returns by itself, and once for each plain attack that lands': () => {
     const { hero, fight, THREE } = fun, still = new THREE.Vector3(), { spawn } = places.world.map;
     hero.place(spawn.x, spawn.z, 0);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { campfire } from '../../world/campfire';
 import { buildCanyon, tinyTree } from '../../world/canyon';
 import { CANYON_COLOR } from '../../world/assets';
+import { piece } from '../../world/land';
 import { edgeDist, fbm2, pathDist, smooth } from '../../world/layout';
 import { bedded } from '../../world/rock';
 import type { GroundPaint } from '../../world/terrain';
@@ -36,7 +37,9 @@ const mood: Mood = {
 };
 /** The cliffs' day, with every sun moved to the camera's side. */
 const sky = (() => {
-  const plan = autumnSky(mood);
+  const plan = autumnSky(mood), dusk = plan.day?.find((d) => d.name === 'dusk');
+  // the evening everybody comes home: the sun is almost gone, so shadows are blue-violet and what is warm comes from lamps and windows
+  if (dusk) dusk.mood = { ...dusk.mood, sun: rgb(1.0, 0.50, 0.34), sunPower: 1.7, sky: rgb(0.22, 0.31, 1.0), bounce: rgb(0.13, 0.12, 0.38), skyPower: 0.92, lightTint: rgb(1.02, 0.99, 0.98), lampPower: 42, lanternPower: 5.2, exposure: 0.62, haze: rgb(0.17, 0.12, 0.25), envTint: rgb(0.62, 0.62, 1.0) };
   return { ...plan, day: plan.day?.map((d) => ({ ...d, mood: d.mood === mood ? mood : { ...d.mood, sunDir: [d.mood.sunDir[0], d.mood.sunDir[1], Math.abs(d.mood.sunDir[2]) + 0.24] as Mood['sunDir'] } })) };
 })();
 
@@ -51,11 +54,11 @@ export const town: MapDef = {
     own: { town: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, homes: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, market: { ground: 0.12, rim: 0.4, hearth: true }, supper: { ground: 0.1, rim: 0.4, hearth: true } },
     dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR) },
   },
-  build: (A) => [
-    buildTown(A),
-    buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')] }),
-    buildFoliage(A), buildFallingLeaves(),
-  ],
-  air: (_A, pipe) => [campfire(pipe, FIRE.x, FIRE.z, { tall: 1.4, wide: 0.38 })],
+  *build(A) { return [
+    yield* buildTown(A),
+    yield* buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')] }),
+    yield* buildFoliage(A), yield* piece(buildFallingLeaves),
+  ]; },
+  *air(_A, pipe) { return [campfire(pipe, FIRE.x, FIRE.z, { tall: 1.4, wide: 0.38 })]; },
   live(_dt, _hero, _sky, village) { wake(village); },
 };

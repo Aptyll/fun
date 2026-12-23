@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { patch } from '../../render/material';
+import { type Pieces } from '../../world/land';
 import { rng } from '../../world/layout';
 
 /**
@@ -155,7 +156,7 @@ export const SHAPES: Record<'glassA' | 'glassB' | 'glassC' | 'elder', TreeShape>
 };
 
 /** A tree of living glass: twisted trunk, limbs that lift flat plates of leaves, and long drops hanging from their rims. */
-export function tree(s: TreeShape): THREE.BufferGeometry {
+export function* tree(s: TreeShape): Pieces<THREE.BufferGeometry> {
   const r = rng(s.seed * 97), f = new Facets(r), R = s.r, wood: Tint = { root: s.tint.root.clone().lerp(C('#8fd8d0'), 0.2), tip: s.tint.tip.clone().lerp(s.tint.root, 0.45) };
   const top = V(s.lean[0], s.h, s.lean[1]);
   const spine = [V(0, -0.5, 0), V(0, 0.25, 0), V(-s.lean[0] * 0.6, s.h * 0.22, 0.12 * R), V(-s.lean[0] * 0.2, s.h * 0.45, -0.3 * R), V(s.lean[0] * 0.5, s.h * 0.72, 0.2 * R), top];
@@ -169,6 +170,7 @@ export function tree(s: TreeShape): THREE.BufferGeometry {
     prism(f, V(Math.cos(a) * q, -0.1, Math.sin(a) * q), V(Math.cos(a) * l, 1, Math.sin(a) * l), R * (1.2 + r() * 2.0), R * (0.16 + r() * 0.2), s.tint);
   }
   for (const [px, py, pz, pr, ph] of s.plates) {
+    yield;
     const end = V(px, py - ph * 0.45, pz), from = spine[4].clone().lerp(top, r()), run = end.clone().sub(from), rr = R * (0.36 + 0.12 * pr);
     const elbow = from.clone().add(V(run.x * 0.5, run.y * 0.28, run.z * 0.5)).add(V(-run.z, 0, run.x).multiplyScalar((r() - 0.5) * 0.35));
     limb(f, [from, elbow, end], [rr, rr * 0.72, rr * 0.3], 5, wood, 0.4, 0.75);
@@ -179,6 +181,7 @@ export function tree(s: TreeShape): THREE.BufferGeometry {
     // leaves shingle over a dome, tips hanging outward; a darker lining behind them closes the gaps
     const n = Math.round((pr * pr * 11) / (s.leaf * s.leaf)), hue = (r() - 0.5) * 0.24, tone = new THREE.Color(), [deep, flank, crown] = s.foliage;
     for (let i = 0; i < n; i++) {
+      if (i % 100 === 0) yield;
       const lining = i % 5 === 4, y = 1 - ((i + r()) / n) * 1.42, a = i * 2.39996 + r() * 0.6, q = Math.sqrt(Math.max(0, 1 - y * y)), out = V(Math.cos(a), 0, Math.sin(a));
       const lump = 1 + 0.16 * Math.sin(a * 3 + px * 5) * q + 0.10 * Math.sin(a * 7 + y * 6 + pz * 3) + (r() - 0.5) * 0.10, k = lining ? 0.72 : lump;
       const round = V(out.x * q / pr, y / ph, out.z * q / pr).normalize();
@@ -193,6 +196,7 @@ export function tree(s: TreeShape): THREE.BufferGeometry {
       prism(f, V(px + Math.cos(a) * q, py - ph * 0.55, pz + Math.sin(a) * q), V((r() - 0.5) * 0.15, -1, (r() - 0.5) * 0.15), L, L * 0.09, s.tint, { sides: 4, phase: r() * 6.28, sway: 0.2, t0: 0.5, waist: 0.3 });
     }
   }
+  yield;
   return f.geo();
 }
 
