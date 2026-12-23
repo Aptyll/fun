@@ -16,6 +16,7 @@ import { WayOn } from './world/way';
 import { World } from './world/world';
 import { CombatFx } from './world/combatfx';
 import { Enemies } from './enemies/enemies';
+import { WorldEvents } from './events/events';
 import { Telegraphs } from './world/telegraph';
 import { showBench } from './dev/bench';
 import { FxPreview } from './dev/fxpreview';
@@ -53,8 +54,7 @@ import { AbilityScreen } from './ui/abilities';
 import { Quests } from './quests/quests';
 import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
-import { HealthBar } from './ui/healthbar';
-import { SkillRow } from './ui/skillrow';
+import { Hud, slots } from './ui/hud';
 import * as loading from './ui/loading';
 import { pauseMenu } from './ui/pause';
 import { elsewhere } from './ui/elsewhere';
@@ -108,8 +108,7 @@ async function start() {
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
-  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
-  const skills = new SkillRow(hero, hero.forms.list.filter((a) => a.role !== 'dodge'), document.querySelector('#health')!);
+  const hud = new Hud(hero, slots(hero.forms.list), document.querySelector('#hint')!), caption = new Caption();
   if (!still && !previewFx) remember(hero.forms);
   const abilities = new AbilityScreen(hero.forms);
   fight.on('death', ({ target }) => { if (target.side === 'enemy' && !(target as { noLoot?: boolean }).noLoot) hero.forms.learn(target.health.max); });
@@ -178,9 +177,10 @@ async function start() {
   fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
   const SKILLS = hero.forms.list.filter((a) => a.role !== 'dodge').map((a, i) => [`skill${i + 1}` as Action, a.move] as const);
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move));
-  skills.follow(input);
+  hud.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
   quests?.enter(world);
+  const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
     if (busy() || e.ctrlKey || e.metaKey || e.altKey) return; // keys belong to the open screen, or to the browser
@@ -189,6 +189,7 @@ async function start() {
     if (!query.has('debug')) return;
     if (e.code === 'KeyU') world.sky.nextHour(); // to try the light and weather
     if (e.code === 'KeyY') world.sky.nextWeather();
+    if (e.code === 'KeyO') events.begin();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); eye.scroll(e.deltaY); }, { passive: false });
   const follow = (dt: number) => eye.follow(dt, hero, boss.lean(), screen);
@@ -223,6 +224,7 @@ async function start() {
   const travel = async (next: MapDef) => {
     await Promise.all([loadAssets(next.skin), Enemies.fetch(next.encounters)]); // download before letting go of the old map, so a lost connection leaves it standing
     loot.leave();
+    events.leave();
     props?.dispose();
     combat.clear();
     warnings.clear();
@@ -301,11 +303,12 @@ async function start() {
         camera,
         combat,
         enemies,
+        events,
         fall,
         fight,
-        healthBar,
         help,
         hero,
+        hud,
         input,
         keys,
         loot,
@@ -319,9 +322,9 @@ async function start() {
         renderer,
         scene,
         scenes: { opening, ending: ending(() => lamp) } as Record<string, Script>,
+        scoreBoss,
         set,
         settings,
-        skills,
         sounds,
         stage,
         sun,
@@ -341,6 +344,7 @@ async function start() {
             enemies.update(dt, t);
             loot.update(dt, t);
             follow(dt);
+            events.update(dt, false);
             world.sky.advance(dt);
           },
         }),
@@ -375,6 +379,7 @@ async function start() {
     boss,
     bossEvents,
     combat,
+    events,
     fall,
     fight,
     hero,
@@ -446,16 +451,15 @@ async function start() {
     if (owed && !stage.on && !busy() && Math.hypot(hero.pos.x + 50, hero.pos.z + 3) < 7) void playEnding();
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
-    for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move)) strike(move);
+    for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move) && hero.affords(move)) strike(move);
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));
     if (!busy() && !stage.on) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);
     music.update(dt);
     loot.update(held, t);
-    healthBar.update(dt, t);
+    hud.update(dt, t);
     action.update(dt, world.map);
-    skills.update(held);
     if (!stage.on) {
       caption.find(world.map.hidden, hero.pos.x, hero.pos.z);
       caption.update(dt);
@@ -467,6 +471,7 @@ async function start() {
       eye.intro = title.share > 0 ? { view, share: title.share } : null;
       if (!eye.intro) title = null;
     }
+    events.update(held, begun && !busy(), stage.on);
     world.sky.advance(held);
     quality.frame(raw * 1000); // before drawing: a new picture size empties the canvas
     tick(t);
