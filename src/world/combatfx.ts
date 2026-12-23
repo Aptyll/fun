@@ -657,6 +657,9 @@ export class CombatFx {
   /** One puff of smoke or steam drifting along `v`. */
   puff(at: THREE.Vector3, v: THREE.Vector3, life: number, size: number, color: THREE.Color) { this.sprite(Kind.Puff, at, v, life, color, size, at.y - 9, 1.2); }
 
+  /** One glowing mote that drifts away. */
+  mote(at: THREE.Vector3, v: THREE.Vector3, color: THREE.Color) { this.sprite(Kind.Ember, at, v, 0.7 + this.r() * 0.5, color, 0.15 + this.r() * 0.1, at.y - 9, 1.2); }
+
   /** Pushes the camera for a moment, for heavy things that hit the ground rather than a target. */
   jolt(v: THREE.Vector3) { if (!settings.calm) this.kickVel.add(v); }
 

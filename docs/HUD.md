@@ -21,6 +21,7 @@ painted by `tools/textures/make_abilities.py`. Look at it with `node tools/hud.m
 | --- | --- | --- |
 | Below 30% health | Red screen edges | The player watches the hero, not the bar |
 | After an enemy is hurt | A thin bar over that enemy, gone when it dies or recovers | Shows whether to press on or back off |
+| After a big enemy, an elite or a boss is hit | A thin gold line under its health, filling with each blow | Shows how close it is to standing open: stay and finish the chain, or step away |
 | Always | Health, energy, abilities, experience and level, along the bottom | What every decision in a fight depends on |
 | When an elite first turns on the hero | Its name over its head for a few seconds | The first word says which power it has, so what to do |
 | During a boss fight | Its name and one slim bar at the top, with a notch where the fight changes; its few spoken lines | Shows how far the fight has come and when to expect something new |

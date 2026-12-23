@@ -16,12 +16,14 @@ export const BREAK = {
   gain: 1.3,
   /** Left alone for so many seconds, it finds its feet again: this share of its balance each second. */
   rest: 3, mends: 0.25,
+  /** Landing a blow on the hero steadies it: this share of what was worn off comes back. Trading blows is a poor way to break anyone. */
+  lands: 0.4,
   /** Each break makes the next one this much harder, up to a limit, so nobody can be kept helpless. */
   wiser: 1.25, most: 1.95,
   /** An elite's balance, times that of a plain one, and that of an elite of a small kind. */
   elite: 1.8, small: 8, smallOpens: 1.6,
   /** A boss: how much it takes, how long it stands open, and its own pace of finding its feet, slow enough to forgive running from a big blow. */
-  boss: { size: 32, opens: 3.2, gain: 1 }, bossPace: { rest: 4, mends: 0.06 },
+  boss: { size: 34, opens: 3, gain: 1 }, bossPace: { rest: 4, mends: 0.06 },
 } as const;
 
 /** `size`: how much it takes. A full chain with any blade is worth about 5. `opens`: seconds it stands open. */
@@ -66,6 +68,9 @@ export class Balance {
 
   /** Stands open for so many seconds, whatever the reason. */
   give(seconds: number) { this.worn = 0; this.left = this.lasts = seconds; }
+
+  /** It landed a blow. */
+  steady() { if (!this.open) this.worn *= 1 - BREAK.lands; }
 
   /** Finds its feet at once, for a new part of a fight. What is worn off stays. */
   stand() { this.left = 0; }

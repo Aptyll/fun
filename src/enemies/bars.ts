@@ -28,7 +28,7 @@ export class Bars {
         if (vQ.y < 0.0) { // the gold line, a little shorter than the bar
           float y = -vQ.y-0.008, x = (vQ.x*vW-0.05)/(vW-0.1);
           if (vF.z < 0.0 || y < 0.0 || x < 0.0 || x > 1.0) discard;
-          vec3 g = x < vF.z ? mix(mix(vec3(0.80,0.46,0.10), vec3(1.0,0.72,0.24), smoothstep(0.5, 0.9, vF.z)), vec3(1.0,0.93,0.70), vF.w) : vec3(0.050,0.032,0.045);
+          vec3 g = x < vF.z ? mix(mix(vec3(0.80,0.40,0.06), vec3(1.0,0.62,0.12), smoothstep(0.5, 0.9, vF.z)), vec3(1.0,0.84,0.42), vF.w) : vec3(0.050,0.032,0.045);
           gl_FragColor = vec4(g, x < vF.z ? 0.98 : 0.6); return;
         }
         vec2 e = vec2(min(vQ.x, 1.0-vQ.x)*vW, min(vQ.y, 0.115-vQ.y)); float in_ = step(0.024, min(e.x,e.y)), x = (vQ.x*vW-0.024)/(vW-0.048);

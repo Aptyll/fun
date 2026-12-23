@@ -143,6 +143,7 @@ export class Combat {
     away.normalize();
     const power = (blow.power ?? 1) * (blow.crit ? 1.35 : 1), share = target.lets?.(blow, away, power) ?? 1, turned = share < 0.5;
     const lost = target.health.hit((share * (target.balance?.gain ?? 1) * blow.damage * 100) / (100 + (target.armour ?? 0)));
+    if (target.side === 'hero' && lost > 0 && !blow.lingering) blow.from?.balance?.steady();
     const fatal = target.health.dead, broke = !fatal && !!target.balance?.bear(blow, power * Math.sqrt(power > 1.4 ? 1 : Math.min(1, share)), !!target.winding); // a guard softens light blows, and none of a heavy one
     const at = target.pos.clone().addScaledVector(away, -target.radius * 0.8).setY(target.pos.y + Math.min(1.1, target.height * 0.6));
     const hit: Hit = {

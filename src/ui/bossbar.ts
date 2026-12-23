@@ -7,10 +7,10 @@ const CSS = `
 #boss .in { position: relative; height: 100%; background: #2a161f; overflow: hidden; clip-path: inherit; }
 #boss i { position: absolute; inset: 0; transform-origin: left; background: #ffd9e6; }
 #boss i + i { background: linear-gradient(#ff8ab8, #f0307e 45%, #a01050); }
-#boss .steady { position: relative; height: 4px; width: calc(100% - 24px); margin: 3px auto 0; background: #1a1119; overflow: hidden; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 4px 100%); }
-#boss .steady u { position: absolute; inset: 1px 0; background: linear-gradient(90deg, #b9771f, #ffc85a); transform: scaleX(0); }
+#boss .steady { position: relative; height: 7px; width: calc(100% - 20px); margin: 2px auto 0; background: #1a1119; overflow: hidden; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 4px 100%); }
+#boss .steady u { position: absolute; inset: 1.5px 0; transform-origin: left; background: linear-gradient(90deg, #b9771f, #ffc85a); transform: scaleX(0); }
 #boss .steady.near u { background: linear-gradient(90deg, #e09a2c, #ffe7a6); }
-#boss .steady.open u { background: #fff3cf; box-shadow: 0 0 6px #ffc85a; }
+#boss .steady.open u { background: linear-gradient(#fff0c2, #ffcf5e); }
 #boss b { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #1a1119; }
 #says { position: fixed; left: 50%; bottom: 17%; transform: translateX(-50%); max-width: 84vw; opacity: 0; transition: opacity .5s; pointer-events: none; text-align: center; color: #fbeedb; font: italic 500 22px/1.35 Alegreya, Georgia, serif; text-shadow: 0 1px 3px #000, 0 2px 12px #000c; }
 `;

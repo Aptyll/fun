@@ -91,7 +91,7 @@ function skin(model: Model, flash: { value: number }, tint: { value: THREE.Vecto
 }
 
 const WIDE = 0.034; // metres
-const GOLD = new THREE.Color(2.2, 1.35, 0.35);
+const GOLD = new THREE.Color(2.0, 1.02, 0.16);
 
 /** A slightly larger, flat copy of the body drawn just behind it, so a thin line surrounds the whole creature. Works for single leaves too, which a line pushed along normals would tear. */
 function outline(strength: { value: number }, wide: { value: number }) {
@@ -171,7 +171,7 @@ export class Body {
     if (k < 0.005) k = 0;
     if (k === this.golden) return;
     this.golden = k;
-    this.wide.value = WIDE * ((this.dyed ? 1.5 : 1) * (1 - k) + 2.1 * k);
+    this.wide.value = WIDE * ((this.dyed ? 1.5 : 1) * (1 - k) + 1.75 * k);
     (this.line.material as THREE.MeshBasicMaterial).color.copy(this.lineIs).lerp(GOLD, k);
   }
 
