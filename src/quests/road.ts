@@ -59,7 +59,7 @@ export function lightTheRoad({ world, hero, fight, log, sparks, talk }: Here): E
       for (const i of p.found) world.lit[i].value += (BURN - world.lit[i].value) * (1 - Math.exp(-2.5 * dt));
 
       rest += ((left() ? EMBER : BURN) - rest) * (1 - Math.exp(-0.9 * dt));
-      for (let i = heads.length; i < world.lit.length; i++) world.lit[i].value = rest;
+      for (let i = heads.length; i < world.lit.length - 1; i++) world.lit[i].value = rest; // the last one is the hero's own and never waits
 
       if (sharing > 0 && p.step !== Step.Done) {
         sharing += dt;

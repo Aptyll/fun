@@ -1,6 +1,6 @@
 // The story players read outside conversations and fights. docs/STORY.md explains the world and the tone.
 
-/** Shown once, at the start of a new game. */
+/** The opening scene, src/scenes/opening.ts. */
 export const OPENING = [
   'There was a road once, and a lamp for every bend.',
   'Then the mist rose, and one by one the lamps went out.',
@@ -15,7 +15,7 @@ export const PLACES: Record<string, string> = {
   Glasswood: 'Lamp glass grows here. It remembers every light it has ever seen.',
 };
 
-/** Not connected yet: for the end of the last fight, in Glasswood. The pause between the two is the hero's flame going out. */
+/** The ending scene, src/scenes/ending.ts, after the last fight in Glasswood. The pause between the two is the hero's flame going out. */
 export const ENDING = {
   given: ['All that light, locked away, and none of it lasted.', 'One small ember was left. It did not keep itself.'],
   returned: ['And far down the road, every lamp it had lit was still burning.', 'A flame loses nothing by lighting another.'],
