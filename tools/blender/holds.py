@@ -22,8 +22,8 @@ from holdkit import *
 
 def loaf_home():
     """Nell's home and bakery. The warm hand is her open kitchen, the quiet hand is where she sleeps."""
-    warm = Hand(1, 2.5, 2.9, 36, 3.0, 2.75, 3.25, 1.05, 1.9, 87, skew=0.25, fingers=4, each=3, seed=3, eyes=((-0.86, 0.5, 0.24, 0.05), (-0.22, 0.5, 0.24, 0.05)))
-    quiet = Hand(-1, 2.5, 2.7, 27, 2.35, 2.05, 2.3, 0.95, 1.3, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=8, eyes=((-0.72, 1 / 3, 0.28, 0.06), (0.02, 1 / 3, 0.28, 0.06)))
+    warm = Hand(1, 2.5, 2.9, 36, 3.0, 2.75, 3.25, 1.05, 1.9, 87, skew=0.25, fingers=4, each=3, seed=3, panes=((-0.42, 0.5, 0.26, 0.085),))
+    quiet = Hand(-1, 2.5, 2.7, 27, 2.35, 2.05, 2.3, 0.95, 1.3, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=8, panes=((-0.30, 1 / 3, 0.30, 0.10),))
     p = []
     for h in (warm, quiet):
         hood(h)
@@ -31,8 +31,8 @@ def loaf_home():
         p += plinth(h, h.seed)
         p.append(shell(h))
         p += boards(h, 0.02)
-        for e in h.eyes:
-            p += eye(h, e[0], e[1], 0.42 if h is warm else 0.36, 0.25 if h is warm else 0.22)
+        for q in h.panes:
+            p += window(h, q[0], q[1], 0.17 * h.r0 + 0.04, 0.27 * h.r0 + 0.06, -1)
     p += ribs(warm, (-1.05, -0.62, -0.18, 0.26, 0.70, 1.10))
     p += ribs(quiet, (-0.95, -0.42, 0.12, 0.66), tips=0.5, r=0.065)
 
@@ -194,9 +194,9 @@ def loaf_home():
 
 def kettle_home():
     """The inn. An inn is many hands: a wide one held out over the fire, a lower one for the family, and a small one with bunks for whoever is on the road."""
-    warm = Hand(1, 2.7, 3.3, 34, 3.75, 3.4, 3.3, 1.05, 2.0, 86, skew=0.25, fingers=5, each=3, seed=4, eyes=((-0.70, 0.5, 0.22, 0.045), (-0.05, 0.5, 0.22, 0.045)))
-    quiet = Hand(-1, 2.7, 3.0, 24, 2.6, 2.2, 2.45, 1.0, 1.35, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=9, eyes=((-0.65, 1 / 3, 0.26, 0.055), (0.10, 1 / 3, 0.26, 0.055)))
-    guest = Hand(-1, 9.6, -1.3, 60, 1.95, 1.75, 1.8, 0.72, 1.15, 80, skew=0.1, foot=0.36, fingers=3, each=2, seed=14, eyes=((0.0, 0.5, 0.26, 0.07),))
+    warm = Hand(1, 2.7, 3.3, 34, 3.75, 3.4, 3.3, 1.05, 2.0, 86, skew=0.25, fingers=5, each=3, seed=4, panes=((-0.30, 0.5, 0.24, 0.08),))
+    quiet = Hand(-1, 2.7, 3.0, 24, 2.6, 2.2, 2.45, 1.0, 1.35, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=9, panes=((-0.28, 1 / 3, 0.30, 0.095),))
+    guest = Hand(-1, 9.6, -1.3, 60, 1.95, 1.75, 1.8, 0.72, 1.15, 80, skew=0.1, foot=0.36, fingers=3, each=2, seed=14, panes=((-0.15, 0.5, 0.30, 0.11),))
     p = set_up((warm, quiet, guest), "kettle", ((-1.1, -0.7, -0.3, 0.1, 0.5, 0.9, 1.2), (-0.95, -0.42, 0.12, 0.66), (-0.8, 0.0, 0.8)), y=3.55, z=2.05, r=1.5, lips=(0.12, 0.10, 0.085))
     W, F = warm, warm.foot - 0.06
     p += opening(W, (-3.3, -0.9, 1.7)) + footing(W, -3.25, -1.2)
@@ -263,8 +263,8 @@ def kettle_home():
 
 def foxes_home():
     """Corin keeps the village's lanterns, and Posy keeps Corin. It is seen mostly from behind, so the backs of both hands tell about them."""
-    warm = Hand(1, 2.5, 3.0, 36, 3.0, 2.7, 3.5, 1.15, 2.0, 86, skew=0.25, fingers=4, each=3, seed=7, eyes=((-0.35, 0.5, 0.24, 0.05), (0.35, 0.5, 0.24, 0.05)))
-    quiet = Hand(-1, 2.5, 2.6, 27, 2.25, 1.9, 1.8, 0.88, 1.15, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=16, eyes=((-0.15, 1 / 3, 0.26, 0.06), (0.60, 1 / 3, 0.26, 0.06)))
+    warm = Hand(1, 2.5, 3.0, 36, 3.0, 2.7, 3.5, 1.15, 2.0, 86, skew=0.25, fingers=4, each=3, seed=7, panes=((0.18, 0.5, 0.26, 0.085),))
+    quiet = Hand(-1, 2.5, 2.6, 27, 2.25, 1.9, 1.8, 0.88, 1.15, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=16, panes=((0.42, 1 / 3, 0.32, 0.105),))
     p = set_up((warm, quiet), "foxes", ((-1.05, -0.62, -0.18, 0.26, 0.70, 1.10), (-0.95, -0.42, 0.12, 0.66)), seed=11)
     W, F = warm, warm.foot - 0.06
     p += opening(W, (-2.6, 0.0, 1.5)) + footing(W, -2.55, -0.25)
@@ -327,8 +327,8 @@ def foxes_home():
 
 def hare_home():
     """Linden carries the letters, and is never at home for long: a narrow house, tall as ears, with more pigeonholes than chairs."""
-    warm = Hand(-1, 2.5, 2.8, 30, 2.2, 1.85, 3.5, 1.9, 1.9, 84, skew=0.35, fingers=4, each=3, seed=21, eyes=((-0.35, 0.5, 0.26, 0.05), (0.40, 0.5, 0.26, 0.05)))
-    quiet = Hand(1, 2.5, 2.6, 25, 2.05, 1.7, 2.3, 1.15, 1.2, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=23, eyes=((-0.05, 1 / 3, 0.28, 0.06),))
+    warm = Hand(-1, 2.5, 2.8, 30, 2.2, 1.85, 3.5, 1.9, 1.9, 84, skew=0.35, fingers=4, each=3, seed=21, panes=((0.20, 0.5, 0.30, 0.08),))
+    quiet = Hand(1, 2.5, 2.6, 25, 2.05, 1.7, 2.3, 1.15, 1.2, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=23, panes=((0.46, 1 / 3, 0.32, 0.105),))
     p = set_up((warm, quiet), "hare", ((-1.0, -0.5, 0.0, 0.5, 1.0), (-0.85, -0.2, 0.45)), seed=17)
     W, F = warm, warm.foot - 0.06
     p += opening(W, (-2.15, 1.2)) + footing(W, -2.1, -0.5)
@@ -1004,6 +1004,9 @@ def main():
     known[name] = {"solid": [[round(x, 2), round(z, 2)] for x, z in solid]}
     for n, (at, turn) in spots.items():
         known[name][n.split("_")[1]] = {"at": [round(at.x, 3), round(at.z, 3), round(-at.y, 3)], "ry": round(math.radians(turn), 4)}
+    lit = [h.on(q[0], q[1], 1.1) for h in hands for q in h.panes]  # where a window's light falls on the ground
+    if lit:
+        known[name]["panes"] = [[round(q.x, 2), round(-q.y, 2)] for q in lit]
     if name == "loaf":
         c, d = hands[0].at(0.06, -1.42, 0.885), hands[0].m.to_3x3() @ Vector((0, 1, 0))
         known[name]["sill"] = {"at": [round(c.x, 3), round(c.z, 3), round(-c.y, 3)], "ry": round(math.atan2(d.y, d.x), 4)}
