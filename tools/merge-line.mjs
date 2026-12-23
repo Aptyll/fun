@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 
-const LABEL = 'merge', MOST = 8, REPO = process.env.GITHUB_REPOSITORY, { LIMIT, ATTEMPT = '1', SHA, PRS, RESULT, RUN } = process.env;
+const LABEL = 'merge', SUSPECT = 'merge suspect', MOST = 8, REPO = process.env.GITHUB_REPOSITORY, { ATTEMPT = '1', SHA, PRS, RESULT, RUN } = process.env;
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 }).trim();
 const git = (...a) => run('git', a), works = (...a) => { try { git(...a); return true; } catch { return false; } };
 const api = (path, ...a) => { const out = run('gh', ['api', `repos/${REPO}/${path}`, ...a]); return out ? JSON.parse(out) : null; };
@@ -15,19 +15,26 @@ const say = (text) => console.log(text);
 function waiting() {
   const prs = api('pulls?state=open&base=main&per_page=100').filter((p) => !p.draft && p.head.repo?.full_name === REPO && p.labels.some((l) => l.name === LABEL));
   const since = (n) => api(`issues/${n}/events?per_page=100`).filter((e) => e.event === 'labeled' && e.label.name === LABEL).at(-1)?.created_at ?? '';
-  return prs.map((p) => ({ n: p.number, sha: p.head.sha, branch: p.head.ref, title: p.title, since: since(p.number) })).sort((a, b) => a.since.localeCompare(b.since));
+  return prs.map((p) => ({ n: p.number, sha: p.head.sha, branch: p.head.ref, title: p.title, since: since(p.number), suspect: p.labels.some((l) => l.name === SUSPECT) })).sort((a, b) => a.since.localeCompare(b.since));
+}
+/** Remembers who was in a group that failed. A label and not an input of the next round, because anyone who joins replaces a waiting round. */
+function suspect(n, on) {
+  if (on) api(`issues/${n}/labels`, '-f', `labels[]=${SUSPECT}`);
+  else if (api(`issues/${n}/labels`).some((l) => l.name === SUSPECT)) api(`issues/${n}/labels/${encodeURIComponent(SUSPECT)}`, '-X', 'DELETE');
 }
 /** Takes a pull request out of the line and says why on its page. */
 function sendBack({ n }, why) {
   say(`#${n} leaves the line: ${why}`);
   api(`issues/${n}/labels/${LABEL}`, '-X', 'DELETE');
+  suspect(n, false);
   api(`issues/${n}/comments`, '-f', `body=Not merged. ${why}\n\nWhen it is ready, join the line again as described in \`.github/workflows/merge.yml\`.`);
 }
 const again = (inputs) => { say(`next round: ${JSON.stringify(inputs)}`); run('gh', ['api', `repos/${REPO}/actions/workflows/merge.yml/dispatches`, '-f', 'ref=main', ...Object.entries(inputs).flatMap(([k, v]) => ['-f', `inputs[${k}]=${v}`])]); };
 
 function plan() {
-  const most = Math.min(MOST, +LIMIT || MOST), taken = [];
-  for (const p of waiting()) {
+  const all = waiting(), suspects = all.filter((p) => p.suspect), taken = [];
+  const most = suspects.length ? Math.ceil(suspects.length / 2) : MOST; // after a failure: half of that group, and nobody else
+  for (const p of suspects.length ? suspects : all) {
     if (taken.length === most) break;
     git('fetch', '-q', 'origin', p.sha);
     if (works('merge-base', '--is-ancestor', p.sha, 'origin/main')) continue;
@@ -51,7 +58,7 @@ function land() {
     let checked = true;
     git('fetch', '-q', 'origin', 'main', SHA);
     if (!works('push', '-q', 'origin', `${SHA}:refs/heads/main`)) { // someone merged past the line meanwhile
-      if (+ATTEMPT < 2) return again({ attempt: 2, ...(LIMIT && { limit: LIMIT }) });
+      if (+ATTEMPT < 2) return again({ attempt: 2 });
       // it happened twice, so waiting could go on for ever: join the two, and let the check before publishing judge the result
       git('checkout', '-q', '--detach', 'origin/main');
       if (!works('merge', '--no-ff', '-q', '-m', `Merge ${names} from the merge line`, SHA)) return again({});
@@ -60,8 +67,12 @@ function land() {
     }
     say(`merged ${names}`);
     api('actions/workflows/pages.yml/dispatches', '-f', 'ref=main', '-f', `inputs[checked]=${checked}`); // a push by a workflow starts nothing by itself
-  } else if (RESULT === 'cancelled') return again(LIMIT ? { limit: LIMIT } : {});
-  else if (prs.length > 1) return again({ limit: Math.ceil(prs.length / 2) });
+  } else if (RESULT === 'cancelled') return again({});
+  else if (prs.length > 1) { // the fault is in this group, so the others are cleared
+    const here = new Set(prs.map((p) => p.n));
+    for (const p of waiting()) if (p.suspect !== here.has(p.n)) suspect(p.n, here.has(p.n));
+    return again({});
+  }
   else {
     const failed = api(`actions/runs/${RUN}/jobs?per_page=50`).jobs.filter((j) => j.conclusion === 'failure').flatMap((j) => {
       const log = run('gh', ['api', `repos/${REPO}/actions/jobs/${j.id}/logs`]).split('\n').map((l) => l.replace(/^\S+Z /, ''));

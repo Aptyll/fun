@@ -30,7 +30,16 @@ export default {
     if (at !== 'moonwater') return `It starts on "${at}" instead of the next place`;
     return said.join() === 'stay' && !root() ? '' : 'Escape did not close the map';
   },
-'a controller picks a place on the travel map': async () => {
+  'a teleporter names the next place but does not lead there': () => {
+    const route = ['autumn', 'bellfrost', 'moonwater', 'reach', 'glasswood'].map((id) => ({ id, name: `The ${id}` }));
+    const root = () => document.querySelector('[data-screen="atlas"]');
+    fun.atlas({ route, here: 'bellfrost', been: (id) => ['autumn', 'bellfrost'].includes(id), goal: { id: 'moonwater', how: 'Past the bell' }, restored: () => false, go: () => {} });
+    const open = [...root().querySelectorAll('.atlas-place:not(:disabled)')].map((b) => b.dataset.place).join(), shown = root().querySelector('[data-place="moonwater"]').textContent, mist = root().querySelector('[data-place="reach"]').textContent;
+    root().querySelector('[data-back]').click();
+    if (open !== 'autumn,bellfrost') return `It offers "${open}"`;
+    return shown.includes('The moonwater') && shown.includes('Past the bell') && !mist.trim() ? '' : `It shows "${shown.trim()}" for the next place and "${mist.trim()}" for the one after`;
+  },
+  'a controller picks a place on the travel map': async () => {
     const route = ['autumn', 'bellfrost', 'moonwater', 'reach', 'glasswood'].map((id) => ({ id, name: id }));
     const root = () => document.querySelector('[data-screen="atlas"]');
     const show = (here, been) => {

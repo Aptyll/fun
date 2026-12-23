@@ -97,9 +97,29 @@ async function playLive() {
       await page.evaluate(() => { fun.quests.log.of('road').found.push(0); });
     });
     const early = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('music/first_light')).length);
-    if (maps > 1) await check('the teleporter opens the map, and Enter travels', async () => {
-      const from = await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); places.world.charge = 0.9; return places.world.map.id; });
-      await until('The travel map did not open', () => document.querySelector('[data-screen="atlas"]')?.contains(document.activeElement));
+    const atlas = () => document.querySelector('[data-screen="atlas"]')?.contains(document.activeElement);
+    if (maps > 1) await check('the teleporter opens the map, but only to places already reached', async () => {
+      await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); places.world.charge = 0.9; });
+      await until('The travel map did not open', atlas);
+      const open = await page.evaluate(() => [...document.querySelectorAll('.atlas-place:not(:disabled)')].map((b) => b.dataset.place).join());
+      await page.keyboard.press('Escape');
+      await until('Escape did not close the map', () => !document.querySelector('[data-screen="atlas"]'));
+      must(open === 'autumn', `A new game offers "${open}" at the first teleporter`);
+    });
+    if (maps > 1) await check('the way on opens once the boss is freed, and Enter travels', async () => {
+      const early = await page.evaluate(async () => {
+        const { x, z } = places.world.map.way;
+        fun.hero.place(x, z, 0);
+        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+        return fun.way.open || fun.way.charge;
+      });
+      must(!early, 'The way on is open while the boss still holds it');
+      const from = await page.evaluate(() => {
+        fun.bossEvents.dispatchEvent(new CustomEvent('end', { detail: { boss: 'gatewarden', phase: 3 } }));
+        fun.way.charge = 0.9;
+        return places.world.map.id;
+      });
+      await until('The travel map did not open', atlas);
       await page.keyboard.press('Enter'); // the place it suggests
       await until('The hero stayed on the same map', (id) => places.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
       return `${from} to ${await page.evaluate(() => places.world.map.id)}`;
@@ -121,8 +141,12 @@ async function playLive() {
 async function visitMaps() {
   const { page, errors, close } = await open('still', { width: 480, height: 270 });
   if (await check('the maps page starts', () => ready(page, errors))) {
-    const maps = await page.evaluate(() => Object.values(places.MAPS).map((m, i, all) => ({ id: m.id, leadsTo: m.leadsTo ?? all[(i + 1) % all.length].id })));
+    const maps = await page.evaluate(() => Object.values(places.MAPS).map((m, i, all) => ({ id: m.id, way: !!m.way, leadsTo: m.leadsTo ?? all[(i + 1) % all.length].id })));
     const first = await page.evaluate(() => places.world.map.id), ids = maps.map((m) => m.id);
+    await check('every map but the last has a way on', () => {
+      const lost = maps.slice(0, -1).filter((m) => !m.way).map((m) => m.id);
+      must(!lost.length, `Nobody could get past ${lost.join(', ')}. Add "way" in the map's index.ts, at its far end`);
+    });
     await check('teleporters link every map', () => {
       const seen = new Set();
       for (let id = first; id && !seen.has(id); id = maps.find((m) => m.id === id)?.leadsTo) { must(ids.includes(id), `A teleporter leads to "${id}", which is not in src/maps/index.ts`); seen.add(id); }
@@ -155,27 +179,28 @@ async function visitMaps() {
   await close();
 }
 
-/** In the page. Looks for a walk from where the hero appears to the teleporter, then runs around at random. Returns what is wrong, if anything. */
+/** In the page. Looks for a walk from where the hero appears to the teleporter and to the way on, then runs around at random. Returns what is wrong, if anything. */
 function crossMap() {
   const { hero, THREE } = fun, { world, layout } = places, { map } = world, [tx, tz] = layout.TELEPORTER, S = 0.5, R = hero.radius;
   const open = (x, z) => layout.edgeDist(x, z) >= R + 0.6 && layout.BLOCKERS.every((b) => Math.hypot(x - b.x, z - b.z) >= b.r + R);
+  const goals = [['the teleporter', tx, tz], ...(map.way ? [['the way on', map.way.x, map.way.z]] : [])];
   for (const [name, from] of [['spawn', map.spawn], ['arrive', map.arrive]]) {
     if (layout.edgeDist(from.x, from.z) < R + 0.6) return `"${name}" is over the cliff edge`;
     const wall = layout.BLOCKERS.find((b) => Math.hypot(from.x - b.x, from.z - b.z) < b.r + R);
     if (wall) return `"${name}" is inside something solid at ${wall.x.toFixed(1)}, ${wall.z.toFixed(1)}. Move it, for example in the map's index.ts`;
     const seen = new Set(['0,0']), todo = [[0, 0]];
-    let there = false;
-    while (todo.length && !there) {
+    const left = new Set(goals);
+    while (todo.length && left.size) {
       const [i, k] = todo.pop();
       for (const [a, b] of [[i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]]) {
         const x = from.x + a * S, z = from.z + b * S;
         if (seen.has(`${a},${b}`) || !open(x, z)) continue;
         seen.add(`${a},${b}`);
         todo.push([a, b]);
-        there ||= Math.hypot(x - tx, z - tz) < 1.5;
+        for (const g of left) if (Math.hypot(x - g[1], z - g[2]) < 1.2) left.delete(g);
       }
     }
-    if (!there) return `The hero cannot walk from "${name}" to the teleporter`;
+    if (left.size) return `The hero cannot walk from "${name}" to ${[...left].map((g) => g[0]).join(' or ')}`;
   }
   hero.place(map.spawn.x, map.spawn.z, map.spawn.heading);
   const want = new THREE.Vector3();

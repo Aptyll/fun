@@ -5,6 +5,7 @@ import { Dresser } from '../../world/dress';
 import { Builder, canopy, col, grassMaterial, leafMaterial, shuffle, tagged, tuft, type Palette } from '../../world/foliage';
 import { block, edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth, TELEPORTER } from '../../world/layout';
 import { instanced, place, type Placement } from '../../world/scatter';
+import { TURN } from './bell';
 import { barkMaterial, heapMaterial, needleMaterial, pine, trunk } from './pines';
 import { trodden } from './finds';
 import { BELL, CABIN, FALL, ICE, lakeDist, LAMPS, LANTERNS } from './plan';
@@ -97,10 +98,9 @@ export function buildProps(A: Assets): THREE.Object3D[] {
   D.put(A.machines, 'handles', place(tx - 0.6, ty - 0.4, tz + 4.2, 2.6, 1.2));
 
   // --- the great bell on its terrace
-  const [bx, bz] = BELL, by = heightAt(bx, bz) + 0.06, turn = 0.16;
+  const [bx, bz] = BELL, by = heightAt(bx, bz) + 0.06, turn = TURN;
   sounds('bell', bx, bz);
   D.put(F, 'belfry', place(bx, by, bz, turn));
-  D.put(F, 'bell', place(bx, by + 5.42, bz, turn + 0.3));
   for (const s of [-1, 1]) for (const q of [-1.2, 0, 1.2]) block(bx + s * 2.65 * Math.cos(turn) + q * Math.sin(turn), bz - s * 2.65 * Math.sin(turn) + q * Math.cos(turn), 0.75);
   for (let i = 0; i < 12; i++) { // low kerb round the terrace, open toward the road and the view
     const a = (i / 12) * 6.283 + 0.2, x = bx + Math.cos(a) * 6.7, z = bz + Math.sin(a) * 6.5;
