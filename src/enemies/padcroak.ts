@@ -25,7 +25,7 @@ export class Padcroak extends Enemy {
   private spin: number; private wait: number; private flopWait = 0; private pause = 0.3; private hop = 0; private dir = new THREE.Vector3();
   private from = new THREE.Vector3(); private to = new THREE.Vector3(); private air = 0; private caught = false; private slope = 0; private blind = 0; private perch: THREE.Vector3 | null = null;
   // eased pose values
-  private hide = 1; private swell = 0; private gape = 0; private squash = 0; private tilt = 0; private long = 0; private bright = 0; private crouch = 0;
+  private hide = 1; private swell = 0; private gape = 0; private squash = 0; private tilt = 0; private long = 0; private bright = 0; private crouch = 0; private knees: Record<string, THREE.Vector3> = {};
 
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
     super(PADCROAK, model, arena, x, z, heading, rank);
@@ -199,7 +199,7 @@ export class Padcroak extends Enemy {
     const puff = Math.max(this.swell, croak);
     body.pose('pouch', 0, 0, 0, 0, -0.05 * puff, 0.2 * puff, 1 + puff * 1.35);
     for (const n of ['eye_l', 'eye_r']) body.pose(n, flat * 0.4, 0, 0, 0, -0.18 * H - 0.1 * flat + Math.max(0, Math.sin(t * 2.1 + seed * 2) - 0.96) * -2, 0);
-    body.pose('pad', Math.sin(t * 9) * 0.02 * this.swell + this.swell * 0.85 - this.crouch * 0.1, 0, Math.sin(t * 0.7 + seed) * 0.03 * H, 0, 0.05 * this.squash, 0);
+    body.pose('pad', Math.sin(t * 9) * 0.02 * this.swell + this.swell * 0.85 + this.crouch * 0.14, 0, Math.sin(t * 0.7 + seed) * 0.03 * H, 0, 0.05 * this.squash - this.crouch * 0.17, this.crouch * 0.08);
 
     // tongue: a straight stretch from the mouth, with its sticky end
     const shot = state === 'swell' ? ease(SWELL - SHOOT, SWELL, age) * LONG : state === 'reel' ? this.long * (1 - ease(0, REEL, age)) : state === 'stuck' ? LONG * (1 - ease(STUCK - 0.35, STUCK, age)) : 0;
@@ -212,6 +212,11 @@ export class Padcroak extends Enemy {
     } else this.hideTongue();
 
     for (const n of ['arm_l', 'arm_r', 'leg_l', 'leg_r']) body.parts[n].bone.scale.setScalar(Math.max(0.02, 1 - H)); // folded away under the pad
+    for (const [n, x] of [['leg_l', 1], ['leg_r', -1]] as const) { // about to jump, its knees stand up beside its back
+      const { pole } = body.limbs[n], rest = this.knees[n] ??= pole.clone();
+      pole.copy(rest).lerp(P.set(x * 0.75, 0.8, -0.2), this.crouch).normalize();
+      body.parts[n].bone.position.copy(body.parts[n].rest).add(P.set(x * 0.24, 0.34, -0.12).multiplyScalar(this.crouch));
+    }
     if (this.air > 0.04) { // legs trail behind, arms reach ahead
       const { x, z } = this.pos, n = Math.sin(this.heading), c = Math.cos(this.heading), y = this.pos.y + this.air, k = flop ? age / FLIGHT : 1 - this.hop / HOP;
       for (const [name, side, up, ahead] of [['arm_l', 0.6, 0.3 - k * 0.1, 0.6], ['arm_r', -0.6, 0.3 - k * 0.1, 0.6], ['leg_l', 0.55, 0.12, -0.95 + k * 0.8], ['leg_r', -0.55, 0.12, -0.95 + k * 0.8]] as const)
