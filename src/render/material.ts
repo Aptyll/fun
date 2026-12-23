@@ -35,6 +35,7 @@ export const U = {
   uWet: { value: 0 },
   uGleam: { value: new THREE.Color() }, // sky seen in wet stone
   uFog: { value: 0 },
+  uCover: { value: 0 }, // 1 while edges are smoothed by several samples per pixel, which also lets things turn see-through without dots
 };
 
 export interface PatchOptions {
@@ -108,9 +109,10 @@ const SKIP_DARK = (() => {
 
 /** Adds drifting canopy shade, wind, translucency and a painter's rim light to a standard material. */
 export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOptions = {}): T {
+  if (o.branch || o.tall) mat.alphaToCoverage = true;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    const lit = U.uGlowMap.value !== null, thins = o.wind === 'leaf' || o.branch || o.tall;
+    const lit = U.uGlowMap.value !== null, solid = o.branch || o.tall, thins = o.wind === 'leaf' || solid;
     const wind = o.wind === 'leaf'
       ? `vec3 wo = windOffset(wp.xyz, aSway*0.16, aPhase); wp.xyz += wo; vKeep = aPhase/6.2832;`
       : o.wind === 'grass'
@@ -142,7 +144,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos; uniform float uTime, uWet; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
-        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam; uniform float uSoilMean; float sunlit = 1.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
+        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam; uniform float uSoilMean; uniform float uCover; float sunlit = 1.0, seen = 1.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
         ${lit ? 'uniform sampler2D uGlowMap;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${thins ? 'uniform vec4 uFoes[4];' : ''}
@@ -158,7 +160,12 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
             cut = max(cut, (1.0 - smoothstep(1.2, 2.4, length(rel - ax*along)))*smoothstep(0.6, 1.5, along)*0.97*uFoes[i].w);
           }
           ${o.tall ? 'if (cut > 0.0) cut *= smoothstep(1.1, 1.7, vWPos.y - (texture2D(uGroundMap, (vWPos.xz - uGroundRect.xy)*uGroundRect.zw).a*4.0 - 2.0));' : ''}
-          if (cut > 0.0 && ${o.branch || o.tall ? 'fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056,0.00583715)))) < cut*0.85' : `${o.keep ?? 'vKeep'} < cut`}) discard;
+          ${solid ? `if (cut > 0.0) {
+            // with several samples per pixel some of them are left out, which reads as smooth glass; without, whole pixels go
+            float grain = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056,0.00583715))));
+            if (uCover > 0.5) { seen = clamp(1.0 - cut*0.85 + (grain - 0.5)*0.25, 0.0, 1.0); if (seen < 0.05) discard; }
+            else if (grain < cut*0.85) discard;
+          }` : `if (cut > 0.0 && ${o.keep ?? 'vKeep'} < cut) discard;`}
         }` : ''}
         ${o.color ?? ''}
         ${o.ground ? `{
@@ -254,6 +261,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           outgoingLight += vec3(1.0,0.86,0.68)*step(0.986, h)*pow(max(0.0, sin(turn)), 14.0)*snowK*sunlit*3.0;
         }` : ''}
         ${o.abyss ? 'outgoingLight = mix(totalEmissiveRadiance, outgoingLight, smoothstep(0.002, 0.012, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));' : ''}
+        ${solid ? `diffuseColor.a = ${mat.alphaTest > 0 ? 'diffuseColor.a' : '1.0'}*seen;` : ''}
         #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => JSON.stringify(o) + (U.uGlowMap.value ? '+pools' : '');

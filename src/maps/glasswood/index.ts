@@ -9,8 +9,9 @@ import { buildAir } from './air';
 import { ENCOUNTERS } from './encounters';
 import { DEEP, rising, ROCK, STONES } from './deep';
 import { buildCrystals, buildFungi, buildSedge } from './flora';
-import { CRAGS, ELDER, GLOW_POOLS, LAMPS, LAYOUT, SUN_POOLS } from './plan';
+import { ARENA, CRAGS, ELDER, GLOW_POOLS, LAMPS, LAYOUT, SUN_POOLS } from './plan';
 import { buildCrown } from './crown';
+import { along } from '../../world/light';
 import { FIND_POOLS, FINDS } from './finds';
 import { buildProps } from './props';
 import { WILDLIFE } from './wildlife';
@@ -40,12 +41,15 @@ const lit = (g: THREE.BufferGeometry, k: number) => { const c = g.getAttribute('
 
 const hard = (A: Assets) => { const { root, holds } = buildProps(A); return [root, buildCrystals(holds)]; };
 
+/** Even light on the walks. The last hall keeps its dim floor, so warnings read well there. */
+const WALKS = along(LAYOUT.paths.map((p) => p.pts), 2.8, 0.34, (x, z) => Math.hypot(x - ARENA.x, z - ARENA.z) < ARENA.r + 1);
+
 /** A crystal cave: indigo rock, pale glass trees, honey and aqua mushrooms, and light welling up from below. */
 export const glasswood: MapDef = {
   id: 'glasswood', name: 'Glasswood', loading: 'Waking the crystals',
   layout: LAYOUT, bounds: [-66, -26, 84, 50], sunRect: [-72, -36, 112, 72],
   spawn: { x: 4.6, z: 4.4, heading: 4.6 }, arrive: { x: 5.2, z: 4.6, heading: 4.7 },
-  lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS], props: FINDS, glowPools: GLOW_POOLS, ground, wildlife: WILDLIFE, encounters: ENCOUNTERS,
+  lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS, ...WALKS], props: FINDS, glowPools: GLOW_POOLS, ground, wildlife: WILDLIFE, encounters: ENCOUNTERS,
   mood: {
     sunDir: [0.42, 1.0, 0.10], sun: rgb(0.74, 0.92, 1.0), sunPower: 4.4,
     sky: rgb(0.20, 0.30, 0.62), bounce: rgb(0.08, 0.52, 0.50), skyPower: 0.80,

@@ -38,6 +38,17 @@ class Facets {
       this.g.push(at[k], id); this.s.push(sway); this.h.push(phase);
     }
   }
+  /** One long facet of a limb, `around` its axis: flat enough to be crystal, round enough to be a tree. `strand`, 0 to 1, is the same all along the limb. A face number from 1 up tells the shader it is bark. */
+  bark(q: THREE.Vector3[], around: THREE.Vector3[], at: number[], tint: Tint, strand: number) {
+    const nor = this.a.subVectors(q[2], q[0]).cross(this.b.subVectors(q[3], q[1])).normalize().clone(), id = 1 + strand;
+    if (nor.dot(around[0]) < 0) nor.negate();
+    for (const k of [0, 1, 2, 0, 2, 3]) {
+      const n = nor.clone().multiplyScalar(0.40).addScaledVector(around[k], 0.75).normalize(), side = k === 0 || k === 3 ? 0 : 1;
+      this.col.copy(tint.root).lerp(tint.tip, at[k]);
+      this.p.push(q[k].x, q[k].y, q[k].z); this.n.push(n.x, n.y, n.z); this.c.push(this.col.r, this.col.g, this.col.b);
+      this.g.push(at[k], id); this.e.push(side, 1 - side, 1); this.s.push(0); this.h.push(0);
+    }
+  }
   /** One leaf: rounded, folded along its rib. `round` is the crown's normal there. */
   leaf(at: THREE.Vector3, dir: THREE.Vector3, up: THREE.Vector3, L: number, W: number, round: THREE.Vector3, color: THREE.Color, t: number, phase: number, sway: number) {
     const side = dir.clone().cross(up).normalize(), top = side.clone().cross(dir).normalize(), id = this.r(), nor = top.clone().multiplyScalar(0.35).add(round).normalize();
@@ -74,27 +85,26 @@ function prism(f: Facets, root: THREE.Vector3, dir: THREE.Vector3, L: number, ra
   }
 }
 
-/** Faceted limb: few sides and few joints, so it reads as grown crystal and not as wood. */
+/** Fluted limb: long facets that run along a smooth curve through the points, swelling and pinching a little, so it reads as grown and not as folded. */
 function limb(f: Facets, pts: THREE.Vector3[], radii: number[], sides: number, tint: Tint, t0: number, t1: number, twist = 0.5) {
-  const r = f.r, rings: THREE.Vector3[][] = [];
+  const r = f.r, curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), N = (pts.length - 1) * 3, rings: THREE.Vector3[][] = [], outs: THREE.Vector3[][] = [];
+  const flute = Array.from({ length: sides }, () => 0.84 + r() * 0.32), wave = r() * 6.28, strands = flute.map(() => r() * 0.999);
   let u = V(0.3, 0.1, 0.95);
-  pts.forEach((p, i) => {
-    const d = pts[Math.min(i + 1, pts.length - 1)].clone().sub(pts[Math.max(0, i - 1)]).normalize();
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, s = t * (pts.length - 1), j = Math.min(pts.length - 2, Math.floor(s)), rad = THREE.MathUtils.lerp(radii[j], radii[j + 1], s - j), p = curve.getPoint(t), d = curve.getTangent(t);
     u = u.clone().addScaledVector(d, -u.dot(d)).normalize();
-    const v = d.clone().cross(u), row: THREE.Vector3[] = [];
+    const v = d.clone().cross(u), row: THREE.Vector3[] = [], out: THREE.Vector3[] = [];
     for (let k = 0; k < sides; k++) {
-      const a = (k / sides) * 6.283 + i * twist, q = radii[i] * (0.82 + r() * 0.36);
-      row.push(p.clone().addScaledVector(u, Math.cos(a) * q).addScaledVector(v, Math.sin(a) * q).addScaledVector(d, (r() - 0.5) * radii[i] * 0.7));
+      const a = (k / sides) * 6.283 + s * twist * 0.7, q = rad * flute[k] * (1 + 0.07 * Math.sin(i * 1.7 + k * 2.1 + wave)), o = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
+      row.push(p.clone().addScaledVector(o, q)); out.push(o);
     }
-    rings.push(row);
-  });
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = t0 + ((t1 - t0) * i) / (pts.length - 1), b = t0 + ((t1 - t0) * (i + 1)) / (pts.length - 1), mid = pts[i].clone().add(pts[i + 1]).multiplyScalar(0.5);
+    rings.push(row); outs.push(out);
+  }
+  for (let i = 0; i < N; i++) {
+    const a = t0 + ((t1 - t0) * i) / N, b = t0 + ((t1 - t0) * (i + 1)) / N;
     for (let k = 0; k < sides; k++) {
-      const j = (k + 1) % sides, away = rings[i][k].clone().add(rings[i + 1][j]).multiplyScalar(0.5).sub(mid);
-      // two triangles that do not lie flat: every facet catches light on its own
-      f.face([rings[i][k], rings[i][j], rings[i + 1][j]], [a, a, b], tint, 0, 0, away);
-      f.face([rings[i][k], rings[i + 1][j], rings[i + 1][k]], [a, b, b], tint, 0, 0, away);
+      const j = (k + 1) % sides;
+      f.bark([rings[i][k], rings[i][j], rings[i + 1][j], rings[i + 1][k]], [outs[i][k], outs[i][j], outs[i + 1][j], outs[i + 1][k]], [a, a, b, b], tint, strands[k]);
     }
   }
 }
@@ -142,7 +152,7 @@ export function tree(s: TreeShape): THREE.BufferGeometry {
   const r = rng(s.seed * 97), f = new Facets(r), R = s.r, wood: Tint = { root: s.tint.root.clone().lerp(C('#8fd8d0'), 0.2), tip: s.tint.tip.clone().lerp(s.tint.root, 0.45) };
   const top = V(s.lean[0], s.h, s.lean[1]);
   const spine = [V(0, -0.5, 0), V(0, 0.25, 0), V(-s.lean[0] * 0.6, s.h * 0.22, 0.12 * R), V(-s.lean[0] * 0.2, s.h * 0.45, -0.3 * R), V(s.lean[0] * 0.5, s.h * 0.72, 0.2 * R), top];
-  limb(f, spine, [R * 2.1, R * 1.35, R * 0.95, R * 0.82, R * 0.78, R * 0.6], 7, wood, 0, 0.55, 0.34);
+  limb(f, spine, [R * 2.1, R * 1.35, R * 0.95, R * 0.82, R * 0.78, R * 0.6], 9, wood, 0, 0.55, 0.34);
   for (let i = 0; i < 7; i++) { // roots
     const a = (i / 7) * 6.283 + r() * 0.5, L = R * (3.2 + r() * 2.4), d = V(Math.cos(a), 0, Math.sin(a)), bend = V(-d.z, 0, d.x).multiplyScalar((r() - 0.5) * L * 0.5);
     limb(f, [d.clone().multiplyScalar(R * 0.4).setY(R * 1.6), d.clone().multiplyScalar(R * 1.5).setY(R * 0.5), d.clone().multiplyScalar(L * 0.65).add(bend).setY(0.06), d.clone().multiplyScalar(L).addScaledVector(bend, 2).setY(-0.3)], [R * 0.55, R * 0.42, R * 0.26, R * 0.05], 5, wood, 0.1, 0.0);
@@ -201,6 +211,17 @@ export function crystalMaterial(o: { open?: boolean; glow?: number } = {}) {
       float glint = pow(max(0.0, dot(reflect(look, flatN), normalize(vec3(0.42, 0.80, 0.42) + 0.10*vec3(sin(uTime*0.6 + id*30.0), 0.0, cos(uTime*0.5 + id*50.0))))), 60.0);
       totalEmissiveRadiance += (tint*0.6 + 0.4)*glint*t*1.6;
       diffuseColor.rgb = tint*(0.55 + 0.35*id)*(1.0 + 0.35*rib)*(0.75 + 0.35*facing);
+    } else if (vGem.y >= 1.0) {
+      // --- bark: amber or glass grown in long strands, dark in the creases, lit from within where it is thick
+      float along = vWPos.y*0.22 + vGem.x*0.6, across = vEdge.x + floor(fract(vGem.y)*40.0);
+      float strand = texture2D(uNoise, vec2(across*0.23, along)).r, fine = texture2D(uNoise, vec2(across*0.9, along*2.3)).g, cloudy = texture2D(uNoise, vWPos.xz*0.11 + vWPos.y*0.07).b;
+      float crease = smoothstep(0.0, 0.26, min(vEdge.x, vEdge.y)), ridge = smoothstep(0.10, 0.0, abs(min(vEdge.x, vEdge.y) - 0.10));
+      vec3 look = normalize(vWPos - cameraPosition), face = normalize(inverseTransformDirection(normalize(vNormal), viewMatrix)), tint = diffuseColor.rgb, body = tint*sqrt(tint);
+      float grain = 0.55 + 0.55*smoothstep(0.30, 0.72, strand) + 0.25*(fine - 0.5), rim = pow(1.0 - abs(dot(face, look)), 2.5);
+      totalEmissiveRadiance += body*(0.22 + 0.60*smoothstep(0.42, 0.75, cloudy)*crease + 0.30*(1.0 - vGem.x)*smoothstep(1.6, -0.4, vWPos.y) + 0.30*rim)*grain;
+      float sky = pow(max(0.0, dot(reflect(look, face), normalize(vec3(0.35, 0.85, 0.35)))), 9.0);
+      totalEmissiveRadiance += (tint*0.7 + 0.25)*(sky*0.30 + ridge*0.05)*grain;
+      diffuseColor.rgb = body*1.15*grain*mix(0.35, 1.0, crease);
     } else {
       // --- crystal: a deep saturated body with light pooled in its root and core, dark where it is thin, clean bevels
       vec3 look = normalize(vWPos - cameraPosition), face = normalize(inverseTransformDirection(normalize(vNormal), viewMatrix));
@@ -224,6 +245,6 @@ export function crystalMaterial(o: { open?: boolean; glow?: number } = {}) {
       totalEmissiveRadiance += mix(tint, vec3(0.75, 0.95, 1.0), 0.5)*sky*0.55;
       diffuseColor.rgb = tint*mix(0.10, 0.42, vGem.x)*(0.5 + 0.8*h.x);
     }`,
-    surface: 'if (vGem.x > 1.5) { normal = normalize(vNormal); roughnessFactor = 0.42; }',
+    surface: 'if (vGem.x > 1.5) { normal = normalize(vNormal); roughnessFactor = 0.42; } else if (vGem.y >= 1.0) roughnessFactor = 0.38;',
   });
 }
