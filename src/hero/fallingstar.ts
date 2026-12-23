@@ -3,6 +3,7 @@ import { sounds } from '../audio/sounds';
 import type { Combat, Fighter } from '../game/combat';
 import { floorAt } from '../game/ground';
 import type { Pipeline } from '../render/pipeline';
+import { cards, changing, roaming } from '../world/cards';
 import { painted } from '../world/fx';
 import { edgeDist } from '../world/layout';
 import { ATTACKS } from './attacks';
@@ -22,17 +23,15 @@ const OVER = /* glsl */ `float over(){ return clamp((viewZ(texture2D(tDepth, gl_
 /** Draws every star: a golden mark where it will land, the fall itself, and the blow. Four draw calls however many there are, and none while the sky is quiet. */
 class StarFx {
   readonly group = new THREE.Group();
-  private at = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage); // place, radius
-  private when = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4).fill(-99), 4).setUsage(THREE.DynamicDrawUsage); // called, lands, own number, pulls
-  private hue = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage); // colour, how far the ability has grown
+  private at = changing(MOST); // place, radius
+  private when = changing(MOST, 4, -99); // called, lands, own number, pulls
+  private hue = changing(MOST); // colour, how far the ability has grown
   private next = 0; private until = -99;
 
   constructor(pipe: Pipeline) {
-    const q = new THREE.PlaneGeometry(1, 1), layer = (order: number, vert: string, frag: string) => {
-      const g = new THREE.InstancedBufferGeometry();
-      g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.setAttribute('aAt', this.at); g.setAttribute('aWhen', this.when); g.setAttribute('aHue', this.hue); g.instanceCount = MOST;
-      const m = new THREE.Mesh(g, painted(pipe, `attribute vec4 aAt, aWhen, aHue; flat varying vec4 vHue; varying vec2 vQ; varying float vK, vS; uniform float uTime; ${vert.replace('void main(){', 'void main(){ vHue=aHue;')}`, `flat varying vec4 vHue; varying vec2 vQ; varying float vK, vS; const vec3 GOLD=vec3(1.0,0.36,0.055); ${OVER} ${frag}`));
-      m.frustumCulled = false; m.renderOrder = order;
+    const layer = (order: number, vert: string, frag: string) => {
+      const m = roaming(cards({ aAt: this.at, aWhen: this.when, aHue: this.hue }), painted(pipe, `attribute vec4 aAt, aWhen, aHue; flat varying vec4 vHue; varying vec2 vQ; varying float vK, vS; uniform float uTime; ${vert.replace('void main(){', 'void main(){ vHue=aHue;')}`, `flat varying vec4 vHue; varying vec2 vQ; varying float vK, vS; const vec3 GOLD=vec3(1.0,0.36,0.055); ${OVER} ${frag}`));
+      m.renderOrder = order;
       this.group.add(m);
     };
     // the mark: an outline that shows where, and a ring closing in that shows when. Gold, because pink belongs to enemies
