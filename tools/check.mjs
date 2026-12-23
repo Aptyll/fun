@@ -78,6 +78,16 @@ async function playLive() {
       await until('No attack began', () => fun.hero.doing === 'slash');
     });
     const maps = await page.evaluate(() => Object.keys(places.MAPS).length);
+    await check('the first teleporter sleeps until a road lamp is lit', async () => {
+      const charge = await page.evaluate(async () => {
+        const [x, z] = places.layout.TELEPORTER;
+        fun.hero.place(x, z, 0);
+        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+        return places.world.charge;
+      });
+      must(charge === 0, 'It gathers for a jump although no lamp is lit');
+      await page.evaluate(() => { fun.quests.log.of('road').found.push(0); });
+    });
     if (maps > 1) await check('standing on the teleporter travels', async () => {
       const from = await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); places.world.charge = 0.9; return places.world.map.id; });
       await until('The hero stayed on the same map', (id) => places.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
