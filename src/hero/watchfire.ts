@@ -6,7 +6,7 @@ import type { Pipeline } from '../render/pipeline';
 import { type Attack, ATTACKS } from './attacks';
 import type { Forms } from './forms';
 import type { Hero } from './hero';
-import { Bowl, streak } from './watchfirefx';
+import { Bowl, WatchFx } from './watchfirefx';
 
 /** Every number of the watchfire. Damage is a share of a plain blow, lengths are metres, times are seconds. */
 export const WATCH = {
@@ -29,7 +29,7 @@ interface Flight { at: THREE.Vector3; met: Set<Fighter>; share: number }
 export class Watchfire {
   /** The iron, among solid things, and the fire, among lights. */
   readonly solid = new THREE.Group(); readonly light = new THREE.Group();
-  private bowls: Bowl[];
+  private bowls: Bowl[]; private show: WatchFx;
   private fires: Fire[] = [];
   private flights: Flight[] = [];
   private clock = 0;
@@ -37,7 +37,8 @@ export class Watchfire {
   constructor(pipe: Pipeline, private hero: Hero, private combat: Combat, private forms: Forms, private cut: (target: Fighter, how: Attack, from: THREE.Vector3) => void) {
     this.bowls = Array.from({ length: WATCH.most }, () => new Bowl(pipe));
     this.solid.add(...this.bowls.map((b) => b.iron));
-    this.light.add(...this.bowls.map((b) => b.fire));
+    this.show = new WatchFx(pipe, combat.fx, forms);
+    this.light.add(...this.bowls.map((b) => b.fire), this.show.rings.mesh);
     combat.on('hit', (h) => {
       if (h.from !== hero || h.echo || h.kind === 'watchfire' || h.target.side !== 'enemy') return;
       const { pos, radius } = h.target;
@@ -58,9 +59,9 @@ export class Watchfire {
       at.y = floorAt(at.x, at.z);
       while (this.fires.length >= WATCH.most) this.end(this.fires[0]);
       const reach = WATCH.reach * (twin ? WATCH.twin.reach : 1) * hero.stats.now.reach, bowl = this.bowls.find((b) => !this.fires.some((f) => f.bowl === b))!;
-      bowl.place(at, reach, WATCH.seconds);
+      bowl.place(at, reach, WATCH.seconds, this.show.tone, this.show.grow);
       this.fires.push({ bowl, at, reach, share, born: this.clock, until: this.clock + WATCH.seconds, next: this.clock + WATCH.flare.apart, woken: false });
-      combat.fx.embers(at.clone().setY(at.y + 0.7), 14, { spread: 0.3, speed: 1.6, light: 1.2 });
+      this.show.strike(at, reach, true);
       for (const kind of ['enemy', 'prop'] as const) for (const f of combat.within(kind, at, reach)) if (!felt.has(f)) { felt.add(f); this.cut(f, A, at); }
     }
     sounds.play('puzzle.lantern', { at: pos, pitch: -3 });
@@ -84,19 +85,20 @@ export class Watchfire {
       if (this.clock >= f.until) { this.end(f); continue; }
       if (!f.woken) continue;
       f.woken = false; f.next = this.clock + flare.apart;
-      f.bowl.flare();
-      for (const e of combat.within('enemy', f.at, f.reach)) if (!(e as Fighter & { asleep?: boolean }).asleep) this.cut(e, { damage: flare.damage * f.share, push: flare.push, power: flare.power, reach: f.reach, ahead: 0, arc: Math.PI }, f.at);
+      f.bowl.flare(); this.show.strike(f.at, f.reach, false);
+      for (const e of combat.within('enemy', f.at, f.reach)) if (!(e as Fighter & { asleep?: boolean }).asleep) { this.show.lick(f.at, e.pos.clone().setY(e.pos.y + e.height * 0.5)); this.cut(e, { damage: flare.damage * f.share, push: flare.push, power: flare.power, reach: f.reach, ahead: 0, arc: Math.PI }, f.at); }
     }
     for (const w of [...this.flights]) {
       const x = hero.pos.x - w.at.x, z = hero.pos.z - w.at.z, d = Math.hypot(x, z), go = Math.min(d, recall.speed * dt), was = w.at.clone();
       if (d > 1e-3) { w.at.x += (x / d) * go; w.at.z += (z / d) * go; }
       w.at.y = floorAt(w.at.x, w.at.z) + 0.75;
-      streak(combat.fx, was, w.at, recall.wide, dt);
+      this.show.streak(was, w.at, recall.wide, dt);
       for (const kind of ['enemy', 'prop'] as const) for (const e of combat.within(kind, w.at, recall.wide)) if (!w.met.has(e)) { w.met.add(e); this.cut(e, { damage: recall.damage * w.share, push: recall.push, power: recall.power, reach: recall.wide, ahead: 0, arc: Math.PI }, was); }
-      if (d - go < 0.4) { this.flights.splice(this.flights.indexOf(w), 1); combat.fx.embers(hero.pos.clone().setY(hero.pos.y + 0.9), 18, { spread: 0.4, speed: 1.4, light: 1 }); }
+      if (d - go < 0.4) { this.flights.splice(this.flights.indexOf(w), 1); this.show.home(hero.pos); }
     }
     for (const b of this.bowls) b.update(dt);
+    this.show.rings.update(dt);
   }
 
-  clear() { this.fires = []; this.flights = []; for (const b of this.bowls) b.clear(); }
+  clear() { this.fires = []; this.flights = []; for (const b of this.bowls) b.clear(); this.show.rings.clear(); }
 }
