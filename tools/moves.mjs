@@ -52,7 +52,7 @@ if ('studio' in flags) await page.evaluate(() => { // bare floor, for judging po
 const tag = [flags.wear?.replaceAll(',', '+'), flags.blade].filter(Boolean).map((s) => `-${s}`).join('');
 for (const look of flags.wear?.split(',') ?? []) await page.evaluate((l) => window.fun.hero.worn.wear({ cloak: 'cloak', mail: 'mail' }[l.split('-')[0]] ?? 'charm', l), look);
 if (flags.blade) await page.evaluate(async (id) => { // held and fought with, at the speed its kind has
-  const { hero } = window.fun, kind = id.split('-')[0], { loadBlades } = await import('/src/items/art.ts'), { KINDS } = await import('/src/loot/items.ts'), kit = await loadBlades();
+  const { hero } = window.fun, kind = id.split('-')[0], { loadLook } = await import('/src/items/art.ts'), { KINDS } = await import('/src/loot/items.ts'), kit = await loadLook(id);
   hero.outfit.blade(kit.geo[id], kit.mat);
   hero.wield(kind);
   hero.stats.set('gear.blade', KINDS[kind].fixed);
