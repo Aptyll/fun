@@ -7,19 +7,22 @@ Combat, loot and upgrades come next.
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # type-check and build to dist/
+npm run check    # play the built game in a browser and report what is broken (needs playwright)
 ```
 
 Every merge to `main` is built and published to https://aptyll.github.io/fun/ by `.github/workflows/pages.yml`, once GitHub Pages is
 switched on with "GitHub Actions" as its source. That page is public.
 
 Click or hold to walk, or use WASD. Scroll zooms. M turns all sound off and on. F shows frame rate and resolution.
+With a controller: left stick or d-pad walks, right stick aims, X or right trigger attacks, A dodges, Y, B and RB are abilities, View is the inventory and Menu pauses (same places on PlayStation and Nintendo).
 On a phone or tablet the left thumb walks and the right one has the buttons; hold attack to keep swinging.
-Temporary keys, until enemies, potions and combat controls exist: 1 attack (press again to chain three hits), 2 spin, Space dodge roll, 3 get hit, 4 fall and get up, H lose health, J heal.
+Right mouse button or 1 attacks toward the mouse; hold it to keep swinging. Space dodges. Q spins, E leaps and slams, R sends a wave of embers.
+Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
 
 Stand on the glowing teleporter to travel to the next map. Add `?map=bellfrost` to the address to start there.
 
 Add `?fx` to the address for the combat effects preview: practice targets that break and drop loot. It plays itself until you take over
-(1 attack, 2 spin, 5 drops one of each rarity). `node tools/fx.mjs` renders each effect moment by moment.
+(5 drops one of each rarity). `node tools/fx.mjs` renders each effect moment by moment.
 
 ## How it is put together
 
@@ -35,6 +38,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/world/dress.ts` | Shared prop placing: cliff skirt, teleporter terrace, walls, machinery |
 | `src/world/combatfx.ts` | Hits, sword trails and loot beams, with one colour table for item rarity. `src/dev/fxpreview.ts` shows how to call it |
 | `src/world/telegraph.ts` | Pink warnings on the ground before an enemy's blow: circle, fan, lane and travelling ring |
+| `src/props/` | Breakables, chests, and the bell and lantern puzzles. A map lists its own in `props` (see `plan.ts`; `src/maps/autumn/finds.ts` is an example). One draw call for all of them |
 | `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees, from the map's plan. Scenery only, no collision or shadows |
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
 | `src/world/*` | Terrain, foliage and effects shared by all maps |
@@ -48,19 +52,24 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/game/stats.ts` | The hero's numbers: base values plus named bonuses from gear and upgrades |
 | `src/game/ground.ts` | Walking: standing height, and moving around props, bodies and the cliff edge |
 | `src/game/health.ts` | Hit points, for the hero and enemies |
+| `src/game/fall.ts` | Zero health: the fall, and rising again at the way in |
+| `src/ui/skillrow.ts` | The three abilities beside the health bar, filling up as they become ready |
 | `src/items/art.ts` | Item art by kind and rarity, such as `greatsword-rare`: icon address, blade for the hero's hand, model lying on the ground |
 | `src/ui/screens.ts`, `theme.css` | Opening, closing and pausing for anything that covers the world, and its look. `docs/MENUS.md` has the markup |
 | `src/game/settings.ts` | What the player chose, such as picture quality, remembered in the browser |
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
+| `src/input/gamepad.ts` | Controllers: sticks and buttons (`pad.ts`), moving through screens marked `data-screen` (`padmenu.ts`), vibration (`rumble.ts`), and `<button-hint for="attack">` labels plus the button layout (`hints.ts`) |
 | `src/audio/mixer.ts` | The one way sound gets out: starts on the first key or click, a volume per group (music, ambience, effects, interface), M to mute |
 | `src/input/` | Named actions fed by any device: `input.ts` is what the game reads, `desktop.ts` and `touch.ts` report to it |
 | `src/audio/music.ts` | Plays the score and rests between pieces |
 | `tools/music/` | The score itself, written as code, and the small orchestra that performs it into `public/music` |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
 | `tools/textures/` | Scripts that paint the ground and noise textures, and the leaf sprays tree crowns are built from |
+| `tools/check.mjs` | The automatic check on every pull request: starts, walks, attacks, crosses every map, download size. Rules live in `tools/checks/` |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison; `--map=bellfrost` for another map |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
+| `tools/gamepad.mjs` | Checks controller support with a simulated controller |
 | `tools/arms.mjs` | Each item held, shouldered and lying under its loot beam |
 | `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |
 

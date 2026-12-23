@@ -15,7 +15,7 @@ const RETRY = 20; // seconds before another go when a piece will not load
 const LEAD = 0.15; // seconds kept before the first beat of every cue, for early bows and breaths (LEAD in tools/music/build.py)
 const SOON = LEAD + 0.05; // the earliest a cue can still be started in time
 const HOLD = 5; // seconds without a threat before a fight counts as over
-const COOL = 0.11; // how much of the heat from blows fades each second
+const COOL = 0.18; // how much of the heat from blows fades each second
 
 /** A stretch of a recording. `at` is where its first beat is, `at_over` the same in the file of the second layer. */
 interface Cue { at: number; length: number; at_over?: number; exits?: number[] }
@@ -46,6 +46,7 @@ export class Music {
   private heat = 0; // what the game last reported
   private blows = 0; // what blows say by themselves
   private quiet = 0; // seconds since the last sign of a fight
+  private beaten = 0; // seconds left in which a beaten enemy may turn out to have been the last
   private fallen = 0; // seconds for which the hero's fall keeps fight music away
   private boss = false;
 
@@ -81,12 +82,14 @@ export class Music {
   /** Lets blows start and feed the fight music, so any enemy on any map has it without asking. */
   follow(combat: Combat) {
     combat.on('hit', (h) => { if (h.target.side === 'enemy' || h.from?.side === 'enemy') this.blows = Math.min(1, this.blows + 0.22 * h.power); });
-    combat.on('death', (h) => { if (h.target.side === 'hero') { this.fallen = 10; this.blows = 0; if (this.suite && !this.boss) this.slipAway(); } });
+    combat.on('death', (h) => { if (h.target.side === 'hero') { this.fallen = 10; this.blows = 0; if (this.suite && !this.boss) this.slipAway(); } else this.beaten = 0.5; });
     combat.on('revive', () => { this.fallen = 0; });
   }
 
   /** Call once a frame while the game runs, after everything had its chance to call `fight`. */
   update(dt: number) {
+    if (this.beaten > 0 && this.heat === 0) { this.beaten = this.blows = 0; this.quiet = Math.max(this.quiet, HOLD - 1.2); }
+    this.beaten = Math.max(0, this.beaten - dt);
     const heat = this.fallen > 0 ? 0 : Math.max(this.heat, this.blows);
     this.heat = 0;
     this.fallen = Math.max(0, this.fallen - dt);
