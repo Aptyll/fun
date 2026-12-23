@@ -101,7 +101,7 @@ def one(name, out, draft):
         el = math.radians(24)
         camera(look + Vector((0, -math.cos(el), math.sin(el))) * d, look, fov=29)
         n = 1000 if view == "key" else 560
-        render(f"{out}/{name}_{view}", (n // 2, n // 2) if draft else (n, n), 8 if draft else 20)
+        render(f"{out}/{name}_{view}", (n // 2, n // 2) if draft else (n, n), 8 if draft else 12)
         print("sheet", name, view, flush=True)
 
 
