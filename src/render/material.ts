@@ -5,6 +5,7 @@ export const U = {
   uTime: { value: 0 },
   uNoise: { value: null as THREE.Texture | null },
   uHero: { value: new THREE.Vector3(0, 0, 0) },
+  uFoes: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, // enemies to keep in view, and how much: see enemies/reveal.ts
   uGroundMap: { value: null as THREE.Texture | null },
   uGroundRect: { value: new THREE.Vector4() }, // minX, minZ, 1/width, 1/depth
   uSunMap: { value: null as THREE.Texture | null },
@@ -52,6 +53,8 @@ export interface PatchOptions {
   keep?: string;
   /** Trunks and boughs: see-through where they would hide the hero. */
   branch?: boolean;
+  /** Like `branch`, but only for what rises above head height, such as pillars: low stone hides nobody. */
+  tall?: boolean;
   /** Pure black paint stays pure black: no sky, rim or highlight gives away its shape. */
   abyss?: boolean;
   /** Settled snow on everything that faces the sky: 0 none, 1 only sheer sides stay bare. */
@@ -106,7 +109,7 @@ const SKIP_DARK = (() => {
 export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOptions = {}): T {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    const lit = U.uGlowMap.value !== null;
+    const lit = U.uGlowMap.value !== null, thins = o.wind === 'leaf' || o.branch || o.tall;
     const wind = o.wind === 'leaf'
       ? `vec3 wo = windOffset(wp.xyz, aSway*0.16, aPhase); wp.xyz += wo; vKeep = aPhase/6.2832;`
       : o.wind === 'grass'
@@ -141,14 +144,20 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam; uniform float uSoilMean; float sunlit = 1.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
         ${lit ? 'uniform sampler2D uGlowMap;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
+        ${thins ? 'uniform vec4 uFoes[4];' : ''}
         ${o.fragHead ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        ${o.wind === 'leaf' || o.branch ? `{
+        ${thins ? `{
           // foliage between the camera and the hero thins out leaf by leaf, and boughs turn into a fine screen
           vec3 h = uHero + vec3(0.0,1.0,0.0), ax = normalize(cameraPosition - h), rel = vWPos - h;
           float along = dot(rel, ax), off = length(rel - ax*along);
           float cut = (1.0 - smoothstep(1.3, 2.9, off))*smoothstep(0.6, 1.8, along)*0.97;
-          if (cut > 0.0 && ${o.branch ? 'fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056,0.00583715)))) < cut*0.85' : `${o.keep ?? 'vKeep'} < cut`}) discard;
+          for (int i = 0; i < 4; i++) if (uFoes[i].w > 0.0) { // and, in a smaller circle, in front of enemies on the hunt
+            rel = vWPos - uFoes[i].xyz; ax = normalize(cameraPosition - uFoes[i].xyz); along = dot(rel, ax);
+            cut = max(cut, (1.0 - smoothstep(1.2, 2.4, length(rel - ax*along)))*smoothstep(0.6, 1.5, along)*0.97*uFoes[i].w);
+          }
+          ${o.tall ? 'if (cut > 0.0) cut *= smoothstep(1.1, 1.7, vWPos.y - (texture2D(uGroundMap, (vWPos.xz - uGroundRect.xy)*uGroundRect.zw).a*4.0 - 2.0));' : ''}
+          if (cut > 0.0 && ${o.branch || o.tall ? 'fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056,0.00583715)))) < cut*0.85' : `${o.keep ?? 'vKeep'} < cut`}) discard;
         }` : ''}
         ${o.color ?? ''}
         ${o.ground ? `{
