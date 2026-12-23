@@ -48,6 +48,30 @@ export default {
     if (!(at(...foot(homes[0]), 1) > 120)) return 'No light under the sign of a home';
     if (at(...foot(homes[2]), 1) > 0) return 'The home of a missing person shows its sign';
   }),
+  'after a scene the light goes on by itself, to the ends of the village': inVillage(async (v, homes) => {
+    v.at(v.cues.catch + 1);
+    const held = v.now; v.update(1, 0);
+    if (v.now !== held) return 'Time ran on while a scene was leading';
+    v.free();
+    for (let i = 0; i < v.last + 5; i++) v.update(1, i);
+    if (!v.awake || homes.some((h) => v.wokenAt(h.x, h.z) < 1)) return 'It stopped halfway';
+  }),
+  'the story lights it, and it is still awake after going away and coming back': inVillage(async (v, homes) => {
+    const { quests: { log }, villages } = fun, was = structuredClone(log.all), windows = () => fun.U.uShut.value.filter((s) => s.z > 0).length;
+    try {
+      villages.lightVillage('elsewhere');
+      if (v.now >= 0) return 'It woke when another land was lit';
+      villages.lightVillage(v.map);
+      if (v.now !== 0) return 'The lamp was lit and nothing began';
+      if (windows() !== 1) return 'No window waits for the missing person';
+      await fun.travel('trial');
+      const again = places.world.village;
+      if (again === v || !again.awake || again.radius < 100) return 'It slept again after a journey';
+      villages.bringHome('somebody');
+      if (windows() !== 0) return 'The window stays dark although its person is home';
+      v.recall();
+    } finally { log.all = was; log.save(); }
+  }),
   'windows that wait for somebody stay dark': inVillage(async (v, homes) => {
     v.settle();
     const [a, b] = fun.U.uShut.value;
