@@ -6,7 +6,11 @@ permissions:
   contents: read
 jobs:
   probe:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [macos-15, macos-26]
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
