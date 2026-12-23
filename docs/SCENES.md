@@ -81,6 +81,8 @@ What works:
 - Barnaby, Ansel, Hester, Tamsin and Umber turn, look, talk, nod, shake and wave, but cannot walk: `walkTo` throws.
 - Anything else that moves goes into `frame(t)`: `hero.staged` for a pose of your own (`poses.ts`), `steer`, and `lights.ts` for flames and streams of light.
   Don't mix `hero.staged`, `hero.life` or `steer` with calls to `me` in one scene.
+- The hero's eyes: `hero.lids` (0 shut to 1 open), `hero.gaze` (-1 to 1, `x` towards the hero's left, `y` up) and `hero.gentle` (0 to 1, level and
+  round instead of slanted), apart from the glow in `hero.life`. Put them back in `end`. With `hero.staged` set the hero blinks only when the scene says so.
 
 ### Beginning, ending, skipping
 - `away` leaves the game's own view slowly, `home` returns to it, so play goes on without a cut. Without `away` the scene begins with a cut.
