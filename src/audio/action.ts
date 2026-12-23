@@ -32,6 +32,7 @@ export const propSounds: PropTell = (what, at, { kind, note = 0 }) => {
 export class ActionSounds {
   private cutting = false;
   private rolled = -1; // seconds since the dodge began
+  private slipped = false; // the air of one blow is enough for each dodge
   private stride = 0;
   private health: number;
   private clock = 0;
@@ -42,7 +43,7 @@ export class ActionSounds {
     this.health = hero.health.current;
     fight.on('act', ({ move }) => {
       this.rolled = -1;
-      if (move === 'roll') { sounds.play('dodge'); this.rolled = 0; }
+      if (move === 'roll') { sounds.play('dodge'); this.rolled = 0; this.slipped = false; }
       if (move === 'fall') { sounds.play('fall'); mixer.duck('music', 3, 2); }
       if (move === 'rise') sounds.play('rise');
     });
@@ -50,6 +51,7 @@ export class ActionSounds {
       if (move === 'slam' || move === 'leap') sounds.play('slam', { at });
       if (move === 'wave') sounds.play('wave');
     });
+    fight.on('evade', ({ target }) => { if (target === hero && this.rolled >= 0 && !this.slipped) { this.slipped = true; sounds.play('swing.light', { pitch: 7, gain: 2 }); } });
     fight.on('hit', (h) => this.blow(h));
   }
 
