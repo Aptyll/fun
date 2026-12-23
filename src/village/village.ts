@@ -8,8 +8,10 @@ import type { Sky } from '../sky/sky';
 import { heightAt } from '../world/layout';
 import { CUES } from './cues';
 import { buildDawn, type Dawn } from './dawn';
+import { buildLamplight, type Lamplight } from './lamplight';
 import type { Asleep, Home, VillageDef } from './plan';
 import { record } from './record';
+import { buildSigns, type Signs } from './signs';
 
 const rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b), { clamp, smoothstep } = THREE.MathUtils;
 
@@ -20,7 +22,6 @@ const ASLEEP: Asleep = {
   fade: 0.86, murk: 0.7,
 };
 const EDGE = 4.6; // metres over which the light's edge fades in, with its raggedness: a house is fully lit this far behind it
-const LIGHT = 150, FAR = 28; // the great lamp's own light: strength and reach
 
 const EVERYWHERE = 500; // metres: past the ends of any map, where the light stops growing
 
@@ -32,7 +33,6 @@ type When = 'lit' | 'awake';
  */
 export class Village {
   readonly glow = new THREE.Group();
-  readonly light = new THREE.PointLight(rgb(1.0, 0.52, 0.2), 0, FAR, 1.6);
   readonly cues;
   readonly lamp: THREE.Vector3;
   /** Metres from the lamp to which its light has come. */
@@ -43,11 +43,12 @@ export class Village {
   private first: number; private all: number; // how far the light is to come: first the square, then everything
   private told = new Set<When>();
   private ears: [When, () => void][] = [];
-  private flame: Flame; private dawn: Dawn;
+  private flame: Flame; private dawn: Dawn; private shine: Lamplight; private signs: Signs;
   private asleep: Asleep;
   private crest = 0; private power = 0;
 
-  constructor(readonly map: string, readonly def: VillageDef, pipe: Pipeline, private sky: Sky) {
+  /** `solid` is all of the map's scenery, finished: it is looked at once, for what stands in the lamp's way. */
+  constructor(readonly map: string, readonly def: VillageDef, pipe: Pipeline, private sky: Sky, solid: THREE.Object3D) {
     const [x, h, z] = def.lamp;
     this.cues = def.cues ?? CUES;
     this.asleep = { ...ASLEEP, ...def.asleep };
@@ -57,11 +58,14 @@ export class Village {
     this.first = Math.max(5, Math.min(...def.homes.map((b) => (b === first ? Infinity : Math.hypot(b.x - x, b.z - z) - b.r)))); // the square, up to the doorsteps: only one window answers
     U.uFirst.value.set(first.x, first.z, first.r, 0);
     this.all = Math.max(...def.homes.map(far)) + EDGE + 24; // on past the houses, until the whole picture is warm
-    this.light.position.copy(this.lamp);
+    this.shine = buildLamplight(pipe.renderer, solid, this.lamp);
     this.flame = new Flame(pipe);
     this.dawn = buildDawn(pipe, this.lamp, def.homes, this.all);
+    this.signs = buildSigns(pipe, this.lamp, def.homes);
+    if (this.signs.mesh) this.glow.add(this.signs.mesh);
     this.glow.add(this.flame.mesh, ...this.dawn.parts);
     sky.veil = (m) => this.veil(m);
+    this.shut();
     if (record.lit(map)) this.settle(); else this.show(-1);
   }
 
@@ -92,11 +96,11 @@ export class Village {
     const moving = this.reach(seconds + 0.1) - this.radius;
     this.crest = burns * (0.25 + clamp(moving * 3, 0, 1)) * (1 - smoothstep(this.radius, this.all * 0.6, this.all));
     U.uFront.value.set(lamp.x, lamp.z, this.radius, this.crest * 0.55);
-    this.power = LIGHT * (burns + flare * 1.4);
+    this.power = burns + flare * 1.4;
+    U.uLamp.value.set(lamp.x, lamp.y, lamp.z, this.power);
     this.flame.set(lamp, 0.55 * burns + 0.5 * flare, burns * 1.1 + flare);
     U.uFirst.value.w = smoothstep(seconds, cues.front[1][0] - 0.5, cues.front[1][0] + 0.7);
     this.dawn.set(this.radius, this.crest, seconds - cues.doors);
-    this.shut();
     this.sky.advance(0); // the light of the whole picture follows at once
     if (this.lit) this.tell('lit');
     if (this.awake) this.tell('awake');
@@ -104,13 +108,15 @@ export class Village {
 
   update(dt: number, t: number) {
     if (!this.led && this.now >= 0 && !this.awake) this.show(this.now + dt);
-    this.light.intensity = this.power * (0.95 + 0.05 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2));
+    U.uLamp.value.w = this.power * (0.95 + 0.05 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2));
   }
 
-  /** Windows that wait for somebody. Call again when a person has been found. */
+  /** Windows and pictures that wait for somebody. Call again when a person has been found. */
   shut() {
     const waiting = this.def.homes.filter((b) => b.waits && !record.home(b.waits));
     U.uShut.value.forEach((v, i) => { const b = waiting[i]; if (b) v.set(b.x, b.z, b.r, 0); else v.set(0, 0, -1, 0); });
+    const back = this.def.homes.filter((b) => !waiting.includes(b));
+    this.shine.draw(back); this.signs.show(back);
   }
 
   private reach(s: number): number {
@@ -147,7 +153,7 @@ export class Village {
     m.glimmer.mote.lerp(z.pale, share).multiplyScalar(1 - 0.5 * share);
   }
 
-  dispose() { U.uFront.value.set(0, 0, 0, 0); U.uMurk.value = 0; }
+  dispose() { U.uFront.value.set(0, 0, 0, 0); U.uMurk.value = 0; U.uLamp.value.w = 0; this.shine.dispose(); this.signs.dispose(); }
 }
 
 /** Never brighter than the map's own light by much, so a village cannot be lighter asleep at night than awake. */
