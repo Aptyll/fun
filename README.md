@@ -65,8 +65,10 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/game/combat.ts` | Who can be hurt (`Fighter`), landing blows (`strike`), and events for everyone who reacts: `before`, `hit`, `death`, `evade`, `act`, `swing`, `revive` |
 | `src/loot/items.ts` | What an item is: kinds, rarities, property ranges, names, and rolling a random one. Balance lives in its tables |
 | `src/loot/powertable.ts`, `powers.ts` | The ten powers that rare and legendary gear can carry: their words and numbers, and what they do in a fight |
-| `src/loot/gear.ts` | What the hero wears and carries, melting and strengthening, saved between visits |
+| `src/loot/gear.ts` | What the hero wears and carries, melting, and strengthening the four places it is worn in, saved between visits |
 | `src/loot/loot.ts` | Drops: chances by foe, luck that builds up, names on approach, pickup. Anything can call `loot.drop(at, { best: 'rare' })` |
+| `src/loot/sets.ts`, `setplay.ts` | Item sets, one for each map: their pieces, words and numbers, and what a whole set does in a fight |
+| `src/loot/craft.ts`, `src/ui/bench.ts` | Reworking worn gear with embers: swapping a bonus, raising the level |
 | `src/loot/look.ts` | How gear looks on the ground, on the hero and as a picture |
 | `src/hero/worn.ts` | Cloak, mail and belt charm on the hero's body: `hero.worn.wear('cloak', 'cloak-rare')`. Each look is its own small file, fetched when first worn |
 | `src/loot/compare.ts`, `tidy.ts` | Whether an item is better for the hero, and the bag's order and what in it can go |
@@ -112,6 +114,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `tools/worn.mjs` | Every rarity of worn gear from the game camera |
 | `tools/abilities.mjs` | Contact sheets of every ability form among enemies |
 | `tools/quest.mjs` | Plays the first quest from start to finish, checks each step and takes pictures |
+| `tools/quests.mjs` | Plays the quests of the four later maps on foot, checks every step and takes pictures |
 | `tools/folk.mjs` | Photographs a friendly character on its map: talking, waving, celebrating, at rest |
 | `tools/motion.mjs` | Films the hero starting, stopping, turning and chaining blows; `--numbers` measures slipping feet and jolts |
 | `tools/fight.mjs` | Plays and photographs fights with a scripted hero, or prints how they went |
