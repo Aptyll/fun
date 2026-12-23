@@ -6,6 +6,8 @@ import { MeshoptSimplifier as S } from 'meshoptimizer/simplifier';
 
 /** Largest distance, in metres, each version may stray from the original. */
 const STRAY = [0.008, 0.02];
+/** Large files that load before play get only the second version, to spare the download. Close up they stay whole. */
+const ONCE = /^machines$/;
 /** A version has to save this share of the one before it to be worth its download. */
 const WORTH = 0.15;
 /** What moves is drawn one at a time and seen up close, so it stays whole. */
@@ -54,7 +56,7 @@ export async function withLighter(name: string, file: Buffer): Promise<Buffer> {
       return { index: j.accessors.push({ bufferView: j.bufferViews.length - 1, componentType: ia.componentType, count: order.length, type: 'SCALAR' }) - 1, off: Math.max(0.001, Number((error * scale).toFixed(4))) };
     };
     let last = index.length;
-    if (!whole) for (const stray of STRAY) {
+    if (!whole) for (const stray of ONCE.test(name) ? STRAY.slice(1) : STRAY) {
       // both weights are a share of the model's size. A normal turned by 1 counts like a surface moved by 30 cm, and a texture slid across its
       // whole width like 1 m. With less on the normals, bevels vanish and stone and metal catch the light differently.
       const turn = 0.3 / scale, slide = 1 / scale, [out, error] = S.simplifyWithAttributes(index, pos, 3, look, 5, [turn, turn, turn, slide, slide], null, 0, stray / scale);
