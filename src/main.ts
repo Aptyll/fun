@@ -470,7 +470,7 @@ async function start() {
   };
   await pipe.warm(scene, fx, camera);
   if (!preview) caption.arrive(world.map.name);
-  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); void refine().then(() => prefetch(after(world.map).skin)); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void refine().finally(() => quality.settling(false)).then(() => prefetch(after(world.map).skin)); });
 }
 
 start().catch((e) => {

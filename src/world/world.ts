@@ -116,8 +116,8 @@ export class World {
     this.shine(this.sky);
     this.rain.visible = this.sky.weather.rain > 0;
     U.uCharge.value = this.charge;
-    U.uAwake.value = this.awake;
-    const glow = 0.4 + 0.6 * this.awake;
+    U.uAwake.value = 0.4 + 0.6 * this.awake; // asleep it keeps a faint beam: it is the landmark of the opening view
+    const glow = U.uAwake.value;
     this.portalGlow.power = 0.075 * glow;
     this.wildlife.update(t);
     const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2), power = this.sky.live.lampPower;
