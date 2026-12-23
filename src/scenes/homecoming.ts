@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { mixer } from '../audio/mixer';
-import { SUPPER } from '../maps/town/plan';
 import { U } from '../render/material';
 import { additive } from '../world/fx';
 import { copies, roaming } from '../world/cards';
 import { heightAt } from '../world/layout';
-import { PEOPLE } from '../villagers/people';
+import { folkOf, type Neighbour, place } from '../villagers/hearthwick';
 import { thing } from '../villagers/things';
 import { Villager } from '../villagers/villager';
 import { drop, Flame, Streams } from './lights';
@@ -28,12 +27,7 @@ const STOP = { x: 0.9, z: 7.9 }, GATE = { x: 7.6, z: -12 }, HALT = { x: 5.4, z: 
 /** Where Nell stands once they come: near enough to see, and out of their way. */
 const NEIGHBOUR = { x: 5.0, z: 7.85 };
 /** Who sits down at the long table, and at which of its twenty places. There is always one free among them: somebody is still missing. */
-const TABLED: [keyof typeof PEOPLE, number][] = [['hale', 3], ['orla', 5], ['thistle', 9], ['pim', 12], ['linden', 13], ['moss', 15]];
-/** A place on the outer bench, which looks to the lamp (1), or on the inner one (0). */
-const place = (i: number, side = 1) => {
-  const a = THREE.MathUtils.degToRad(SUPPER.from + ((i + 0.5) * (SUPPER.to - SUPPER.from)) / SUPPER.seats), r = SUPPER.benches[side], to = SUPPER.r - r;
-  return { x: r * Math.cos(a), z: -r * Math.sin(a), heading: Math.atan2(to * Math.cos(a), -to * Math.sin(a)) };
-};
+const TABLED: [Neighbour, number][] = [['hale', 3], ['orla', 5], ['thistle', 9], ['pim', 12], ['linden', 13], ['moss', 15]];
 
 /** The people on the rope: each a lantern in the dark, some metres behind the one before. */
 const LINE = 13, GAP = 1.55, PACE = 1.15;
@@ -50,12 +44,19 @@ function lanterns(pipe: Parameters<Script>[0]['pipe'], n: number) {
 
 export const homecoming: Script = ({ world, hero, pipe, fx, scene, company }) => {
   const village = world.village!, { cues, lamp } = village, flame = new Flame(pipe), streams = new Streams(pipe), line = lanterns(pipe, LINE), hand = new THREE.Vector3(), steer = new THREE.Vector3(), glows = pipe.glows;
-  const posy = new Villager(PEOPLE.posy, 0, 29, Math.PI), corin = new Villager(PEOPLE.corin, GATE.x, GATE.z, 0), nell = new Villager(PEOPLE.nell, 6.2, 5.4, -1.9), guests = TABLED.map(([who]) => new Villager(PEOPLE[who], 0, 29)), cast = [posy, corin, nell, ...guests];
+  const folk = folkOf(world), posy = folk.cast('posy'), corin = folk.cast('corin'), nell = folk.cast('nell'), guests = TABLED.map(([who]) => folk.cast(who)), cast = [posy, corin, nell, ...guests];
+  posy.place(0, 29, Math.PI); corin.place(GATE.x, GATE.z, 0); nell.work(); nell.be('stand'); nell.place(6.2, 5.4, -1.9);
   const road = new THREE.Vector3(0, 1.4, 28);
   const duck = new THREE.Group();
   void thing('duck').then((d) => duck.add(d));
   posy.carry(duck, 'under');
   const seat = (v: Villager, at: { x: number; z: number; heading: number }) => { v.place(at.x, at.z, at.heading); v.work(); v.be('sit', 0.46); };
+  /** Everyone at the table, where their own evening takes over. Supper is late, but it is supper. */
+  const supper = () => {
+    corin.release(); posy.release();
+    for (const [who, at] of [[corin, place(1, 7)], [posy, place(1, 8)], [nell, place(0, 6)], ...guests.map((v, i) => [v, place(1, TABLED[i][1])] as const)] as const) { seat(who, at); who.visible = true; who.mood('glad'); who.lookAt(); }
+    posy.drop(duck); corin.drop(duck);
+  };
   const leaves = scene.getObjectByName('falling leaves');
   let told = 0;
   /** Runs once, the first time the scene passes `t`. */
@@ -65,8 +66,8 @@ export const homecoming: Script = ({ world, hero, pipe, fx, scene, company }) =>
     [SEARCH - 0.9, () => posy.lookAt(new THREE.Vector3(-5, 1.2, -3))],
     [SEARCH + 0.7, () => { posy.mood('worried'); posy.lookAt(new THREE.Vector3(4, 1.2, -4)); }],
     [TABLE, () => { hero.place(hero.pos.x, hero.pos.z, Math.atan2(STOP.x - hero.pos.x, STOP.z - hero.pos.z)); nell.place(NEIGHBOUR.x, NEIGHBOUR.z, -1.6); nell.lookAt(posy); }],
-    [TABLE, () => guests.forEach((v, i) => { seat(v, place(TABLED[i][1])); v.visible = true; v.mood('glad'); if (i % 2) v.lookAt(lamp); })],
-    [WIDE, () => { corin.release(); posy.release(); seat(corin, place(7)); seat(posy, place(8)); seat(nell, place(6, 0)); for (const v of cast) v.lookAt(); }], // supper is late, but it is supper
+    [TABLE, () => guests.forEach((v, i) => { seat(v, place(1, TABLED[i][1])); v.visible = true; v.mood('glad'); if (i % 2) v.lookAt(lamp); })],
+    [WIDE, () => supper()],
     [TABLE + 0.5, () => { posy.mood('sad'); posy.lookAt(); posy.turnTo(-0.75); }], // back to the road, in case he is among those who still come
     [CORIN - 1.6, () => { corin.visible = true; corin.place(GATE.x, GATE.z, -0.3); corin.walkTo(HALT.x, HALT.z); corin.mood('worried'); }],
     [SEEN, () => { corin.stop(); corin.mood('surprised'); corin.lookAt(posy); }],
@@ -80,15 +81,15 @@ export const homecoming: Script = ({ world, hero, pipe, fx, scene, company }) =>
     [HOLD + 0.8, () => { const near = Villager.closeness(corin, posy), d = Math.hypot(posy.pos.x - corin.pos.x, posy.pos.z - corin.pos.z); posy.walkTo(corin.pos.x + ((posy.pos.x - corin.pos.x) / d) * near, corin.pos.z + ((posy.pos.z - corin.pos.z) / d) * near, { run: true }); }],
     [HOLD + 1.35, () => { corin.work(); corin.embrace(posy); }],
     [NELL - 0.5, () => { nell.turnTo(Math.atan2(-nell.pos.x, 24)); nell.lookAt(road); }],
-    [NELL, () => { nell.speaking = true; }], [NELL + 2.6, () => { nell.speaking = false; }],
+    
   ];
   marks.sort((a, b) => a[0] - b[0]);
-  for (const v of cast) { scene.add(v.root); void v.arrive(); }
+  for (const v of cast) void v.arrive();
   for (const v of [posy, corin, ...guests]) v.visible = false;
   nell.lookAt(lamp);
   fx.add(flame.mesh, streams.mesh, line.mesh);
   hero.place(STAND.x, STAND.z, Math.atan2(lamp.x - STAND.x, lamp.z - STAND.z));
-  company(false, false);
+  company(false, true);
   pipe.glows = []; // the portal and whatever else shines: only one light at a time
   U.uThin.value = 0.35;
   U.uEyes.value.w = 1;
@@ -127,6 +128,7 @@ export const homecoming: Script = ({ world, hero, pipe, fx, scene, company }) =>
       if (t >= GLASS && t < SIGNS - 1) U.uMurk.value *= 0.2; // the first flame stands before a dark, clear sky
       if (t >= NEAR && t < POSY) U.uMurk.value *= 0.5; // lights in it, not a white wall
       while (told < marks.length && t >= marks[told][0]) marks[told++][1]();
+      nell.speaking = t >= NELL && t < NELL + 2.6;
       for (const v of cast) v.update(dt);
       for (let i = 0; i < LINE; i++) { // on one rope, one behind the other
         const since = t - LANTERN - i * (GAP / PACE) - (i ? 1.6 : 0), z = Math.max(15 + i * 1.1, 29 - Math.max(0, since) * PACE), x = Math.sin(z * 0.35) * 0.3 + (i % 2 ? 0.35 : -0.2);
@@ -159,7 +161,8 @@ export const homecoming: Script = ({ world, hero, pipe, fx, scene, company }) =>
       U.uThin.value = 1;
       U.uShade.value = 0;
       U.uEyes.value.w = 0;
-      for (const v of cast) v.dispose();
+      if (skipped) { supper(); folk.update(0.001, hero.pos); } // their evening begins before they are given back to it, so nobody jumps up
+      for (const who of ['posy', 'corin', 'nell', ...TABLED.map(([who]) => who)] as Neighbour[]) folk.back(who);
       drop(flame.mesh, streams.mesh, line.mesh as THREE.Mesh);
     },
   };

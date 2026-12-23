@@ -22,6 +22,7 @@ import { quiet } from './events/quiet';
 import { Telegraphs } from './world/telegraph';
 import { showBench } from './dev/bench';
 import { FxPreview } from './dev/fxpreview';
+import { folkOf, HearthwickFolk } from './villagers/hearthwick';
 import { Life } from './villagers/life';
 import { PEOPLE } from './villagers/people';
 import { GESTURES } from './villagers/poses';
@@ -84,7 +85,6 @@ import { pauseMenu } from './ui/pause';
 import { elsewhere } from './ui/elsewhere';
 import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
 import { type Script, Stage } from './scenes/stage';
-import { Folk } from './folk/folk';
 import { ending } from './scenes/ending';
 import { example } from './scenes/example';
 import { opening } from './scenes/opening';
@@ -207,7 +207,7 @@ async function start() {
   gamepad.rumble.listen(fight);
   input.add(gamepad);
   input.add(new Desktop(input, canvas, camera, fight.fighters));
-  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); adventurers.show(f); }, people: () => (quests?.folk ?? []).filter((f) => f instanceof Folk) }));
+  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); adventurers.show(f); }, people: () => quests?.folk ?? [] }));
   stage.bystanders.push((on) => { enemies.blind = on; quests?.guide(!on); if (!on) pipe.lens.rest(); });
   onScreens(() => { input.paused = busy() || stage.on; });
   stage.changed = () => { input.paused = busy() || stage.on; };
@@ -391,7 +391,7 @@ async function start() {
         tier,
         tracker,
         U,
-        villagers: { Villager, PEOPLE, Life, GESTURES },
+        villagers: { Villager, PEOPLE, Life, GESTURES, HearthwickFolk, folkOf },
         villages,
         walk,
         warnings,
