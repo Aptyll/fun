@@ -452,13 +452,13 @@ export class CombatFx {
 
   /** A ring of fire racing outward over the ground. */
   burst(at: THREE.Vector3, radius: number) {
-    const v = new THREE.Vector3(), c = SURFACE.ember.hot, floor = at.y;
-    this.sprite(Kind.GroundRing, v.copy(at).setY(floor + 0.08), new THREE.Vector3(), 0.45, c, radius * 1.05, floor, 1);
+    const v = new THREE.Vector3(), c = SURFACE.ember.hot, soft = c.clone().multiplyScalar(0.3), floor = at.y;
+    this.sprite(Kind.GroundRing, v.copy(at).setY(floor + 0.08), new THREE.Vector3(), 0.45, soft, radius * 1.05, floor, 1);
     for (let i = 0; i < 34; i++) {
       const a = (i / 34) * 6.283 + this.r() * 0.2, life = 0.3 + this.r() * 0.3, go = radius / life * 1.1;
       this.sprite(Kind.Ember, at.clone().setY(floor + 0.35), v.set(Math.cos(a) * go, 0.6 + this.r(), Math.sin(a) * go), life, c, 0.16 + this.r() * 0.12, floor, 1.5);
     }
-    this.light(at.clone().setY(floor + 0.6), c, 4, 0.4);
+    this.light(at.clone().setY(floor + 0.6), c, 1.6, 0.4);
   }
 
   /** Throws an item from a kill to where it will rest, then raises its beam. */

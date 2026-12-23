@@ -21,7 +21,7 @@ export class Powers {
   private stacks = 0; private stackUntil = 0;
   private dusk = false;
   private trailed = new THREE.Vector3();
-  private lampHit = new Map<Fighter, number>();
+  private scorched: Record<string, WeakMap<Fighter, number>> = { burn: new WeakMap(), lamp: new WeakMap() }; // when each foe last felt it
 
   /** `lamp` is the model that circles the hero. */
   constructor(private fight: Combat, private fx: CombatFx, private hero: Hero, private gear: Gear, private lamp: THREE.Object3D) {
@@ -91,6 +91,13 @@ export class Powers {
     this.fight.strike(f, { from: from ? null : this.hero, dir, kind, echo: true, damage: this.hero.stats.now.damage * share, power, push });
   }
 
+  /** For things that touch a foe continuously: strikes at most once every `wait` seconds. */
+  private scorch(f: Fighter, kind: 'burn' | 'lamp', share: number, wait: number, power: number) {
+    if (this.time - (this.scorched[kind].get(f) ?? -99) < wait) return;
+    this.scorched[kind].set(f, this.time);
+    this.strike(f, kind, share, power);
+  }
+
   private kindle() { this.hero.stats.set('power.kindling', this.stacks ? { more: { damage: POWER.kindling.each * this.stacks * (this.has.kindling ?? 0) } } : undefined); }
 
   private hurt() {
@@ -104,7 +111,7 @@ export class Powers {
   }
 
   /** Puts out everything still burning, for travel and after a fall. */
-  clear() { this.waves = []; this.flames = []; this.later = []; this.readyUntil = -1; this.lampHit.clear(); if (this.stacks) { this.stacks = 0; this.kindle(); } }
+  clear() { this.waves = []; this.flames = []; this.later = []; this.readyUntil = -1; if (this.stacks) { this.stacks = 0; this.kindle(); } }
 
   /** `dt` is game time: 0 while the fight is held. `t` runs on. */
   update(dt: number, t: number) {
@@ -126,13 +133,10 @@ export class Powers {
       this.trailed.copy(hero.pos);
       this.flames.push({ at: hero.pos.clone(), until: now + POWER.wake.seconds, next: now + 0.1, damage: POWER.wake.damage * this.has.wake });
     }
-    const burnt = new Set<Fighter>(); // flames overlap, but each foe burns once per beat
     for (const f of this.flames) {
       fx.embers(f.at, 34 * dt * Math.min(1, (f.until - now) * 1.5), { spread: 0.45, speed: 1.0, size: 1.25 });
-      if (now < f.next) continue;
-      f.next += 0.5;
-      fx.embers(f.at, 1, { light: 0.9 });
-      for (const e of fight.within('enemy', f.at, 0.75)) if (!burnt.has(e)) { burnt.add(e); this.strike(e, 'burn', f.damage, 0.3); }
+      if (now > f.next) { f.next += 0.5; fx.embers(f.at, 1, { light: 0.9 }); }
+      for (const e of fight.within('enemy', f.at, 0.75)) this.scorch(e, 'burn', f.damage, 0.5, 0.3); // flames overlap, but nobody burns faster for it
     }
     this.flames = this.flames.filter((f) => now < f.until);
 
@@ -153,7 +157,7 @@ export class Powers {
       this.lamp.rotation.set(Math.sin(t * 3) * 0.12, a, 0.22);
       fx.embers(at.clone().setY(at.y - 0.05), 12 * dt, { spread: 0.05, speed: 0.4, size: 0.8 });
       if (Math.floor(t * 5) !== Math.floor((t - dt) * 5)) fx.embers(at, 0, { light: 0.7 });
-      for (const f of fight.within('enemy', at, 0.45)) if (now - (this.lampHit.get(f) ?? -9) > 0.6) { this.lampHit.set(f, now); this.strike(f, 'lamp', POWER.lamp.damage * this.has.lamp, 0.45); }
+      for (const f of fight.within('enemy', at, 0.45)) this.scorch(f, 'lamp', POWER.lamp.damage * this.has.lamp, 0.6, 0.45);
     }
   }
 }
