@@ -14,9 +14,13 @@ function names(ours, base, theirs) {
   const [o, b, t] = [ours, base, theirs].map(lines);
   if (![...o, ...b, ...t].every((l) => NAME.test(l))) return null;
   const all = [...o.filter((l) => !b.includes(l) || t.includes(l)), ...t.filter((l) => !b.includes(l) && !o.includes(l))];
+  const from = all.map((l) => l.match(/^import (?!type).* from (.*);/)?.[1]).filter(Boolean);
+  if (new Set(from).size < from.length) return null; // the same import, changed on both sides: that is for items()
   if (!all.some((l) => l.includes('import'))) all.sort((x, y) => x.trim().toLowerCase().localeCompare(y.trim().toLowerCase()));
   return all.map((l) => `${l}\n`).join('');
 }
+/** Both sides imported the same name, each at another place of the list: once is enough. */
+const once = (text) => text.replace(/^(import (?:type )?(?:\w+, )?\{ )([^{}\n]*)( \} from )/gm, (_, a, list, z) => a + [...new Set(list.split(', '))].join(', ') + z);
 /** Both sides changed different items of the same list: the lines are cut at commas, bars and semicolons, and merged again piece by piece. */
 function items(ours, base, theirs) { // \u0001: the end of a line. \u0002: a line between two pieces, so that changes to neighbours don't touch
   if (/`|\/\*|\/\//.test(ours + base + theirs)) return null; // shaders and sentences are not lists
@@ -30,7 +34,7 @@ function items(ours, base, theirs) { // \u0001: the end of a line. \u0002: a lin
       if (whole(b).length || [o, t].some((x) => whole(x).some((l) => !/(, |\| )$/.test(l)))) clash = true;
       return o + t;
     });
-    return clash || /^[<=>|]{7}/m.test(out) ? null : whole(out).join('').replaceAll('\u0001', '\n');
+    return clash || /^[<=>|]{7}/m.test(out) ? null : once(whole(out).join('').replaceAll('\u0001', '\n'));
   } finally { rmSync(dir, { recursive: true }); }
 }
 
