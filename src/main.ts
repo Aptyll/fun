@@ -134,7 +134,7 @@ async function start() {
   const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
   void Enemies.fetch(world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
-  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, get world() { return world; } } }); // tools/check.mjs walks the maps through this
+  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
