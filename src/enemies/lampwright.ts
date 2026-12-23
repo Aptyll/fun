@@ -16,7 +16,7 @@ export const LAMPWRIGHT: Nature = {
 const LIGHT = 6; // metres its shelter reaches
 const DARK = 4.5; // seconds its light stays out after a blow
 const LOAD = 0.7, AIR = 0.85, GAP = 0.46, SPARKS = 3, SMALL = 1.05; // sparks one after another, each where the hero is by then
-const FLASH = 0.8, GLARE = 2.6, SPENT = 1.1; // when cornered: a burst of light, then a moment without any
+const FLASH = 0.8, GLARE = 2.6, SPENT = 1.1, DROP = 0.09; // when cornered: a burst of light, then a moment without any
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), W = new THREE.Vector3();
 
 const OUT = 2.8; // seconds after the blow at which its lantern goes out, last of all
@@ -165,36 +165,35 @@ export class Lampwright extends Enemy {
 
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.3 + this.home.z, asleep = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
-    const load = state === 'toss' ? ease(0, LOAD * 0.8, age) : 0, flash = state === 'flash' ? ease(0, FLASH * 0.6, age) * (1 - ease(FLASH - 0.12, FLASH, age)) : 0, hit = state === 'stagger' ? 1 - ease(0.2, 0.6, age) : 0;
-    const spent = state === 'spent' ? 1 - ease(SPENT * 0.6, SPENT, age) : 0, struck = state === 'flash' ? ease(FLASH - 0.12, FLASH, age) : 0, wake = state === 'wake' ? Math.sin(Math.PI * Math.min(1, age / 0.95)) : 0;
-    this.raise = damp(this.raise, flash, 12, dt); this.strike = damp(this.strike, struck + spent * 0.5, struck ? 45 : 9, dt);
-    this.lift = damp(this.lift, load, 10, dt); this.toss = damp(this.toss, 0, 7, dt);
+    const load = state === 'toss' ? ease(0, 0.24, age) : 0, flash = state === 'flash' ? ease(0, 0.24, age) * (1 - ease(FLASH - DROP, FLASH, age)) : 0, hit = state === 'stagger' ? 1 - ease(0.2, 0.6, age) : 0;
+    const spent = state === 'spent' ? 1 - ease(SPENT * 0.6, SPENT, age) : 0, struck = state === 'flash' ? ease(FLASH - DROP, FLASH, age) : 0, wake = state === 'wake' ? Math.sin(Math.PI * Math.min(1, age / 0.95)) : 0;
+    this.raise = damp(this.raise, flash, struck ? 50 : 20, dt); this.strike = damp(this.strike, struck + spent * 0.5, struck ? 45 : 9, dt);
+    this.lift = damp(this.lift, load, 20, dt); this.toss = damp(this.toss, 0, 7, dt);
     this.bow = damp(this.bow, asleep ? 0.55 : spent * 0.7 + hit * 0.8, 9, dt); this.step = damp(this.step, 0, 11, dt);
     const flicker = (state === 'wake' || this.dark > 0) && !settings.calm ? (Math.sin(t * 37) * Math.sin(t * 23 + 1) > -0.1 ? 1 : 0.25) : 1, lit = this.dark > 0 ? 0.32 : 1;
     this.bright = damp(this.bright, asleep ? 0.02 : ((0.95 + load * 0.9 + this.toss) * lit + flash * 2.6) * flicker, 16, dt);
     body.glow = this.bright;
 
+    const T = this.toss, L = this.lift * (1 - T), K = this.raise;
     const breath = asleep ? 0 : Math.sin(t * 2.0 + seed), back = Math.max(-1, Math.min(1, (this.vel.x * Math.sin(this.heading) + this.vel.z * Math.cos(this.heading)) / 3));
-    body.pose('body', back * 0.13 - this.raise * 0.12 + this.strike * 0.2 + this.toss * 0.16 - this.lift * 0.06 - hit * 0.28, -this.lift * 0.35 + this.toss * 0.5, Math.sin(age * 24) * hit * 0.06 + Math.sin(this.age * 7) * 0.03 * Math.min(1, v), 0, breath * 0.012 - this.step * 0.03 - this.strike * 0.08 + wake * 0.06, 0);
+    body.pose('body', back * 0.13 - this.raise * 0.12 + this.strike * 0.2 + this.toss * 0.3 - L * 0.26 - hit * 0.28, -L * 0.55 + this.toss * 0.5, Math.sin(age * 24) * hit * 0.06 + Math.sin(this.age * 7) * 0.03 * Math.min(1, v), 0, breath * 0.012 - this.step * 0.03 - this.strike * 0.08 + wake * 0.06 + this.raise * 0.1, -L * 0.12);
     body.pose('coat', back * -0.16 + breath * 0.01, 0, Math.sin(t * 2.6 + seed) * 0.02 + Math.sin(this.age * 7) * 0.05 * Math.min(1, v));
+    const drawn = Math.max(K, L * 0.8);
+    body.stretch('coat', 1 - 0.03 * drawn, 1, 1 - 0.03 * drawn); // the coat is drawn in, all of it goes up into the lantern
     body.pose('cape', -this.raise * 0.05 + this.toss * 0.06, 0, breath * 0.012, 0, breath * 0.008 + this.raise * 0.05, 0);
     body.pose('scarf', Math.sin(t * 3.1 + seed) * 0.12 + back * 0.4, Math.sin(t * 2.3) * 0.2, 0);
-    body.pose('head', this.bow * 0.55 - this.raise * 0.25, Math.sin(t * 0.9 + seed) * 0.12 * (1 - this.bow) + hit * Math.sin(age * 21) * 0.3, Math.sin(t * 1.3 + seed) * 0.06 + wake * Math.sin(t * 40) * 0.05, 0, wake * 0.05, 0);
+    body.pose('head', this.bow * 0.55 - this.raise * 0.25, Math.sin(t * 0.9 + seed) * 0.12 * (1 - this.bow) + hit * Math.sin(age * 21) * 0.3, Math.sin(t * 1.3 + seed) * 0.06 + wake * Math.sin(t * 40) * 0.05, 0, wake * 0.05 + K * 0.06, 0, 1 + 0.2 * K + 0.12 * L);
     body.root.updateMatrixWorld(true);
     this.feet.update(dt, this.vel, { time: 0.17 + 0.05 * (1 - ease(0.5, 3, v)), slack: 0.06 + v * 0.07, lift: 0.1 }, 1);
 
     // hands in its own axes: x to its left, z ahead
-    const s = body.root.scale.x, c = Math.cos(this.heading), n = Math.sin(this.heading), put = (o: THREE.Vector3, x: number, y: number, z: number, k: number) => {
-      P.set(this.pos.x + (c * x + n * z) * s, this.pos.y + y * s, this.pos.z + (-n * x + c * z) * s);
-      if (this.set) o.lerp(P, 1 - Math.exp(-k * dt)); else o.copy(P);
-    };
-    const T = this.toss, L = this.lift * (1 - T);
-    put(this.hand, -0.52 - L * 0.12 + T * 0.2, 1.36 + L * 0.52 + T * 0.12 - this.bow * 0.22 + breath * 0.015, 0.46 - L * 0.62 + T * 0.24, 22);
+    const s = body.root.scale.x, c = Math.cos(this.heading), n = Math.sin(this.heading), at = (x: number, y: number, z: number) => P.set(this.pos.x + (c * x + n * z) * s, this.pos.y + y * s, this.pos.z + (-n * x + c * z) * s);
+    at(-0.52 - L * 0.3 + T * 0.2 - K * 0.2, 1.36 + L * 0.7 + T * 0.12 + K * 0.8 - this.bow * 0.22 + breath * 0.015, 0.46 - L * 1.1 + T * 0.34 - K * 0.3);
+    if (this.set) this.hand.lerp(P, 1 - Math.exp(-30 * dt)); else this.hand.copy(P);
     body.reach('arm_r', this.hand);
-    const K = this.raise;
-    if (K > 0.02 || this.strike > 0.02) { // the staff goes up and comes down hard
+    if (K > 0.02 || L > 0.02) { // for the flash the staff goes straight up and comes down hard; for a throw it points at whom it is meant for
       const f = this.feet.feet.find((o) => o.limb === 'arm_l')!;
-      this.staff.copy(f.at).y += (K * 0.62) * s;
+      this.staff.copy(f.at).lerp(at(0.6, 1.1, -0.18), K).lerp(at(0.62, 0.85, -0.65), L);
       body.reach('arm_l', this.staff);
     }
     this.set = true;

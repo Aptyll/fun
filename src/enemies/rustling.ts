@@ -33,7 +33,7 @@ export class Rustling extends Enemy {
   private gap = new THREE.Vector3(); private seeks = 0; // an open side to leap from, and for how many more seconds it heads there
   private air = 0;
   // eased pose values
-  private hide = 1; private sink = 1; private bristle = 0; private nod = 0; private tilt = 0; private bright = 0; private step = 0;
+  private hide = 1; private sink = 1; private bristle = 0; private fold = 0; private nod = 0; private tilt = 0; private bright = 0; private step = 0;
 
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
     super(RUSTLING, model, arena, x, z, heading, rank);
@@ -156,33 +156,39 @@ export class Rustling extends Enemy {
 
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.7 + this.home.z, v = Math.hypot(this.vel.x, this.vel.z), hidden = state === 'asleep';
-    const coil = state === 'coil' ? ease(0, 0.3, age) : 0, leap = state === 'leap', rest = state === 'rest' ? 1 - ease(0.45, REST, age) : 0, hit = state === 'stagger' ? 1 - ease(0.1, 0.42, age) : 0;
+    const coil = state === 'coil' ? ease(0, 0.16, age) * (0.9 + 0.1 * ease(0.16, COIL, age)) : 0, leap = state === 'leap', rest = state === 'rest' ? 1 - ease(0.45, REST, age) : 0, hit = state === 'stagger' ? 1 - ease(0.1, 0.42, age) : 0;
     const wake = state === 'wake' ? Math.sin(Math.PI * Math.min(1, age / WAKE)) : 0;
-    this.sink = damp(this.sink, hidden ? 1 : coil * 0.5 + rest * 0.35, hidden ? 5 : 16, dt);
+    this.sink = damp(this.sink, hidden ? 1 : coil + rest * 0.35, hidden ? 5 : 24, dt);
     this.hide = damp(this.hide, hidden ? 1 : 0, hidden ? 4 : 14, dt);
-    this.bristle = damp(this.bristle, coil + wake + hit * 0.6, 18, dt);
-    this.nod = damp(this.nod, hidden ? 1 : rest * 0.35 - coil * 0.25, 10, dt);
-    this.tilt = damp(this.tilt, leap ? -0.5 + (age / FLIGHT) * 0.95 : coil * 0.16 - hit * 0.45 + Math.min(0.12, v * 0.02), leap ? 30 : 14, dt);
+    this.bristle = damp(this.bristle, wake + hit * 0.6, 18, dt);
+    this.fold = damp(this.fold, leap ? 1 : coil, leap ? 30 : 24, dt); // its leaves lie back like the ears of a cat about to spring
+    this.nod = damp(this.nod, hidden ? 1 : rest * 0.35 - coil * 0.3, 16, dt);
+    this.tilt = damp(this.tilt, leap ? -0.5 + (age / FLIGHT) * 0.95 : coil * 0.3 - hit * 0.45 + Math.min(0.12, v * 0.02), leap ? 30 : 20, dt);
     this.step = damp(this.step, 0, 12, dt);
     // shut eyes, except for a peek now and then: the one thing that gives the shrub away
     const peek = ease(0.93, 0.97, Math.sin(t * 0.9 + seed)), blink = Math.sin(t * 2.3 + seed * 3) > 0.985 ? 0.1 : 1;
     this.bright = damp(this.bright, hidden ? peek * 0.55 : (0.85 + coil * 1.6 + (leap ? 1.2 : 0)) * blink - rest * 0.4, 16, dt);
     body.glow = this.bright;
 
-    const shiver = (wake + coil * 0.35) * Math.sin(t * 58 + seed) * 0.06, breath = Math.sin(t * 3.1 + seed) * 0.012;
+    const shiver = (wake + ease(0.4, COIL, age) * coil * 0.3) * Math.sin(t * 58 + seed) * 0.06, breath = Math.sin(t * 3.1 + seed) * 0.012;
     const lift = wake * 0.32 + this.air / body.root.scale.x, turn = this.face === null ? 0 : wrap(this.face - this.heading);
-    body.pose('body', this.tilt, shiver, shiver * 1.4, 0, -this.sink * 0.2 + breath + lift - this.step * 0.03, -coil * 0.16);
-    body.pose('head', this.nod * 0.75 - this.tilt * 0.6 + (leap ? -0.25 : 0), turn * 0.5 + (rest + hit) * Math.sin(age * 22) * 0.25, Math.sin(t * 1.3 + seed) * 0.12 * (1 - this.sink), 0, -this.nod * 0.12 - this.hide * 0.06, -this.nod * 0.1 - this.hide * 0.2, 1 - this.hide * 0.2);
-    const b = this.bristle, rustle = Math.sin(t * 11 + seed) * 0.03 * Math.min(1, v * 0.4 + b * 2);
-    body.pose('crown', -0.1 * b + rustle, 0, rustle, 0, 0.05 * b + this.hide * 0.05, this.hide * 0.16, 1 + 0.2 * b + this.hide * 0.32); // asleep, the leaves close over its face
-    body.pose('back_l', 0, 0.1 * b, -0.24 * b - rustle, 0.05 * b, 0, this.hide * 0.12, 1 + 0.18 * b + this.hide * 0.3);
-    body.pose('back_r', 0, -0.1 * b, 0.24 * b + rustle, -0.05 * b, 0, this.hide * 0.12, 1 + 0.18 * b + this.hide * 0.3);
+    body.pose('body', this.tilt, shiver, shiver * 1.4, 0, -this.sink * 0.2 - coil * 0.05 + breath + lift - this.step * 0.03, -coil * 0.42);
+    const long = leap ? Math.sin(Math.PI * Math.min(1, age / FLIGHT + 0.15)) : 0;
+    body.stretch('body', 1 - 0.14 * long, 1 - 0.14 * long, 1 + 0.2 * coil + 0.3 * long);
+    body.pose('head', this.nod * 0.75 - this.tilt * 0.6 + (leap ? -0.25 : 0), turn * 0.5 + (rest + hit) * Math.sin(age * 22) * 0.25, Math.sin(t * 1.3 + seed) * 0.12 * (1 - this.sink), 0, -this.nod * 0.12 - this.hide * 0.06 - coil * 0.12, coil * 0.08 - this.nod * 0.1 - this.hide * 0.2, 1 - this.hide * 0.2);
+    const b = this.bristle, f = this.fold, rustle = Math.sin(t * 11 + seed) * 0.03 * Math.min(1, v * 0.4 + b * 2);
+    body.pose('crown', -0.1 * b - 0.95 * f + rustle, 0, rustle, 0, 0.05 * b + this.hide * 0.05, this.hide * 0.16, 1 + 0.2 * b + this.hide * 0.32); // asleep, the leaves close over its face
+    body.pose('back_l', -0.25 * f, 0.1 * b + 0.75 * f, -0.24 * b - 0.3 * f - rustle, 0.05 * b, 0, this.hide * 0.12, 1 + 0.18 * b + this.hide * 0.3);
+    body.pose('back_r', -0.25 * f, -0.1 * b - 0.75 * f, 0.24 * b + 0.3 * f + rustle, -0.05 * b, 0, this.hide * 0.12, 1 + 0.18 * b + this.hide * 0.3);
     body.pose('tail', 0.35 * b + rustle * 2, 0, rustle, 0, 0, 0, 1 + 0.15 * b);
 
     if (leap || this.air > 0.05) { // arms out ahead, hind legs trailing
       const k = Math.min(1, age / FLIGHT), { x, z } = this.pos, s = Math.sin(this.heading), c = Math.cos(this.heading), y = this.pos.y + this.air;
       for (const [name, side, up, ahead] of [['arm_l', 0.4, 0.62 - k * 0.45, 0.95], ['arm_r', -0.4, 0.62 - k * 0.45, 0.95], ['leg_l', 0.32, 0.12, -0.75 + k * 0.6], ['leg_r', -0.32, 0.12, -0.75 + k * 0.6]] as const)
         body.reach(name, P.set(x + c * side + s * ahead, y + up, z - s * side + c * ahead));
-    } else this.feet.update(dt, this.vel, { time: 0.1 + 0.05 * (1 - ease(0.5, 3, v)), slack: 0.05 + v * 0.045, lift: 0.1 + v * 0.012 }, 1 - this.sink * 0.28 - this.hide * 0.12);
+    } else {
+      this.feet.update(dt, this.vel, { time: 0.1 + 0.05 * (1 - ease(0.5, 3, v)), slack: 0.05 + v * 0.045, lift: 0.1 + v * 0.012 }, 1 - this.sink * 0.28 - this.hide * 0.12);
+      if (coil) for (const f of this.feet.feet) if (f.limb[0] === 'a') body.reach(f.limb, P.copy(f.at).addScaledVector(Q.set(Math.sin(this.heading), 0, Math.cos(this.heading)), 0.26 * coil * body.root.scale.x)); // claws dug in far ahead
+    }
   }
 }
