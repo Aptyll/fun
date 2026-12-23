@@ -9,7 +9,7 @@ import { Feet, type Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const DUNEDELVER: Nature = {
-  kind: 'dunedelver', surface: 'stone', health: 78, damage: 14, radius: 0.6, height: 1.2, weight: 2, scale: 1.12, nimble: 8, turning: 7, menace: 0.36,
+  kind: 'dunedelver', surface: 'stone', health: 78, damage: 17, radius: 0.6, height: 1.2, weight: 2, scale: 1.12, nimble: 8, turning: 7, menace: 0.36,
 };
 
 const TREMBLE = 0.78, FOLLOW = 0.3, CIRCLE = 1.45; // the ground shakes, and follows the hero only at first

@@ -1,5 +1,6 @@
 import { experienceOf, learnedAt, levelOf, sparksBy } from '../game/levels';
 import { read, write } from '../game/save';
+import type { ClassForm } from '../classes/moves';
 import type { Move } from './moves';
 import type { Choice, FollowId, TouchId } from './choices';
 import { HEART, type Place, SHAPE, SHARED, type StepId, type StepInfo } from './paths';
@@ -18,8 +19,8 @@ export interface AbilityInfo {
 }
 
 /** An ability that can grow. */
-export type Ability = Extract<Move, 'whirl' | 'leap' | 'wave' | 'guard' | 'star' | 'roll'>;
-export type FormId = 'sweep' | 'unbroken' | 'hearth' | 'twice' | 'fan' | 'homing' | 'charge' | 'escape' | 'mend' | 'carry' | 'shower' | 'draw';
+export type Ability = Move;
+export type FormId = 'sweep' | 'unbroken' | 'hearth' | 'twice' | 'fan' | 'homing' | 'charge' | 'escape' | 'mend' | 'carry' | 'shower' | 'draw' | ClassForm;
 
 /** The Emberblade's. Other classes have theirs in src/classes. */
 export const ABILITIES: AbilityInfo[] = [

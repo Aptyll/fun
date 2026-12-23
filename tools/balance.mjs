@@ -1,5 +1,5 @@
 // Plays the fights of a map many times with imagined players, to see how hard they are and how long they last.
-// Usage: npm run build, then node tools/balance.mjs [--map=autumn] [--runs=60] [--mode=fights|journey|road] [--skill=weak,average,careful,strong] [--only=0,4] [--set=harm:1.5,crowd:3] [--damage=0.2] [--health=0.2] [--pages=4] [--try=file.mjs] [--json=out.json]
+// Usage: npm run build, then node tools/balance.mjs [--map=autumn] [--runs=60] [--mode=fights|journey|road] [--skill=weak,average,careful,strong] [--only=0,4] [--set=harm:1.5,crowd:3] [--damage=0.2] [--health=0.2] [--pages=4] [--class=sage|wayfinder] [--try=file.mjs] [--json=out.json]
 //   fights:  each fight alone, starting at full health, one try.
 //   journey: all fights in order from the entrance, falling and walking back included. road: the same without the side paths of the first map.
 //   On every map after the first the hero arrives with what the maps before it would have given (`pack` below). In fights mode only with --packed.
@@ -37,7 +37,7 @@ const change = flags.try && (await import(pathToFileURL(flags.try))).default.toS
 const game = await builtGame();
 const browser = await openBrowser();
 const open = async () => {
-  const page = await openGame(browser, `still&soft&map=${map}`, { width: 64, height: 36, url: game.url });
+  const page = await openGame(browser, `still&soft&map=${map}${flags.class ? `&class=${flags.class}` : ''}`, { width: 64, height: 36, url: game.url });
   if (change) await page.evaluate((c) => { window.change = (0, eval)(`(${c})`); window.change(places.world.map.encounters); }, change);
   await page.evaluate((set) => Object.assign(fun.difficulty, set), Object.fromEntries((flags.set ?? '').split(',').filter(Boolean).map((v) => v.split(':')).map(([k, v]) => [k, +v])));
   await page.evaluate((n) => { fun.walk.start(n); }, walk);
@@ -49,7 +49,7 @@ const open = async () => {
 function install() {
   const { fun, places } = window, { hero, fight, enemies, warnings, fall, U, THREE } = fun, { layout } = places, map = places.world.map, PLANS = [...fun.fights()], WALK = fun.walk.now;
   const normal = ([m, s]) => m + s * Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(Math.random() * 6.2832);
-  hero.settle = () => {}; // skeleton, cloth and embers change nothing in a fight and take most of the time
+  hero.settle = () => { hero.weapon.matrix.makeRotationY(hero.heading).setPosition(hero.pos.x + Math.sin(hero.heading) * 0.4, hero.pos.y + 1.2, hero.pos.z + Math.cos(hero.heading) * 0.4); }; // skeleton, cloth and embers change nothing in a fight and take most of the time
   let t = 20, rec = null;
   fight.on('hit', (h) => { if (h.target === hero && rec) { rec.lost += h.lost; rec.by[h.kind] = (rec.by[h.kind] ?? 0) + h.lost; rec.low = Math.min(rec.low, hero.health.ratio); } });
   fight.on('evade', () => { if (rec) rec.dodged++; });
@@ -69,6 +69,11 @@ function install() {
     }
     return [to];
   }
+
+  // what the class being played can do, and from how far away. One that fights from afar keeps its step for getting away, so nobody uses it here
+  const AFAR = !!hero.craft, move = (role) => hero.forms.list.find((a) => a.role === role).move, GUARDS = move('guard');
+  const ARCHER = move('arrive') === 'vault', turned = new THREE.Vector3(); // shoots while running, and from further away
+  const SKILLS = [[move('around'), AFAR ? 3.4 : 2.4], ...(AFAR ? [] : [[move('arrive'), 6]]), [move('ahead'), ARCHER ? 11 : 7], [move('call'), 9]];
 
   // the boss stands apart from the ordinary fights; here it is simply the sixth
   const { boss } = fun, BOSS = PLANS.length, TIER = Object.keys(places.MAPS).indexOf(map.id), extra = fun.tier();
@@ -128,7 +133,7 @@ function install() {
           if (threat.w.size.shape === 'lane') aside.set(Math.cos(threat.w.heading), 0, -Math.sin(threat.w.heading)).multiplyScalar(Math.sign(aside.x * Math.cos(threat.w.heading) - aside.z * Math.sin(threat.w.heading)) || 1);
           if (threat.ring) { if (t < threat.plan.roll) return want; aside.negate(); }
           want.copy(aside.normalize());
-          if (t >= threat.plan.roll) hero.act(hero.ready('guard') === 1 && Math.random() < P.skills ? 'guard' : 'roll');
+          if (t >= threat.plan.roll) hero.act(hero.ready(GUARDS) === 1 && Math.random() < P.skills ? GUARDS : 'roll');
           return want;
         }
         // mist or fire underfoot
@@ -144,7 +149,8 @@ function install() {
         to.normalize();
         if (t > until) { busy = Math.random() < P.busy; until = t + 0.4 + Math.random() * 0.8; }
         if (P.patient && (!busy || warnings.live.some((w) => seen.get(w) && t < w.end && Math.hypot(pos.x - w.at.x, pos.z - w.at.z) < 3))) {
-          if (d < 3.5) { // backs off, but neither out of the fight nor into mist
+          if (foe.kind === 'nightbloom') { if (d > 1.6) want.copy(to); } // its rings rise further out, so close to it is the safe place
+          else if (d < 3.5) { // backs off, but neither out of the fight nor into mist
             want.copy(to).negate();
             const off = Math.hypot(pos.x + want.x * 2 - home[0], pos.z + want.z * 2 - home[1]) > 5 || bad().some((p) => Math.hypot(p.at.x - pos.x - want.x, p.at.z - pos.z - want.z) < p.radius + 0.5);
             if (off) want.set(to.z, 0, -to.x);
@@ -155,12 +161,19 @@ function install() {
         if (foe !== mark) { mark = foe; noticed = t + Math.max(0.1, normal(P.react)) * (foes.length > 1 ? 0.7 : 1.3); } // it takes a moment to turn to someone new
         if (t < noticed) return want;
         const aim = angle + normal([0, P.aim]);
-        for (const [m, close] of [['whirl', 2.4], ['leap', 6], ['wave', 7], ['star', 9]]) if (d < close && hero.ready(m) === 1 && Math.random() < P.skills * dt) { hero.act(m, aim, d); return want; }
-        if (P.patient && d > 2.0) { // walks round mist
+        for (const [m, close] of SKILLS) if (d < close && hero.ready(m) === 1 && Math.random() < P.skills * dt) { hero.act(m, aim, d); return want; }
+        if (ARCHER) { // stays out of reach and shoots while walking; how well depends on how much they notice
+          if (d < 4.2 && P.notice > 0.5) { want.copy(to).negate().addScaledVector(turned.set(to.z, 0, -to.x), 0.7).normalize(); if (d < 1.6 && Math.random() < P.notice * dt * 2) hero.act('vault', aim, d); } else if (d > 9) want.copy(to);
+          if (d < 11 && !hero.queued) hero.act('attack', aim, d);
+          return want;
+        }
+        const near = AFAR ? 8 : 2.0;
+        if (P.patient && d > near) { // walks round mist
           const x = pos.x + to.x * 1.2, z = pos.z + to.z * 1.2, p = bad().find((p) => Math.hypot(p.at.x - x, p.at.z - z) < p.radius + 0.3);
           if (p) { want.set(to.z, 0, -to.x).multiplyScalar(Math.sign((x - p.at.x) * to.z - (z - p.at.z) * to.x) || 1); return want; }
         }
-        if (d > 2.0) want.copy(to); else if (!hero.queued) hero.act('attack', aim);
+        if (AFAR && d < 3 && Math.random() < P.skills) want.copy(to).negate(); // gives ground while shooting
+        if (d > near) want.copy(to); else if (!hero.queued) hero.act('attack', aim);
         return want;
       },
       /** One frame of walking to a place. */

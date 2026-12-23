@@ -208,15 +208,21 @@ def watchfire():
 
 ALL = dict(around=around, arrive=arrive, ahead=ahead, guard=guard, call=call, dodge=dodge, watchfire=watchfire)
 
-if __name__ == "__main__":
+
+def paint(icons, sheet=None):
+    """Writes each icon to public/hud/<name>.webp. `sheet` is a picture of all of them, also at game size."""
     os.makedirs(os.path.join(ROOT, "public", "hud"), exist_ok=True)
-    sheet = Image.new("RGB", (len(ALL) * 270, 340), (60, 46, 44))
-    for i, (name, f) in enumerate(ALL.items()):
+    all_ = Image.new("RGB", (len(icons) * 270, 340), (60, 46, 44))
+    for i, (name, f) in enumerate(icons.items()):
         a = np.clip(f(), 0, 1)
         a *= (1 - 0.55 * np.clip(np.maximum(abs(X - 0.5), abs(Y - 0.5)) * 2 - 0.72, 0, 1) / 0.28)[..., None]  # darker towards the moulding
         im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
         im.resize((OUT, OUT), Image.LANCZOS).save(os.path.join(ROOT, "public", "hud", name + ".webp"), quality=90, method=6)
-        sheet.paste(im.resize((256, 256), Image.LANCZOS), (i * 270 + 7, 7))
-        sheet.paste(im.resize((54, 54), Image.LANCZOS), (i * 270 + 108, 275))
-    if len(sys.argv) > 1:
-        sheet.save(sys.argv[1])
+        all_.paste(im.resize((256, 256), Image.LANCZOS), (i * 270 + 7, 7))
+        all_.paste(im.resize((54, 54), Image.LANCZOS), (i * 270 + 108, 275))
+    if sheet:
+        all_.save(sheet)
+
+
+if __name__ == "__main__":
+    paint(ALL, *sys.argv[1:])
