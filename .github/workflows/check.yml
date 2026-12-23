@@ -1,0 +1,36 @@
+# Builds every pull request and plays the result: see tools/check.mjs. Pushes to main run the same check in pages.yml, before publishing.
+name: Check
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true # only the newest push to a branch matters
+
+jobs:
+  game:
+    name: Game works
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save --ignore-scripts playwright-core@1.63.0 # drives the Chrome that GitHub's machines come with
+      - run: npm run check
+        env:
+          CHECK_BROWSER: chrome
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: map-pictures
+          path: shots/check
+          retention-days: 7
+          if-no-files-found: ignore
