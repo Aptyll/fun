@@ -15,7 +15,7 @@ export default {
     return wrong.join('; ');
   },
   'every use keeps a key of its own, whatever was saved': () => {
-    const { keys, set } = fun, uses = ['walkTo', 'up', 'left', 'down', 'right', 'attack', 'dodge', 'skill1', 'skill2', 'skill3', 'interact', 'inventory', 'map', 'stand', 'mute'];
+    const { keys, set } = fun, uses = ['walkTo', 'up', 'left', 'down', 'right', 'attack', 'dodge', 'skill1', 'skill2', 'skill3', 'skill4', 'skill5', 'interact', 'inventory', 'map', 'stand', 'mute'];
     try {
       for (const saved of [{}, { 'dodge.0': 'KeyI' }, { 'dodge.0': 'ArrowUp', 'skill1.0': 'ArrowUp' }, { 'dodge.0': 5, 'skill2.0': 'Escape', nonsense: null }, { 'up.0': 'Mouse2', 'mute.0': 'KeyG' }]) {
         set('keys', saved);
@@ -46,5 +46,15 @@ export default {
       }
     } finally { set('calm', before); combat.clear(); }
     return wrong.join('; ');
+  },
+  'every use keeps a controller button of its own, whatever was saved': () => {
+    const { buttons, set, settings } = fun, before = settings.buttons, uses = ['attack', 'dodge', 'skill1', 'skill2', 'skill3', 'skill4', 'skill5', 'interact', 'inventory', 'forms'];
+    try { // some of these were saved when there were three abilities and one button was free
+      for (const saved of [{}, { 'dodge.0': 6 }, { 'interact.0': 6, 'skill1.0': 4 }, { 'forms.0': 4, 'map.0': 11 }, { 'attack.1': 6, 'inventory.0': 10 }]) {
+        set('buttons', saved);
+        const all = uses.map((u) => buttons.at(u, 0));
+        if (all.includes(null) || new Set(all).size < all.length) return `${JSON.stringify(saved)} gave ${all}`;
+      }
+    } finally { set('buttons', before); }
   },
 };

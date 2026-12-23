@@ -81,6 +81,73 @@ export default {
     const gained = (hero.ready('leap') - before) * 7;
     if (gained < 2.9 || gained > 3.3) return `Three blows dodged at once gave back ${gained.toFixed(1)} s`;
   }),
+  'an ember guard catches a blow and answers it, then lets go': rule('', ({ hero, fight, dummy, run, blows }) => {
+    const near = dummy(0, 2, Infinity), hit = () => fight.strike(hero, { from: near, damage: 5, kind: 'test' });
+    hero.act('guard'); run(0.3);
+    if (hit()) return 'The blow went through';
+    run(0.1);
+    if (blows.length !== 1 || blows[0].kind !== 'guard') return `Catching a blow struck back ${blows.length} times`;
+    run(1);
+    if (hero.doing) return 'The guard never ended';
+    if (!hit()) return 'The hero stayed safe after the guard';
+  }),
+  'a guard that catches nothing strikes nobody': rule('', ({ hero, dummy, run, blows }) => {
+    dummy(0, 2, Infinity);
+    hero.act('guard'); run(1.5);
+    if (blows.length) return `It struck ${blows.length} times`;
+  }),
+  'a warming guard mends, twice at most': rule('mend', ({ hero, fight, dummy, run }) => {
+    const near = dummy(0, 2, Infinity), { health } = hero, before = health.current;
+    health.current = health.max * 0.3;
+    hero.act('guard'); run(0.1);
+    for (let i = 0; i < 3; i++) { fight.strike(hero, { from: near, damage: 5, kind: 'test' }); run(0.2); }
+    const gained = health.current / health.max - 0.3;
+    health.current = before;
+    if (gained < 0.23 || gained > 0.3) return `Three caught blows gave back ${(gained * 100).toFixed(0)}%`;
+  }),
+  'a walking guard lasts longer, and ends': rule('carry', ({ hero, run }) => {
+    hero.act('guard'); run(1.8);
+    if (!hero.safe) return 'It was over after 1.8 s';
+    run(1.2);
+    if (hero.safe || hero.doing) return 'It was not over after 3 s';
+  }),
+  'a falling star lands where it was called, once, after a moment': rule('', ({ hero, dummy, run, blows }) => {
+    const there = dummy(0, 6, Infinity), here = dummy(1, 1, Infinity);
+    hero.act('star', 0, 6); run(0.8);
+    if (blows.length) return 'It struck before it landed';
+    run(1.5);
+    if (blows.filter((b) => b.target === there).length !== 1) return `The one it was called to was struck ${blows.length} times`;
+    if (blows.some((b) => b.target === here)) return 'It also struck someone beside the hero';
+  }),
+  'a star shower strikes more than once and ends': rule('shower', ({ hero, dummy, run, blows }) => {
+    for (let x = -2; x <= 2; x += 2) for (let z = 3; z <= 7; z += 2) dummy(x, z, Infinity);
+    hero.act('star', 0, 5); run(3);
+    const n = blows.length;
+    run(2);
+    if (n < 6 || blows.length !== n) return `${n} blows after 3 s and ${blows.length} after 5`;
+  }),
+  'a drawing star pulls toward its middle': rule('draw', ({ hero, dummy, run, blows }) => {
+    dummy(2, 5); // stands still, as nothing moves it, but the push it was given can be read
+    hero.act('star', 0, 5); run(1);
+    if (!blows.length || blows.some((b) => b.shove.x >= 0)) return `${blows.length} tugs, sideways by ${blows.map((b) => b.shove.x.toFixed(1))}`;
+  }),
+  'the guard and the star are learned on the way, and shown until used once': () => {
+    const { hero } = fun, { forms } = hero, { keep } = forms;
+    try {
+      forms.fill(null);
+      if (forms.knows('guard') || forms.pick('mend') || hero.ready('star') !== 0) return 'A new hero already has them';
+      hero.act('guard'); hero.update(1 / 60, 900, new fun.THREE.Vector3());
+      if (hero.doing) return 'A new hero could use the guard';
+      let saved;
+      forms.keep = (all) => { saved = JSON.stringify(all); };
+      forms.learn(600);
+      if (forms.fresh !== 'guard' || forms.knows('star')) return 'The guard did not come first';
+      forms.tried('guard'); forms.learn(600);
+      if (forms.fresh !== 'star') return 'The star did not follow';
+      forms.fill(JSON.parse(saved));
+      if (forms.fresh !== 'star') return 'Loading forgot which was used';
+    } finally { forms.keep = keep; forms.fill(null); hero.place(hero.pos.x, hero.pos.z, 0); }
+  },
   'the key for ability forms opens the screen and closes it': () => {
     const { input, abilities } = fun, open = () => !!document.querySelector('[data-screen=abilities]:not([hidden])');
     input.press('forms', 'desktop');
