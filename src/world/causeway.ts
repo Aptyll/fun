@@ -16,8 +16,8 @@ export interface Causeway { x: number; z: number; heading: number }
 const PIECE = 12, PIECES = 3;
 /** Metres along the bridge: where the mist takes over from the player, where nothing can be seen any more, and where a newcomer appears. */
 export const MIST = { turn: 15, deep: 21, from: 18.5, free: 13 };
-/** The deck is 4 m wide between its parapets as modelled; a little more leaves room to fight. */
-const WIDE = 1.25, HALF = 2.75, DECK = 0.47;
+/** The deck is 4 m wide between its parapets as modelled; a little more leaves room to fight. At this height its stone lies where feet are put (`floorAt`) and runs on from the paving. */
+const WIDE = 1.25, HALF = 2.75, DECK = 0.13;
 
 /** The point `along` metres out on the bridge and `side` metres to its right. */
 export const onDeck = (c: Causeway, along: number, side = 0): P2 => [c.x + Math.sin(c.heading) * along - Math.cos(c.heading) * side, c.z + Math.cos(c.heading) * along + Math.sin(c.heading) * side];
