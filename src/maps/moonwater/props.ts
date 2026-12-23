@@ -1,15 +1,15 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { Assets, Kit } from '../../world/assets';
 import { Dresser } from '../../world/dress';
 import { block, edgeDist, heightAt, pathDist, TELEPORTER } from '../../world/layout';
 import { place } from '../../world/scatter';
-import { at, BRIDGE, BRINKS, FOUNTAIN, LAMPS, LOWER, POOLS, RUNS, STAIRS, TURN, UPPER, URNS, uv } from './plan';
+import { at, BRIDGE, GATE, WHEEL, BRINKS, FOUNTAIN, LAMPS, LOWER, POOLS, RUNS, STAIRS, TURN, UPPER, URNS, uv } from './plan';
 
 /** Everything hard: cliff rim, terrace walls, stairs, pool rims, aqueducts and garden pieces. */
 export function buildProps(A: Assets): THREE.Group {
-  const D = new Dresser(A, 4711), { r } = D, G = A.own.garden, M = A.machines, [tx, tz] = TELEPORTER;
+  const D = new Dresser(A, 4711), { r } = D, G = A.own.garden, W = A.own.waterworks, M = A.machines, [tx, tz] = TELEPORTER;
   /** Stands a model at garden coordinates. */
-  const set = (k: Kit, n: string, u: number, v: number, y: number, turn = 0, s: number | [number, number, number] = 1) => { const [x, z] = at(u, v); D.put(k, n, place(x, y, z, TURN + turn, s), 0.9 + r() * 0.16); };
+  const set = (k: Kit, n: string, u: number, v: number, y: number, turn = 0, s: number | [number, number, number] = 1, tint = 1) => { const [x, z] = at(u, v); D.put(k, n, place(x, y, z, TURN + turn, s), (0.9 + r() * 0.16) * tint); };
   const stop = (u: number, v: number, rad: number) => { const [x, z] = at(u, v); block(x, z, rad); };
   const dry = (u: number, v: number) => { const [x, z] = at(u, v); return edgeDist(x, z) > 0.2; };
 
@@ -74,9 +74,16 @@ export function buildProps(A: Assets): THREE.Group {
   stop(-20, end - BAY / 2, 0.95);
   // an older line across the west end, mostly fallen
   for (const [n, u, v, turn] of [['aq_bay1', -47.4, -13.4, 0.0], ['aq_end', -42.2, -13.4, 0.0], ['aq_stump', -36.6, -16.4, 0.4], ['aq_stump', -52.4, -13.0, 0.2]] as const) { set(G, n, u, v, UPPER, turn); stop(u - (n.startsWith('aq_b') || n === 'aq_end' ? 2.6 : 0), v, 0.95); }
-  set(G, 'aq_stump', 0.4, 10.6, LOWER, 0.3); stop(0.4, 10.6, 0.8); set(G, 'aq_stump', -5.2, 15.0, LOWER, 0.9, 0.9); stop(-5.2, 15, 0.8);
+  set(W, 'ruin_arch', -0.4, 12.9, LOWER - 0.1, Math.PI + 0.1); stop(2.2, 12.7, 1.0); stop(-1.7, 13.4, 0.6); stop(-2.7, 12.3, 0.5);
+  set(W, 'ruin_ring', -5.6, 15.4, LOWER - 0.25, 0.5); stop(-5.8, 14.6, 0.9); stop(-4.6, 15.3, 0.7);
 
   // --- centrepieces
+  set(W, 'wheel_frame', WHEEL.u, WHEEL.v, 0);
+  for (const s of [-2.42, 2.42]) for (const q of [-1.1, 0, 1.1]) stop(WHEEL.u + s, WHEEL.v + q, 0.6);
+  stop(WHEEL.u + 3.3, WHEEL.v + 0.2, 0.7);
+  for (let k = -3; k <= 3; k++) stop(WHEEL.u + k * 0.35, WHEEL.v + 2.3, 0.4), stop(WHEEL.u, WHEEL.v + k * 0.8, 1.1); // no wading under it
+  set(W, 'moon_gate', GATE.u, GATE.v, UPPER);
+  for (const s of [-1, 1]) for (const q of [2.6, 3.4, 4.0]) stop(GATE.u + s * q, GATE.v, 0.6);
   set(G, 'bridge', BRIDGE.u, BRIDGE.v, 0);
   for (let k = -3; k <= 3; k++) for (const s of [-1.75, 1.75]) stop(BRIDGE.u + k * 1.05, BRIDGE.v + s, 0.42);
   D.put(G, 'fountain', place(FOUNTAIN[0], heightAt(...FOUNTAIN) + 0.04, FOUNTAIN[1], TURN)); block(...FOUNTAIN, 2.75);
@@ -84,8 +91,8 @@ export function buildProps(A: Assets): THREE.Group {
   for (const [du, dv] of [[-1.5, -1.95], [1.5, -1.95], [-1.5, 1.95], [1.5, 1.95]]) stop(-11.2 + du, -14.9 + dv, 0.3);
   for (const [u, v] of URNS) { set(G, 'urn', u, v, 0, 0, 1.15); stop(u, v, 0.45); }
   // stones to cross the drowned lawn
-  for (let i = 0; i < 13; i++) set(G, D.pick('stepstone', 3), -12.4 + i * 1.05 + (r() - 0.5) * 0.4, 17.0 + Math.sin(i * 0.9) * 0.7 - i * 0.1, LOWER - 0.10 + r() * 0.03, r() * 6, 1);
-  for (let i = 0; i < 7; i++) set(G, D.pick('stepstone', 3), -3.6 + Math.sin(i * 1.3) * 0.35, 8.9 + i * 1.12, LOWER - 0.08, r() * 6, 1.05);
+  for (let i = 0; i < 13; i++) set(G, D.pick('stepstone', 3), -12.4 + i * 1.05 + (r() - 0.5) * 0.4, 17.0 + Math.sin(i * 0.9) * 0.7 - i * 0.1, LOWER - 0.10 + r() * 0.03, r() * 6, 0.9 + r() * 0.3, 0.55 + r() * 0.2);
+  for (let i = 0; i < 7; i++) set(G, D.pick('stepstone', 3), -3.6 + Math.sin(i * 1.3) * 0.35, 8.9 + i * 1.12, LOWER - 0.08, r() * 6, 0.9 + r() * 0.3, 0.55 + r() * 0.2);
 
   // --- fallen stone, thickest near old walls
   for (let i = 0; i < 230; i++) {
@@ -97,4 +104,13 @@ export function buildProps(A: Assets): THREE.Group {
   for (const l of LAMPS) D.machine('lamp', l[0], l[1], l[2], 1.05, -0.05, 0.45);
   D.machine('pod', ...at(-24.4, 4.8), 0.4, 1.1, -0.05, 1.2);
   return D.build();
+}
+
+/** The wheel itself, which turns: everything else on this map stands still. */
+export function buildWheel(A: Assets): THREE.Mesh {
+  const { geo, mat } = A.own.waterworks, m = new THREE.Mesh(geo.wheel, mat), [x, z] = at(WHEEL.u, WHEEL.v);
+  m.position.set(x, WHEEL.axle, z);
+  m.rotation.set(0.1, TURN, 0, 'YXZ');
+  m.castShadow = m.receiveShadow = true;
+  return m;
 }

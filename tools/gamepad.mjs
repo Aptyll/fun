@@ -36,7 +36,7 @@ const results = await page.evaluate(async () => {
   const log = [], { Input } = await import('/src/input/input.ts'), input = new Input(), { press, release } = input;
   input.press = function (a, d) { log.push('+' + a); press.call(this, a, d); }; input.release = function (a) { log.push('-' + a); release.call(this, a); };
   document.body.innerHTML = `<style>body{background:#2b2433;color:#f3dfc6;font:18px Georgia;display:grid;gap:22px;justify-items:center;padding-top:26px}button{font:inherit;padding:8px 18px}[data-screen]{display:grid;grid-template-columns:repeat(3,120px);gap:8px}#one,#vol,#pick,#shut{grid-column:1/-1}</style>
-    <p id="hint"><button-hint for="move">WASD</button-hint> to walk, <button-hint for="attack">1</button-hint> to attack, <button-hint for="dodge">Space</button-hint> to dodge</p>
+    <p id="hint"><button-hint for="move">WASD</button-hint> to walk, <button-hint for="attack"></button-hint> to attack, <button-hint for="dodge"></button-hint> to dodge</p>
     <div data-screen="test" hidden style="display:none"><button id="one">Wide</button><button id="a">a</button><button id="b" autofocus>b</button><button id="c">c</button><button id="d">d</button><button disabled>no</button><button id="f">f</button>
     <input id="vol" type="range" value="50"><select id="pick"><option>low</option><option disabled>mid</option><option>high</option></select><button id="shut" data-back>Close</button></div>`;
   let now = 1000, paused = 0, bag = 0;
@@ -44,12 +44,17 @@ const results = await page.evaluate(async () => {
   performance.now = () => now; input.on('pause', () => paused++); input.on('inventory', () => bag++); input.add(src);
   const hero0 = { x: 0, y: 0, z: 0 }, step = (ms = 16) => { now += ms; input.update(hero0); }, tap = (b, p = X) => { set(p, b); step(); set(p, b, 0); step(); };
   X.buttons.forEach((_, i) => set(X, i, 0)); pads = [X]; step(); step();
-  ok('mouse and keyboard keep their hints', $('#hint').textContent.includes('WASD to walk, 1 to attack'), $('#hint').textContent);
+  ok('mouse and keyboard keep their hints', $('#hint').textContent.includes('Left click to walk and attack'), $('#hint').textContent);
   set(X, 2); step(); step(); ok('attack is pressed once and stays held', log.join() === '+attack', log); set(X, 2, 0); step(); ok('and is let go', log.join() === '+attack,-attack', log);
   ok('hints switch to the controller', $('#hint svg[aria-label=X]') && !$('#hint').textContent.includes('WASD'));
   tap(9); tap(8); ok('Start pauses and View opens the inventory', paused === 1 && bag === 1);
   const V = { x: 0, y: 0, z: 0, set(x, y, z) { Object.assign(this, { x, y, z }); return this; }, normalize() { const l = Math.hypot(this.x, this.z); this.x /= l; this.z /= l; return this; } };
   X.axes = [0, -1, 1, 0]; step(); const go = src.steer(V), north = V.z; ok('pushing up walks up the screen while aiming right', go && north === -1 && src.aim(V) && V.x === 1, V); X.axes = [0, 0, 0, 0]; step(); ok('letting go stops both', !src.steer(V) && !src.aim(V));
+
+  // --- the player's own buttons
+  const { buttons } = await import('/src/input/bindings.ts'), { set: pick } = await import('/src/game/settings.ts');
+  buttons.give('attack', 0, 0); log.length = 0; tap(0); tap(2); ok('changed buttons swap', log.join() === '+attack,-attack,+dodge,-dodge', log); ok('and the hints follow', $('#hint svg[aria-label=A]'));
+  buttons.reset(); pick('swapSticks', true); X.axes = [0, -1, 1, 0]; step(); ok('sticks can swap', src.steer(V) && V.x === 1 && src.aim(V) && V.z === -1, V); pick('swapSticks', false); X.axes = [0, 0, 0, 0]; step();
 
   // --- menus
   log.length = 0;

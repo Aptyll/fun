@@ -12,7 +12,7 @@ Checked by `node tools/budget.mjs --map=<id>` (needs `npm run dev`), standing st
 | Triangles in a frame | 2.4 M | 2.2 M | 0.9 M |
 | Draw calls in a frame | 500 | 409 | 311 |
 | Real lamps (`PointLight`) on a map | 6 | 5 | 6 |
-| Moving things that cast shadows, all together | 250 k triangles | 78 k | 78 k |
+| Moving things that cast shadows, near one view | 250 k triangles | 78 k | 78 k |
 
 The hero alone is about 59 k. Aim for 15 k triangles or fewer for an enemy that comes in groups, and 50 k for a boss.
 
@@ -25,6 +25,7 @@ The hero alone is about 59 k. Aim for 15 k triangles or fewer for an enemy that 
 - **Give `instanced()` an `order`** when the thing lies flat under others: 1 grass and litter, 2 paving, 3 ground, 4 far below. What is hidden then costs almost nothing.
 - **Add effects to the scene when the map loads**, hidden, so their shaders are ready before the first hit.
 - Large see-through sheets are the dearest effect there is. Prefer several small ones.
+- **Reflections:** `src/maps/moonwater/mirror.ts` is a true mirror for still water. It draws copies of only what stands close enough to show, and only on water pixels. It costs Moonwater up to about 0.5 M triangles and 85 draws, and is switched off on the low level (`pipe.lean`).
 
 ## Quality levels
 
@@ -45,4 +46,4 @@ plays it against made-up machines.
 
 Add `?bench` to the address, leave the tab in front, then press Copy result. The numbers are milliseconds a frame at up to four places: 16.7 is 60 frames a second.
 "high, tiny" draws the same world in a very small picture. If it is nearly as slow as "high", shapes or the processor are the limit, otherwise pixels are.
-F in the game shows frame rate, picture size, level and, in browsers that tell, the graphics card's own time.
+F3 in the game shows frame rate, picture size, level and, in browsers that tell, the graphics card's own time.

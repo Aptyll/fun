@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { patch } from '../../render/material';
+import { SNOW_LOOK } from './cliffs';
 import type { Assets } from '../../world/assets';
 import { Builder, col, softNormals } from '../../world/foliage';
 import { rng } from '../../world/layout';
@@ -8,10 +9,11 @@ const DEEP = col('#17352b'), MID = col('#2f6549'), TIP = col('#74a070');
 
 /**
  * A pine of drooping boughs in tiers. Each bough is one folded card painted with needles and lying snow
- * (tools/textures/make_frost.py). From the game's camera the tiers read as a star of white fingers over dark green.
+ * (tools/textures/make_frost.py), and many carry a heap of snow with real thickness. From the game's camera the tiers read as white pillows over dark green.
  */
-export function pine(seed: number, H: number, R: number, tiers: number, low = 0.12): THREE.BufferGeometry {
-  const b = new Builder(), r = rng(seed), c = new THREE.Color(), at = new THREE.Vector3(), n = new THREE.Vector3();
+export function pine(seed: number, H: number, R: number, tiers: number, low = 0.12): { boughs: THREE.BufferGeometry; heaps: THREE.BufferGeometry } {
+  const b = new Builder(), h = new Builder(), r = rng(seed), c = new THREE.Color(), at = new THREE.Vector3(), n = new THREE.Vector3();
+  const white = new THREE.Color(1, 1, 1), hr = rng(seed + 77);
   for (let k = 0; k < tiers; k++) {
     const t = (k + r() * 0.35) / tiers, y0 = H * (low + (1 - low) * (0.08 + 0.92 * t) - 0.03), reach = R * Math.pow(1 - t, 0.8) + 0.2, count = Math.round(6 + 7 * (1 - t)), a0 = r() * 6.28;
     for (let i = 0; i < count; i++) {
@@ -30,10 +32,25 @@ export function pine(seed: number, H: number, R: number, tiers: number, low = 0.
         }
         row.push(line);
       }
+      // the heap: a low dome that follows the bough, thickest two thirds of the way out
+      if (hr() < 0.40) {
+        const from = 0.30 + hr() * 0.22, to = 0.78 + hr() * 0.16, wide = W * (0.36 + hr() * 0.24), deep = (0.10 + 0.13 * Math.sqrt(L)) * (0.8 + hr() * 0.5), skew = (hr() - 0.5) * 0.3, dome: number[][] = [];
+        for (let q = 0; q <= 4; q++) {
+          const f = q / 4, s = from + (to - from) * f, out = L * s, round = Math.sqrt(Math.max(0, 1 - (f * 2 - 1) ** 4)), line: number[] = [];
+          for (let e = -2; e <= 2; e++) {
+            const u = e / 2, w = wide * (0.25 + 0.75 * round), up2 = deep * round * (1 - u * u) - Math.abs(u) * w * 0.30 - 0.03, slip = u * w + skew * wide * f;
+            at.set(dx * out - dz * slip, y + L * (rise * s - sag * s * s) + slip * roll + up2, dz * out + dx * slip);
+            n.set(dx * (f - 0.4) * 0.9 - dz * u * 0.9, 1, dz * (f - 0.4) * 0.9 + dx * u * 0.9).normalize();
+            line.push(h.v(at, n, white, 0.12 + 0.5 * s * s, ph));
+          }
+          dome.push(line);
+        }
+        for (let q = 0; q < 4; q++) for (let e = 0; e < 4; e++) h.i.push(dome[q][e], dome[q][e + 1], dome[q + 1][e], dome[q][e + 1], dome[q + 1][e + 1], dome[q + 1][e]);
+      }
       for (let q = 0; q < 4; q++) for (let e = 0; e < 2; e++) b.i.push(row[q][e], row[q + 1][e], row[q][e + 1], row[q][e + 1], row[q + 1][e], row[q + 1][e + 1]);
     }
   }
-  return b.geo();
+  return { boughs: b.geo(), heaps: h.geo() };
 }
 
 export function trunk(H: number, w: number): THREE.BufferGeometry {
@@ -45,6 +62,9 @@ export function trunk(H: number, w: number): THREE.BufferGeometry {
 
 export const barkMaterial = () => patch(new THREE.MeshStandardMaterial({ color: '#4a3430', roughness: 0.9 }), { ground: 0.6, rim: 0.4, branch: true });
 
+/** Snow lying on the boughs. It thins out with them in front of the hero. */
+export const heapMaterial = () => softNormals(patch(new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), { ...SNOW_LOOK, wind: 'leaf' }));
+
 /** Needles below, snow above. Snow thins on the sheltered inner parts and shows more where the bough faces up. */
 export const needleMaterial = (A: Assets) => softNormals(patch(new THREE.MeshStandardMaterial({ map: A.tex['needles.webp'], vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true }), {
   wind: 'leaf', translucent: 0.10, keep: 'fract(vKeep + textureLod(map, vMapUv, 0.0).g)',
@@ -54,7 +74,7 @@ export const needleMaterial = (A: Assets) => softNormals(patch(new THREE.MeshSta
   diffuseColor.a = spray.a;
   // each stand of trees has its own green and its own share of snow
   vec4 stand = texture2D(uNoise, vWPos.xz*0.045);
-  float lie = smoothstep(0.30, 0.62, spray.b + (texture2D(uNoise, vWPos.xz*0.7 + vWPos.y).r - 0.5)*0.7 - smoothstep(0.42, 0.66, stand.g)*0.30);
+  float lie = smoothstep(0.46, 0.80, spray.b + (texture2D(uNoise, vWPos.xz*0.7 + vWPos.y).r - 0.5)*0.7 - smoothstep(0.42, 0.66, stand.g)*0.30);
   snowK = lie;
   needle = vec3(spray.r*2.1)*mix(vec3(0.9,0.95,1.05), vec3(1.12,1.05,0.8), spray.g)*mix(vec3(0.72,1.0,1.18), vec3(1.42,1.12,0.66), smoothstep(0.35, 0.65, stand.r));
   heap = uSnowTint*(0.50 + 0.85*spray.r);`, `

@@ -7,7 +7,7 @@
 <meta name="claude:search" content="A playable 3D scene for an isometric action RPG. Walk, swing, spin and roll a hooded ember spirit through an autumn cliff ruin with orange trees, stone paths, red machinery and a glowing blue teleporter above violet mist. Stylised, painterly look in the vein of loot-driven dungeon crawlers.">
 <style>
   html, body { margin: 0; height: 100%; background: #2b2433; overflow: hidden; overscroll-behavior: none; }
-  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; -webkit-user-select: none; user-select: none; cursor: crosshair; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; -webkit-user-select: none; user-select: none; cursor: default; }
   #veil { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; text-align: center; padding: 0 24px; background: #2b2433; color: #e8c9a4;
           font: 500 15px/1.4 Georgia, serif; letter-spacing: .06em; transition: opacity 1.4s; pointer-events: none; }
   #veil:not(.gone) { transition-duration: .4s; }
@@ -31,7 +31,7 @@
 <canvas id="view"></canvas>
 <div id="fps" hidden></div>
 <div id="sign" role="status"></div>
-<div id="hint"><span class="keys">WASD or click to walk, right click to attack, Space to dodge, Q E R for abilities</span><span class="pad"><button-hint for="move"></button-hint> walk &ensp; <button-hint for="aim"></button-hint> aim &ensp; <button-hint for="attack"></button-hint> attack &ensp; <button-hint for="dodge"></button-hint> dodge &ensp; <button-hint for="skill1"></button-hint> <button-hint for="skill2"></button-hint> <button-hint for="skill3"></button-hint> abilities</span></div>
+<div id="hint"><span class="keys"><button-hint for="walkTo">Left click</button-hint> to walk and attack, <button-hint for="dodge">Space</button-hint> to dodge, <button-hint for="skill1">Right click</button-hint> <button-hint for="skill2">1</button-hint> <button-hint for="skill3">2</button-hint> for abilities</span><span class="pad"><button-hint for="move"></button-hint> walk &ensp; <button-hint for="aim"></button-hint> aim &ensp; <button-hint for="attack"></button-hint> attack &ensp; <button-hint for="dodge"></button-hint> dodge &ensp; <button-hint for="skill1"></button-hint> <button-hint for="skill2"></button-hint> <button-hint for="skill3"></button-hint> abilities</span></div>
 <div id="veil"><p>Gathering leaves</p><div><i></i></div><a href="credits.html" target="_blank">Piano: Salamander Grand Piano by Alexander Holm, CC BY 3.0. All credits</a></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
