@@ -1,5 +1,5 @@
 // Contact sheets of the hero's animations: one row of frames per move, saved to shots/moves-<name>.jpg.
-// Usage: node tools/moves.mjs [--cell=360] [--zoom=0.2] [--low=25] [--h=1.2] [--studio] [name ...]   (needs playwright and a running `npm run dev`)
+// Usage: node tools/moves.mjs [--cell=360] [--zoom=0.2] [--low=25] [--h=1.2] [--studio] [--wear=cloak-rare,mail-rare] [name ...]   (needs playwright and a running `npm run dev`)
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -41,6 +41,8 @@ if ('studio' in flags) await page.evaluate(() => { // bare floor, for judging po
   const f = new THREE.Mesh(new THREE.CircleGeometry(30, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6b5f66, roughness: 0.95 }));
   f.position.y = 0.08; f.receiveShadow = true; scene.add(f);
 });
+const tag = flags.wear ? `-${flags.wear.replaceAll(',', '+')}` : '';
+for (const look of flags.wear?.split(',') ?? []) await page.evaluate((l) => window.fun.hero.worn.wear({ cloak: 'cloak', mail: 'mail' }[l.split('-')[0]] ?? 'charm', l), look);
 for (const n of names.length ? names : Object.keys(SETS)) {
   const t0 = Date.now();
   const data = await page.evaluate(({ set, base, cell }) => {
@@ -49,7 +51,7 @@ for (const n of names.length ? names : Object.keys(SETS)) {
     set.forEach((o, i) => { window.fun.shot({ ...base, ...o }); g.drawImage(document.querySelector('#view'), (i % cols) * cell, Math.floor(i / cols) * cell, cell, cell); });
     return c.toDataURL('image/jpeg', 0.9);
   }, { set: SETS[n], cell, base: { x: -7, z: 2, h: +(flags.h ?? 0.9), zoom: +(flags.zoom ?? 0.22), ...(flags.low ? { low: +flags.low } : {}) } });
-  writeFileSync(`${out}/moves-${n}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+  writeFileSync(`${out}/moves-${n}${tag}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
   console.log(n, `${Date.now() - t0} ms`);
 }
 await browser.close();

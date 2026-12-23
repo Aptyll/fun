@@ -27,6 +27,8 @@ export class World {
   readonly lit: { value: number }[];
   /** The flame in the glass of each of those, and its halo, on top of `lit`: 0 leaves only the warm light on the ground, so a lamp reads as unlit without darkening the map. */
   readonly flame: { value: number }[];
+  /** A scene is moving the line between lit and dark lanterns by itself. */
+  sweep = false;
   private rain: THREE.Group;
   private lampGlow: Pipeline['glows'] = [];
   private portalGlow: Pipeline['glows'][number];
@@ -43,6 +45,7 @@ export class World {
     this.lit = [...map.lamps, ...(map.lanterns ?? [])].map(() => ({ value: 1 }));
     this.flame = this.lit.map(() => ({ value: 1 }));
     this.sky = new Sky(map);
+    U.uFlameCol.value.setRGB(0, 0, 0); U.uKindle.value.w = 0; U.uHush.value = U.uLife.value = 1;
     const mood = this.sky.live;
     useLayout(map.layout);
     CRACKS.length = 0;
@@ -104,7 +107,9 @@ export class World {
     U.uEdgeBack.value.copy(m.edgeBack);
     U.uAirlit.value.copy(m.airlit);
     U.uEmber.value.copy(m.ember);
-    U.uLantern.value.copy(m.lamp).multiplyScalar(m.lanternPower * (this.lit[this.map.lamps.length]?.value ?? 1));
+    U.uLantern.value.copy(m.lamp).multiplyScalar(m.lanternPower);
+    const { lamps, lanterns = [], lastLight = -999 } = this.map, first = this.lit[lamps.length]?.value ?? 1;
+    if (!this.sweep) U.uLit.value.set(lastLight, first, lastLight > -999 ? this.lit[lamps.length + lanterns.length - 1].value : first);
     U.uWind.value.set(w.gust, w.run);
     U.uRain.value = w.rain; U.uWet.value = w.wet; U.uGleam.value.copy(m.pale); U.uFog.value = w.fog;
   }

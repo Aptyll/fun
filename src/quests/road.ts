@@ -24,7 +24,8 @@ export function lightTheRoad({ world, hero, fight, log, sparks, talk }: Here): E
 
   /** From coals to a full flame. */
   const kindle = (i: number, v: number) => { world.flame[i].value = COALS + (1 - COALS) * v; };
-  world.lit.forEach((l, i) => { l.value = i < heads.length ? smoulder(warm[i]) : rest; kindle(i, i < heads.length ? warm[i] : +!left()); });
+  const own = world.lit.length - 1; // the last lantern is the hero's own: it never waits
+  world.lit.forEach((l, i) => { if (i === own) return; l.value = i < heads.length ? smoulder(warm[i]) : rest; kindle(i, i < heads.length ? warm[i] : +!left()); });
   if (p.step === Step.Done) { barnaby.flame = 1; reward(); }
 
   const step = (s: Step) => { p.step = s; log.save(); };
@@ -63,7 +64,7 @@ export function lightTheRoad({ world, hero, fight, log, sparks, talk }: Here): E
       for (const i of p.found) world.lit[i].value += (BURN - world.lit[i].value) * (1 - Math.exp(-2.5 * dt));
 
       rest += ((left() ? EMBER : BURN) - rest) * (1 - Math.exp(-0.9 * dt));
-      for (let i = heads.length; i < world.lit.length; i++) { world.lit[i].value = rest; kindle(i, (rest - EMBER) / (BURN - EMBER)); }
+      for (let i = heads.length; i < own; i++) { world.lit[i].value = rest; kindle(i, (rest - EMBER) / (BURN - EMBER)); }
 
       if (sharing > 0 && p.step !== Step.Done) {
         sharing += dt;

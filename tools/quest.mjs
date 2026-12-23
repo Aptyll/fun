@@ -42,7 +42,7 @@ const listen = async () => { const said = []; for (let i = 0; i < 12; i++) { awa
 
 await load();
 await go(0.5);
-ok('unlit lamps keep the road warm, with no flame in the glass', (await state()).lit.every((v) => v > 0.9 && v < 1.1) && (await state()).flame.every((v) => v < 0.1), JSON.stringify(await state()));
+ok('unlit lamps keep the road warm, with no flame in the glass', (await state()).lit.every((v) => v > 0.9 && v < 1.1) && (await state()).flame.slice(0, -1).every((v) => v < 0.1), JSON.stringify(await state()));
 ok('Barnaby shows he has news', (await bubble()) === '…', await bubble());
 await picture('1-start');
 await go(3, -3.2, -0.6, { stop: 0.2 });
@@ -95,7 +95,7 @@ await picture('7-thanks', 0.6);
 await listen();
 ok('nothing new to say afterwards', !(await page.evaluate(() => window.go(1, 0, 0))) && (await bubble()) !== '…', await bubble());
 await load();
-ok('the reward is still there next time', (await state()).max === 120 && (await state()).lit.every((v) => v > 1.5) && (await state()).flame.every((v) => v === 1), JSON.stringify(await state()));
+ok('the reward is still there next time', (await state()).max === 120 && (await state()).lit.slice(0, -1).every((v) => v > 1.5) && (await state()).flame.every((v) => v === 1), JSON.stringify(await state()));
 await page.evaluate(() => window.fun.travel('bellfrost'));
 await go(0.3);
 ok('the next map runs without him', (await bubble()) === '' && (await state()).max === 120);
