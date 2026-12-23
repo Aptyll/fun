@@ -54,7 +54,7 @@ export function buildRocks(A: Assets): THREE.Group {
     rock(`srock${Math.floor(r() * 4)}`, x, z, r() * 6.28, 0.16 + r() * r() * 0.42, 0.14, []);
   }
   // old milestones and curb stones along the road
-  for (const [x, z, n, ry] of [[-11.4, 3.4, 'block2', 0.3], [-18.6, 9.2, 'block0', 0.8], [-35, 7.8, 'block2', 0.2], [-30.6, 0.6, 'block4', 0.5], [-52.6, -9.8, 'block2', 0.9], [2.2, -5.8, 'block0', 0.4], [-27.6, -16.8, 'block4', 1.2]] as const) D.ruin(n, x, z, ry, 0.95, -0.3, 0.7);
+  for (const [x, z, n, ry] of [[-11.4, 3.4, 'block2', 0.3], [-18.6, 9.2, 'block0', 0.8], [-35, 7.8, 'block2', 0.2], [-30.6, 0.6, 'block4', 0.5], [-49.4, -8, 'block2', 0.9], [2.2, -5.8, 'block0', 0.4], [-27.6, -16.8, 'block4', 1.2]] as const) D.ruin(n, x, z, ry, 0.95, -0.3, 0.7);
 
   const root = D.build();
   const far = patch(K.mat.clone(), FAR_ROCK), put = (n: string, list: THREE.Matrix4[]) => root.add(instanced(K.geo[n], far, list.map((m) => ({ m })), { cell: 60, cast: false }));

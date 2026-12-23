@@ -43,6 +43,17 @@ const PLACES = {
     hoodoos: { x: -46, z: -15.4, h: 2.2, zoom: 1.2 },
     sand: { x: -6, z: 5.6, h: 0.7, zoom: 0.4 },
   },
+  glasswood: {
+    key: { x: 3.4, z: 3.6, h: 4.4, fx: 3.0, fz: 2.0, zoom: 1.12 },
+    elder: { x: -3.4, z: 1.6, h: 3.9, fx: -7.4, fz: -2.2, zoom: 1.25 },
+    close: { x: -12.6, z: 2.4, h: 0.9, zoom: 0.55 },
+    neck: { x: -29, z: 4.4, h: 4.6, fx: -29.5, fz: 0.5, zoom: 1.2 },
+    grotto: { x: -48, z: -0.4, h: 3.6, fx: -48.5, fz: -3.6, zoom: 1.2 },
+    south: { x: -8.4, z: 11.4, h: 0.6, zoom: 1.15 },
+    gulf: { x: -26, z: -7, h: 4.0, fx: -28, fz: -12, zoom: 1.2 },
+    walls: { x: -3, z: -13, h: 0.4, zoom: 1.0 },
+    east: { x: 11.4, z: 1.2, h: 1.4, fx: 13, fz: 1, zoom: 1.3 },
+  },
 };
 const AUTUMN = {
   key: { x: 2.6, z: -1.2, h: 2.0, fx: 3.6, fz: -0.6, zoom: 1.12 },

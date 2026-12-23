@@ -3,6 +3,7 @@ import { autumn } from './autumn';
 import { bellfrost } from './bellfrost';
 import { moonwater } from './moonwater';
 import { reach } from './reach';
+import { glasswood } from './glasswood';
 
 /** Every map, in travel order: each teleporter leads to the next, and the last leads back to the first. */
 const ROUTE: MapDef[] = [
@@ -10,6 +11,7 @@ const ROUTE: MapDef[] = [
   bellfrost,
   moonwater,
   reach,
+  glasswood,
 ];
 
 export const FIRST = ROUTE[0];

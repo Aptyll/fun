@@ -16,6 +16,9 @@ All models and textures are original.
 - [x] Surfaces: worn and cracked flagstones, grass in the joints, chisel marks, flaked paint, seams and stencils
 - [x] Golden Reach (`?map=reach`): dunes with worked-out ripples, layered sandstone arches, a broken sky-ship with a camp in its lee, an oasis. Sand and rock bands are shader-made (`src/maps/reach/sand.ts`), so they need no textures
 
+- [x] Glasswood (`src/maps/glasswood/`): crystal cave lit from below. `crystal.ts` grows every crystal in code and fakes glass without transparency, `deep.ts` is the
+  rising light with ripples, `tools/blender/glasswood.py` models mushrooms, dripstone and geodes
+
 ## Next
 - [ ] Tune for real graphics cards (built and checked with software rendering only)
 - [x] Colour separation between ground, stone and foliage
