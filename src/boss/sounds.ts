@@ -6,7 +6,7 @@ import { BLOW } from './poses';
 type Mood = 'wake' | 'phase' | 'calm' | 'end' | 'rest';
 interface Voice { moods: Partial<Record<Mood, SoundName>>; warnings: Record<string, SoundName>; blows: Record<string, SoundName> }
 
-/** What each boss sounds like: iron and motors for the Gatewarden, copper, shutters and breath for the Snuffer, chain, ratchet and timber for the Harbourmaster. */
+/** What each boss sounds like: iron and motors for the Gatewarden, copper, shutters and breath for the Snuffer, a concertina, ropes and timber for the Harbourmaster. */
 const VOICES: Record<string, Voice> = {
   gatewarden: {
     moods: { wake: 'boss.wake', phase: 'boss.burst', calm: 'boss.calm', end: 'boss.gate', rest: 'boss.rest' },
