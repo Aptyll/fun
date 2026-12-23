@@ -90,6 +90,38 @@ export default {
     if (!make().done || gains !== 2) return 'The next visit forgets it';
   }),
 
+  'the dark village: thumps that stop at a knock, then silence, then Nell': withVillage(async ({ go, press, wait, speak, quests, hero, sounds, social }) => {
+    await go('hearthwick');
+    const { talk } = quests, nell = quests.folk.find((f) => f.def.name === 'Nell'), heard = [], play = sounds.play, h = places.world.village.def.homes.find((h) => h.id === 'foxes').door;
+    sounds.play = (name) => { heard.push(name); };
+    const thumps = (n) => { heard.length = 0; for (let i = 0; i < n; i++) nell.onStrike?.(); return heard.filter((s) => s === 'dough.village').length; };
+    const step = (s) => { for (let i = 0; i < s * 30; i++) { social.move(1 / 30); hero.update(1 / 30, i / 30, hero.vel.clone().set(0, 0, 0)); wait(1 / 30); } };
+    try {
+      wait(8);
+      if (!thumps(12)) return 'Nothing is heard in the dark';
+      if (quests.goal || talk.shout || quests.mark) return 'Something explains the sound';
+      hero.place(h.x, h.z, h.heading); wait(0.1); press();
+      heard.length = 0; step(1.3);
+      if (heard.filter((s) => s === 'knock.village').length !== 3) return `Knocked: ${heard}`;
+      const off = Math.cos(hero.heading - h.heading);
+      if (off > -0.95) return 'The hero knocks at the air';
+      if (thumps(12)) return 'The thumping goes on after the knock';
+      if (!talk.memory.has('hearthwick.knocked')) return 'The knock is forgotten';
+      step(3);
+      if (!thumps(12)) return 'The thumping never comes back';
+      hero.place(0.5, 14, Math.PI); wait(1);
+      if (thumps(12)) return 'She does not hear the hero come';
+      if (talk.shout || quests.goal) return 'No silence before she calls';
+      wait(2.5);
+      if (talk.shout?.who !== nell) return 'Nell does not call';
+      if (!quests.goal) return 'The guide stays silent after her call';
+      if (!speak('Nell')) return 'Nell has nothing to say';
+      wait(0.1);
+      hero.place(h.x, h.z, h.heading);
+      return talk.taken ? 'One can still knock after meeting her' : thumps(12) ? 'The thumping goes on after they have met' : '';
+    } finally { sounds.play = play; }
+  }),
+
   'Hearthwick, in the order of the road: Barnaby, the Gatewarden, the lamp, Nell': withVillage(async ({ go, speak, press, wait, free, p, quests, hero, villages }) => {
     const aims = [], note = () => aims.push(quests.goal?.aim), health = hero.health.max;
     await go('autumn'); hero.place(3.7, -2.2, 0); wait(0.1);
@@ -107,7 +139,7 @@ export default {
     if (!speak('Barnaby').includes('gate open')) return 'Barnaby does not notice the open gate';
     await go('hearthwick'); wait(1);
     if (quests.goal || quests.talk.shout) return 'Somebody talks before the player has looked at the dark village';
-    wait(6); note();
+    hero.place(0.5, 14, Math.PI); wait(3.3); note();
     const v = places.world.village;
     hero.place(v.lamp.x + 1, v.lamp.z + 1, 0); press();
     if (!villages.villageLit('hearthwick')) return 'The lamp did not take the flame';

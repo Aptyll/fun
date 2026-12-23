@@ -16,6 +16,7 @@ import type { Quest } from '../talk/conversation';
 import { folkOf } from '../villagers/hearthwick';
 import type { Villager } from '../villagers/villager';
 import { giveGains } from './gains';
+import { somebodyInTheDark } from './knocking';
 import type { QuestLog } from './log';
 import type { Speaker } from '../ui/talk';
 import type { Errand, Here } from './quests';
@@ -35,7 +36,6 @@ export const AT_GATE = 1, HEARD = 2;
 export const hasWick = () => found.has('boss/gatewarden');
 
 const MOMENT = 4; // seconds that belong to the people who came home, before a reward or a task asks for attention
-const FIRST_LOOK = 6; // seconds a hero who comes to the dark village for the first time has to themselves
 const LOST = 40; // seconds without meeting Barnaby after which the guiding light shows the way to him
 const HAIL = 11, SIGHT = 24; // metres at which Barnaby calls out, and from which the gate can be seen
 
@@ -115,7 +115,7 @@ export function theGreatLamp(here: Here): Errand {
   const { nell, posy, corin, linden } = folkOf(world).people, folk: Folk[] = []; // the village's people live in people.ts, and the quest only talks to them
   /** Those who come home with the light and have something to say, from the moment they are there. */
   let away: [who: Villager, says: () => ReturnType<Speaker['begin']>][] = [[posy, inTurn(PASSING.posy)], [corin, () => CORIN], [linden, () => LINDEN]];
-  let gone = false, flare = false, answer = 0, home = lit(), seen = 0, look = lit() || memory.has('nell.met') ? 0 : FIRST_LOOK; // `home`: everyone has arrived, and the player had a moment with them (`seen`, in seconds). `answer`: seconds left of Nell's words about the wick
+  let gone = false, flare = false, answer = 0, home = lit(), seen = 0; // `home`: everyone has arrived, and the player had a moment with them (`seen`, in seconds). `answer`: seconds left of Nell's words about the wick
   if (home) {
     village.settle();
     if (stands.barnaby) {
@@ -129,7 +129,7 @@ export function theGreatLamp(here: Here): Errand {
   }
   for (const f of folk) world.solid.add(f.root);
 
-  const story = nellSays(hasWick), hail = caller(here, nell, CALLS.nell, () => lit() || memory.has('nell.met'));
+  const story = nellSays(hasWick), dark = somebodyInTheDark(here, nell);
   const news = () => (lit() ? home && !memory.has('nell.oswin') : !memory.has('nell.met') || hasWick());
   talk.task(lampTask(log));
   talk.offer({
@@ -149,11 +149,11 @@ export function theGreatLamp(here: Here): Errand {
 
   return {
     folk,
-    get quiet() { return look > 0 || (lit() && !home); },
+    get quiet() { return dark.quiet || (lit() && !home); },
     update(dt, t) {
-      answer -= dt; look -= dt;
+      answer -= dt;
       if (!home && village.awake && !village.led && corin.visible && (seen += dt) > MOMENT) { home = true; talk.call({ pos: foot, def: { name: 'Their light stays with you', height: 2.3 } }, 'Your health grows by 20.', 6); } // people first, thanks after, and never over a scene
-      if (look <= 0) hail();
+      dark.update(dt);
       if (!p.found.includes(HEARD) && memory.has('nell.met')) { p.found.push(HEARD); log.save(); }
       if (home && memory.has('nell.oswin')) to(Tale.Onward);
       if (lit() && !village.lit) sparks.pour(chest.copy(hero.pos).setY(hero.pos.y + 1.1), glass, dt, t, 90); // until it catches
@@ -161,9 +161,9 @@ export function theGreatLamp(here: Here): Errand {
       nell.hail = news();
       for (const f of folk) { f.speaking = talk.with === f; f.update(dt, t, hero.pos); }
       away = away.filter(([who, says]) => { if (!home || !who.visible) return true; talk.add({ who, news: () => false, begin: says }); return false; });
-      const goal = talk.with ? null : lit() ? (home && !memory.has('nell.oswin') ? nell.pos : null) : hasWick() ? foot : memory.has('nell.met') ? null : nell.pos;
+      const goal = talk.with ? null : lit() ? (home && !memory.has('nell.oswin') ? nell.pos : null) : hasWick() ? foot : memory.has('nell.met') || dark.quiet ? null : nell.pos;
       sparks.lead(hero.pos, goal, dt, t);
     },
-    dispose() { gone = true; for (const f of folk) f.dispose(); },
+    dispose() { gone = true; dark.dispose(); for (const f of folk) f.dispose(); },
   };
 }
