@@ -17,7 +17,7 @@ import { FallingStar, STAR } from './fallingstar';
 import { FormPlay } from './formplay';
 import { Forms } from './forms';
 import { ease, standing, stepLegs, strideLength, swingArms } from './gait';
-import { MOVES, REST, TRAIL, type Move } from './moves';
+import { MOVES, REST, type Move } from './moves';
 import { AT, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
 import { CLIPS, styleFor } from './styles';
@@ -84,7 +84,7 @@ export class Hero implements Fighter {
   private star: FallingStar; private starAt = { x: 0, z: 0 };
   private struck: { value: number }; // body flash after a blow
   private slipped = false; // a blow already passed through this dodge
-  private style = styleFor();
+  private style = styleFor(undefined, CLASS.style);
   private combo = 0;
   private comboUntil = 0;
   private out = REST.slice();
@@ -170,12 +170,12 @@ export class Hero implements Fighter {
   }
 
   /** The parts gear can change. src/loot/look.ts decides how. */
-  get outfit() { return { worn: this.worn, blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; } }; }
+  get outfit() { return { worn: this.worn, blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; this.craft?.hold?.(geo, mat); } }; }
 
   /** Fights in the way of this kind of blade from the next blow on. */
   wield(kind?: string) {
-    const style = styleFor(kind);
-    if (style !== this.style) { this.style = style; this.combo = 0; }
+    const style = styleFor(kind, CLASS.style);
+    if (style.chain !== this.style.chain) { this.style = style; this.combo = 0; }
   }
 
   static floor(x: number, z: number) { return floorAt(x, z); }
@@ -189,7 +189,7 @@ export class Hero implements Fighter {
   get moveAge() { return this.moveT; }
   /** 0 to 1 over a left and a right step. The left foot lands at 0, the right at a half. */
   get stride() { return this.phase; }
-  get safe() { return (this.move === 'roll' && this.moveT < SAFE) || this.move === 'rise' || this.guard.up; }
+  get safe() { return (this.move === 'roll' && this.moveT < SAFE) || this.move === 'rise' || this.guard.up || !!this.craft?.safe; }
 
   /** 0 just after use, up to 1 when the move can be used again. Always 0 for an ability not learned yet. */
   ready(m: Move) {
@@ -282,10 +282,12 @@ export class Hero implements Fighter {
     this.pivot = false;
     const { steer } = this, going = steer.lengthSq() > 0.01 ? Math.atan2(steer.x, steer.z) : v > 0.5 ? Math.atan2(this.vel.x, this.vel.z) : this.heading;
     this.aim = null; this.lunge = 0;
+    let prey: Fighter | null = null, dist: number | undefined; // whom it goes for, for the class's own moves
     if (m === 'roll') this.heading = aim ?? going;
     else if (ATTACKS[m]) {
-      const A = ATTACKS[m], exact = m === 'star' && aim !== undefined && far !== undefined, target = A.turns === false || exact ? null : this.pick(aim, going, A.range ?? 4);
+      const A = ATTACKS[m], exact = A.placed && aim !== undefined && far !== undefined, target = A.turns === false || exact ? null : this.pick(aim, going, A.range ?? 4);
       const x = target ? target.pos.x - this.pos.x : 0, z = target ? target.pos.z - this.pos.z : 0, d = Math.hypot(x, z);
+      if (target) { prey = target; dist = d; }
       if (A.turns !== false) this.aim = target ? Math.atan2(x, z) : aim ?? going;
       if (m === 'star') { const way = this.aim!, d = far ?? STAR.ahead; this.starAt = target ? { x: target.pos.x, z: target.pos.z } : { x: this.pos.x + Math.sin(way) * d, z: this.pos.z + Math.cos(way) * d }; }
       if (m === 'leap') this.lunge = Math.min(LEAP.max, Math.max(LEAP.min, target ? d - 0.6 : far ?? 4)) - LEAP.own;
@@ -295,7 +297,7 @@ export class Hero implements Fighter {
     this.move = m; this.moveT = 0; this.traveled = 0; this.queued = null;
     this.again[m] = this.clock + this.wait(m);
     this.play.begin(m);
-    this.craft?.begin?.(m, aim, far);
+    this.craft?.begin?.(m, this.aim ?? aim, far ?? dist, prey);
     if (m === 'guard') this.guard.begin();
     this.forms.tried(m);
     this.alertFor = m === 'roll' ? this.alertFor : 4.5;
@@ -336,7 +338,8 @@ export class Hero implements Fighter {
     for (const side of ['enemy', 'prop'] as const) for (const target of this.combat.within(side, at, A.reach * now.reach, this.heading, A.arc)) this.cut(move, target, A);
   }
 
-  private cut(move: Move, target: Fighter, A: Attack, origin?: THREE.Vector3) {
+  /** One blow of a move on one target, with everything gear adds. */
+  cut(move: Move, target: Fighter, A: Attack, origin?: THREE.Vector3) {
     const { now } = this.stats, crit = Math.random() < now.critChance, to = target.pos.clone().sub(origin ?? this.pos).setY(0).normalize();
     const dir = A.across ? new THREE.Vector3(to.z, 0, -to.x).multiplyScalar(A.across).addScaledVector(to, 0.55).setY(0.12) : to.setY(-0.5); // the way the edge travels
     this.combat.strike(target, { from: this, origin, kind: move, crit, dir, echo: move === 'roll', /* a dodge is not an attack, so gear does not answer to it */ damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power });
@@ -368,7 +371,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
 
     // --- travel
     const rooted = M && !M.layered ? 0 : M ? ATTACKS[this.move!]?.pace ?? 0.72 : 1;
-    const pace = SPEED * (this.move === 'whirl' ? this.play.pace : this.move === 'guard' && this.guard.up ? this.guard.pace : rooted) * this.stats.now.moveSpeed;
+    const pace = SPEED * (this.move === 'whirl' ? this.play.pace : this.move === 'guard' && this.guard.up ? this.guard.pace : (this.move && this.craft?.pace?.(this.move)) ?? rooted) * this.stats.now.moveSpeed;
     this.vel.x = damp(this.vel.x, want.x * pace, rooted ? 11 : 16, dt);
     this.vel.z = damp(this.vel.z, want.z * pace, rooted ? 11 : 16, dt);
     const { x: x0, z: z0 } = this.pos;
@@ -394,7 +397,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     this.alertFor = Math.max(0, this.alertFor - dt);
     this.alert = damp(this.alert, this.alertFor > 0 ? 1 : 0, this.alertFor > 0 ? 14 : 4, dt);
     const asked = want.lengthSq() > 0.01, onward = asked ? (this.vel.x * want.x + this.vel.z * want.z) / want.length() : v, { feet } = this;
-    if (!M && feet.mode !== 'stand' && (!asked || (v > 2.2 && onward < -0.3 * v))) { if (feet.mode) this.blend(0.3); feet.take(this.fresh ? mix(this.b, REST, this.style.guard, this.alert) : this.out, this.pos, this.heading); this.pivot = asked; }
+    if (!M && feet.mode !== 'stand' && (!asked || (v > 2.2 && onward < -0.3 * v))) { if (feet.mode) this.blend(0.3); feet.take(this.fresh ? mix(this.b, this.style.rest, this.style.guard, this.alert) : this.out, this.pos, this.heading); this.pivot = asked; }
     const off = !M && asked && feet.mode !== 'walk' && !(this.pivot && onward < 1.6);
     if (off) {
       if (feet.mode === 'stand') { this.phase = feet.behind(want.x, want.z) ? 0.12 : 0.62; this.blend(0.17); } // the foot behind swings first
@@ -403,11 +406,11 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     this.onward = damp(this.onward, mz, 14, dt);
     const planted = feet.mode === 'stand' && !off && !M, go = ease(0.15, 1.3, gait), jog = ease(1.2, 3.6, gait);
     this.carry = damp(this.carry, go * (planted && !this.pivot ? 0 : 1), v > 1 && !planted ? 13 : 6.5, dt);
-    mix(base, REST, this.style.guard, this.alert);
+    mix(base, this.style.rest, this.style.guard, this.alert);
     this.breathe(base, t, 1 - go);
     if (go > 0 || this.carry > 0.01) {
       const stance = base.slice(), { carry } = this;
-      mix(base, base, TRAIL, planted ? carry : Math.min(carry, 0.2 + jog));
+      mix(base, base, this.style.run, planted ? carry : Math.min(carry, 0.2 + jog));
       for (let i = 0; i < AT.spine; i++) base[i] = stance[i];
       if (!planted) stepLegs(base, this.phase, this.stepping, mx, mz, go);
       swingArms(base, this.phase, planted ? 4 : gait, this.onward, carry);

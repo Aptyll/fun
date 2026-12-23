@@ -1,10 +1,11 @@
 import type * as THREE from 'three';
-import type { Combat } from '../game/combat';
+import type { Combat, Fighter } from '../game/combat';
 import type { StatTable } from '../game/stats';
 import { ABILITIES as EMBERBLADE } from '../hero/forms';
 import type { AbilityInfo, Role } from '../hero/forms';
 import type { Hero } from '../hero/hero';
 import type { Move } from '../hero/moves';
+import type { StyleName } from '../hero/styles';
 import type { Pipeline } from '../render/pipeline';
 import { type ClassId, CLASS_IDS, playing } from './who';
 
@@ -14,10 +15,16 @@ import { type ClassId, CLASS_IDS, playing } from './who';
 export interface Craft {
   /** Drawn in the layer for light, after the mist. */
   readonly group: THREE.Object3D;
-  /** A move begins. `aim` is a heading, `far` how many metres away the target point is, when the player gave them. */
-  begin?(move: Move, aim?: number, far?: number): void;
+  /** A move begins. `aim` is the heading it goes along. `far` is how many metres away the player points, or else how far `prey` is, the enemy it was turned toward. */
+  begin?(move: Move, aim?: number, far?: number, prey?: Fighter | null): void;
   /** A move strikes. Return true when the class dealt with it; otherwise it lands like a blade. */
   land?(move: Move, t: number): boolean;
+  /** Blows pass through the hero at this moment. */
+  readonly safe?: boolean;
+  /** Share of the walking speed kept during a move, where it differs from its attack's `pace`. */
+  pace?(move: Move): number | undefined;
+  /** Another weapon was put in the hand. */
+  hold?(geo: THREE.BufferGeometry, mat: THREE.Material): void;
   update(dt: number, t: number): void;
   /** The hero is moved, or leaves the map: nothing may stay behind. */
   clear(): void;
@@ -36,6 +43,8 @@ export interface HeroClass {
   base: Partial<StatTable>;
   /** One ability for each role, in the order of the keys, and the dodge last. */
   abilities: AbilityInfo[];
+  /** How it fights with what it starts with (src/hero/styles.ts). Left out: like a greatsword. */
+  style?: StyleName;
   craft?: (pipe: Pipeline, hero: Hero, combat: Combat) => Craft;
 }
 
