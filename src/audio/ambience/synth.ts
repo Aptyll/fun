@@ -1,4 +1,5 @@
-import { type Grain, type Space, WET } from './grains';
+import { echo, type Grain, type Space, strike, WET } from './grains';
+import { level } from './ring';
 import type { Recorded, Texture, Woven } from './textures';
 import rounds from './air/rounds.json';
 import rain from './air/rain.mp3?url';
@@ -29,7 +30,7 @@ async function buffer(ctx: BaseAudioContext, job: Job) {
   return b;
 }
 
-/** Textures and echoes are kept, since maps share them. */
+/** Textures are kept, since maps share them. */
 const kept = new Map<string, Promise<AudioBuffer>>();
 function once(ctx: BaseAudioContext, job: Job) {
   const key = `${job.make} ${job.name} ${ctx.sampleRate}`;
@@ -64,19 +65,19 @@ export function texture(ctx: BaseAudioContext, name: Texture) {
 
 /** A new take of a single sound, heard in a place, with its loudest moment at 0.5. */
 export async function grain(ctx: BaseAudioContext, name: Grain, space: Space) {
-  const wet = WET[name], [dry, tail] = await Promise.all([buffer(ctx, { make: 'grain', name }), once(ctx, { make: 'echo', name: space })]);
-  const off = new OfflineAudioContext(2, dry.length + (wet ? tail.length : 0), ctx.sampleRate), src = off.createBufferSource();
-  src.buffer = dry;
-  src.connect(off.destination);
-  if (wet) {
-    const room = off.createConvolver(), g = off.createGain();
-    room.normalize = false; room.buffer = tail; g.gain.value = wet;
-    src.connect(room).connect(g).connect(off.destination);
-  }
+  if (!barred) return buffer(ctx, { make: 'grain', name, space });
+  // without a worker the browser adds the echo, which holds the game up for less long
+  const [dry, tail] = [[strike(name, ctx.sampleRate)], (tails[space] ??= echo(space, ctx.sampleRate))].map((sides) => {
+    const b = ctx.createBuffer(sides.length, sides[0].length, ctx.sampleRate);
+    sides.forEach((d, i) => b.copyToChannel(d as Float32Array<ArrayBuffer>, i));
+    return b;
+  });
+  const off = new OfflineAudioContext(2, dry.length + tail.length, ctx.sampleRate), src = off.createBufferSource(), room = off.createConvolver(), wet = off.createGain();
+  src.buffer = dry; room.normalize = false; room.buffer = tail; wet.gain.value = WET[name];
+  src.connect(off.destination); src.connect(room).connect(wet).connect(off.destination);
   src.start();
   const out = await off.startRendering();
-  let peak = 1e-6;
-  for (let c = 0; c < 2; c++) for (const v of out.getChannelData(c)) peak = Math.max(peak, Math.abs(v));
-  for (let c = 0; c < 2; c++) { const o = out.getChannelData(c); for (let i = 0; i < o.length; i++) o[i] *= 0.5 / peak; }
+  level([out.getChannelData(0), out.getChannelData(1)]);
   return out;
 }
+const tails: Partial<Record<Space, Float32Array[]>> = {};

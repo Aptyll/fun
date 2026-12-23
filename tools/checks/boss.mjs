@@ -5,10 +5,10 @@ export default {
     if (places.world.map.id !== 'autumn') await fun.travel('autumn');
     if (!boss.now) await boss.load();
     if (!boss.now) return 'The model did not load';
-    let clock = 100;
+    window.bossClock = 100;
     window.bossRun = (seconds, until = () => false) => {
       for (let i = 0; i < seconds * 60; i++) {
-        clock += 1 / 60;
+        const clock = window.bossClock += 1 / 60;
         hero.update(1 / 60, clock, still); fun.fall.update(1 / 60); fun.combat.update(1 / 60, clock); fun.warnings.update(clock); boss.update(1 / 60, clock);
         if (until()) return true;
       }

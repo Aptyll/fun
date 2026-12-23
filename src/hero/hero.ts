@@ -28,7 +28,7 @@ import { LEFTY } from '../classes/who';
 import { AT, mirror, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
 import { CLIPS, styleFor } from './styles';
-import { U } from '../render/material';
+import { twin, U } from '../render/material';
 import { Touches } from './touch';
 import { Worn, type Sheet } from './worn';
 
@@ -123,6 +123,7 @@ export class Hero implements Fighter {
   private free = 1; // share of his speed that nothing blocks
   private carry = 0; // how much the arms and blade are in their running pose; it follows the legs a little late
   private fresh = true;
+  private steel: [THREE.Material, THREE.Material]; // the hero's own paint, and the copy for sword and cloth
   private a = buffer(); private b = buffer(); private last = buffer(); private lastAt = new THREE.Vector3(); private lastTurn = 0; private lastTrail = 0;
 
   constructor(A: Assets, pipe: Pipeline, private combat: Combat) {
@@ -145,10 +146,15 @@ export class Hero implements Fighter {
       m.bind(this.rig.skeleton, new THREE.Matrix4());
       m.castShadow = m.receiveShadow = true;
       m.frustumCulled = false;
+      m.boundingSphere = new THREE.Sphere(); // only sorts it; left out, three measures every bent point in the first frame, which takes 20 ms
       return m;
     };
     const body = skinned(A.hero.geo.body, A.hero.mat), plates = skinned(A.hero.geo.plates, A.hero.mat);
-    this.sword = new THREE.Mesh(A.hero.geo.sword, A.hero.mat);
+    // sword and cloth are rigid to three and the body is not: with one material between them it would look up the shader twice in every frame
+    const steel = twin(A.hero.mat);
+    Object.defineProperty(steel, 'version', { get: () => A.hero.mat.version, set: () => {} }); // a call to renew the one renews both
+    this.steel = [A.hero.mat, steel];
+    this.sword = new THREE.Mesh(A.hero.geo.sword, steel);
     this.sword.matrixAutoUpdate = false;
     this.sword.castShadow = this.sword.receiveShadow = true;
     this.sword.frustumCulled = false;
@@ -178,7 +184,7 @@ export class Hero implements Fighter {
       const t = tune[name as keyof typeof tune];
       return { bone: c.bone, cloth: new Cloth(geo, mat, c.cols, c.rows, c.rest, this.rig.joints[c.bone].rest, SCALE, { hold: [...t.hold], wind: t.wind, solids: [...t.solids] }) };
     };
-    const sheets = Object.fromEntries(Object.keys(tune).map((name) => [name, sheet(name, A.hero.geo[name], A.hero.mat, A.rig.cloth[name])]));
+    const sheets = Object.fromEntries(Object.keys(tune).map((name) => [name, sheet(name, A.hero.geo[name], steel, A.rig.cloth[name])]));
     for (const { cloth } of Object.values(sheets)) this.root.add(cloth.mesh);
     this.worn = new Worn(pipe, this.root, this.rig, { plates, sheets }, { body: skinned, sheet, treat: (m) => { struckFlash(m, this.struck); } });
     this.trail = new SwordTrail(pipe);
@@ -214,7 +220,7 @@ export class Hero implements Fighter {
   }
 
   /** The parts gear can change. src/loot/look.ts decides how. */
-  get outfit() { return { worn: this.worn, blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; this.craft?.hold?.(geo, mat); } }; }
+  get outfit() { return { worn: this.worn, blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { const [own, steel] = this.steel; this.sword.geometry = geo; this.sword.material = mat === own ? steel : mat; this.craft?.hold?.(geo, mat); } }; }
 
   /** The strength that comes with the level. */
   private grow() {

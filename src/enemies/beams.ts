@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Pipeline } from '../render/pipeline';
+import { changing, copies, roaming } from '../world/cards';
 import { additive } from '../world/fx';
 import { BLOCKERS } from '../world/layout';
 import { HOSTILE } from '../world/telegraph';
@@ -66,24 +67,18 @@ void main(){
 
 export class Beams {
   private live: Beam[] = [];
-  private rows: THREE.InstancedBufferAttribute[] = [];
-  private geo = new THREE.InstancedBufferGeometry();
+  private from = changing(MAX); private to = changing(MAX); // ends of each beam, with its power and its width
+  private shapes = [new THREE.PlaneGeometry(1, 1), new THREE.BoxGeometry(1, 1, 1)].map((s) => copies(s, { aFrom: this.from, aTo: this.to }));
   private meshes: THREE.Mesh[];
 
   constructor(pipe: Pipeline, glow: THREE.Object3D) {
-    const uColor = { uColor: { value: HOSTILE } }, box = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1), cube = new THREE.BoxGeometry(1, 1, 1);
-    for (const [g, from] of [[this.geo, quad], [box, cube]] as const) { g.index = from.index; g.setAttribute('position', from.getAttribute('position')); }
-    for (const name of ['aFrom', 'aTo']) {
-      const row = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
-      this.rows.push(row);
-      this.geo.setAttribute(name, row); box.setAttribute(name, row);
-    }
+    const uColor = { uColor: { value: HOSTILE } }, [ray, strip] = this.shapes;
     const ground = additive(pipe, STRIP, STRIP_LIGHT, uColor);
     ground.side = THREE.BackSide;
     ground.blendDst = THREE.OneMinusSrcAlphaFactor; // so it also shows on bright stone
-    this.meshes = [new THREE.Mesh(this.geo, additive(pipe, RAY, RAY_LIGHT, uColor)), new THREE.Mesh(box, ground)];
+    this.meshes = [roaming(ray, additive(pipe, RAY, RAY_LIGHT, uColor)), roaming(strip, ground)];
     this.meshes[0].renderOrder = 4; this.meshes[1].renderOrder = -2;
-    for (const m of this.meshes) { m.frustumCulled = false; m.visible = false; glow.add(m); }
+    for (const m of this.meshes) { m.visible = false; glow.add(m); }
   }
 
   /** A new beam, dark until its `power` is raised. */
@@ -94,9 +89,9 @@ export class Beams {
   }
 
   update() {
-    const lit = this.live.filter((b) => b.power > 0.01).slice(0, MAX), [from, to] = this.rows;
+    const lit = this.live.filter((b) => b.power > 0.01).slice(0, MAX), { from, to } = this;
     lit.forEach((b, i) => { from.setXYZW(i, b.from.x, b.from.y, b.from.z, b.power); to.setXYZW(i, b.to.x, b.to.y, b.to.z, b.width); });
     from.needsUpdate = to.needsUpdate = lit.length > 0;
-    for (const m of this.meshes) { (m.geometry as THREE.InstancedBufferGeometry).instanceCount = lit.length; m.visible = lit.length > 0; }
+    this.meshes.forEach((m, i) => { this.shapes[i].instanceCount = lit.length; m.visible = lit.length > 0; });
   }
 }

@@ -1,3 +1,5 @@
+import { item } from './dom';
+
 export interface Choice { name: string; options: string[]; at(): number; pick(i: number): void; /** Fires on the document when it changes by itself. */ event?: string }
 
 /** A setting with a few answers side by side. Call `wire` with the same list once the markup is on the page. */
@@ -15,9 +17,5 @@ export function wire(root: HTMLElement, choices: Choice[]) {
 
 /** Adds a word to the end of a panel, before Back, that leads to another screen. */
 export function link(root: HTMLElement, text: string, run: () => void) {
-  const b = document.createElement('button');
-  b.className = 'ui-item';
-  b.textContent = text;
-  b.onclick = run;
-  root.querySelector('[data-back]')!.before(b);
+  root.querySelector('[data-back]')!.before(item(text, run));
 }

@@ -117,6 +117,8 @@ export class FallingStar {
       const lands = wait + STAR.falls;
       this.live.push({ at, radius, damage, lands: this.clock + lands, pull: pulls ? this.clock + 0.12 : Infinity });
       this.fx.call(at, radius, t + wait, t + lands, pulls, this.tone, forms.lit('call'));
+      sounds.play('star.fall', { at, delay: wait, gain: forms.has('shower') ? -4 : 0 });
+      if (pulls) sounds.play('star.draw', { at });
     };
     if (forms.has('shower')) {
       const { stars, over, spread, size, damage } = FORM.shower, turn = Math.random() * 6.283;
@@ -125,7 +127,7 @@ export class FallingStar {
         add(i ? this.ground(middle.x + Math.cos(a) * r, middle.z + Math.sin(a) * r) : middle, wide * size, A.damage * damage, (over * i) / (stars - 1), !i && forms.has('draw')); // with both forms the first one pulls them under the others
       }
     } else add(middle, wide, A.damage * (forms.has('draw') ? FORM.draw.damage : 1), 0, forms.has('draw'));
-    sounds.play('wave', { pitch: -5 });
+    sounds.play('star.call');
     return middle;
   }
 
@@ -138,8 +140,7 @@ export class FallingStar {
     fx.embers(s.at.clone().setY(s.at.y + 0.3), big ? 60 : 22, { spread: s.radius * 0.4, speed: 3.2, size: 1.4, light: big ? 2.6 : 1.6, color: tone });
     fx.billow(s.at.clone(), s.radius * 1.2, big ? 14 : 5);
     fx.jolt(new THREE.Vector3(0, big ? -1.6 : -0.5, 0));
-    sounds.play('slam', { at: s.at, pitch: big ? -4 : 1, gain: big ? 3 : -4 });
-    if (big) sounds.play('break.arcane', { at: s.at, pitch: -7 });
+    sounds.play(big ? 'star.land' : 'star.small', { at: s.at });
     for (const side of ['enemy', 'prop'] as const) for (const f of combat.within(side, s.at, s.radius)) this.cut(f, s.damage, s.at);
   }
 
