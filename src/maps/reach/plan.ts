@@ -4,7 +4,7 @@ import { edgeDist, fbm2, noise2, pathDist, smooth, type Layout } from '../../wor
 import type { SunPool } from '../../world/light';
 
 /** Travellers' camp in the shelter of the ship. */
-export const CAMP = { x: -24, z: 4.4, r: 5.6 };
+const CAMP = { x: -24, z: 4.4, r: 5.6 };
 /** Spring-fed pool: centre and half sizes. */
 export const POOL = { x: -45.4, z: 12.6, rx: 6.4, rz: 4.3, level: -0.42 };
 /** Eye of the Wind: a round basin of firm, level sand at the far west end, kept clear for the boss. */

@@ -1,22 +1,18 @@
 // Plays the built game for a long time in fast motion and fails when something keeps growing: memory, listeners, page elements, things in the world.
 // A simple bot fights at every encounter, breaks things, picks up what drops, falls now and then, and travels round all maps lap after lap.
 // Usage: npm run build && node tools/soak.mjs [--laps=4] [--minutes=3]      `minutes` is play time on each map in each lap.
-import { createRequire } from 'node:module';
-import { serve } from './serve.mjs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
+import { builtGame, flags, openBrowser, visit } from './lib/game.mjs';
 const laps = Number(flags.laps ?? 4), minutes = Number(flags.minutes ?? 3);
-const server = await serve(0), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--js-flags=--expose-gc'] });
+const game = await builtGame(), browser = await openBrowser('--js-flags=--expose-gc');
 const page = await browser.newPage({ viewport: { width: 160, height: 90 } }), cdp = await page.context().newCDPSession(page), errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|parallel_shader/.test(m.text())) errors.push(m.text().slice(0, 400)); });
-await page.goto(`http://127.0.0.1:${server.address().port}/?still`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
+await visit(page, 'still', game.url);
 await cdp.send('Performance.enable');
 
 /** In the page: `seconds` of play on this map. Drawing is off except for the last frame, which puts everything new on the graphics card. */
 const play = (seconds) => page.evaluate(async (seconds) => {
-  const { fun, places } = window, { hero, enemies, fight, fall, healthBar, skills, loot, pipe } = fun, map = places.world.map;
+  const { fun, places } = window, { hero, enemies, fight, fall, hud, loot, pipe } = fun, map = places.world.map;
   const S = (window.soak ??= { clock: 12, foes: 0, falls: 0, finds: 0, draw: pipe.render.bind(pipe), heard: false });
   if (!S.heard) { S.heard = true; fight.on('death', ({ target }) => { if (target === hero) S.falls++; else if (target.side === 'enemy') S.foes++; }); }
   pipe.render = () => {};
@@ -34,7 +30,7 @@ const play = (seconds) => page.evaluate(async (seconds) => {
     fall.update(dt);
     S.clock += dt;
     fun.step(dt, S.clock, to && !close ? [dx / d, dz / d] : [0, 0], close && i % 6 === 0 ? (['attack', 'attack', 'attack', 'whirl', 'attack', 'leap', 'wave', 'roll'])[act++ % 8] : undefined);
-    healthBar.update(dt, S.clock); skills.update(dt);
+    hud.update(dt, S.clock);
     if (i % 300 === 0) await new Promise((r) => setTimeout(r)); // models and timers get their turn
     if (loot.gear.bag.length > 12) while (loot.gear.bag.length > 3) loot.gear.melt(loot.gear.bag[0]);
   }
@@ -75,7 +71,7 @@ for (let lap = 0; lap <= laps; lap++) {
   const { foes, falls } = await page.evaluate(() => soak);
   console.log(`lap ${lap}: ${((lap + 1) * route.length * minutes).toFixed(0)} min played, ${foes} foes, ${falls} falls\n   ${Object.entries(rows.at(-1)).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 }
-await browser.close(); server.close();
+await browser.close(); game.close();
 // the first lap fills caches; what still rises on every lap after it is a leak
 const grows = Object.keys(rows[0]).filter((k) => { const v = rows.slice(1).map((r) => r[k]), up = v.slice(1).filter((x, i) => x > v[i]).length, rise = v.at(-1) - v[0]; return v.length > 1 && up === v.length - 1 && rise > (k === 'heapMB' ? 1.5 : 0) ; });
 if (errors.length) console.log(`Errors:\n  ${[...new Set(errors)].slice(0, 8).join('\n  ')}`);

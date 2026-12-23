@@ -3,6 +3,7 @@ import { patch, type PatchOptions } from '../render/material';
 import type { Assets } from './assets';
 import { type Herd, lighten, rejoin, simplify } from './herd';
 import { rng, smooth } from './layout';
+import { instanced, type Placement } from './scatter';
 
 export const col = (h: string) => new THREE.Color(h);
 
@@ -231,3 +232,13 @@ export const leafMaterial = (A: Assets, more: PatchOptions = {}) => softNormals(
   diffuseColor.rgb *= tone * mix(vec3(1.0, 0.72, 0.6), vec3(1.0), smoothstep(0.2, 0.75, tone)) * mix(vec3(0.94, 0.84, 0.8), vec3(1.05, 1.08, 1.06), spray.g);`);
 
 export const grassMaterial = (more: PatchOptions = {}) => softNormals(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { wind: 'grass', translucent: 0.2, ...more }));
+
+/** Tree crowns from `canopy`, standing at `at`. They cast a shadow with only as many leaves as it takes to look full. */
+export function crowns(crown: THREE.BufferGeometry, mat: THREE.Material, at: Placement[]): THREE.Group {
+  const group = instanced(crown, mat, at, { cell: 24 });
+  for (const m of group.children) {
+    m.onBeforeShadow = () => crown.setDrawRange(0, crown.userData.shadowCount);
+    m.onAfterShadow = () => crown.setDrawRange(0, Infinity);
+  }
+  return group;
+}

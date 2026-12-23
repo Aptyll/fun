@@ -1,7 +1,9 @@
+import { settings } from '../game/settings';
+import { hudScale, onHudScale } from '../ui/scale';
 import { MARK } from './plates';
 
 const CSS = `
-#chat { position: fixed; left: 18px; bottom: 22px; width: min(calc(330px * var(--text-size, 1)), 30vw); color: #f6e6d0; font: 500 calc(16px * var(--text-size, 1))/1.32 var(--text); text-shadow: 0 0 3px #000c, 0 1px 3px #000; pointer-events: none; }
+#chat { position: fixed; left: 18px; color: #f6e6d0; font: 500 calc(16px * var(--text-size, 1))/1.32 var(--text); text-shadow: 0 0 3px #000c, 0 1px 3px #000; pointer-events: none; }
 #chat ol { display: flex; flex-direction: column; justify-content: flex-end; max-height: calc(150px * var(--text-size, 1)); margin: 0; padding: 0; overflow: hidden; list-style: none; }
 #chat li { padding: 1px 0; overflow-wrap: anywhere; transition: opacity 1.2s; }
 #chat li.old { opacity: 0; }
@@ -16,8 +18,8 @@ const CSS = `
 #chat.open ol { max-height: 38vh; padding: 8px 11px; overflow-y: auto; border-radius: 9px; background: #1b1320b8; display: block; }
 #chat.open li { opacity: 1; transition: none; }
 #chat.away { visibility: hidden; }
-@media (max-width: 900px) { #chat { width: 38vw; } }
 `;
+const HUD = { half: 410, tall: 184 }; // the display at the bottom, before scaling: the chat stays clear of it
 const KEEP = 60, SHOWN = 5, FADE = 9; // lines remembered, lines on screen while playing, and seconds until one fades
 
 /** What is said nearby, at the lower left. Empty while nobody speaks. Opening it shows what was said before and a line to type in. */
@@ -53,6 +55,15 @@ export class Chat {
       if (e.code === 'Tab') e.preventDefault();
     });
     this.input.addEventListener('blur', () => this.close());
+    onHudScale(() => this.fit());
+    this.fit();
+  }
+
+  /** Beside the display at the bottom, or above it in a narrow window. */
+  private fit() {
+    const k = hudScale(), want = 330 * settings.textSize, beside = innerWidth / 2 - HUD.half * k - 34, fits = beside > want * 0.7;
+    this.root.style.width = `${Math.min(want, fits ? beside : innerWidth - 36).toFixed(0)}px`;
+    this.root.style.bottom = `${fits ? 22 : (HUD.tall * k + 12).toFixed(0)}px`;
   }
 
   start() {
