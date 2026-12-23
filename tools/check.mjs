@@ -1,6 +1,6 @@
 // Plays the built game in a browser and fails when something a player would notice is broken.
 // Usage: npm run build && npm run check        Pictures of every map land in shots/check/.
-//        npm run check -- rules   runs one part again: live, maps, rules or visits.
+//        npm run check -- rules   runs only some parts: live, maps, rules, visits.
 // To cover a new feature, add a file to tools/checks/ (combat.mjs is an example). It needs no change here.
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -214,7 +214,11 @@ await check('size of the whole game', () => {
 const parts = { live: playLive, maps: visitMaps, rules, visits: () => visits({ browser, serve, check, must }) }, asked = process.argv.slice(2), unknown = asked.filter((a) => !parts[a]);
 if (unknown.length) { console.error(`No part called ${unknown.join(', ')}. Choose from ${Object.keys(parts).join(', ')}.`); process.exit(2); }
 // A crash in one part is a failure of its own and does not hide what the others found.
-await Promise.all(Object.entries(parts).filter(([n]) => !asked.length || asked.includes(n)).map(([n, run]) => run().catch((e) => report(`${n} ran to the end`, `${e.message ?? e}`))));
+// Two lanes: the rules only calculate, the others draw. Two parts drawing at once starve each other on a small machine until waits run out.
+const lanes = [['rules'], ['live', 'visits', 'maps']];
+await Promise.all(lanes.map(async (lane) => {
+  for (const n of lane) if (!asked.length || asked.includes(n)) await parts[n]().catch((e) => report(`${n} ran to the end`, `${e.message ?? e}`));
+}));
 await browser.close();
 const failed = results.filter((r) => r.problem);
 console.log(failed.length ? `\n${failed.length} of ${results.length} checks failed: ${failed.map((r) => r.name).join('; ')}` : `\nAll ${results.length} checks passed.`);

@@ -46,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [live, maps, rules]
+        part: [live visits, maps, rules]
     steps:
       - uses: actions/checkout@v7
         with: { ref: '${{ needs.plan.outputs.sha }}', persist-credentials: false }
