@@ -23,7 +23,8 @@ export async function openModel(name: string, quiet = false): Promise<GLTF> {
     if (!(o instanceof THREE.Mesh)) return;
     plain(o.geometry);
     // lighter versions of scenery, worked out by tools/lod.ts
-    const { lighter } = o.userData as { lighter?: { index: number; off: number }[] };
+    const { lighter, shade } = o.userData as { lighter?: { index: number; off: number }[]; shade?: { index: number } };
+    if (shade) waits.push(g.parser.getDependency('accessor', shade.index).then((a: THREE.BufferAttribute) => { o.geometry.userData.shade = a; }));
     if (lighter) waits.push(Promise.all(lighter.map(async ({ index, off }) => ({ geo: rejoin(o.geometry, await g.parser.getDependency('accessor', index) as THREE.BufferAttribute), off }))).then((l) => lighten(o.geometry, l)));
     mats.add(o.material as THREE.MeshStandardMaterial);
   });

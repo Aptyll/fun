@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { patch } from '../render/material';
 import { facing } from '../world/closed';
+import { casts, joinShade } from '../render/shade';
 import { openModel } from '../world/model';
 
 // The jointed body every enemy shares: rigid parts from a model's node tree, two-bone limbs that reach for a point,
@@ -41,6 +42,7 @@ async function download(name: string): Promise<Model> {
 
   // one mesh, each vertex following one bone, so an enemy costs a single draw call
   let verts = 0, tris = 0;
+  const shade = joinShade(meshes.map((m) => m.geometry));
   for (const m of meshes) { verts += m.geometry.getAttribute('position').count; tris += m.geometry.index!.count; }
   const pos = new Float32Array(verts * 3), nor = new Float32Array(verts * 3), uv = new Float32Array(verts * 2), bone = new Uint16Array(verts * 4), weight = new Float32Array(verts * 4), out = new Float32Array(verts * 3), index = new Uint32Array(tris);
   let v0 = 0, i0 = 0, reach = 0;
@@ -60,6 +62,7 @@ async function download(name: string): Promise<Model> {
   });
   const geo = new THREE.BufferGeometry();
   geo.setIndex(new THREE.BufferAttribute(index, 1));
+  geo.userData.shade = shade;
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -158,7 +161,7 @@ export class Body {
     list.forEach((p) => (p.joint.parent >= 0 ? list[p.joint.parent].bone : this.root).add(p.bone));
     this.mat = skin(model, this.flash, this.tint);
     this.mesh = new THREE.SkinnedMesh(model.geo, this.mat);
-    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    casts(this.mesh).receiveShadow = true;
     this.root.add(this.mesh);
     this.root.updateMatrixWorld(true);
     this.mesh.bind(new THREE.Skeleton(list.map((p) => p.bone)), new THREE.Matrix4());
