@@ -99,7 +99,7 @@ async function resize(w, h) {
 }
 
 /** Runs before the game does: notes everything that goes wrong, and any browser menu that opens over the game. */
-const WATCH = `(()=>{const w=window.__wrong=[],say=(x)=>w.push(String(x&&x.stack||x&&x.message||x).slice(0,600));window.__warned=[];
+const WATCH = `(()=>{const w=window.__wrong=[],say=(x)=>w.push((x&&x.stack?x.message+' '+x.stack:String(x&&x.message||x)).slice(0,600));window.__warned=[];
 addEventListener('error',(e)=>say(e.error||e.message||'a file did not load: '+(e.target.src||e.target.href)),true);addEventListener('unhandledrejection',(e)=>say(e.reason));
 for(const [k,to] of [['error',w],['warn',window.__warned]]){const real=console[k];console[k]=(...a)=>{to.push(a.map((x)=>x&&x.stack||String(x)).join(' ').slice(0,600));real.apply(console,a);};}
 window.__menus=0;addEventListener('contextmenu',(e)=>{if(!e.defaultPrevented)window.__menus++;});})();`;
@@ -214,12 +214,15 @@ async function play() {
     return run(() => (typeof navigator.getGamepads === 'function' ? 'this browser has controller support' : (() => { throw new Error('This browser has no controller support'); })()));
   });
 
+  const settings = async () => {
+    await click('[data-screen=pause] .ui-item', await run(() => [...document.querySelectorAll('[data-screen=pause] .ui-item')].findIndex((b) => b.textContent === 'Settings')));
+    await until('No settings', () => document.querySelector('[data-screen=settings]:not([hidden])'), null, 20);
+  };
   await check('Escape pauses, and the settings open with the mouse', async () => {
     await home();
     await key.press('escape');
     await until('No pause menu', () => document.querySelector('[data-screen=pause]:not([hidden])'), null, 20).catch(async (e) => { throw new Error(`${e.message}: ${await run(() => `map ${places.world.map.id}, hero at ${fun.hero.pos.x.toFixed(1)}, ${fun.hero.pos.z.toFixed(1)}, loading screen ${document.querySelector('#veil').className || 'up'}, open: ${[...document.querySelectorAll('.ui-screen:not([hidden])')].map((s) => s.dataset.screen)}`)}`); });
-    await click('[data-screen=pause] .ui-item', 1);
-    await until('No settings', () => document.querySelector('[data-screen=settings]:not([hidden])'), null, 20);
+    await settings();
     await wait(500);
     await picture('settings');
   });
@@ -243,8 +246,7 @@ async function play() {
     await until('The menus stayed open', () => !document.querySelector('.ui-screen:not([hidden]):not([inert])') || !document.fullscreenElement, null, 20);
     if (await run(() => !!document.fullscreenElement)) await run(() => document.exitFullscreen());
     await until('The game went on', () => document.querySelector('[data-screen=pause]:not([hidden])'), null, 20);
-    await click('[data-screen=pause] .ui-item', 1);
-    await until('No settings', () => document.querySelector('[data-screen=settings]:not([hidden])'), null, 20);
+    await settings();
   });
   await check('settings are remembered after a reload', async () => {
     await resize(560, 320);

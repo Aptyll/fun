@@ -67,9 +67,9 @@ export class ButtonHint extends HTMLElement {
   connectedCallback() { live.add(this); this.draw(); }
   disconnectedCallback() { live.delete(this); }
   draw() {
-    const what = this.getAttribute('for') as HintName;
-    this.innerHTML = family ? drawButton(nameOf(what, family)) : '';
-    if (!family) this.textContent = KEYLESS[what] ?? (what === 'move' ? walkKeys() : keyName(keys.of(what as Action)[0] ?? ''));
+    const what = this.getAttribute('for') as HintName, pad = /^(yes|no|move|aim)$/.test(what) || buttons.has(what) ? family : null; // only a keyboard has walkTo
+    this.innerHTML = pad ? drawButton(nameOf(what, pad)) : '';
+    if (!pad) this.textContent = KEYLESS[what] ?? (what === 'move' ? walkKeys() : keyName(keys.of(what as Action)[0] ?? ''));
   }
 }
 customElements.define('button-hint', ButtonHint);
