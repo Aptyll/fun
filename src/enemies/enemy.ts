@@ -71,6 +71,7 @@ export abstract class Enemy implements Fighter {
   readonly level: number; readonly elite: boolean;
   /** Set for summoned helpers, which drop nothing. */
   noLoot = false;
+  slowed = 0;
   /** Set by whoever places it, when its rank names one. */
   power: Power | null = null;
   readonly body: Body;
@@ -255,7 +256,7 @@ export abstract class Enemy implements Fighter {
   /** Heads along `dir`, bending around props that stand in the way. */
   protected travel(dir: THREE.Vector3, pace: number) {
     const l = dir.length();
-    this.pace = pace;
+    this.pace = pace * (1 - this.slowed);
     if (l < 1e-4) return;
     this.want.copy(dir).divideScalar(Math.max(1, l));
     const ux = dir.x / l, uz = dir.z / l;

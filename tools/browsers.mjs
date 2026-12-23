@@ -195,11 +195,12 @@ async function play() {
   const home = () => run(() => { const { spawn } = places.world.map; fun.hero.place(spawn.x, spawn.z, spawn.heading); });
   await check('Space dodges, F attacks', async () => {
     await home();
+    await run(() => { window.__acts = []; fun.fight.on('act', (a) => { if (a.hero === fun.hero) window.__acts.push(a.move); }); }); // a short move is easily over before a slow machine looks
     await key.press('space');
-    await until('No dodge', () => fun.hero.doing === 'roll');
+    await until('No dodge', () => window.__acts.includes('roll')).catch(heard);
     await until('The dodge never ended', () => !fun.hero.doing, null, 40);
     await key.press('f');
-    await until('No attack', () => fun.hero.doing === 'slash');
+    await until('No attack', () => window.__acts.includes('slash')).catch(heard);
     await until('The swing never ended', () => !fun.hero.doing, null, 40);
   });
   if (name !== 'safari') await check('keys are let go when the window loses focus', async () => {

@@ -69,6 +69,9 @@ export class Momentum {
 
   clear(vel: Vector3) { this.lean.clear(); this.drag.clear(); this.last.copy(vel); this.share = 1; }
 
+  /** Takes a new speed without leaning into it, when a move has already shown the change. */
+  follow(vel: Vector3) { this.last.copy(vel); }
+
   /** `share` is how much of it shows, less during attacks, which have weight of their own. */
   update(p: Pose, dt: number, vel: Vector3, heading: number, share: number) {
     if (dt <= 0) return;
