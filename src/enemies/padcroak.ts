@@ -6,7 +6,7 @@ import { Feet, type Model } from './body';
 import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const PADCROAK: Nature = {
-  kind: 'padcroak', surface: 'lily', health: 58, damage: 15, radius: 0.6, height: 1.05, weight: 1.6, scale: 1.18, nimble: 16, turning: 10, menace: 0.34,
+  kind: 'padcroak', surface: 'lily', health: 58, damage: 15, radius: 0.6, height: 1.05, weight: 1.6, scale: 1.18, nimble: 16, turning: 10, menace: 0.34, skittish: true,
 };
 
 const AIM = 0.55, SWELL = 0.95, SHOOT = 0.12, LONG = 7.6; // tongue: follows the hero, whole warning, time in flight, metres
@@ -40,7 +40,7 @@ export class Padcroak extends Enemy {
   get attacking() { return ['swell', 'reel', 'squat', 'flop'].includes(this.state); }
 
   /** With its tongue out, or flat on its belly, it cannot brace. */
-  guard() { return this.state === 'stuck' || this.state === 'splat' ? 1.35 : 1; }
+  lets() { return this.state === 'stuck' || this.state === 'splat' ? 1.35 : 1; }
   protected stagger(hit: Hit) { return this.state !== 'flop' && this.state !== 'stuck' && (this.state !== 'squat' || hit.power > 1.4); }
 
   protected think(dt: number) {

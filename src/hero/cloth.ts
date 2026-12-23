@@ -88,6 +88,8 @@ export class Cloth {
       const hold = 1 - Math.exp(-(tune.hold[0] + (tune.hold[1] - tune.hold[0]) * Math.sqrt(f)) * dt);
       const wave = Math.sin(t * 4.1 + (i % cols) * 0.9 - row * 0.6) * 0.5 + 0.8;
       let dx = (p[o] - prev[o]) * drag - gust * wave * f, dy = (p[o + 1] - prev[o + 1]) * drag - g, dz = (p[o + 2] - prev[o + 2]) * drag + gust * 0.45 * wave * f;
+      const fast = Math.min(6, Math.hypot(dx, dz) / dt); // cloth pulled through the air ripples from the shoulders down
+      if (fast > 1) { const flap = Math.sin(t * 13 - row * 0.95 + (i % cols) * 0.45) * (fast - 1) * tune.wind * 0.75 * f * dt * dt; dy += flap; const q = flap * 0.6 / (fast * dt); const sx = dx; dx -= dz * q; dz += sx * q; }
       const l = Math.hypot(dx, dy, dz), top = 16 * dt;
       if (l > top) { dx *= top / l; dy *= top / l; dz *= top / l; }
       prev[o] = p[o]; prev[o + 1] = p[o + 1]; prev[o + 2] = p[o + 2];

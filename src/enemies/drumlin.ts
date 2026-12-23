@@ -7,7 +7,7 @@ import { Feet, type Model } from './body';
 import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const DRUMLIN: Nature = {
-  kind: 'drumlin', surface: 'ice', health: 46, damage: 13, radius: 0.55, height: 1.0, weight: 1.3, scale: 1.2, nimble: 7, turning: 9, menace: 0.32,
+  kind: 'drumlin', surface: 'ice', health: 46, damage: 13, radius: 0.55, height: 1.0, weight: 1.3, scale: 1.2, nimble: 7, turning: 9, menace: 0.32, skittish: true,
 };
 
 const AIM = 0.5, CURL = 0.85; // seconds: follows the hero, then the line stays where it is
@@ -41,7 +41,7 @@ export class Drumlin extends Enemy {
   private get ball() { return this.asleep || this.state === 'roll' || (this.state === 'curl' && this.age > 0.2) || (this.state === 'wake' && this.age < 0.3); }
 
   /** Rolled up it is all shell. Dizzy, it is all belly. */
-  guard(_: Blow, __: THREE.Vector3, power: number) { return this.state === 'daze' ? 1.4 : this.ball && !this.asleep && power <= 1.4 ? 0.35 : 1; }
+  lets(_: Blow, __: THREE.Vector3, power: number) { return this.state === 'daze' ? 1.4 : this.ball && !this.asleep && power <= 1.4 ? 0.35 : 1; }
 
   /** Only a heavy blow stops it once it is rolled up. */
   protected stagger(hit: Hit) { return this.state !== 'daze' && (!this.ball || hit.power > 1.4); }

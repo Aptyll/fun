@@ -44,7 +44,7 @@ export class Nightbloom extends Enemy {
   get attacking() { return this.state === 'open' || this.state === 'snap'; }
   private get bare() { return this.state === 'bloom' || this.state === 'snap' || this.state === 'reel' || (this.state === 'open' && this.age > OPEN * 0.5); }
 
-  guard() { return this.asleep ? 1 : this.state === 'reel' ? 1.4 : this.bare ? 1.15 : 0.12; }
+  lets() { return this.asleep ? 1 : this.state === 'reel' ? 1.4 : this.bare ? 1.15 : 0.12; }
 
   /** Once per opening, a heavy blow stuns it and ends its rings. */
   protected stagger(hit: Hit) {
