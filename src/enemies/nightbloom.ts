@@ -21,7 +21,6 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3(), POLLEN = new THREE.Color
  */
 export class Nightbloom extends Enemy {
   protected lasting = ['petal_1', 'petal_2', 'petal_3', 'petal_4', 'petal_5', 'petal_6'];
-  protected puffs = 3;
   private feet: Feet;
   private wait: number; private spin: number;
   private left = 0; private next = 0; private rings: { warning: Telegraph; end: number; hit: boolean }[] = []; private firm = false; private brewed = false;

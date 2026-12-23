@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import type { Hit } from '../game/combat';
 import type { Model } from './body';
 import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
@@ -45,7 +46,7 @@ export class Galewing extends Enemy {
   protected think(dt: number) {
     const { hero, warnings, rnd } = this.arena, to = this.toHero(P), d = to.length(), facing = Math.atan2(to.x, to.z);
     if (d > 1e-3) to.divideScalar(d);
-    this.wait -= dt; this.firm -= dt;
+    this.wait -= dt * DIFFICULTY.tempo; this.firm -= dt;
     switch (this.state) {
       case 'wake':
         this.face = facing;

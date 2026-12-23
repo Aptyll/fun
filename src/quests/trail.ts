@@ -27,11 +27,11 @@ export class Trail {
     }
     const dark = additive(pipe,
       /* glsl */ `uniform vec3 uHero; varying vec2 vQ; varying float vK; void main(){ vQ=uv*2.0-1.0; vec4 p=modelMatrix*instanceMatrix*vec4(position,1.0);
-        vec3 c=(modelMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0)).xyz; vK=smoothstep(8.5,2.5,length(c.xz-uHero.xz)); gl_Position=projectionMatrix*viewMatrix*p; }`,
+        vec3 c=(modelMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0)).xyz; vK=smoothstep(11.0,4.0,length(c.xz-uHero.xz)); gl_Position=projectionMatrix*viewMatrix*p; }`,
       /* glsl */ `uniform float uShown; varying vec2 vQ; varying float vK; void main(){
         vec2 s=(vQ-vec2(0.0,0.28))/vec2(0.72,0.58), h=(vQ-vec2(0.0,-0.62))/vec2(0.54,0.30);
         float k=max(smoothstep(1.0,0.55,length(s)),smoothstep(1.0,0.55,length(h)));
-        gl_FragColor=vec4(mix(vec3(1.0),vec3(0.40,0.24,0.17),k*vK*uShown*softDepth(0.02)),1.0); }`, { uHero: U.uHero, uShown: this.shown });
+        gl_FragColor=vec4(mix(vec3(1.0),vec3(0.24,0.13,0.09),k*vK*uShown*softDepth(0.02)),1.0); }`, { uHero: U.uHero, uShown: this.shown });
     // pressed into the sand, so they darken what is there
     dark.blendSrc = THREE.ZeroFactor; dark.blendDst = THREE.SrcColorFactor;
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.26, 0.50).rotateX(-Math.PI / 2), dark, m.length);

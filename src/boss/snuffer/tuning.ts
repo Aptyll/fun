@@ -11,8 +11,8 @@ export const LINES = {
   calm: 'Let me see it. Let me see that it is safe.',
 };
 
-/** About two minutes for a hero in a full set of level 3 finds, which is what the road here gives. Without gear it is a long, hard fight. */
-export const HEALTH = 6400;
+/** About two minutes for a careful hero in the gear the four maps before give (level 5 to 9). Without that gear it is close to hopeless. */
+export const HEALTH = 7500;
 /** Shares of health at which part 2 and part 3 begin. */
 export const PARTS = [0.68, 0.34];
 /** Damage it takes is multiplied by 100 / (100 + armour). `shut` counts while the lamps are out, `open` while its shutters are flung open. */
@@ -20,10 +20,11 @@ export const ARMOUR = { usual: 0, shut: 170, open: -33 };
 /** Health handed back to the hero as each part ends, and for each lamp lit. */
 export const MERCY = { part: 30, lamp: 4 };
 
-/** Item level of what it drops. */
-export const REWARD = 6;
+/** Item level of what it drops: above anything on the road here. */
+export const REWARD = 12;
 
-export const DAMAGE = { snuff: 30, sweep: 24, glare: 19, spark: 14, draw: 27, wave: 13 };
+/** Before `bossHarm` in src/game/difficulty.ts. High, because the gear found on the way here makes the hero about three times as tough. */
+export const DAMAGE = { snuff: 102, sweep: 82, glare: 64, spark: 46, draw: 94, wave: 34 };
 export type MoveName = 'snuff' | 'sweep' | 'glare' | 'sparks' | 'draw' | 'hush';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */

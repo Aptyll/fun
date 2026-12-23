@@ -75,7 +75,7 @@ const clear = around({ clutter: [], rubble: [], puzzles: [], chests: [LEDGE_CHES
  * (tools/balance.mjs, no gear: an average player falls 3 times in 4, a strong one 1 in 5).
  */
 export const LEDGE_FIGHT: Encounter = {
-  at: [-28.6, 31], wake: 6.4, level: 3, opens: 'ledge', waves: [
+  at: [-28.6, 31], wake: 6.4, level: 2, opens: 'ledge', waves: [
     [{ kind: 'rustling', x: -26.6, z: 32.6 }, { kind: 'rustling', x: -31.6, z: 32.4 }, { kind: 'rustling', x: -29.4, z: 28.8 }, { kind: 'rustling', x: -24.6, z: 30.2 }],
     [{ kind: 'scrapjaw', x: -33.6, z: 33.6, elite: true, power: 'ringing' }, { kind: 'scrapjaw', x: -24.2, z: 34.2 }, { kind: 'rustling', x: -35.2, z: 31.4 }, { kind: 'rustling', x: -22.4, z: 31.6 }],
   ],
