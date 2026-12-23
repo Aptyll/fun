@@ -10,10 +10,12 @@
 | During a boss fight | Its name and one slim bar at the top, with a notch where the fight changes; its few spoken lines | Shows how far the fight has come and when to expect something new |
 | When loot drops | A light beam in the rarity colour, and its name on approach | Loot is the reward, so the world announces it |
 | At the start, and on first reaching a place | One short story line, low on the screen, once ever | Says why the journey matters without stopping play |
+| Near someone friendly | A speech bubble over their head, with their name | Talk happens in the world; nothing stops, and walking away ends it |
 | Always | Three small abilities beside the health bar, filling as they become ready | When to use one is a choice made every few seconds |
 | While an ability form is waiting to be chosen | One line above the health bar with the key to press | A choice the player has earned and can make now |
 
 **Left out:** health numbers, icons and labels, ornate frames, shaking, damage numbers, minimap, quest list, experience bar.
+A quest shows the way with one small ember that flies ahead of the hero, and shows progress by changing the world, such as lamps that burn.
 Exact figures belong on the character screen, which opens on demand.
 
 Before adding anything, ask what it lets the player decide. If the answer is unclear, leave it out.
