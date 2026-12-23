@@ -11,10 +11,10 @@ import { type Light, type PropGlow, Shine } from './glow';
 import type { Puzzle } from './plan';
 
 const FLAME = new THREE.Color(1.0, 0.46, 0.13);
-export type PuzzleTell = (what: 'bell' | 'wrong' | 'lantern' | 'out' | 'solved', at: THREE.Vector3, note?: number) => void;
-interface Rig { batch: Batch; glow: PropGlow; fight: Combat; fx: CombatFx; tell: PuzzleTell }
+export type PuzzleTell = (what: 'bell' | 'wrong' | 'lantern' | 'out' | 'solved' | 'bloom' | 'turn' | 'whirl', at: THREE.Vector3, note?: number) => void;
+export interface Rig { batch: Batch; glow: PropGlow; fight: Combat; fx: CombatFx; tell: PuzzleTell }
 
-const target = (kind: string, pos: THREE.Vector3, height: number, hurt: (h: Hit) => void): Fighter =>
+export const target = (kind: string, pos: THREE.Vector3, height: number, hurt: (h: Hit) => void): Fighter =>
   ({ side: 'prop', kind, pos, radius: 0.35, height, health: new Health(UNBREAKABLE), surface: 'metal', weight: Infinity, hurt });
 
 /** Bells of three sizes. The dots on each post give the order; low to high is the first call of Amber Road. */

@@ -15,6 +15,7 @@ import { found } from './found';
 import { PropGlow } from './glow';
 import type { Clutter, PropPlan } from './plan';
 import { Bells, Lanterns } from './puzzles';
+import { Beam, Moonflowers, Whirl } from './wonders';
 
 interface Make { kind: string; surface: Surface; radius: number; height: number; health: number; models: string[]; bits: string[] }
 const WOOD = ['bit_plank0', 'bit_plank1', 'bit_plank0', 'bit_plank1', 'bit_plank0'], CLAY = ['bit_shard0', 'bit_shard1', 'bit_shard0', 'bit_shard1', 'bit_shard0', 'bit_shard1'];
@@ -31,8 +32,8 @@ const MAKE: Record<Clutter | 'rubble', Make> = {
 export interface Find { from: THREE.Vector3; to: THREE.Vector3; chance: number; best?: 'magic' | 'rare' | 'legendary' }
 /** Asks for everything in a chest at once, before the first piece flies, and gets one throw for each. */
 export type Owe = (best: Find['best'][]) => ((from: THREE.Vector3, to: THREE.Vector3) => void)[];
-export type PropEvent = 'break' | 'creak' | 'open' | 'shut' | 'bell' | 'wrong' | 'lantern' | 'out' | 'solved';
-/** Tells sound and others what happened. `kind` is set for 'break', `note` counts up for bells and lanterns. */
+export type PropEvent = 'break' | 'creak' | 'open' | 'shut' | 'bell' | 'wrong' | 'lantern' | 'out' | 'solved' | 'bloom' | 'turn' | 'whirl';
+/** Tells sound and others what happened. `kind` is set for 'break', `note` counts up for bells, lanterns and flowers. */
 export type PropTell = (what: PropEvent, at: THREE.Vector3, more: { kind?: string; note?: number }) => void;
 
 interface Breakable extends Fighter { make: Make; size: number; ry: number; ids: number[]; stop: { x: number; z: number; r: number }; shake: number }
@@ -42,13 +43,13 @@ export class Props {
   readonly chests: Chest[] = [];
   readonly breakables: Breakable[] = [];
   private batch: Batch; private debris: Debris; private glow: PropGlow;
-  private puzzles: (Bells | Lanterns)[] = [];
+  private puzzles: (Bells | Lanterns | Moonflowers | Beam | Whirl)[] = [];
   private mine: Fighter[];
 
   constructor(plan: PropPlan, map: string, A: Assets, pipe: Pipeline, solid: THREE.Object3D, shine: THREE.Object3D, private fight: Combat, private fx: CombatFx, private find: (f: Find) => void, owe: Owe, private tell: PropTell = () => {}) {
     const before = new Set(fight.fighters);
     const words = plan.clutter.reduce((n, c) => n + c[3].split(' ').length, 0);
-    this.batch = new Batch(A.props, Debris.ROOM + words * 2 + plan.rubble.length + plan.chests.length * 3 + plan.puzzles.length * 12);
+    this.batch = new Batch(A.props, Debris.ROOM + words * 2 + plan.rubble.length + plan.chests.length * 3 + plan.puzzles.length * 40);
     this.debris = new Debris(this.batch, 'bit_plank0');
     this.glow = new PropGlow(pipe);
     for (const spot of plan.chests) {
@@ -60,7 +61,8 @@ export class Props {
     for (const p of plan.puzzles) {
       const chest = this.chests.find((c) => c.spot.id === p.opens);
       if (!chest) throw new Error(`no chest ${p.opens} on ${map}`);
-      this.puzzles.push(p.kind === 'bells' ? new Bells(p, chest, rig) : new Lanterns(p, chest, rig));
+      this.puzzles.push(p.kind === 'bells' ? new Bells(p, chest, rig) : p.kind === 'lanterns' ? new Lanterns(p, chest, rig)
+        : p.kind === 'moonflowers' ? new Moonflowers(p, chest, rig) : p.kind === 'beam' ? new Beam(p, chest, rig) : new Whirl(p, chest, rig, pipe, shine));
     }
     for (const [x, z, ry, size] of plan.rubble) this.put('rubble', x, z, ry, size);
     // groups huddle around their middle; anything that would stand on the road, in a prop or at the brink tries again
@@ -120,13 +122,14 @@ export class Props {
     }
     for (const p of this.breakables) if (p.shake > 0 && !p.health.dead) { p.shake = p.shake < 0.02 ? 0 : p.shake * Math.exp(-9 * dt); this.pose(p, t); }
     for (const c of this.chests) c.update(dt, t, hero.pos);
-    for (const p of this.puzzles) p.update(dt, t);
+    for (const p of this.puzzles) p.update(dt, t, hero);
     this.debris.update(dt);
     this.glow.update();
   }
 
   dispose() {
     for (const f of this.mine) this.fight.remove(f);
+    for (const p of this.puzzles) if (p instanceof Whirl) p.dispose();
     this.batch.dispose();
     this.glow.dispose();
   }

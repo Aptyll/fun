@@ -37,6 +37,7 @@ export const reach: MapDef = {
   id: 'reach', name: 'Golden Reach', loading: 'Waiting for the wind to drop',
   layout: LAYOUT, edgeFrom: [0.78, 0.4, 0.1], bounds: BOUNDS, sunRect: [-104, -36, 144, 72],
   spawn: { x: 3.2, z: -2.6, heading: -0.8 }, arrive: { x: 4.5, z: -3.7, heading: -0.8 },
+  way: { x: -58, z: -4.2 },
   lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS], props: FINDS, ground, footing: { open: 'sand' }, wildlife: WILDLIFE, encounters: ENCOUNTERS,
   mood: GOLD, sky: reachSky(GOLD),
   mist: { relief: 0.55, banks: [[-6, -66, 26, 0.45], [-70, -78, 30, 0.35], [44, -30, 26, -0.25]] },
