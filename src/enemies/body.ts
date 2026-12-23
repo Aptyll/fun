@@ -255,6 +255,9 @@ export class Body {
     p.bone.scale.setScalar(scale);
   }
 
+  /** Makes a posed part longer or thinner along its own axes. The next `pose` undoes it. */
+  stretch(name: string, x: number, y: number, z: number) { this.parts[name]?.bone.scale.set(x, y, z); }
+
   /** Bends a limb so its tip touches a world position. Pose its parent first. */
   reach(name: string, target: THREE.Vector3) {
     const L = this.limbs[name], { upper, lower, a, b } = L;
