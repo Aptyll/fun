@@ -256,6 +256,7 @@ export class Pipeline {
   setSize(w: number, h: number, samples = this.samples) {
     if (this.world && this.world.width === w && this.world.height === h && this.samples === samples) return;
     this.samples = samples;
+    U.uCover.value = samples > 1 ? 1 : 0;
     this.world?.depthTexture?.dispose();
     for (const t of [this.world, this.ao, this.air, ...this.down, ...this.up]) t?.dispose();
     const hdr = { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false } as const;
