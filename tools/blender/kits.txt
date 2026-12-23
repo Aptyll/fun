@@ -36,3 +36,10 @@ hearth
 wayfinder
 bows
 sage
+nell
+foxes
+linden
+maren
+keepers
+neighbours
+things
