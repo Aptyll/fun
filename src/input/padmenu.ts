@@ -113,8 +113,8 @@ export class PadMenu {
       // sideways distance counts only where the two do not overlap, so a wide button is "below" everything above it
       const aside = x ? Math.max(0, r.top - from.bottom, from.top - r.bottom) : Math.max(0, r.left - from.right, from.left - r.right);
       const drift = Math.abs(x ? oy - fy : ox - fx);
-      // straight ahead beats diagonal, even past a gap in the row
-      if (ahead > 2) { const c = ahead + (aside ? aside * 4 + drift * 2 + 150 : drift * 0.3); if (c < cost && !(aside > ahead * 2)) { cost = c; best = o; } }
+      // straight ahead beats diagonal, even past a gap in the row. Sideways pushes stay near their row; up and down reach further, so every corner can be got to
+      if (ahead > 2) { const c = ahead + (aside ? aside * 4 + drift * 2 + 150 : drift * 0.3); if (c < cost && !(aside > ahead * (x ? 0.7 : 4))) { cost = c; best = o; } }
       else if (!aside && ahead < -2 && ahead + drift * 0.3 < far) { far = ahead + drift * 0.3; round = o; }
     }
     best ??= fresh ? round : undefined; // at the end of a row or list a new push wraps round, a held one stops
