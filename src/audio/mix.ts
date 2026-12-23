@@ -48,6 +48,8 @@ const PLACES: Record<string, Place> = {
   'enemy.step.': { rank: 0, most: 2, shy: 4 },
   'enemy.prismsnail.beam': { rank: 3 }, // both last as long as the danger does
   'enemy.dunedelver.tunnel': { rank: 3 },
+  'event.caravan.hoof': { rank: 0, most: 3, shy: 4 },
+  'event.caravan.roll': { rank: 0, most: 1, shy: 4 },
   'step.': { rank: 0, trim: -4, most: 3, shy: 4 },
   'step.grass': { rank: 0, trim: -9, most: 3, shy: 4 },
   'hit.leaf': { rank: 2, trim: -5, most: 3, fight: true },

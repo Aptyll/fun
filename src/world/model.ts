@@ -1,3 +1,4 @@
+import { decode, element } from './picture';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshopt-decoder';
@@ -22,7 +23,8 @@ export async function openModel(name: string, quiet = false): Promise<GLTF> {
     if (!(o instanceof THREE.Mesh)) return;
     plain(o.geometry);
     // lighter versions of scenery, worked out by tools/lod.ts
-    const { lighter } = o.userData as { lighter?: { index: number; off: number }[] };
+    const { lighter, shade } = o.userData as { lighter?: { index: number; off: number }[]; shade?: { index: number } };
+    if (shade) waits.push(g.parser.getDependency('accessor', shade.index).then((a: THREE.BufferAttribute) => { o.geometry.userData.shade = a; }));
     if (lighter) waits.push(Promise.all(lighter.map(async ({ index, off }) => ({ geo: rejoin(o.geometry, await g.parser.getDependency('accessor', index) as THREE.BufferAttribute), off }))).then((l) => lighten(o.geometry, l)));
     mats.add(o.material as THREE.MeshStandardMaterial);
   });
@@ -44,12 +46,8 @@ const PICTURES = new WeakMap<THREE.Texture, Picture>();
  */
 async function picture(p: GLTFParser, i: number): Promise<THREE.Texture> {
   const { bufferView, mimeType } = (p.json as { images: { bufferView: number; mimeType: string }[] }).images[i];
-  const blob = new Blob([await p.getDependency('bufferView', bufferView) as ArrayBuffer], { type: mimeType }), spare = new Image(), address = URL.createObjectURL(blob);
-  const [image] = await Promise.all([
-    createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }),
-    new Promise((done, failed) => { spare.onload = done; spare.onerror = failed; spare.src = address; }),
-  ]);
-  URL.revokeObjectURL(address);
+  const blob = new Blob([await p.getDependency('bufferView', bufferView) as ArrayBuffer], { type: mimeType }), plain = element(blob);
+  const [image, spare] = await Promise.all([decode(blob, plain), plain]);
   const t = new THREE.Texture(image);
   t.needsUpdate = true;
   PICTURES.set(t, { blob, spare });

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CLASS, type Craft } from '../classes/classes';
 import type { Assets } from '../world/assets';
 import type { Pipeline } from '../render/pipeline';
+import { casts, shadeOf } from '../render/shade';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
@@ -146,12 +147,13 @@ export class Hero implements Fighter {
     const skinned = (src: THREE.BufferGeometry, mat: THREE.Material) => {
       const g = new THREE.BufferGeometry();
       g.setIndex(src.index);
+      g.userData.shade = shadeOf(src);
       for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, src.getAttribute(k));
       g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(src.getAttribute('_joints').array), 4));
       g.setAttribute('skinWeight', src.getAttribute('_weights'));
       const m = new THREE.SkinnedMesh(g, mat);
       m.bind(this.rig.skeleton, new THREE.Matrix4());
-      m.castShadow = m.receiveShadow = true;
+      casts(m).receiveShadow = true;
       m.frustumCulled = false;
       m.boundingSphere = new THREE.Sphere(); // only sorts it; left out, three measures every bent point in the first frame, which takes 20 ms
       return m;
@@ -163,7 +165,7 @@ export class Hero implements Fighter {
     this.steel = [A.hero.mat, steel];
     this.sword = new THREE.Mesh(A.hero.geo.sword, steel);
     this.sword.matrixAutoUpdate = false;
-    this.sword.castShadow = this.sword.receiveShadow = true;
+    casts(this.sword).receiveShadow = true;
     this.sword.frustumCulled = false;
     this.root.add(body, plates, this.sword);
 

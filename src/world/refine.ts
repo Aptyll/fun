@@ -6,6 +6,7 @@
  */
 import { CLASS } from '../classes/classes';
 import * as THREE from 'three';
+import { decode, release } from './picture';
 import { able, Press, type Use } from './squeeze';
 
 type Slot = 'map' | 'normalMap' | 'emissiveMap' | 'other';
@@ -92,17 +93,18 @@ async function sharpen(job: Job) {
     if (!reply.ok) throw new Error(`HTTP ${reply.status}`);
     source = await reply.blob();
   }
-  const image = await createImageBitmap(source, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); // decodes off the main thread
-  if (!press) {
-    if (job.state !== 'queued') { image.close(); return; }
-    show(job, image, () => image.close()); // on the graphics card now, so free the 16 MB copy
+  const image = await decode(source); // decodes off the main thread
+  const mine = turn.then(() => press?.squeeze(image, use, () => hurried)); // one at a time: they share the working memory
+  turn = mine.catch(() => {});
+  const s = await mine.catch((e) => { release(image); throw e; });
+  if (press?.slow) { console.warn('This graphics card has no time to spare, so textures are no longer compressed'); press.rest(); press = null; }
+  if (s || job.state !== 'queued') release(image);
+  if (job.state !== 'queued') return;
+  if (!s) {
+    show(job, image, () => release(image)); // on the graphics card now, so free the 16 MB copy
     await wait(hurried ? 0 : PAUSE);
     return;
   }
-  const mine = turn.then(() => press!.squeeze(image, use, () => hurried)); // one at a time: they share the working memory
-  turn = mine.catch(() => {});
-  const s = await mine.finally(() => image.close());
-  if (job.state !== 'queued') return;
   show(job, { width: s.width, height: s.height }, () => { t.mipmaps = []; }, s);
 }
 
