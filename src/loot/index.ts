@@ -10,6 +10,8 @@ import type { CombatFx } from '../world/combatfx';
 import { Gear } from './gear';
 import { LegendFx } from '../world/legendfx';
 import { Legends } from './legends';
+import { MakeFx } from '../world/makefx';
+import { MakePowers } from './makepowers';
 import { Look } from './look';
 import { Loot } from './loot';
 import { Powers } from './powers';
@@ -22,20 +24,21 @@ export function setupLoot({ A, pipe, scene, glow, camera, fight, combat, hero, i
   const gear = new Gear(hero.stats, keep), look = new Look(A, hero.outfit), lamp = look.companion();
   const loot = new Loot(fight, combat, hero, gear, look, (html) => help.say(html));
   const art = new LegendFx(pipe), legends = new Legends(fight, combat, hero, gear, art), sets = new SetPlay(fight, combat, hero, gear, art);
+  const light = new MakeFx(pipe), makes = new MakePowers(fight, combat, hero, gear, light);
   const powers = new Powers(fight, combat, hero, gear, lamp), screen = new GearScreen(gear, hero.stats, look);
   const dress = () => { look.wear(gear.worn); hero.wield(gear.worn.blade?.kind); };
   gear.watch(dress);
   dress();
   hero.health.heal(hero.health.max);
   scene.add(loot.group, lamp);
-  glow.add(art.mesh);
+  glow.add(art.mesh, light.mesh);
   input.on('inventory', () => screen.toggle());
   screen.onOpen = () => { help.hush(); };
   return {
-    gear, look, loot, powers, legends, sets, screen,
+    gear, look, loot, powers, legends, makes, sets, screen,
     /** `dt` is game time and is 0 while the screen is open. */
-    update(dt: number, t: number) { powers.update(dt, t); art.begin(); legends.update(dt); sets.update(dt); art.end(); loot.update(dt, t, camera); },
+    update(dt: number, t: number) { powers.update(dt, t); art.begin(); legends.update(dt); sets.update(dt); art.end(); makes.update(dt); loot.update(dt, t, camera); },
     /** Before the map changes. */
-    leave() { powers.clear(); legends.clear(); sets.clear(); loot.pack(); },
+    leave() { powers.clear(); legends.clear(); sets.clear(); makes.clear(); loot.pack(); },
   };
 }
