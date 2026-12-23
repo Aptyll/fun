@@ -14,6 +14,14 @@ export default {
     const strayed = Object.entries(seen).filter(([k, s]) => k.startsWith('rare') && [...s].some((p) => own.includes(p)));
     if (strayed.length) return `Rare items rolled a signature power: ${strayed.map(([k]) => k)}`;
   },
+  'saved legendary items keep their power, older ones included': () => {
+    const KEY = 'fun.save.gear', old = localStorage.getItem(KEY), Gear = fun.loot.gear.constructor, item = (kind, rarity, power) => ({ id: power + rarity, kind, rarity, level: 1, roll: 0.5, extra: [], power, temper: 0 });
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ version: 1, worn: {}, bag: [item('greatsword', 'legendary', 'wave'), item('greatsword', 'legendary', 'suns'), item('greatsword', 'rare', 'suns'), item('cleaver', 'legendary', 'suns')] }));
+      const got = new Gear({ set() {} }).bag.map((i) => i.power ?? 'none').join(' ');
+      if (got !== 'wave suns none none') return `Read back as: ${got}`;
+    } finally { if (old === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, old); }
+  },
   'each legendary power does what its card says': () => {
     const { hero, fight, loot, THREE } = fun, { gear, legends } = loot, still = new THREE.Vector3(), { spawn } = places.world.map, wrong = [], Health = hero.health.constructor;
     let t = 300, crowd = [], blows = [];
