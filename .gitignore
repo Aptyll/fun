@@ -3,3 +3,6 @@ dist
 __pycache__
 .vite
 shots
+*.whl
+# full-detail enemies for concept pictures: tools/blender/enemies.py makes them again
+art

@@ -1,6 +1,7 @@
 import type { Input } from '../input/input';
 import { controlsScreen } from './controls';
 import { settingsScreen } from './options';
+import { heroes, several } from './heroes';
 import { panel } from './panel';
 
 export function pauseMenu(input: Input, abilities: () => void) {
@@ -11,5 +12,6 @@ export function pauseMenu(input: Input, abilities: () => void) {
   add('Abilities', abilities);
   add('Settings', () => settingsScreen(input));
   add('Controls', () => controlsScreen(input));
+  if (several()) add('Heroes', () => heroes(() => resume.click()));
   p.show();
 }

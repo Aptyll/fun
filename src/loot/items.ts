@@ -1,3 +1,4 @@
+import { type ClassId, playing } from '../classes/who';
 import type { Bonus, Stat, StatTable } from '../game/stats';
 import type { Rarity } from '../world/combatfx';
 import { findOf, isMake, MAGIC, MAKES, type Make } from './maketable';
@@ -29,11 +30,11 @@ export interface Item {
   unknown?: { power?: string; set?: string; extra?: [string, number][] };
 }
 
-interface KindInfo { slot: Slot; noun: string; about: string; weight: number; main: Stat[]; fixed?: Bonus }
+interface KindInfo { slot: Slot; noun: string; about: string; weight: number; main: Stat[]; fixed?: Bonus; /** The class that fights with it. Left out: everyone finds it. */ for?: ClassId }
 export const KINDS: Record<Kind, KindInfo> = {
-  greatsword: { slot: 'blade', noun: 'Greatsword', about: 'Two sweeps, then a leaping slam', weight: 3, main: ['damage'] },
-  cleaver: { slot: 'blade', noun: 'Cleaver', about: 'Slow, wide and heavy. Blows do not stop your swing', weight: 2, main: ['damage'], fixed: { more: { damage: 0.35, attackSpeed: -0.2, reach: 0.12 } } },
-  longblade: { slot: 'blade', noun: 'Longblade', about: 'Quick cuts on the move, then a long thrust', weight: 2, main: ['damage'], fixed: { more: { damage: -0.14, attackSpeed: 0.25 } } },
+  greatsword: { for: 'emberblade', slot: 'blade', noun: 'Greatsword', about: 'Two sweeps, then a leaping slam', weight: 3, main: ['damage'] },
+  cleaver: { for: 'emberblade', slot: 'blade', noun: 'Cleaver', about: 'Slow, wide and heavy. Blows do not stop your swing', weight: 2, main: ['damage'], fixed: { more: { damage: 0.35, attackSpeed: -0.2, reach: 0.12 } } },
+  longblade: { for: 'emberblade', slot: 'blade', noun: 'Longblade', about: 'Quick cuts on the move, then a long thrust', weight: 2, main: ['damage'], fixed: { more: { damage: -0.14, attackSpeed: 0.25 } } },
   cloak: { slot: 'cloak', noun: 'Cloak', about: 'Worn on the back', weight: 6, main: ['moveSpeed'] },
   mail: { slot: 'mail', noun: 'Mail', about: 'Worn on the body', weight: 6, main: ['armour'] },
   lantern: { slot: 'keepsake', noun: 'Lantern', about: 'Keepsake', weight: 2, main: ['healthOnKill'] },
@@ -130,13 +131,16 @@ const pick = <T>(list: T[], weight: (o: T) => number, r: () => number) => {
 };
 const newId = () => Math.random().toString(36).slice(2, 10);
 
+/** Whether the hero being played has a use for this kind. A class without weapons of its own yet finds the Emberblade's. */
+const useful = (k: Kind) => !KINDS[k].for || KINDS[k].for === (Object.values(KINDS).some((i) => i.for === playing) ? playing : 'emberblade');
+
 /** What a place makes that fits. Plain things are the same everywhere. */
-export const findsFor = (make: Make, rarity: Rarity, slot?: Slot) => (rarity === 'common' ? [] : MAKES[make].finds.filter((f) => !slot || KINDS[f.kind].slot === slot));
+export const findsFor = (make: Make, rarity: Rarity, slot?: Slot) => (rarity === 'common' ? [] : MAKES[make].finds.filter((f) => useful(f.kind) && (!slot || KINDS[f.kind].slot === slot)));
 
 /** Makes a random item. `slot` narrows it down, and `make` asks for something that place makes, if it makes anything that fits. */
 export function makeItem(level: number, rarity: Rarity, slot?: Slot, r: () => number = Math.random, make?: Make): Item {
   const own = make ? findsFor(make, rarity, slot) : [], find = own[Math.floor(r() * own.length)];
-  const kind = find?.kind ?? pick((Object.keys(KINDS) as Kind[]).filter((k) => !slot || KINDS[k].slot === slot), (k) => KINDS[k].weight, r);
+  const kind = find?.kind ?? pick((Object.keys(KINDS) as Kind[]).filter((k) => useful(k) && (!slot || KINDS[k].slot === slot)), (k) => KINDS[k].weight, r);
   const s = KINDS[kind].slot, T = TIER[rarity], pool = EXTRA[s].filter((x) => !KINDS[kind].main.includes(x)), extra: Item['extra'] = [];
   for (let n = 0; n < T.extra; n++) extra.push([pool.splice(Math.floor(r() * pool.length), 1)[0], r()]);
   const fits = (Object.keys(POWERS) as PowerId[]).filter((p) => (rarity === 'legendary' ? POWERS[p].kind === kind && !POWERS[p].make : POWERS[p].slot === s && !POWERS[p].kind && !POWERS[p].make)); // each legendary look has one power of its own
