@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { settings } from '../game/settings';
@@ -45,7 +46,7 @@ export class Scrapjaw extends Enemy {
     const { hero, warnings } = this.arena, to = this.toHero(P), d = to.length();
     if (d > 1e-3) to.divideScalar(d);
     const facing = Math.atan2(to.x, to.z);
-    this.reload -= dt; this.hunger -= dt; this.firm -= dt;
+    this.reload -= dt * DIFFICULTY.tempo; this.hunger -= dt; this.firm -= dt;
     switch (this.state) {
       case 'wake':
         this.face = facing;

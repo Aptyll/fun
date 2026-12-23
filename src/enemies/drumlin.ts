@@ -17,7 +17,6 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3(), SNOW = new THREE.Color(0
 /** Rolling charger. Lies in the snow as a ball, keeps its distance, then rolls down a painted line. Whatever stops it leaves it dizzy. */
 export class Drumlin extends Enemy {
   protected lasting = ['shell_1', 'shell_2', 'shell_3']; // the plates fall into the snow, the rest is a puff of it
-  protected puffs = 3;
   private feet: Feet;
   private spin: number; private range = 6; private rethink = 0; private wait: number;
   private way = new THREE.Vector3(0, 0, 1); private run = 0; private hitHero = false; private daze = MISSED;
