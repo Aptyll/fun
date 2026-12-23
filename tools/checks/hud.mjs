@@ -34,10 +34,11 @@ export default {
       all.forEach((d) => fight.remove(d));
       return hero.energy.current - 10;
     };
-    const none = swing(0), one = swing(1), three = swing(3);
+    const none = swing(0), one = swing(1), three = swing(3), other = ['cleaver', 'longblade'].map((kind) => { hero.wield(kind); const got = swing(1); hero.wield(); return [kind, got]; });
     hero.place(spawn.x, spawn.z, 0);
     if (none <= 0) return 'Energy did not return by itself';
     if (one < none + 3) return `A blow that landed brought ${(one - none).toFixed(1)}`;
+    for (const [kind, got] of other) if (got < none + 3) return `A ${kind} brought ${(got - none).toFixed(1)}`;
     if (Math.abs(three - one) > 0.5) return `Hitting three at once brought ${three.toFixed(1)}, hitting one ${one.toFixed(1)}`;
   },
   'every level brings something, and the count matches what has opened': () => {

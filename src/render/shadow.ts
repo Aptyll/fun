@@ -16,6 +16,11 @@ const still = new WeakSet<THREE.Object3D>();
  */
 export const settled = <T extends THREE.Object3D>(o: T): T => { still.add(o); return o; };
 
+const unseen = new WeakSet<THREE.Object3D>();
+/** Marks still scenery that is drawn into the sun map and nowhere else. It stays invisible, so the picture never pays for it. */
+export const castOnly = <T extends THREE.Mesh>(o: T): T => { unseen.add(o); o.visible = false; o.castShadow = true; return settled(o); };
+export const isCastOnly = (o: THREE.Object3D) => unseen.has(o);
+
 interface Sheet { map: THREE.WebGLRenderTarget; dir: THREE.Vector3; at: THREE.Vector3 }
 
 /**
@@ -120,13 +125,18 @@ export class SunShadow {
     const { fixed, moving } = this;
     let sum = 0;
     fixed.length = moving.length = 0;
-    scene.traverseVisible((o) => {
-      if (!o.castShadow || !(o as THREE.Mesh).isMesh) return;
-      const m = o as THREE.InstancedMesh;
-      if (!still.has(o)) { moving.push(m); return; }
-      fixed.push(m);
-      sum = (sum * 31 + m.id * 7 + (m.isInstancedMesh ? m.count * 3 + m.instanceMatrix.version : 0)) % 0x1fffffffffff;
-    });
+    const visit = (o: THREE.Object3D) => {
+      if (!o.visible && !unseen.has(o)) return;
+      if (o.castShadow && (o as THREE.Mesh).isMesh) {
+        const m = o as THREE.InstancedMesh;
+        if (still.has(o)) {
+          fixed.push(m);
+          sum = (sum * 31 + m.id * 7 + (m.isInstancedMesh ? m.count * 3 + m.instanceMatrix.version : 0)) % 0x1fffffffffff;
+        } else moving.push(m);
+      }
+      for (const c of o.children) visit(c);
+    };
+    visit(scene);
     if (sum !== this.seen) { this.seen = sum; this.ready = false; }
   }
 
@@ -175,6 +185,12 @@ export class SunShadow {
   private update(scene: THREE.Object3D, camera: THREE.Camera, draw: () => void) {
     this.sort(scene);
     this.pick(camera);
+    const hidden = this.fixed.filter((m) => unseen.has(m));
+    for (const m of hidden) m.visible = true;
+    try { this.refresh(draw); } finally { for (const m of hidden) m.visible = false; }
+  }
+
+  private refresh(draw: () => void) {
     const { fixed, casting, queue } = this;
     const begin = () => { this.place(this.back); queue.length = 0; queue.push(...fixed); this.drawn = 0; };
     if (!this.ready || this.drift(this.front) > SLACK) { begin(); this.slice(Infinity, draw); }

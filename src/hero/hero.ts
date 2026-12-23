@@ -17,9 +17,10 @@ import { FallingStar, STAR } from './fallingstar';
 import { FormPlay } from './formplay';
 import { Forms } from './forms';
 import { ease, standing, stepLegs, strideLength, swingArms } from './gait';
-import { COMBO, GUARD, MOVES, REST, TRAIL, type Move } from './moves';
+import { MOVES, REST, TRAIL, type Move } from './moves';
 import { AT, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
+import { CLIPS, styleFor } from './styles';
 import { U } from '../render/material';
 import { Worn, type Sheet } from './worn';
 
@@ -83,6 +84,7 @@ export class Hero implements Fighter {
   private star: FallingStar; private starAt = { x: 0, z: 0 };
   private struck: { value: number }; // body flash after a blow
   private slipped = false; // a blow already passed through this dodge
+  private style = styleFor();
   private combo = 0;
   private comboUntil = 0;
   private out = REST.slice();
@@ -167,6 +169,12 @@ export class Hero implements Fighter {
 
   /** The parts gear can change. src/loot/look.ts decides how. */
   get outfit() { return { worn: this.worn, blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; } }; }
+
+  /** Fights in the way of this kind of blade from the next blow on. */
+  wield(kind?: string) {
+    const style = styleFor(kind);
+    if (style !== this.style) { this.style = style; this.combo = 0; }
+  }
 
   static floor(x: number, z: number) { return floorAt(x, z); }
 
@@ -275,8 +283,8 @@ export class Hero implements Fighter {
   }
 
   private begin(asked: Move | 'attack', aim?: number, far?: number) {
-    const m = asked === 'attack' ? COMBO[this.combo++ % COMBO.length] : asked, chained = this.move !== null, v = Math.hypot(this.vel.x, this.vel.z);
-    this.legs = MOVES[m].layered && v > 0.7 ? this.move ? this.legs : 0 : 1;
+    const m = asked === 'attack' ? this.style.chain[this.combo++ % this.style.chain.length] : asked, chained = this.move !== null, v = Math.hypot(this.vel.x, this.vel.z);
+    this.legs = CLIPS[m].layered && v > 0.7 ? this.move ? this.legs : 0 : 1;
     this.blend(m === 'hit' ? 0.06 : chained ? 0.09 : 0.12, this.legs > 0.5);
     this.pivot = false;
     const { steer } = this, going = steer.lengthSq() > 0.01 ? Math.atan2(steer.x, steer.z) : v > 0.5 ? Math.atan2(this.vel.x, this.vel.z) : this.heading;
@@ -314,7 +322,7 @@ export class Hero implements Fighter {
     this.hurtAt = this.clock;
     this.struck.value = (hit.power > 1.4 ? 0.8 : 0.55) * (settings.calm ? 0.4 : 1); // seen on every blow, also when it does not break the swing
     if (hit.fatal) { this.shove.copy(hit.shove); this.begin('fall'); return; }
-    if (this.airborne) return;
+    if (this.airborne || (this.move && ATTACKS[this.move]?.firm && this.moveT < CLIPS[this.move].strikes![0])) return;
     // light blows do not break an attack, and a crowd cannot keep him reeling
     const heavy = hit.power > 1.4;
     if (this.clock - this.flinchAt < (heavy ? 0.6 : 1.2) || (!heavy && this.move)) return;
@@ -344,7 +352,7 @@ export class Hero implements Fighter {
   /** `want` is the desired direction of travel (length up to 1). `face` optionally points the hero elsewhere, for aiming while moving. */
   update(dt: number, t: number, want: THREE.Vector3, face?: number) {
     // --- moves
-    let M = this.move ? MOVES[this.move] : null;
+    let M = this.move ? CLIPS[this.move] : null;
     this.clock += dt;
     this.struck.value = Math.max(0, this.struck.value - dt * 4.5);
     this.steer.copy(want);
@@ -363,12 +371,12 @@ export class Hero implements Fighter {
     if (this.queued && this.queued.move !== 'attack' && !this.affords(this.queued.move)) this.queued = null; // the energy went elsewhere since it was asked for
     const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborne && this.move !== 'roll' && this.move !== 'rise'; // a dodge breaks off anything but a leap
     const open = !M || cut || this.moveT >= M.free;
-    if (Q && open && (Q.move === 'attack' || this.left(Q.move) <= 0)) { this.begin(Q.move, Q.aim, Q.far); M = MOVES[this.move!]; was = 0; }
+    if (Q && open && (Q.move === 'attack' || this.left(Q.move) <= 0)) { this.begin(Q.move, Q.aim, Q.far); M = CLIPS[this.move!]; was = 0; }
     else if (M && !M.hold && (this.moveT >= M.length || (this.moveT > M.free && want.lengthSq() > 0.1))) { this.comboUntil = t + 0.45; this.blend(M.layered ? 0.3 : 0.32); this.move = this.aim = M = null; this.feet.mode = null; }
     if (!M && !this.queued && t > this.comboUntil) this.combo = 0;
 
     // --- travel
-    const rooted = M && !M.layered ? 0 : M ? 0.72 : 1;
+    const rooted = M && !M.layered ? 0 : M ? ATTACKS[this.move!]?.pace ?? 0.72 : 1;
     const pace = SPEED * (this.move === 'whirl' ? this.play.pace : this.move === 'guard' && this.guard.up ? this.guard.pace : rooted) * this.stats.now.moveSpeed;
     this.vel.x = damp(this.vel.x, want.x * pace, rooted ? 11 : 16, dt);
     this.vel.z = damp(this.vel.z, want.z * pace, rooted ? 11 : 16, dt);
@@ -395,7 +403,7 @@ export class Hero implements Fighter {
     this.alertFor = Math.max(0, this.alertFor - dt);
     this.alert = damp(this.alert, this.alertFor > 0 ? 1 : 0, this.alertFor > 0 ? 14 : 4, dt);
     const asked = want.lengthSq() > 0.01, onward = asked ? (this.vel.x * want.x + this.vel.z * want.z) / want.length() : v, { feet } = this;
-    if (!M && feet.mode !== 'stand' && (!asked || (v > 2.2 && onward < -0.3 * v))) { if (feet.mode) this.blend(0.3); feet.take(this.fresh ? mix(this.b, REST, GUARD, this.alert) : this.out, this.pos, this.heading); this.pivot = asked; }
+    if (!M && feet.mode !== 'stand' && (!asked || (v > 2.2 && onward < -0.3 * v))) { if (feet.mode) this.blend(0.3); feet.take(this.fresh ? mix(this.b, REST, this.style.guard, this.alert) : this.out, this.pos, this.heading); this.pivot = asked; }
     const off = !M && asked && feet.mode !== 'walk' && !(this.pivot && onward < 1.6);
     if (off) {
       if (feet.mode === 'stand') { this.phase = feet.behind(want.x, want.z) ? 0.12 : 0.62; this.blend(0.17); } // the foot behind swings first
@@ -404,7 +412,7 @@ export class Hero implements Fighter {
     this.onward = damp(this.onward, mz, 14, dt);
     const planted = feet.mode === 'stand' && !off && !M, go = ease(0.15, 1.3, gait), jog = ease(1.2, 3.6, gait);
     this.carry = damp(this.carry, go * (planted && !this.pivot ? 0 : 1), v > 1 && !planted ? 13 : 6.5, dt);
-    mix(base, REST, GUARD, this.alert);
+    mix(base, REST, this.style.guard, this.alert);
     this.breathe(base, t, 1 - go);
     if (go > 0 || this.carry > 0.01) {
       const stance = base.slice(), { carry } = this;
@@ -447,7 +455,7 @@ export class Hero implements Fighter {
       if (M.impact && this.moveT >= M.impact && was < M.impact) {
         const at = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(1.75).add(this.pos);
         at.y = Hero.floor(at.x, at.z);
-        this.impact.fire(at, t, this.move === 'leap' ? this.play.landed(at, t) : 1);
+        this.impact.fire(at, t, this.move === 'leap' ? this.play.landed(at, t) : ATTACKS[this.move!]?.crack ?? 1);
       }
     } else { this.legs = 1; out.set(base); }
 
