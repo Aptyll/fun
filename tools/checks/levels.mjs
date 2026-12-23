@@ -32,7 +32,7 @@ export default {
     forms.fill({ earned: 6000 });
     forms.pick('fan'); forms.pick('homing');
     if (forms.has('fan') || !forms.has('homing')) return 'Before level 13 the other form should take the place of the first';
-    forms.learn(1e9, 1e9);
+    forms.learn(1e9);
     forms.pick('fan');
     if (!forms.has('fan') || !forms.has('homing') || forms.seconds !== 5) return 'The second form was not added';
     forms.pick('homing');

@@ -37,6 +37,9 @@ export class Caption {
     if (PLACES[map]) this.once(map, [PLACES[map]]);
   }
 
+  /** A line that is not part of the story and may come again. */
+  say(line: string) { this.queue.push({ id: '', line }); }
+
   private once(id: string, lines: string[]) {
     if (seen.has(id)) return;
     seen.add(id);
@@ -60,7 +63,7 @@ export class Caption {
 
   /** Saved when a line is shown, not when it is waiting, so leaving on the title screen does not lose the opening. */
   private remember(id: string) {
-    if (shown.has(id)) return;
+    if (!id || shown.has(id)) return;
     shown.add(id);
     try { localStorage.setItem(KEY, JSON.stringify([...shown])); } catch { /* private window: lasts for this visit */ }
   }

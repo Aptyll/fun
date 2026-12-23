@@ -44,9 +44,6 @@ export const ABILITIES: AbilityInfo[] = [
   ] },
 ];
 
-/** No single enemy counts for more than this times its strength, so the first boss brings one level and not all of them. */
-const MOST = 600;
-
 /**
  * `earned` is the experience, see src/game/levels.ts. `tried`: learned abilities used at least once. `picked` may also hold abilities or forms this
  * version does not know. `also`: the second form of abilities that have both. `ranks`: how often each ability was strengthened.
@@ -133,10 +130,10 @@ export class Forms {
     return true;
   }
 
-  /** An enemy with this much health was beaten. `scale`: how much tougher than on the first walk enemies are here, for the most one of them counts. */
-  learn(health: number, scale = 1) {
+  /** Experience for a beaten enemy, see `worth` in src/game/levels.ts. */
+  learn(amount: number) {
     const before = this.level;
-    this.earned += Math.min(MOST * scale, health); // counts on after the last level, in case a later version adds one
+    this.earned += amount; // counts on after the last level, in case a later version adds one
     this.changed(this.level > before);
   }
 

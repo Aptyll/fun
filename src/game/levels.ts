@@ -26,6 +26,11 @@ export const EACH = 0.02;
 /** What each rank does for its ability, and how many one ability can take. */
 export const RANK = { most: 5, damage: 0.1, sooner: 0.05 };
 
+/** No single enemy counts for more than this on the first walk, so an elite or a boss is worth a good part of a level and not several. */
+const MOST = { enemy: 600, boss: 1500 };
+/** Experience for beating someone with this much health. `times`: how much more health everyone has here than on the first walk. */
+export const worth = (health: number, boss: boolean, times = 1) => Math.min(MOST[boss ? 'boss' : 'enemy'] * times, health);
+
 /** Level for this much experience. */
 export const levelOf = (earned: number) => 1 + TOTAL.filter((n) => n <= earned).length;
 /** Experience since this level began, and how much the next one takes. Null at the last level. */

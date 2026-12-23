@@ -47,7 +47,7 @@ export default {
     for (let i = 0; i < 9000 && f.experience; i++) {
       const at = f.levelOf('guard'), before = f.experience;
       if (before.have < 0 || before.have >= before.need) return `${before.have} of ${before.need} at level ${f.level}`;
-      f.learn(20 + f.total * 0.002, 1e9);
+      f.learn(20 + f.total * 0.002);
       const knows = ['guard', 'star'].filter((m) => f.knows(m)).length;
       if (f.level > last && sum() === had && knows === knew) return `Level ${f.level} brought nothing`;
       if (f.level === last && (sum() !== had || knows !== knew)) return `Something came in the middle of level ${last}`;

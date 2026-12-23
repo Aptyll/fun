@@ -5,6 +5,9 @@
 @keyframes atlas-drift { from { transform: scale(1.03) translate(-1.2%, -.8%); } to { transform: scale(1.06) translate(1.2%, .8%); } }
 .atlas-stage { position: relative; width: calc(1600 * var(--u)); height: calc(900 * var(--u)); }
 .atlas-stage > h2 { position: absolute; left: 0; right: 0; top: 5.5%; margin: 0; color: var(--ink); font: 400 calc(46 * var(--u))/1.1 var(--display); text-align: center; text-shadow: 0 2px 14px #1b1320; }
+.atlas-walks { position: absolute; z-index: 1; left: 0; right: 0; top: 12.4%; display: flex; justify-content: center; align-items: center; gap: 6px; color: var(--ink); font: 500 max(16px, calc(24 * var(--u)))/1.2 var(--text); text-shadow: 0 1px 3px #1b1320, 0 2px 14px #1b1320; }
+.atlas-walks span { min-width: calc(390 * var(--u)); text-align: center; }
+.atlas-walks .ui-item { min-width: 44px; padding: 2px 12px 6px; font-size: 28px; line-height: 1; }
 .atlas-road { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 
 .atlas-place { position: absolute; width: calc(430 * var(--u)); height: calc(330 * var(--u)); margin: calc(-165 * var(--u)) 0 0 calc(-215 * var(--u)); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; outline: none !important; }
