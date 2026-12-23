@@ -31,3 +31,6 @@ finds
 refuge
 errands
 hearth
+wayfinder
+bows
+sage

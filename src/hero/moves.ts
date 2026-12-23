@@ -1,3 +1,4 @@
+import type { ClassMove } from '../classes/moves';
 import type { StyleMove } from './styles';
 import { guardClip, starClip } from './callings';
 import { AT, clip, pose, type Clip } from './pose';
@@ -131,5 +132,5 @@ const rise = clip('rise', fall.keys[fall.keys.length - 1].p, [
 ], { free: 1.15 });
 
 export const MOVES = { slash: slashRight, backslash: slashLeft, slam, whirl, leap, wave, guard: guardClip(GUARD), star: starClip(GUARD), roll, hit, fall, rise } satisfies Record<string, Clip>;
-/** These, and the blows only some blades have (styles.ts). */
-export type Move = keyof typeof MOVES | StyleMove;
+/** These, the blows only some blades have (styles.ts), and the moves only some classes have. */
+export type Move = keyof typeof MOVES | StyleMove | ClassMove;

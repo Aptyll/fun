@@ -60,6 +60,8 @@ const CSS = `
 export class Talk {
   /** Who is speaking now. */
   with: Friend | null = null;
+  /** Someone passing by who can be spoken to, when nobody with something to say stands near. */
+  passer: (() => Task | undefined) | null = null;
   /** What talks have left behind, for good. */
   readonly memory = new Memory();
   /** Says whether somebody is after the hero, so that nobody starts a long story. */
@@ -131,7 +133,7 @@ export class Talk {
 
   private chore() {
     const p = this.hero.pos, d = (t: Task) => Math.hypot(t.at.x - p.x, t.at.z - p.z);
-    return this.hero.down ? undefined : this.tasks.filter((t) => d(t) < (t.reach ?? 1.9) && t.label()).sort((a, b) => d(a) - d(b))[0];
+    return this.hero.down ? undefined : this.tasks.filter((t) => d(t) < (t.reach ?? 1.9) && t.label()).sort((a, b) => d(a) - d(b))[0] ?? (this.near() ? undefined : this.passer?.());
   }
 
   /** Next line, or the start of a talk. `box`: the bubble itself was pressed, which also works from afar. */
