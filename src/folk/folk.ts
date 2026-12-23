@@ -34,6 +34,8 @@ export interface Bearing {
   wave: number; talk: number; joy: number;
   /** Free to do something of their own: not waving, talking or celebrating. */
   idle: number;
+  /** Their quest is done and their lantern burns. */
+  glad: number;
   breath: number;
 }
 
@@ -64,6 +66,7 @@ export class Folk {
   private gone = false;
   private waited = 0;
   private heading: number;
+  private told = 0;
   private cheering = 0; private joy = 0;
   private look = 0; private nod = 0; private lift = 0; private talk = 0; private turning = 0;
 
@@ -118,6 +121,9 @@ export class Folk {
   /** A moment of joy, for when a quest ends well. */
   cheer(seconds = 3) { this.cheering = seconds; }
 
+  /** Small talk: the next of several things to say, from the first again after the last. */
+  next(talks: string[][]) { return talks[this.told++ % talks.length]; }
+
   update(dt: number, t: number, hero: THREE.Vector3) {
     if (!this.here) { if ((this.waited += dt) > SETTLE) void this.arrive(); return; }
     const { head, lids, arm, lantern, body } = this.parts, dx = hero.x - this.pos.x, dz = hero.z - this.pos.z, d = Math.hypot(dx, dz);
@@ -154,7 +160,7 @@ export class Folk {
     const f = this.flame * (0.93 + 0.07 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2));
     this.cheering -= dt;
     this.joy = damp(this.joy, this.cheering > 0 ? 1 : 0, 7, dt);
-    this.def.manner?.(this.parts, { t, root: this.root, wave: w, talk: this.talk, joy: this.joy, idle: (1 - w) * (1 - this.talk) * (1 - this.joy), breath });
+    this.def.manner?.(this.parts, { t, root: this.root, wave: w, talk: this.talk, joy: this.joy, idle: (1 - w) * (1 - this.talk) * (1 - this.joy), glad: this.flame, breath });
     this.mats[1].emissiveIntensity = 1.6 * f;
     this.lamp.intensity = 13 * f;
   }

@@ -1,17 +1,9 @@
 // Shows each item in the game: held on guard, resting on the shoulder, and lying under its beam. Saved to shots/arms-<kind>.jpg.
 // Usage: node tools/arms.mjs [--cell=420] [kind ...]   (needs playwright and a running `npm run dev`)
-import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const kinds = process.argv.slice(2).filter((a) => !a.startsWith('--')), cell = +(flags.cell ?? 420), out = flags.out ?? 'shots';
-mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: cell, height: cell } });
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
+import { flags, names, openBrowser, openGame, savePicture } from './lib/game.mjs';
+const kinds = names, cell = +(flags.cell ?? 420), out = flags.out ?? 'shots';
+const browser = await openBrowser();
+const page = await openGame(browser, 'still', { width: cell, height: cell });
 for (const kind of kinds.length ? kinds : ['greatsword']) {
   const data = await page.evaluate(async ({ kind, cell }) => {
     const { fun } = window, { hero, combat, scene, THREE } = fun, art = await import('/src/items/art.ts'), own = [hero.sword.geometry, hero.sword.material], marks = ['common', 'magic', 'rare', 'legendary'];
@@ -36,7 +28,7 @@ for (const kind of kinds.length ? kinds : ['greatsword']) {
     [hero.sword.geometry, hero.sword.material] = own;
     return c.toDataURL('image/jpeg', 0.92);
   }, { kind, cell });
-  writeFileSync(`${out}/arms-${kind}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+  savePicture(`${out}/arms-${kind}.jpg`, data);
   console.log(kind);
 }
 await browser.close();

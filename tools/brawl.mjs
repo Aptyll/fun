@@ -1,24 +1,15 @@
 // One staged fight on every map, saved to shots/brawl-<map>.jpg: a kill, a leaping slam and a wave of fire among enemies, with warnings on the ground.
 // It also prints how strongly the warnings stand out in each picture (mean change they make to the pixels of their outlines, 0 to 255), so effects never bury them.
 // Usage: npm run build, then node tools/brawl.mjs [--url=another running copy, to compare] [--size=760x500] [--zoom=0.55] [--calm] [--out=shots] [map ...]   (needs playwright; it serves the build itself)
-import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { serve } from './serve.mjs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const args = process.argv.slice(2), flags = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), out = flags.out ?? 'shots';
-const [width, height] = (flags.size ?? '760x500').split('x').map(Number);
+import { builtGame, flags, names, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
+const out = flags.out ?? 'shots';
+const { width, height } = size('760x500');
 const PLACES = { autumn: [-17.4, 5], bellfrost: [-4, 13], moonwater: [-31, 13], reach: [-35, 4], glasswood: [-8.4, 10.6] };
-const names = args.filter((a) => !a.startsWith('--')), queue = names.length ? names : Object.keys(PLACES);
-mkdirSync(out, { recursive: true });
-const server = flags.url ? null : await serve(0), url = flags.url ?? `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const queue = names.length ? names : Object.keys(PLACES);
+const game = flags.url ? null : await builtGame(), browser = await openBrowser();
 const worker = async () => {
   for (let map; (map = queue.shift());) {
-    const page = await browser.newPage({ viewport: { width, height } });
-    page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1800)); });
-    page.on('pageerror', (e) => console.log('[pageerror]', e.stack));
-    if ('calm' in flags) await page.addInitScript(() => localStorage.setItem('fun.settings', JSON.stringify({ calm: true })));
-    await page.goto(`${url}?still&map=${map}`);
-    await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
+    const page = await openGame(browser, `still&map=${map}`, { width, height, url: game?.url, before: (page) => 'calm' in flags && page.addInitScript(() => localStorage.setItem('fun.settings', JSON.stringify({ calm: true }))) });
     const { data, clear } = await page.evaluate(async ({ at: [x, z], zoom }) => {
       const { hero, enemies, fight, combat, warnings, U, THREE } = fun, view = document.querySelector('#view'), still = new THREE.Vector3(), H = 1.2, dt = 1 / 60;
       const kinds = [...new Set(places.world.map.encounters?.flatMap((e) => e.waves.flat().map((s) => s.kind)) ?? [])], kind = (i) => kinds[i % kinds.length] ?? 'rustling';
@@ -48,10 +39,10 @@ const worker = async () => {
       }
       return { data: c.toDataURL('image/jpeg', 0.9), clear };
     }, { at: PLACES[map], zoom: +(flags.zoom ?? 0.55) });
-    writeFileSync(`${out}/brawl-${map}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+    savePicture(`${out}/brawl-${map}.jpg`, data);
     console.log(map.padEnd(10), 'warnings stand out by', clear.join(' '));
     await page.close();
   }
 };
 await Promise.all([worker(), worker()]);
-await browser.close(); server?.close();
+await browser.close(); game?.close();

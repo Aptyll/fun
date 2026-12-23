@@ -1,21 +1,13 @@
 // Plays "Light the road" from start to finish and checks every step, with pictures in shots/quest-*.jpg.
 // Usage: node tools/quest.mjs [--size=1280x720] [--out=shots]   (needs playwright and a running `npm run dev`)
-import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
-const [width, height] = (flags.size ?? '1280x720').split('x').map(Number), out = flags.out ?? 'shots';
-mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width, height } });
+import { flags, openBrowser, openPage, size, visit } from './lib/game.mjs';
+const { width, height } = size('1280x720'), out = flags.out ?? 'shots';
 let failed = 0;
+const browser = await openBrowser(), page = await openPage(browser, { width, height, onError: () => failed++ });
 const ok = (what, good, got = '') => { if (!good) failed++; console.log(good ? 'ok  ' : 'FAIL', what, good ? '' : got); };
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 800)); });
-page.on('pageerror', (e) => { failed++; console.log('[pageerror]', e.message); });
 
 const load = async () => {
-  await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`);
-  await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
+  await visit(page, 'still');
   await page.evaluate(async () => {
     const { fun } = window; // the real enemies would stop a scripted walk; one is put back below
     fun.enemies.clear();

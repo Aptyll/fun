@@ -1,21 +1,16 @@
 // Films a short scripted run, combo, spin and dodge to shots/film.mp4, frame by frame, so it is smooth on any machine.
 // Usage: node tools/film.mjs [--size=960x540] [--fps=30] [--from=0] [--to=end] [--out=shots/film]   (needs playwright, ffmpeg and a running `npm run dev`)
-import { createRequire } from 'node:module';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const [width, height] = (flags.size ?? '960x540').split('x').map(Number), out = flags.out ?? 'shots/film', FPS = +(flags.fps ?? 30);
+import { flags, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
+const { width, height } = size('960x540'), out = flags.out ?? 'shots/film', FPS = +(flags.fps ?? 30);
 // [until second, direction x, direction z] and [second, move]
 const PATH = [[0.5, 0, 0], [1.9, 1, -0.15], [4.55, 0, 0], [5.0, -0.95, 0.3], [6.3, -0.95, 0.3], [99, 0, 0]];
 const ACTS = [[1.95, 'attack'], [2.2, 'attack'], [2.6, 'attack'], [3.5, 'whirl'], [5.05, 'roll'], [5.75, 'attack']];
 const END = 7;
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width, height } });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
+const browser = await openBrowser();
+const page = await openGame(browser, 'still', { width, height });
 await page.evaluate(() => window.fun.shot({ x: -13, z: 4.4, h: 0.9, zoom: 0.5, after: 0.5, t: 5 }));
 const acts = [...ACTS], from = +(flags.from ?? 0), to = +(flags.to ?? END);
 let n = 0;
@@ -27,7 +22,7 @@ for (let i = 0; i < to * FPS; i++) {
     fun.step(dt / 2, 5 + s, w, act, 0.5);
     return keep ? document.querySelector('#view').toDataURL('image/jpeg', 0.92) : '';
   }, { s, w: [leg[1], leg[2]], act, dt: 1 / FPS, keep: s >= from });
-  if (data) writeFileSync(`${out}/${String(n++).padStart(4, '0')}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+  if (data) savePicture(`${out}/${String(n++).padStart(4, '0')}.jpg`, data);
 }
 await browser.close();
 execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', `${out}/%04d.jpg`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${out}.mp4`]);
