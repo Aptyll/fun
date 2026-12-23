@@ -18,16 +18,21 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
 ## How they fight
 - **Asleep:** everyone in a fight stands there from the start, a Rustling as a shrub and a Scrapjaw as a wreck. Coming close or striking one wakes its wave.
 - **Rustling:** circles just out of reach, then crouches with its leaves bristling and leaps where the circle is painted. It stops following the hero
-  0.6 s before it lands, which is the moment to step aside, and is off balance for 0.85 s after. Any hit interrupts it on the ground.
+  0.6 s before it lands, which is the moment to step aside, and is off balance for 0.85 s after. Any hit interrupts it while it circles; once it crouches to leap, only a heavy one does. Some leaps aim ahead of a running hero.
 - **Scrapjaw:** walks backwards to keep its distance and lobs a shell that leaves mist for three seconds. Below half health, or as an elite, it fires three.
   Close up it bites in a fan, then its jaw is stuck for a second. Only heavy blows (the slam) stagger it.
-- **Turns:** one attacks at a time, two once four are awake, three with eight, and never two within 0.4 s, so every warning can be read (`turn` in `src/enemies/enemies.ts`).
+- **Turns:** one attacks at a time, two once three are awake, three with six, and blows land at least 0.42 s apart, shells in the air included, so every warning can be read (`turn` in `src/enemies/enemies.ts`; pass it the seconds until each blow lands).
+- **Readable:** an awake enemy has a thin light outline; a sleeping one has none, so its disguise holds. Every blow rocks the body, also one too light to interrupt it. The first of a group attacks as soon as it is awake.
 - **Leaving or falling:** those still standing walk home, mend and hide again. Beaten ones stay beaten. A cleared fight refills one level higher after 90 s with the hero far away.
 
 - **Prismsnail:** shows a line, then turns its beam toward the hero for two seconds and never back (an elite turns once more). Roll through it, run round
   behind, or stand where rock stops it. Close up it gathers light and bursts in a circle. After either it droops for 1.7 s. Only one beam shines at a time.
 - **Geodling:** rears up and crushes a circle, then a ring runs out along the floor. Beaten, it cracks into two halves with a third of its health in all, which lunge along
   a line. If both still stand after about 7 s they run to each other and close up at half health, but only once.
+- **Dunedelver:** cannot be struck while it tunnels (it leaves the list of fighters), and only a moving mound and its scarf show where it is. The ground trembles for 0.78 s and
+  stops following the hero after 0.3 s, then it bursts up and shakes off sand for 1.65 s, the moment to strike. An elite bursts three times first.
+- **Galewing:** circles at 5 to 6 m. One or two gusts, which hurt little but push 2 m or more, then it swoops along a line and lies with its spring run down for 2.1 s.
+- **Animals** leave only a shell or a scarf when beaten. Loose limbs looked grim.
 
 ## Adding fights and enemies
 - Fights are data: `encounters` on a map, see `src/maps/autumn/encounters.ts`. Keep them out from under trees on the camera's side, where they are hard to see.
@@ -40,7 +45,7 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
 
 ## Enemies for the other maps
 Two for each map, each asking something different of the player. The models are finished and jointed; **how they fight below is a proposal** until
-someone writes the class. In play so far: Prismsnail and Geodling. Colours are chosen against the ground they stand on: warm on snow, violet on sand.
+someone writes the class. In play so far: Prismsnail, Geodling, Dunedelver and Galewing. Colours are chosen against the ground they stand on: warm on snow, violet on sand.
 
 | Enemy | Map | Role | Attack idea | Opening |
 | --- | --- | --- | --- | --- |

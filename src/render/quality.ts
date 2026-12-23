@@ -88,6 +88,7 @@ export class Quality {
     this.level = l;
     this.sun.resize(l.shadow);
     keepGrass(l.grass, l.plain);
+    this.pipe.lean = l.name === 'low';
     this.fit();
   }
 

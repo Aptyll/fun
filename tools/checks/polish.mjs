@@ -72,4 +72,19 @@ export default {
     if (wrong.length) return `Keys a player may press by accident caused: ${wrong.join(', ')}`;
     if (asked[0] !== 'wave') return 'R alone no longer sends the wave, so this check proves nothing';
   },
+  'leaves give way in front of a hunting enemy, and close again': () => {
+    const { hero, enemies, fight, U, THREE } = fun, { spawn } = places.world.map, still = new THREE.Vector3(), foes = U.uFoes.value;
+    const run = (n) => { for (let i = 0; i < n; i++) { hero.health.heal(1e9); hero.update(1 / 60, 90 + i / 60, still); enemies.update(1 / 60, 90 + i / 60); } };
+    hero.place(spawn.x, spawn.z, spawn.heading);
+    const foe = enemies.spawn('rustling', spawn.x - 3, spawn.z, { level: 1, elite: false }, true);
+    foe.rouse();
+    run(90);
+    const open = foes.some((f) => f.w > 0.9 && Math.hypot(foe.pos.x - f.x, foe.pos.z - f.z) < 0.5);
+    fight.strike(foe, { from: null, damage: 1e6, kind: 'test' });
+    run(240);
+    const shut = foes.every((f) => f.w === 0);
+    hero.place(spawn.x, spawn.z, spawn.heading);
+    if (!open) return 'An enemy hunts the hero, but no leaves thin out in front of it';
+    if (!shut) return 'Leaves stay thin although no enemy is left';
+  },
 };

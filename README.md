@@ -13,7 +13,8 @@ npm run check    # play the built game in a browser and report what is broken (n
 Every merge to `main` is built and published to https://aptyll.github.io/fun/ by `.github/workflows/pages.yml`, once GitHub Pages is
 switched on with "GitHub Actions" as its source. That page is public.
 
-Click or hold to walk, or use WASD. T talks to someone nearby, and so does clicking them. Scroll zooms. M turns all sound off and on. F shows frame rate, resolution and quality level. Add `?bench` to the address for a speed test you can copy.
+These are the keys at first; the Controls screen changes them, for controllers too, and Settings, Comfort has text size, less shaking and more.
+Click or hold to walk, or use WASD. T talks to someone nearby, and so does clicking them. Scroll zooms. N turns all sound off and on. F shows frame rate, resolution and quality level. Add `?bench` to the address for a speed test you can copy.
 With a controller: left stick or d-pad walks, right stick aims, X or right trigger attacks, A dodges, Y, B and RB are abilities, LB talks, View is the inventory and Menu pauses (same places on PlayStation and Nintendo).
 Right mouse button or 1 attacks toward the mouse; hold it to keep swinging. Space dodges. Q spins, E leaps and slams, R sends a wave of embers.
 Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
@@ -66,6 +67,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/game/save.ts` | Saved progress, one named section per part of the game |
 | `src/game/stats.ts` | The hero's numbers: base values plus named bonuses from gear and upgrades |
 | `src/game/ground.ts` | Walking: standing height, and moving around props, bodies and the cliff edge |
+| `src/input/` | One layer for keyboard, mouse and controller. `bindings.ts` says which key does what, and remembers the player's changes |
 | `src/enemies/enemies.ts` | Places a map's fights, wakes enemies in waves and shares out turns to attack. `docs/ENEMIES.md` says how each one fights |
 | `src/enemies/enemy.ts`, `body.ts` | What all enemies share: senses, walking, reactions; joints, planted feet and falling apart |
 | `src/enemies/hazards.ts` | Lobbed shells and lingering mist |
@@ -177,3 +179,29 @@ python3 tools/sounds/build.py          # writes src/audio/bank/effects.mp3 and e
 
 They are layered from earshot by Leon Lin (MIT, partly from public domain recordings) and sounds by Kenney (CC0), plus synthesised weight and air.
 The licence and full credits ship in `public/sounds/CREDITS.txt`: keep them.
+
+### Balance
+
+`src/audio/mix.ts` decides how loud each family of sounds is, how many may sound at once and who gives way, by the start of a sound's name.
+For a new sound, a good name is enough:
+
+- `warn.` says a blow is coming. It is never pushed down, and everything else makes room while it sounds. Use it for nothing else, or it stops meaning anything.
+- `enemy.` is what enemies do besides: steps, effort, idle sounds. At most five at once, and the first to give way in a crowd.
+- `boss.`, `hit.`, `break.`, `loot.`, `step.` and `ui.` are the families that exist today. Give a new sound the level its neighbours have in `recipes.py`.
+
+To check a change, record real stretches of play and measure them. Nothing is drawn, so all six scenes take about a minute:
+
+```sh
+node tools/mix.mjs --out=/tmp/mix                # or one scene: explore, rain, boss, travel, menus, loot. --watch=warn.,hurt picks sounds to follow
+python3 tools/mix_report.py /tmp/mix             # needs numpy and scipy
+```
+
+| What | Aim |
+| --- | --- |
+| Exploring, overall | -23 LUFS, give or take 1 |
+| Fights, overall | at most 5 louder than exploring |
+| Loudest moment against the 3 seconds before | at most +6 |
+| Limiter holding back more than 1 dB | under 2% of the time |
+| Each warning stands out, headphones and laptop | 45% on average, no single one under 25% |
+
+New music: exploring at -20 LUFS and fights at about -18 in the file, as `build.py` masters them. New ambience: 7 to 10 under the music.
