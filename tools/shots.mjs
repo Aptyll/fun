@@ -24,6 +24,9 @@ const PLACES = {
     east: { x: 32, z: -2.4, h: 1.4, fx: 34, zoom: 1.3 },
   },
   moonwater: {
+    falls: { x: -1.6, z: 27.8, h: 2.4, fx: 1.4, fz: 25.4, zoom: 1.2 },
+    behind: { x: 1.2, z: 22.2, h: 3.3, fz: 23.4, zoom: 0.8 },
+    stairhead: { x: -5.4, z: 18.6, h: 0.2, fz: 20.4, zoom: 1.1 },
     key: { x: -3.4, z: 1.2, h: 2.2, fx: -1.4, fz: -0.2, zoom: 1.12 },
     pool: { x: -8.6, z: 1.8, h: 3.4, fx: -9.4, fz: -1.6, zoom: 0.85 },
     bridge: { x: -19, z: 6, h: -1.6, zoom: 1.05 },

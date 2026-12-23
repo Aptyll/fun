@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { patch } from '../../render/material';
 import type { Assets } from '../../world/assets';
 import { Builder, canopy, col, grassMaterial, leaf, leafMaterial, type Pad, type Palette, petalMaterial, shuffle, tagged, tuft, UP } from '../../world/foliage';
-import { block, edgeDist, fbm2, heightAt, noise2, pathDist, type P2, rng, smooth } from '../../world/layout';
+import { block, rimDist as edgeDist, fbm2, heightAt, noise2, pathDist, type P2, rng, smooth } from '../../world/layout';
 import type { GlowPool } from '../../world/light';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
 import { trodden } from './finds';
-import { at, type Bloom, built, CYAN, drained, GATE, LOWER, ROSE, pool, POOLS, RUNS, TURN, UPPER, URNS, uv, VIOLET, waterLevel } from './plan';
+import { at, type Bloom, built, CYAN, drained, GATE, land, LOWER, ROSE, pool, POOLS, RUNS, TURN, UPPER, URNS, uv, VIOLET, waterLevel } from './plan';
+import { shelfHead } from './shelfplan';
 
 export const BLOSSOM: Palette = { gap: col('#1b1230'), deep: col('#54306e'), mid: col('#a765ad'), top: col('#e9aedb'), accent: col('#fff0fb') };
 export const WILLOW: Palette = { gap: col('#06141a'), deep: col('#12424a'), mid: col('#2c7a74'), top: col('#79c4ae'), accent: col('#c6f2dc') };
@@ -29,7 +30,7 @@ export const TREES: Tree[] = [
 
 const wetAt = (x: number, z: number) => {
   const [u, v] = uv(x, z), p = POOLS.find((q) => u > q.u[0] && u < q.u[1] && v > q.v[0] && v < q.v[1]);
-  return p ? { y: waterLevel(p), deep: waterLevel(p) - heightAt(x, z), p } : null;
+  return p ? { y: waterLevel(p), deep: waterLevel(p) - land(x, z), p } : null;
 };
 
 // ---------------------------------------------------------------- where things grow
@@ -95,13 +96,15 @@ export function garden(): Garden {
       if (r() < 0.10) { g.blooms.push({ x, y, z, size: 1.4, c: VIOLET }); g.lights.push(pool(x, z + 0.4, 2.2, VIOLET, 0.55)); }
     }
   }
-  return (grown = g);
+  // sown on the garden as it was before the shelf below it, so nothing else moved; what stood in the way of the stair is taken out
+  const stays = (x: number, z: number) => edgeDist(x, z) > -0.5 && shelfHead(x, z) < 0.4, kept = (l: Placement[]) => l.filter(({ m: { elements: e } }) => stays(e[12], e[14]));
+  return (grown = { pads: g.pads.map(kept), lotus: kept(g.lotus), bud: kept(g.bud), bells: kept(g.bells), stars: g.stars, blooms: g.blooms.filter((b) => stays(b.x, b.z)), lights: g.lights.filter(([x, z]) => stays(x, z)) });
 }
 
 // ---------------------------------------------------------------- shapes
 
 /** A round floating leaf with a notch, pale veins and a lifted rim. */
-function lily(seed: number): THREE.BufferGeometry {
+export function lily(seed: number): THREE.BufferGeometry {
   const b = new Builder(), r = rng(seed), N = 15, open = 0.32, mid = col('#296650'), rim = col('#6cae88'), deep = col('#16433e'), c = new THREE.Color(), rows: number[][] = [];
   const o = b.v(new THREE.Vector3(0, 0.012, 0), UP, rim, 0, 0);
   for (const [t, y] of [[0.35, 0.004], [0.8, 0.008], [1, 0.05]]) {
@@ -121,7 +124,7 @@ function lily(seed: number): THREE.BufferGeometry {
 }
 
 /** Cupped petals in rings round a gold heart. `open` runs from a closed bud to a full flower. */
-function lotus(seed: number, open: number): THREE.BufferGeometry {
+export function lotus(seed: number, open: number): THREE.BufferGeometry {
   const b = new Builder(), r = rng(seed), base = col('#fff3ea'), tip = col('#f2b0b8'), side = new THREE.Vector3(), d = new THREE.Vector3(), c = new THREE.Color();
   for (const [n, tilt, L, W, y] of [[9, 0.32, 0.36, 0.15, 0.02], [8, 0.75, 0.34, 0.15, 0.04], [6, 1.12, 0.29, 0.13, 0.06]]) for (let i = 0; i < n; i++) {
     const a = (i / n) * 6.283 + tilt * 4 + (r() - 0.5) * 0.12, rise = 1.45 - (1.45 - tilt) * open;
@@ -141,7 +144,7 @@ function lotus(seed: number, open: number): THREE.BufferGeometry {
 }
 
 /** Tall stems bowed under rows of hanging bells. */
-function moonbell(seed: number): THREE.BufferGeometry {
+export function moonbell(seed: number): THREE.BufferGeometry {
   const b = new Builder(), r = rng(seed), green = col('#3f8f7c'), pale = col('#c4f4ff'), blue = col('#3a9ae0'), n = new THREE.Vector3(0, 1, 0.2).normalize();
   for (let i = 0; i < 3; i++) {
     const a = r() * 6.28, h = 0.62 + r() * 0.4, ph = r() * 6.28, bend = 0.34 + r() * 0.16, dx = Math.cos(a), dz = Math.sin(a), ox = dx * 0.06, oz = dz * 0.06;
@@ -204,7 +207,7 @@ function reeds(seed: number): THREE.BufferGeometry {
 }
 
 /** Vertex-coloured petals that shine by themselves. */
-const glowing = (power: number) => patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }), {
+export const glowing = (power: number) => patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }), {
   wind: 'leaf',
   // green parts stay unlit: only petals, which are paler and less green than leaves, give light
   color: `totalEmissiveRadiance += diffuseColor.rgb*diffuseColor.rgb * ${power.toFixed(2)} * smoothstep(0.30, 0.55, max(diffuseColor.r, diffuseColor.b)) * (0.85 + 0.15*sin(uTime*1.3 + vWPos.x*2.0 + vWPos.z*1.7));`,

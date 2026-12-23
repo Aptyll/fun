@@ -3,11 +3,12 @@ import { U } from '../../render/material';
 import type { Pipeline } from '../../render/pipeline';
 import { rng } from '../../world/layout';
 import { additive } from '../../world/fx';
+import type { Bloom } from './plan';
 import { garden } from './plants';
 
 /** A soft halo round every flower that gives light, breathing slowly. */
-export function buildHalos(pipe: Pipeline): THREE.Mesh {
-  const B = garden().blooms, g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1);
+export function buildHalos(pipe: Pipeline, more: Bloom[] = []): THREE.Mesh {
+  const B = [...garden().blooms, ...more], g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1);
   g.index = pl.index; g.setAttribute('position', pl.getAttribute('position')); g.setAttribute('uv', pl.getAttribute('uv'));
   g.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(B.flatMap((b) => [b.x, b.y, b.z, b.size])), 4));
   g.setAttribute('aC', new THREE.InstancedBufferAttribute(new Float32Array(B.flatMap((b) => b.c.toArray())), 3));

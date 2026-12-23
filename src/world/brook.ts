@@ -11,7 +11,7 @@ export interface Fall { x: number; y: number; z: number; heading: number; w: num
  * feed it and carry it off. Moonwater Gardens has its own great mirror; this one is shallow, bright and cheap: one read of the finished
  * picture for the bed, no reflection pass.
  */
-export interface Brook { level: number; area: [x0: number, z0: number, x1: number, z1: number]; flow: P2[]; falls: Fall[] }
+export interface Brook { level: number; area: [x0: number, z0: number, x1: number, z1: number]; flow: P2[]; falls: Fall[]; /** The falling water thins out where the hero stands behind it. */ parts?: boolean; /** Colours foam, falls and glints, for light that is not the sun's. */ tint?: THREE.Color }
 
 export const waterUniforms = (pipe: Pipeline) => ({ ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, uSunMap: U.uSunMap, uSunRect: U.uSunRect, uGleam: U.uGleam, uAirlit: U.uAirlit });
 export const WATER_HEAD = /* glsl */ `
@@ -20,7 +20,7 @@ float viewZ(float d){ return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x)); }
 float day(vec3 p){ return smoothstep(0.1, 0.8, texture2D(uSunMap, (p.xz - uSunRect.xy)*uSunRect.zw).r); }`;
 export const over = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation } as const;
 
-export function buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flow, falls }: Brook): THREE.Object3D[] {
+export function buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flow, falls, parts, tint = new THREE.Color(1, 1, 1) }: Brook): THREE.Object3D[] {
   const shared = waterUniforms(pipe);
 
   // --- the surface, wherever the bed lies under it. Each corner knows its depth, the way the water runs there and how fast
@@ -55,12 +55,12 @@ export function buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flow
   g.setAttribute('aRun', new THREE.Float32BufferAttribute(run, 3));
   g.setAttribute('aDeep', new THREE.Float32BufferAttribute(deep, 2));
   g.setIndex(idx);
-  const lands = falls.filter((f) => f.to > level - 1).map((f) => new THREE.Vector3(f.x + Math.sin(f.heading) * f.out, f.z + Math.cos(f.heading) * f.out, f.w));
+  const lands = falls.filter((f) => f.to > level - 1).map((f) => new THREE.Vector3(f.x + Math.sin(f.heading) * f.out, f.z + Math.cos(f.heading) * f.out, Math.min(f.w, 1.3)));
   const water = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    ...over, defines: { LANDS: Math.max(1, lands.length) }, uniforms: { ...shared, uHero: U.uHero, uLand: { value: lands.length ? lands : [new THREE.Vector3(1e4, 1e4, 0)] } },
+    ...over, defines: { LANDS: Math.max(1, lands.length) }, uniforms: { ...shared, uHero: U.uHero, uTint: { value: tint }, uLand: { value: lands.length ? lands : [new THREE.Vector3(1e4, 1e4, 0)] } },
     vertexShader: 'attribute vec3 aRun; attribute vec2 aDeep; varying vec3 vP, vR; varying vec2 vD; void main(){ vP=position; vR=aRun; vD=aDeep; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
     fragmentShader: WATER_HEAD + /* glsl */ `
-      varying vec3 vP, vR; varying vec2 vD; uniform vec3 uHero, uLand[LANDS];
+      varying vec3 vP, vR; varying vec2 vD; uniform vec3 uHero, uTint, uLand[LANDS];
       void main(){
         vec2 suv=gl_FragCoord.xy/uRes; float mz=viewZ(gl_FragCoord.z), sz=viewZ(texture2D(tDepth,suv).r);
         if (sz<mz-0.004 || vD.x<0.0) discard;
@@ -89,20 +89,20 @@ export function buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flow
         vec3 R=reflect(ray,N);
         col=mix(col,uGleam*(0.55+0.35*R.y),clamp(F*1.6+0.06,0.0,0.75));
         float glint=pow(max(0.0,dot(normalize(R),normalize(vec3(0.42,0.80,-0.42)))),90.0);
-        col+=vec3(1.5,1.15,0.75)*uAirlit*glint*sunny*1.6;
+        col+=vec3(1.5,1.15,0.75)*uAirlit*uTint*glint*sunny*1.6;
         float lip=smoothstep(0.075,0.0,abs(vD.x-0.045-0.02*sin(uTime*1.3+dot(vP.xz,vec2(3.1,2.3)))))*0.35;
         foam=clamp(foam,0.0,1.0)*0.85+lip+smoothstep(0.62,0.80,streak)*0.30*fast+smoothstep(1.1,0.1,vD.y)*smoothstep(0.42,0.62,streak)*0.7;
-        col+=vec3(0.50,0.58,0.58)*uAirlit*foam*(0.30+0.75*sunny);
+        col+=vec3(0.50,0.58,0.58)*uAirlit*uTint*foam*(0.30+0.75*sunny);
         float a=smoothstep(0.0,0.05,vD.x)*smoothstep(-0.42,-0.1,vD.y);
         gl_FragColor=vec4(col*a,a);
       }`,
   }));
   water.renderOrder = -10;
-  return [water, ...buildFalls(pipe, falls)];
+  return [water, ...buildFalls(pipe, falls, false, parts, tint)];
 }
 
 /** Only the falling water and its spray, for water that leaves some other pool. `warm` makes the spray steam: bigger, slower, rising. */
-export function buildFalls(pipe: Pipeline, falls: Fall[], warm = false): THREE.Object3D[] {
+export function buildFalls(pipe: Pipeline, falls: Fall[], warm = false, parts = false, tint = new THREE.Color(1, 1, 1)): THREE.Object3D[] {
   const shared = waterUniforms(pipe);
   // --- falling water
   const fp: number[] = [], fq: number[] = [], fi: number[] = [];
@@ -117,16 +117,20 @@ export function buildFalls(pipe: Pipeline, falls: Fall[], warm = false): THREE.O
   const fg = new THREE.BufferGeometry();
   fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setAttribute('aFall', new THREE.Float32BufferAttribute(fq, 4)); fg.setIndex(fi);
   const sheet = new THREE.Mesh(fg, new THREE.ShaderMaterial({
-    ...over, side: THREE.DoubleSide, uniforms: shared,
+    ...over, side: THREE.DoubleSide, defines: parts ? { PARTS: 1 } : {}, uniforms: { ...shared, uHero: U.uHero, uTint: { value: tint } },
     vertexShader: 'attribute vec4 aFall; varying vec4 vF; varying vec3 vP; void main(){ vF=aFall; vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-    fragmentShader: WATER_HEAD + /* glsl */ `varying vec4 vF; varying vec3 vP;
+    fragmentShader: WATER_HEAD + /* glsl */ `varying vec4 vF; varying vec3 vP; uniform vec3 uHero, uTint;
       void main(){
         float soft=clamp((viewZ(texture2D(tDepth,gl_FragCoord.xy/uRes).r)-viewZ(gl_FragCoord.z)+0.05)/0.15,0.,1.); if (soft<=0.0) discard;
         float drop=vF.y, along=sqrt(drop+0.05)*1.4+drop*0.22-uTime*1.5, torn=smoothstep(0.0,0.9,drop/vF.z);
         float a=texture2D(uNoise,vec2(vF.x*0.55,along*0.19)).g, b=texture2D(uNoise,vec2(vF.x*1.6+0.3,along*0.34)).r, streak=smoothstep(0.30,0.80,a*0.6+b*0.5);
         float side=smoothstep(0.02,0.16+0.12*torn,min(vF.w,1.0-vF.w)+(b-0.55)*0.18);
         float al=clamp(mix(0.70,0.38,torn)+streak*0.6-torn*(1.0-streak)*0.45,0.0,0.92)*side*soft*smoothstep(0.0,0.12,drop+0.03), gone=smoothstep(10.0,34.0,drop); al*=1.0-gone;
-        vec3 c=mix(vec3(0.10,0.20,0.22),vec3(0.86,0.96,1.0),streak*0.8+0.1)*uAirlit*(0.45+0.65*day(vP));
+        #ifdef PARTS
+        vec3 to=uHero+vec3(0.0,0.9,0.0)-cameraPosition, me=vP-cameraPosition; float far=length(to), here=dot(me,to/far);
+        al*=1.0-0.88*smoothstep(1.7,0.6,length(me-to/far*here)+(b-0.5)*0.7)*smoothstep(-0.5,0.3,far-here)*smoothstep(9.0,7.0,length(vP.xz-uHero.xz));
+        #endif
+        vec3 c=mix(vec3(0.10,0.20,0.22),vec3(0.86,0.96,1.0),streak*0.8+0.1)*uAirlit*uTint*(0.45+0.65*day(vP));
         gl_FragColor=vec4(mix(c,uGleam*0.8,smoothstep(4.0,24.0,drop)*0.7)*al,al);
       }`,
   }));

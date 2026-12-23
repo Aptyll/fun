@@ -1,5 +1,6 @@
 import { around, type PropPlan } from '../../props/plan';
 import { heightAt } from '../../world/layout';
+import { SHELF_CHESTS } from './shelfplan';
 import type { SunPool } from '../../world/light';
 import { at, level, MOON_POOLS, TURN, uv } from './plan';
 
@@ -26,6 +27,7 @@ export const FINDS: PropPlan = {
     { id: 'walk', kind: 'chest', ...spot(-4.4, -12.6, -0.6) },
     { id: 'court', kind: 'chest', ...spot(-30.2, -7.9, -0.2), sealed: true, items: 3 },
     { id: 'lawn', kind: 'coffer', ...spot(-32.6, 16.6, 0.3), sealed: true, best: 'magic' },
+    ...SHELF_CHESTS,
     { id: 'aqueduct', kind: 'coffer', ...spot(-46.6, -16.4, 0.2), best: 'rare' },
   ],
   puzzles: [
