@@ -39,7 +39,7 @@ export class Talk {
   private then?: () => void;
   private note = '';
   private shown = '';
-  private key = '';
+  private readonly key = '<kbd><button-hint for="interact">T</button-hint></kbd>';
   private at = new THREE.Vector3();
   private size = { w: 0, h: 0 };
   private wanted: Speaker | null = null; // clicked from afar: talk on arrival
@@ -51,9 +51,6 @@ export class Talk {
     this.box.id = 'talk';
     this.box.setAttribute('role', 'status');
     document.body.append(this.box);
-    const label = () => { this.key = `<kbd><button-hint for="interact">${input.device === 'touch' ? 'Tap' : 'T'}</button-hint></kbd>`; };
-    label();
-    input.onDevice(label);
     input.on('interact', () => this.press());
     this.box.addEventListener('pointerdown', (e) => { if (!input.paused) { e.stopPropagation(); this.press(true); } });
     view.addEventListener('pointerdown', (e) => {
