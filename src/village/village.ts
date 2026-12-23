@@ -23,6 +23,8 @@ const EMBER = rgb(1.3, 0.62, 0.22);
 const EDGE = 4.6; // metres over which the light's edge fades in, with its raggedness: a house is fully lit this far behind it
 const LIGHT = 150, FAR = 28; // the great lamp's own light: strength and reach
 
+const EVERYWHERE = 500; // metres: past the ends of any map, where the light stops growing
+
 type When = 'lit' | 'awake';
 
 /**
@@ -120,7 +122,7 @@ export class Village {
       const [a, from] = front[i - 1], [b, to] = front[i];
       if (s < b) return dist(from) + (dist(to) - dist(from)) * smoothstep(s, a, b);
     }
-    return dist(front[front.length - 1][1]) + 2 * (s - front[front.length - 1][0]) ** 2; // and on, to the ends of the map
+    return Math.min(EVERYWHERE, dist(front[front.length - 1][1]) + 2 * (s - front[front.length - 1][0]) ** 2); // and on, to the ends of the map
   }
 
   private tell(when: When) {
