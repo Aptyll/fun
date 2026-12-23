@@ -20,6 +20,7 @@ The hero alone is about 67 k. Aim for 15 k triangles or fewer for an enemy that 
 ## Rules that keep it cheap
 
 - **Place still scenery with `instanced()`.** Only the copies in view are drawn, and one model is one draw call however often it appears (`src/world/herd.ts`). Its shadow is drawn once and kept. Anything else that casts a shadow is redrawn into the sun map every frame.
+- **Let things that stand still be skipped off screen.** `roaming()` in `src/world/cards.ts` is only for effects that follow the view. For one that stands in a place but is moved about by its shader, give its shape a `boundingSphere` that covers how far it gets (`src/world/fx.ts`).
   Changing the count, visibility or matrices of still scenery is noticed, but costs one full redraw, so do not do it every frame.
 - **Hidden surfaces are not painted.** Big solid models and tree crowns are drawn twice: first only their depth, then the paint, and whatever turns out to be hidden is
   skipped (`src/render/first.ts`). Before this every pixel was painted 1.8 to 3.6 times, now 1.2 to 1.5. `Herd` picks what is worth it: models with at least 6 square metres
