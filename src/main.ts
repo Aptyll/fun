@@ -15,13 +15,21 @@ import { Music } from './audio/music';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { HealthBar } from './ui/healthbar';
+import * as loading from './ui/loading';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
 const previewFx = query.has('fx') || import.meta.env.VITE_FX === '1'; // practice targets for combat effects
 const still = query.has('still'); // frames are requested one at a time by tools/shots.mjs
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
+const renderer = (() => {
+  try {
+    return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
+  } catch (e) {
+    loading.fail('This browser could not start 3D graphics (WebGL 2). Try an up to date Chrome, Edge, Firefox or Safari with hardware acceleration on.');
+    throw e;
+  }
+})();
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the grade pass encodes to sRGB itself
 renderer.shadowMap.enabled = true;
@@ -90,6 +98,7 @@ function resize() {
 
 async function start() {
   const A = await loadAssets();
+  await loading.arrived();
   U.uNoise.value = A.noise;
   U.uSunMap.value = sunMap();
   U.uSunRect.value.copy(SUN_RECT);
@@ -179,7 +188,6 @@ async function start() {
     pipe.render(scene, fx, camera, focus);
   };
 
-  const veil = document.querySelector('#veil')!;
   if (still) {
     Object.assign(window, {
       fun: {
@@ -215,7 +223,7 @@ async function start() {
         },
       },
     });
-    veil.remove(); document.querySelector('#hint')!.remove();
+    loading.remove(); document.querySelector('#hint')!.remove();
     document.documentElement.dataset.ready = '1';
     return;
   }
@@ -246,7 +254,7 @@ async function start() {
     }
     requestAnimationFrame(loop);
   };
-  requestAnimationFrame((n) => { last = n; loop(n); veil.classList.add('gone'); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); });
   const hint = document.querySelector<HTMLElement>('#hint')!;
   if (preview) hint.textContent = 'Plays by itself. Take over any time: 1 attack, 2 spin, 5 drop one of each rarity, WASD or click to walk.';
   setTimeout(() => { hint.style.opacity = '0'; }, 20000);
@@ -254,5 +262,5 @@ async function start() {
 
 start().catch((e) => {
   console.error(e);
-  document.querySelector('#veil')!.textContent = 'The world could not load. Check that WebGL 2 is available, then reload.';
+  loading.fail('The world could not load. Check your connection, then reload the page.');
 });
