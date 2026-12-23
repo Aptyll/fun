@@ -23,7 +23,8 @@ await page.evaluate((text) => {
   window.last = one('bram', 'Bram', 12, 'forgeheart', 100);
 }, +(flags.text ?? 0));
 mkdirSync('shots/party', { recursive: true });
-await page.waitForTimeout(700);
+await page.screenshot(); // the first picture still shows them on their way in
+await page.waitForTimeout(1800);
 const shoot = (name) => page.screenshot({ path: `shots/party/${name}-${width}x${height}.jpg`, quality: 92, type: 'jpeg' });
 await shoot('three');
 const box = await page.locator('#party .face').first().boundingBox();
