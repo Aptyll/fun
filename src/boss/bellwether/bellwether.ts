@@ -44,7 +44,7 @@ export class Bellwether extends Boss<ClipName> {
   heading = home.heading;
   state: State = 'asleep';
   protected readonly dust = DRIFT; protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
-  protected bar = new BossBar(NAME, this.health, PARTS);
+  protected bar = new BossBar(NAME, this.health, PARTS, this.balance);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
   private ice = new LakeIce(HOLE.most, (SNOWBALL.side * 2 + 1) * 3, HOLE.radius);
   private white: Whiteout; private glow: PropGlow;
@@ -88,13 +88,16 @@ export class Bellwether extends Boss<ClipName> {
 
   // ------------------------------------------------------------ as a fighter
 
-  /** It stands and listens: the moment to strike. */
-  get open() { return this.listening; }
+  /** It stands and listens, or its balance broke: the moment to strike. */
+  get open() { return this.helpless; }
+  /** Its forelegs are through the ice, it listens, or it is on its knees. */
+  protected get helpless() { return this.listening || this.balance.open || this.act?.name === 'stuck'; }
   get armour() { return this.open ? ARMOUR.open : ARMOUR.wool; }
   get safe() { return this.state === 'shift' || this.state === 'leave'; }
   get fighting() { return this.state !== 'asleep' && this.state !== 'leave' && this.state !== 'calm'; }
   /** The bell hangs low enough to strike. */
-  get low() { const a = this.act, w = a && this.state === 'move' && BELL_LOW[a.name]; return !!w && this.crust > 0 && a.t > w[0] && a.t < w[1]; }
+  /** Not while its balance is broken: one opening must not lead straight into the next. */
+  get low() { if (this.balance.open) return false; const a = this.act, w = a && this.state === 'move' && BELL_LOW[a.name]; return !!w && this.crust > 0 && a.t > w[0] && a.t < w[1]; }
   /** Where to stand for it, on the ground. */
   get bell() { const p = this.body.point('bell', 0, -0.5, 0); return p.setY(floorAt(p.x, p.z)); }
   /** The bell can also be struck by itself. */
@@ -106,7 +109,15 @@ export class Bellwether extends Boss<ClipName> {
     if (hit.fatal) return this.soften();
     if (this.state === 'asleep') return this.wake();
     if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) return this.shift();
+    if (hit.broke) return this.topple();
     if (hit.from === this.s.hero && !hit.echo && !hit.lingering) this.tap();
+  }
+
+  /** Sinks down on the ice with its head low, out of breath. */
+  protected topple() {
+    this.calmDown(); this.clear();
+    this.vel.set(0, 0, 0); this.up = 0; this.shake = 1; this.state = 'move';
+    this.play('pant', { end: this.balance.opens }, 0.08);
   }
 
   /** A blow from in front while its head hangs: ice comes off the bell. */
@@ -526,6 +537,7 @@ export class Bellwether extends Boss<ClipName> {
       this.away = Math.hypot(hero.pos.x - arena.x, hero.pos.z - arena.z) > PLACE.leash || hero.health.dead ? this.away + dt : 0;
       if (this.away > 1.2) this.leave();
     }
+    this.poise(dt);
     this.melt(dt); this.roll(dt); this.spread(0);
     // the crust grows back a piece at a time
     if (!(this.state === 'calm')) for (let k = 0; k < BELL.crust; k++) if (k < this.crust && body.crust[k] < 1) body.crust[k] = Math.min(1, body.crust[k] + dt * 0.9);
