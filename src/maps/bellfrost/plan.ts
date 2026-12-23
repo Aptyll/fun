@@ -1,3 +1,4 @@
+import { type Causeway, deck } from '../../world/causeway';
 import type { CanyonPlan } from '../../world/canyon';
 import type { Lamp } from '../../world/dress';
 import { fbm2, noise2, smooth, type Layout, type P2 } from '../../world/layout';
@@ -22,6 +23,9 @@ const DRIFTS: [number, number, number, number, number][] = [
   [8.8, -13.0, 3.0, 1.6, 1.3], [-6.4, -13.2, 2.6, 1.4, 1.3], [-11.6, 6.4, 2.2, 0.7, 1.6], [12.6, 6.4, 2.0, 0.8, 1.2], [-3.4, 9.7, 2.2, 0.6, 2], [4.4, 16.0, 2.4, 0.9, 1.6], [-14.6, 14.8, 2.8, 1.1, 1.4],
 ];
 
+/** The bridge from the Amber Cliffs arrives on the south rim. */
+export const SOUTH_ROAD: Causeway = { x: -20.8, z: 17.2, heading: -0.12 };
+
 export const LAYOUT: Layout = {
   outline: [
     [-37, -7], [-30, -12.4], [-21, -16.4], [-10, -18.6], [4, -19], [17, -18], [28, -15.6], [35.4, -11], [37.6, -3.6], [34.4, 4.4],
@@ -34,7 +38,9 @@ export const LAYOUT: Layout = {
     { w: 2.0, pts: [[10.4, 0.6], [15, -0.6], [20, -2.6], [27, -4.4]] },
     { w: 1.0, pts: [[-19, 1.6], [-17.2, -2.4], [-14.6, -6.2]] },
     { w: 1.2, pts: [[-20, 1.6], [-19.4, 7], [-13, 11.4], [-3, 13], [6, 12.4], [13, 9], [16.4, 3.6], [17, -1.2]] },
+    { w: 1.7, pts: [[-19.4, 6], [-19.2, 10], [-20.2, 13.6], [-20.7, 17.8]] },
   ],
+  ledges: [deck(SOUTH_ROAD)],
   relief(x, z, h) {
     const wind = fbm2(x * 0.22 + 40, z * 0.5 + 40, 201);
     h += Math.min(1, Math.abs(h) * 3) * (wind - 0.45) * 0.7; // long dunes; paving sits at zero and stays flat

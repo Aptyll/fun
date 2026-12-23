@@ -18,7 +18,11 @@ export interface Layout {
 }
 
 /** A place below or above the main ground. `floor` is its height, given the height `h` the rolling ground would have; `under` is how far the soil lies below that, where something is built on it. */
-export interface Ledge { outline: P2[]; floor(x: number, z: number, h: number): number; under?(x: number, z: number): number }
+export interface Ledge {
+  outline: P2[]; floor(x: number, z: number, h: number): number; under?(x: number, z: number): number;
+  /** Something built, such as a bridge: no soil, cliff or paving belongs to it. */
+  built?: boolean;
+}
 
 function catmull(c: P2[], closed: boolean, sub: number): P2[] {
   const n = c.length, out: P2[] = [];
@@ -127,6 +131,12 @@ export function ledgeAt(x: number, z: number) {
 export function edgeDist(x: number, z: number): number {
   const d = rimDist(x, z), k = LEDGES.length ? ledgeAt(x, z) : null;
   return k && k.d > d ? k.d : d;
+}
+
+/** The same, counting only soil: bridges and the like are left out. */
+export function soilDist(x: number, z: number): number {
+  const d = rimDist(x, z), k = LEDGES.length ? ledgeAt(x, z) : null;
+  return k && !k.ledge.built && k.d > d ? k.d : d;
 }
 
 function ringDist(ring: Lines, x: number, z: number): number {

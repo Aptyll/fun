@@ -11,6 +11,7 @@ import type { MapDef } from './maps/map';
 import { loadAssets, prefetch, spare } from './world/assets';
 import { Press } from './world/squeeze';
 import { hurry, letGo, refine, survive } from './world/refine';
+import { MIST, onDeck } from './world/causeway';
 import * as layout from './world/layout';
 import { TELEPORTER } from './world/layout';
 import { WayOn } from './world/way';
@@ -38,6 +39,7 @@ import { soundBoss } from './boss/sounds';
 import { type Find, Props } from './props/props';
 import { read, takeTurn, write } from './game/save';
 import { found } from './props/found';
+import { type Crossing, landing, Walker } from './game/crossing';
 import { Eye } from './game/eye';
 import { Fall } from './game/fall';
 import * as journey from './game/journey';
@@ -57,6 +59,7 @@ import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
 import { Hud, slots } from './ui/hud';
 import * as loading from './ui/loading';
+import * as mist from './ui/mist';
 import { pauseMenu } from './ui/pause';
 import { elsewhere } from './ui/elsewhere';
 import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
@@ -222,7 +225,7 @@ async function start() {
   const sign = document.querySelector<HTMLElement>('#sign')!;
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let armed = true, travelling = false; // armed: the hero has been off the pad since the last jump
-  const travel = async (next: MapDef) => {
+  const travel = async (next: MapDef, spot = next.arrive) => {
     await Promise.all([loadAssets(next.skin), Enemies.fetch(next.encounters)]); // download before letting go of the old map, so a lost connection leaves it standing
     loot.leave();
     events.leave();
@@ -244,7 +247,7 @@ async function start() {
     spare(next.skin);
     if (!still) await hurry(Promise.race([refine(), wait(2500)])); // sharpen what this map brought while the veil is down
     await pipe.warm(scene, fx, camera);
-    hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
+    hero.place(spot.x, spot.z, spot.heading);
     home = next.arrive;
     input.reset(); armed = false;
     eye.jump(hero.pos.x, hero.pos.z);
@@ -254,13 +257,16 @@ async function start() {
   loot.loot.here = world.map.id;
   journey.arrive(world.map.id);
   for (const m of ROUTE) if (visited(m.name)) journey.arrive(m.id); // places seen before the game kept this list
-  const jump = async (next: MapDef) => {
+  /** Travels by portal, behind the loading screen, or over a bridge, behind its mist. */
+  const jump = async (next: MapDef, by?: Crossing) => {
     travelling = true;
     sign.style.opacity = '0';
-    loading.lower(next.loading);
+    if (!by) loading.lower(next.loading);
+    else mist.turn(next.mood);
     try {
-      await wait(450); // the veil closes first
-      await travel(next);
+      if (!by) await wait(450); // the veil closes first
+      await travel(next, by && landing(by));
+      if (by?.onto) walker.ashore(by.onto);
       journey.arrive(next.id, true);
       sign.textContent = next.name;
       caption.arrive(next.name);
@@ -271,11 +277,19 @@ async function start() {
       sign.textContent = 'The way is closed. Check your connection, then step on again.';
       sign.style.opacity = '1';
       armed = false;
+      if (by) { const [x, z] = onDeck(by.from, MIST.free - 1); hero.place(x, z, by.from.heading + Math.PI); eye.jump(x, z); } // back out of the mist
     }
     world.charge = 0;
     travelling = false;
-    loading.lift();
+    if (!by) return loading.lift();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // the first picture of a land takes longest: it is drawn behind the mist
+    mist.open();
   };
+  const walker = new Walker(
+    (to) => { mist.gather(); void prefetch(to.skin).then(() => Enemies.fetch(to.encounters)).catch(() => {}); },
+    () => { events.leave(); void mist.close(world.map.mood); },
+    (way) => void jump(way.to, way),
+  );
   /** Opens the travel map with the next place already picked. Every portal does the same, and none is ever locked. */
   const consult = () => atlas({
     route: ROUTE, here: world.map.id, been: journey.been, ahead: journey.ahead(ROUTE), next: after(world.map) === FIRST ? undefined : after(world.map).id,
@@ -341,6 +355,7 @@ async function start() {
         get ways() { return ways; },
         get world() { return world; },
         travel: (id: string) => travel(MAPS[id]).then(refine),
+        walker,
         atlas,
         ...stills({
           renderer, eye, hero, tick,
@@ -453,11 +468,12 @@ async function start() {
     t += dt;
     const held = screen.open ? 0 : dt; // the fight and the day wait while the gear screen is open
     portal(held);
+    if (!stage.on && !preview) walker.update(dt, world.map, hero);
     if (owed && !stage.on && !busy() && Math.hypot(hero.pos.x + 50, hero.pos.z + 3) < 7) void playEnding();
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
     for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move) && hero.affords(move)) strike(move);
-    hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
+    hero.update(dt, t, stage.steer ?? walker.steer ?? preview?.steer(input.move) ?? input.move, input.aim && !walker.steer ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));
     if (!busy() && !stage.on) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);

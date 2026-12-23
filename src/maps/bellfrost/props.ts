@@ -3,7 +3,7 @@ import { sounds } from '../../audio/ambience/sources';
 import type { Assets } from '../../world/assets';
 import { Dresser } from '../../world/dress';
 import { Builder, canopy, col, grassMaterial, leafMaterial, shuffle, tagged, tuft, type Palette } from '../../world/foliage';
-import { block, edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth, TELEPORTER } from '../../world/layout';
+import { block, rimDist as edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth, TELEPORTER } from '../../world/layout';
 import { instanced, place, type Placement } from '../../world/scatter';
 import { TURN } from './bell';
 import { barkMaterial, heapMaterial, needleMaterial, pine, trunk } from './pines';

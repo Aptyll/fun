@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { U, patch, type PatchOptions } from '../render/material';
 import type { Assets } from './assets';
-import { edgeDist, heightAt, pathDist, smooth, soilDepth } from './layout';
+import { heightAt, pathDist, smooth, soilDepth, soilDist } from './layout';
 import { buildPaving } from './paving';
 
 /** minX, minZ, width, depth in metres */
@@ -47,7 +47,7 @@ export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, dress?
   const step = 0.4, nx = Math.round(sx / step), nz = Math.round(sz / step);
   const pos: number[] = [], uv: number[] = [], idx: number[] = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const x = minX + i * step, z = minZ + j * step, e = edgeDist(x, z);
+    const x = minX + i * step, z = minZ + j * step, e = soilDist(x, z);
     if (e < -1.4) continue;
     id[j * (nx + 1) + i] = pos.length / 3;
     pos.push(x, heightAt(x, z) - soilDepth(x, z) - smooth(0.5, -1.4, e) * 5, z);

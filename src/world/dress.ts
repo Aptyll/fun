@@ -45,9 +45,9 @@ export class Dresser {
         let nx = dz / L, nz = -dx / L;
         if (inside(x + nx, z + nz)) { nx = -nx; nz = -nz; }
         const ry = Math.atan2(nx, nz) + (this.r() - 0.5) * 0.3, s = 0.95 + this.r() * 0.25;
-        const face = this.pick('cliff', 3), sink = this.r() * 0.35, tint = 0.86 + this.r() * 0.2, open = bare?.(x, z) || (ring === OUTLINE && (ledgeAt(x, z)?.d ?? -9) > -0.8);
+        const face = this.pick('cliff', 3), sink = this.r() * 0.35, tint = 0.86 + this.r() * 0.2, way = ring === OUTLINE ? ledgeAt(x, z) : null, gap = (way?.d ?? -9) > -0.8, open = bare?.(x, z) || (gap && !way!.ledge.built);
         if (!open) this.put(A.cliffs, face, place(x - nx * 1.35, heightAt(x, z) - 0.05 - sink, z - nz * 1.35, ry, [s, 1, s]), tint);
-        const put: Dresser['put'] = (...a) => { if (!open) this.put(...a); };
+        const put: Dresser['put'] = (...a) => { if (!open && !gap) this.put(...a); };
         // rim dressing: boulders and tumbled blocks right on the lip
         if (Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]) > 5.6 && !clear?.(x, z)) { // `open` still draws its random numbers, so the rest of the rim stays as it was
           if (this.r() < 0.55) put(A.stone, this.pick('rock', 5), place(x - nx * (0.4 + this.r()), heightAt(x, z) - 0.25, z - nz * (0.4 + this.r()), this.r() * 6.28, 0.8 + this.r() * 0.6), 0.95);
