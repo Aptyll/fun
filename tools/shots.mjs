@@ -9,6 +9,7 @@ const PLACES = {
     square: { x: 1.6, z: 5.6, h: 3.3, fx: 0, fz: 0.4, zoom: 1.15 },
     south: { x: 0, z: 26, h: 3.14, run: 0.9, fz: 22, zoom: 1.2 },
     loaf: { x: 0.6, z: -6.8, h: 3.3, fx: -1.4, fz: -12.6, zoom: 1.05 },
+    kitchen: { x: 1, z: -9.4, h: 2.8, fx: 1.6, fz: -13, zoom: 0.42 },
     kettle: { x: -9.6, z: -5, h: 4, fx: -13, fz: -8.6, zoom: 1.15 },
     foxes: { x: 8.4, z: -3.4, h: 2.1, fx: 12, fz: -6.6, zoom: 1.05 },
     unfinished: { x: -5.4, z: 8.6, h: 5.4, fx: -9.4, fz: 12, zoom: 1.15 },

@@ -4,6 +4,7 @@ import { type Layout, type P2, smooth } from '../../world/layout';
 import { along, type SunPool } from '../../world/light';
 import type { Haunt } from '../../social/haunts';
 import type { Home, VillageDef } from '../../village/plan';
+import marks from './marks.json';
 
 // Hearthwick from above. Homes stand in a ring round the great lamp. Each is two hoods with an open way between them that points at the lamp, so
 // its light passes through and throws the family's picture on the ground behind. Roads come in from the south and leave in the north, west and east.
@@ -142,8 +143,10 @@ export const KEEPERS = {
   trader: seat(STALLS[1], 0, -0.55, 'stall'),
 };
 
+/** Each family's sign, as a path in a square of 100. The same file cuts the boards in tools/blender/holds.py. */
+const MARK: Record<string, string> = marks;
 const homes: Home[] = [
-  ...HOLDS.map((h): Home => { const [x, z] = at(h, h.warm * 0.4, 0), [cx, cz] = at(h, h.warm * (h.w / 2 - 1.6), -h.d / 4); return { id: h.id, x: h.x, z: h.z, r: h.w / 2 + 0.6, door: { x, z, heading: h.ry - (h.warm * Math.PI) / 2 }, chimney: [cx, 4.4, cz] }; }),
+  ...HOLDS.map((h): Home => { const [x, z] = at(h, h.warm * 0.4, 0), [cx, cz] = at(h, h.warm * (h.w / 2 - 1.6), -h.d / 4); return { id: h.id, x: h.x, z: h.z, r: h.w / 2 + 0.6, door: { x, z, heading: h.ry - (h.warm * Math.PI) / 2 }, chimney: [cx, 4.4, cz], mark: { shape: MARK[h.id], at: at(h, 0, -h.d / 2 - 3.4) } }; }),
   ...HOUSES.map((h): Home => ({ id: h.id, x: h.x, z: h.z, r: Math.hypot(h.w, h.d) / 2 + 0.9, ...(h.door && (() => { const [x, z] = at(h, h.door[0], h.door[1] + 1); return { door: { x, z, heading: h.ry } }; })()) })),
 ];
 /** Height of the flame in the great lamp. */
