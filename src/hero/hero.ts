@@ -4,7 +4,8 @@ import type { Pipeline } from '../render/pipeline';
 import { BLOCKERS, edgeDist, heightAt, pathDist, TELEPORTER } from '../world/layout';
 import { Health } from '../game/health';
 import { Cloth, type Capsule } from './cloth';
-import { Impact, SwordTrail } from './effects';
+import { Impact } from './effects';
+import { SwordTrail } from '../world/combatfx';
 import { ease, stepLegs, strideLength, swingArms } from './gait';
 import { COMBO, GUARD, MOVES, REST, TRAIL, type Move } from './moves';
 import { AT, mix, sample, SIZE, type Pose } from './pose';
@@ -287,6 +288,6 @@ export class Hero {
   private trace(t: number, strength: number) {
     const m = this.sword.matrix.compose(this.rig.swordPos, this.rig.swordQ, new THREE.Vector3(1, 1, 1)).premultiply(this.rig.world);
     this.sword.matrixWorldNeedsUpdate = true;
-    this.trail.add(new THREE.Vector3(0, 0.55, 0).applyMatrix4(m), new THREE.Vector3(0, 1.64, 0).applyMatrix4(m), t, strength);
+    this.trail.add(t, new THREE.Vector3(0, 0.33, 0).applyMatrix4(m), new THREE.Vector3(0, 1.66, 0).applyMatrix4(m), strength);
   }
 }

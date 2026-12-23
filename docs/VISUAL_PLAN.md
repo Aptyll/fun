@@ -17,4 +17,5 @@ All models and textures are original.
 - [ ] Tune for real graphics cards (built and checked with software rendering only)
 - [x] Colour separation between ground, stone and foliage
 - [x] Canyon walls and misty trees across the drop
-- [ ] Enemies and hit effects in the same style, then loot with light beams by rarity
+- [x] Hit effects, sword trail and loot beams by rarity (`?fx` previews them on practice targets)
+- [ ] Enemies in the same style, using those effects; item models under the beams

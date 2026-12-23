@@ -12,6 +12,9 @@ npm run build    # type-check and build to dist/
 Click or hold to walk, or use WASD. Scroll zooms. F shows frame rate and resolution.
 Temporary keys, until enemies, potions and combat controls exist: 1 attack (press again to chain three hits), 2 spin, Space dodge roll, 3 get hit, 4 fall and get up, H lose health, J heal.
 
+Add `?fx` to the address for the combat effects preview: practice targets that break and drop loot. It plays itself until you take over
+(1 attack, 2 spin, 5 drops one of each rarity). `node tools/fx.mjs` renders each effect moment by moment.
+
 ## How it is put together
 
 | Where | What |
@@ -20,6 +23,7 @@ Temporary keys, until enemies, potions and combat controls exist: 1 attack (pres
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
 | `src/world/layout.ts` | The map as data: cliff outline, paths, heights |
 | `src/world/light.ts` | Where sun pools fall: edit the list to move or add light |
+| `src/world/combatfx.ts` | Hits, sword trails and loot beams, with one colour table for item rarity. `src/dev/fxpreview.ts` shows how to call it |
 | `src/world/*` | Terrain, foliage, props and effects built from that layout |
 | `src/hero/hero.ts` | Movement, collision and which animation plays; `act()` starts a move, `blade()`, `swing` and `onStrike` feed combat |
 | `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |
