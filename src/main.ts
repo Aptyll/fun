@@ -415,7 +415,7 @@ async function start() {
   menuSounds();
   const action = new ActionSounds(hero, fight);
   const music = new Music();
-  music.visit(world.map.id); // before the first sound, so another map's music isn't fetched for nothing
+  music.visit(world.map.id, world.village?.lit === false); // before the first sound, so another map's music isn't fetched for nothing
   scoreBoss(music);
   music.follow(fight);
   let ambience: Ambience | null = null;
@@ -492,7 +492,7 @@ async function start() {
     const dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
     last = now;
     requestAnimationFrame(loop);
-    music.visit(world.map.id);
+    music.visit(world.map.id, world.village?.lit === false);
     ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') });
     if (travelling) { quality.pause(); return; }
     if (practice.on) { quality.pause(); input.update(hero.pos); practice.frame(raw); return; }
