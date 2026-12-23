@@ -51,9 +51,9 @@ html:not([data-device=touch]) #touch { display: none; }
 #touch .stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #f6e2c4b3; box-shadow: 0 2px 6px #0006; }
 /* before the first touch the stick rests where a thumb would, to show that it exists */
 #touch.new .stick { opacity: .6; left: 92px; top: calc(100% - 92px); transform: none !important; }
-#touch p { position: absolute; left: 0; right: 0; top: 24%; margin: 0; text-align: center; color: #f3dfc6; font: 15px/1.4 Georgia, serif; text-shadow: 0 1px 4px #000a; opacity: 0; transition: opacity 1s; }
+#touch p { position: absolute; left: 0; right: 0; top: 24%; margin: 0; text-align: center; color: #f3dfc6; font: 500 17px/1.4 Alegreya, Georgia, serif; text-shadow: 0 1px 4px #000a; opacity: 0; transition: opacity 1s; }
 @media (orientation: portrait) and (max-width: 600px) { #touch.new p { opacity: .85; } }
-#touch.menu .play, #touch.menu .stick, #touch.menu p { display: none; }
+#touch.menu { display: none; } /* screens bring their own way out */
 `;
 
 /** Thumb controls for phones and tablets. Nothing shows until a finger is the device in use. */
