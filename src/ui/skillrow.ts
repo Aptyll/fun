@@ -1,7 +1,11 @@
+import { settings } from '../game/settings';
 import type { Hero } from '../hero/hero';
 import { glyphOf, onButtons } from '../input/hints';
+import type { Family } from '../input/pad';
+import { keyName, keys } from '../input/bindings';
 import type { Action, Input } from '../input/input';
 import type { Move } from '../hero/moves';
+import { hudScale, onHudScale } from './scale';
 
 const S = 34; // CSS pixels at full size
 
@@ -9,7 +13,10 @@ const CSS = `
 #skills { position: fixed; left: 50%; bottom: 18px; display: flex; pointer-events: none; filter: drop-shadow(0 2px 4px #0009); }
 @media (max-width: 620px) { #skills { transform: translateX(-50%); bottom: 54px; margin-left: 0 !important; } }`;
 
-export interface Slot { move: Move; key: string }
+export interface Slot { move: Move }
+
+/** Key names that fit the marker: "Left click" becomes "LC". */
+const short = (name: string) => (name.length < 4 ? name : name.includes(' ') ? name.split(' ').map((w) => w[0]).join('') : name.slice(0, 3));
 
 /** The abilities beside the health bar: each fills up as it becomes ready. See docs/HUD.md. */
 export class SkillRow {
@@ -29,20 +36,23 @@ export class SkillRow {
       return { slot, g: c.getContext('2d')!, shown: -1, flash: 0 };
     });
     after.after(this.row);
-    this.resize();
-    addEventListener('resize', () => this.resize());
+    onHudScale(() => this.resize());
   }
 
   /** Matches the device in use: a keyboard shows its letters and a controller its buttons. */
   follow(input: Input) {
-    const fit = () => { if (input.device === 'desktop') this.names = this.slots.map((s) => s.slot.key); this.slots.forEach((s) => { s.shown = -1; }); };
+    const uses = this.slots.map((_, i) => `skill${i + 1}` as Action);
+    let shown: Family | null = null;
+    const fit = () => {
+      this.names = uses.map((u) => (shown ? glyphOf(u, shown) : short(keyName(keys.of(u)[0] ?? ''))));
+      this.slots.forEach((s) => { s.shown = -1; });
+    };
+    onButtons((f) => { shown = f; fit(); }); // also runs after a change of keys
     input.onDevice(fit);
-    fit();
-    onButtons((f) => { if (f) this.names = this.slots.map((_, i) => glyphOf(`skill${i + 1}` as Action, f)); this.slots.forEach((s) => { s.shown = -1; }); });
   }
 
   private resize() {
-    this.size = Math.min(1.4, Math.max(0.8, innerHeight / 900));
+    this.size = hudScale();
     const pr = Math.min(3, devicePixelRatio) * this.size;
     this.row.style.marginLeft = `${162 * this.size}px`;
     this.row.style.gap = `${4 * this.size}px`;
@@ -60,7 +70,7 @@ export class SkillRow {
       const r = this.hero.ready(s.slot.move);
       if (r === 1 && s.shown >= 0 && s.shown < 1) s.flash = 1;
       if (r === s.shown && s.flash === 0) continue;
-      s.flash = r < 1 ? 0 : Math.max(0, s.flash - dt * 3);
+      s.flash = r < 1 || settings.calm ? 0 : Math.max(0, s.flash - dt * 3);
       s.shown = r;
       this.draw(s.g, s.slot, this.names?.[i], r, s.flash);
     }
