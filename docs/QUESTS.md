@@ -3,7 +3,7 @@
 A quest is a short errand someone asks for in person. It sends the hero to look around, fight or find something, and it changes
 something in the world that stays changed.
 
-- **No quest list.** The person asking waves and shows a small bubble. A single ember then leads the way, and hides during a fight.
+- **No quest list.** The person asking waves and shows a small bubble. A single ember then leads the way around water and walls (`route.ts`), and hides during a fight.
 - **Short.** One or two sentences a bubble, five bubbles at most. The hero never speaks. The story behind it is in `STORY.md`.
 - **Never in the way.** Talking does not stop the game. Walk off and it ends; a quest only starts or finishes after the last line.
 - **Forgiving.** Things done before being asked count. Progress is saved at each step.
@@ -26,11 +26,12 @@ One quest each, and each is a different kind of thing to do. All four end with t
 | Quest | What the hero does | What changes | Gain |
 | --- | --- | --- | --- |
 | **The silent bell** (Bellfrost, Ansel) | Strikes the great bell free of its ice, then keeps it ringing. Four lost travellers walk only while they hear it, or while the hero's own light is close | They cross the ice to the cabin and stay | 10 armour |
-| **The drowned garden** (Moonwater Gardens, Hester) | Opens three water gates, lowest first. A wrong one surges and slams shut | The lawn drains and the great wheel turns | 3 health for every foe beaten |
+| **The drowned garden** (Moonwater Gardens, Hester) | Opens three water gates, in any order | The lawn drains and the great wheel turns | 3 health for every foe beaten |
 | **One more flight** (Golden Reach, Tamsin) | Follows footprints that show only in the hero's light, carries a fan and a sail back (swinging or rolling drops them), then gives most of the hero's health to light the launch | It flies off and brings three people home | 6% faster |
-| **The last daylight** (Glasswood, Umber) | Turns three glasses until daylight from the old tree runs from one to the next and on to Tallow | The light stays | 15% more damage |
+| **The last daylight** (Glasswood, Umber) | Turns three glasses, one to three turns each, until daylight from the old tree runs from one to the next and on to Tallow | The light stays | 15% more damage |
 
-- The ember guides only on the way back, or after a while without progress. Finding the way out is the quest.
+- None of them is a puzzle. Nothing can be done wrong, and what is done stays done. Noah: "it should be easier to progress through a level".
+- The ember leads from the first word to the last. In Golden Reach it keeps to the footprints.
 - `node tools/quests.mjs [map]` plays them on foot and takes pictures. `tools/checks/later-quests.mjs` finishes each one in the automatic check.
 - `quests.log.restored(map)` answers whether a map's main quest is finished, from any map.
 - Quest models are in `errands.glb` (`tools/blender/errands.py`). `Parts` hangs them in the world, and `talk.offer` gives something to do by hand.
@@ -60,4 +61,4 @@ The later four share paint, eyes, clothes and lanterns from `tools/blender/folkp
 
 Write a function `(here: Here) => Errand` like `lightTheRoad` in `src/quests/road.ts` and list it under its map in `src/quests/quests.ts`.
 It runs again each time the hero arrives on the map, so set the world up from `log.of(id)` first. `talk.add` gives a character
-something to say, `sparks.lead` shows the way, `world.lit` turns road lamps up and down, `world.flame` only what burns in their glass, and `fight` tells who was beaten.
+something to say, `sparks.lead` shows the way on foot to any place someone can stand beside, `world.lit` turns road lamps up and down, `world.flame` only what burns in their glass, and `fight` tells who was beaten.

@@ -15,12 +15,25 @@ const finish = (map, id, done, play) => new Function(`return (async () => {
     go(o.x + Math.sin(k) * away, o.z + Math.cos(k) * away);
   };
   const speak = () => { near(who, 1.8); for (let i = 0; i < 12; i++) { press(); if (!talk.with) return; } };
+  // walks wherever the guiding light points, like someone who does not know the map
+  const follow = (what, at, reach = 2.2) => {
+    const from = hero.pos.clone(), dir = new THREE.Vector3(), light = quests.sparks.guide;
+    for (let i = 0, blind = 0; i < 45 * 30; i++) {
+      if (Math.hypot(at.x - hero.pos.x, at.z - hero.pos.z) < reach) return;
+      dir.set(light.position.x - hero.pos.x, 0, light.position.z - hero.pos.z);
+      if (light.visible) blind = 0; else if (++blind > 240) throw new Error('No light leads to ' + what + ' from ' + hero.pos.x.toFixed(1) + ', ' + hero.pos.z.toFixed(1) + ', still ' + Math.hypot(at.x - hero.pos.x, at.z - hero.pos.z).toFixed(1) + ' m away');
+      if (light.visible && dir.length() > 0.3) dir.normalize(); else dir.set(0, 0, 0);
+      t += 1 / 30; hero.update(1 / 30, t, dir); quests.update(1 / 30, t); talk.update(1 / 30);
+    }
+    throw new Error('The light led from ' + from.x.toFixed(1) + ', ' + from.z.toFixed(1) + ' to ' + hero.pos.x.toFixed(1) + ', ' + hero.pos.z.toFixed(1) + ' and not to ' + what);
+  };
   const task = (word) => talk.tasks.filter((k) => k.label().includes(word));
   speak();
   if (p.step !== 1) return 'Nobody gave the quest';
   if (quests.log.restored('${map}')) return 'The map counts as restored too early';
-  const wrong = await (${play})({ p, wait, press, near, go, task, hero, talk, quests });
+  const wrong = await (${play})({ p, wait, press, near, go, follow, task, hero, talk, quests });
   if (wrong) return wrong;
+  follow('the one who asked', who, 3.6);
   const before = JSON.stringify(hero.stats.now);
   speak();
   if (p.step !== ${done} || !quests.log.restored('${map}')) return 'The quest did not finish: step ' + p.step;
@@ -31,9 +44,10 @@ const finish = (map, id, done, play) => new Function(`return (async () => {
 })()`);
 
 export default {
-  'the bell quest can be finished': finish('bellfrost', 'bell', 4, ({ p, wait, near, task }) => {
+  'the bell quest can be finished': finish('bellfrost', 'bell', 4, ({ p, wait, near, follow, task }) => {
     const [bell] = task('Strike');
     if (!bell) return 'The bell does not ask to be struck';
+    follow('the bell', bell.at, 3.6);
     near(bell.at, 2.0);
     for (let i = 0; i < 3; i++) { bell.run(); wait(1.4); }
     if (p.step !== 2) return 'Three blows did not free the bell';
@@ -42,24 +56,27 @@ export default {
     for (let i = 0; i < 40 && p.step === 2; i++) { bell.run(); wait(3); }
     if (p.step !== 3) return 'Only ' + p.found.length + ' of the lost reached the bell';
   }),
-  'the water quest can be finished': finish('moonwater', 'water', 3, ({ p, wait, press, near, task }) => {
+  'the water quest can be finished': finish('moonwater', 'water', 3, ({ p, wait, press, follow, task, hero }) => {
     const gates = task('Turn the wheel');
     if (gates.length !== 3) return 'There are ' + gates.length + ' gates to open instead of 3';
-    near(gates[2].at); press(); wait(3);
-    if (p.found.length) return 'The highest gate opened first';
-    wait(3);
-    for (const g of gates) { near(g.at); press(); wait(3); }
+    const nearest = () => task('Turn the wheel').map((g) => g.at).sort((a, b) => a.distanceTo(hero.pos) - b.distanceTo(hero.pos))[0], closest = { get x() { return nearest().x; }, get z() { return nearest().z; } };
+    for (let n = 1; n <= 3; n++) { // whichever the light picks
+      follow('a gate', closest, 2.0);
+      press(); wait(3);
+      if (p.found.length !== n) return 'Gate ' + n + ' did not open';
+    }
     if (p.step !== 2) return 'Only ' + p.found.length + ' gates opened';
   }),
-  'the ship quest can be finished': finish('reach', 'ship', 4, ({ p, wait, press, near, go, task, hero }) => {
-    for (const what of ['Lift the fan', 'Lift the sail']) {
+  'the ship quest can be finished': finish('reach', 'ship', 4, ({ p, wait, press, near, go, follow, task, hero }) => {
+    for (const what of ['Lift the sail', 'Lift the fan']) {
       const [piece] = task(what);
       if (!piece) return 'Nothing offers "' + what + '"';
-      near(piece.at); press(); wait(0.2);
+      go(-16, 2.4);
+      follow('the ' + what.slice(9), piece.at, 2.0); press(); wait(0.2);
       if (task('Lift').length) return '"' + what + '" did nothing';
       hero.act('roll'); wait(0.8);
       if (!task(what).length) return 'A roll did not let go of it';
-      near(piece.at); press(); go(-23.4, 5.2); wait(0.3);
+      near(piece.at); press(); follow('the launch', { x: -25.4, z: 7.6 }, 3.7); wait(0.3);
     }
     if (p.step !== 2) return 'The launch is not whole';
     const [bow] = task('Give your flame');
@@ -70,10 +87,10 @@ export default {
     wait(20);
     if (p.step !== 3) return 'The launch did not come back';
   }),
-  'the glass quest can be finished': finish('glasswood', 'glass', 3, ({ p, wait, press, near, task }) => {
+  'the glass quest can be finished': finish('glasswood', 'glass', 3, ({ p, wait, press, follow, task }) => {
     const glasses = task('Turn the glass');
     if (glasses.length !== 3) return 'There are ' + glasses.length + ' glasses instead of 3';
-    for (const [i, g] of glasses.entries()) { near(g.at); for (let n = 0; n < 8 && !p.found.includes(i); n++) { press(); wait(0.7); } }
+    for (const [i, g] of glasses.entries()) { follow('glass ' + (i + 1), g.at, 2.0); for (let n = 0; n < 3 && !p.found.includes(i); n++) { press(); wait(0.7); } if (!p.found.includes(i)) return 'Glass ' + (i + 1) + ' takes more than three turns'; }
     wait(1);
     if (p.step !== 2) return 'The light did not get through: ' + p.found;
   }),
