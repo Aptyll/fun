@@ -9,14 +9,17 @@ import { Bars } from './bars';
 import { loadModel, type Model } from './body';
 import type { Arena, Enemy, Rank } from './enemy';
 import { Beams } from './beams';
+import { Dunedelver } from './dunedelver';
+import { Galewing } from './galewing';
 import { Geodling } from './geodling';
+import { Gusts } from './gusts';
 import { Hazards } from './hazards';
 import { Prismsnail } from './prismsnail';
 import { Rustling } from './rustling';
 import { Scrapjaw } from './scrapjaw';
 
 /** Every enemy the game knows. Its model is public/models/enemies/<name>.glb. */
-const KINDS = { rustling: Rustling, scrapjaw: Scrapjaw, prismsnail: Prismsnail, geodling: Geodling } satisfies Record<string, new (m: Model, a: Arena, x: number, z: number, heading: number, rank: Rank) => Enemy>;
+const KINDS = { rustling: Rustling, scrapjaw: Scrapjaw, prismsnail: Prismsnail, geodling: Geodling, dunedelver: Dunedelver, galewing: Galewing } satisfies Record<string, new (m: Model, a: Arena, x: number, z: number, heading: number, rank: Rank) => Enemy>;
 export type Kind = keyof typeof KINDS;
 
 /** One place where a fight happens. Everyone stands there from the start, disguised; each wave stirs when the one before is beaten. */
@@ -29,6 +32,7 @@ export interface Encounter {
 }
 export interface Spot { kind: Kind; x: number; z: number; elite?: boolean; noLoot?: boolean }
 
+const APART = 0.42; // seconds between two blows, long enough to dodge one and see the next
 const FORGET = 21; // metres from the fight at which enemies give up the chase
 const REST = 90; // seconds until a beaten fight fills again, once the hero is far away
 
@@ -40,9 +44,10 @@ export class Enemies {
   private models: Partial<Record<Kind, Model>> = {};
   private all: Enemy[] = [];
   private standing: Enemy[] = [];
-  private hazards: Hazards; private beams: Beams; private bars: Bars;
+  private hazards: Hazards; private beams: Beams; private gusts: Gusts; private bars: Bars;
   private arena: Arena;
   private lastTurn = 0;
+  private due: { by: Enemy; at: number; flies: boolean }[] = []; // blows on their way
   /** 0 when nobody hunts the hero, towards 1 for a pack or a big enemy up close. */
   heat = 0;
 
@@ -50,11 +55,12 @@ export class Enemies {
     const own = this;
     this.hazards = new Hazards(pipe, glow, fight, fx, warnings, hero);
     this.beams = new Beams(pipe, glow);
+    this.gusts = new Gusts(pipe, glow);
     this.bars = new Bars(glow);
     this.arena = {
-      hero, fight, fx, warnings, hazards: this.hazards, beams: this.beams, rnd: rng(4711), time: 0,
+      hero, fight, fx, warnings, hazards: this.hazards, beams: this.beams, gusts: this.gusts, rnd: rng(4711), time: 0,
       get crowd() { return own.standing; },
-      turn: (e) => this.turn(e),
+      turn: (e, lands, flies) => this.turn(e, lands, flies),
       join: (e, beside) => { this.add(e); this.fights.flatMap((f) => f.waves).find((w) => w.includes(beside))?.push(e); },
     };
     fight.on('revive', () => { this.hazards.clear(); for (const f of this.fights) this.rest(f); });
@@ -75,7 +81,7 @@ export class Enemies {
 
   clear() {
     for (const e of this.all) e.dispose();
-    this.all = []; this.standing = []; this.fights = [];
+    this.due = []; this.all = []; this.standing = []; this.fights = [];
     this.hazards.clear();
     this.heat = 0; this.lastTurn = -1e9;
   }
@@ -99,18 +105,22 @@ export class Enemies {
     this.arena.fight.add(e);
   }
 
-  /** At most a few attack at once, never two in the same instant, so every warning can be read and dodged. */
-  private turn(e: Enemy) {
+  /** At most a few attack at once, and their blows land apart, so every warning can be read and dodged. */
+  private turn(e: Enemy, lands: readonly number[] = [0.8], flies = false) {
+    const { time } = this.arena;
+    this.due = this.due.filter((b) => b.at > time && (b.flies || (b.by.attacking && !b.by.health.dead)));
+    if (lands.some((s) => this.due.some((b) => Math.abs(b.at - time - s) < APART))) return false;
     const busy = this.standing.filter((o) => o !== e && o.attacking).length, awake = this.standing.filter((o) => o.hunting).length;
-    if (busy >= 1 + Math.floor(awake / 4) || this.arena.time - this.lastTurn < 0.4) return false;
-    this.lastTurn = this.arena.time;
+    if (busy >= 1 + Math.floor(awake / 3) || time - this.lastTurn < 0.2) return false;
+    this.lastTurn = time;
+    for (const s of lands) this.due.push({ by: e, at: time + s, flies });
     return true;
   }
 
   private stir(f: Fight) {
     f.on = true;
     f.since = this.arena.time;
-    f.waves[f.wave].forEach((e, i) => e.rouse(i * 0.16 + this.arena.rnd() * 0.12));
+    f.waves[f.wave].forEach((e, i) => e.rouse(i * 0.16 + (i ? this.arena.rnd() * 0.12 : 0), i === 0));
   }
 
   /** The hero got away or fell: whoever still stands goes home. Beaten enemies stay beaten. */
@@ -150,6 +160,7 @@ export class Enemies {
     if (this.standing.some((e) => e.health.dead)) this.standing = this.standing.filter((e) => !e.health.dead);
     this.hazards.update(t);
     this.beams.update();
+    this.gusts.update(t);
     this.bars.update(dt, this.standing);
     const near = this.standing.reduce((n, e) => n + (e.hunting ? e.nature.menace * (e.elite ? 2 : 1) : 0), 0);
     this.heat = this.hero.down ? 0 : Math.min(1, near);
