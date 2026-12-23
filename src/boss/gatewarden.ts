@@ -527,9 +527,8 @@ export class Gatewarden implements Fighter {
     } else if (this.state === 'ready') this.think(dt);
     else if (this.state === 'run') this.run(dt);
     else if (this.state === 'leave') {
-      this.walk(dt, home, 2.6);
-      this.turn(dt, home, 2.4);
-      if (Math.hypot(this.pos.x - home.x, this.pos.z - home.z) < 0.4) {
+      if (Math.hypot(this.pos.x - home.x, this.pos.z - home.z) > 0.4) { this.walk(dt, home, 2.6); this.turn(dt, home, 2.4); }
+      else {
         this.vel.set(0, 0, 0);
         const d = wrap(home.heading - this.heading);
         this.heading += THREE.MathUtils.clamp(d, -2 * dt, 2 * dt);

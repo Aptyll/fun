@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Gatewarden, type Stage } from './gatewarden';
+import type { Gatewarden, Stage } from './gatewarden';
 import { PLACE } from './tuning';
 
 /** Brings the boss to its map and takes it away again. The model is only downloaded once the hero has settled in, or heads that way. */
@@ -24,6 +24,7 @@ export class BossFights {
     this.asked = true;
     const { map } = this;
     try {
+      const { Gatewarden } = await import('./gatewarden'); // its code comes with its model, so neither delays the start
       const g = await Gatewarden.arrive(this.stage);
       if (map === this.map && !this.now) this.now = g; else g.dispose();
     } catch (e) {
