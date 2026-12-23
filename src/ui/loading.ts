@@ -71,5 +71,6 @@ export const remove = () => veil.remove();
 export function fail(why: string) {
   words.textContent = why;
   name.textContent = '';
+  words.style.top = '46%'; // alone in the middle, with room for two lines
   stand.remove();
 }
