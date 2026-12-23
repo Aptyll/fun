@@ -19,7 +19,7 @@ export function buildProps(A: Assets): { root: THREE.Group; holds: Hold[] } {
       if (edgeDist(px, pz) < 0.4 || pathDist(px, pz) < 0.7) continue;
       stand(i ? D.pick('drip', 2) : 'drip2', px, pz, r() * 6.28, 0.8 + r() * 0.45, i ? 0.5 : 0.9);
     }
-  for (const [x, z, ry, s] of [[6.0, -2.6, 0.2, 1.0], [-14.2, -6.6, -0.5, 0.9], [-3.4, 5.0, 0.3, 0.85], [-17.4, 13.4, 0.6, 1.1], [-41.6, 6.6, 0.2, 1.0], [11.2, -7.2, 0.5, 1.2]] as const)
+  for (const [x, z, ry, s] of [[6.0, -2.6, 0.2, 1.0], [-14.2, -6.6, -0.5, 0.9], [-3.2, 8.0, 0.3, 0.85], [-17.4, 13.4, 0.6, 1.1], [-41.6, 6.6, 0.2, 1.0], [11.2, -7.2, 0.5, 1.2]] as const)
     stand(s > 0.95 ? 'geode0' : 'geode1', x, z, ry, s > 0.95 ? s : s * 1.5, 1.05 * s, -0.1);
 
   // stones round the spring
