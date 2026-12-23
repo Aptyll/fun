@@ -18,7 +18,7 @@ export const ENCOUNTERS: Encounter[] = [
   // the terrace of the great bell, on its near side: the bell itself would hide whoever stands behind it
   { at: [BELL[0] - 0.8, BELL[1] + 2.8], wake: 6.6, level: 2, waves: [
     [{ kind: 'floeguard', x: 27.4, z: -0.9 }, { kind: 'drumlin', x: 25, z: 0 }],
-    [{ kind: 'drumlin', x: 31, z: -2 }, { kind: 'drumlin', x: 29.2, z: -0.7 }, { kind: 'drumlin', x: 22.2, z: -4.1 }],
-    [{ kind: 'floeguard', x: 29.2, z: -1.1, elite: true }, { kind: 'drumlin', x: 23.2, z: -2.2 }],
+    [{ kind: 'drumlin', x: 24, z: 3.8 }, { kind: 'drumlin', x: 29.2, z: -0.7 }, { kind: 'drumlin', x: 22.2, z: -4.1 }],
+    [{ kind: 'floeguard', x: 31.3, z: -2, elite: true }, { kind: 'drumlin', x: 23.2, z: -2.2 }],
   ] },
 ];
