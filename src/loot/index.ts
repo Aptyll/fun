@@ -10,18 +10,17 @@ import { Look } from './look';
 import { Loot } from './loot';
 import { Powers } from './powers';
 
-interface Parts { A: Assets; renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.Camera; fight: Combat; combat: CombatFx; hero: Hero; input: Input; /** False for practice, so it never touches real progress. */ keep: boolean }
+interface Parts { A: Assets; scene: THREE.Scene; camera: THREE.Camera; fight: Combat; combat: CombatFx; hero: Hero; input: Input; /** False for practice, so it never touches real progress. */ keep: boolean }
 
 /** Everything about gear, put together: drops, the gear screen, powers, and how the hero looks. */
-export function setupLoot({ A, renderer, scene, camera, fight, combat, hero, input, keep }: Parts) {
-  const gear = new Gear(hero.stats, keep), look = new Look(A, renderer, hero.outfit), lamp = look.companion();
+export function setupLoot({ A, scene, camera, fight, combat, hero, input, keep }: Parts) {
+  const gear = new Gear(hero.stats, keep), look = new Look(A, hero.outfit), lamp = look.companion();
   const hint = document.querySelector<HTMLElement>('#hint');
   const loot = new Loot(fight, combat, hero, gear, look, (text) => { if (hint) { hint.textContent = text; hint.style.opacity = ''; } });
   const powers = new Powers(fight, combat, hero, gear, lamp), screen = new GearScreen(gear, hero.stats, look);
   const dress = () => look.wear(gear.worn);
   gear.watch(dress);
   dress();
-  look.ready().then(() => { dress(); screen.refresh(); }, (e) => console.warn('Gear models could not load yet', e));
   hero.health.heal(hero.health.max);
   scene.add(loot.group, lamp);
   input.on('inventory', () => screen.toggle());

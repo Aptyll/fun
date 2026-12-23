@@ -1,9 +1,11 @@
-import { readdirSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { packModels } from './tools/pack.ts';
 
-// Model sizes, so the loading bar can count bytes instead of files. Measured here so they never go stale.
-const models = new URL('./public/models/', import.meta.url);
-const sizes = Object.fromEntries(readdirSync(models, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.glb')).map((f) => [f.slice(0, -4), statSync(new URL(f, models)).size]));
-
-// Relative base so the build also works from a sub-folder or a static host.
-export default defineConfig({ base: './', define: { __MODEL_BYTES__: JSON.stringify(sizes) }, build: { target: 'es2022', chunkSizeWarningLimit: 1200, rolldownOptions: { input: ['index.html', 'sounds.html'] } } });
+export default defineConfig({
+  base: './', // relative, so the build also works from a sub-folder or a static host
+  plugins: [packModels()],
+  // the plain JavaScript decoder: as fast as we need, and it runs where a strict host forbids WebAssembly. The package does not list it.
+  resolve: { alias: { 'meshopt-decoder': fileURLToPath(new URL('./node_modules/meshoptimizer/meshopt_decoder_reference.js', import.meta.url)) } },
+  build: { target: 'es2022', chunkSizeWarningLimit: 1200, rolldownOptions: { input: ['index.html', 'sounds.html'] } },
+});

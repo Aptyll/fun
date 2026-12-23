@@ -24,7 +24,7 @@ export class Powers {
   private scorched: Record<string, WeakMap<Fighter, number>> = { burn: new WeakMap(), lamp: new WeakMap() }; // when each foe last felt it
 
   /** `lamp` is the model that circles the hero. */
-  constructor(private fight: Combat, private fx: CombatFx, private hero: Hero, private gear: Gear, private lamp: THREE.Object3D) {
+  constructor(private fight: Combat, private fx: CombatFx, private hero: Hero, private gear: Gear, private lamp: THREE.Object3D & { light(): void }) {
     gear.watch(() => this.read());
     this.read();
     const mine = (from: Fighter | null) => from === hero;
@@ -81,6 +81,7 @@ export class Powers {
     this.has = {};
     for (const s of SLOTS) { const i = this.gear.worn[s]; if (i?.power) this.has[i.power] = powerScale(i); }
     this.lamp.visible = !!this.has.lamp;
+    if (this.has.lamp) this.lamp.light();
     if (!this.has.kindling && this.stacks) { this.stacks = 0; this.kindle(); }
     if (!this.has.lastlight && this.dusk) { this.dusk = false; this.hero.stats.set('power.lastlight'); }
   }
