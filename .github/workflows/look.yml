@@ -1,0 +1,41 @@
+# Tells whether a map got darker, greyer, softer or lost a light: see tools/look.mjs.
+# Red here holds nothing up. Look at the attached pictures, then fix the view, or accept it if it is better on purpose.
+# Runs only for changes that can alter a map, so that other pull requests don't wait for a machine.
+name: Look
+on:
+  pull_request:
+    paths: [src/main.ts, 'src/render/**', 'src/world/**', 'src/maps/**', 'src/sky/**', 'src/props/**', 'src/hero/**', 'public/models/**', 'public/textures/**', vite.config.ts, 'docs/look/**', tools/look.mjs, tools/shots.mjs, .github/workflows/look.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: look-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: Looks the same
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save --ignore-scripts playwright-core@1.63.0
+      - run: |
+          node tools/serve.mjs &
+          node tools/look.mjs --url=http://127.0.0.1:4180/
+        env:
+          CHECK_BROWSER: chrome
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: accepted-and-new
+          path: shots/look
+          retention-days: 7
+          if-no-files-found: ignore

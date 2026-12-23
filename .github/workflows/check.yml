@@ -34,29 +34,3 @@ jobs:
           path: shots/check
           retention-days: 7
           if-no-files-found: ignore
-
-  # Tells whether a map got darker, greyer, softer or lost a light. Red here means: look at the pictures, then fix it or accept it.
-  look:
-    name: Looks the same
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - run: npm ci
-      - run: npm run build
-      - run: npm install --no-save --ignore-scripts playwright-core@1.63.0
-      - run: |
-          node tools/serve.mjs &
-          node tools/look.mjs --url=http://127.0.0.1:4180/
-        env:
-          CHECK_BROWSER: chrome
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: accepted-and-new
-          path: shots/look
-          retention-days: 7
-          if-no-files-found: ignore
