@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
+import { UMBER, STAND } from '../folk/umber';
 import { Folk } from '../folk/folk';
 import { ELDER } from '../maps/glasswood/plan';
 import { PropGlow, Shine } from '../props/glow';
 import { block, BLOCKERS, heightAt, type P2 } from '../world/layout';
 import { Beam } from './beam';
-import { cheer, UMBER } from './cast';
 import { Parts } from './parts';
 import type { Errand, Here } from './quests';
 
@@ -43,7 +43,7 @@ const OFF = [3, 6, 5];
 export function sendTheLight({ world, hero, fight, log, sparks, talk, pipe, fx }: Here): Errand {
   const p = log.of(ID), parts = new Parts(), glow = new PropGlow(pipe);
   const step = (s: Step) => { p.step = s; log.save(); }, reward = () => hero.stats.set('quest:glass', { more: { damage: 0.15 } });
-  const umber = new Folk(UMBER, 0.5, 4.2, 0.3);
+  const umber = new Folk(UMBER, ...STAND);
   world.solid.add(umber.root);
   fx.add(glow.mesh);
 
@@ -98,7 +98,7 @@ export function sendTheLight({ world, hero, fight, log, sparks, talk, pipe, fx }
     news: () => p.step === Step.Unasked || p.step === Step.Lit,
     begin() {
       if (p.step === Step.Lit) return { lines: LINES.done, then: () => {
-        step(Step.Done); reward(); cheer(umber);
+        step(Step.Done); reward(); umber.cheer();
         hero.health.heal(hero.health.max);
         talk.say(umber, LINES.thanks, 'You strike 15% harder');
       } };

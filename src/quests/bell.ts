@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
 import { mixer } from '../audio/mixer';
+import { ANSEL, STAND } from '../folk/ansel';
 import { Folk } from '../folk/folk';
 import type { Fighter } from '../game/combat';
 import { Health } from '../game/health';
@@ -9,7 +10,6 @@ import { print } from '../maps/bellfrost';
 import { BELL } from '../maps/bellfrost/plan';
 import { PropGlow } from '../props/glow';
 import { heightAt, type P2 } from '../world/layout';
-import { ANSEL, cheer } from './cast';
 import { Echo } from './echo';
 import { Parts } from './parts';
 import type { Errand, Here } from './quests';
@@ -42,16 +42,16 @@ const LINES = {
 
 /** Where each of the lost comes from, the way they take to the bell, and where they end up by the cabin. */
 const LOST: { shape: 0 | 1 | 2; tint: string; from: P2; way: P2[]; bell: P2; home: P2; call: string }[] = [
-  { shape: 1, tint: '#c9d2ee', from: [13.4, 9.4], way: [[16.0, 4.6], [17.0, -0.8], [20.4, -1.8]], bell: [23.4, 0.2], home: [-17.2, -4.6], call: 'A bell! Is that a bell?' },
-  { shape: 0, tint: '#f0c8a8', from: [4.6, 12.6], way: [[9.6, 11.4], [13.4, 8.8], [16.0, 4.4], [17.0, -0.8], [20.6, -2.2]], bell: [25.0, 1.2], home: [-16.0, -3.4], call: 'This way! Hold hands!' },
-  { shape: 2, tint: '#ffd9a0', from: [3.6, 13.4], way: [[8.8, 12.0], [13.0, 9.2], [15.8, 4.8], [16.8, -0.4], [20.4, -1.6]], bell: [26.0, 0.8], home: [-15.2, -4.4], call: 'Ring it again! Ring it again!' },
-  { shape: 0, tint: '#b8c8c0', from: [-2.6, 5.4], way: [[3.0, 2.6], [10.4, 0.6], [15.0, -0.6], [20.0, -2.6]], bell: [27.8, 1.0], home: [-10.8, -2.2], call: 'I can hear home.' },
+  { shape: 1, tint: '#c9d2ee', from: [13.4, 9.4], way: [[16.0, 4.6], [17.0, -0.8], [20.4, -1.8]], bell: [23.4, 0.2], home: [-18.2, -3.4], call: 'A bell! Is that a bell?' },
+  { shape: 0, tint: '#f0c8a8', from: [4.6, 12.6], way: [[9.6, 11.4], [13.4, 8.8], [16.0, 4.4], [17.0, -0.8], [20.6, -2.2]], bell: [25.0, 1.2], home: [-17.4, -2.2], call: 'This way! Hold hands!' },
+  { shape: 2, tint: '#ffd9a0', from: [3.6, 13.4], way: [[8.8, 12.0], [13.0, 9.2], [15.8, 4.8], [16.8, -0.4], [20.4, -1.6]], bell: [26.0, 0.8], home: [-13.4, -2.4], call: 'Ring it again! Ring it again!' },
+  { shape: 0, tint: '#b8c8c0', from: [-2.6, 5.4], way: [[3.0, 2.6], [10.4, 0.6], [15.0, -0.6], [20.0, -2.6]], bell: [27.8, 1.0], home: [-12.8, -1.2], call: 'I can hear home.' },
 ];
 
 /** The silent bell: free it from the ice, then keep it ringing while the lost find their way in from the snow. */
 export function ringTheBell({ world, hero, fight, log, sparks, talk, pipe, fx, combat }: Here): Errand {
   const p = log.of(ID), parts = new Parts(), glow = new PropGlow(pipe), echo = new Echo(pipe), swing = world.solid.getObjectByName(GREAT_BELL)!;
-  const ansel = new Folk(ANSEL, -13.2, -4.0, 0.5), foot = new THREE.Vector3(BELL[0], heightAt(...BELL), BELL[1]), lip = foot.clone().setY(foot.y + 3.0);
+  const ansel = new Folk(ANSEL, ...STAND), foot = new THREE.Vector3(BELL[0], heightAt(...BELL), BELL[1]), lip = foot.clone().setY(foot.y + 3.0);
   const step = (s: Step) => { p.step = s; log.save(); }, reward = () => hero.stats.set('quest:bell', { add: { armour: 10 } });
   fx.add(glow.mesh, echo.group);
   world.solid.add(ansel.root);
@@ -65,7 +65,7 @@ export function ringTheBell({ world, hero, fight, log, sparks, talk, pipe, fx, c
   const lost = LOST.map((l) => { const w = new Walker(parts, world.solid, glow, l.shape, new THREE.Color(l.tint)); w.onStep = print; return w; });
   const rest = () => lost.forEach((w, i) => { const [x, z] = LOST[i].home; w.stand(x, z, Math.atan2(ansel.pos.x - x, ansel.pos.z + 3 - z), true); });
   const start = (w: Walker, i: number) => { const { from: [x, z], way, bell } = LOST[i]; w.stand(x, z, 1.5); w.walk([...way, bell], Math.atan2(foot.x - bell[0], foot.z - bell[1])); };
-  const goHome = () => lost.forEach((w, i) => w.walk([[20.4, -2.4], [15.0, -0.4 + i * 0.3], [10.0, 0.8], [0, 1.6 + i * 0.25], [-9.8, 1.2], [-14.2, 1.4], [-17.4, -1.6], LOST[i].home], Math.atan2(ansel.pos.x - LOST[i].home[0], ansel.pos.z + 3 - LOST[i].home[1])));
+  const goHome = () => lost.forEach((w, i) => w.walk([[20.4, -2.4], [15.0, -0.4 + i * 0.3], [10.0, 0.8], [0, 1.6 + i * 0.25], [-9.8, 1.2], [-14.6, 0.8], LOST[i].home], Math.atan2(ansel.pos.x - LOST[i].home[0], ansel.pos.z + 3 - LOST[i].home[1])));
   let since = 99, power = 0, phase = 0, voice = 0, called = 0, silent = 0; // seconds since the last ring, how far it swings, how clearly it is heard
 
   if (p.step >= Step.Home) rest();
@@ -105,7 +105,7 @@ export function ringTheBell({ world, hero, fight, log, sparks, talk, pipe, fx, c
     news: () => p.step === Step.Unasked || p.step === Step.Home,
     begin() {
       if (p.step === Step.Home) return { lines: LINES.home, then: () => {
-        step(Step.Done); reward(); cheer(ansel);
+        step(Step.Done); reward(); ansel.cheer();
         hero.health.heal(hero.health.max);
         talk.say(ansel, LINES.thanks, 'Blows hurt you less: armour grows by 10');
       } };

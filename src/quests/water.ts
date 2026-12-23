@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
+import { HESTER, STAND } from '../folk/hester';
 import { Folk } from '../folk/folk';
-import { at, LOWER, TURN } from '../maps/moonwater/plan';
+import { at, drained, LOWER, TURN, turning } from '../maps/moonwater/plan';
 import { block, heightAt } from '../world/layout';
-import { cheer, HESTER } from './cast';
 import { Echo } from './echo';
 import { Parts } from './parts';
 import type { Errand, Here } from './quests';
@@ -48,7 +48,7 @@ const GATES: { u: number; v: number; turn: number; call: string }[] = [
 export function letItRun({ world, hero, fight, log, sparks, talk, pipe, fx, combat }: Here): Errand {
   const p = log.of(ID), parts = new Parts(), echo = new Echo(pipe);
   const step = (s: Step) => { p.step = s; log.save(); }, reward = () => hero.stats.set('quest:water', { add: { healthOnKill: 3 } });
-  const hester = new Folk(HESTER, ...at(-12.2, -1.6), 0.3);
+  const hester = new Folk(HESTER, ...STAND);
   world.solid.add(hester.root);
   fx.add(echo.group);
 
@@ -78,13 +78,14 @@ export function letItRun({ world, hero, fight, log, sparks, talk, pipe, fx, comb
   });
   if (p.step === Step.Done) { hester.flame = 1; reward(); }
 
-  let drained = SUNK[next()];
+  drained.value = SUNK[next()];
+  turning.value = p.step >= Step.Open ? 1 : 0;
   talk.add({
     who: hester,
     news: () => p.step === Step.Unasked || p.step === Step.Open,
     begin() {
       if (p.step === Step.Open) return { lines: LINES.done, then: () => {
-        step(Step.Done); reward(); cheer(hester);
+        step(Step.Done); reward(); hester.cheer();
         hero.health.heal(hero.health.max);
         talk.say(hester, LINES.thanks, 'Every foe you beat gives you back 3 more health');
       } };
@@ -128,7 +129,8 @@ export function letItRun({ world, hero, fight, log, sparks, talk, pipe, fx, comb
         g.rush.flow.value += (want - g.rush.flow.value) * (1 - Math.exp(-(want > g.rush.flow.value ? 5 : 2) * dt));
         g.rush.update();
       });
-      drained += (SUNK[next()] - drained) * (1 - Math.exp(-0.5 * dt));
+      drained.value += (SUNK[next()] - drained.value) * (1 - Math.exp(-0.5 * dt));
+      turning.value += ((p.step >= Step.Open ? 1 : 0) - turning.value) * (1 - Math.exp(-0.4 * dt)); // the great wheel only turns in water that moves
 
       hester.hail = p.step === Step.Unasked || p.step === Step.Open;
       hester.flame += ((p.step === Step.Done ? 1 : 0) - hester.flame) * (1 - Math.exp(-2.5 * dt));
