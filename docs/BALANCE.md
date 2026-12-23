@@ -37,6 +37,16 @@ One of the eight average runs in Glasswood fell 41 times, nearly all to the boss
 The Gatewarden takes a little over a minute, the Great Snuffer about two and a half for a careful player.
 A weak player, who answers one warning in three and never learns, fell about 22 times in the Amber Cliffs (5 runs, before the hero got faster). That is the price of a difficult
 game; lower `harm`, `bossHarm` or the Gatewarden's `DAMAGE` if real beginners give up there.
+
+Later that night, with balance that breaks, bigger groups and wounds that stay after a fall. Road only, without the side paths, same tool (`--mode=road`), falls on the way including the Gatewarden:
+
+| Player | `main` before | After |
+| --- | --- | --- |
+| Average | 3.9 (15 runs, a few very unlucky ones among them) | 1.4 (12 runs) |
+| Careful | not measured | 0.3 (3 runs) |
+| Weak | 31 (6 runs) | 16 (9 runs, before the Gatewarden's damage went up by an eighth) |
+
+A boss that can be broken open lasts less long, so the Gatewarden's `DAMAGE` was raised to keep the average player's falls at one or two. Do the same check for the other bosses before trusting them.
 Bellfrost and Moonwater Gardens are not measured yet.
 
 ### With levels and later walks, same day
