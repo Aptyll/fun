@@ -13,6 +13,7 @@ import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
+import { Caption } from './ui/caption';
 import { HealthBar } from './ui/healthbar';
 import * as loading from './ui/loading';
 
@@ -108,7 +109,7 @@ async function start() {
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
-  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);
+  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
   fx.add(hero.effects);
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero) : null;
 
@@ -195,6 +196,7 @@ async function start() {
       await wait(450); // the veil closes first
       await travel(next);
       sign.textContent = next.name;
+      caption.arrive(next.name);
       sign.style.opacity = '1';
       setTimeout(() => { sign.style.opacity = '0'; }, 3200);
     } catch (e) {
@@ -271,6 +273,7 @@ async function start() {
     portal(dt);
     hero.update(dt, t, preview?.steer(steer()) ?? steer());
     healthBar.update(dt, t);
+    caption.update(dt);
     follow(dt);
     tick(t);
     acc += raw; frames++;
@@ -286,6 +289,7 @@ async function start() {
       acc = frames = 0;
     }
   };
+  if (!preview) caption.arrive(world.map.name);
   requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); });
   const hint = document.querySelector<HTMLElement>('#hint')!;
   if (preview) hint.textContent = 'Plays by itself. Take over any time: 1 attack, 2 spin, 5 drop one of each rarity, WASD or click to walk.';

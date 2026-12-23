@@ -44,6 +44,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/game/health.ts` | Hit points, for the hero and enemies |
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
+| `src/story/lines.ts` | The story lines players read; `docs/STORY.md` is the story guide. `src/ui/caption.ts` shows each once, `?story` replays them |
 | `src/audio/music.ts` | Plays the score: starts on the first key or click, rests between pieces, remembers M |
 | `tools/music/` | The score itself, written as code, and the small orchestra that performs it into `public/music` |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
