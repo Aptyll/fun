@@ -27,6 +27,7 @@ const PLACES: Record<string, Place> = {
   'ui.': { rank: 4, trim: 3 },
   'ui.upgrade': { rank: 4 },
   'puzzle.': { rank: 3 },
+  'wake.': { rank: 4 }, // a village and its great lamp
   'boss.': { rank: 3, most: 5, fight: true },
   'boss.step': { rank: 1, trim: -3, most: 2 },
   'hit.': { rank: 2, most: 5, fight: true },
@@ -36,6 +37,8 @@ const PLACES: Record<string, Place> = {
   'legend.': { rank: 2, most: 3 },
   'guard.': { rank: 3 },
   'star.': { rank: 3, most: 5 },
+  'watch.': { rank: 3 },
+  'watch.flare': { rank: 1, most: 2, shy: 2 }, // it answers every blow, so it stays behind them
   'break.': { rank: 2, most: 4 },
   'loot.': { rank: 2, most: 5 },
   'chest.': { rank: 1, shy: 6 },
