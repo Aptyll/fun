@@ -35,6 +35,8 @@ export class Sky {
   readonly live: FullMood;
   /** Each 0 to 1. `gust` rises and falls within a windy spell, `wet` lags behind `rain`, `run` is how far the extra wind has blown. */
   readonly weather: Readonly<typeof now> = now;
+  /** The last word on light and weather, for scenes: may change both in place. Called every frame while set. */
+  touch: ((mood: FullMood, weather: typeof now) => void) | null = null;
   private hours: { name: string; mood: FullMood; hold: number; turn: number }[];
   private spells: Partial<Record<Weather, Spell>>;
   private time = asked.get('time');
@@ -53,6 +55,9 @@ export class Sky {
 
   /** How much of the current light belongs to a time of day, 0 to 1. Unknown names give 0. */
   share(name: string) { const { from, to, k } = this.at; return (from === name ? 1 - k : 0) + (to === name ? k : 0); }
+
+  /** The light at one time of day, or the map's usual light when it has none by that name. */
+  mood(name: string): FullMood { return (this.hours.find((h) => h.name === name) ?? this.hours[0]).mood; }
 
   /** Lets `dt` seconds pass. */
   advance(dt: number) {
@@ -116,6 +121,7 @@ export class Sky {
     at.from = h.name; at.to = next.name; at.k = k;
     mixMood(live, h.mood, next.mood, k);
     this.cloud();
+    this.touch?.(live, now);
   }
 
   /** What the weather does to the light. */

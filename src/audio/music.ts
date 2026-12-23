@@ -58,6 +58,7 @@ export class Music {
   private beaten = 0; // seconds left in which a beaten enemy may turn out to have been the last
   private fallen = 0; // seconds for which the hero's fall keeps fight music away
   private boss = false;
+  private sceneFrom: number | null = null; // context time of the first beat of a scene's music
   private staged = false; // a staged scene has the music to itself
 
   constructor() {
@@ -114,6 +115,7 @@ export class Music {
     if (name === null) {
       if (!this.staged) return;
       this.staged = false;
+      this.sceneFrom = null;
       this.quiet = this.blows = 0;
       if (this.voices.length) this.slipAway(0.25);
       return;
@@ -121,6 +123,7 @@ export class Music {
     const turn = ++this.turn, suite = SCENES[name], { ctx } = this;
     this.boss = false;
     this.staged = true;
+    this.sceneFrom = null;
     this.suite = null;
     if (!ctx || ctx.state !== 'running') return;
     const patience = new Promise<null>((give) => setTimeout(() => give(null), 4000));
@@ -131,9 +134,16 @@ export class Music {
     this.setAside(at);
     if (!tapes) return;
     this.cue(suite, tapes, name, at);
+    this.sceneFrom = at;
     this.pickUp(at + cueOf(suite, name).length + 5, 1.6);
     await new Promise((go) => setTimeout(go, SOON * 1000));
   }
+
+  /**
+   * Seconds since the first beat of the scene's music, or null when none plays. Game time runs slower than this on a computer that
+   * draws under 20 frames a second or stalls for a moment, so a scene that must meet its music can catch up by it.
+   */
+  get sceneTime() { return this.sceneFrom === null ? null : Math.max(0, this.ctx!.currentTime - this.sceneFrom); }
 
   /** Lets blows start and feed the fight music, so any enemy on any map has it without asking. */
   follow(combat: Combat) {
