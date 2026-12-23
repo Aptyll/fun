@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Kit } from '../world/assets';
 import { floorAt } from '../game/ground';
+import { settings } from '../game/settings';
 import { AT, type Pose } from './poses';
 
 export type Joints = Record<string, { parent: string | null; at: [number, number, number] }>;
@@ -183,7 +184,7 @@ export class Body {
     }
     const { bones } = this.mesh.skeleton;
     this.names.forEach((n, i) => bones[i].matrixWorld.copy(M[n]));
-    this.uFlash.value = this.glow.flash;
+    this.uFlash.value = this.glow.flash * (settings.calm ? 0.35 : 1);
     (this.mesh.material as THREE.MeshStandardMaterial).emissive.copy(this.glow.tint);
     (this.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = this.glow.power;
   }

@@ -27,6 +27,7 @@ const HIDES: Record<WornSlot, string[]> = { cloak: ['cape'], mail: ['plates', 't
 const KINDS: Record<string, WornSlot> = { cloak: 'cloak', mail: 'mail', lantern: 'charm', acorn: 'charm', leaf: 'charm' };
 /** How brightly a lantern of each rarity burns. */
 const FLAME: Record<string, number> = { common: 0.55, magic: 0.8, rare: 1.05, legendary: 1.5 };
+const KEEP = 6; // looks kept in memory after they come off
 const SWAY = 0.75; // tangent of the widest swing
 const HOOK: [number, number, number] = [0.275, 0.0, 0.015], DROP = 0.2, WICK = 0.21; // where a charm hangs from the hips, its swing length, and its flame below the hook
 
@@ -47,6 +48,7 @@ export class Worn {
   private on: Partial<Record<WornSlot, Piece>> = {};
   private asked: Partial<Record<WornSlot, string>> = {};
   private turns: Partial<Record<WornSlot, number>> = {};
+  private kept: string[] = [];
   private flame = { value: 0 };
   private bob = new THREE.Vector3(); private was = new THREE.Vector3(); private hung = false;
   private pools: boolean | null = null;
@@ -84,7 +86,7 @@ export class Worn {
     if (!look) { this.swap(slot); return true; }
     try {
       const [k, rest] = await Promise.all([kit(`worn/${look}`, { abyss: true, hero: true }, 4, true), restShapes()]);
-      if (this.turns[slot] !== turn) { k.mat.dispose(); if (this.asked[slot] !== look && this.on[slot]?.id !== look) forget(`worn/${look}`); return false; }
+      if (this.turns[slot] !== turn) { k.mat.dispose(); this.keep(look); return false; }
       this.tailor.treat(k.mat);
       this.swap(slot, this.cut(slot, look, k, rest));
       return true;
@@ -108,6 +110,14 @@ export class Worn {
     return p;
   }
 
+  /** Files of looks tried on lately stay in memory, so comparing gear is instant. The oldest make room. */
+  private keep(look: string) {
+    this.kept = [...this.kept.filter((l) => l !== look), look];
+    const used = new Set([...Object.values(this.on).map((p) => p.id), ...Object.values(this.asked)]);
+    for (const l of this.kept.slice(0, -KEEP)) if (!used.has(l)) forget(`worn/${l}`);
+    this.kept = this.kept.filter((l, i, all) => i >= all.length - KEEP || used.has(l));
+  }
+
   private parts(p: Piece) { return [p.body, p.charm, ...Object.values(p.sheets).map((s) => s.cloth.mesh)].filter((m) => m !== undefined); }
 
   private swap(slot: WornSlot, piece?: Piece) {
@@ -116,7 +126,7 @@ export class Worn {
       const parts = this.parts(old);
       this.root.remove(...parts);
       for (const m of parts) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
-      forget(`worn/${old.id}`);
+      this.keep(old.id);
     }
     if (piece) { this.on[slot] = piece; this.root.add(...this.parts(piece)); } else delete this.on[slot];
     const hidden = this.hidden();
