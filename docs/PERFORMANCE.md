@@ -12,7 +12,7 @@ Checked by `node tools/budget.mjs --map=<id>` (needs `npm run dev`), standing st
 | Triangles in a frame | 2.4 M | 2.2 M | 0.9 M |
 | Draw calls in a frame | 500 | 409 | 311 |
 | Real lamps (`PointLight`) on a map | 6 | 5 | 6 |
-| Moving things that cast shadows, all together | 250 k triangles | 78 k | 78 k |
+| Moving things that cast shadows, near one view | 250 k triangles | 78 k | 78 k |
 
 The hero alone is about 59 k. Aim for 15 k triangles or fewer for an enemy that comes in groups, and 50 k for a boss.
 
