@@ -13,7 +13,7 @@ Beaten enemies fall apart into leaves, gears and blocks.
 | Ruinbound | Slow heavy | 3.2 m | Wide overhead slam with a pillar drum | Chest gap opens after the slam and takes extra damage |
 | Lampwright | Ranged, support | 2.8 m | Tosses sparks from its lantern, shields nearby enemies in its light | Backs away from the hero |
 
-The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and the Scrapjaw are in the game; the other two exist only as looks.
+The Lampwright is a lamp-keeping machine that has lost its way. All four fight in the Amber Cliffs.
 
 ## How they fight
 - **Asleep:** everyone in a fight stands there from the start, a Rustling as a shrub and a Scrapjaw as a wreck. Coming close or striking one wakes its wave.
@@ -28,9 +28,15 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
 - **Padcroak:** hides in water as a lily pad and hops. Its tongue follows the hero for 0.55 s, shoots 0.4 s later and drags the hero in for a belly flop. A miss leaves the tongue out for 1.4 s.
 - **Nightbloom:** shut, it takes an eighth of the damage. It opens to send out two rings (three when hurt or elite). A dodge goes through a ring, and right beside the
   flower they do not reach; but it snaps shut on whoever is still there 0.85 s after the next warning. One heavy blow per opening stuns it.
+- **Ruinbound:** closed, only 60% of a blow gets through. It slams where the circle is painted, then its chest hangs open for 2.1 s and takes 160%. Close beside it, it sweeps in a
+  wide fan instead, with no opening after; from 4 m and further it throws a ridge of stone along a lane, with a shorter one. Three heavy blows within 6 s each knock it off balance. An elite slams twice.
+- **Lampwright:** everyone within 6 m of it takes half of every blow, shown by a pale pool and a thread from its lantern to each of them (`src/enemies/shelter.ts`, `sheltered` on `Enemy`).
+  Any blow puts the light out for 4.5 s, and shelter never covers a Lampwright. It keeps behind the others and backs away, throws three sparks in a row, each where the hero is by then, and
+  bursts with light when cornered, after which it stands dark for a moment.
+- **Together:** the lamp makes the stone and the pack last, sparks and mortar keep the hero moving, and the Ruinbound stands in the way. Reaching the lamp first is the answer.
 - **Turns:** one attacks at a time, two once three are awake, three with six, and blows land at least 0.42 s apart, shells in the air included, so every warning can be read (`turn` in `src/enemies/enemies.ts`; pass it the seconds until each blow lands).
 - **Readable:** an awake enemy has a thin light outline; a sleeping one has none, so its disguise holds. Every blow rocks the body, also one too light to interrupt it. The first of a group attacks as soon as it is awake.
-- **Leaving or falling:** those still standing walk home, mend and hide again. Beaten ones stay beaten. A cleared fight refills one level higher after four minutes with the hero far away, up to four levels above where it began.
+- **Leaving or falling:** those still standing walk home, mend and hide again. Beaten ones stay beaten. Whoever is left of an earlier wave fights on in the next, and the fight is won when all have fallen. A cleared fight refills one level higher after four minutes with the hero far away, up to four levels above where it began.
 
 - **Prismsnail:** shows a line, then turns its beam toward the hero for two seconds and never back (an elite turns once more). Roll through it, run round
   behind, or stand where rock stops it. Close up it gathers light and bursts in a circle. After either it droops for 1.7 s. Only one beam shines at a time.
@@ -82,7 +88,7 @@ What their models offer beyond ordinary limbs (names are parts in the model):
   shapes and turned joints in half a minute, without baking. Shared parts are in `tools/blender/jointed.py`.
 - `node tools/foes.mjs --map=bellfrost drumlin:2,0 floeguard:4,-1` stands any of them in a real map beside the hero. `tools/blender/sheets.py` renders the concept pictures.
 - `tools/blender/enemies.py` models, paints and bakes them to `art/enemies/enemy_<name>.glb`, in full detail and a fixed pose.
-- `tools/blender/enemies.py --play` builds the game versions of the Rustling (8,700 triangles) and Scrapjaw (15,800), lighter and divided at the joints listed in `RIG`.
+- `tools/blender/enemies.py --play` builds the game versions of the Rustling (8,700 triangles), Scrapjaw (15,800), Ruinbound (8,400) and Lampwright (15,500), lighter and divided at the joints listed in `RIG`.
 - `tools/blender/concept.py` renders turnarounds, dioramas and the size line-up.
 - The size line-up needs the current hero: run `node tools/pose.mjs` with the dev server up, then `concept.py OUT lineup`.
 - Keep their paint light: the level has deep shade, and the game camera sees small figures. Load them with
