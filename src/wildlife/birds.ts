@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { BLOCKERS, type P2, rng } from '../world/layout';
 import { birdBody, BIRDS, type BirdKind } from './bodies';
-import { damp, footing, NEAR, safe, type Walker, wrap } from './ground';
+import { damp, wrap } from '../game/ease';
+import { footing, NEAR, safe, type Walker } from './ground';
 import { Herd } from './rigs';
 
 type Doing = 'feed' | 'leave' | 'circle' | 'land';

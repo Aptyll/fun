@@ -1,11 +1,8 @@
 // Pictures of the powers of legendary gear, of gear made in one place and of whole item sets, one contact sheet each, against real enemies in the first map.
 // For gear made in one place `wear` names the place and the kind; add `rare` for the lesser power.
 // Usage: npm run build, then node tools/legends.mjs [suns bell swallows hush glass road oak leaves all mainspring ... round watch share crossing craft] [--cell=620] [--zoom=0.42] [--out=shots/legends]
-import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { serve } from './serve.mjs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const args = process.argv.slice(2), flags = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), out = flags.out ?? 'shots/legends';
+import { builtGame, flags, names, openBrowser, openGame, savePicture } from './lib/game.mjs';
+const out = flags.out ?? 'shots/legends';
 const A = 'attack';
 /** `do`: [second, move], `go`: [until second, x, z] steering, `see`: moments to draw. `calm` keeps the enemies from attacking. `slip` lets a blow meet the hero in a dodge, `hurt` lands one. `set` wears the whole set of that map, `crit` makes every blow critical. */
 const SCENES = {
@@ -36,14 +33,9 @@ const SCENES = {
   craft: { wear: [], set: 'glasswood', crit: 1, do: [[0, A], [0.4, A], [1.6, 'whirl']], see: [1.4, 2.15, 2.25], calm: 1 },
   all: { wear: ['greatsword', 'cloak', 'mail', 'leaf'], do: [[0, A], [0.4, A], [0.8, A], [1.8, A], [2.2, A], [2.6, A], [3.3, 'whirl'], [4.5, 'leap']], go: [[4.4, 0, 0], [6.5, 0.7, 0.4]], see: [2.2, 3.7, 5.6] },
 };
-const names = args.filter((a) => !a.startsWith('--'));
-mkdirSync(out, { recursive: true });
-const server = await serve(0), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const cell = +(flags.cell ?? 620), page = await browser.newPage({ viewport: { width: cell, height: Math.round(cell * 0.72) } });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-page.on('console', (m) => { if (m.type() === 'error') console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
-await page.goto(`http://127.0.0.1:${server.address().port}/?still`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
+const game = await builtGame(), browser = await openBrowser();
+const cell = +(flags.cell ?? 620);
+const page = await openGame(browser, 'still', { width: cell, height: Math.round(cell * 0.72), url: game.url });
 for (const name of names.length ? names : Object.keys(SCENES)) {
   const { data, notes } = await page.evaluate(async ({ S, zoom, x, z }) => {
     const { fun } = window, { hero, fight, loot, enemies, THREE } = fun, still = new THREE.Vector3(), view = document.querySelector('#view'), dt = 1 / 60, notes = [];
@@ -85,7 +77,7 @@ for (const name of names.length ? names : Object.keys(SCENES)) {
     enemies.clear(); loot.gear.reset();
     return { data: strip.toDataURL('image/jpeg', 0.9), notes };
   }, { S: SCENES[name], zoom: +(flags.zoom ?? 0.42), x: +(flags.x ?? -9), z: +(flags.z ?? 3) });
-  writeFileSync(`${out}/${name}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+  savePicture(`${out}/${name}.jpg`, data);
   console.log(name, notes.join(' | '));
 }
-await browser.close(); server.close();
+await browser.close(); game.close();

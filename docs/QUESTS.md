@@ -54,6 +54,7 @@ One quest each, and each is a different kind of thing to do. All four end with t
 | Umber | Glasswood, by the spring | Old mole, glassblower. Taught Tallow and is still fond of him. Nearly blind | Asks more than she tells, trails off. Light is warm or cold, glass rings true or flat |
 
 Keep fights further off than anyone stands to talk, so saying hello never wakes one; `tools/checks/company.mjs` checks it. Each has met Maren, always a little too late to keep her. Their lanterns are dark until a quest lights them through `flame`.
+Once their quest is done they have three things to say in turn (`folk.next`), and `manner` gets `glad`, so a habit can change too: Ansel stops hushing and swings his own bell.
 The later four share paint, eyes, clothes and lanterns from `tools/blender/folkparts.py`; `python ansel.py --preview=FILE --turn=25` shows one in seconds.
 
 ## Adding a quest
