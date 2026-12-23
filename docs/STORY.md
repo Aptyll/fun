@@ -19,6 +19,8 @@ their way. One coal was still alive in the last lamp. It put on its keeper's hoo
 - **The Gatewarden**, the first boss, is a huge and loyal machine at the far west end of the cliffs, with the gate's stone arch across its
   shoulders. Its last order was to let no one pass until it was safe, and nobody came back to say so. Beaten, it kneels, its light turns
   gold and it sets the arch down as an open gate. It is the first proof that the Glare can be undone.
+- **The Thirsty Heron**, the boss of Moonwater Gardens, is the machine that once watered the terraces. The Glare told it to save its water, so it drinks
+  the pools and never pours. Beaten, it pours again and stands in the last pool as a fountain. See HERON.md.
 - **Tallow** is the Master Lampwright, who built the road with great care and then could not bear to see it fail. Tallow's fault is
   fear, not cruelty, and Tallow honestly believes the light is being saved.
 - **The mist** hides and confuses. It does not kill. People in it are lost, and come home as lamps are lit, so each place fills with

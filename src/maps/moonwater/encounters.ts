@@ -21,6 +21,5 @@ export const ENCOUNTERS: Encounter[] = [
     [foe('padcroak', -17, 11), foe('padcroak', -21.4, 11)],
     [foe('nightbloom', -25, 13.4), foe('padcroak', -18.6, 16)],
   ] },
-  // west end
-  { at: at(-47.6, 0), wake: 5.4, level: 2, waves: [[foe('padcroak', -46, -5.4), foe('nightbloom', -50.2, 0.8), foe('padcroak', -47.6, 4)]] },
+  // the west end belongs to the Thirsty Heron: see src/boss/heron
 ];
