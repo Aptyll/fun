@@ -36,7 +36,7 @@ def fox_head():
     o = AT["head"]
     V = lambda x, y, z: (o.x + x, o.y + y, o.z + z)
     fs = [ball(V(0, 0.04, 0.17), (0.180, 0.200, 0.170)), ball(V(0, -0.075, 0.14), (0.150, 0.140, 0.155)), limb(V(0, -0.12, 0.27), V(0, 0.05, 0.31), 0.045, 0.075),
-          limb(V(0, 0.015, -0.13), V(0, 0.02, 0.06), 0.165, 0.150, (1.12, 0.92, 1)), limb(V(0, -0.13, 0.275), V(0, -0.225, 0.240), 0.050, 0.012)]
+          limb(V(0, 0.015, -0.13), V(0, 0.02, 0.06), 0.165, 0.150, (1.12, 0.92, 1)), limb(V(0, -0.12, 0.275), V(0, -0.170, 0.268), 0.050, 0.030)]
     for s in (1, -1):
         fs.append(limb(V(s * 0.100, 0.03, 0.265), V(s * 0.182, 0.055, 0.475), 0.112, 0.014, (1, 0.40, 1)))
     outer = blend(0.045, *fs)
@@ -50,7 +50,7 @@ def fox_head():
         q = p - mid
         x, z, d = np.abs(q[:, 0]), q @ Up, q @ D
         return np.maximum(np.maximum(x - np.interp(z, *rows), np.abs(z + 0.005) - 0.123) * 0.8, 0.02 - d)
-    inner = blend(0.05, ball(V(0, 0.04, 0.17), (0.156, 0.176, 0.150)), ball(V(0, -0.075, 0.14), (0.132, 0.150, 0.138)))
+    inner = blend(0.05, ball(V(0, 0.04, 0.17), (0.156, 0.176, 0.150)), ball(V(0, -0.075, 0.14), (0.132, 0.122, 0.138)))
     hood = clay(carve(0.006, folded, inner, opening), V(-0.28, -0.32, -0.26), V(0.28, 0.34, 0.56), 0.0085, "moss", 6000, smooth=1)
     hood.data.materials.append(MATS["ink"])
     C = np.array([tuple(q.center) for q in hood.data.polygons])
@@ -78,7 +78,7 @@ def fox_head():
             return q
         out += plate(lining, 6, 10, 0.005, "buff", None)
     # stitching over the crown, from the muzzle to the nape, and a leaf pinned at the brow
-    out.append(tube([V(0, -0.215, 0.256), V(0, -0.11, 0.330), V(0, 0.04, 0.386), V(0, 0.16, 0.335), V(0, 0.240, 0.20)], [0.004, 0.009, 0.010, 0.009, 0.004], "gold", 6, subdiv=4))
+    out.append(tube([V(0, -0.176, 0.296), V(0, -0.11, 0.334), V(0, 0.04, 0.386), V(0, 0.16, 0.335), V(0, 0.240, 0.20)], [0.004, 0.009, 0.010, 0.009, 0.004], "gold", 6, subdiv=4))
     dark = blend(0.04, ball(V(0, 0.045, 0.17), (0.150, 0.135, 0.145)), ball(V(0, 0.0, 0.10), (0.125, 0.105, 0.115)))
     out.append(clay(dark, V(-0.18, -0.18, -0.06), V(0.18, 0.22, 0.36), 0.015, "void", 700))
     for s in (1, -1):  # large slanted eyes that float just in front of the dark
