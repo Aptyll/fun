@@ -38,6 +38,24 @@ export default {
     enemies.clear();
     return wrong.join('; ');
   },
+  'whoever runs through the freed gate is on their way, whoever passes beside it is not': async () => {
+    const { hero, portals, found, THREE } = fun, { gate } = places.MAPS.autumn, keep = found.keep, pass = portals.pass;
+    let went = 0;
+    if (places.world.map.id !== 'autumn') await fun.travel('autumn');
+    try {
+      found.keep = () => {}; found.add('boss/gatewarden'); portals.raise(); portals.pass = () => { went++; };
+      const out = new THREE.Vector3(-Math.sin(gate.heading), 0, -Math.cos(gate.heading)), run = (side, fps) => {
+        hero.place(gate.x - out.x * 6 + out.z * side, gate.z - out.z * 6 - out.x * side, gate.heading + Math.PI); went = 0; portals.update(1 / fps);
+        for (let i = 0; i < 1.6 * fps; i++) { hero.pos.addScaledVector(out, 7.5 / fps); portals.update(1 / fps); }
+        return went;
+      };
+      for (const fps of [60, 20]) for (const side of [-0.7, 0, 0.7]) { const n = run(side, fps); if (n !== 1) return `Running through at ${fps} pictures a second, ${side} m beside the middle, it took the hero ${n} times`; }
+      const n = run(2, 60); if (n) return 'It took a hero who ran past beside it';
+      hero.place(gate.x + out.x * 4, gate.z + out.z * 4, 0); went = 0; portals.update(1 / 60);
+      for (let i = 0; i < 60; i++) { hero.pos.addScaledVector(out, -7.5 / 60); portals.update(1 / 60); }
+      return went ? 'It took a hero who came out of it' : '';
+    } finally { portals.pass = pass; found.fill([]); found.keep = keep; portals.raise(); const { spawn } = places.world.map; hero.place(spawn.x, spawn.z, 0); }
+  },
   // As a player does it: stand in the freed gate until it takes them, come out on the village's bridge, walk back over it, and stand before the gate again.
   'the freed gate leads into Hearthwick, and its bridge back to the gate': async () => {
     const { MAPS } = places, { hero, portals, walker, enemies, found } = fun, home = places.world.map.id, here = () => places.world.map.id, keep = found.keep, { gate } = MAPS.autumn, back = MAPS.hearthwick.roads.autumn;

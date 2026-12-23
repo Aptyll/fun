@@ -14,10 +14,11 @@ export class WayOn {
   charge = 0;
   private glow: { value: number };
   private flare = { value: 0 };
+  private ahead = -1; // metres the hero stood in front of the doorway a frame ago
   private ready = true; // the hero has been away from it since it last asked
 
   /** `gate` is the heading of the doorway it fills, if it stands in one. The world frees what this draws. */
-  constructor(world: World, pipe: Pipeline, private at: { x: number; z: number; gate?: number }) {
+  constructor(world: World, pipe: Pipeline, private at: { x: number; z: number; gate?: number; /** Whoever walks through the doorway is on their way at once, without standing in it. */ onFoot?: boolean }) {
     this.glow = { value: at.gate === undefined ? 1 : 0 }; // a doorway fills with light once it stands
     const { x, z, gate } = at, y = heightAt(x, z), uniforms = { uGlow: this.glow, uFlare: this.flare };
     const add = (g: THREE.BufferGeometry, up: number, turn: number, frag: string) => {
@@ -63,9 +64,15 @@ export class WayOn {
   update(dt: number, hero: THREE.Vector3, up: boolean, held: boolean, fight = false, calm = 0) {
     const full = 1 - 0.6 * calm * (1 - this.charge);
     this.glow.value += THREE.MathUtils.clamp(full - this.glow.value, -dt / 1.6, dt / 1.6);
-    const d = Math.hypot(hero.x - this.at.x, hero.z - this.at.z);
+    const { x, z, gate, onFoot } = this.at, dx = hero.x - x, dz = hero.z - z, d = Math.hypot(dx, dz);
     if (d > 3) this.ready = true;
-    this.charge = THREE.MathUtils.clamp(this.charge + (this.ready && up && d < 1.3 ? dt / (fight ? 2.5 : 0.9) : -dt * 2), 0, 1);
+    let through = false;
+    if (onFoot && gate !== undefined) {
+      const before = this.ahead, side = dx * Math.cos(gate) - dz * Math.sin(gate);
+      this.ahead = dx * Math.sin(gate) + dz * Math.cos(gate);
+      through = this.ready && up && !held && before > 0 && before < 2 && this.ahead <= 0 && Math.abs(side) < HALF;
+    }
+    this.charge = through ? 1 : THREE.MathUtils.clamp(this.charge + (this.ready && up && d < 1.3 ? dt / (fight ? 2.5 : 0.9) : -dt * 2), 0, 1);
     this.flare.value = this.charge;
     if (this.charge < 1 || held) return false;
     this.ready = false; // whoever stays has to step away before it asks again
