@@ -4,8 +4,8 @@ export default {
     const wrong = [];
     for (const { id, encounters = [], layout } of Object.values(places.MAPS)) for (const { at, waves } of encounters) for (const s of waves.flat()) {
       if (Math.hypot(s.x - at[0], s.z - at[1]) > 12) wrong.push(`${id}: a ${s.kind} at ${s.x}, ${s.z} is far from its fight at ${at}`);
-      let inside = false;
-      for (let i = 0, o = layout.outline, j = o.length - 1; i < o.length; j = i++) if (o[i][1] > s.z !== o[j][1] > s.z && s.x < ((o[j][0] - o[i][0]) * (s.z - o[i][1])) / (o[j][1] - o[i][1]) + o[i][0]) inside = !inside;
+      let inside = false; // of the map, or of a ledge below its rim
+      for (const o of [layout.outline, ...(layout.ledges ?? []).map((l) => l.outline)]) for (let i = 0, j = o.length - 1; i < o.length; j = i++) if (o[i][1] > s.z !== o[j][1] > s.z && s.x < ((o[j][0] - o[i][0]) * (s.z - o[i][1])) / (o[j][1] - o[i][1]) + o[i][0]) inside = !inside;
       if (!inside) wrong.push(`${id}: a ${s.kind} at ${s.x}, ${s.z} stands over the drop`);
     }
     return wrong.join('\n          ');
@@ -13,7 +13,7 @@ export default {
   'a Geodling breaks into two halves that close up if left alone, once': async () => {
     const { hero, fight, enemies, warnings, travel, THREE, U } = fun, still = new THREE.Vector3(), start = places.world.map.id;
     await travel('glasswood');
-    const { x, z } = places.world.map.encounters[0].waves[0][0], at = new THREE.Vector3(x, 0, z), foes = (kind) => enemies.all.filter((e) => e.kind === kind && !e.health.dead && Math.hypot(e.pos.x - x, e.pos.z - z) < 8);
+    const { x, z } = places.world.map.encounters[0].waves[0][0], at = new THREE.Vector3(x, 0, z), foes = (kind) => enemies.all.filter((e) => e.kind === kind && !e.asleep && !e.health.dead && Math.hypot(e.pos.x - x, e.pos.z - z) < 8);
     let t = 200;
     const run = (seconds, each) => { for (let i = 0; i < seconds * 60; i++) { t += 1 / 60; U.uTime.value = t; warnings.update(t); hero.update(1 / 60, t, still); hero.health.current = hero.health.max; enemies.update(1 / 60, t); if (each?.()) return true; } return false; };
     const smash = (e) => fight.strike(e, { from: hero, damage: 1e6, kind: 'test' });

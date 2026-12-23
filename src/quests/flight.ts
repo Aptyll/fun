@@ -5,6 +5,7 @@ import { Folk } from '../folk/folk';
 import { type Light, PropGlow, Shine } from '../props/glow';
 import { block, heightAt, type P2 } from '../world/layout';
 import { Parts } from './parts';
+import { closest } from './route';
 import type { Errand, Here } from './quests';
 import { Trail } from './trail';
 import { Walker } from './walker';
@@ -143,7 +144,7 @@ export function oneMoreFlight({ world, hero, fight, log, sparks, talk, pipe, fx,
   });
 
   const chest = new THREE.Vector3(), seat = new THREE.Vector3();
-  let spin = 0, turning = 0;
+  let spin = 0, turning = 0, wanted: (typeof pieces)[number] | undefined;
   return {
     folk: [tamsin], parts,
     update(dt, t) {
@@ -226,10 +227,11 @@ export function oneMoreFlight({ world, hero, fight, log, sparks, talk, pipe, fx,
       tamsin.speaking = talk.with === tamsin;
       tamsin.update(dt, t, hero.pos);
 
-      // the footprints show the way out; the ember only shows the way back
+      // the light keeps to the footprints on the way out
+      wanted = closest(hero.pos, pieces.filter((_, i) => !p.found.includes(i)), (c) => c.at, wanted);
       const fighting = fight.within('enemy', hero.pos, 9).some((f) => !(f as { asleep?: boolean }).asleep);
-      const to = talk.with || fighting || trip >= 0 ? null : carried >= 0 || p.step === Step.Ready ? rest : p.step === Step.Back ? tamsin.pos : null;
-      sparks.lead(hero.pos, to, dt, t);
+      const to = talk.with || fighting || trip >= 0 ? null : carried >= 0 || p.step === Step.Ready ? rest : p.step === Step.Asked && wanted ? wanted.at : p.step === Step.Back ? tamsin.pos : null;
+      sparks.lead(hero.pos, to, dt, t, wanted?.route);
       parts.update(dt);
       glow.update();
     },

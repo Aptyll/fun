@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import type { Combat } from '../game/combat';
 import type { Hero } from '../hero/hero';
 import type { Pipeline } from '../render/pipeline';
@@ -32,6 +33,8 @@ export interface Encounter {
   at: [number, number]; wake: number;
   /** Higher levels take and deal more, and drop better things. */
   level?: number;
+  /** A sealed chest that opens once everyone here is beaten, by its id. */
+  opens?: string;
   waves: Spot[][];
 }
 export interface Spot { kind: Kind; x: number; z: number; /** Stronger, with a power: this one, or any that suits it. */ elite?: boolean; power?: PowerName; noLoot?: boolean }
@@ -39,11 +42,11 @@ export interface Spot { kind: Kind; x: number; z: number; /** Stronger, with a p
 const APART = 0.42; // seconds between two blows, long enough to dodge one and see the next
 const FORGET = 21; // metres from the fight at which enemies give up the chase
 const REST = 240; // seconds until a beaten fight fills again, once the hero is far away
-const PACK = 3; // from so many enemies on, a fight may bring forth an elite that is not planned
+const PACK = 4; // from so many enemies on, a fight may bring forth an elite that is not planned
 const CHANCE = { first: 0.3, again: 0.65 }; // of that, on the first visit and when the place has filled again
-const CLIMB = 4; // levels it can gain that way, so a long stay on one map does not run away
+const CLIMB = 2; // levels it can gain that way, so a long stay on one map does not run away
 
-interface Fight { plan: Encounter; level: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number }
+interface Fight { plan: Encounter; level: number; /** Its level on the first visit. */ first: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number }
 
 /** All enemies of the current map: places them, wakes them in waves and shares out turns to attack. */
 export class Enemies {
@@ -60,6 +63,8 @@ export class Enemies {
   private due: { by: Enemy; at: number; flies: boolean }[] = []; // blows on their way
   /** 0 when nobody hunts the hero, towards 1 for a pack or a big enemy up close. */
   heat = 0;
+  /** Told when the last wave of a fight is beaten. */
+  onBeaten: (plan: Encounter) => void = () => {};
 
   constructor(pipe: Pipeline, private scene: THREE.Object3D, glow: THREE.Object3D, private hero: Hero, fight: Combat, fx: CombatFx, warnings: Telegraphs, camera: THREE.Camera) {
     const own = this;
@@ -85,10 +90,10 @@ export class Enemies {
   }
 
   /** Loads and places the enemies of a map. Call after the world is built, since props decide where they can walk. */
-  async enter(plans: Encounter[] = []) {
+  async enter(plans: Encounter[] = [], extra = 0) {
     this.clear();
     this.models = { ...this.models, ...(await Enemies.fetch(plans)) };
-    this.fights = plans.map((plan) => this.fill(plan, plan.level ?? 1));
+    this.fights = plans.map((plan) => this.fill(plan, (plan.level ?? 1) + extra));
   }
 
   /** Scenes hide everyone for a while. */
@@ -104,13 +109,13 @@ export class Enemies {
     forget();
   }
 
-  private fill(plan: Encounter, level: number): Fight {
-    const again = level > (plan.level ?? 1), all = plan.waves.flat(), late = plan.waves.at(-1)!;
+  private fill(plan: Encounter, level: number, first = level): Fight {
+    const again = level > first, all = plan.waves.flat(), late = plan.waves.at(-1)!;
     // where many fight, one of the last wave may be more than it seems; easy places stay easy the first time
     const risen = !all.some((s) => s.elite) && all.length >= PACK && level > 1 && this.luck() < (again ? CHANCE.again : CHANCE.first) ? late[Math.floor(this.luck() * late.length)] : null;
     const rank = (s: Spot, w: Spot[]) => (s.elite || s === risen ? { level, elite: true, power: (!again && s.power) || pickPower(s.kind, w.length < 2, this.luck) } : { level, elite: false });
     const waves = plan.waves.map((w) => w.map((s) => this.spawn(s.kind, s.x, s.z, rank(s, w), s.noLoot)));
-    return { plan, level, wave: 0, waves, on: false, since: 0, done: 0 };
+    return { plan, level, first, wave: 0, waves, on: false, since: 0, done: 0 };
   }
 
   /** Puts one enemy into the world, asleep. */
@@ -135,7 +140,7 @@ export class Enemies {
     this.due = this.due.filter((b) => b.at > time && (b.flies || (b.by.attacking && !b.by.health.dead)));
     if (lands.some((s) => this.due.some((b) => Math.abs(b.at - time - s) < APART))) return false;
     const busy = this.standing.filter((o) => o !== e && o.attacking).length, awake = this.standing.filter((o) => o.hunting).length;
-    if (busy >= 1 + Math.floor(awake / 3) || time - this.lastTurn < 0.2) return false;
+    if (busy >= 1 + Math.floor(awake / DIFFICULTY.crowd) || time - this.lastTurn < 0.2) return false;
     this.lastTurn = time;
     for (const s of lands) this.due.push({ by: e, at: time + s, flies });
     return true;
@@ -154,7 +159,7 @@ export class Enemies {
     const { hero, arena } = this, { at, wake } = f.plan, d = Math.hypot(hero.pos.x - at[0], hero.pos.z - at[1]), left = (w: Enemy[]) => w.filter((e) => !e.health.dead);
     if (f.wave >= f.waves.length) {
       if (arena.time - f.done > REST && d > 30) { // the place fills again, a little tougher
-        const next = this.fill(f.plan, Math.min(f.level + 1, (f.plan.level ?? 1) + CLIMB));
+        const next = this.fill(f.plan, Math.min(f.level + 1, f.first + CLIMB), f.first);
         this.fights[this.fights.indexOf(f)] = next;
       }
       return;
@@ -168,7 +173,7 @@ export class Enemies {
     const alive = left(now), last = f.wave === f.waves.length - 1;
     if (!alive.length || (!last && alive.length === 1 && now.length > 2)) { // the next wave overlaps the last of this one
       f.wave++;
-      if (last) { f.done = arena.time; f.on = false; } else this.stir(f);
+      if (last) { f.done = arena.time; f.on = false; this.onBeaten(f.plan); } else this.stir(f);
     } else for (const e of f.waves.slice(f.wave + 1).flat()) if (!e.asleep && e.hunting) { f.wave = f.waves.findIndex((w) => w.includes(e)); this.stir(f); break; }
   }
 

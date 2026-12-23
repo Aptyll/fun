@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CLASS } from '../classes/classes';
+import { usePaint } from './paint';
 import { patch, type PatchOptions } from '../render/material';
 import type { RigData } from '../hero/rig';
 import { DUSTY } from './paving';
@@ -118,10 +119,11 @@ let hero: Promise<Kit> | undefined; // the hero walks through every map, so thei
 export async function loadAssets(skin: Skin = {}): Promise<Assets> {
   const worn = (n: Shared, glow = 1) => kit(n, { ...DRESS[n], ...skin.dress?.[n] }, glow);
   const own = Promise.all(Object.entries(skin.own ?? {}).map(async ([n, o]) => [n, await kit(n, o, 1.6)] as const));
-  const [stone, paving, cliffs, canyon, trees, machines, props, heroKit, mine, pads, rig, ground, groundN, noise, leaves, tex] = await Promise.all([
+  const [stone, paving, cliffs, canyon, trees, machines, props, heroKit, mine, pads, rig, ground, groundN, noise, leaves, , tex] = await Promise.all([
     worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), worn('trees'), worn('machines', 1.25), worn('props', 1.6),
     (hero ??= kit(CLASS.model, { abyss: true, hero: true }, 4)), own,
     json('trees.json'), json(`${CLASS.model}.json`), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
+    texture('fx.webp', false).then(usePaint),
     Promise.all((skin.textures ?? []).map(async (f) => [f, await texture(f, false)] as const)),
   ]);
   return { stone, paving, cliffs, canyon, trees, machines, props, hero: heroKit, own: Object.fromEntries(mine), pads, rig, ground, groundN, noise, leaves, tex: Object.fromEntries(tex) };

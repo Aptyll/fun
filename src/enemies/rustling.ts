@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import { sounds } from '../audio/sounds';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
@@ -16,7 +17,6 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3(), LAND = new THREE.Vector3
 /** Pack ambusher. Hides as a shrub, circles just out of reach, and leaps when its turn comes. */
 export class Rustling extends Enemy {
   protected lasting = ['crown', 'back_l', 'back_r', 'tail']; // it comes apart into leaves and nothing else
-  protected puffs = 2;
   private feet: Feet;
   private spin: number; // which way it circles
   private range = 4; private rethink = 0; private wait: number;
@@ -54,7 +54,7 @@ export class Rustling extends Enemy {
         break;
       case 'stalk': {
         this.face = facing;
-        this.wait -= dt;
+        this.wait -= dt * DIFFICULTY.tempo;
         if ((this.rethink -= dt) < 0) { // now and then it changes its mind about where to stand
           this.rethink = 0.8 + rnd() * 1.4;
           this.range = 3.2 + rnd() * 1.6;

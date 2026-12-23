@@ -14,16 +14,17 @@ Every merge to `main` is built and published to https://aptyll.github.io/fun/ by
 switched on with "GitHub Actions" as its source. That page is public.
 
 These are the keys at first; the Controls screen changes them, for controllers too, and Settings, Comfort has text size, less shaking and more.
-Left click walks, and attacks an enemy or breakable it points at; hold it to keep going. WASD walks too. T talks to someone nearby, and so does clicking them. Scroll zooms. N turns all sound off and on. F3 shows frame rate, resolution and quality level. Add `?bench` to the address for a speed test you can copy.
+WASD walks and the hero faces the mouse. Left click attacks toward it; hold it to keep attacking. T talks to someone nearby, and so does clicking them. Scroll zooms. N turns all sound off and on. F3 shows frame rate, resolution and quality level. Add `?bench` to the address for a speed test you can copy.
 With a controller: left stick or d-pad walks, right stick aims, X or right trigger attacks, A dodges, Y, B, RB, LB and left trigger are abilities, the left stick pressed in talks, View is the inventory and Menu pauses (same places on PlayStation and Nintendo).
-Shift stands still, so left click attacks toward the mouse. Right click spins, 1 leaps and slams, 2 sends a wave of embers, Space dodges. Two more are learned on the way: 3 guards and throws a blow back as fire, 4 calls down a star. F also attacks. Keys can be changed under Controls in the menu.
+Right click spins, 1 leaps and slams, 2 sends a wave of embers, Space dodges. Two more are learned on the way: 3 guards and throws a blow back as fire, 4 calls down a star. F also attacks. Keys can be changed under Controls in the menu, and "Move with: Mouse" there makes left click walk, and attack what it points at, with Shift to stand still.
 Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
 To try the light and weather, add `?debug` to the address: U hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
 
 Stand on the glowing teleporter to open the travel map, and choose any place you have reached or the next one along the road. Add `?map=bellfrost` or `?map=moonwater` to the address to start there.
 
 Add `?fx` to the address for the combat effects preview: practice targets that break and drop loot. It plays itself until you take over
-(5 drops one of each rarity). `node tools/fx.mjs` renders each effect moment by moment.
+(5 drops one of each rarity). `node tools/fx.mjs` renders each effect moment by moment, and `node tools/brawl.mjs` one staged fight
+on every map, with a number for how clearly enemy warnings stand out in it. How effects are painted: docs/EFFECTS.md.
 
 ## How it is put together
 
@@ -34,12 +35,14 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/render/shadow.ts` | Sun shadows: still scenery is drawn once and kept, moving things every frame |
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
 | `src/maps/` | One folder per map. `map.ts` says what a map consists of; `autumn/plan.ts` holds the outline, paths, sun pools, lamps and crags |
+| `src/maps/autumn/ledge.ts` | Summer's Ledge, a hidden garden 6 m below the south rim: outline, stair, planting, spring, its fight and the chest that fight unseals. Pieces come from `tools/blender/refuge.py`. `hidden` in a map's definition gives such a place its line of story; `tools/checks/hidden.mjs` walks to it |
 | `src/maps/bellfrost/` | Bellfrost. `plan.ts` holds the outline, lanterns, far crags and the lit road below; `sky.ts` its day, with northern lights in the ice at night. Its cliffs and the snow lying on every stone, roof and rail are models from `tools/blender/peaks.py`; run `peaks.py caps` again after changing the stone, frost or machines kit |
 | `src/maps/moonwater/` | Moonwater Gardens. `plan.ts` holds terraces, pools and stairs on the garden's own axes; `water.ts` draws the mirror water and falls, and can be reused with other pools |
 | `src/sky/` | Time of day and weather: blends a map's moods in place. A map lists its hours and weather in `sky`; `?time=night&weather=rain,fog` holds them. Read `world.sky.weather` and `world.sky.share('night')` to follow along |
 | `src/world/world.ts` | Builds the current map and frees it on travel. The road runs in the order of `src/maps/index.ts` |
 | `src/world/tracks.ts` | Footprints pressed into snow (or sand) |
-| `src/world/layout.ts` | Ground questions for the current map: edge distance, path distance, height |
+| `src/world/layout.ts` | Ground questions for the current map: edge distance, path distance, height. A map's plan can hang `ledges` below its rim, each with its own outline and floor |
+| `src/world/brook.ts` | A small stream for a map without a water level: spring, bed, falls and spray |
 | `src/world/dress.ts` | Shared prop placing: cliff skirt, teleporter terrace, walls, machinery |
 | `src/world/combatfx.ts` | Hits, sword trails and loot beams, with one colour table for item rarity. `src/dev/fxpreview.ts` shows how to call it |
 | `src/world/telegraph.ts` | Pink warnings on the ground before an enemy's blow: circle, fan, lane and travelling ring |
@@ -62,7 +65,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/hero/emberguard.ts`, `fallingstar.ts`, `callings.ts` | The two abilities learned on the way (`LEARNED` in `forms.ts` says when): what they do and how they look, and their clips |
 | `src/hero/forms.ts`, `formplay.ts`, `formfx.ts` | Ability forms: the two ways each ability can grow and when choices open; what they do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K, or the right stick pressed in) |
 | `src/hero/cloth.ts` | Cape, coat tails and tabard simulation |
-| `src/hero/effects.ts` | Slam burst, eye glow and the embers the hero sheds in a fight |
+| `src/hero/effects.ts` | Eye glow, the embers the hero sheds in a fight, and the wave of fire |
 | `src/folk/` | Friendly characters: `folk.ts` moves them, one file each for their looks and their lines |
 | `src/quests/` | Quests by map. `road.ts` is the first one; `log.ts` remembers progress. How to add one: `docs/QUESTS.md` |
 | `src/ui/talk.ts` | Speech bubbles, in the world and never in the way |
@@ -123,7 +126,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/folk.mjs` | Photographs a friendly character on its map: talking, waving, celebrating, at rest |
 | `tools/motion.mjs` | Films the hero starting, stopping, turning and chaining blows; `--numbers` measures slipping feet and jolts |
 | `tools/fight.mjs` | Plays and photographs fights with a scripted hero, or prints how they went |
-| `tools/balance.mjs` | Three imagined players, from weak to strong, play the first map many times and it prints how hard each fight was. Targets are in `docs/BALANCE.md` |
+| `tools/balance.mjs` | Imagined players, from weak to careful to strong, play a map many times and it prints how hard each fight was. Targets are in `docs/BALANCE.md` |
 | `tools/boss.mjs`, `bossbot.mjs` | Contact sheets of each boss move, and a test player that fights it many times and prints how it went |
 | `tools/gamepad.mjs` | Checks controller support with a simulated controller |
 | `tools/gear.mjs` | The gear screen with a full bag, in several states and sizes |
@@ -207,6 +210,8 @@ tools/sounds/fetch_samples.sh          # recordings, kept outside the repository
 python3 tools/sounds/build.py          # writes src/audio/bank/effects.mp3 and effects.json
 ```
 
+Keep them warm: `build.py` rounds off any sound with more than 16% of what the ear hears above 3 kHz, and showers of tiny clicks or raw noise read as static.
+
 They are layered from earshot by Leon Lin (MIT, partly from public domain recordings) and sounds by Kenney (CC0), plus synthesised weight and air.
 The licence and full credits ship in `public/sounds/CREDITS.txt`: keep them.
 
@@ -232,6 +237,10 @@ python3 tools/mix_report.py /tmp/mix             # needs numpy and scipy
 | Fights, overall | at most 5 louder than exploring |
 | Loudest moment against the 3 seconds before | at most +6 |
 | Limiter holding back more than 1 dB | under 2% of the time |
-| Each warning stands out, headphones and laptop | 45% on average, no single one under 25% |
+| Each warning stands out, headphones and laptop | better than 25%, without getting brighter |
 
-New music: exploring at -20 LUFS and fights at about -18 in the file, as `build.py` masters them. New ambience: 7 to 10 under the music.
+**Warm before clear.** The first version was heard as static and very sharp. Wind, rain and streams are recordings (`tools/sounds/air.py`), never computed
+noise. At most 16% of an effect may lie above 3 kHz, and 4% of the air of a map, which `npm run check` tests. If a sound does not stand out,
+give it a tone or a rhythm of its own or let others make room; never make it brighter. `SOFT` in `mix.ts` takes the edge off everything at the end.
+
+New music: exploring at -20 LUFS and fights at about -18 in the file, as `build.py` masters them. New ambience: 11 to 15 under the music.

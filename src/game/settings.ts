@@ -11,6 +11,8 @@ export interface Settings {
   marks: boolean;
   /** One press starts attacking and another stops, instead of holding the button. */
   pressToAttack: boolean;
+  /** Keyboard: the hero faces the mouse and the left button attacks. Mouse: the left button walks, and attacks what it points at. */
+  moveWith: 'keyboard' | 'mouse';
   /** The left stick aims and the right one walks. */
   swapSticks: boolean;
   /** Changed keys and controller buttons, by place. Only src/input/bindings.ts reads and writes these. */
@@ -20,7 +22,7 @@ export interface Settings {
 
 const KEY = 'fun.settings';
 const DEFAULTS: Settings = {
-  quality: 'auto', vibration: true, textSize: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, marks: false, pressToAttack: false, swapSticks: false, keys: {}, buttons: {},
+  quality: 'auto', vibration: true, textSize: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, marks: false, pressToAttack: false, moveWith: 'keyboard', swapSticks: false, keys: {}, buttons: {},
 };
 
 const saved = (() => {

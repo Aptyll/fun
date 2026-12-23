@@ -30,6 +30,8 @@ export class Input {
   aim: Vector3 | null = null;
   /** The device used last. */
   device: Device = 'desktop';
+  /** Each says whether the mouse is over someone to talk to, so that a click there is no attack. */
+  readonly people: ((e: PointerEvent) => boolean)[] = [];
   private sources: Source[] = [];
   private bound = new Map<Action, Set<() => void>>();
   private down = new Map<Action, number>(); // and when each was pressed
