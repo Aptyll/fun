@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { MistPlan, Mood } from '../maps/map';
 import { gather } from '../world/herd';
+import { Lens } from './lens';
 import { U } from './material';
 import { Mist } from './mist';
 import { pass, RECON } from './pass';
@@ -89,7 +90,9 @@ void main(){
   float jitter = ign(gl_FragCoord.xy)*0.6, jx = dFdx(jitter), jy = dFdy(jitter);
   vec2 slant = rd.xz/min(rd.y,-0.02), sx = dFdx(slant), sy = dFdy(slant);
   // where the ray meets the mist sea far below, used for colour and for the backdrop
-  vec2 sea = uCam.xz + rd.xz*min((uCam.y+64.0)/max(-rd.y, 0.02), 260.0), wx = dFdx(sea), wy = dFdy(sea);
+  vec2 sea = uCam.xz + rd.xz*min((uCam.y+64.0)/max(-rd.y, 0.02), 260.0);
+  sea += normalize(rd.xz)*max(0.0, rd.y + (uCam.y+64.0)/260.0)*620.0; // toward the horizon and above it, where only a low camera looks, the mist stands up as banks of cloud
+  vec2 wx = dFdx(sea), wy = dFdy(sea);
   // solid ground on the plateau has no mist over it, and that is most of the picture
   if (f > 0.0 || wp.y < -6.0) {
     float far = blur(wx, wy);
@@ -203,6 +206,8 @@ export class Pipeline {
   aoEnabled = true;
   /** Set on the low level: scenery may leave out what a slow machine can do without, such as reflections. */
   lean = false;
+  /** Soft focus, for story scenes. */
+  readonly lens = new Lens();
   /** The mist that lies on the ground, where there is any. */
   readonly mist = new Mist();
   glows: { pos: THREE.Vector3; color: THREE.Color; power: number }[] = [];
@@ -349,6 +354,8 @@ export class Pipeline {
     }
 
     let src = this.air;
+    if (this.lens.soft > 0.01 && !this.lean) src = this.lens.apply(src, depth, cam, (m, to) => this.draw(m, to));
+    const seen = src;
     this.down.forEach((t, i) => {
       this.mDown.uniforms.tSrc.value = src.texture;
       this.mDown.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
@@ -363,7 +370,7 @@ export class Pipeline {
       this.draw(this.mUp, this.down[i - 1]);
     }
     const g = this.mGrade.uniforms;
-    g.tColor.value = this.air.texture;
+    g.tColor.value = seen.texture;
     g.tBloom.value = this.down[0].texture;
     g.uExposure.value = this.mood?.exposure ?? 0.6;
     g.uAspect.value = w / h;
