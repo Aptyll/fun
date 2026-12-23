@@ -39,8 +39,10 @@ export function inThisLand<A extends unknown[]>(job: (...a: A) => void): (...a: 
   return land ? (...a) => land.within(() => job(...a)) : job;
 }
 
+/** What a piece of work yields when it cannot go on before the browser has done something, such as reading a picture back. Only work given to `build()` may. */
+export const REST = 'rest';
 /** Work that stops for a moment at every `yield`, so that long work never holds up a frame. */
-export type Pieces<T> = Generator<void, T, void>;
+export type Pieces<T> = Generator<void | typeof REST, T, void>;
 
 /** Lets the game go on, and answers how many milliseconds of work it can bear next. */
 export type Pace = () => Promise<number>;
@@ -57,11 +59,11 @@ export const inPassing: Pace = () => new Promise((go) => {
 export async function build<T>(land: Land, work: Pieces<T>, pace: Pace, stop?: AbortSignal): Promise<T> {
   for (;;) {
     const ms = await pace();
-    stop?.throwIfAborted();
+    if (stop?.aborted) { land.within(() => work.return(undefined as T)); throw stop.reason; } // lets it tidy up what it had open
     const step = land.within(() => {
       const end = performance.now() + ms;
       let s = work.next();
-      while (!s.done && performance.now() < end) s = work.next();
+      while (!s.done && s.value !== REST && performance.now() < end) s = work.next();
       return s;
     });
     if (step.done) return step.value;

@@ -19,6 +19,8 @@ export const LINES = {
   /** When it wakes without the scene. `again` is for a hero it has turned back, one after another. */
   start: 'No one passes. It is not safe.',
   again: ['Turn around, traveller. Please.', 'I do not want to count you again.', 'You knock louder than they did.'],
+  /** It slows down for someone who keeps falling here, src/boss/patience.ts. */
+  slower: 'You keep knocking. I will move slower. Watch my arms.',
   phase2: 'They knocked all night. I kept it shut.',
   phase3: 'Why did he never come back?',
   /** The first time it runs into a stone. */

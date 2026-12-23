@@ -73,12 +73,14 @@ export class Portals {
     if (found.has(freedOf(world.map.id))) this.openGate();
   }
 
+  /** The gate of this land can be walked through. */
+  get open() { return !!this.gate; }
+
   private openGate() {
     const { world, pipe } = this.realm, { gate: g } = world.map;
     if (!g) return;
     this.gate = new WayOn(world, pipe, { x: g.x, z: g.z, gate: g.heading });
     this.ways.push(this.gate);
-    if (g.to) mist.gather();
   }
 
   /** Through the gate into the land behind it, on foot. */

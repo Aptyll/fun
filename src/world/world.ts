@@ -17,7 +17,8 @@ import { behindVeil, build, inPassing, Land, type Pieces } from './land';
 import { heightAt, TELEPORTER, useLayout } from './layout';
 import { glowMap, sunMap } from './light';
 import { buildTerrain } from './terrain';
-import { Village } from '../village/village';
+import { buildLamplight } from '../village/lamplight';
+import { glassOf, Village } from '../village/village';
 import { Wildlife } from '../wildlife';
 
 /** A map: its solid scenery, its glow layer and its lights. The hero stands in one at a time; the next can be made ready meanwhile, see `prepare()`. */
@@ -45,6 +46,7 @@ export class World {
   private maps: (THREE.Texture | null)[] = []; // baked for this land alone
   private static here: World | null = null;
   private gone = false;
+  private asking: Promise<unknown> = Promise.resolve(); // shaders the driver is still building
   /** 0 to 1 while the teleporter gathers itself for a jump. */
   charge = 0;
   /** How far the teleporter should dim itself, 0 to 1, where another light has to lead. It works all the same. */
@@ -90,7 +92,7 @@ export class World {
     if (map.air) this.glow.add(...yield* map.air(A, pipe));
     yield;
     if (map.village) {
-      this.village = new Village(map.id, map.village, pipe, this.sky, this.solid);
+      this.village = new Village(map.id, map.village, pipe, this.sky, this.solid, yield* buildLamplight(pipe.renderer, this.solid, glassOf(map.village)));
       this.glow.add(this.village.glow);
       this.shine(this.sky); // a sleeping village keeps to its own hour, which the sky learned only now
       yield;
@@ -124,25 +126,25 @@ export class World {
 
   /**
    * Builds a map in passing, while another is played. Nothing of it shows or counts until `arrive()`, which takes no time to speak of.
-   * `stop` calls it off, and what was built so far is freed.
+   * `stop` calls it off, and what was built so far is freed. `pace` decides how much of each frame it may take.
    */
-  static async prepare(map: MapDef, pipe: Pipeline, stop?: AbortSignal) {
+  static async prepare(map: MapDef, pipe: Pipeline, stop?: AbortSignal, pace = inPassing) {
     const w = new World(map, pipe, await loadAssets(map.skin));
-    try { await build(w.land, w.make(), inPassing, stop); } catch (e) { w.dispose(); throw e; }
+    try { await build(w.land, w.make(), pace, stop); } catch (e) { w.dispose(); throw e; }
     return w;
   }
 
   /**
    * Builds this map's shaders and sends it to the graphics card in passing, so that its first frame is like any other. Call it once everything has
-   * been added. `scene` is the one `solid` will join; the old map is taken to have left it by then.
+   * been added. `scene` is the one `solid` will join; the old map is taken to have left it by then. `lamps` is how many people will carry onto it later.
    */
-  async rehearse(renderer: THREE.WebGLRenderer, scene: THREE.Scene, stop?: AbortSignal) {
-    const show = new Rehearsal(renderer, this.pipe, this.solid, this.glow, scene, World.here?.solid, this.maps);
+  async rehearse(renderer: THREE.WebGLRenderer, scene: THREE.Scene, stop?: AbortSignal, pace = inPassing, lamps = 0) {
+    const show = new Rehearsal(renderer, this.pipe, this.solid, this.glow, scene, World.here?.solid, this.maps, lamps);
     try {
-      await build(this.land, show.callUp(), inPassing, stop);
-      await show.ready();
-      await build(this.land, show.walkThrough(), inPassing, stop);
-    } finally { show.dispose(); }
+      await build(this.land, show.callUp(), pace, stop);
+      await show.ready(stop);
+      await build(this.land, show.walkThrough(), pace, stop);
+    } finally { this.asking = show.built(); show.dispose(); }
   }
 
   /** Makes this the land that is walked, heard and drawn. Whoever calls it puts `solid` and `glow` in their scenes. */
@@ -156,6 +158,7 @@ export class World {
     pipe.glows = [this.portalGlow, ...this.lampGlow];
     pipe.setMood(this.sky.live); pipe.setMist(this.map.mist);
     settleGrass(); regather();
+    this.sky.advance(0); // the day has gone on since this was built
     this.shine(this.sky);
   }
 
@@ -201,6 +204,9 @@ export class World {
     this.glass.forEach((m, i) => { m.material.emissiveIntensity = 1.25 * this.lit[i].value * this.burn[i].value; });
     this.blue.intensity = 95 * (0.94 + 0.06 * Math.sin(t * 3.1)) * (1 + 5 * this.charge * this.charge) * (1 - 0.8 * U.uRest.value);
   }
+
+  /** Frees a map that was made ready in vain, once nothing is being built for it any more. */
+  async spoil() { await this.asking; this.dispose(); }
 
   /** Frees everything this map put on the graphics card. Model kits stay, since the next map shares most of them. */
   dispose() {

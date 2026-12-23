@@ -12,6 +12,7 @@ export const SCRAPJAW: Nature = {
 };
 
 const SHELL = 0.75; // of its damage: whoever fights from afar meets little else, and a bite is easier to see
+const FAR = 1.8; // more seconds between salvos at someone 8 m off or further: an archer is never bitten, so shells came without a pause
 const LOAD = 0.95, RECOIL = 0.7, AIR = 1.15; // mortar: glow builds, body settles, shell in the air
 const GAP = 0.36, SHOTS = [0, 1, 2].map((i) => LOAD + AIR + i * GAP); // between the shells of a salvo, and when each lands
 const OPEN = 0.62, REACH = 2.9, ARC = 0.8, AFTER = 1.05; // bite
@@ -82,7 +83,7 @@ export class Scrapjaw extends Enemy {
         if (this.age > LOAD) { this.fire(); this.go('recoil'); }
         break;
       case 'recoil':
-        if (this.age > RECOIL) { this.reload = 1.7 + this.arena.rnd() * 1.2; this.go('stalk'); }
+        if (this.age > RECOIL) { this.reload = 1.7 + this.arena.rnd() * 1.2 + FAR * THREE.MathUtils.clamp((d - 5) / 3, 0, 1); this.go('stalk'); }
         break;
       case 'bite':
         if (this.age < OPEN * 0.5) { this.face = facing; if (this.warning) { this.warning.heading = this.heading; this.warning.at.copy(this.pos); } }
