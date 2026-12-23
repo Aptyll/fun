@@ -11,7 +11,10 @@ import type { FullMood } from './sky/blend';
 import { CombatFx } from './world/combatfx';
 import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
+import { ActionSounds } from './audio/action';
+import { menuSounds } from './audio/menu';
 import { mixer } from './audio/mixer';
+import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { Hero } from './hero/hero';
@@ -257,8 +260,10 @@ async function start() {
   }
 
   mixer.listen();
+  menuSounds();
+  const action = new ActionSounds(hero, fight);
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { hero, mixer, music, input } });
+  if (query.has('debug')) Object.assign(window, { fun: { hero, fight, combat, mixer, music, sounds, action, input, get world() { return world; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false, drawn = 0;
@@ -273,6 +278,7 @@ async function start() {
     input.update(hero.pos);
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     healthBar.update(dt, t);
+    action.update(dt, world.map);
     follow(dt);
     world.sky.advance(dt);
     tick(t);

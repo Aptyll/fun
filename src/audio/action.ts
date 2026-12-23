@@ -1,0 +1,75 @@
+import type { Combat, Hit } from '../game/combat';
+import type { Hero } from '../hero/hero';
+import type { MapDef } from '../maps/map';
+import type { Surface } from '../world/combatfx';
+import { pathDist, TELEPORTER } from '../world/layout';
+import { mixer } from './mixer';
+import { sounds, type SoundName } from './sounds';
+
+const SWINGS: Record<string, SoundName> = { slash: 'swing.light', backslash: 'swing.light', slam: 'swing.heavy', whirl: 'swing.spin' };
+const BREAKS: Record<Surface, SoundName> = { metal: 'break.metal', stone: 'break.stone', leaf: 'break.leaf', ember: 'break.wood', arcane: 'break.arcane' };
+const LANDING = 0.42; // seconds into a dodge when the feet are down again
+
+/** Gives the hero and every fight their sounds, by listening in on them. Loot makes its own, in world/combatfx.ts. */
+export class ActionSounds {
+  private cutting = false;
+  private rolled = -1; // seconds since the dodge began
+  private stride = 0;
+  private health: number;
+  private clock = 0;
+  private lastBlow = -1;
+  private together = 0; // blows that landed in the same instant as the one before
+
+  constructor(private hero: Hero, fight: Combat) {
+    this.health = hero.health.current;
+    fight.on('act', ({ move }) => {
+      this.rolled = -1;
+      if (move === 'roll') { sounds.play('dodge'); this.rolled = 0; }
+      if (move === 'fall') { sounds.play('fall'); mixer.duck('music', 3, 2); }
+      if (move === 'rise') sounds.play('rise');
+    });
+    fight.on('swing', ({ move, at }) => { if (move === 'slam') sounds.play('slam', { at }); });
+    fight.on('hit', (h) => this.blow(h));
+  }
+
+  private blow({ target, at, power, fatal, crit, echo }: Hit) {
+    if (target === this.hero) { sounds.play('hurt', { gain: power > 1.4 ? 2 : 0 }); return; }
+    // a sweep through a crowd should sound wide, not five times as loud
+    this.together = this.clock - this.lastBlow < 0.06 ? this.together + 1 : 0;
+    this.lastBlow = this.clock;
+    const gain = (echo ? -6 : 0) - Math.min(9, this.together * 3);
+    sounds.play(`hit.${target.surface}`, { at, gain });
+    if (crit) sounds.play('hit.crit', { at, gain });
+    if (fatal) sounds.play(BREAKS[target.surface], { at, gain, delay: 0.03 });
+    if (fatal || power > 1.4) sounds.play('hit.heavy', { at, gain: gain + Math.min(3, (power - 1.4) * 3) });
+  }
+
+  update(dt: number, map: MapDef) {
+    const { hero } = this, { x, z } = hero.pos;
+    this.clock += dt;
+    sounds.ear.x = x; sounds.ear.z = z;
+
+    // the rush of air belongs to the moving edge, so it follows the blade and not the button, at any attack speed
+    const cutting = hero.swing > 0.02;
+    if (cutting && !this.cutting && hero.doing && SWINGS[hero.doing]) sounds.play(SWINGS[hero.doing], { pitch: hero.doing === 'backslash' ? 1.5 : 0 });
+    this.cutting = cutting;
+
+    if (this.rolled >= 0 && (this.rolled += dt) >= LANDING) { this.rolled = -1; sounds.play('land'); this.step(map, 3); }
+
+    // the left foot lands as the stride passes 0, the right as it passes a half
+    const now = hero.stride, speed = Math.hypot(hero.vel.x, hero.vel.z);
+    if (Math.floor(now * 2) !== Math.floor(this.stride * 2) && speed > 0.6) this.step(map, speed > 3 ? 0 : -5);
+    this.stride = now;
+
+    // slow recovery and small sips from hits stay silent
+    const hp = hero.health.current;
+    if (hp - this.health > hero.health.max * 0.08 && this.health > 0) sounds.play('heal');
+    this.health = hp;
+  }
+
+  private step(map: MapDef, gain: number) {
+    const { x, z } = this.hero.pos, { open = 'grass', path = 'stone', pad = 'metal' } = map.footing ?? {};
+    const ground = Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]) < 2.7 ? pad : pathDist(x, z) < 0 ? path : open;
+    sounds.play(`step.${ground}`, { gain });
+  }
+}

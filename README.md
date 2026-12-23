@@ -50,6 +50,8 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
 | `src/audio/mixer.ts` | The one way sound gets out: starts on the first key or click, a volume per group (music, ambience, effects, interface), M to mute |
+| `src/audio/sounds.ts` | Plays short sounds: `sounds.play('hit.metal', { at })`, with panning, distance and a limit on how many at once |
+| `src/audio/action.ts`, `menu.ts` | Which sound goes with which event: the hero, blows and footsteps, and every screen's buttons |
 | `src/audio/music.ts` | Plays the score and rests between pieces |
 | `tools/music/` | The score itself, written as code, and the small orchestra that performs it into `public/music` |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
@@ -81,3 +83,23 @@ Credits for the recorded instruments: piano from Salamander Grand Piano by Alexa
 (CC0), guitar and celesta from the MuseScore_General soundfont by S. Christian Collins, Frank Wen and others (MIT).
 Fonts: Alegreya and Fondamento, both SIL OFL (`public/fonts/OFL.txt`).
 The loading screen and `public/credits.html` carry these credits for players: update them when the instruments change.
+
+## Sound effects
+
+`npm run dev`, then open `/sounds.html` to hear every sound, alone and in short scenes. The game plays them by name:
+
+```ts
+sounds.play('break.wood', { at: crate.pos });   // also gain (dB), pitch (semitones), delay (seconds)
+```
+
+Blows between fighters, swings, footsteps, loot and screens already have theirs. A map says what its ground sounds like with `footing`, such as
+`{ open: 'snow', path: 'stone' }`. To change or add a sound, edit `tools/sounds/recipes.py`, then:
+
+```sh
+pip install numpy scipy                # and ffmpeg
+tools/sounds/fetch_samples.sh          # recordings, kept outside the repository
+python3 tools/sounds/build.py          # writes src/audio/bank/effects.mp3 and effects.json
+```
+
+They are layered from earshot by Leon Lin (MIT, partly from public domain recordings) and sounds by Kenney (CC0), plus synthesised weight and air.
+The licence and full credits ship in `public/sounds/CREDITS.txt`: keep them.

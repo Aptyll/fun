@@ -115,6 +115,8 @@ export class Hero implements Fighter {
   get down() { return this.health.dead || this.move === 'fall'; }
   /** The move being played, or null while standing and walking. */
   get doing() { return this.move; }
+  /** 0 to 1 over a left and a right step. The left foot lands at 0, the right at a half. */
+  get stride() { return this.phase; }
   get safe() { return (this.move === 'roll' && this.moveT < 0.42) || this.move === 'rise'; }
 
   /** Ask for a move. It starts now, or as soon as the current one can be cut short. */

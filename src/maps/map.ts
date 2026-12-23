@@ -38,6 +38,9 @@ export interface Mood {
   fog?: THREE.Color;
 }
 
+/** Ground there are footstep sounds for. */
+export type Footing = 'grass' | 'stone' | 'metal' | 'snow' | 'sand' | 'wood';
+
 /** One place in the game. Add it to src/maps/index.ts and point a neighbour's `leadsTo` at it. */
 export interface MapDef {
   id: string;
@@ -57,6 +60,8 @@ export interface MapDef {
   /** Coloured light on the ground without real lights: blossoms, crystals, embers. */
   glowPools?: GlowPool[];
   ground: GroundPaint;
+  /** What footsteps sound like: off the paving, on it, and on the teleporter. Left out: grass, stone and metal. */
+  footing?: Partial<Record<'open' | 'path' | 'pad', Footing>>;
   mood: Mood;
   /** How the light changes over time. Left out, the map keeps `mood` for good. */
   sky?: SkyPlan;
