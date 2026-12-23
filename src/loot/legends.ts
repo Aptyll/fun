@@ -302,9 +302,9 @@ export class Legends {
     this.whirl = THREE.MathUtils.clamp(this.whirl + (moving ? dt / 0.9 : -dt / 0.7), 0, 1);
     if (!this.whirl) return;
     if (this.whirl > 0.5) for (const f of this.foes(hero.pos, range)) this.burn(f, 'leaves', damage * this.has.leaves!, 0.4);
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 44; i++) {
       const h = (i * 0.618034) % 1, a = i * 2.399963 - time * (5.2 + h * 1.6), d = (range - 0.45 + h * 0.6) * (0.55 + 0.45 * this.whirl);
-      art.put(Card.Leaf, here(hero.pos.x + Math.sin(a) * d, hero.pos.y + 0.12 + (0.2 + h * 0.75) * this.whirl, hero.pos.z + Math.cos(a) * d), 0.17, { strength: Math.min(1, this.whirl * 2), seed: h, part: 0.15, turn: time * (7 + h * 5) });
+      art.put(Card.Leaf, here(hero.pos.x + Math.sin(a) * d, hero.pos.y + 0.12 + (0.2 + h * 0.75) * this.whirl, hero.pos.z + Math.cos(a) * d), 0.14 + h * 0.08, { strength: Math.min(1, this.whirl * 2), seed: h, part: 0.3, turn: time * (7 + h * 5) });
     }
   }
 }

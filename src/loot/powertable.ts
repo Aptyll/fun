@@ -21,7 +21,7 @@ export const POWER = {
 /** Numbers for the signature powers. Damage is a share of the hero's plain blow, ranges are metres, times are seconds. */
 export const LEGEND = {
   suns: { damage: 0.3, range: 2.7, life: 8, most: 2, apart: 1.6 },
-  bell: { hold: 1.2, damage: 2.4, range: 4.4, seconds: 0.42 },
+  bell: { hold: 1.2, damage: 2.4, range: 4.4, seconds: 0.55 },
   swallows: { most: 6, damage: 0.6, range: 10 },
   /** `seconds` on the clock pass as `lasts` for everyone but the hero, who is quicker by `quick` meanwhile. */
   hush: { seconds: 1.5, lasts: 0.59, quick: 1.2, wait: 4 },

@@ -74,24 +74,25 @@ void main(){
 }`;
 
 const FRAG = /* glsl */ `
+float sq(float x){ return x*x; } // pow() of a negative number is undefined
 varying vec2 vQ; varying vec4 vK; flat varying int vKind; varying float vLen;
 void main(){
   float r = length(vQ), S = vK.x, P = vK.y; vec4 o = vec4(0.0);
   vec3 ember = vec3(1.0,0.30,0.05), gold = vec3(1.0,0.60,0.16), pale = vec3(1.0,0.90,0.66);
   if (vKind == ${Card.Sun}) {
-    float a = atan(vQ.y,vQ.x), n = texture2D(uNoise, vec2(a*0.32, uTime*0.05+vK.z)).r, R = 0.30+0.05*P;
-    float disc = smoothstep(R, R-0.05, r), ray = pow(0.5+0.5*cos(a*12.0+uTime*0.5),6.0)*smoothstep(0.62+0.38*P, R, r)*step(R, r);
+    float a = atan(vQ.y,vQ.x), n = texture2D(uNoise, vec2(a*0.955, uTime*0.05+vK.z)).r, R = 0.30+0.05*P;
+    float disc = smoothstep(R, R-0.05, r), ray = smoothstep(0.42,0.85,n)*smoothstep(0.70+0.30*P, R, r)*step(R, r);
     float halo = exp(-max(r-R,0.0)*(6.5-2.0*P))*(0.6+0.7*n)*smoothstep(1.0,0.6,r);
     o = vec4(mix(gold, pale, smoothstep(R, 0.0, r))*disc*(1.5+1.2*P) + ember*halo*(0.9+1.4*P)*(1.0-disc) + gold*ray*(0.7+1.6*P), disc*0.9+halo*0.25)*softDepth(0.25);
   } else if (vKind == ${Card.Pool}) {
-    float n = texture2D(uNoise, vQ*0.22+vK.z+uTime*0.01).r, rim = exp(-pow((r-0.94)/0.018,2.0))*(0.4+0.8*n);
+    float n = texture2D(uNoise, vQ*0.22+vK.z+uTime*0.01).r, rim = exp(-sq((r-0.94)/0.018))*(0.4+0.8*n);
     float shade = smoothstep(0.40,0.62,texture2D(uNoise, vQ*0.34+vec2(sin(uTime*0.7)*0.012,vK.z)).g); // sun through leaves, for the oak
-    o = vec4(gold*(exp(-r*r*3.2)*mix(0.32,0.12+0.55*shade,P)*smoothstep(1.0,0.8,r) + rim*(0.35+0.35*P)), 0.0)*softDepth(0.08);
+    o = vec4(gold*(exp(-r*r*3.2)*mix(0.15,0.12+0.60*shade,P)*smoothstep(1.0,0.8,r) + rim*(0.35+0.35*P)), 0.0)*softDepth(0.08);
   } else if (vKind == ${Card.Ring}) {
     float f = 1.0-P, n = texture2D(uNoise, vec2(atan(vQ.y,vQ.x)*0.96, vK.z)).r, R = 0.95*P, d = r-R;
-    float lead = exp(-pow(d/0.022,2.0)), second = exp(-pow((d+0.13)/0.016,2.0))*0.55, third = exp(-pow((d+0.24)/0.012,2.0))*0.28;
+    float lead = exp(-sq(d/0.030)), second = exp(-sq((d+0.13)/0.022))*0.6, third = exp(-sq((d+0.25)/0.017))*0.35;
     float body = smoothstep(-0.42,0.0,d)*step(d,0.0)*(0.25+0.6*n);
-    o = vec4(mix(gold,pale,0.4)*(lead+second+third)*2.4 + ember*body*0.8, (lead+second)*0.4+body*0.25)*smoothstep(0.0,0.35,f)*softDepth(0.08);
+    o = vec4(mix(gold,pale,0.4)*(lead+second+third)*2.5 + ember*body*1.0, (lead+second)*0.6+body*0.35)*smoothstep(0.0,0.22,f)*softDepth(0.08);
   } else if (vKind == ${Card.Swallow}) {
     float beat = 0.62+0.38*sin(vK.w), y = abs(vQ.y)/beat, x = vQ.x;
     float wing = smoothstep(0.05,0.0,abs(x-(0.22+0.25*y-1.05*y*y))-0.15*(1.0-y))*step(y,1.0);
@@ -101,10 +102,10 @@ void main(){
   } else if (vKind == ${Card.Leaf}) {
     float x = vQ.x, w = 0.52*(1.0-x*x)*(1.0-0.35*x)*(0.90+0.10*cos(x*26.0)), a = smoothstep(0.05,-0.05,abs(vQ.y)-w), vein = smoothstep(0.07,0.0,abs(vQ.y));
     vec3 c = mix(mix(vec3(0.75,0.10,0.03), vec3(1.0,0.34,0.05), fract(vK.z*7.7)), mix(vec3(0.95,0.44,0.08), vec3(1.0,0.72,0.24), fract(vK.z*7.7)), P);
-    o = vec4(c*(0.75+0.45*vQ.y+0.35*vein), 1.0)*a*softDepth(0.06);
+    o = vec4(c*(0.95+0.45*vQ.y+0.4*vein)*(1.0+0.5*P), 1.0)*a*softDepth(0.06);
   } else if (vKind == ${Card.Line}) {
     float y = abs(vQ.y), x = vQ.x*0.5+0.5, n = texture2D(uNoise, vec2(x*vLen*0.10-uTime*0.35, vQ.y*0.10+vK.z)).r;
-    float core = exp(-y*y*60.0), glowy = exp(-y*y*7.0)*(1.0-y), run = exp(-pow((fract(x*max(1.0,floor(vLen*0.5))-uTime*0.9)-0.5)*7.0,2.0));
+    float core = exp(-y*y*60.0), glowy = exp(-y*y*7.0)*(1.0-y), run = exp(-sq((fract(x*max(1.0,floor(vLen*0.5))-uTime*0.9)-0.5)*7.0));
     o = vec4(pale*core*(1.0+1.3*run) + mix(ember,gold,n)*glowy*(0.45+0.8*n), core*0.5+glowy*0.2)*softDepth(0.10);
   } else if (vKind == ${Card.Lamp}) {
     vec2 p = vQ*2.2+vec2(0.0,0.35); p.x += 0.10*sin(uTime*9.0+vK.z*40.0+p.y*3.0)*max(p.y,0.0);
@@ -114,10 +115,10 @@ void main(){
     // a shell of leaded glass: a ball seen from outside, built from the ground up
     if (r > 1.0) discard;
     vec3 n = vec3(vQ, sqrt(1.0-r*r)); vec2 g = vec2(atan(n.x,n.z)*2.8648, asin(clamp(n.y*0.75+n.z*0.62,-1.0,1.0))*2.4), e = abs(fract(g)-0.5);
-    float lead = smoothstep(0.44,0.49,max(e.x,e.y)), edge = pow(r,7.0), up = smoothstep(P*2.1-1.02,P*2.1-1.10,vQ.y), whole = step(0.999,P);
-    float glint = pow(max(0.0,dot(n,normalize(vec3(-0.5,0.7,0.5)))),40.0), sweep = exp(-pow((vQ.x+vQ.y-3.0+6.0*fract(uTime*0.22))*4.0,2.0))*whole;
+    float lead = smoothstep(0.44,0.49,max(e.x,e.y)), edge = pow(r,7.0), up = smoothstep(P*2.4-1.02,P*2.4-1.35,vQ.y), whole = step(0.999,P);
+    float glint = pow(max(0.0,dot(n,normalize(vec3(-0.5,0.7,0.5)))),40.0), sweep = exp(-sq((vQ.x+vQ.y-3.0+6.0*fract(uTime*0.22))*4.0))*whole;
     float k = (edge*0.9+lead*0.28+glint*0.9*whole+sweep*0.30)*smoothstep(1.0,0.97,r)*(0.35+0.65*whole);
-    o = vec4(mix(gold,pale,glint+sweep)*k*1.1, k*0.18)*up;
+    o = vec4(mix(gold,pale,glint+sweep)*k*1.5, k*0.22)*up;
   }
   gl_FragColor = o*S;
 }`;
