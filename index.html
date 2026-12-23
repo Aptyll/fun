@@ -11,7 +11,7 @@
   #veil { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; text-align: center; padding: 0 24px; background: #2b2433; color: #e8c9a4;
           font: 500 15px/1.4 Georgia, serif; letter-spacing: .06em; transition: opacity 1.4s; pointer-events: none; }
   #veil:not(.gone) { transition-duration: .4s; }
-  #veil.gone { opacity: 0; }
+  #veil.gone { opacity: 0; visibility: hidden; transition: opacity 1.4s, visibility 0s 1.4s; } /* hidden, so Tab cannot reach its link */
   #veil p { margin: 0; }
   #veil a { position: fixed; left: 0; right: 0; bottom: 20px; color: inherit; opacity: .55; font-size: 12px; text-decoration: none; pointer-events: auto; }
   #veil.gone a { pointer-events: none; }

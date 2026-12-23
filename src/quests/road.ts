@@ -4,7 +4,7 @@ import { Folk } from '../folk/folk';
 import { lampHead } from '../world/dress';
 import type { Errand, Here } from './quests';
 
-const ID = 'road'; // name in the save
+export const ID = 'road'; // name in the save
 enum Step { Unasked, Lighting, Done }
 const NEAR = 2.3, WARM = 1.1; // metres from a lamp, and seconds it takes to catch
 const CROWDED = 7; // no lamp catches while an enemy stands this close
