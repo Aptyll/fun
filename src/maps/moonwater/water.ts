@@ -4,6 +4,7 @@ import type { Pipeline } from '../../render/pipeline';
 import type { Assets } from '../../world/assets';
 import { edgeDist, heightAt } from '../../world/layout';
 import { place } from '../../world/scatter';
+import { buildFlood, floodLevel } from './flood';
 import { Mirror } from './mirror';
 import { at, BRINKS, CHANNEL, CRAGS, drained, FOUNTAIN, LOWER, POOLS, SPRINGS, TURN, UPPER, waterLevel } from './plan';
 
@@ -20,11 +21,30 @@ export const FALLS: Fall[] = [
 /** Where falls land in a pool: x, z, height of the water, strength. Rings spread from here. */
 const LANDINGS = FALLS.filter((f) => f.to > -5).map((f) => new THREE.Vector4(f.x + Math.sin(f.heading) * f.throw, f.z + Math.cos(f.heading) * f.throw, f.to, f.y - f.to > 3 ? 1 : 0.55));
 
-const HEAD = /* glsl */ `
+export const HEAD = /* glsl */ `
 uniform sampler2D tDepth, tWorld, uNoise; uniform vec2 uRes, uNF; uniform float uTime;
 float viewZ(float d){ return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x)); }`;
 
-const premultiplied = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation } as const;
+/** The painted night sky every water here reflects, and rings that spread from a point. */
+export const NIGHT = /* glsl */ `
+      vec2 rings(vec2 d, float k, float speed){ float r=length(d)+1e-3; return d/r*sin(r*k-uTime*speed); }
+      vec3 night(vec3 r){
+        float up=clamp(r.y,0.,1.);
+        vec3 c=mix(vec3(0.085,0.185,0.315), vec3(0.030,0.078,0.165), smoothstep(0.3,0.9,up));
+        vec2 q=r.xz/max(up,0.2);
+        float cloud=texture2D(uNoise, q*0.10+vec2(uTime*0.0012,0.3)).b*0.7+texture2D(uNoise,q*0.27+0.2).r*0.3;
+        const vec3 M=vec3(-0.180,0.680,-0.711);
+        float m=dot(r,M), disc=smoothstep(0.99900,0.99945,m), glow=exp(-(1.0-m)*130.0);
+        c+=vec3(0.15,0.25,0.38)*smoothstep(0.42,0.75,cloud)*(0.35+1.8*glow);
+        float seas=texture2D(uNoise, r.xz*3.1).r;
+        c+=vec3(1.25,1.5,1.75)*disc*(0.35+1.0*smoothstep(0.3,0.7,seas))+vec3(0.16,0.32,0.56)*glow;
+        vec2 s=q*21.0, cell=floor(s); float h=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5);
+        float big=fract(h*7919.0); vec2 off=(fract(vec2(h*3571.0,h*6121.0))-0.5)*0.6; // few stars, scattered off the grid, most of them faint
+        c+=vec3(0.45,0.55,0.7)*step(0.972,h)*smoothstep(0.10+0.12*big,0.0,length(fract(s)-0.5-off))*(0.12+0.75*big*big*big)*(0.8+0.2*sin(uTime*1.3+h*900.0));
+        return c;
+      }`;
+
+export const premultiplied = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation } as const;
 
 /**
  * Still water over the flooded terraces. It is drawn after the solid world, so it can read that picture, bent, for
@@ -55,9 +75,9 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
     }
   }
   const sinks = (y: number) => y === LOWER + waterLevel({ ...POOLS[0], y: 0 });
-  const mirror = new Mirror([...tops].map(([y, p]) => ({
+  const mirror = new Mirror([...[...tops].map(([y, p]) => ({
     surface: new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)), y: () => (sinks(y) ? y - drained.value : y),
-  })));
+  })), floodLevel]); // the flood last, so its layer is easy to find
   // grass and paving lie too low to show, and the cliff only shows its underside
   mirror.collect(world, (o) => o.material === A.cliffs.mat || o.geometry.userData.flat === true);
   const k = pos.length / 3, [c0, c1] = CHANNEL.v;
@@ -74,22 +94,7 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
     vertexShader: 'attribute float aEdge; uniform float uDrained; varying float vEdge; varying vec3 vP; void main(){ vEdge=aEdge; vP=position; if (vP.y<-1.0) vP.y-=uDrained; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
     fragmentShader: HEAD + /* glsl */ `
       varying vec3 vP; varying float vEdge; uniform sampler2D tMirror; uniform float uDrained; uniform vec3 uHero; uniform sampler2D uGroundMap, uGlowMap, uSunMap; uniform vec4 uGroundRect, uSunRect, uLand[LANDINGS];
-      vec2 rings(vec2 d, float k, float speed){ float r=length(d)+1e-3; return d/r*sin(r*k-uTime*speed); }
-      vec3 night(vec3 r){
-        float up=clamp(r.y,0.,1.);
-        vec3 c=mix(vec3(0.085,0.185,0.315), vec3(0.030,0.078,0.165), smoothstep(0.3,0.9,up));
-        vec2 q=r.xz/max(up,0.2);
-        float cloud=texture2D(uNoise, q*0.10+vec2(uTime*0.0012,0.3)).b*0.7+texture2D(uNoise,q*0.27+0.2).r*0.3;
-        const vec3 M=vec3(-0.180,0.680,-0.711);
-        float m=dot(r,M), disc=smoothstep(0.99900,0.99945,m), glow=exp(-(1.0-m)*130.0);
-        c+=vec3(0.15,0.25,0.38)*smoothstep(0.42,0.75,cloud)*(0.35+1.8*glow);
-        float seas=texture2D(uNoise, r.xz*3.1).r;
-        c+=vec3(1.25,1.5,1.75)*disc*(0.35+1.0*smoothstep(0.3,0.7,seas))+vec3(0.16,0.32,0.56)*glow;
-        vec2 s=q*21.0, cell=floor(s); float h=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5);
-        float big=fract(h*7919.0); vec2 off=(fract(vec2(h*3571.0,h*6121.0))-0.5)*0.6; // few stars, scattered off the grid, most of them faint
-        c+=vec3(0.45,0.55,0.7)*step(0.972,h)*smoothstep(0.10+0.12*big,0.0,length(fract(s)-0.5-off))*(0.12+0.75*big*big*big)*(0.8+0.2*sin(uTime*1.3+h*900.0));
-        return c;
-      }
+      ${NIGHT}
       void main(){
         vec2 suv=gl_FragCoord.xy/uRes; float mz=viewZ(gl_FragCoord.z), sz=viewZ(texture2D(tDepth,suv).r);
         if (sz<mz-0.004) discard;
@@ -152,6 +157,7 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
   o.onBeforeRender = (r, _, cam) => mirror.render(r, cam as THREE.PerspectiveCamera, pipe.soft.uRes.value.x, pipe.soft.uRes.value.y, world, pipe.lean);
   m.addEventListener('dispose', () => mirror.dispose());
   o.renderOrder = -10;
+  o.add(buildFlood(pipe, mirror.target.texture));
   return o;
 }
 

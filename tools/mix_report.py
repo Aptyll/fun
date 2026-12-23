@@ -57,7 +57,7 @@ def heard(w, rest):
 
 
 def main(d, only):
-    for name in ['explore', 'rain', 'boss', 'travel', 'menus', 'loot', 'snow', 'water', 'desert', 'crystal', 'snuffer']:
+    for name in ['explore', 'rain', 'boss', 'travel', 'menus', 'loot', 'snow', 'water', 'desert', 'crystal', 'heron', 'snuffer']:
         if not os.path.exists(f'{d}/{name}.f32') or only and name not in only:
             continue
         x = np.fromfile(f'{d}/{name}.f32', 'f4').reshape(-1, 12)

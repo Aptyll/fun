@@ -44,7 +44,7 @@ export class Hero implements Fighter {
   readonly stats = new Stats({ ...HERO_BASE, ...CLASS.base });
   readonly health = new Health(this.stats.now.health);
   /** What abilities are paid with. */
-  readonly energy = new Energy();
+  readonly energy = new Energy(CLASS.abilities);
   /** The forms the player gave the abilities. */
   readonly forms = new Forms(CLASS.abilities);
   heading = 2.2;
@@ -401,7 +401,7 @@ export class Hero implements Fighter {
 
     // --- travel
     const kept = M ? ATTACKS[this.move!]?.pace : 1; // share of his speed a move leaves him
-    const rooted = !M ? 1 : M.layered ? kept ?? 0.85 : this.moveT < (M.impact ?? 0) ? kept ?? 0 : 0;
+    const rooted = !M ? 1 : M.layered ? kept ?? 0.85 : this.moveT < (M.impact ?? M.strikes?.at(-1) ?? 0) ? kept ?? 0 : 0;
     const pace = SPEED * (this.move === 'whirl' ? this.play.pace : this.move === 'guard' && this.guard.up ? this.guard.pace : rooted) * this.stats.now.moveSpeed;
     const grip = M ? 11 : want.lengthSq() > 0.01 ? GAIN : BRAKE;
     this.vel.x = damp(this.vel.x, want.x * pace, grip, dt);

@@ -14,7 +14,7 @@ within seconds and the world cannot show it.
   an ability or a form (`GIFTS` in `src/game/levels.ts`, and `docs/LEVELS.md`). Resting the mouse on it shows the time played. At level 30 the bar is full and stays so.
 
 Energy lives in `src/hero/energy.ts`: what each ability costs, how fast it returns, and what a plain attack that lands brings back. The dodge is always free.
-The display takes its abilities from a list (`slots()` in `src/ui/hud.ts`). The frame is modelled in `tools/blender/hud.py` and the ability pictures are
+The display shows the abilities of the class being played, and energy costs go by an ability's role, so both fit every class. The frame is modelled in `tools/blender/hud.py` and the ability pictures are
 painted by `tools/textures/make_abilities.py`. Look at it with `node tools/hud.mjs`.
 
 | When | What | Why |
