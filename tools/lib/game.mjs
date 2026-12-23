@@ -30,7 +30,7 @@ export async function builtGame() {
 /** An empty page of `width` by `height` that prints what goes wrong in it. `scale` is the pixel density. */
 export async function openPage(browser, { width, height, scale = 1, onError }) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
-  page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text()) && !m.location().url.endsWith('/favicon.ico')) console.log(`[${m.type()}]`, m.text().slice(0, 1500), /Failed to load/.test(m.text()) ? m.location().url : ''); });
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver|KHR_parallel_shader_compile/.test(m.text()) && !m.location().url.endsWith('/favicon.ico')) console.log(`[${m.type()}]`, m.text().slice(0, 1500), /Failed to load/.test(m.text()) ? m.location().url : ''); });
   page.on('pageerror', (e) => { console.log('[pageerror]', e.stack); onError?.(e); });
   return page;
 }

@@ -18,8 +18,10 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | --- | --- |
 | `check.mjs` | `npm run check`, *built*. Starts the game, walks, fights, crosses every map, and tests the rules in `tools/checks/` and the download size. One part again: `npm run check -- rules`, `live`, `maps` or `visits`. `visits.mjs` is its part about closing the page and coming back |
 | `look.mjs` | Guards the look: compares fixed views of all maps with the accepted pictures in `docs/look/` and fails if one got darker, greyer, softer or lost a light. `--accept` keeps a new look that is better |
+| `closed.mjs` | Finds models without paper-thin parts, whose far side need not be drawn, and checks the list in `src/world/closed.ts`. `--write` renews it. Run it after adding or changing a model |
 | `browsers.mjs` | *Built*. Plays in Firefox, Edge, Safari or Chrome. GitHub runs it a few times a day |
 | `soak.mjs` | *Built*. Plays for a long time in fast motion and fails when something keeps growing |
+| `same.mjs` | *Built*, in two folders. Plays the same scripted fights in an old and a new build and says whether anything went differently, for changes nobody should feel |
 | `budget.mjs` | Counts triangles, draws and lamps in each view and compares them with [PERFORMANCE.md](PERFORMANCE.md) |
 | `memory.mjs` | *Built*. Adds up what each map keeps on the graphics card. `--tour` travels through all maps in one visit, to see that memory comes back |
 | `frame.mjs` | The processor's work per frame in a big fight, the same fight every time. `--profile=20` lists the dearest functions, see [PERFORMANCE.md](PERFORMANCE.md) |
@@ -61,8 +63,11 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | `fx.mjs`, `abilities.mjs`, `legends.mjs` | Combat effects, ability forms (*built*) and the powers of gear (*built*), moment by moment |
 | `brawl.mjs` | *Built*. One staged fight on every map, with a number for how clearly enemy warnings stand out |
 | `fight.mjs`, `elites.mjs`, `boss.mjs` | A fight, an elite with a chosen power, each move of a boss |
+| `storm.mjs` | A storm of falling stars with a simple player in it, and how it went |
 | `foes.mjs` | Any enemy standing in a map beside the hero |
+| `villagers.mjs` | The people of the villages up close: standing, walking, their faces and gestures |
 | `folk.mjs` | A friendly character talking, waving, celebrating and at rest |
+| `adventurers.mjs` | The adventurers: side by side, walking, fighting, falling and sitting |
 | `scene.mjs` | Pictures or a film of a story scene |
 
 `serve.mjs` serves `dist/` on port 4180 under the same strict content policy as a hosted page.

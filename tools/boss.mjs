@@ -1,17 +1,9 @@
 // Contact sheet of the boss, moment by moment. Usage: node tools/boss.mjs OUT.jpg [move|wake|burst|dazzle|listen|calm|walk|snag] [--part=0] [--times=.2,.6,1] [--zoom=.7] [--size=640x400] [--low=47] [--map=glasswood] [--time=night]
 // Needs playwright and a running `npm run dev`. Time runs in small fixed steps, and only the frames asked for are drawn.
-import { createRequire } from 'node:module';
-import { writeFileSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const [out, move = 'slam'] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const [width, height] = (flags.size ?? '640x400').split('x').map(Number);
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width, height } });
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${flags.map ?? 'autumn'}${flags.time ? `&time=${flags.time}` : ''}`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
+import { flags, names, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
+const [out, move = 'slam'] = names, { width, height } = size('640x400');
+const browser = await openBrowser();
+const page = await openGame(browser, `still&map=${flags.map ?? 'autumn'}${flags.time ? `&time=${flags.time}` : ''}`, { width, height });
 const data = await page.evaluate(async ({ move, part, times, zoom, w, h, hx, hz }) => {
   const f = window.fun, { boss, hero } = f;
   await boss.load();
@@ -40,5 +32,5 @@ const data = await page.evaluate(async ({ move, part, times, zoom, w, h, hx, hz 
   }
   return sheet.toDataURL('image/jpeg', 0.9);
 }, { move, part: +(flags.part ?? 0), times: (flags.times ?? '0.3,0.8,1.05,1.12,1.5,2.2').split(',').map(Number), zoom: +(flags.zoom ?? 0.7), w: width, h: height, hx: +(flags.hx ?? { glasswood: -48.4, moonwater: -45.4, reach: -67.4, bellfrost: 1.6 }[flags.map] ?? -49.5), hz: +(flags.hz ?? { glasswood: 0.6, moonwater: 15.6, reach: -0.6, bellfrost: 1.4 }[flags.map] ?? 9) });
-writeFileSync(out, Buffer.from(data.split(',')[1], 'base64'));
+savePicture(out, data);
 await browser.close();

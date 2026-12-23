@@ -1,18 +1,10 @@
 // Plays a storm of falling stars with a simple player and saves pictures of chosen seconds to shots/storm/<map>-<second>.jpg.
 // Usage: node tools/storm.mjs [--map=autumn] [--x=0 --z=0] [--at=6,12,20] [--size=1280x720] [--zoom=1.1] [--time=golden] [--stand=1] [--calm=1] [--film=14,20]   (needs playwright and a running `npm run dev`)
 // The player dodges whatever is about to land on them and fetches starlight; --stand=1 leaves them standing. It prints how the storm went.
-import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
-const require = createRequire(import.meta.url), { chromium } = (() => { try { return require('playwright'); } catch { return require('playwright-core'); } })();
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const [width, height] = (flags.size ?? '1280x720').split('x').map(Number), map = flags.map ?? 'autumn', at = (flags.at ?? '6,12,18,22,40,60,70,71.1,75').split(',').map(Number);
-mkdirSync('shots/storm', { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width, height } });
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1800)); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${map}${flags.time ? `&time=${flags.time}` : ''}`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
+import { flags, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
+const { width, height } = size('1280x720'), map = flags.map ?? 'autumn', at = (flags.at ?? '6,12,18,22,40,60,70,71.1,75').split(',').map(Number);
+const browser = await openBrowser();
+const page = await openGame(browser, `still&map=${map}${flags.time ? `&time=${flags.time}` : ''}`, { width, height });
 await page.evaluate(({ flags }) => {
   const { fun } = window, { hero, events, enemies, warnings, combat, fight, world, THREE } = fun, stars = events.all.find((e) => e.id === 'stars');
   let s = +(flags.seed ?? 7);
@@ -44,15 +36,14 @@ await page.evaluate(({ flags }) => {
   };
 }, { flags });
 if (flags.film) { // --film=14,20 writes every 1/24 s between those seconds to shots/storm/film/, for ffmpeg
-  mkdirSync('shots/storm/film', { recursive: true });
   const [from, to] = flags.film.split(',').map(Number);
   for (let i = Math.round(from * 24); i < to * 24; i++) {
     const data = await page.evaluate((s) => { window.P.run(s); return document.querySelector('#view').toDataURL('image/jpeg', 0.92); }, i / 24);
-    writeFileSync(`shots/storm/film/${String(i).padStart(5, '0')}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+    savePicture(`shots/storm/film/${String(i).padStart(5, '0')}.jpg`, data);
   }
 } else for (const s of at) {
   const r = await page.evaluate((s) => window.P.run(s), s), data = await page.evaluate(() => document.querySelector('#view').toDataURL('image/jpeg', 0.92));
-  writeFileSync(`shots/storm/${map}-${s}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+  savePicture(`shots/storm/${map}-${s}.jpg`, data);
   console.log(`${s} s: ${r.gathered} gathered, ${r.blows} blows for ${r.hurt}% of full health${r.on ? '' : ', over'}`);
 }
 await browser.close();
