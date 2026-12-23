@@ -50,7 +50,8 @@ import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { AbilityScreen } from './ui/abilities';
-import { clearing, Yard } from './practice/yard';
+import { Practice } from './practice';
+import { Look } from './loot/look';
 import { Quests } from './quests/quests';
 import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
@@ -112,7 +113,9 @@ async function start() {
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
   const skills = new SkillRow(hero, hero.forms.list.filter((a) => a.role !== 'dodge'), document.querySelector('#health')!);
   if (!still && !previewFx) remember(hero.forms);
-  const abilities = new AbilityScreen(hero.forms);
+  const practice = new Practice({ A, pipe, scene, fx, camera, eye, hero, world: () => world, shine: () => light.shine(world.sky.live), company: (on) => { enemies.show(on); quests?.show(on); },
+    dress: (h) => { new Look(A, h.outfit).wear(loot.gear.worn); h.wield(loot.gear.worn.blade?.kind); } });
+  const abilities = new AbilityScreen(hero.forms, practice);
   fight.on('death', ({ target }) => { if (target.side === 'enemy' && !(target as { noLoot?: boolean }).noLoot) hero.forms.learn(target.health.max); });
   let home = spawn; // where the hero comes back after falling
   const fall = new Fall(fight, hero, () => {
@@ -215,31 +218,6 @@ async function start() {
     quality.clock.start();
     pipe.render(scene, fx, camera, eye.look);
     quality.clock.stop();
-  };
-
-  // --- the ability screen's yard: the same map, seen at another spot while the game waits
-  let yard: Yard | null = null;
-  const practise = (real: number) => {
-    if (!yard) return;
-    const now = U.uTime.value, dt = Math.min(0.05, real);
-    U.uTime.value = now + dt;
-    yard.update(dt);
-    const { at, wide, kick: push } = yard.view, near = 0.4 * wide, half = DIST * near * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    U.uHero.value.copy(yard.hero.pos);
-    world.update(dt, U.uTime.value, yard.hero.pos);
-    shine(world.sky.live);
-    kick.copy(push);
-    intro = { view: { x: at.x + half * camera.aspect * 0.36, y: at.y + 0.6, z: at.z + half * 0.22, zoom: near, pitch: THREE.MathUtils.degToRad(38) }, share: 1 };
-    aim();
-    intro = null;
-    pipe.render(scene, fx, camera, look);
-  };
-  const enterYard = () => {
-    yard ??= new Yard(A, pipe, scene, fx);
-    yard.enter(clearing(world.map.arrive), world.map.id);
-    hero.root.visible = hero.effects.visible = false;
-    enemies.show(false); quests?.show(false);
-    return yard;
   };
 
   // --- travel: stand on the teleporter until it fires, then step off it somewhere else
@@ -355,8 +333,7 @@ async function start() {
         tick,
         U,
         warnings,
-        enterYard,
-        practise,
+        practice,
         get props() { return props; },
         get ways() { return ways; },
         get world() { return world; },
@@ -466,6 +443,7 @@ async function start() {
     music.visit(world.map.id);
     ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') });
     if (travelling) { quality.pause(); return; }
+    if (practice.on) { quality.pause(); input.update(hero.pos); practice.frame(raw); return; }
     if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250 && !mapOpen()) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));
     t += dt;

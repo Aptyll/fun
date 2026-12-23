@@ -22,6 +22,7 @@
 /* something to choose here */
 .spark { display: inline-block; width: 15px; height: 15px; background: radial-gradient(#fffbe6, #ffc95e 45%, #f08a2a); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
 [data-screen='abilities'] .tile .spark { position: absolute; right: -11px; top: -11px; width: 30px; height: 30px; filter: drop-shadow(0 0 5px #ff9a3c); animation: spark 1.8s ease-in-out infinite; }
+.spark[hidden] { display: none !important; }
 @keyframes spark { 50% { transform: scale(.72) rotate(45deg); } }
 
 /* the path of one ability */
@@ -63,3 +64,8 @@
 
 /* these would only repeat what the screen says */
 body:has([data-screen='abilities']:not([hidden])) :is(#hud, #health, #skills, #hint, #newability, #caption, #sign, #boss, #says, #hudtip) { opacity: 0 !important; transition: none; }
+
+#newability { position: fixed; left: 50%; bottom: 62px; transform: translateX(-50%); color: var(--gold); font: 500 18px/1.2 var(--text); text-shadow: 0 1px 5px #1b1320, 0 0 2px #1b1320; pointer-events: none; opacity: 0; transition: opacity .5s; }
+#newability.on { opacity: 1; }
+body:has(#newability.on) #hint { opacity: 0 !important; } /* both use the same line */
+[data-title] #newability { opacity: 0; }

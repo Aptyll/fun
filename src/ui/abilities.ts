@@ -1,74 +1,195 @@
+import './theme';
+import css from './abilities.css?inline'; // as text, because a strict host allows no style files
 import { sounds } from '../audio/sounds';
-import type { Forms } from '../hero/forms';
+import type { Ability, AbilityInfo, FormId, Forms } from '../hero/forms';
+import { keyName, keys } from '../input/bindings';
+import { drawButton, nameOf, onButtons } from '../input/hints';
+import type { Action } from '../input/input';
+import type { Family } from '../input/pad';
+import type { Demonstration } from '../practice';
 import { busy, close, isOpen, open } from './screens';
 
-const CSS = `
-[data-screen='abilities'] .ui-panel { width: min(100%, 1040px); }
-[data-screen='abilities'] .ways { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 6px 16px; margin: 0 0 18px; }
-[data-screen='abilities'] .ways h3 { margin: 0; font: 400 25px/1.1 var(--display); color: var(--ink-soft); }
-[data-screen='abilities'] .ways h3.set { color: var(--gold); }
-[data-screen='abilities'] .ui-choices { gap: 8px; align-items: stretch; }
-[data-screen='abilities'] .ui-choices .ui-item { flex: 1 1 0; padding: 6px 20px 8px; }
-[data-screen='abilities'] .ui-choices .ui-item b { display: block; font-weight: 500; }
-[data-screen='abilities'] .ui-choices .ui-item span { display: block; color: var(--ink-soft); font-size: 16px; line-height: 1.25; text-wrap: balance; }
-[data-screen='abilities'] .ui-choices .ui-item:focus-visible span { color: #4a2a22; }
-[data-screen='abilities'] .ui-item[aria-disabled='true'] { opacity: .5; }
-[data-screen='abilities'] .ways [hidden] { display: none; }
-[data-screen='abilities'] .state { margin: -8px 0 20px; text-align: center; color: var(--ink-soft); }
-[data-screen='abilities'] .state.free { color: var(--gold); }
-[data-screen='abilities'] .way { width: 220px; height: 6px; margin: 8px auto 0; clip-path: var(--point); background: linear-gradient(90deg, #b8713a, #f0c878 var(--v), #4d3a44 var(--v)); }
-#newability { position: fixed; left: 50%; bottom: 62px; transform: translateX(-50%); color: var(--gold); font: 500 18px/1.2 var(--text); text-shadow: 0 1px 5px #1b1320, 0 0 2px #1b1320; pointer-events: none; opacity: 0; transition: opacity .5s; }
-#newability.on { opacity: 1; }
-body:has(#newability.on) #hint { opacity: 0 !important; } /* both use the same line */
-[data-title] #newability { opacity: 0; }`;
+const mouse = (b: string) => `<svg width="14" height="17" viewBox="0 0 13 16" fill="none" stroke="currentColor" stroke-width="1.4"><path fill="${b === 'Mouse0' ? 'currentColor' : 'none'}" d="M6.5 1C3 1 1.2 3 1.2 6.4h5.3z"/><path fill="${b === 'Mouse2' ? 'currentColor' : 'none'}" d="M6.5 1C10 1 11.8 3 11.8 6.4H6.5z"/><path d="M1.2 6.4v3.4a5.3 5.3 0 0 0 10.6 0V6.4"/></svg>`;
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 
-/** The screen where the player gives each ability one of its two forms, and the line that says a choice is waiting. */
+type State = 'taken' | 'open' | 'later';
+interface Step { state: State; says: string; options: { id: FormId; name: string; does: string }[] }
+
+/**
+ * Where the player shapes the abilities. The hero shows what is pointed at, the bar below him is the one from the fight, and on the right runs the
+ * path of one ability. See docs/ABILITIES.md.
+ */
 export class AbilityScreen {
-  private root = document.createElement('section');
-  private note = document.createElement('div');
+  private root = el('section');
+  private note = el('div');
   private line = '';
+  private at: AbilityInfo;
+  private tiles = new Map<Ability, HTMLButtonElement>();
+  private path: HTMLElement; private head: HTMLElement; private undo: HTMLButtonElement;
+  private looked: string | undefined; // the choice being pointed at
+  private undoing: Record<string, FormId | undefined>[] = [];
 
-  constructor(private forms: Forms) {
-    const style = document.createElement('style');
-    style.textContent = CSS;
+  constructor(private forms: Forms, private stage: Demonstration) {
+    const style = el('style');
+    style.textContent = css;
     document.head.append(style);
     const { root, note } = this;
+    this.at = forms.list[0];
     root.dataset.screen = 'abilities';
-    root.className = 'ui-dim';
     root.setAttribute('aria-label', 'Abilities');
-    root.innerHTML = `<div class="ui-panel"><h2 class="ui-heading">Abilities</h2><div class="state"><div class="words" role="status"></div><div class="way"></div></div>
-      <div class="ways">${forms.list.map((a) => `<h3 data-row="${a.move}" data-move="${a.move}">${a.name}</h3><div class="ui-choices" data-row="${a.move}" role="group" aria-label="${a.name}">${a.forms.map((f) => `<button class="ui-item" data-form="${f.id}"><b>${f.name}</b><span>${f.does}</span></button>`).join('')}</div>`).join('')}</div>
-      <div class="ui-list"><button class="ui-item" data-back>Back</button></div></div>`;
-    root.querySelector<HTMLElement>('[data-back]')!.onclick = () => close(root);
-    for (const a of forms.list) for (const f of a.forms) root.querySelector<HTMLElement>(`[data-form="${f.id}"]`)!.onclick = () => { if (!forms.pick(f.id)) sounds.play('ui.deny'); };
+    root.innerHTML = `<div class="head"><h2>Abilities</h2><p role="status"></p></div><div class="bar" role="tablist"></div>
+      <div class="path"><div class="steps"></div><div class="foot"><button class="ui-item ui-small" data-undo hidden>Undo</button><button class="ui-item ui-small" data-back>Back</button></div></div>`;
+    this.head = root.querySelector('.head')!; this.path = root.querySelector('.steps')!; this.undo = root.querySelector('[data-undo]')!;
+    root.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.close();
+    this.undo.onclick = () => this.takeBack();
+    const bar = root.querySelector('.bar')!;
+    forms.list.forEach((a) => {
+      const t = el('button', `tile${a.role === 'dodge' ? ' last' : ''}`, `<img alt="" src="${import.meta.env.BASE_URL}hud/${a.role}.webp"><div class="when"></div><i class="spark"></i><div class="key"></div>`);
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-label', a.name);
+      t.dataset.move = a.move;
+      t.addEventListener('focus', () => this.look(a));
+      t.onclick = () => { this.look(a); if (t.matches(':focus-visible')) this.path.querySelector<HTMLElement>('.step.open .card, .card')?.focus(); };
+      this.tiles.set(a.move, t);
+      bar.append(t);
+    });
+    root.addEventListener('keydown', (e) => this.key(e));
+    root.addEventListener('pointerleave', () => this.point());
+    onButtons((f) => this.label(f)); // also runs after a change of keys
     note.id = 'newability';
     document.body.append(note);
-    forms.watch(() => this.show());
-    this.show();
+    forms.watch(() => { this.say(); if (isOpen(root)) this.draw(); });
+    this.say();
   }
 
-  toggle() { if (isOpen(this.root)) close(this.root); else if (!busy()) this.open(); }
+  toggle() { if (isOpen(this.root)) this.close(); else if (!busy()) this.open(); }
 
-  open() { this.show(); open(this.root); }
+  open() {
+    const { forms, root } = this;
+    this.undoing = [];
+    this.looked = undefined;
+    this.at = forms.list.find((a) => this.waits(a)) ?? this.at; // straight to where there is something to do
+    this.stage.enter();
+    this.draw();
+    open(root, { back: () => this.close() });
+    this.tiles.get(this.at.move)!.focus({ preventScroll: true });
+    this.play();
+  }
 
-  private show() {
-    const { forms, root } = this, { spare, progress } = forms;
-    for (const a of forms.list) {
-      for (const o of root.querySelectorAll<HTMLElement>(`[data-row="${a.move}"]`)) o.hidden = !forms.knows(a.move);
-      const has = forms.of(a.move);
-      root.querySelector(`[data-move="${a.move}"]`)!.classList.toggle('set', !!has);
-      for (const f of a.forms) {
-        const b = root.querySelector(`[data-form="${f.id}"]`)!;
-        b.setAttribute('aria-pressed', `${has === f.id}`);
-        b.setAttribute('aria-disabled', `${!has && spare < 1}`);
-      }
+  private close() { close(this.root); this.stage.leave(); }
+
+  private use(a: AbilityInfo): Action { return a.role === 'dodge' ? 'dodge' : (`skill${this.forms.list.indexOf(a) + 1}` as Action); }
+
+  /** The same key that uses an ability in a fight finds it here. */
+  private key(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || /^(Enter|Space|Tab|Escape|Arrow)/.test(e.code)) return;
+    const a = this.forms.list.find((o) => keys.of(this.use(o)).includes(e.code));
+    if (!a) return;
+    e.preventDefault();
+    this.tiles.get(a.move)!.focus();
+  }
+
+  private label(family: Family | null) {
+    for (const a of this.forms.list) {
+      const key = this.tiles.get(a.move)!.querySelector<HTMLElement>('.key')!, use = this.use(a), name = family && nameOf(use, family), code = keys.of(use)[0] ?? '';
+      key.classList.toggle('pad', !!name);
+      if (name) key.innerHTML = drawButton(name); else if (/^Mouse[02]$/.test(code)) key.innerHTML = mouse(code); else key.textContent = keyName(code);
+      key.hidden = !name && !code;
     }
-    const words = root.querySelector('.words')!, way = root.querySelector<HTMLElement>('.way')!;
-    words.textContent = spare > 1 ? `Choose a form for ${spare} abilities` : spare ? 'Choose a form for one ability' : progress === null ? 'Change forms whenever you like' : 'Beat enemies to earn the next choice';
-    words.parentElement!.classList.toggle('free', spare > 0);
-    way.hidden = spare > 0 || progress === null;
-    way.style.setProperty('--v', `${Math.round((progress ?? 1) * 100)}%`);
-    const { fresh } = forms, line = fresh ? `skill${forms.list.findIndex((a) => a.move === fresh) + 1}|New ability: ${forms.list.find((a) => a.move === fresh)!.name}` : spare ? 'forms|New ability form' : '';
+  }
+
+  // --- what an ability can become
+
+  private steps(a: AbilityInfo): Step[] {
+    const { forms } = this, state: State = forms.of(a.move) ? 'taken' : forms.knows(a.move) && forms.spare > 0 ? 'open' : 'later';
+    return [{ state, says: state === 'taken' ? 'Yours. Swap any time' : state === 'open' ? 'Choose one' : 'Later', options: a.forms }];
+  }
+  private waits(a: AbilityInfo) { return this.steps(a).some((s) => s.state === 'open'); }
+  private get picked() { return Object.fromEntries(this.forms.list.flatMap((a) => { const f = this.forms.of(a.move); return f ? [[a.move, f]] : []; })) as Partial<Record<Ability, FormId>>; }
+
+  // --- looking
+
+  private look(a: AbilityInfo) {
+    if (a === this.at) { this.point(); return; }
+    this.at = a;
+    this.looked = undefined;
+    this.draw();
+    this.play();
+  }
+
+  /** The hero tries on what is pointed at, and goes back to what is his when nothing is. */
+  private point(id?: FormId) {
+    if (id === this.looked) return;
+    const was = this.looked ?? this.forms.of(this.at.move);
+    this.looked = id;
+    for (const c of this.path.querySelectorAll<HTMLElement>('.card')) c.classList.toggle('shown', c.dataset.form === id);
+    if ((id ?? this.forms.of(this.at.move)) !== was) this.play();
+  }
+
+  private play() {
+    const { at, looked } = this;
+    this.stage.show(at, { ...this.picked, ...(looked ? { [at.move]: looked } : {}) }, looked);
+  }
+
+  // --- choosing
+
+  private take(id: FormId, card: HTMLElement) {
+    const { forms, at } = this, before = forms.of(at.move);
+    if (before === id) return; // it is his already; Undo is what lets go
+    if (!forms.pick(id)) { sounds.play('ui.deny'); return; }
+    this.undoing.push({ [at.move]: before });
+    this.draw();
+    this.path.querySelector<HTMLElement>(`[data-form="${id}"]`)?.classList.add('took');
+    void card;
+  }
+
+  private takeBack() {
+    const last = this.undoing.pop(), { forms } = this;
+    if (!last) return;
+    const [move, before] = Object.entries(last)[0] as [Ability, FormId | undefined], now = forms.of(move);
+    if (before) forms.pick(before); else if (now) forms.pick(now);
+    this.at = forms.list.find((a) => a.move === move)!;
+    this.looked = undefined;
+    this.draw();
+    this.play();
+    if (this.undo.hidden) this.tiles.get(move)!.focus();
+  }
+
+  // --- drawing
+
+  private draw() {
+    const { forms, root, at, path } = this, held = (document.activeElement as HTMLElement | null)?.dataset.form, n = forms.list.filter((a) => this.waits(a)).length ? forms.spare : 0;
+    this.head.classList.toggle('waits', n > 0);
+    this.head.querySelector('p')!.innerHTML = n ? `<i class="spark"></i> ${n > 1 ? `${n} choices to make` : 'A choice to make'}` : '';
+    for (const [move, t] of this.tiles) {
+      const a = forms.list.find((o) => o.move === move)!, known = forms.knows(move);
+      t.classList.toggle('later', !known);
+      t.setAttribute('aria-selected', `${a === at}`);
+      t.querySelector<HTMLElement>('.spark')!.hidden = !this.waits(a);
+      t.querySelector('.when')!.innerHTML = known ? '' : 'Later';
+    }
+    path.replaceChildren(el('h3', '', at.name), ...this.steps(at).map((s) => {
+      const box = el('div', `step ${s.state}`, `<h4>${s.says}</h4>`);
+      for (const o of s.options) {
+        const c = el('button', `card${o.id === this.looked ? ' shown' : ''}`, `<b>${o.name}</b><span>${o.does}</span>`);
+        c.dataset.form = o.id;
+        c.setAttribute('aria-pressed', `${forms.has(o.id)}`);
+        c.addEventListener('focus', () => this.point(o.id));
+        c.addEventListener('pointerenter', () => this.point(o.id));
+        c.addEventListener('pointerleave', () => { if (document.activeElement !== c) this.point(); });
+        c.onclick = () => this.take(o.id, c);
+        box.append(c);
+      }
+      return box;
+    }));
+    if (held) path.querySelector<HTMLElement>(`[data-form="${held}"]`)?.focus({ preventScroll: true });
+    this.undo.hidden = !this.undoing.length;
+    void root;
+  }
+
+  /** The line during play that says something new has come. */
+  private say() {
+    const { forms } = this, { fresh, spare } = forms, a = forms.list.find((o) => o.move === fresh), line = a ? `${this.use(a)}|New ability: ${a.name}` : spare ? 'forms|An ability can grow' : '';
     if (line && line !== this.line) { // one thing at a time, and the ability first
       const [use, words] = line.split('|');
       this.note.innerHTML = `${words} &nbsp;<span class="ui-key"><button-hint for="${use}"></button-hint></span>`;
