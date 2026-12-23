@@ -1,6 +1,6 @@
 # Walking from one land into the next
 
-Two lands can be joined by a stone bridge that runs into mist. The hero walks in on one side and comes out on the other, without a loading screen. Only one land is ever built, drawn and simulated; the mist covers the change. Portals stay as they are, and nothing is locked.
+Two lands can be joined by a stone bridge that runs into mist. The hero walks in on one side and comes out on the other, without a loading screen. Only one land is ever drawn and simulated; the next one is made ready on the way there, and the mist covers the change. Portals stay as they are, and nothing is locked.
 
 Joined so far: Amber Cliffs and Bellfrost. Hearthwick lies between them, and until it is finished only addresses with `?hearthwick` have the ways there:
 
@@ -31,12 +31,22 @@ A map's `gate` stands where its boss leaves a doorway. With `to: '<land>'` it le
 | --- | --- |
 | `src/world/causeway.ts` | The bridge, its ground, its light, and the mist at its end. Distances are in `MIST` |
 | `src/game/crossing.ts` | Which bridges a land has; leads the hero into the mist and ashore |
+| `src/game/ahead.ts` | Makes the next land ready while the hero walks towards it |
 | `src/ui/mist.ts` | The mist over the picture. The browser's compositor moves it, so it doesn't stop while the next land is built |
 | `src/game/portals.ts` | `cross` changes the land, behind the mist instead of the loading screen. `pass` leads through a gate |
 
-The next land's files are fetched when the hero comes within 26 m of a bridge. If they can't be loaded, the hero walks back out of the mist.
+If the next land's files can't be loaded, the hero walks back out of the mist.
+
+## Making the next land ready
+
+Every bridge and open gate gets this by itself. When the hero comes within 34 m of one and has come at least 6 m closer than before, `Ahead` builds the land behind it (`World.prepare`) and draws it once out of sight (`rehearse`), using only what is left of each frame. It rests while enemies hunt the hero, near a boss that is about to wake, during its fight and during scenes. One land is held at a time; it is dropped when the hero goes 52 m away, heads for another bridge or takes a portal elsewhere.
+
+Whoever reaches the mist too early waits only for the rest of the building, and the drawing out of sight is left out. That is never more work than building it all there, which is what a computer with no time to spare ends up doing.
+
+When people on a map carry a lamp (`Folk`), say how many in `CARRIED` in `src/quests/quests.ts`. Shaders are built for a number of lamps, so a wrong number means that all of them are built again on arrival. `tools/checks/crossing.mjs` counts them.
+
+Measured at the Gatewarden's gate, from the first mist to the first clear step, with drawing switched off (so it tells about the processor, not about a graphics card): 7.0 s before, 1.6 s now. With the processor slowed to a half or a quarter: 6.2 and 10.2 s before, 6.0 and 9.4 s now. Nobody has timed it on a real graphics card.
 
 ## Still to do
 
 - Bridges for Moonwater Gardens, Golden Reach and Glasswood, and Bellfrost's way north. Free rim on Bellfrost: about (29, -15).
-- The change still blocks the page while the land is built. Building it in small pieces beforehand would shorten the mist.

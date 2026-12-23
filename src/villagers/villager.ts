@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { damp, wrap } from '../game/ease';
 import { floorAt } from '../game/ground';
+import { prepare } from '../render/usher';
 import { Body, openBody } from './body';
 import { blank, type Feeling, type Mood, MOODS } from './moods';
 import { GESTURES, type Gesture, type Key, type Move, type Part, PARTS, type Place, type Pose, reset, rest, type Stance, STANCES, type Job, type Work, WORKS } from './poses';
@@ -148,7 +149,10 @@ export class Villager {
       try {
         const { geo, mat, data } = await openBody(this.def.model);
         if (this.gone) return;
-        this.body = new Body(geo, mat, data);
+        const body = new Body(geo, mat, data);
+        await prepare([body.mesh, ...this.things.map((t) => t.o)]); // they come while somebody plays
+        if (this.gone) { body.dispose(); return; }
+        this.body = body;
         this.root.add(this.body.mesh);
         for (const { o } of this.things) this.root.add(o);
         this.show(0);

@@ -35,11 +35,10 @@ export class Walker {
   private entering: Causeway | null = null;
   private map: MapDef | null = null;
   private ways: Crossing[] = [];
-  private fetched = new Set<string>();
   private time = 0;
 
-  /** `near` is called once per land when the hero comes close to a bridge that leads there, `into` when the mist has closed round them. */
-  constructor(private near: (to: MapDef) => void, private closing: (way: Crossing) => void, private into: (way: Crossing) => void) {}
+  /** `closing` is called when the mist begins to close, `into` when it has closed round the hero. */
+  constructor(private closing: (way: Crossing) => void, private into: (way: Crossing) => void) {}
 
   /** The hero stands on the far end of a bridge and walks ashore. */
   ashore(c: Causeway) { this.leaving = null; this.entering = c; this.head(c, -1); }
@@ -62,7 +61,6 @@ export class Walker {
     }
     for (const w of this.ways) {
       const d = deckAt(w.from, hero.pos.x, hero.pos.z);
-      if (Math.hypot(d.along, d.side) < 26 && !this.fetched.has(w.to.id)) { this.fetched.add(w.to.id); this.near(w.to); }
       if (this.entering || d.along < MIST.turn || d.along > 40 || Math.abs(d.side) > 3) continue;
       this.leaving = w;
       this.head(w.from, 1);

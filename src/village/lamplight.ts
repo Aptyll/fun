@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { U } from '../render/material';
+import { type Pieces, REST } from '../world/land';
 import { heightAt } from '../world/layout';
 import { footOf, type Home, SIGN } from './plan';
 
@@ -16,11 +17,12 @@ export interface Lamplight {
 }
 
 /** Looks at the finished scenery once from above, then follows the light outward from the lamp in every direction. No shadow map is drawn in play. */
-export function buildLamplight(renderer: THREE.WebGLRenderer, solid: THREE.Object3D, lamp: THREE.Vector3): Lamplight {
-  const tops = fromAbove(renderer, solid, lamp), px = new Uint8Array(SIZE * SIZE * 4), steps = REACH * PER_M;
+export function* buildLamplight(renderer: THREE.WebGLRenderer, solid: THREE.Object3D, lamp: THREE.Vector3): Pieces<Lamplight> {
+  const tops = yield* fromAbove(renderer, solid, lamp), px = new Uint8Array(SIZE * SIZE * 4), steps = REACH * PER_M;
   // the shade behind something grows along a straight line from the flame, so the steepest line so far is all there is to remember
   const shade = new Float32Array(TURNS * steps), late = Math.round(OWN * PER_M), from = Math.round(2.4 * PER_M);
   for (let a = 0; a < TURNS; a++) {
+    if (a % 60 === 0) yield;
     const c = Math.cos((a / TURNS) * Math.PI * 2), s = Math.sin((a / TURNS) * Math.PI * 2);
     let steepest = -Infinity;
     for (let k = 0; k < steps; k++) {
@@ -31,6 +33,7 @@ export function buildLamplight(renderer: THREE.WebGLRenderer, solid: THREE.Objec
   }
   const ground = heightAt(lamp.x, lamp.z);
   for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) {
+    if (i === 0 && j % 8 === 0) yield;
     const x = i + 0.5 - steps, z = j + 0.5 - steps, k = Math.min(steps - 1, Math.round(Math.hypot(x, z))), turn = Math.atan2(z, x), o = (j * SIZE + i) * 4;
     let free = 0, high = LOW;
     for (let n = -5; n <= 5; n++) {
@@ -86,7 +89,7 @@ function ways(homes: readonly Home[], lamp: THREE.Vector3): Uint8Array {
 }
 
 /** The height of whatever is highest at each spot around the lamp. Leaves are left out: light finds its way through a crown. */
-function fromAbove(renderer: THREE.WebGLRenderer, solid: THREE.Object3D, lamp: THREE.Vector3): Float32Array {
+function* fromAbove(renderer: THREE.WebGLRenderer, solid: THREE.Object3D, lamp: THREE.Vector3): Pieces<Float32Array> {
   const scene = new THREE.Scene(), hidden: THREE.Object3D[] = [], bytes = new Uint8Array(SIZE * SIZE * 4), out = new Float32Array(SIZE * SIZE);
   const camera = new THREE.OrthographicCamera(-REACH, REACH, REACH, -REACH, 1, 120), target = new THREE.WebGLRenderTarget(SIZE, SIZE);
   camera.position.set(lamp.x, 60, lamp.z); camera.up.set(0, 0, -1); camera.lookAt(lamp.x, 0, lamp.z);
@@ -104,13 +107,17 @@ function fromAbove(renderer: THREE.WebGLRenderer, solid: THREE.Object3D, lamp: T
   renderer.shadowMap.enabled = false;
   renderer.setRenderTarget(target);
   renderer.render(scene, camera);
-  renderer.readRenderTargetPixels(target, 0, 0, SIZE, SIZE, bytes);
+  let read = false;
+  // asked for now and fetched once it is drawn: waiting for it here would hold up the game
+  void renderer.readRenderTargetPixelsAsync(target, 0, 0, SIZE, SIZE, bytes).catch(() => {}).then(() => { read = true; }); // without the picture, nothing throws a shadow
   renderer.setRenderTarget(before);
   renderer.shadowMap.enabled = shadows;
   if (parent) parent.add(solid); else scene.remove(solid);
   for (const o of hidden) o.visible = true;
+  try {
+    while (!read) yield REST;
+  } finally { target.dispose(); scene.overrideMaterial.dispose(); }
   // the picture comes back bottom row first, which is south
   for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) { const o = ((SIZE - 1 - j) * SIZE + i) * 4; out[j * SIZE + i] = ((bytes[o] + bytes[o + 1] / 255) / 255) * 48 - 16; }
-  target.dispose(); scene.overrideMaterial.dispose();
   return out;
 }

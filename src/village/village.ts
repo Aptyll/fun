@@ -12,7 +12,7 @@ import { heightAt } from '../world/layout';
 import { CUES } from './cues';
 import { buildDawn, type Dawn } from './dawn';
 import { buildHorizon, type Horizon } from './horizon';
-import { buildLamplight, type Lamplight } from './lamplight';
+import type { Lamplight } from './lamplight';
 import type { Asleep, Home, VillageDef } from './plan';
 import { buildSigns, type Signs } from './signs';
 import { WakingSound } from './sound';
@@ -34,6 +34,9 @@ const EVERYWHERE = 500; // metres: past the ends of any map, where the light sto
 
 type When = 'lit' | 'awake';
 
+/** The middle of the great lamp's glass. */
+export const glassOf = ({ lamp: [x, h, z] }: VillageDef) => new THREE.Vector3(x, heightAt(x, z) + h, z);
+
 /**
  * A village and the light that brings it back. `at` sets every part of it for any moment of its waking, in any order, so a scene, a skipped
  * scene and a loaded game all end in the same place. Left alone it plays by itself. Who may light the lamp, and that it burns, is kept elsewhere: see quests/villages.ts.
@@ -51,27 +54,26 @@ export class Village {
   private first: number; private all: number; // how far the light is to come: first the square, then everything
   private told = new Set<When>();
   private ears: [When, () => void][] = [];
-  private flame: Flame; private dawn: Dawn; private shine: Lamplight; private signs: Signs; private horizon: Horizon; private sound: WakingSound;
+  private flame: Flame; private dawn: Dawn; private signs: Signs; private horizon: Horizon; private sound: WakingSound;
   private asleep: Asleep;
   private deaf: (() => void)[]; // stops listening to the story
   private last: number; // when nothing changes any more
   private crest = 0; private power = 0;
 
-  /** `solid` is all of the map's scenery, finished: it is looked at once, for what stands in the lamp's way. */
-  constructor(readonly map: string, readonly def: VillageDef, pipe: Pipeline, private sky: Sky, solid: THREE.Object3D) {
-    const [x, h, z] = def.lamp;
+  /** `solid` is all of the map's scenery, finished, and `shine` what stands in the lamp's way there. */
+  constructor(readonly map: string, readonly def: VillageDef, pipe: Pipeline, private sky: Sky, solid: THREE.Object3D, private shine: Lamplight) {
+    const [x, , z] = def.lamp;
     this.cues = def.cues ?? CUES;
     this.last = Math.max(this.cues.end, this.cues.front[this.cues.front.length - 1][0] + 16);
     this.asleep = { ...ASLEEP, ...def.asleep };
-    this.lamp = new THREE.Vector3(x, heightAt(x, z) + h, z);
+    this.lamp = glassOf(def);
     const far = (b: Home) => Math.hypot(b.x - x, b.z - z) + b.r, first = def.homes.find((b) => b.id === def.first);
     if (!first) throw new Error(`No home called ${def.first} in the village of ${map}`);
     this.first = Math.max(5, Math.min(...def.homes.map((b) => (b === first ? Infinity : Math.hypot(b.x - x, b.z - z) - b.r)))); // the square, up to the doorsteps: only one window answers
     U.uFirst.value.set(first.x, first.z, first.r, 0);
     this.all = Math.max(...def.homes.map(far)) + EDGE + 24; // on past the houses, until the whole picture is warm
-    this.shine = buildLamplight(pipe.renderer, solid, this.lamp);
     this.horizon = buildHorizon(this.lamp);
-    solid.add(this.horizon.parts); // after the look from above, which it has no part in
+    solid.add(this.horizon.parts); // after the look from above, see lamplight.ts, which it has no part in
     this.flame = new Flame(pipe);
     this.dawn = buildDawn(pipe, this.lamp, def.homes, this.all);
     this.signs = buildSigns(pipe, this.lamp, def.homes, this.cues.signs);

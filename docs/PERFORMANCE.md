@@ -73,6 +73,8 @@ once into a picture of one pixel, so shaders, textures and shapes are on the car
 each land has its own copy of (ground, blockers, sounds, light values, grass) is declared with `perLand()` where the variable lives, see `src/world/land.ts`. If a builder writes to
 anything else that outlives it, declare that too, or the land being played will change. A listener that a land leaves behind goes through `inThisLand()`. `tools/checks/lands.mjs` compares both ways of building and watches the played land.
 
+`src/game/ahead.ts` does this for bridges and gates, see [CROSSINGS.md](CROSSINGS.md). A piece that has to wait for the graphics card yields `REST`, as `src/village/lamplight.ts` does while it reads a picture back.
+
 Ask `pathDist()` and `edgeDist()` as often as needed; they are cheap. For dropping things onto rock use `pebbles()` from `src/world/probe.ts`, not a `Raycaster` on the whole model.
 
 ## Quality levels

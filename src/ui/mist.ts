@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Mood } from '../maps/map';
+import { finish, type Pieces } from '../world/land';
 import { fbm2 } from '../world/layout';
 import css from './mist.css?inline';
 
@@ -10,10 +11,11 @@ import css from './mist.css?inline';
 let root: HTMLElement | null = null;
 
 /** A cloud that repeats at its edges. */
-function cloud(seed: number): string {
+function* cloud(seed: number): Pieces<string> {
   const S = 256, c = Object.assign(document.createElement('canvas'), { width: S, height: S }), g = c.getContext('2d')!, d = g.createImageData(S, S);
   const wave = (x: number, y: number) => fbm2((x / S) * 5, (y / S) * 5, seed);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    if (x === 0 && y % 16 === 0) yield;
     const u = x / S, v = y / S, n = (wave(x, y) * (1 - u) + wave(x - S, y) * u) * (1 - v) + (wave(x, y - S) * (1 - u) + wave(x - S, y - S) * u) * v;
     const a = THREE.MathUtils.smoothstep(n, 0.36, 0.64), o = (y * S + x) * 4;
     d.data[o] = d.data[o + 1] = d.data[o + 2] = 255; d.data[o + 3] = a * 48;
@@ -28,12 +30,16 @@ function tone(m: Mood) {
   return `rgb(${b(c.r)} ${b(c.g)} ${b(c.b)})`;
 }
 
+const SEEDS = [301, 302], clouds: string[] = [];
 /** Draws the clouds ahead of time. */
-export function gather() {
+export function* draw(): Pieces<void> { for (const [i, s] of SEEDS.entries()) clouds[i] ??= yield* cloud(s); }
+
+function gather() {
   if (root) return root;
+  finish(draw());
   document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
   root = Object.assign(document.createElement('div'), { id: 'mist', ariaHidden: 'true' });
-  for (const s of [301, 302]) { const i = document.createElement('i'); i.style.backgroundImage = cloud(s); root.append(i); }
+  for (const c of clouds) { const i = document.createElement('i'); i.style.backgroundImage = c; root.append(i); }
   document.querySelector('#view')!.after(root); // over the world, under the health and everything else to read
   return root;
 }

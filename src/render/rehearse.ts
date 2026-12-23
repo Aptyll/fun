@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import type { Pieces } from '../world/land';
+import { type Pieces, REST } from '../world/land';
 import type { Pipeline } from './pipeline';
 import { isCastOnly } from './shadow';
+
+const UNTOLD = 1500; // milliseconds
 
 /**
  * Draws a land that nobody can see yet into a picture of one pixel, one model at a time. The first time anything is drawn the browser builds its
@@ -14,19 +16,23 @@ export class Rehearsal {
   private lights: THREE.Object3D[];
   private parts: { o: THREE.Mesh; scene: THREE.Scene; to: THREE.WebGLRenderTarget }[] = [];
   private asked: Promise<unknown>[] = [];
+  private aside: boolean; // the browser builds shaders on the side and tells when they are done
 
   /**
    * `solid` will join `scene`, and `leaving` will have left it by then. `textures` are those the shared materials read, such as the ground's colours.
-   * Whoever stays in the scene, such as the hero, is tried under the new lamps too, because shaders are built for a number of lamps.
+   * Whoever stays in the scene, such as the hero, is tried under the new lamps too, because shaders are built for a number of lamps. `lamps` is how many
+   * more people will bring who aren't there yet: one too few or too many, and every shader is built again on arrival.
    */
-  constructor(private r: THREE.WebGLRenderer, pipe: Pipeline, private solid: THREE.Object3D, private glow: THREE.Object3D, scene: THREE.Scene, leaving: THREE.Object3D | undefined, private textures: (THREE.Texture | null)[]) {
+  constructor(private r: THREE.WebGLRenderer, pipe: Pipeline, private solid: THREE.Object3D, private glow: THREE.Object3D, scene: THREE.Scene, leaving: THREE.Object3D | undefined, private textures: (THREE.Texture | null)[], lamps = 0) {
     this.lobby = pipe.lobbies();
+    this.aside = r.extensions.has('KHR_parallel_shader_compile');
     this.eye.layers.enableAll();
     this.lamp.castShadow = true;
     this.lamp.shadow.mapSize.set(1, 1);
     const stays: THREE.Object3D[] = [], look = (o: THREE.Object3D) => { if (o === leaving) return; stays.push(o); o.children.forEach(look); };
     scene.children.forEach(look);
     this.lights = [...stays, ...below(solid)].filter((o) => (o as THREE.Light).isLight && shows(o));
+    for (let i = 0; i < lamps; i++) this.lights.push(new THREE.PointLight());
     const day = this.wings(this.lights, scene), dark = this.wings([]);
     const add = (all: THREE.Object3D[], s: THREE.Scene, to: THREE.WebGLRenderTarget) => { for (const o of all) if ((o as THREE.Mesh).isMesh) this.parts.push({ o: o as THREE.Mesh, scene: s, to }); };
     add(below(solid), day, this.lobby.solid);
@@ -50,14 +56,23 @@ export class Rehearsal {
     this.solid.updateMatrixWorld(); this.glow.updateMatrixWorld();
     const { r, eye } = this, only = new Set(kinds(this.parts.map((p) => p.o)));
     for (const { o, scene, to } of this.parts) {
-      if (!only.has(o) || isCastOnly(o)) continue;
-      yield;
+      if (!only.has(o) || isCastOnly(o) || this.settled(o)) continue;
+      yield this.aside ? undefined : REST;
       this.into(to, () => this.asked.push(r.compileAsync(o, eye, this.stage(scene, o) as THREE.Scene)));
     }
   }
 
-  /** Settles when the driver has built them, side by side and off this thread where it can. */
-  ready() { return Promise.all(this.asked); }
+  /** Settles when the driver has built them, side by side and off this thread where it can. Until then their materials must not be freed. */
+  built() { return Promise.all(this.asked); }
+  /** The same, or once `stop` calls it off. Browsers that don't tell are given a moment: asking them would hold up the game until all is done. */
+  ready(stop?: AbortSignal) {
+    return Promise.race([Promise.all([this.built(), !this.aside && new Promise((r) => setTimeout(r, UNTOLD))]), new Promise((r) => stop?.addEventListener('abort', r, { once: true }))]);
+  }
+
+  /** Its shader knows no lamps, so the one it was drawn with in the old map goes on serving. Asked for again it would get another, and the game would have to wait for that in its next frame. */
+  private settled({ material }: THREE.Mesh) {
+    return [material].flat().every((m) => m instanceof THREE.ShaderMaterial && !m.lights && !!(this.r.properties.get(m) as { currentProgram?: unknown }).currentProgram);
+  }
 
   /** Second half: draws everything once, which sends the textures and shapes. */
   *walkThrough(): Pieces<void> {
