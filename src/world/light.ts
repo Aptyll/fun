@@ -9,6 +9,20 @@ export type SunPool = readonly [number, number, number, number];
 /** Coloured light lying on the ground, from blossoms, crystals and the like: x, z, radius, colour. Strength is in the colour, which may go above 1. */
 export type GlowPool = readonly [number, number, number, THREE.Color];
 
+/** A soft, even row of pools along a walk, so the gaps between the placed ones stay shade and never turn into black holes on the paving. */
+export function along(paths: readonly (readonly (readonly [number, number])[])[], r: number, k: number, skip: (x: number, z: number) => boolean = () => false): SunPool[] {
+  const out: SunPool[] = [], step = r * 0.8;
+  for (const pts of paths) {
+    let next = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, az] = pts[i - 1], [bx, bz] = pts[i], d = Math.hypot(bx - ax, bz - az);
+      for (; next <= d; next += step) { const x = ax + ((bx - ax) * next) / d, z = az + ((bz - az) * next) / d; if (!skip(x, z)) out.push([x, z, r, k]); }
+      next -= d;
+    }
+  }
+  return out;
+}
+
 const PER_M = 2;
 
 /** Bakes the pools (red) and the lanterns' glow (green) and how far ground fog reaches past the rim (blue) into one small map, so any number of them costs a single texture read. */

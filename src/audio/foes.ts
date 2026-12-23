@@ -16,7 +16,7 @@ interface Foe { says: Lines; hit: SoundName; /** When its shield or shell turned
 const FOES: Record<string, Foe> = {
   rustling: {
     says: { wake: 'enemy.rustling.wake', coil: 'warn.rustling.leap', leap: 'enemy.rustling.leap', rest: 'enemy.rustling.land', beaten: 'enemy.rustling.end' },
-    hit: 'enemy.rustling.hit', step: 'enemy.step.rustling',
+    hit: 'enemy.rustling.hit',
   },
   scrapjaw: {
     says: { wake: 'enemy.scrapjaw.wake', bite: 'warn.scrapjaw.bite', chewed: 'enemy.scrapjaw.bite', load: 'warn.scrapjaw.mortar', recoil: 'enemy.scrapjaw.fire', beaten: 'enemy.scrapjaw.end' },
@@ -24,7 +24,7 @@ const FOES: Record<string, Foe> = {
   },
   drumlin: { // it says for itself when it runs into something
     says: { wake: 'enemy.drumlin.wake', curl: 'warn.drumlin.roll', roll: { play: 'enemy.drumlin.roll', held: true }, beaten: 'enemy.drumlin.end' },
-    hit: 'enemy.drumlin.hit', step: 'enemy.step.drumlin',
+    hit: 'enemy.drumlin.hit',
   },
   floeguard: {
     says: { wake: 'enemy.floeguard.wake', swing: 'warn.floeguard.smash', stuck: 'enemy.floeguard.smash', shove: 'warn.floeguard.shove', stagger: 'enemy.floeguard.open', beaten: 'enemy.floeguard.end' },
@@ -43,7 +43,7 @@ const FOES: Record<string, Foe> = {
   },
   dunedelver: {
     says: {
-      wake: 'enemy.dunedelver.wake', dive: 'enemy.dunedelver.dive', tunnel: { play: 'enemy.dunedelver.tunnel', every: 0.32 }, tremble: 'warn.dunedelver.burst',
+      wake: 'enemy.dunedelver.wake', dive: 'enemy.dunedelver.dive', tunnel: { play: 'enemy.dunedelver.tunnel', every: 0.55 }, tremble: 'warn.dunedelver.burst',
       burst: 'enemy.dunedelver.burst', shake: 'enemy.dunedelver.shake', beaten: 'enemy.dunedelver.end',
     },
     hit: 'enemy.dunedelver.hit',
@@ -64,11 +64,11 @@ const FOES: Record<string, Foe> = {
   },
   geodling: { // it says for itself whether it splits or ends
     says: { wake: 'enemy.geodling.wake', rear: 'warn.geodling.stomp', set: 'enemy.geodling.stomp', close: 'enemy.geodling.close' },
-    hit: 'enemy.geodling.hit', step: 'enemy.step.geodling',
+    hit: 'enemy.geodling.hit',
   },
   'geodling-half': {
     says: { crouch: 'warn.geodling.lunge', dash: 'enemy.geodling.lunge', seek: 'enemy.geodling.seek', beaten: 'enemy.geodling.end' },
-    hit: 'enemy.geodling.hit', step: 'enemy.step.geodling',
+    hit: 'enemy.geodling.hit',
   },
 };
 const BROKEN = new Set(['stagger', 'beaten', 'return', 'asleep']); // after these, no blow comes

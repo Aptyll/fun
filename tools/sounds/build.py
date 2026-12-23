@@ -37,13 +37,35 @@ def loudness(x, window=.1):
     return -.691 + 10 * np.log10(max(1e-12, (c[n:] - c[:-n]).max() / n))
 
 
+SHARP, HISS = .16, .03  # how much of what the ear hears may lie above 3 and above 6 kHz
+
+
+def sharpness(x):
+    """Shares of the A-weighted energy above 3 and above 6 kHz: 0 is dull, .5 is a hiss."""
+    f = np.maximum(np.fft.rfftfreq(len(x), 1 / SR), 1) ** 2
+    a = (12194 ** 2 * f ** 2 / ((f + 20.6 ** 2) * np.sqrt((f + 107.7 ** 2) * (f + 737.9 ** 2)) * (f + 12194 ** 2))) ** 2
+    e = np.abs(np.fft.rfft(x)) ** 2 * a
+    return e[f > 3000 ** 2].sum() / e.sum(), e[f > 6000 ** 2].sum() / e.sum()
+
+
+def warm(x):
+    """Noah heard the first version as static and very sharp. Rounds a sound off, only as far as it takes to stay under the limits."""
+    y, hz = x, 9000
+    while hz > 1200:
+        a, b = sharpness(y)
+        if a <= SHARP and b <= HISS:
+            break
+        y, hz = signal.sosfilt(signal.butter(2, hz, fs=SR, output='sos'), x), hz * .9
+    return y
+
+
 def finish(x):
-    """Removes rumble and silence, and makes sure both ends are at zero."""
-    x = high(np.asarray(x, float), 28)
+    """Rounds off what is too sharp, removes rumble and silence, and makes sure both ends are at zero."""
+    x = high(warm(np.asarray(x, float)), 28)
     a = np.abs(x)
     end = len(x) - np.argmax(a[::-1] > a.max() * .008)
     x = x[:end].copy()
-    x[:48] *= np.linspace(0, 1, 48)
+    x[:96] *= np.linspace(0, 1, 96) ** 2
     n = min(len(x) // 3, int(.03 * SR))
     x[-n:] *= fade(n)
     return x * PEAK / a.max()

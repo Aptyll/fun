@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isCastOnly } from '../../render/shadow';
 
 /** Each height of water reflects its own few things, so each has a layer of its own, from here up. */
 export const LAYER = 5;
@@ -45,7 +46,7 @@ export class Mirror {
       const from = o as THREE.InstancedMesh, box = new THREE.Box3();
       if (!from.isMesh) return;
       if (!from.isInstancedMesh) { box.setFromObject(from); shores.forEach((s, k) => { if (s.shows(box)) from.layers.enable(LAYER + k); }); return; }
-      if (skip(from)) return;
+      if (isCastOnly(from) || skip(from)) return;
       if (!from.geometry.boundingBox) from.geometry.computeBoundingBox();
       for (let i = 0; i < from.count; i++) {
         const m = new THREE.Matrix4();
