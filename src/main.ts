@@ -8,6 +8,7 @@ import { TELEPORTER } from './world/layout';
 import { thinGrass } from './world/foliage';
 import { World } from './world/world';
 import { CombatFx } from './world/combatfx';
+import { Enemies } from './enemies/enemies';
 import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
 import { Music } from './audio/music';
@@ -106,12 +107,16 @@ async function start() {
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
   const enter = () => { light(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
+  void Enemies.fetch(world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);
   fx.add(hero.effects);
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero) : null;
+
+  const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings);
+  if (!preview) await enemies.enter(world.map.encounters);
 
   resize();
   addEventListener('resize', resize);
@@ -180,11 +185,13 @@ async function start() {
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let armed = true, travelling = false; // armed: the hero has been off the pad since the last jump
   const travel = async (next: MapDef) => {
-    await loadAssets(next.skin); // download before letting go of the old map, so a lost connection leaves it standing
+    await Promise.all([loadAssets(next.skin), Enemies.fetch(next.encounters)]); // download before letting go of the old map, so a lost connection leaves it standing
     warnings.clear();
+    enemies.clear();
     world.dispose();
     world = await World.load(next, pipe);
     enter();
+    await enemies.enter(next.encounters);
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     goal = null; held = false; armed = false;
     focus.set(hero.pos.x, 0.8, hero.pos.z);
@@ -223,7 +230,7 @@ async function start() {
   if (still) {
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, combat, warnings, fight, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, combat, warnings, fight, enemies, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -232,6 +239,7 @@ async function start() {
           if (z) zoomTo = z;
           const dir = new THREE.Vector3(want[0], 0, want[1]);
           hero.update(dt, t, preview?.steer(dir) ?? dir);
+          enemies.update(dt, t);
           follow(dt);
           tick(t);
         },
@@ -273,6 +281,7 @@ async function start() {
     t += dt;
     portal(dt);
     hero.update(dt, t, preview?.steer(steer()) ?? steer());
+    enemies.update(dt, t);
     healthBar.update(dt, t);
     follow(dt);
     tick(t);

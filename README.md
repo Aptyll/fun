@@ -42,6 +42,9 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/game/combat.ts` | Who can be hurt (`Fighter`), landing blows (`strike`), and events for everyone who reacts: `before`, `hit`, `death`, `evade`, `act`, `swing`, `revive` |
 | `src/game/stats.ts` | The hero's numbers: base values plus named bonuses from gear and upgrades |
 | `src/game/ground.ts` | Walking: standing height, and moving around props, bodies and the cliff edge |
+| `src/enemies/enemies.ts` | Places a map's fights, wakes enemies in waves and shares out turns to attack. `docs/ENEMIES.md` says how each one fights |
+| `src/enemies/enemy.ts`, `body.ts` | What all enemies share: senses, walking, reactions; joints, planted feet and falling apart |
+| `src/enemies/hazards.ts` | Lobbed shells and lingering mist |
 | `src/game/health.ts` | Hit points, for the hero and enemies |
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
@@ -51,6 +54,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/textures/` | Scripts that paint the ground and noise textures, and the leaf sprays tree crowns are built from |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
+| `tools/fight.mjs` | Plays and photographs fights with a scripted hero, or prints how they went |
 | `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |
 
 Rebuild models with Python 3.13 and `pip install bpy==5.3.1 scikit-image`, then `tools/blender/build_all.sh [kit ...]`.

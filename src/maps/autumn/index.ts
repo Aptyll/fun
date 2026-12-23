@@ -3,6 +3,7 @@ import { buildCanyon, tinyTree } from '../../world/canyon';
 import { edgeDist, fbm2, pathDist, smooth } from '../../world/layout';
 import type { GroundPaint } from '../../world/terrain';
 import type { MapDef } from '../map';
+import { ENCOUNTERS } from './encounters';
 import { buildFoliage } from './foliage';
 import { buildFallingLeaves } from './leaves';
 import { CRAGS, LAMPS, LAYOUT, ROADS, SUN_POOLS } from './plan';
@@ -24,7 +25,7 @@ export const autumn: MapDef = {
   id: 'autumn', name: 'Amber Cliffs', loading: 'Gathering leaves', leadsTo: 'autumn',
   layout: LAYOUT, bounds: [-66, -30, 84, 58], sunRect: [-72, -36, 112, 72],
   spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 4.4, z: -2.6, heading: 4.9 },
-  lamps: LAMPS, pools: SUN_POOLS, ground,
+  lamps: LAMPS, pools: SUN_POOLS, ground, encounters: ENCOUNTERS,
   mood: {
     sunDir: [0.62, 0.95, -0.12], sun: rgb(1.0, 0.72, 0.46), sunPower: 5.8,
     sky: rgb(0.44, 0.42, 0.80), bounce: rgb(0.50, 0.23, 0.16), skyPower: 0.72,

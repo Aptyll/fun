@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { Encounter } from '../enemies/enemies';
 import type { Assets, Skin } from '../world/assets';
 import type { Lamp } from '../world/dress';
 import type { Glimmer } from '../world/fx';
@@ -43,6 +44,8 @@ export interface MapDef {
   mood: Mood;
   /** Changes to the shared materials, such as settled snow, and any models only this map uses. */
   skin?: Skin;
+  /** Where fights happen. Left out: a peaceful place. */
+  encounters?: Encounter[];
   /** Everything specific to the map. Runs after the ground and paving exist. */
   build(A: Assets): THREE.Object3D[];
 }
