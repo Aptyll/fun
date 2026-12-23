@@ -25,7 +25,6 @@ const FETCH = { far: 13, wait: 2.2 };
 
 /** The lantern owlet and everything it needs: treats, what it ate, the feeding screen. docs/PET.md */
 export function setupPet({ pipe, scene, glow, hero, fight, combat, loot, keep, lit, say, hint }: Parts) {
-  sounds.need('glim');
   const larder = new Larder(keep), treats = new Treats(pipe, (t) => { larder.gain(t); if (larder.fed < 3 && !told) { told = true; hint('<button-hint for="pet"></button-hint> to feed your owlet'); } });
   let told = false, here = '', shown = true, since: { t: number; at: THREE.Vector3 } | null = null, out = false;
   const glim = new Glim(larder.look, hero, treats, (at, c, power, floor) => combat.burst(at, c, power, floor));
@@ -45,7 +44,7 @@ export function setupPet({ pipe, scene, glow, hero, fight, combat, loot, keep, l
     if (!larder.met || t.side !== 'enemy' || t.noLoot) return;
     if (Math.random() < (t.power || t.elite ? LEFT.elite : LEFT.foe)) treats.drop(treatOf(here), t.pos);
   });
-  const come = (shy: boolean) => { out = true; glim.appear(shy); };
+  const come = (shy: boolean) => { out = true; sounds.need('glim'); /* only now, so nobody waits for it at the start */ glim.appear(shy); };
 
   return {
     larder, treats, glim, screen,

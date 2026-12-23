@@ -11,7 +11,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
 export class PetScreen {
   private root = el('section');
   private stage = el('p', 'stage'); private bar = el('i'); private next = el('p', 'soft'); private like = el('p', 'like'); private empty = el('p', 'soft');
-  private rows = new Map<Treat, { b: HTMLButtonElement; n: HTMLElement; what: HTMLElement }>();
+  private rows = new Map<Treat, { b: HTMLButtonElement; n: HTMLElement; what: HTMLElement; img: HTMLImageElement }>();
 
   constructor(private larder: Larder, feed: (t: Treat) => void) {
     const style = el('style'), { root } = this, head = el('header'), shut = el('button', 'shut', '×'), meter = el('div', 'meter'), list = el('div', 'treats');
@@ -26,10 +26,10 @@ export class PetScreen {
     for (const t of TREATS) {
       const b = el('button', 'treat'), img = el('img'), name = el('b', '', TREAT[t].name), what = el('small'), n = el('span', 'count');
       b.type = 'button'; b.dataset.treat = t; b.dataset.sound = '';
-      img.src = url(`treats/${t}.webp`); img.alt = ''; img.width = img.height = 64;
+      img.alt = ''; img.width = img.height = 64;
       b.onclick = () => { if (this.larder.pouch[t]) feed(t); };
       b.append(img, name, what, n);
-      this.rows.set(t, { b, n, what });
+      this.rows.set(t, { b, n, what, img });
       list.append(b);
     }
     this.like.setAttribute('aria-live', 'polite');
@@ -55,7 +55,8 @@ export class PetScreen {
     this.next.textContent = to ? `${to - fed} more ${to - fed === 1 ? 'treat' : 'treats'} until it grows` : 'As big as it gets. Food still changes how it looks.';
     this.like.textContent = !eaten ? 'What it eats most gives it its shape.' : `${upper(TREAT[look.shape].shape)}, from ${TREAT[look.shape].many}.${look.tint === look.shape ? '' : ` ${upper(TREAT[look.tint].colors)}, from ${TREAT[look.tint].many}.`}`;
     for (const t of TREATS) {
-      const { b, n, what } = this.rows.get(t)!, k = pouch[t], known = k > 0 || taste[t] > 0;
+      const { b, n, what, img } = this.rows.get(t)!, k = pouch[t], known = k > 0 || taste[t] > 0;
+      if (!img.src) img.src = url(`treats/${t}.webp`); // at the first look, not while the game starts
       b.classList.toggle('none', !k);
       b.setAttribute('aria-disabled', `${!k}`);
       n.textContent = k ? `${k}` : '';
