@@ -1,0 +1,102 @@
+// The ability screen: what a player who has never seen it wants to do, done with mouse, keys and controller, counting the presses. And the yard behind it.
+
+/** Runs before the checks of every file. */
+export const setup = () => {
+  /** The screen on a hero with this much experience. Everything is put back afterwards. */
+  window.withAbilities = async (earned, run) => {
+    const { hero, abilities, practice } = fun, { forms } = hero;
+    let root;
+    const size = document.head.appendChild(document.createElement('style')); size.textContent = '[data-screen=abilities] { inset: 0 auto auto 0 !important; width: 1400px !important; height: 900px !important; }'; // the check's window is tiny
+    forms.fill({ earned });
+    let presses = 0;
+    const at = () => document.activeElement, find = (q) => root.querySelector(q);
+    try {
+      abilities.toggle();
+      root = document.querySelector('[data-screen=abilities]'); // in the page once it has been opened
+      return await run({
+        hero, forms, practice, root, find, at, presses: () => presses,
+        mouse: (q) => { presses++; const e = find(q); e.dispatchEvent(new PointerEvent('pointerenter')); e.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); },
+        key: (code) => { presses++; if (at().dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true })) && code === 'Enter') at().click(); },
+      });
+    } finally { if (root && !root.hidden) abilities.toggle(); size.remove(); forms.fill(null); }
+  };
+};
+
+export default {
+  'make your spin bigger, then undo it: one press each with the mouse': () => withAbilities(60, ({ forms, find, mouse, root }) => {
+    if (find('.path h3').textContent !== 'Spin') return `It opened on ${find('.path h3').textContent}`;
+    if (find('.card[aria-pressed=true], .card.shown')) return 'Something looks chosen before the player chose';
+    mouse('[data-form=sweep]');
+    if (!forms.has('sweep')) return 'The click did not take it';
+    if (root.querySelectorAll('.tile .spark:not([hidden])').length) return 'A spark still asks for a choice there is nothing left for';
+    mouse('[data-undo]');
+    if (forms.has('sweep') || forms.spare !== 1) return 'Undo did not give the choice back';
+    if (!find('[data-undo]').hidden) return 'Undo is still offered with nothing to undo';
+  }),
+  'the same with keys, and with an ability found by its own key': () => withAbilities(60, ({ forms, find, key, presses, at }) => {
+    key('ArrowUp'); key('Enter');
+    if (!forms.has('sweep')) return `Two presses did not take the first choice (on "${at().textContent}")`;
+    key('ArrowDown');
+    if (at().dataset.form !== 'unbroken') return `Down went to "${at().textContent}"`;
+    key('Enter');
+    if (!forms.has('unbroken') || forms.has('sweep')) return 'The other choice was not swapped in';
+    key('Digit2');
+    if (find('.path h3').textContent !== 'Ember wave') return `Its key showed ${find('.path h3').textContent}`;
+    key('ArrowLeft');
+    if (find('.path h3').textContent !== 'Leap') return 'Left did not go to the ability beside it';
+    if (presses() !== 6) return `It took ${presses()} presses`;
+  }),
+  'a controller chooses, swaps, undoes and leaves': () => withAbilities(60, ({ forms, root, hero }) => {
+    const { input } = fun, real = navigator.getGamepads, before = input.device, wrong = [];
+    const pad = { index: 0, id: 'Xbox Wireless Controller', mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
+    const step = () => input.update(hero.pos), tap = (b) => { for (const v of [1, 0]) { pad.buttons[b] = { pressed: !!v, value: v }; step(); } }, [A, B, UP, DOWN, LEFT, RIGHT] = [0, 1, 12, 13, 14, 15];
+    try {
+      step(); tap(RIGHT); // the first press only wakes the controller
+      tap(LEFT); tap(LEFT); tap(LEFT);
+      if (root.querySelector('.path h3').textContent !== 'Spin') wrong.push(`left ended on ${root.querySelector('.path h3').textContent}`);
+      if (!root.querySelector('.tile .key').querySelector('svg')) wrong.push('the bar does not show its buttons');
+      tap(A); tap(A); if (!forms.has('sweep')) wrong.push(`A twice did not take the first choice (on "${document.activeElement.textContent}")`);
+      tap(DOWN); tap(A); if (!forms.has('unbroken')) wrong.push('down and A did not swap');
+      tap(DOWN); tap(A); if (!forms.has('sweep')) wrong.push(`Undo did not bring the first one back (on "${document.activeElement.textContent}")`);
+      tap(UP); tap(B); if (!root.hidden) wrong.push('B did not leave');
+    } finally { Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: real }); step(); input.use(before); input.reset(); }
+    return wrong.join('; ');
+  }),
+  'it says when the next choice comes, and what is not learned yet': () => withAbilities(0, ({ find, root }) => {
+    if (find('.step h4').textContent !== 'Level 2') return `The first step says "${find('.step h4').textContent}"`;
+    if (!/Level3/.test(find('.tile[data-move=guard]').textContent)) return 'The guard does not say when it comes';
+    if (root.querySelector('.head p').textContent) return 'It asks for a choice there is not';
+  }),
+  'the bar follows changed keys': () => withAbilities(60, ({ find }) => {
+    const { keys } = fun, was = keys.at('skill2', 0);
+    try { keys.give('skill2', 0, 'KeyG'); return find('.tile[data-move=leap] .key').textContent === 'G' ? undefined : `It shows ${find('.tile[data-move=leap] .key').textContent}`; } finally { keys.give('skill2', 0, was); }
+  }),
+  'every ability and choice shows itself, over and over, without touching the game': () => withAbilities(1e9, ({ hero, forms, practice }) => {
+    const { yard } = practice, wrong = [], blows = [], real = [];
+    fun.fight.on('hit', (h) => real.push(h));
+    yard.fight.on('hit', (h) => { if (h.target !== yard.hero) blows.push(h); });
+    const draw = fun.pipe.render, then = { x: hero.pos.x, z: hero.pos.z, energy: hero.energy.current, health: hero.health.current, foes: yard.hero === hero };
+    fun.pipe.render = () => {};
+    try {
+      for (const a of forms.list) for (const id of [undefined, ...a.forms.map((f) => f.id)]) {
+        practice.show(a, id ? { [a.move]: id } : {}, id);
+        let rounds = 0, was = 0;
+        blows.length = 0;
+        for (let i = 0; i < 60 * 14 && !rounds; i++) { practice.frame(1 / 60); if (yard.t < was) rounds++; was = yard.t; }
+        if (rounds < 1) wrong.push(`${id ?? a.name} did not start over within 14 s`);
+        if (!blows.length && a.role !== 'dodge') wrong.push(`${id ?? a.name} struck no target`);
+      }
+    } finally { fun.pipe.render = draw; }
+    if (real.length || then.foes || hero.pos.x !== then.x || hero.pos.z !== then.z || hero.energy.current !== then.energy || hero.health.current !== then.health) wrong.push('the game changed meanwhile');
+    return wrong.join('; ');
+  }),
+  'leaving the screen puts everything back': async () => {
+    const time = fun.U.uTime.value;
+    await withAbilities(60, ({ practice }) => { const draw = fun.pipe.render; fun.pipe.render = () => {}; practice.frame(1 / 60); fun.pipe.render = draw; });
+    const { hero, practice, U } = fun;
+    if (practice.on || !hero.root.visible || !hero.effects.visible) return 'The hero stayed hidden';
+    if (U.uTime.value !== time) return 'The clock moved on';
+    if (practice.yard.hero.root.parent.parent) return 'The other hero is still there';
+  },
+};

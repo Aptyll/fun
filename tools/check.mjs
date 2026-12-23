@@ -44,7 +44,7 @@ async function open(query, size) {
   const page = await (await browser.newContext({ viewport: size })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(m.text().slice(0, 800)); });
-  await page.goto(`http://127.0.0.1:${server.address().port}/?${query}`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/?${query}`, { timeout: 90000 }); // two at once are slow to start on a busy machine
   return { page, errors, sent, close: async () => { await page.context().close(); server.close(); } };
 }
 const clean = (errors) => () => must(!errors.length, [...new Set(errors)].slice(0, 5).join('\n          '));
@@ -138,6 +138,8 @@ async function visitMaps() {
         if (id !== first) await page.evaluate((id) => fun.travel(id), id);
         const walk = await page.evaluate(crossMap);
         must(!walk, walk);
+        const packs = await page.evaluate(() => { const plain = fun.fights().length, count = []; if (!plain) return null; fun.walk.start(8); for (let i = 0; i < 5; i++) count.push(fun.fights().length - plain); fun.walk.reset(); return Math.min(...count); });
+        must(packs === null || packs >= 4, `Only ${packs} packs find room here on later walks`);
         const { data, mean, spread, calls } = await page.evaluate(drawMap);
         writeFileSync(`${OUT}/${id}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
         must(mean > 6 && mean < 245 && spread > 5, `The picture is almost one flat colour (brightness ${mean.toFixed(0)}, spread ${spread.toFixed(1)} of 255). See ${OUT}/${id}.jpg`);
