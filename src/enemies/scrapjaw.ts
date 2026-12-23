@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
+import { settings } from '../game/settings';
 import { Feet, type Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
@@ -106,7 +107,7 @@ export class Scrapjaw extends Enemy {
     this.pitch = damp(this.pitch, open * -0.24 + snap * 0.3 - hit * 0.3 - recoil * 0.1 + (hidden ? 0.12 : 0), 16, dt);
     this.lunge = damp(this.lunge, open * -0.3 + snap * 0.55, state === 'chewed' ? 34 : 10, dt);
     this.clank = damp(this.clank, 0, 14, dt);
-    const flicker = state === 'wake' ? (Math.sin(t * 47) > 0 ? 1 : 0.15) : 1;
+    const flicker = state === 'wake' && !settings.calm ? (Math.sin(t * 47) > 0 ? 1 : 0.15) : 1;
     this.bright = damp(this.bright, hidden ? 0.03 : (0.8 + load * 2.6 + open * 1.4 - snap * 0.45 - hit * 0.5) * flicker, 20, dt);
     body.glow = this.bright;
     const hum = hidden ? 0 : Math.sin(t * 31 + seed) * 0.004 + load * Math.sin(t * 70) * 0.012, sway = Math.sin(t * 1.4 + seed) * 0.02 * (hidden ? 0 : 1);

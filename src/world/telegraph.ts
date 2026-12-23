@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { onSetting } from '../game/settings';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
 
@@ -50,7 +51,7 @@ void main(){
 }`;
 
 const FRAG = /* glsl */ `
-uniform sampler2D tDepth, uNoise; uniform vec2 uRes, uNF; uniform float uTime; uniform vec3 uColor;
+uniform sampler2D tDepth, uNoise; uniform vec2 uRes, uNF; uniform float uTime; uniform vec3 uColor; uniform float uMarks;
 varying vec3 vView, vWorld; flat varying vec4 vAt, vSize, vTime;
 void main(){
   float n = uNF.x, f = uNF.y, z = n*f/(f - texture2D(tDepth, gl_FragCoord.xy/uRes).r*(f-n));
@@ -87,6 +88,10 @@ void main(){
     col = uColor*(line*2.6 + glow*0.55 + halo*0.30 + in_*0.13 + fill*(0.42 + 0.55*grain)*(1.0 + urge*0.9) + lip*1.1) + vec3(1.0,0.75,0.82)*(line*0.35*urge + in_*blow*0.40);
     a = in_*0.22 + fill*0.26 + line*0.4 + rim*0.5;
   }
+  // with marks on, a white outline and stripes say "danger" without the colour
+  float stripe = smoothstep(0.42, 0.50, abs(fract((p.x + p.z)*0.9) - 0.5)*2.0)*smoothstep(0.98, 0.90, abs(fract((p.x + p.z)*0.9) - 0.5)*2.0);
+  float white = uMarks*max(in_*smoothstep(0.17 + px, 0.11, d), 0.55*stripe*in_*(kind == 3 ? 0.0 : 1.0)*(0.35 + 0.65*step(0.0, e)));
+  col = mix(col, vec3(1.1), white); a = mix(a, 0.95, white);
   gl_FragColor = vec4(col*on, clamp(a, 0.0, 0.8)*on);
 }`;
 
@@ -98,13 +103,15 @@ export class Telegraphs {
   private geo = new THREE.InstancedBufferGeometry();
 
   constructor(pipe: Pipeline, fx: THREE.Object3D) {
+    const uMarks = { value: 0 };
     const cube = new THREE.BoxGeometry(1, 1, 1), row = () => new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+    onSetting('marks', (on) => { uMarks.value = +on; });
     this.geo.index = cube.index;
     this.geo.setAttribute('position', cube.getAttribute('position'));
     this.data = { aAt: row(), aSize: row(), aTime: row() };
     for (const [n, a] of Object.entries(this.data)) this.geo.setAttribute(n, a);
     this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({
-      uniforms: { ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, uColor: { value: HOSTILE } }, vertexShader: VERT, fragmentShader: FRAG,
+      uniforms: { ...pipe.soft, uMarks, uTime: U.uTime, uNoise: U.uNoise, uColor: { value: HOSTILE } }, vertexShader: VERT, fragmentShader: FRAG,
       transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.BackSide, // back faces: still drawn with the camera inside the box
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
     }));

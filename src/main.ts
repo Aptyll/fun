@@ -32,9 +32,10 @@ import { type Find, Props } from './props/props';
 import { read, write } from './game/save';
 import { found } from './props/found';
 import { Fall } from './game/fall';
-import { onSetting } from './game/settings';
+import { onSetting, set, settings } from './game/settings';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
+import { buttons, keys } from './input/bindings';
 import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { Input } from './input/input';
@@ -140,7 +141,7 @@ async function start() {
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
-  const skills = new SkillRow(hero, [{ move: 'whirl', key: 'Q' }, { move: 'leap', key: 'E' }, { move: 'wave', key: 'R' }], document.querySelector('#health')!);
+  const skills = new SkillRow(hero, [{ move: 'whirl' }, { move: 'leap' }, { move: 'wave' }], document.querySelector('#health')!);
   let home = spawn; // where the hero comes back after falling
   const fall = new Fall(fight, hero, () => {
     hero.place(home.x, home.z, home.heading);
@@ -189,7 +190,7 @@ async function start() {
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
     if (busy()) return; // keys belong to the open screen
-    if (e.repeat) return;
+    if (e.repeat || keys.use(e.code)) return; // a key the player chose does only that
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
     if (!query.has('debug')) return;
     if (e.code === 'KeyU') world.sky.nextHour(); // to try the light and weather
@@ -301,7 +302,7 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, loot, enemies, boss, preview, camera, sun, quality, U, tick, mixer, sounds,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, loot, enemies, boss, preview, camera, sun, quality, U, tick, keys, buttons, settings, set, mixer, sounds,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -374,7 +375,7 @@ async function start() {
   let title: Title | null = null;
   if (preview || query.has('map') || query.has('play')) begin();
   else {
-    title = new Title(begin);
+    title = new Title(begin, input);
     hero.place(Title.hero.x, Title.hero.z, Title.hero.heading);
     focus.set(hero.pos.x, 0.8, hero.pos.z);
   }
