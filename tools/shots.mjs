@@ -1,5 +1,6 @@
 // Renders fixed viewpoints to shots/<name>.jpg so visual passes can be compared like for like.
-// Usage: node tools/shots.mjs [--size=1280x720] [--out=shots] [--map=autumn] [--time=night] [name ...]   (needs playwright and a running `npm run dev`)
+// Usage: node tools/shots.mjs [--size=1280x720] [--out=shots] [--map=autumn] [--time=night] [--soft=1] [name ...]   (needs playwright and a running `npm run dev`)
+// --soft=1 with --url=<a built game> shows the first seconds of a visit, before full textures arrive.
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -61,7 +62,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${['map', 'time', 'weather'].map((k) => (flags[k] ? `&${k}=${flags[k]}` : '')).join('')}`);
+await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${['map', 'time', 'weather', 'soft'].map((k) => (flags[k] ? `&${k}=${flags[k]}` : '')).join('')}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
 for (const n of names.length ? names : Object.keys(SHOTS).filter((n) => !/\d$/.test(n))) {
   const [info, data] = await page.evaluate((o) => {
