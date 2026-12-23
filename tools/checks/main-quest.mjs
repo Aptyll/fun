@@ -156,7 +156,7 @@ export default {
     return '';
   }),
 
-  'the dark village: thumps that stop at a knock, then silence, then Nell': withVillage(async ({ go, press, wait, speak, quests, hero, sounds, social }) => {
+  'the dark village: thumps that stop at a knock, then silence, then Nell': withVillage(async ({ go, free, press, wait, speak, quests, hero, sounds, social }) => {
     await go('hearthwick');
     const { talk } = quests, nell = quests.folk.find((f) => f.def.name === 'Nell'), heard = [], play = sounds.play, h = places.world.village.def.homes.find((h) => h.id === 'foxes').door;
     sounds.play = (name) => { heard.push(name); };
@@ -175,6 +175,7 @@ export default {
       if (!talk.memory.has('hearthwick.knocked')) return 'The knock is forgotten';
       step(3);
       if (!thumps(12)) return 'The thumping never comes back';
+      free(); hero.place(nell.pos.x, nell.pos.z + 1.6, Math.PI); if (talk.chore()) return `Beside Nell the button says: ${talk.chore().label()}`;
       hero.place(0.5, 14, Math.PI); wait(1);
       if (thumps(12)) return 'She does not hear the hero come';
       if (talk.shout || quests.goal) return 'No silence before she calls';
