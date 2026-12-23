@@ -12,10 +12,13 @@ import type { Pipeline } from '../render/pipeline';
 import { atlas, loadAtlas } from '../ui/atlas';
 import { type Caption, visited } from '../ui/caption';
 import * as loading from '../ui/loading';
+import * as mist from '../ui/mist';
 import { busy } from '../ui/screens';
+import { type Causeway, MIST, onDeck } from '../world/causeway';
 import { TELEPORTER } from '../world/layout';
 import { WayOn } from '../world/way';
 import type { World } from '../world/world';
+import { type Crossing, landing } from './crossing';
 import type { Eye } from './eye';
 import * as journey from './journey';
 import { levels, walk, WALKS } from './walk';
@@ -24,9 +27,11 @@ import { levels, walk, WALKS } from './walk';
 export interface Realm {
   pipe: Pipeline; hero: Hero; eye: Eye; boss: BossFights; caption: Caption;
   readonly world: World; readonly quests: Quests | null; readonly input: Input;
-  /** Puts another map in place of this one. */
-  travel: (next: MapDef) => Promise<void>;
-  /** Called once the veil lifts on a new map, or on the old one when the way was closed. */
+  /** Puts another map in place of this one, with the hero at `spot`, or where the map says newcomers arrive. */
+  travel: (next: MapDef, spot?: MapDef['arrive']) => Promise<void>;
+  /** The hero has come over on foot and walks ashore from this bridge. */
+  ashore: (from: Causeway) => void;
+  /** Called once the veil or the mist lifts on a new map, or on the old one when the way was closed. */
   lifted: () => void;
 }
 
@@ -71,9 +76,9 @@ export class Portals {
     if (g) this.ways.push(new WayOn(world, pipe, { x: g.x, z: g.z, gate: g.heading }));
   }
 
-  /** Sets the hero down where they enter this map, which is also where they wake after a fall. */
-  land(at: MapDef['arrive']) {
-    this.home = at;
+  /** Sets the hero down where they enter this map. `home` is where they wake after a fall. */
+  land(at: MapDef['arrive'], home = at) {
+    this.home = home;
     this.realm.hero.place(at.x, at.z, at.heading);
     this.settle();
   }
@@ -93,15 +98,20 @@ export class Portals {
     eye.jump(hero.pos.x, hero.pos.z);
   }
 
-  /** The journey the player sees: the veil closes, the map changes, and its name appears. */
-  private async jump(next: MapDef) {
+  /** Over a bridge into the next land. The mist has closed already. */
+  cross(by: Crossing) { return this.jump(by.to, by); }
+
+  /** The journey the player sees: the veil closes, the map changes, and its name appears. On foot, mist takes the veil's place. */
+  private async jump(next: MapDef, by?: Crossing) {
     const { sign, realm } = this;
     this.travelling = true;
     sign.style.opacity = '0';
-    loading.lower(next.loading);
+    if (by) mist.turn(next.mood);
+    else loading.lower(next.loading);
     try {
-      await wait(450); // the veil closes first
-      await realm.travel(next);
+      if (!by) await wait(450); // the veil closes first
+      await realm.travel(next, by && landing(by));
+      if (by?.onto) realm.ashore(by.onto);
       journey.arrive(next.id, true);
       sign.textContent = walk.now > 1 ? `${next.name}, walk ${walk.now}` : next.name;
       realm.caption.arrive(next.name);
@@ -112,11 +122,22 @@ export class Portals {
       sign.textContent = 'The way is closed. Check your connection, then step on again.';
       sign.style.opacity = '1';
       this.armed = false;
+      if (by) this.turnBack(by.from);
     }
     realm.world.charge = 0;
     this.travelling = false;
-    loading.lift();
+    if (by) {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // the first picture of a land takes longest: it is drawn behind the mist
+      mist.open();
+    } else loading.lift();
     realm.lifted();
+  }
+
+  /** Sets the hero down on the near side of the mist again, facing the land they came from. */
+  private turnBack(from: Causeway) {
+    const { hero, eye } = this.realm, [x, z] = onDeck(from, MIST.free - 1);
+    hero.place(x, z, from.heading + Math.PI);
+    eye.jump(x, z);
   }
 
   /** Opens the travel map with the next place already picked. Every portal does the same, and none is ever locked. */
@@ -132,7 +153,7 @@ export class Portals {
   /** Call every frame: charges the teleporter and the ways on while the hero stands in them. */
   update(dt: number) {
     const { hero, world, boss } = this.realm;
-    for (const w of this.ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting)) this.consult();
+    for (const w of this.ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting, boss.now?.fighting ? 1 : boss.dread)) this.consult();
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = this.armed && d < 1.7 && !hero.down;
     if (d > 3) { if (!this.armed) this.sign.style.opacity = '0'; this.armed = true; }
     if (on && world.charge === 0) loadAtlas();

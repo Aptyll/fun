@@ -20,8 +20,8 @@ export const gust = (t: number) => {
   return smooth(0.22, 0.92, slow * 0.72 + quick * 0.28);
 };
 
-/** The weather and hour, each 0 to 1. World's Sky supplies them. */
-export interface Air { rain: number; gust: number; night: number }
+/** The weather and hour, each 0 to 1. World's Sky supplies them. `still` holds the land's breath before a boss: birds stop, the wind sinks. */
+export interface Air { rain: number; gust: number; night: number; still?: number }
 const FAIR: Air = { rain: 0, gust: 0, night: 0 };
 
 export interface Listener { x: number; z: number }
@@ -132,6 +132,7 @@ class Scene {
     for (const c of this.clocks) {
       if (now < c.at || (c.e.windy && w(t) < 0.45)) continue;
       c.at = now + between(c.e.every);
+      if (Math.random() < (air.still ?? 0) * 1.3) continue;
       const { e } = c;
       this.play(e.play, this.out, between(e.db), Math.random() * 1.5 - 0.75, e.notes ? e.notes[Math.floor(Math.random() * e.notes.length)] : between(e.speed ?? [1, 1]));
     }
@@ -189,7 +190,7 @@ class Drift {
     for (const s of this.sides) {
       const k = l.by === 'rain' ? Math.sqrt(air.rain) : l.by === 'night' ? Math.sqrt(air.night * (1 - air.rain)) : l.swell ? smooth(0.15, 0.85, noise2((t - s.lag) / l.swell * 2, this.drift, 95)) : wind(t - s.lag);
       s.f.frequency.setTargetAtTime(mix(l.hz[0], l.hz[1], k), now, 0.25);
-      s.g.gain.setTargetAtTime(gainOf(mix(l.db[0], l.db[1], k) + (l.rim ? mix(l.rim[0], l.rim[1], rim) : 0)), now, 0.25);
+      s.g.gain.setTargetAtTime(gainOf(mix(l.db[0], l.db[1], k) + (l.rim ? mix(l.rim[0], l.rim[1], rim) : 0) - 10 * (air.still ?? 0)), now, 0.25);
     }
   }
   whenDone(f: () => void) { this.sides[0].src.onended = f; }

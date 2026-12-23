@@ -497,7 +497,7 @@ export class CombatFx {
     fx.add(this.touches.mesh);
     this.lights = new Quads(this.li, splash(pipe, /* glsl */ `attribute vec4 aPos, aVel; varying vec3 vC, vCol, vRay; varying float vR; // position+birth, colour+life
       void main(){ float k = (uTime-aPos.w)/abs(aVel.w); if (k < 0.0 || k >= 1.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
-        float r = 2.9; vec3 c = aPos.xyz; vCol = aVel.rgb*pow(1.0-k,1.6); ${SPLASH_QUAD} }`), -2);
+        float r = 4.4; vec3 c = aPos.xyz; vCol = aVel.rgb*0.6*pow(1.0-k,1.6); ${SPLASH_QUAD} }`), -2);
     this.sprites = new Quads(this.sp, glow(pipe, SPRITE_VERT, SPRITE_FRAG), 4);
     this.dropQuads = [
       new Quads(this.dr, splash(pipe, DROP_LIGHT), -1),
