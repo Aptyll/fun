@@ -51,11 +51,15 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/game/combat.ts` | Who can be hurt (`Fighter`), landing blows (`strike`), and events for everyone who reacts: `before`, `hit`, `death`, `evade`, `act`, `swing`, `revive` |
 | `src/game/stats.ts` | The hero's numbers: base values plus named bonuses from gear and upgrades |
 | `src/game/ground.ts` | Walking: standing height, and moving around props, bodies and the cliff edge |
+| `src/enemies/enemies.ts` | Places a map's fights, wakes enemies in waves and shares out turns to attack. `docs/ENEMIES.md` says how each one fights |
+| `src/enemies/enemy.ts`, `body.ts` | What all enemies share: senses, walking, reactions; joints, planted feet and falling apart |
+| `src/enemies/hazards.ts` | Lobbed shells and lingering mist |
 | `src/game/health.ts` | Hit points, for the hero and enemies |
 | `src/game/fall.ts` | Zero health: the fall, and rising again at the way in |
 | `src/ui/skillrow.ts` | The three abilities beside the health bar, filling up as they become ready |
 | `src/items/art.ts` | Item art by kind and rarity, such as `greatsword-rare`: icon address, blade for the hero's hand, model lying on the ground |
 | `src/ui/screens.ts`, `theme.css` | Opening, closing and pausing for anything that covers the world, and its look. `docs/MENUS.md` has the markup |
+| `src/ui/title.ts`, `pause.ts`, `options.ts`, `credits.ts` | The title over the living world, the pause menu, settings and credits. The name is in `src/game/name.ts`; `?play` skips the title |
 | `src/game/settings.ts` | What the player chose, such as picture quality, remembered in the browser |
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
@@ -69,6 +73,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/check.mjs` | The automatic check on every pull request: starts, walks, attacks, crosses every map, download size. Rules live in `tools/checks/` |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison; `--map=bellfrost` for another map |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
+| `tools/fight.mjs` | Plays and photographs fights with a scripted hero, or prints how they went |
 | `tools/gamepad.mjs` | Checks controller support with a simulated controller |
 | `tools/arms.mjs` | Each item held, shouldered and lying under its loot beam |
 | `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |
@@ -83,7 +88,8 @@ Commit plain `.glb` files from Blender. `npm run build` packs everything in `pub
 each large texture is split into a small copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play.
 The build prints the totals. `npm run dev` skips all of this and loads the plain files.
 
-- Load models with `kit()` from `src/world/assets.ts`. A separate `GLTFLoader` works in `dev` but cannot read the packed files.
+- Load models with `kit()` from `src/world/assets.ts`, or `openModel()` from `src/world/model.ts` for anything with its own structure. Published models are packed,
+  so a separate `GLTFLoader` cannot read them; the build stops if it finds one.
 - Load other files in `public/models` and `public/textures` through `url()` from `src/world/files.ts`, so a new release never mixes with old cached files.
 - Models and textures only one map uses belong in that map's `skin`. They load with the map, or quietly beforehand while the hero is next door.
 - Anything not needed for the first picture (weapons, bosses, music) should load after play starts.

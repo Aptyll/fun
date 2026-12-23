@@ -161,6 +161,10 @@ export function packModels(): Plugin {
       if (command === 'build') console.log(`models: ${mb(before)} packed to ${mb(after)}, plus ${mb(later)} of full textures fetched during play`);
       return { define: { __FILES__: JSON.stringify(files) } };
     },
+    /** A second loader would work in `npm run dev` and then fail for every player, so stop it here. */
+    resolveId: { order: 'pre', handler(id, from) {
+      if (id.includes('GLTFLoader') && from && !from.includes('node_modules') && !from.endsWith('/src/world/model.ts')) this.error(`${from}: load models with openModel() from src/world/model.ts. Published models are packed, and only that can read them.`);
+    } },
     configResolved(c) { outDir = c.build.outDir; },
     /** Vite has copied public/ by now, so the packed files replace the plain ones. */
     writeBundle() {

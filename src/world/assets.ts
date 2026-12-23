@@ -1,12 +1,10 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'meshopt-decoder';
 import { patch, type PatchOptions } from '../render/material';
 import type { RigData } from '../hero/rig';
 import { DUSTY } from './paving';
 import { track } from '../ui/loading';
 import { size, url } from './files';
-import { later } from './refine';
+import { openModel } from './model';
 
 export type Pads = Record<string, [number, number, number, number, number][]>;
 
@@ -49,43 +47,19 @@ export async function prefetch(skin: Skin = {}) {
 }
 
 async function download(name: string, quiet: boolean): Promise<Kit> {
-  const loader = new GLTFLoader(), progress = quiet ? () => {} : track(`models/${name}.glb`);
-  loader.setMeshoptDecoder(MeshoptDecoder);
-  // decode embedded textures through <img>: strict hosts forbid fetching blob: URLs
-  loader.register((p) => {
-    p.textureLoader = new THREE.TextureLoader(p.options.manager);
-    return { name: 'image-element-textures' };
-  });
-  const g = await loader.loadAsync(url(`models/${name}.glb`), (e) => progress(e.loaded));
+  const g = await openModel(name, quiet);
   const geo: Kit['geo'] = {};
   let mat: THREE.MeshStandardMaterial | undefined;
   g.scene.traverse((o) => {
     if (o instanceof THREE.Mesh) {
-      geo[o.name] = plain(o.geometry);
+      geo[o.name] = o.geometry;
       shared.add(o.geometry);
       mat ??= o.material as THREE.MeshStandardMaterial;
     }
   });
   if (!mat) throw new Error(`${name}.glb has no mesh`);
-  const { textures = [], images = [] } = g.parser.json as { textures?: { source?: number; extensions?: { EXT_texture_webp?: { source: number } } }[]; images?: { extras?: { full?: string } }[] };
-  for (const [slot, t] of [['map', mat.map], ['normalMap', mat.normalMap], ['other', mat.roughnessMap], ['other', mat.emissiveMap]] as const) {
-    if (!t) continue;
-    t.anisotropy = 8;
-    const x = textures[g.parser.associations.get(t)?.textures ?? -1], full = images[x?.extensions?.EXT_texture_webp?.source ?? x?.source ?? -1]?.extras?.full;
-    if (full) later(name, slot, t, new URL(full, new URL(url(`models/${name}.glb`), document.baseURI)).href);
-  }
+  for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) if (t) t.anisotropy = 8;
   return { geo, mat };
-}
-
-/** Packed normals arrive as small integers. Turned back into floats, a published model is the same to the rest of the game as one from Blender. */
-function plain(g: THREE.BufferGeometry) {
-  const n = g.getAttribute('normal');
-  if (n?.normalized) {
-    const f = new Float32Array(n.count * 3);
-    for (let i = 0; i < n.count; i++) f.set([n.getX(i), n.getY(i), n.getZ(i)], i * 3);
-    g.setAttribute('normal', new THREE.BufferAttribute(f, 3));
-  }
-  return g;
 }
 
 /** A kit with its own copy of the material, so each map can dress it differently. */
