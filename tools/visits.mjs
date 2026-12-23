@@ -59,6 +59,9 @@ export async function visits({ browser, serve, check, must }) {
     await page.goto(url);
     await ready();
     must(/^Begin,/.test(await words()) && !/New game/.test(await words()), `A first visit offers ${await words()}`);
+    await page.reload();
+    await ready();
+    must(/^Begin,/.test(await words()), `Only looking at the title makes the next visit offer ${await words()}`);
     await page.evaluate(() => { fun.loot.gear.gain(17); localStorage.setItem('fun.settings', '{"quality":"low"}'); });
     await page.reload();
     await ready();
