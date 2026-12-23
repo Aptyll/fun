@@ -50,7 +50,7 @@ export class Impact {
 
   clear() { this.start = -99; }
 
-  fire(at: THREE.Vector3, t: number) { this.group.position.copy(at); this.start = t; }
+  fire(at: THREE.Vector3, t: number, size = 1) { this.group.position.copy(at); this.group.scale.setScalar(size); this.start = t; }
 
   update(t: number) {
     this.age.value = t - this.start;
@@ -117,13 +117,13 @@ export class SpiritFire {
   clear() { this.at.array.fill(-99); this.at.needsUpdate = true; this.owed = []; this.seed = 1; }
 }
 
-const WAVES = 3, WAVE_SPEED = 15, WAVE_RANGE = 9;
+const WAVES = 6, WAVE_SPEED = 15, WAVE_RANGE = 9;
 export interface Wave { at: THREE.Vector3; drift: THREE.Vector3; met: Set<unknown> }
 
 /** Crescents of ember light that race over the ground from a cut. */
 export class EmberWave {
   readonly mesh: THREE.Mesh;
-  private live: (Wave & { heading: number; gone: number; range: number })[] = [];
+  private live: (Wave & { heading: number; gone: number; range: number; returns: boolean; back: number })[] = []; // back: metres flown since it turned round, or -1
   private put = new THREE.InstancedBufferAttribute(new Float32Array(WAVES * 4), 4).setUsage(THREE.DynamicDrawUsage); // position, heading
   private fade = new THREE.InstancedBufferAttribute(new Float32Array(WAVES * 2), 2).setUsage(THREE.DynamicDrawUsage); // strength, size
 
@@ -143,22 +143,30 @@ export class EmberWave {
     this.mesh.visible = false;
   }
 
-  /** `reach` stretches how far it goes. */
-  send(from: THREE.Vector3, heading: number, reach: number) {
+  /** `reach` stretches how far it goes. Waves that share `met` strike each target once between them. `returns` brings it back to the hero. */
+  send(from: THREE.Vector3, heading: number, reach: number, met = new Set<unknown>(), returns = false) {
     if (this.live.length === WAVES) this.live.shift();
     const drift = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
-    this.live.push({ at: from.clone().addScaledVector(drift, 1.0), drift: drift.multiplyScalar(WAVE_SPEED * 0.2), heading, gone: 0, range: WAVE_RANGE * reach, met: new Set() });
+    this.live.push({ at: from.clone().addScaledVector(drift, 1.0), drift: drift.multiplyScalar(WAVE_SPEED * 0.2), heading, gone: 0, range: WAVE_RANGE * reach, met, returns, back: -1 });
   }
 
-  /** Moves every wave and returns those still burning. */
-  update(dt: number): Wave[] {
-    this.live = this.live.filter((w) => w.gone < w.range);
+  /** Moves every wave and returns those still burning. `home` is where returning waves go. */
+  update(dt: number, home: THREE.Vector3): Wave[] {
+    for (const w of this.live) {
+      if (w.returns && w.back < 0 && w.gone >= w.range) { w.back = 0; w.met = new Set(); }
+      if (w.back < 0) continue;
+      w.heading = Math.atan2(home.x - w.at.x, home.z - w.at.z);
+      w.drift.set(Math.sin(w.heading), 0, Math.cos(w.heading)).multiplyScalar(WAVE_SPEED * 0.2);
+      w.back += WAVE_SPEED * dt;
+      w.range = w.gone + Math.max(0, Math.hypot(home.x - w.at.x, home.z - w.at.z) - 0.7); // ends in the hero's hands, wherever they went
+    }
+    this.live = this.live.filter((w) => w.gone < w.range && w.back < 40);
     this.live.forEach((w, i) => {
       w.gone += WAVE_SPEED * dt;
       w.at.x += Math.sin(w.heading) * WAVE_SPEED * dt; w.at.z += Math.cos(w.heading) * WAVE_SPEED * dt;
       w.at.y = floorAt(w.at.x, w.at.z);
       this.put.setXYZW(i, w.at.x, w.at.y, w.at.z, w.heading);
-      this.fade.setXY(i, Math.min(1, (w.range - w.gone) / 2.5), 0.7 + 0.3 * Math.min(1, w.gone / 2.5));
+      this.fade.setXY(i, Math.min(1, (w.range - w.gone) / 2.5, w.back < 0 ? 1 : 0.25 + w.back / 2), 0.7 + 0.3 * Math.min(1, w.gone / 2.5));
     });
     this.put.needsUpdate = this.fade.needsUpdate = true;
     (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = this.live.length;
