@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { floorAt } from '../game/ground';
 import { onSetting } from '../game/settings';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
+import { edgeDist } from './layout';
 
 // Warnings painted on the ground before a blow lands. Every enemy uses these, so the player learns one language:
 // the outline shows where, the fill shows when. The blow lands the moment the fill touches the outline.
@@ -35,16 +37,40 @@ export const HOSTILE = new THREE.Color(1.0, 0.055, 0.30);
 const MAX = 48, FADE = 0.28, KIND = { circle: 0, fan: 1, lane: 2, wave: 3 } as const;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-interface Live extends Telegraph { size: Warning; start: number; end: number; gone: number; seed: number }
+interface Live extends Telegraph { size: Warning; start: number; end: number; gone: number; seed: number; /** The ground under it, and where that was measured. */ lie: number[]; lieAt: number[] }
+
+/** The shape of the ground under a warning, so the paint reaches all of it: slope along x and z, how far the ground dips below and rises above the fitted shape, its three bends, and the most it rises or falls. */
+function lieOf(w: Live): number[] {
+  const { size, at, heading } = w, dots: number[][] = [];
+  const look = (side: number, ahead: number) => {
+    const s = Math.sin(heading), c = Math.cos(heading), x = c * side + s * ahead, z = -s * side + c * ahead;
+    if (edgeDist(at.x + x, at.z + z) > 0) dots.push([x, z, floorAt(at.x + x, at.z + z) - at.y]); // the cliff's drop is nobody's ground
+  };
+  if (size.shape === 'lane') for (let i = 0; i <= 6; i++) for (const k of [-0.5, 0.5]) look(size.width * k, (size.length * i) / 6);
+  else {
+    const arc = size.shape === 'fan' ? Math.min(size.arc, Math.PI) : Math.PI, n = arc > 1.6 ? 8 : 4;
+    for (const r of [0.35, 0.7, 1]) for (let i = 0; i < n; i++) { const a = arc > 1.6 ? (i / n) * 2 * arc : (i / (n - 1) - 0.5) * 2 * arc; look(Math.sin(a) * size.radius * r, Math.cos(a) * size.radius * r); }
+  }
+  // the smooth hill or hollow through the warning's own place that fits best: least squares, held back a little so few points cannot bend it wildly
+  const row = ([x, z]: number[]) => [x, z, x * x, x * z, z * z], M = Array.from({ length: 5 }, (_, i) => Array.from({ length: 6 }, (_, k) => (i === k ? 0.5 : 0)));
+  for (const d of dots) { const r = row(d); for (let i = 0; i < 5; i++) { for (let k = 0; k < 5; k++) M[i][k] += r[i] * r[k]; M[i][5] += r[i] * d[2]; } }
+  for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) { const f = M[j][i] / M[i][i]; for (let k = i; k < 6; k++) M[j][k] -= f * M[i][k]; }
+  const g = [0, 0, 0, 0, 0];
+  for (let i = 4; i >= 0; i--) { let v = M[i][5]; for (let k = i + 1; k < 5; k++) v -= M[i][k] * g[k]; g[i] = v / M[i][i]; }
+  let low = 0, high = 0, down = 0, up = 0;
+  for (const d of dots) { const r = row(d), off = d[2] - r.reduce((n, v, i) => n + v * g[i], 0); low = Math.min(low, off); high = Math.max(high, off); down = Math.min(down, d[2]); up = Math.max(up, d[2]); }
+  return [g[0], g[1], low, Math.min(high, 0.4), g[2], g[3], g[4], Math.max(up, -down) * 1.3];
+}
 
 const VERT = /* glsl */ `
-attribute vec4 aAt, aSize, aTime; // place+heading, kind+three measures, start+blow+cancelled+seed
-varying vec3 vView, vWorld; flat varying vec4 vAt, vSize, vTime;
+attribute vec4 aAt, aSize, aTime, aLie, aBend; // place+heading, kind+three measures, start+blow+cancelled+seed, slope of the ground+dip+rise, bends of the ground+how much it rises or falls
+varying vec3 vView, vWorld; flat varying vec4 vAt, vSize, vTime, vLie, vBend;
 void main(){
-  vAt = aAt; vSize = aSize; vTime = aTime;
+  vAt = aAt; vSize = aSize; vTime = aTime; vLie = aLie; vBend = aBend;
   int kind = int(aSize.x + 0.5); float s = sin(aAt.w), c = cos(aAt.w);
   vec3 half3 = vec3(aSize.y + 0.3, 1.1, aSize.y + 0.3), mid = vec3(0.0, 0.1, 0.0);
   if (kind == 2) { half3 = vec3(aSize.z*0.5 + 0.3, 1.1, aSize.y*0.5 + 0.3); mid.z = aSize.y*0.5; }
+  half3.y += aBend.w;
   vec3 p = position*2.0*half3 + mid; // the unit cube grows around everything that may be painted
   vec4 w = vec4(aAt.xyz + vec3(c*p.x + s*p.z, p.y, -s*p.x + c*p.z), 1.0);
   vec4 v = viewMatrix*w; vWorld = w.xyz - cameraPosition; vView = v.xyz; gl_Position = projectionMatrix*v;
@@ -52,11 +78,12 @@ void main(){
 
 const FRAG = /* glsl */ `
 uniform sampler2D tDepth, uNoise; uniform vec2 uRes, uNF; uniform float uTime; uniform vec3 uColor; uniform float uMarks;
-varying vec3 vView, vWorld; flat varying vec4 vAt, vSize, vTime;
+varying vec3 vView, vWorld; flat varying vec4 vAt, vSize, vTime, vLie, vBend;
 void main(){
   float n = uNF.x, f = uNF.y, z = n*f/(f - texture2D(tDepth, gl_FragCoord.xy/uRes).r*(f-n));
   vec3 p = cameraPosition + vWorld*(z/-vView.z) - vAt.xyz;
-  float low = smoothstep(-1.0, -0.7, p.y)*smoothstep(0.95, 0.45, p.y); // grass tips are painted, bodies above the knee are not
+  float over = p.y - dot(vLie.xy, p.xz) - dot(vBend.xyz, vec3(p.x*p.x, p.x*p.z, p.z*p.z)); // height above the ground, not above the warning's middle
+  float low = smoothstep(vLie.z - 1.0, vLie.z - 0.7, over)*smoothstep(vLie.w + 0.95, vLie.w + 0.45, over); // grass tips are painted, bodies above the knee are not
   if (low <= 0.0) discard;
   float s = sin(vAt.w), c = cos(vAt.w), T = max(vTime.y - vTime.x, 1e-3), k = clamp((uTime - vTime.x)/T, 0.0, 1.0);
   vec2 q = vec2(c*p.x - s*p.z, s*p.x + c*p.z); // x to its side, y ahead
@@ -99,7 +126,7 @@ export class Telegraphs {
   readonly mesh: THREE.Mesh;
   private live: Live[] = [];
   private time = 0;
-  private data: Record<'aAt' | 'aSize' | 'aTime', THREE.InstancedBufferAttribute>;
+  private data: Record<'aAt' | 'aSize' | 'aTime' | 'aLie' | 'aBend', THREE.InstancedBufferAttribute>;
   private geo = new THREE.InstancedBufferGeometry();
 
   constructor(pipe: Pipeline, fx: THREE.Object3D) {
@@ -108,7 +135,7 @@ export class Telegraphs {
     onSetting('marks', (on) => { uMarks.value = +on; });
     this.geo.index = cube.index;
     this.geo.setAttribute('position', cube.getAttribute('position'));
-    this.data = { aAt: row(), aSize: row(), aTime: row() };
+    this.data = { aAt: row(), aSize: row(), aTime: row(), aLie: row(), aBend: row() };
     for (const [n, a] of Object.entries(this.data)) this.geo.setAttribute(n, a);
     this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({
       uniforms: { ...pipe.soft, uMarks, uTime: U.uTime, uNoise: U.uNoise, uColor: { value: HOSTILE } }, vertexShader: VERT, fragmentShader: FRAG,
@@ -125,7 +152,7 @@ export class Telegraphs {
   start(size: Warning, at: THREE.Vector3, heading: number, seconds: number): Telegraph {
     const own = this, start = this.time, end = start + seconds;
     const w: Live = {
-      size, at: at.clone(), heading, start, end, gone: 1e9, seed: Math.random(),
+      size, at: at.clone(), heading, start, end, gone: 1e9, seed: Math.random(), lie: [], lieAt: [],
       get progress() { return Math.min(1, Math.max(0, (own.time - start) / seconds)); },
       cancel() { if (w.gone > own.time) w.gone = own.time; },
       covers(p, radius = 0) {
@@ -157,7 +184,9 @@ export class Telegraphs {
     this.mesh.visible = this.live.length > 0;
     this.geo.instanceCount = this.live.length;
     this.live.sort((a, b) => b.end - a.end).forEach((w, i) => { // the next to land lies on top
-      const s = w.size, { aAt, aSize, aTime } = this.data;
+      const s = w.size, { aAt, aSize, aTime, aLie, aBend } = this.data, here = [w.at.x, w.at.z, w.heading, s.shape === 'lane' ? s.length : s.radius];
+      if (here.some((v, k) => !(Math.abs(v - w.lieAt[k]) < 0.05))) { w.lie = lieOf(w); w.lieAt = here; } // measured again only when it moves
+      aLie.setXYZW(i, w.lie[0], w.lie[1], w.lie[2], w.lie[3]); aBend.setXYZW(i, w.lie[4], w.lie[5], w.lie[6], w.lie[7]);
       aAt.setXYZW(i, w.at.x, w.at.y, w.at.z, w.heading);
       if (s.shape === 'lane') aSize.setXYZW(i, KIND.lane, s.length, s.width, 0);
       else aSize.setXYZW(i, KIND[s.shape], s.radius, s.shape === 'fan' ? s.arc : s.shape === 'wave' ? s.width : 0, s.shape === 'fan' ? s.from ?? 0 : 0);
