@@ -162,11 +162,18 @@ def head():
                ball(c, (0.185, 0.205, 0.160), "skin"), ball(c + Vector((0, -0.165, -0.045)), (0.128, 0.115, 0.095), "skin"),
                ball(c + Vector((0, -0.05, -0.085)), (0.150, 0.165, 0.080), "skin")]
               + [ball(c + Vector((s * 0.105, -0.06, 0.035)), 0.088, "skin") for s in (-1, 1)], 0.017, 5)]
+    skin = p[0]
     # beak and a gentle smile
     p.append(ball(c + Vector((0, -0.245, -0.040)), (0.092, 0.055, 0.034), "horn", (24, 0, 0), 18))
     for s in (-1, 1):
         p.append(ball(c + Vector((s * 0.022, -0.279, 0.006)), (0.006, 0.006, 0.005), "pupil", sides=8))
-        p.append(tube([c + Vector((0, -0.283, -0.070)), c + Vector((s * 0.070, -0.245, -0.076)), c + Vector((s * 0.128, -0.150, -0.055)), c + Vector((s * 0.158, -0.080, -0.022))], [0.010, 0.011, 0.010, 0.007], "pupil", 6))
+        line = []
+        for k in range(9):  # laid on the finished skin, or the cheek swallows it halfway
+            t = k / 8
+            want = c + Vector((s * 0.155 * math.sin(t * 1.35), -0.283 + 0.165 * t ** 1.6, -0.074 - 0.006 * math.sin(t * math.pi) + 0.046 * t ** 2.2))
+            _, at, n, _ = skin.closest_point_on_mesh(want)
+            line.append(at + n * 0.002 if k > 2 else want)
+        p.append(tube(line, [0.008] * 3 + [0.009] * 4 + [0.007, 0.004], "pupil", 6))
         e = Vector((s * EYE.x, EYE.y - 0.072, EYE.z))
         d = Vector((s * 0.38, -1, 0.14)).normalized()
         p.append(ball(e, (0.060, 0.050, 0.064), "white", (0, 0, s * 18), 18))
@@ -181,10 +188,14 @@ def head():
             o = e + Vector((s * (-0.045 + 0.026 * k), -0.030 + 0.010 * k, 0.078 + 0.012 * math.sin(k * 0.8)))
             p.append(spike([o, o + Vector((s * 0.022, -0.030, 0.026)), o + Vector((s * 0.062, -0.030, 0.026 - 0.010 * k))], 0.024, "white", 7))
     p.append(tube([(-0.034, -0.672, 1.392), (0, -0.690, 1.404), (0.034, -0.672, 1.392)], 0.009, "brass", 6))
-    # a wisp of white beard under the chin
-    for k, (x, L) in enumerate(((-0.055, 0.07), (-0.028, 0.10), (0, 0.125), (0.028, 0.10), (0.055, 0.07))):
-        o = c + Vector((x, -0.185, -0.118))
-        p.append(spike([o, o + Vector((x * 0.2, -0.030, -L * 0.5)), o + Vector((x * 0.1, -0.012, -L))], 0.027, "white", 7))
+    # one soft tuft of white beard, well under the chin: loose points right below the mouth read as fangs in his portrait
+    o = c + Vector((0, -0.150, -0.150))
+    tuft = [ball(o + Vector((0, 0.012, 0.006)), (0.070, 0.050, 0.030), "white", sides=14)]
+    for x, y, L, curl in ((-0.056, 0.004, 0.062, -0.016), (-0.036, -0.022, 0.092, -0.010), (-0.012, -0.034, 0.120, -0.008), (0.014, -0.032, 0.132, 0.016), (0.038, -0.020, 0.098, 0.014), (0.058, 0.006, 0.066, 0.018)):
+        tuft.append(tube([o + Vector((x, y, 0.004)), o + Vector((x * 1.05, y - 0.018, -L * 0.45)), o + Vector((x * 0.75, y - 0.012, -L * 0.8)), o + Vector((x * 0.6 + curl, y + 0.004, -L))], [0.022, 0.021, 0.014, 0.005], "white", 9, subdiv=3))
+    p.append(fuse(tuft, 0.0058, 2))
+    p[-1].modifiers.new("d", "DECIMATE").ratio = 0.22
+    apply(p[-1])
     return p
 
 
