@@ -135,7 +135,7 @@ export function buildCanyon(A: Assets): THREE.Group {
   }
 
   for (const [n, list] of Object.entries(bag)) root.add(instanced(K.geo[n], K.mat, list, { cell: 45, cast: false }));
-  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
+  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), { open: true });
   [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')]
     .forEach((g, i) => root.add(instanced(g, mat, trees[i], { cell: 60, cast: false })));
   return root;

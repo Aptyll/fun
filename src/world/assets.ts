@@ -49,7 +49,7 @@ export async function loadAssets(): Promise<Assets> {
     kit('stone', { ground: 0.55, rim: 0.35 }),
     kit('cliffs', { ground: 0.3, rim: 0.4 }),
     kit('canyon', {
-      rim: 0.22,
+      rim: 0.22, open: true,
       // fine break-up for faces the bake is too coarse for, and less sun the deeper the rock goes
       color: `{
         vec2 q = vec2(vWPos.x + vWPos.z*0.8, vWPos.y*0.55 + (vWPos.z - vWPos.x)*0.5);

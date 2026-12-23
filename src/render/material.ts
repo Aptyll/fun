@@ -21,6 +21,8 @@ export interface PatchOptions {
   rim?: number;
   /** Keeps a character readable: never fully in shade, with a bright edge on the side away from the camera. */
   hero?: boolean;
+  /** Scenery out in the canyon, beyond the placed sun pools: lit by broad drifting cloud shade, dimmer the deeper it lies. */
+  open?: boolean;
   /** GLSL value in 0..1 that decides which leaves go first when a crown thins in front of the hero. */
   keep?: string;
   /** Trunks and boughs: see-through where they would hide the hero. */
@@ -100,7 +102,8 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           // placed pools of sun, followed up the light direction so crowns and ground agree; slow drift keeps the edges alive
           vec2 q = vWPos.xz - uSunDir.xz/uSunDir.y*vWPos.y;
           float drift = texture2D(uNoise, q*0.055 + vec2(-uTime*0.0022, uTime*0.0013)).r - 0.5;
-          sunlit = smoothstep(0.12, 0.80, texture2D(uSunMap, (q - uSunRect.xy)*uSunRect.zw).r + drift*0.45);
+          sunlit = ${o.open ? `mix(0.22, 0.80, smoothstep(0.32, 0.62, texture2D(uNoise, q*0.013 + vec2(uTime*0.0016, -uTime*0.0011)).b*0.75 + drift*0.3 + 0.12))*mix(0.55, 1.0, smoothstep(-55.0, -6.0, vWPos.y))`
+            : 'smoothstep(0.12, 0.80, texture2D(uSunMap, (q - uSunRect.xy)*uSunRect.zw).r + drift*0.45)'};
           ${o.hero ? 'sunlit = max(sunlit, 0.62);' : `vec2 toHero = vWPos.xz - uHero.xz;
           sunlit = max(sunlit, 0.42*exp(-dot(toHero, toHero)*0.16)); // the hero carries a little light into the shade`}
           directLight.color *= mix(0.06, 1.25, sunlit)${o.hero ? '*1.3' : ''};
