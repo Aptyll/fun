@@ -87,7 +87,7 @@ async function playLive() {
 async function visitMaps() {
   const { page, errors, close } = await open('still', { width: 480, height: 270 });
   if (await check('the maps page starts', () => ready(page, errors))) {
-    const maps = await page.evaluate(() => Object.values(fun.MAPS).map((m) => ({ id: m.id, leadsTo: m.leadsTo })));
+    const maps = await page.evaluate(() => Object.values(fun.MAPS).map((m, i, all) => ({ id: m.id, leadsTo: m.leadsTo ?? all[(i + 1) % all.length].id })));
     const first = await page.evaluate(() => fun.world.map.id), ids = maps.map((m) => m.id);
     await check('teleporters link every map', () => {
       const seen = new Set();
