@@ -27,6 +27,7 @@ The hero alone is about 59 k. Aim for 15 k triangles or fewer for an enemy that 
 - **Give `instanced()` an `order`** when the thing lies flat under others: 1 grass and litter, 2 paving, 3 ground, 4 far below. What is hidden then costs almost nothing.
 - **Add effects to the scene when the map loads**, hidden, so their shaders are ready before the first hit.
 - Large see-through sheets are the dearest effect there is. Prefer several small ones.
+- **Reflections:** `src/maps/moonwater/mirror.ts` is a true mirror for still water. It draws copies of only what stands close enough to show, and only on water pixels. It costs Moonwater up to about 0.5 M triangles and 85 draws, and is switched off on the low level (`pipe.lean`).
 
 ## Quality levels
 
