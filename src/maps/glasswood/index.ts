@@ -10,12 +10,13 @@ import { ENCOUNTERS } from './encounters';
 import { DEEP, rising, ROCK, STONES } from './deep';
 import { buildCrystals, buildFungi, buildSedge } from './flora';
 import { CRAGS, ELDER, GLOW_POOLS, LAMPS, LAYOUT, SUN_POOLS } from './plan';
+import { buildCrown } from './crown';
 import { FIND_POOLS, FINDS } from './finds';
 import { buildProps } from './props';
 import { WILDLIFE } from './wildlife';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
-const LOAM = C('#3a4a5c'), MOSS = C('#2f5f5c'), SILT = C('#8a98a0'), DAMP = C('#232c44'), PATH = C('#6c7a88'), BED = C('#4f8f92');
+const LOAM = C('#3f4a6c'), MOSS = C('#2a7068'), SILT = C('#94a0b4'), DAMP = C('#262a50'), PATH = C('#8b93a4'), BED = C('#4f8f92');
 
 const ground: GroundPaint = (x, z, out) => {
   const a = fbm2(x * 0.16, z * 0.16, 21), b = fbm2(x * 0.42, z * 0.42, 31), p = pathDist(x, z), e = edgeDist(x, z), d = Math.hypot(x - ELDER.x, z - ELDER.z);
@@ -49,8 +50,8 @@ export const glasswood: MapDef = {
     sunDir: [0.42, 1.0, 0.10], sun: rgb(0.74, 0.92, 1.0), sunPower: 4.4,
     sky: rgb(0.20, 0.30, 0.62), bounce: rgb(0.08, 0.52, 0.50), skyPower: 0.80,
     envLow: rgb(0.05, 0.42, 0.40), envHigh: rgb(0.10, 0.14, 0.34), envSun: rgb(1.6, 2.2, 2.4), envPower: 0.55,
-    backdrop: rgb(0.05, 0.20, 0.25), deep: rgb(0.012, 0.050, 0.110), pale: rgb(0.055, 0.30, 0.33), warm: rgb(0.30, 0.42, 0.70), haze: rgb(0.06, 0.16, 0.24),
-    shadowTint: rgb(0.0005, 0.0025, 0.0075), lightTint: rgb(1.0, 1.01, 0.98), exposure: 0.62,
+    backdrop: rgb(0.05, 0.20, 0.25), deep: rgb(0.022, 0.036, 0.125), pale: rgb(0.065, 0.34, 0.42), warm: rgb(0.34, 0.24, 0.80), haze: rgb(0.06, 0.16, 0.24),
+    shadowTint: rgb(0.0015, 0.0015, 0.0085), lightTint: rgb(1.0, 1.01, 0.98), exposure: 0.62,
     through: rgb(0.10, 0.42, 0.40), rim: rgb(0.55, 0.95, 1.0),
     lamp: rgb(1.0, 0.50, 0.17), lampPower: 17,
     glimmer: { mote: rgb(0.45, 0.95, 0.85), shaft: rgb(0.52, 0.80, 0.92), lamp: rgb(1.0, 0.50, 0.17) },
@@ -60,13 +61,13 @@ export const glasswood: MapDef = {
     dress: {
       ground: { color: FLOOR, late: rising(-0.6) },
       cliffs: ROCK, stone: STONES, canyon: DEEP,
-      paving: { ...DUSTY, color: `${DUSTY.color}{ float l = dot(diffuseColor.rgb, vec3(0.333)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.92, 1.12)*l, 0.88); }` },
+      paving: { ...DUSTY, color: `${DUSTY.color}{ float l = dot(diffuseColor.rgb, vec3(0.333)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.22, 1.24, 1.30)*l, 0.86); }` },
       machines: { ground: 0.25, rim: 0.4 },
     },
     own: { glasswood: { branch: true, ground: 0.25, rim: 0.3, color: 'totalEmissiveRadiance *= uHush*(1.5 + 0.2*sin(uTime*0.8 + vWPos.x*0.4 + vWPos.z*0.3));', late: rising(0.0, 0.6) } },
   },
   build: (A) => [
-    ...hard(A), buildFungi(A), buildSedge(),
+    ...hard(A), buildCrown(A), buildFungi(A), buildSedge(),
     buildCanyon(A, { crags: CRAGS, roads: [], trees: [lit(tinyTree(3, 5, '#12525c', '#2f9c98', '#b8f4e4'), 2.0), lit(tinyTree(8, 6, '#1c4a6c', '#4a90b0', '#d4f0f4'), 2.0), lit(tinyTree(14, 4, '#7a4418', '#c98232', '#ffd48a'), 2.0)] }),
   ],
   air: (_, pipe) => buildAir(pipe),

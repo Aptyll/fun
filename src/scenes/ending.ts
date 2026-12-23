@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
-import { FROST, GLASS, MINT } from '../maps/glasswood/crystal';
+import { GLASS } from '../maps/glasswood/crystal';
 import { twin, U } from '../render/material';
 import { ENDING } from '../story/lines';
 import { BLOCKERS, block, heightAt } from '../world/layout';
@@ -21,8 +21,8 @@ const FACING = -1.45; // toward the lamp, and a little toward the camera
 const KNEEL = 7, HOLD = 11.0, GO = 14.0, LIT = 17.0, DARK = 21.0, FIRST = 28, ALL = 37, WAKE = 44;
 const ROAD = [
   { id: 'autumn', gain: 1.0, t: FIRST, x: -41.4, z: -8.0, h: 4.6, w: 2.3, tint: GLASS, tone: new THREE.Color(1.0, 0.52, 0.16) },
-  { id: 'bellfrost', gain: 0.5, t: 31.5, x: -46.4, z: -9.8, h: 5.4, w: 2.5, tint: FROST, tone: new THREE.Color(0.55, 0.78, 1.15) },
-  { id: 'moonwater', gain: 0.95, t: 33.5, x: -51.6, z: -10.0, h: 5.0, w: 2.4, tint: MINT, tone: new THREE.Color(0.36, 1.0, 0.72) },
+  { id: 'bellfrost', gain: 0.5, t: 31.5, x: -46.4, z: -9.8, h: 5.4, w: 2.5, tint: { root: new THREE.Color('#27529c'), tip: new THREE.Color('#cfe3ff') }, tone: new THREE.Color(0.55, 0.78, 1.15) },
+  { id: 'moonwater', gain: 0.95, t: 33.5, x: -51.6, z: -10.0, h: 5.0, w: 2.4, tint: { root: new THREE.Color('#1c7a5e'), tip: new THREE.Color('#dcfbd0') }, tone: new THREE.Color(0.36, 1.0, 0.72) },
   { id: 'reach', gain: 0.62, t: 35.5, x: -56.0, z: -8.0, h: 4.4, w: 2.2, tint: GLASS, tone: new THREE.Color(1.1, 0.80, 0.30) },
 ];
 const FIRE = new THREE.Color(1.0, 0.46, 0.15), KEPT = 0.5, STAYS = 0.9, SIZE = 0.71, BURN = 0.75, GLOW = 3.24; // how much of the glow stays for good, in the glass, the four crystals and the lamp

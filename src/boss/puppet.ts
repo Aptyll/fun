@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Kit } from '../world/assets';
+import { settings } from '../game/settings';
 
 export type Joints = Record<string, { parent: string | null; at: [number, number, number] }>;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = V(1, 0, 0);
@@ -87,7 +88,7 @@ export class Puppet {
   protected show() {
     const { bones } = this.mesh.skeleton, mat = this.mesh.material as THREE.MeshStandardMaterial;
     this.names.forEach((n, i) => bones[i].matrixWorld.copy(this.M[n]));
-    this.uFlash.value = this.glow.flash;
+    this.uFlash.value = this.glow.flash * (settings.calm ? 0.35 : 1);
     mat.emissive.copy(this.glow.tint);
     mat.emissiveIntensity = this.glow.power;
   }

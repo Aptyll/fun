@@ -31,8 +31,9 @@ It also works on a later visit, and puts the open lamp in place at once.
 - Numbers, lines and places: `src/boss/snuffer/tuning.ts`. Poses: `poses.ts`. Model: `tools/blender/snuffer.py` (`--draft` while iterating).
 - The ground and its three lamps: `ARENA` and `FIGHT_LAMPS` in `src/maps/glasswood/plan.ts`.
 - Look at a move: `node tools/boss.mjs out.jpg draw --map=glasswood --part=2`. `dazzle` and `calm` work too.
-- Balance: `node tools/bossbot.mjs --map=glasswood --gear=3 --rarity=magic`. With 0.75 skill, the test player won three of three in each of
-  these: about 155 s with level 3 magic gear, 75 s with level 3 rare gear, 75 s with level 5 rare gear. No person has played it yet.
+- Balance: `node tools/bossbot.mjs --map=glasswood --gear=3 --rarity=magic`. With 0.75 skill, the test player won four of
+  seven in level 3 magic gear (about 155 s, and the losses left it 1 to 9% health), six of six in level 3 rare gear and three of three in level 5
+  rare gear (both about 75 s). No person has played it yet.
 
 ## A boss for another map
 Extend `Boss` (`src/boss/boss.ts`: parts, warnings, timed blows, rings, health bar) and `Puppet` (`src/boss/puppet.ts`: moving parts, limbs that reach),

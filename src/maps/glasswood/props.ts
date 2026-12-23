@@ -13,13 +13,13 @@ export function buildProps(A: Assets): { root: THREE.Group; holds: Hold[] } {
 
   const stand = (k: string, x: number, z: number, ry: number, s: number, rad: number, dy = -0.08) => { D.put(G, k, place(x, heightAt(x, z) + dy, z, ry, s)); if (rad) block(x, z, rad); };
   // dripstone gathers in families, away from the paths
-  for (const [x, z, n] of [[7.6, -13.2, 4], [-7.4, -18.4, 4], [-20.6, -9.6, 3], [12.6, -5.6, 3], [-22.4, 9.6, 3], [6.6, 12.0, 3], [-13.0, 14.6, 3], [-37.0, -10.4, 4], [-49.6, -16.0, 4], [-59.4, -6.6, 4], [-41.6, 15.2, 4], [-59.0, 11.6, 3]] as const)
+  for (const [x, z, n] of [[7.6, -13.2, 4], [-7.4, -18.4, 4], [-20.6, -9.6, 3], [12.6, -5.6, 3], [-22.4, 9.6, 3], [6.6, 12.0, 3], [-13.0, 14.6, 3], [-37.0, -10.4, 4], [-59.4, -6.6, 4], [-41.6, 15.2, 4], [-59.0, 11.6, 3]] as const)
     for (let i = 0; i < n; i++) {
       const a = r() * 6.28, q = i ? 1.1 + r() * 1.1 : 0, px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q;
       if (edgeDist(px, pz) < 0.4 || pathDist(px, pz) < 0.7) continue;
       stand(i ? D.pick('drip', 2) : 'drip2', px, pz, r() * 6.28, 0.8 + r() * 0.45, i ? 0.5 : 0.9);
     }
-  for (const [x, z, ry, s] of [[6.0, -2.6, 0.2, 1.0], [-14.2, -6.6, -0.5, 0.9], [-3.4, 5.0, 0.3, 0.85], [-17.4, 13.4, 0.6, 1.1], [-46.4, -12.0, -0.3, 1.2], [-52.8, -11.4, 0.5, 1.0], [-41.6, 6.6, 0.2, 1.0], [11.2, -7.2, 0.5, 1.2]] as const)
+  for (const [x, z, ry, s] of [[6.0, -2.6, 0.2, 1.0], [-14.2, -6.6, -0.5, 0.9], [-3.2, 8.0, 0.3, 0.85], [-17.4, 13.4, 0.6, 1.1], [-41.6, 6.6, 0.2, 1.0], [11.2, -7.2, 0.5, 1.2]] as const)
     stand(s > 0.95 ? 'geode0' : 'geode1', x, z, ry, s > 0.95 ? s : s * 1.5, 1.05 * s, -0.1);
 
   // stones round the spring
@@ -27,7 +27,7 @@ export function buildProps(A: Assets): { root: THREE.Group; holds: Hold[] } {
     const a = (i / 30) * 6.283 + r() * 0.12, q = ELDER.pool + 0.3 + r() * 0.5, x = ELDER.x + Math.cos(a) * q, z = ELDER.z + Math.sin(a) * q;
     D.ruin(D.pick('rock', 5), x, z, r() * 6.28, 0.42 + r() * 0.38, -0.12, 0);
   }
-  for (const [x, z, s] of [[2.4, 7.4, 1.1], [-4.4, 11.6, 0.9], [-22.0, 6.6, 0.9], [5.4, -8.0, 1.2], [-13.4, -13.4, 1.2], [-37.4, 7.4, 0.9], [-44.2, -10.4, 1.1], [-55.0, 7.4, 1.0], [-43.2, 8.8, 0.8]] as const) D.ruin('rockpile', x, z, x * 3.1, s * 0.85, -0.12, 0.95 * s);
+  for (const [x, z, s] of [[2.4, 7.4, 1.1], [-4.4, 11.6, 0.9], [-22.0, 6.6, 0.9], [5.4, -8.0, 1.2], [-13.4, -13.4, 1.2], [-37.4, 7.4, 0.9], [-55.0, 7.4, 1.0], [-43.2, 8.8, 0.8]] as const) D.ruin('rockpile', x, z, x * 3.1, s * 0.85, -0.12, 0.95 * s);
   for (let i = 0; i < 420; i++) {
     const x = -61 + r() * 76, z = -21 + r() * 40, p = pathDist(x, z), e = edgeDist(x, z);
     if (e < 0.6 || p < 0.15 || Math.hypot(x - ELDER.x, z - ELDER.z) < 6 || Math.hypot(x - ARENA.x, z - ARENA.z) < ARENA.r + 0.4 || r() > 0.75 / (1 + p * 0.35) + 0.25 * Number(e < 2.4)) continue;
@@ -89,7 +89,7 @@ function buildWalls(A: Assets): { root: THREE.Group; holds: Hold[] } {
     for (let k = 0; k < 4; k++) {
       const p = touch(a, (r() - 0.5) * 2.8, 0.9 + r() * 6.2), q = r();
       if (!p) continue;
-      if (q < 0.4) grown.put(G, grown.pick('shelf', 2), place(p.x + a.nx * 0.1, p.y, p.z + a.nz * 0.1, ry + (r() - 0.5) * 0.4, 0.55 + r() * 0.5));
+      if (q < 0.2) grown.put(G, grown.pick('shelf', 2), place(p.x + a.nx * 0.1, p.y, p.z + a.nz * 0.1, ry + (r() - 0.5) * 0.4, 0.55 + r() * 0.5));
       else holds.push({ p, ry, k: r() });
     }
   });
