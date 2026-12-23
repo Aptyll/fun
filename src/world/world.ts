@@ -25,6 +25,8 @@ export class World {
   readonly sky: Sky;
   /** How brightly each lamp burns, then each lantern: 1 is lit, 0 is dark. Quests change it. The lanterns' light on the ground is baked as one, so turn those up and down together. */
   readonly lit: { value: number }[];
+  /** The flame in the glass of each of those, and its halo, on top of `lit`: 0 leaves only the warm light on the ground, so a lamp reads as unlit without darkening the map. */
+  readonly flame: { value: number }[];
   private rain: THREE.Group;
   private lampGlow: Pipeline['glows'] = [];
   private portalGlow: Pipeline['glows'][number];
@@ -39,6 +41,7 @@ export class World {
 
   private constructor(readonly map: MapDef, pipe: Pipeline, A: Awaited<ReturnType<typeof loadAssets>>) {
     this.lit = [...map.lamps, ...(map.lanterns ?? [])].map(() => ({ value: 1 }));
+    this.flame = this.lit.map(() => ({ value: 1 }));
     this.sky = new Sky(map);
     const mood = this.sky.live;
     useLayout(map.layout);
@@ -61,7 +64,7 @@ export class World {
     this.solid.traverse((o) => { if (o.userData.lamp !== undefined) this.glass[o.userData.lamp] = o as (typeof this.glass)[number]; });
     const reach = map.lampReach, lanterns = map.lanterns ?? [], fires = (map.fires ?? []).map(([x, y, z]) => new THREE.Vector3(x, heightAt(x, z) + y, z));
     const heads = map.lamps.map((l) => lampHead(l, reach)), at = [...heads, ...fires];
-    this.glow = buildFx(pipe, [...heads, ...lanterns.map((l) => lampHead(l, reach)), ...fires], map.pools, mood.glimmer, this.lit);
+    this.glow = buildFx(pipe, [...heads, ...lanterns.map((l) => lampHead(l, reach)), ...fires], map.pools, mood.glimmer, this.lit, this.flame);
     this.glow.add((this.rain = buildRain(pipe)));
     if (map.air) this.glow.add(...map.air(A, pipe));
     this.wildlife = new Wildlife(map.wildlife, pipe);
@@ -119,7 +122,7 @@ export class World {
     const lamps = this.map.lamps.length, lit = (i: number) => (i < lamps ? this.lit[i].value : 1); // open fires never go out
     this.lampGlow.forEach((g, i) => { g.power = (0.035 * power * lit(i)) / this.map.mood.lampPower; });
     this.fires.forEach((l, i) => { l.color.copy(this.sky.live.lamp); l.intensity = lit(i) * power * (flick + 0.04 * Math.sin(t * 13 + i * 2)); });
-    this.glass.forEach((m, i) => { m.material.emissiveIntensity = 1.25 * this.lit[i].value; });
+    this.glass.forEach((m, i) => { m.material.emissiveIntensity = 1.25 * this.lit[i].value * this.flame[i].value; });
     this.blue.intensity = 95 * glow * (0.94 + 0.06 * Math.sin(t * 3.1)) * (1 + 5 * this.charge * this.charge);
   }
 

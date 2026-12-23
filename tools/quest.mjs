@@ -35,14 +35,14 @@ const load = async () => {
 };
 const go = (...a) => page.evaluate((a) => window.go(...a), a);
 const bubble = () => page.evaluate(() => { const b = document.querySelector('#talk'); return b.classList.contains('on') ? b.textContent : ''; });
-const state = () => page.evaluate(() => ({ ...window.fun.quests.log.of('road'), lit: window.fun.world.lit.map((l) => +l.value.toFixed(2)), max: window.fun.hero.health.max }));
+const state = () => page.evaluate(() => ({ ...window.fun.quests.log.of('road'), lit: window.fun.world.lit.map((l) => +l.value.toFixed(2)), flame: window.fun.world.flame.map((l) => +l.value.toFixed(2)), max: window.fun.hero.health.max }));
 const picture = async (n, zoom = 1) => { await go(0.7, undefined, undefined, { zoom, show: false }); await go(0.04, undefined, undefined, { zoom, show: true }); await page.waitForTimeout(250); await page.screenshot({ path: `${out}/quest-${n}.jpg`, quality: 92, type: 'jpeg' }); };
 /** Presses T until nobody speaks; returns what was said. */
 const listen = async () => { const said = []; for (let i = 0; i < 12; i++) { await page.keyboard.press('t'); await go(0.04); const b = await bubble(); if (!(await page.evaluate(() => !!window.fun.quests.talk.with))) break; said.push(b); } return said; };
 
 await load();
 await go(0.5);
-ok('no lamp burns at full strength yet', (await state()).lit.every((v) => v > 0.9 && v < 1.1), JSON.stringify(await state()));
+ok('unlit lamps keep the road warm, with no flame in the glass', (await state()).lit.every((v) => v > 0.9 && v < 1.1) && (await state()).flame.every((v) => v < 0.1), JSON.stringify(await state()));
 ok('Barnaby shows he has news', (await bubble()) === '…', await bubble());
 await picture('1-start');
 await go(3, -3.2, -0.6, { stop: 0.2 });
@@ -80,7 +80,7 @@ await go(1.5);
 await go(4, -34, 2);
 await go(3, -38.2, -2.6);
 await go(2);
-ok('all four lamps burn', (await state()).lit.slice(0, 4).every((v) => v > 1.3), JSON.stringify([await state(), await page.evaluate(() => window.fun.hero.pos)]));
+ok('all four lamps burn', (await state()).lit.slice(0, 4).every((v) => v > 1.3) && (await state()).flame.slice(0, 4).every((v) => v === 1), JSON.stringify([await state(), await page.evaluate(() => window.fun.hero.pos)]));
 await picture('5-last-lamp');
 await go(4, -34, 2);
 await go(10, -9, 3.2);
@@ -95,7 +95,7 @@ await picture('7-thanks', 0.6);
 await listen();
 ok('nothing new to say afterwards', !(await page.evaluate(() => window.go(1, 0, 0))) && (await bubble()) !== '…', await bubble());
 await load();
-ok('the reward is still there next time', (await state()).max === 120 && (await state()).lit.every((v) => v > 1.5), JSON.stringify(await state()));
+ok('the reward is still there next time', (await state()).max === 120 && (await state()).lit.every((v) => v > 1.5) && (await state()).flame.every((v) => v === 1), JSON.stringify(await state()));
 await page.evaluate(() => window.fun.travel('bellfrost'));
 await go(0.3);
 ok('the next map runs without him', (await bubble()) === '' && (await state()).max === 120);
