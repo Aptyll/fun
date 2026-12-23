@@ -13,6 +13,10 @@ if (!new URLSearchParams(location.search).has('story')) {
   try { for (const id of JSON.parse(localStorage.getItem(KEY) ?? '[]')) seen.add(id); } catch { /* private window or damaged: start afresh */ }
 }
 const shown = new Set(seen);
+/** Whether the hero has been to another place before, in this visit or an earlier one. */
+export const travelled = () => Object.keys(PLACES).some((p) => shown.has(p));
+/** The arrival line of a place, named by its map, has been shown: the hero was there. */
+export const visited = (place: string) => shown.has(place);
 
 /** Story lines low on the screen, one after another, while play goes on. Each group is shown once ever. */
 export class Caption {

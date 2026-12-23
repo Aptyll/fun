@@ -31,7 +31,8 @@ export function buildProps(A: Assets, lamps: Lamp[]): THREE.Group {
     D.ruin(i % 3 === 1 ? 'pillar' : 'pillar_broken', x, z, a, 1, -0.08, 0.95);
   }
   D.ruin('pillar_broken', -15.2, 1.4, 0.4, 1, -0.1); D.ruin('pillar', -21.5, 9.2, 0.2, 1, -0.1); D.ruin('pillar_broken', -3.8, 4.4, 1.2, 0.95, -0.1);
-  D.ruin('steps', -14.6, -13.4, -1.4, 1, -0.1, 0);
+  D.ruin('steps', -14.6, -13.4, -1.4, 1, -0.1, 0); for (const z of [-14.3, -13.4, -12.5]) block(-14.2, z, 0.7);
+  block(-9.0, 12.6, 0.5); block(-2.6, -11.4, 0.55); block(-7.0, -7.4, 0.55); block(tx - 1.7, tz - 2.3, 0.45); // wall ends, the wreck's tail and the pad's pipes
   for (const [x, z, s] of [[-2.6, 3.4, 1], [-1.6, 4.0, 0.7], [0.6, 6.2, 1.1], [7.2, 4.4, 1.1], [-8.4, -1.2, 1.1], [-17, 8.2, 1.1], [-24, 1.4, 1.1], [-28, -9.4, 1.2], [-47, -1.4, 1.2]] as const) {
     D.ruin('rockpile', x, z, x * 3.1, s * 0.8, -0.1, 0.9 * s);
   }
@@ -47,7 +48,7 @@ export function buildProps(A: Assets, lamps: Lamp[]): THREE.Group {
   D.machine('ring_post', -14.6, -5.4, 0.5, 1.25, -0.05, 0.7);
   D.machine('pod', -13.4, 0.9, 0.4, 1.15, -0.05, 1.2);
   D.machine('pod', -26.2, 10.4, -0.5, 1.1, -0.05, 1.2);
-  D.machine('wreck', -44.6, -6.0, -0.4, 1.3, -0.3, 2.1); D.machine('ring_post', -37, 11.4, 2.2, 1.2, -0.05, 0.7); D.machine('ring_post', -28.4, -13.2, 1.2, 1.1, -0.05, 0.7);
+  D.machine('wreck', -44.6, -6.0, -0.4, 1.3, -0.3, 2.1); block(-46.6, -6.9, 1.5); block(-42.8, -5.1, 1.4); D.machine('ring_post', -37, 11.4, 2.2, 1.2, -0.05, 0.7); D.machine('ring_post', -28.4, -13.2, 1.2, 1.1, -0.05, 0.7);
   D.lamps(lamps);
 
   // a raised shoulder behind the wall gives the clearing a backdrop

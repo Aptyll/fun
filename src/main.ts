@@ -27,6 +27,7 @@ import { Combat } from './game/combat';
 import { setupLoot } from './loot';
 import { BossFights } from './boss';
 import { scoreBoss } from './boss/score';
+import { soundBoss } from './boss/sounds';
 import { type Find, Props } from './props/props';
 import { read, write } from './game/save';
 import { found } from './props/found';
@@ -39,8 +40,9 @@ import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { Input } from './input/input';
 import { Quests } from './quests/quests';
-import { atlas, loadAtlas } from './ui/atlas';
-import { Caption } from './ui/caption';
+import { ID as ROAD } from './quests/road';
+import { atlas, loadAtlas, mapOpen } from './ui/atlas';
+import { Caption, travelled, visited } from './ui/caption';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
 import * as loading from './ui/loading';
@@ -168,7 +170,7 @@ async function start() {
   input.add(new Desktop(input, canvas, camera));
   onScreens(() => { input.paused = busy(); });
   input.on('pause', back);
-  const loot = setupLoot({ A, scene, camera, fight, combat, hero, input, keep }), { screen } = loot;
+  const loot = setupLoot({ A, pipe, scene, glow: fx, camera, fight, combat, hero, input, keep }), { screen } = loot;
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero, loot.loot) : null;
   // attacks go where the device points; left alone, the hero picks what is in front. A dodge goes the way he is walking
   const strike = (m: Move | 'attack') => {
@@ -191,7 +193,8 @@ async function start() {
     if (busy()) return; // keys belong to the open screen
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
-    if (e.code === 'KeyU') world.sky.nextHour(); // temporary, to try the light and weather
+    if (!query.has('debug')) return;
+    if (e.code === 'KeyU') world.sky.nextHour(); // to try the light and weather
     if (e.code === 'KeyY') world.sky.nextWeather();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
@@ -256,6 +259,7 @@ async function start() {
     if (!still) void prefetch(after(next).skin);
   };
   journey.arrive(world.map.id);
+  for (const m of ROUTE) if (visited(m.name)) journey.arrive(m.id); // places seen before the game kept this list
   const jump = async (next: MapDef) => {
     travelling = true;
     sign.style.opacity = '0';
@@ -278,10 +282,19 @@ async function start() {
     travelling = false;
     loading.lift();
   };
+  // in a new game the first teleporter sleeps until a road lamp burns, so the road is seen before the way out
+  const free = still || preview !== null || query.has('map') || travelled();
+  const woken = () => free || world.map !== FIRST || quests!.log.of(ROAD).found.length > 0;
   const portal = (dt: number) => {
     if (preview || after(world.map) === world.map) return;
+    const wake = woken();
+    world.awake = THREE.MathUtils.clamp(world.awake + (wake || title?.share === 1 ? dt : -dt) / 2.5, 0, 1); // still bright behind the title
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7 && !hero.down;
     if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
+    if (!wake) {
+      if (d < 1.7 && !hero.down && !title) { sign.textContent = 'Light a lamp on the road to wake it'; sign.style.opacity = '1'; } else if (d > 1.7) sign.style.opacity = '0';
+      return;
+    }
     if (on && world.charge === 0) loadAtlas();
     world.charge = THREE.MathUtils.clamp(world.charge + (on ? dt / 0.9 : -dt * 2), 0, 1);
     if (world.charge < 1 || busy()) return;
@@ -293,7 +306,7 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, loot, enemies, boss, preview, camera, sun, quality, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, atlas, input, quests, combat, warnings, fight, loot, enemies, boss, preview, camera, sun, quality, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -347,6 +360,7 @@ async function start() {
   const action = new ActionSounds(hero, fight);
   const music = new Music();
   scoreBoss(music);
+  soundBoss(() => boss.place);
   music.follow(fight);
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
@@ -378,9 +392,9 @@ async function start() {
     const dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
     last = now;
     requestAnimationFrame(loop);
-    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') });
+    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') }, world.awake);
     if (travelling) { quality.pause(); return; }
-    if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
+    if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250 && !mapOpen()) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));
     t += dt;
     const held = screen.open ? 0 : dt; // the fight and the day wait while the gear screen is open
@@ -403,8 +417,8 @@ async function start() {
       if (!intro) title = null;
     }
     world.sky.advance(held);
+    quality.frame(raw * 1000); // before drawing: a new picture size empties the canvas
     tick(t);
-    quality.frame(raw * 1000);
     acc += raw; frames++;
     if (acc > 0.75) {
       const f = frames / acc;

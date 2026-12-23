@@ -49,6 +49,10 @@ let pictures: Promise<unknown> | undefined;
 /** Fetches the painting ahead of time, so the map opens at once. */
 export const loadAtlas = () => (pictures ??= Promise.allSettled(['mist', 'hero', ...Object.keys(SPOTS)].map((n) => { const i = new Image(); i.src = file(n); return i.decode(); })));
 
+let shown = false;
+/** The map hides the world completely, so nothing behind it needs drawing. */
+export const mapOpen = () => shown;
+
 /** Opens the map of the Lamp Road. The player picks a place or stays. */
 export function atlas(j: Journey) {
   void loadAtlas();
@@ -115,7 +119,7 @@ export function atlas(j: Journey) {
   };
 
   let going = false;
-  const gone = () => { close(root); root.remove(); };
+  const gone = () => { shown = false; close(root); root.remove(); };
   const stay = () => { if (going) return; gone(); j.stay?.(); };
   const choose = async (id: string) => {
     if (going) return;
@@ -143,5 +147,6 @@ export function atlas(j: Journey) {
     const to = [open[i + 1], open[i - 1]].find((b) => (y(b) - y(open[i])) * up > 50);
     if (to) to.focus(); else if (way === 'Down') out.focus();
   });
+  shown = true;
   open(root, { back: stay });
 }

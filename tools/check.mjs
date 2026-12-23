@@ -78,8 +78,20 @@ async function playLive() {
       await until('No attack began', () => fun.hero.doing === 'slash');
     });
     const maps = await page.evaluate(() => Object.keys(places.MAPS).length);
-    if (maps > 1) await check('standing on the teleporter travels', async () => {
+    await check('the first teleporter sleeps until a road lamp is lit', async () => {
+      const charge = await page.evaluate(async () => {
+        const [x, z] = places.layout.TELEPORTER;
+        fun.hero.place(x, z, 0);
+        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+        return places.world.charge;
+      });
+      must(charge === 0, 'It gathers for a jump although no lamp is lit');
+      await page.evaluate(() => { fun.quests.log.of('road').found.push(0); });
+    });
+    if (maps > 1) await check('the teleporter opens the map, and Enter travels', async () => {
       const from = await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); places.world.charge = 0.9; return places.world.map.id; });
+      await until('The travel map did not open', () => document.querySelector('[data-screen="atlas"]')?.contains(document.activeElement));
+      await page.keyboard.press('Enter'); // the place it suggests
       await until('The hero stayed on the same map', (id) => places.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
       return `${from} to ${await page.evaluate(() => places.world.map.id)}`;
     });
@@ -132,6 +144,8 @@ function crossMap() {
   const open = (x, z) => layout.edgeDist(x, z) >= R + 0.6 && layout.BLOCKERS.every((b) => Math.hypot(x - b.x, z - b.z) >= b.r + R);
   for (const [name, from] of [['spawn', map.spawn], ['arrive', map.arrive]]) {
     if (layout.edgeDist(from.x, from.z) < R + 0.6) return `"${name}" is over the cliff edge`;
+    const wall = layout.BLOCKERS.find((b) => Math.hypot(from.x - b.x, from.z - b.z) < b.r + R);
+    if (wall) return `"${name}" is inside something solid at ${wall.x.toFixed(1)}, ${wall.z.toFixed(1)}. Move it, for example in the map's index.ts`;
     const seen = new Set(['0,0']), todo = [[0, 0]];
     let there = false;
     while (todo.length && !there) {
