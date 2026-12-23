@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { U, patch } from '../render/material';
 import type { Assets } from './assets';
-import { edgeDist, fbm2, hash, heightAt, noise2, pathDist, rng, smooth } from './layout';
-import { instanced, place, type Placement } from './scatter';
+import { edgeDist, fbm2, heightAt, pathDist, smooth } from './layout';
+import { buildPaving } from './paving';
 
 const MIN: [number, number] = [-66, -30], SIZE: [number, number] = [84, 58];
 const C = (h: string) => new THREE.Color(h);
@@ -18,22 +18,28 @@ export function groundColor(x: number, z: number, out = new THREE.Color()): THRE
 }
 
 function buildGroundMap() {
-  const W = 336, H = 232, d = new Uint16Array(W * H * 4), c = new THREE.Color(), hf = THREE.DataUtils.toHalfFloat;
+  const W = 336, H = 232, d = new Uint16Array(W * H * 4), pd = new Uint16Array(W * H), c = new THREE.Color(), hf = THREE.DataUtils.toHalfFloat;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = MIN[0] + ((i + 0.5) / W) * SIZE[0], z = MIN[1] + ((j + 0.5) / H) * SIZE[1], o = (j * W + i) * 4;
     groundColor(x, z, c);
     d[o] = hf(c.r); d[o + 1] = hf(c.g); d[o + 2] = hf(c.b); d[o + 3] = hf((heightAt(x, z) + 2) / 4);
+    pd[j * W + i] = hf(pathDist(x, z));
   }
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   U.uGroundMap.value = t;
+  const p = new THREE.DataTexture(pd, W, H, THREE.RedFormat, THREE.HalfFloatType);
+  p.minFilter = p.magFilter = THREE.LinearFilter;
+  p.needsUpdate = true;
+  U.uPathMap.value = p;
   U.uGroundRect.value.set(MIN[0], MIN[1], 1 / SIZE[0], 1 / SIZE[1]);
 }
 
 export function buildTerrain(A: Assets): THREE.Group {
   const root = new THREE.Group();
   buildGroundMap();
+  U.uGroundTex.value = A.ground;
 
   const step = 0.4, nx = Math.round(SIZE[0] / step), nz = Math.round(SIZE[1] / step);
   const pos: number[] = [], uv: number[] = [], idx: number[] = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
@@ -69,48 +75,6 @@ export function buildTerrain(A: Assets): THREE.Group {
   const mesh = new THREE.Mesh(g, mat);
   mesh.receiveShadow = true;
   root.add(mesh);
-  root.add(buildPaving(A));
-  return root;
-}
-
-/** Enlarges the modelled 0.8 m stones. */
-const SLAB = 1.22;
-
-/** Interlocking flagstones in a rotated 0.8 m grid that crumble away at the path edges. */
-function buildPaving(A: Assets): THREE.Group {
-  const root = new THREE.Group(), r = rng(77), cell = 0.8 * SLAB, ang = 0.3, ca = Math.cos(ang), sa = Math.sin(ang);
-  const kinds: { n: string; a: number; b: number }[] = [
-    { n: 'slab9', a: 3, b: 2 }, { n: 'slab7', a: 2, b: 2 }, { n: 'slab8', a: 2, b: 2 }, { n: 'slab4', a: 2, b: 1 }, { n: 'slab5', a: 2, b: 1 }, { n: 'slab6', a: 2, b: 1 },
-    { n: 'slab0', a: 1, b: 1 }, { n: 'slab1', a: 1, b: 1 }, { n: 'slab2', a: 1, b: 1 }, { n: 'slab3', a: 1, b: 1 },
-  ];
-  const lists: Record<string, Placement[]> = Object.fromEntries(kinds.map((k) => [k.n, []]));
-  const used = new Set<string>();
-  const toW = (u: number, v: number): [number, number] => [u * ca + v * sa, -u * sa + v * ca];
-  const ok = (i: number, j: number) => {
-    if (used.has(`${i},${j}`)) return false;
-    const [x, z] = toW((i + 0.5) * cell, (j + 0.5) * cell);
-    if (x < MIN[0] || z < MIN[1] || x > MIN[0] + SIZE[0] || z > MIN[1] + SIZE[1]) return false;
-    return edgeDist(x, z) > 0.4 && pathDist(x, z) + (noise2(x * 0.55, z * 0.55, 3) - 0.5) * 2.6 < -0.15;
-  };
-  for (let j = -100; j < 100; j++) for (let i = -100; i < 100; i++) {
-    if (!ok(i, j)) continue;
-    const [cx, cz] = toW((i + 0.5) * cell, (j + 0.5) * cell);
-    if (hash(i, j, 5) < smooth(-1.6, 0.2, pathDist(cx, cz)) * 0.5) { used.add(`${i},${j}`); continue; }
-    const start = Math.floor(Math.pow(r(), 0.75) * kinds.length);
-    for (let q = 0; q < kinds.length; q++) {
-      const k = kinds[Math.min(kinds.length - 1, start + q)];
-      const turn = k.a !== k.b && r() < 0.5, a = turn ? k.b : k.a, b = turn ? k.a : k.b;
-      let fits = true;
-      for (let y = 0; y < b && fits; y++) for (let x = 0; x < a && fits; x++) fits = ok(i + x, j + y);
-      if (!fits) continue;
-      for (let y = 0; y < b; y++) for (let x = 0; x < a; x++) used.add(`${i + x},${j + y}`);
-      const [x, z] = toW((i + a / 2) * cell, (j + b / 2) * cell);
-      const v = 0.58 + r() * 0.42, c = new THREE.Color(v * (0.98 + r() * 0.06), v * 0.97, v * (0.94 + r() * 0.08));
-      const flip = r() < 0.5 ? Math.PI : 0;
-      lists[k.n].push({ m: place(x, heightAt(x, z) - 0.225 * SLAB + r() * 0.06, z, ang + (turn ? Math.PI / 2 : 0) + flip + (r() - 0.5) * 0.07, SLAB, (r() - 0.5) * 0.035, (r() - 0.5) * 0.035), c });
-      break;
-    }
-  }
-  for (const k of kinds) root.add(instanced(A.stone.geo[k.n], A.stone.mat, lists[k.n], { cast: false }));
+  root.add(buildPaving(A.paving));
   return root;
 }

@@ -8,6 +8,8 @@ export const U = {
   uGroundMap: { value: null as THREE.Texture | null },
   uGroundRect: { value: new THREE.Vector4() }, // minX, minZ, 1/width, 1/depth
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+  uPathMap: { value: null as THREE.Texture | null }, // distance to paving in metres, same rectangle as uGroundMap
+  uGroundTex: { value: null as THREE.Texture | null },
 };
 
 export interface PatchOptions {
