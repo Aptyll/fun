@@ -11,8 +11,10 @@ const SWINGS: Record<string, SoundName> = { slash: 'swing.light', backslash: 'sw
   reap: 'swing.heavy', fell: 'swing.heavy', nick: 'swing.light', flick: 'swing.light', flurry: 'swing.light', pierce: 'swing.light' };
 /** Semitones. A slim blade whistles, a broad one drones. */
 const PITCH: Record<string, number> = { backslash: 1.5, reap: -4, fell: -3, nick: 4, flick: 5.5, flurry: 5, pierce: 7 };
-const BREAKS: Record<Surface, SoundName> = { metal: 'break.metal', stone: 'break.stone', leaf: 'break.leaf', ember: 'break.wood', arcane: 'break.arcane', wood: 'break.wood', clay: 'break.pot' };
-const SPARED = new Set(['gatewarden']); // beaten without breaking
+const BREAKS: Record<Surface, SoundName> = { metal: 'break.metal', stone: 'break.stone', leaf: 'break.leaf', ember: 'break.wood', arcane: 'break.arcane', wood: 'break.wood', clay: 'break.pot', ice: 'break.stone', lily: 'break.leaf', petal: 'break.leaf' };
+/** Surfaces that borrow another one's recording, with their pitch in semitones. */
+const BORROWED: Partial<Record<Surface, [SoundName, number]>> = { ice: ['hit.stone', 6], lily: ['hit.leaf', -4], petal: ['hit.leaf', 3] };
+const SPARED = new Set(['gatewarden', 'snuffer', 'harbour']); // beaten without breaking
 const LANDING = 0.38; // seconds into a dodge when the feet are down again
 
 const CALL = [0, 5, 7]; // semitones from A to D and E: the call that opens Amber Road
@@ -64,13 +66,14 @@ export class ActionSounds {
     fight.on('hit', (h) => this.blow(h));
   }
 
-  private blow({ target, at, power, fatal, crit, echo, lingering, lost }: Hit) {
+  private blow({ target, at, power, fatal, crit, echo, lingering, lost, turned }: Hit) {
     if (target === this.hero) { if (lost > 0) sounds.play('hurt', { gain: power > 1.4 ? 2 : 0 }); return; } // nothing lost: a shield took it
     // a sweep through a crowd should sound wide, not five times as loud
     this.together = this.clock - this.lastBlow < 0.06 ? this.together + 1 : 0;
     this.lastBlow = this.clock;
     const prop = target.side === 'prop', gain = (lingering ? -14 : echo ? -6 : 0) - (prop ? 4 : 0) - Math.min(9, this.together * 3);
-    sounds.play(`hit.${target.surface}`, { at, gain });
+    const [name, pitch] = turned ? ['hit.metal' as const, 4] : BORROWED[target.surface] ?? [`hit.${target.surface}` as SoundName, 0];
+    sounds.play(name, { at, gain: turned ? gain - 8 : gain, pitch }); // who turns a blow aside has a sound for it, in foes.ts
     if (crit) sounds.play('hit.crit', { at, gain });
     if (fatal && !prop && !SPARED.has(target.kind)) sounds.play(BREAKS[target.surface], { at, gain, delay: 0.03 });
     if ((fatal && !prop) || power > 1.4) sounds.play('hit.heavy', { at, gain: gain + Math.min(3, (power - 1.4) * 3) });

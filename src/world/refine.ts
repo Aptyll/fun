@@ -4,6 +4,7 @@
  * (see squeeze.ts), if the card can. When the hero leaves a map, what the next one does not use goes back to its small copy and off the card.
  * Runs of `npm run dev` load full textures straight away, and only compress them.
  */
+import { CLASS } from '../classes/classes';
 import * as THREE from 'three';
 import { able, Press, type Use } from './squeeze';
 
@@ -15,7 +16,7 @@ interface Job {
   use: Use; rank: number; small: { image: unknown; format: THREE.AnyPixelFormat }; tries: number; state: 'small' | 'queued' | 'full';
 }
 
-const KITS = ['hero', 'paving', 'stone', 'trees', 'cliffs', 'machines'], LAST = ['canyon'];
+const KITS = [CLASS.model, 'paving', 'stone', 'trees', 'cliffs', 'machines'], LAST = ['canyon'];
 const RELIEF = 'paving'; // the one kit whose shine picture hides the height of the stone in its red channel, for paving.ts and sand.ts
 const AT_ONCE = 2, PAUSE = 90; // the pause spreads uploads out, so no single frame has to take two
 const TINY = 256; // no point in compressing less

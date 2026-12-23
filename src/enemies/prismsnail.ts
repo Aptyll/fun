@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
-import { sounds } from '../audio/sounds';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import type { Warning } from '../world/telegraph';
@@ -70,7 +69,6 @@ export class Prismsnail extends Enemy {
         if (hero.down) break;
         if (d < BURST && this.flashIn < 0 && this.arena.turn(this, [GATHER])) {
           this.warning = warnings.start({ shape: 'circle', radius: BURST }, this.pos, 0, GATHER);
-          sounds.play('hit.arcane', { at: this.pos, pitch: 5, gain: -4 });
           this.go('gather');
         } else if (d < REACH - 1.5 && this.reload < 0 && !this.blind
           && !crowd.some((o) => o !== this && o instanceof Prismsnail && o.shining) && this.arena.turn(this, [CHARGE + REACHES], true)) { // one beam at a time, or there is no way out
@@ -78,7 +76,6 @@ export class Prismsnail extends Enemy {
           this.left = this.elite ? 2 : 1;
           this.point(facing - this.way * LEAD);
           this.warning = warnings.start(this.lane, this.pos, this.aim, CHARGE);
-          sounds.play('puzzle.lantern', { at: this.pos, pitch: -7 });
           this.go('charge');
         }
         break;
@@ -87,7 +84,7 @@ export class Prismsnail extends Enemy {
         else this.point(this.aim);
         this.face = this.aim;
         if (this.warning) { this.warning.at.copy(this.pos); this.warning.heading = this.aim; }
-        if (this.age > CHARGE) { this.warning = null; this.go('sweep'); sounds.play('wave', { at: this.pos, pitch: -3 }); }
+        if (this.age > CHARGE) { this.warning = null; this.go('sweep'); }
         break;
       case 'sweep': {
         const speed = SPIN * ease(0, 0.45, this.age) * (1 - ease(SWEEP - 0.3, SWEEP, this.age));
@@ -104,8 +101,8 @@ export class Prismsnail extends Enemy {
         this.warning?.at.copy(this.pos);
         if (this.age > GATHER) {
           this.blow('flash', 9, 1.5, 0.9);
+          this.voice.say('enemy.prismsnail.flash');
           this.arena.fx.impact(Q.copy(this.pos).setY(this.pos.y + 0.7), { dir: new THREE.Vector3(0, 1, 0), surface: 'arcane', power: 1.5, floor: this.pos.y });
-          sounds.play('break.arcane', { at: this.pos, pitch: 2 });
           this.flashIn = 5.5;
           this.go('tired');
         }
