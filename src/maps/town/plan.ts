@@ -5,7 +5,7 @@ import type { Lamp } from '../../world/dress';
 import { type Layout, type P2, smooth } from '../../world/layout';
 import { along, type GlowPool, type SunPool } from '../../world/light';
 import type { Haunt } from '../../social/haunts';
-import { CUES } from '../../village/cues';
+import type { Cues } from '../../village/cues';
 import type { Home, VillageDef } from '../../village/plan';
 import marks from './marks.json';
 
@@ -95,6 +95,8 @@ export const SUPPER = { from: 78, to: 172, benches: [5.13, 7.11], r: 6.12, seats
 const round = (r: number, a: number): P2 => [r * Math.cos((a * Math.PI) / 180), -r * Math.sin((a * Math.PI) / 180)];
 /** Every metre or so along the table and its benches, to keep the hero out. */
 export const SUPPER_BLOCKS: P2[] = [...SUPPER.benches, SUPPER.r].flatMap((r) => { const n = Math.ceil((r * (SUPPER.to - SUPPER.from) * Math.PI) / 180 / 0.75); return Array.from({ length: n + 1 }, (_, i) => round(r, SUPPER.from + 1.5 + ((SUPPER.to - SUPPER.from - 3) * i) / n)); });
+/** The crate beside that fire on which Nell kneads: `ry` points from her to the flames, so they light her face. `h` is its height. */
+export const TROUGH = { x: 4.12, z: 2.55, ry: 0.31, h: 0.47 };
 export const LOGS = [0.35, 2.5, 4.5].map((a) => ({ x: FIRE.x + Math.sin(a) * 1.75, z: FIRE.z + Math.cos(a) * 1.75, ry: a }));
 
 /** Level ground under every house, and the rise the chapel stands on. */
@@ -180,7 +182,9 @@ const homes: Home[] = [
 ];
 /** Height of the flame in the great lamp. */
 export const FLAME = 5.55;
-export const VILLAGE: VillageDef = { lamp: [0, FLAME, 0], near: 3.4, first: 'loaf', homes, stands: { barnaby: [-2.9, 3.6, 0.4] }, cues: { ...CUES, signs: [['loaf', 10.5], ['kettle', 12], ['foxes', 13.5], ['hare', 22], ['unfinished', 24]] } };
+/** First its own house, then three signs, then nothing for six seconds, then a lantern on the road. src/scenes/homecoming.ts films it. */
+export const CUES: Cues = { catch: 7, front: [[7, 0], [9, 1], [25, 1], [32, 1.3], [63, 1.34], [81, 2]], signs: [['loaf', 10], ['kettle', 11.3], ['foxes', 13.2], ['hare', 22], ['unfinished', 24]], doors: 33, end: 63 };
+export const VILLAGE: VillageDef = { lamp: [0, FLAME, 0], near: 3.4, first: 'loaf', homes, cues: CUES, stands: { barnaby: [-2.9, 3.6, 0.4] } };
 
 export const CRAGS: CanyonPlan['crags'] = [
   { k: 'crag1', x: -9, y: -16, z: -54, ry: 0.15 }, { k: 'crag2', x: 58, y: -8, z: -22, ry: 0.5 }, { k: 'crag1', x: -46, y: -12, z: -46, ry: 2.7 }, { k: 'crag0', x: -58, y: -9, z: -6, ry: 0.5 },

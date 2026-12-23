@@ -11,7 +11,7 @@ export const LINES = {
   calm: 'There. It knows that sound.',
 };
 
-export const HEALTH = 8000;
+export const HEALTH = 9500;
 /** Shares of health at which part 2 and part 3 begin. */
 export const PARTS = [0.67, 0.34];
 /** Damage it takes is multiplied by 100 / (100 + armour). `wool` softens blows, `open` counts while it listens to its own bell. */
@@ -23,7 +23,7 @@ export const MERCY = { part: 20, bell: 4 };
 export const REWARD = 6;
 
 /** Before `bossHarm` in src/game/difficulty.ts. */
-export const DAMAGE = { butt: 28, pounce: 32, kick: 20, run: 29, snowball: 13, crack: 17 };
+export const DAMAGE = { butt: 40, pounce: 46, kick: 29, run: 42, snowball: 18, crack: 24 };
 /** Seconds at least between kicks at someone behind it. */
 export const KICK = 5;
 export type MoveName = 'butt' | 'pounce' | 'kick' | 'run' | 'flock' | 'storm';

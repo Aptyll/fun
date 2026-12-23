@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
 import type { Prey } from '../game/combat';
 import type { Model } from './body';
-import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
+import { damp } from '../game/ease';
+import { type Arena, clearWay, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const GALEWING: Nature = {
   kind: 'galewing', surface: 'metal', health: 62, damage: 17, radius: 0.6, height: 2, weight: 1.6, scale: 1.1, nimble: 3.5, turning: 6, menace: 0.34, balance: { size: 4, opens: 1.6 },

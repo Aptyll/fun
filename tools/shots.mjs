@@ -1,5 +1,6 @@
 // Renders fixed viewpoints to shots/<name>.jpg so visual passes can be compared like for like.
-// Usage: node tools/shots.mjs [--size=1280x720] [--out=shots] [--map=autumn] [--time=night] [--soft=1] [--lit=1] [--alone=1] [name ...]   (needs playwright and a running `npm run dev`)
+// Usage: node tools/shots.mjs [--size=1280x720] [--out=shots] [--map=autumn] [--time=night] [--soft=1] [--lit=1] [--alone=1] [--hearthwick=1] [name ...]   (needs playwright and a running `npm run dev`)
+// --hearthwick=1 is the first hour as it is still kept behind that address key: the orchard where a new player wakes.
 // --alone=1 leaves out everyone who walks about: enemies, people, adventurers, the pet.
 // --soft=1 with --url=<a built game> shows the first seconds of a visit, before full textures arrive.
 import { flags, names, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
@@ -125,13 +126,14 @@ const AUTUMN = {
   shelter: { x: -30.4, z: 27.4, h: 3.3, fx: -30, fz: 27, zoom: 0.75 },
   bench: { x: -27.2, z: 34.4, h: 0.4, fx: -28, fz: 35, zoom: 1.1 },
   stair: { x: -21, z: 24.6, h: 0, zoom: 1.1 },
+  orchard: { x: 47.5, z: 1.6, h: 4.7, zoom: 1.05 },
 };
 const SHOTS = PLACES[flags.map] ?? AUTUMN;
 const { width, height } = size('1280x720');
 const out = flags.out ?? 'shots';
 
 const browser = await openBrowser();
-const page = await openGame(browser, `still${['map', 'time', 'weather', 'soft'].map((k) => (flags[k] ? `&${k}=${flags[k]}` : '')).join('')}`, { width, height });
+const page = await openGame(browser, `still${['map', 'time', 'weather', 'soft', 'hearthwick'].map((k) => (flags[k] ? `&${k}=${flags[k]}` : '')).join('')}`, { width, height });
 if (flags.alone) await page.evaluate(() => { for (const who of ['enemies', 'quests', 'adventurers', 'pet']) window.fun[who]?.show(false); });
 if (flags.lit) await page.evaluate(() => window.places.world.village?.settle()); // a village as it looks once its lamp burns
 for (const n of names.length ? names : Object.keys(SHOTS).filter((n) => !/\d$/.test(n))) {

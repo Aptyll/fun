@@ -93,6 +93,7 @@ import { ending } from './scenes/ending';
 import { example } from './scenes/example';
 import { opening } from './scenes/opening';
 import { fetchHearth } from './scenes/hearth';
+import { homecoming } from './scenes/homecoming';
 import { Storyline } from './scenes/storyline';
 import { social } from './social/social';
 import { Title } from './ui/title';
@@ -184,11 +185,10 @@ async function start() {
     opened: (id) => props?.unseal(id),
     perform: (id, script) => !still && stage.once(id, script),
   });
-  const story = new Storyline({
-    A, pipe, hero, boss,
+  const music = new Music(), story = new Storyline({
+    A, pipe, hero, boss, music,
     get world() { return world; },
     get stage() { return stage; },
-    get music() { return music; },
   });
   const portals = new Portals({
     pipe, hero, eye, boss, caption,
@@ -214,7 +214,7 @@ async function start() {
   input.add(gamepad);
   input.add(new Desktop(input, canvas, camera, fight.fighters));
   const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); adventurers.show(f); pet.show(f); }, people: () => quests?.folk ?? [] }));
-  stage.bystanders.push((on) => { enemies.blind = on; if (!on) pipe.lens.rest(); });
+  stage.bystanders.push((on) => { enemies.blind = on; quests?.guide(!on); if (!on) pipe.lens.rest(); });
   onScreens(() => { input.paused = busy() || stage.on; });
   stage.changed = () => { input.paused = busy() || stage.on; };
   stage.jumped = () => { eye.intro = null; eye.focus.set(hero.pos.x, 0.8, hero.pos.z); };
@@ -242,6 +242,7 @@ async function start() {
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move()));
   hud.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera, { forge: () => screen.toggle(true), market: (name) => loot.counter.market(name), store: () => loot.counter.store(), gain: (n) => loot.gear.gain(n) });
+  if (quests) quests.wake = () => { void story.light(); };
   world.village?.recall();
   if (quests) quests.talk.danger = () => enemies.heat > 0 || !!boss.now?.fighting;
   quests?.enter(world);
@@ -297,6 +298,7 @@ async function start() {
     pipe.mist.update(dt, hero.pos, enemies.all, !!boss.now?.fighting);
     light.shine(world.sky.live);
     limelight.update(dt, drama());
+    hero.silhouette.update(dt, hero, camera.position, stage.on ? [] : enemies.all, stage.on ? null : boss.now);
     eye.aim();
     pipe.lens.soft = eye.soft; pipe.lens.sharp = eye.sharp;
     quests?.talk.update(dt);
@@ -395,7 +397,7 @@ async function start() {
         quests,
         renderer,
         scene,
-        scenes: { opening, ending: ending(() => story.lamp), example } as Record<string, Script>,
+        scenes: { opening, homecoming, ending: ending(() => story.lamp), example } as Record<string, Script>,
         scoreBoss,
         set,
         settings,
@@ -455,7 +457,6 @@ async function start() {
   quality.follow();
   menuSounds();
   const action = new ActionSounds(hero, fight);
-  const music = new Music();
   music.visit(world.map.id, world.village?.lit === false); // before the first sound, so another map's music isn't fetched for nothing
   scoreBoss(music);
   music.follow(fight);
@@ -474,6 +475,7 @@ async function start() {
     fall,
     fight,
     fights: () => fights(world.map),
+    found,
     hero,
     input,
     loot,
@@ -482,6 +484,7 @@ async function start() {
     pet,
     party,
     quests,
+    villages,
     social,
     sounds,
     stage,

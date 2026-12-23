@@ -166,7 +166,7 @@ export class Portals {
   update(dt: number) {
     const { hero, world, boss } = this.realm;
     const open = this.gate && beyond(world.map); // a gate that stands open is the way to go, so the ring beside it nearly goes out
-    for (const w of this.ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting, boss.now?.fighting ? 1 : open && w !== this.gate ? 1.45 : boss.dread)) {
+    for (const w of this.ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting, boss.now?.fighting || (open && w !== this.gate) ? 1.45 : boss.dread)) {
       const by = w === this.gate && beyond(world.map);
       if (by) void this.pass(by); else this.consult();
     }

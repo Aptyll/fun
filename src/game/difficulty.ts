@@ -16,9 +16,9 @@ export const DIFFICULTY = {
   /** Health each party member adds to the enemies and bosses they fight, as a share: about what that member's own blows take away again. */
   party: 0.25,
   /** Shares by which each level raises an enemy's damage and its health. `bulk` is what gear gains per level too, so fights last as long as on the first map. */
-  sting: 0.75, bulk: 0.235,
+  sting: 1.05, bulk: 0.4,
   /** Beyond level `late` gear, sets and abilities multiply each other, so each level there raises both by this share once more. */
-  late: 10, lateSting: 0.04, lateBulk: 0.04,
+  late: 10, lateSting: 0.01, lateBulk: 0.01,
 };
 
 /** Times the health and times the damage an enemy of this level has, compared with level 1. */
