@@ -14,7 +14,7 @@ export function arrive(id: string, keep = false) {
   if (keep) write(SECTION, [...reached]);
 }
 
-/** The first place along the road the hero has not seen yet, if any is left. */
+/** The first place along the road the hero has not seen yet, if any is left. The travel map names it, but only the way on leads there. */
 export const ahead = (route: { id: string }[]) => route.find((m) => !reached.has(m.id))?.id;
 
 /** The main quest of a map is finished, so its lamp burns. */

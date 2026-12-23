@@ -63,6 +63,8 @@ export interface MapDef {
   bounds: Rect; sunRect: Rect;
   /** Start of a new game, and where the hero steps off the teleporter. */
   spawn: { x: number; z: number; heading: number }; arrive: { x: number; z: number; heading: number };
+  /** Where the road goes on to the next place: at the far end, so a map is crossed before the next one opens. A boss posted on the map (src/boss/index.ts) keeps it shut until it is freed. `gate` is the heading of a doorway standing there. Only the last map has none. */
+  way?: { x: number; z: number; gate?: number };
   /** Lamp posts. The first three lights also glow in the mist. */
   lamps: Lamp[];
   /** How far the light hangs from the foot of a lamp or lantern, sideways and up. Left out, it fits the iron lamp in the machines kit. */

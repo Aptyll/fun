@@ -10,6 +10,7 @@ import { loadAssets, prefetch } from './world/assets';
 import { refine, survive } from './world/refine';
 import * as layout from './world/layout';
 import { TELEPORTER } from './world/layout';
+import { WayOn } from './world/way';
 import { World } from './world/world';
 import type { FullMood } from './sky/blend';
 import { CombatFx } from './world/combatfx';
@@ -25,7 +26,7 @@ import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { setupLoot } from './loot';
-import { BossFights } from './boss';
+import { BossFights, guardOf } from './boss';
 import { bossEvents, type BossEvent } from './boss/events';
 import { scoreBoss } from './boss/score';
 import { soundBoss } from './boss/sounds';
@@ -183,8 +184,11 @@ async function start() {
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
   let lamp: GreatLamp | null = null, owed = false;
   const openLamp = async () => { lamp = await boss.finale(); };
+  let way: WayOn | undefined;
   const meet = () => {
     boss.enter(world.map.id);
+    const guard = guardOf(world.map.id);
+    way = new WayOn(world, pipe, !guard || found.has(guard));
     const here = world, last = world.map.id === 'glasswood';
     owed = last && found.has(FREED) && !seen.has('ending');
     if (last && seen.has('ending')) void openLamp().then(() => { if (here === world) afterwards({ A, world, pipe }, lamp); });
@@ -296,6 +300,7 @@ async function start() {
     focus.set(hero.pos.x, 0.8, hero.pos.z);
     if (!still) void prefetch(after(next).skin);
   };
+  journey.arrive(FIRST.id); // the road starts there, whatever map the address asked for
   journey.arrive(world.map.id);
   for (const m of ROUTE) if (visited(m.name)) journey.arrive(m.id); // places seen before the game kept this list
   const jump = async (next: MapDef) => {
@@ -323,8 +328,19 @@ async function start() {
   // in a new game the first teleporter sleeps until a road lamp burns, so the road is seen before the way out
   const free = still || preview !== null || query.has('map') || travelled();
   const woken = () => free || world.map !== FIRST || quests!.log.of(ROAD).found.length > 0;
+  /** Opens the travel map. A teleporter leads to places already reached; the way on at the far end also leads to the next one. */
+  const consult = (onward: boolean) => {
+    const next = after(world.map), goal = journey.ahead(ROUTE), before = ROUTE[ROUTE.findIndex((m) => m.id === goal) - 1];
+    atlas({
+      route: ROUTE, here: world.map.id, been: journey.been, ahead: onward && world.map.way ? next.id : undefined,
+      goal: goal && before ? { id: goal, how: `The way is at the far end of ${before.name}` } : undefined,
+      restored: (id) => !!quests && journey.restored(quests.log, id), go: (id) => void jump(MAPS[id]),
+    });
+  };
+  bossEvents.addEventListener('end', (e) => { if (way && guardOf(world.map.id) === `boss/${(e as BossEvent).detail.boss}`) way.open = true; });
   const portal = (dt: number) => {
-    if (preview || after(world.map) === world.map) return;
+    if (preview) return;
+    if (way?.update(dt, hero.pos, !hero.down, busy())) consult(true);
     const wake = woken();
     world.awake = THREE.MathUtils.clamp(world.awake + (wake || title?.share === 1 ? dt : -dt) / 2.5, 0, 1); // still bright behind the title
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7 && !hero.down;
@@ -337,7 +353,7 @@ async function start() {
     world.charge = THREE.MathUtils.clamp(world.charge + (on ? dt / 0.9 : -dt * 2), 0, 1);
     if (world.charge < 1 || busy()) return;
     armed = false; // whoever stays has to step off before the map opens again
-    atlas({ route: ROUTE, here: world.map.id, been: journey.been, ahead: journey.ahead(ROUTE), restored: (id) => !!quests && journey.restored(quests.log, id), go: (id) => void jump(MAPS[id]) });
+    consult(false);
   };
 
   if (still) {
@@ -379,6 +395,7 @@ async function start() {
         U,
         warnings,
         get props() { return props; },
+        get way() { return way; },
         get world() { return world; },
         travel: (id: string) => travel(MAPS[id]).then(refine),
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
@@ -458,6 +475,7 @@ async function start() {
     THREE,
     warnings,
     get props() { return props; },
+    get way() { return way; },
     get world() { return world; },
     get map() { return world.map.id; },
   } });
