@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Combat } from '../game/combat';
 import { floorAt, glide } from '../game/ground';
+import { settings } from '../game/settings';
 import type { Hero } from '../hero/hero';
 import { RARITY, type CombatFx, type LootDrop, type Rarity } from '../world/combatfx';
 import type { Gear } from './gear';
@@ -9,9 +10,8 @@ import type { Look } from './look';
 
 const FLIGHT = 0.52, REACH = 1.0, NEAR = 3.4; // seconds in the air (as combatfx draws it), metres to pick up, metres to show the name
 
-/** How likely each kind of foe leaves something. Packs are low, so one drop never hides another. */
-const CHANCE: Record<string, number> = { rustling: 0.15, scrapjaw: 0.35, lampwright: 0.5, ruinbound: 0.8 };
-const USUAL = 0.2;
+/** How likely a foe leaves something: the tougher it is, the likelier. A Rustling gives 15%, a Scrapjaw 35%. Packs are low, so one drop never hides another. */
+const chanceOf = (health: number) => Math.min(0.5, 0.1 + health * 0.0021);
 const SHARE: Record<Rarity, number> = { common: 0.44, magic: 0.37, rare: 0.155, legendary: 0.035 };
 
 export interface DropOptions {
@@ -27,9 +27,9 @@ export interface DropOptions {
 interface Lying { item: Item; beam: LootDrop; model: THREE.Object3D; label: HTMLElement; from: THREE.Vector3; born: number; turn: number; full: boolean }
 
 const CSS = `
-.loot { position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap; font: 500 16px/1.25 var(--text, Georgia, serif); letter-spacing: .02em; text-shadow: 0 1px 2px #000, 0 0 8px #000c;
+.loot { position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap; font: 500 calc(16px * var(--text-size, 1))/1.25 var(--text, Georgia, serif); letter-spacing: .02em; text-shadow: 0 1px 2px #000, 0 0 8px #000c;
   padding: 2px 9px 3px; background: #150d14b0; border-radius: 3px; opacity: 0; transition: opacity .18s; will-change: transform; }
-.loot small { display: block; font-size: 12px; opacity: .8; color: #f3dfc6; text-align: center; }
+.loot small { display: block; font-size: .75em; opacity: .8; color: #f3dfc6; text-align: center; }
 .loot.took { background: none; transition: opacity .5s; }
 @media (prefers-reduced-motion: no-preference) { .loot.took { transition: opacity .5s .7s, translate 1.2s ease-out; translate: 0 -46px; } }
 `;
@@ -52,7 +52,7 @@ export class Loot {
       const from = t.pos.clone().setY(t.pos.y + Math.min(1.2, t.height * 0.6)), level = t.level ?? 1;
       if (t.elite) { this.drop(t.pos, { level: level + 1, best: 'magic', from }); return; }
       // luck builds with every foe that leaves nothing, so a dry spell always ends
-      const chance = this.empty ? 1 : (CHANCE[t.kind] ?? USUAL) + gear.sinceDrop * 0.045; // and the very first foe always leaves something
+      const chance = this.empty ? 1 : chanceOf(t.health.max) + gear.sinceDrop * 0.045; // and the very first foe always leaves something
       gear.sinceDrop++;
       this.drop(t.pos, { level, chance, from });
     });
@@ -130,7 +130,7 @@ export class Loot {
     l.label.classList.add('took');
     l.label.style.opacity = '1';
     requestAnimationFrame(() => requestAnimationFrame(() => { l.label.style.opacity = '0'; }));
-    if (!gear.known) this.say('Press I to see your gear');
+    if (!gear.known) this.say('Press <button-hint for="inventory"></button-hint> to see your gear');
   }
 
   /** Before leaving a map: anything worth keeping comes along, as far as the bag has room. */
@@ -155,7 +155,7 @@ export class Loot {
       p.copy(at).setY(at.y + 0.95).project(camera);
       const x = ((p.x + 1) / 2) * innerWidth;
       let y = ((1 - p.y) / 2) * innerHeight;
-      while (rows.some((r) => Math.abs(r.x - x) < 190 && Math.abs(r.y - y) < 27)) y -= 27; // names never sit on each other
+      while (rows.some((r) => Math.abs(r.x - x) < 190 * settings.textSize && Math.abs(r.y - y) < 27 * settings.textSize)) y -= 27 * settings.textSize; // names never sit on each other
       rows.push({ x, y });
       l.label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     }
