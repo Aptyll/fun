@@ -312,7 +312,7 @@ def foxes_home():
     m = Matrix.Translation((-4.1, 4.9, 0)) @ Matrix.Rotation(math.radians(140), 4, "Z")
     for t in small:
         t.m = m @ t.m
-        hood(t, whole=True)
+        hood(t, whole=True, fresh=True)
         p += [tube([t.on(th, k / 5, -0.06) for k in range(6)], 0.022, "bark", sides=5, subdiv=1) for th in (-0.7, 0, 0.7)]
     disc = [cyl(0.30, 0.06, "slab", 14, 0.012, 1), cyl(0.15, 0.075, "amber", 10, 0.01, 1, loc=(0, 0, -0.005)), log([(0, -0.55, 0.02), (0, 0.1, 0.02)], 0.03, seed=2)]
     for o in disc:

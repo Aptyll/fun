@@ -5,7 +5,7 @@ import { Builder, canopy, col, crowns, EMBER, flower, grassMaterial, leaf, leafM
 import { block, fbm2, heightAt, noise2, OUTLINE, pathDist, rimDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
-import { at, BENCHES, FORGE, HOLDS, HOUSES, OVEN, PICTURE, STALLS, TABLES, trodden, WAGON, WELL, YARD } from './plan';
+import { at, BENCHES, FORGE, HOLDS, HOUSES, OVEN, PICTURE, kept, STALLS, TABLES, trodden, WAGON, WELL, YARD } from './plan';
 
 interface Tree { k: 'treeA' | 'treeB' | 'treeC'; x: number; z: number; s: number; ry: number; yellow?: boolean }
 /** Behind and between the houses, never in front of a door or a shop sign. */
@@ -69,7 +69,7 @@ export function buildFoliage(A: Assets): THREE.Group {
   ], shrubs: Placement[][] = [[], [], []];
   for (let i = 0; i < 5000; i++) {
     const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), e = rimDist(x, z), p = pathDist(x, z), b = built(x, z);
-    if (e < 0.7 || p < 0.7 || b < 0.5 || pictured(x, z) || Math.hypot(x - YARD.x, z - YARD.z) < 4.6) continue;
+    if (e < 0.7 || p < 0.7 || b < 0.5 || pictured(x, z) || kept(x, z) || Math.hypot(x - YARD.x, z - YARD.z) < 4.6) continue;
     if (r() > smooth(0.56, 0.74, fbm2(x * 0.3, z * 0.3, 55)) * 0.3 + smooth(2.4, 0.6, e) * 0.12 + smooth(1.4, 0.5, b) * 0.16) continue;
     shrubs[r() < 0.45 ? 0 : r() < 0.72 ? 1 : 2].push({ m: place(x, heightAt(x, z) - 0.05, z, r() * 6.28, 0.6 + r() * 0.5) });
   }

@@ -3,6 +3,7 @@ import type { Lamp } from '../../world/dress';
 import { type Layout, type P2, smooth } from '../../world/layout';
 import { along, type SunPool } from '../../world/light';
 import type { Haunt } from '../../social/haunts';
+import { CUES } from '../../village/cues';
 import type { Home, VillageDef } from '../../village/plan';
 import marks from './marks.json';
 
@@ -59,10 +60,15 @@ export function at(h: { x: number; z: number; ry: number }, x: number, z: number
 /** Where the unfinished house is made: the steam box, the ring for the rope and its drum. */
 export const YARD = (() => { const h = home('unfinished'), [x, z] = at(h, 5.7, 0.4); return { x, z, ry: h.ry, w: 5, d: 9 }; })();
 
+/** Small places people keep clear about their homes: whose, where in its own metres, how wide. Posy's own house and the lantern rail, the letter rack, the kitchen garden. */
+const KEPT = ([['foxes', -4.1, -4.9, 1.5], ['foxes', -5.3, -2.1, 1.9], ['hare', 3.9, -0.4, 1.8], ['hare', 5.2, -3.4, 2.1]] as const).map(([id, x, z, r]) => { const [px, pz] = at(home(id), x, z); return { x: px, z: pz, r }; });
+export const kept = (x: number, z: number) => KEPT.some((k) => Math.hypot(x - k.x, z - k.z) < k.r);
+
 /** How bare people have trodden the ground, 0 to 1: about their homes, on the way to the door, and behind, where everybody comes to see whose sign lies there. */
 export function trodden(x: number, z: number): number {
   const inYard = (() => { const c = Math.cos(YARD.ry), s = Math.sin(YARD.ry), dx = x - YARD.x, dz = z - YARD.z; return Math.hypot((dx * c - dz * s) / 3.6, (dx * s + dz * c) / 5.6); })();
   let k = smooth(1.2, 0.75, inYard);
+  for (const q of KEPT) k = Math.max(k, smooth(1.25, 0.8, Math.hypot(x - q.x, z - q.z) / q.r));
   for (const h of HOLDS) {
     const c = Math.cos(h.ry), s = Math.sin(h.ry), dx = x - h.x, dz = z - h.z, across = dx * c - dz * s, along = dx * s + dz * c;
     if (Math.hypot(across, along) > 15) continue;
@@ -75,12 +81,12 @@ export function trodden(x: number, z: number): number {
 export const FORGE = { x: 17.8, z: 8.4, ry: -0.08 };
 export const OVEN = { x: 4, z: -15.6, ry: -0.1 };
 export const WELL = { x: -5.6, z: 4.5, ry: 0.3 };
-export const BOARD = { x: -4.5, z: 16.8, ry: 0.12 };
-export const POSTBOX = { x: -6.3, z: 16.6, ry: 0.2 };
+export const BOARD = { x: -3.9, z: 19.2, ry: 0.12 };
+export const POSTBOX = { x: 3.3, z: 17.4, ry: -0.4 };
 /** Market stalls. Whoever sells stands behind the counter, at -z. */
-export const STALLS = [{ k: 0, x: -5.2, z: 21.4, ry: 0.28 }, { k: 1, x: 9.8, z: 5.4, ry: -0.16 }, { k: 2, x: 5.2, z: 20.6, ry: -0.2 }];
+export const STALLS = [{ k: 0, x: -5.6, z: 23.4, ry: 0.28 }, { k: 1, x: 9.8, z: 5.4, ry: -0.16 }, { k: 2, x: 5.5, z: 23.2, ry: -0.2 }];
 /** Benches seat two and are looked at from the front, except those by the fire. */
-export const BENCHES = [{ x: 5.6, z: 16.6, ry: -0.5 }, { x: -7.9, z: 2.2, ry: 1.2 }, { x: -22, z: -4.8, ry: 0.1 }, { x: 25.4, z: 2.6, ry: -0.2 }];
+export const BENCHES = [{ x: -6.6, z: 19.6, ry: 0.3 }, { x: -7.9, z: 2.2, ry: 1.2 }, { x: -22, z: -4.8, ry: 0.1 }, { x: 25.4, z: 2.6, ry: -0.2 }];
 export const TABLES = [{ x: -10, z: -2.7, ry: 0.4 }];
 /** The long table laid for forty, bent round the great lamp from north to west so that everybody can see it. Angles in degrees from east over north, as in tools/blender/supper.py. */
 export const SUPPER = { from: 78, to: 172, benches: [5.13, 7.11], r: 6.12, seats: 20 };
@@ -162,12 +168,12 @@ export const KEEPERS = {
 /** Each family's sign, as a path in a square of 100. The same file cuts the boards in tools/blender/holds.py. */
 const MARK: Record<string, string> = marks;
 const homes: Home[] = [
-  ...HOLDS.map((h): Home => { const [x, z] = at(h, h.warm * 0.4, 0), [cx, cz] = at(h, h.warm * (h.w / 2 - 1.6), -h.d / 4); return { id: h.id, x: h.x, z: h.z, r: h.w / 2 + 0.6, door: { x, z, heading: h.ry - (h.warm * Math.PI) / 2 }, chimney: [cx, 4.4, cz], mark: { shape: MARK[h.id], at: at(h, 0, -h.d / 2 - 3.4) } }; }),
+  ...HOLDS.map((h): Home => { const [x, z] = at(h, h.warm * 0.4, 0), [cx, cz] = at(h, h.warm * (h.w / 2 - 1.6), -h.d / 4); return { id: h.id, x: h.x, z: h.z, r: h.w / 2 + 0.6, door: { x, z, heading: h.ry - (h.warm * Math.PI) / 2 }, chimney: [cx, 4.4, cz], mark: { shape: MARK[h.id], power: h.id === 'unfinished' ? 0.5 : 1, pale: h.id === 'unfinished', at: at(h, 0, -h.d / 2 - 3.4) } }; }),
   ...HOUSES.map((h): Home => ({ id: h.id, x: h.x, z: h.z, r: Math.hypot(h.w, h.d) / 2 + 0.9, ...(h.door && (() => { const [x, z] = at(h, h.door[0], h.door[1] + 1); return { door: { x, z, heading: h.ry } }; })()) })),
 ];
 /** Height of the flame in the great lamp. */
 export const FLAME = 5.55;
-export const VILLAGE: VillageDef = { lamp: [0, FLAME, 0], near: 3.4, first: 'loaf', homes };
+export const VILLAGE: VillageDef = { lamp: [0, FLAME, 0], near: 3.4, first: 'loaf', homes, cues: { ...CUES, signs: [['loaf', 10.5], ['kettle', 12], ['foxes', 13.5], ['hare', 22], ['unfinished', 24]] } };
 
 export const CRAGS: CanyonPlan['crags'] = [
   { k: 'crag1', x: -9, y: -16, z: -54, ry: 0.15 }, { k: 'crag2', x: 58, y: -8, z: -22, ry: 0.5 }, { k: 'crag1', x: -46, y: -12, z: -46, ry: 2.7 }, { k: 'crag0', x: -58, y: -9, z: -6, ry: 0.5 },

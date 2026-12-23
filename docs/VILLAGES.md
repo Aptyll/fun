@@ -19,7 +19,7 @@ village: {
 - `map.lamps` and `map.lanterns` follow too, both the real lights and the baked ones.
 - `asleep` changes the dusk. Keep it clear and blue, never black.
 - `waits: 'oswin'` on a home keeps its windows dark until that person is found (at most four at a time).
-- `mark: { shape }` gives a home its own sign, which the lamp throws onto the mist behind it. `shape` is an SVG path in a square of 100 by 100. Keep it bold: gaps thinner than 8 disappear. It stands 2.5 m behind the house, seen from the lamp, or at `at`. Leave 7 m of open ground there. A home that waits for somebody shows none.
+- `mark: { shape }` gives a home its own sign, which the lamp throws onto the mist behind it. `shape` is an SVG path in a square of 100 by 100. Keep it bold: gaps thinner than 8 disappear. It stands 2.5 m behind the house, seen from the lamp, or at `at`. Leave 7 m of open ground there. A home that waits for somebody shows none. `signs` in the cues gives some their own second, so they can open one after another; `power` makes one fainter, `pale` turns it to moonlight, for a house where nobody lives yet. The beam from the lamp needs the straight way to the sign open: 5.5 m high at the lamp, 2.6 m at the back of the house.
 - The lamp's shadows need nothing. Whatever is solid and casts or takes a shadow when the map is built throws one, leaves excepted. Things that move later do not.
 
 ## The moment itself
@@ -30,6 +30,7 @@ village: {
 |---|---|
 | `relight()` | starts it, and it plays by itself |
 | `at(seconds)` | shows any moment, in any order. For a scene, which then moves the time |
+| `free()` | after a scene: time runs on from there by itself |
 | `settle()` | jumps to the end: a skipped scene, or a later visit |
 | `on('lit' or 'awake', run)` | tells once, or at once if it has already happened |
 | `wokenAt(x, z)` | 0 asleep to 1 awake, for awnings, animals and the like |
@@ -46,3 +47,7 @@ Nothing here is saved. `src/village/record.ts` asks two separate questions: does
 ## Cost
 
 No real light: the great lamp is a few sums and two texture reads for each pixel. Its shadows are worked out once, when the map is built (`lamplight.ts`). Embers, smoke and signs take one draw call each.
+
+## Sky for low cameras
+
+The usual view never sees the sky, but a scene that looks along the ground does. `horizon.ts` puts a painted ring 172 m around the lamp: three rows of far cliffs, a band of last light and the sky above. It takes its colours from the hour, and keeps a thin warm edge while the village sleeps. Keep such cameras within about 35 m of the lamp and their pitch above -10 degrees, or they look past its top or beyond what the camera draws.
