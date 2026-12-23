@@ -14,7 +14,7 @@ const rows = await page.evaluate(async () => {
   let lamps = 0;
   scene.traverseVisible((o) => { if (o.isPointLight || o.isSpotLight) lamps++; });
   const size = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
-  const movers = () => quality.sun.casting.reduce((n, o) => n + (o.isInstancedMesh ? 0 : o.geometry.userData.shade / 3 || size(o.geometry)), 0);
+  const movers = () => quality.sun.casting.reduce((n, o) => n + (o.isInstancedMesh ? 0 : o.geometry.userData.shade ? o.geometry.userData.shade.count / 3 : size(o.geometry)), 0);
   // shapes laid down as depth only, before painting: far cheaper than painted ones, so they have a limit of their own
   const first = () => { const f = { calls: 0, tris: 0 }; scene.traverseVisible((o) => { if (o.isMesh && o.material.name === 'first') { f.calls++; f.tris += size(o.geometry) * (o.count ?? 1); } }); return f; };
   const roads = map.layout.paths.flatMap((p) => p.pts), spots = [[map.spawn.x, map.spawn.z], ...roads.filter((_, i) => i % 2 === 0)];

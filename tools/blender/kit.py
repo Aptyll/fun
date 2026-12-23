@@ -496,8 +496,9 @@ def _route(mode):
 
 # ------------------------------------------------------------------ bake + export
 
-def bake(name, objs, res=1024, spp=12, emissive=False, margin=0.004, draft=False, attributes=False, settle=None):
-    """Pack UVs for all objs in one atlas, bake it, and export public/models/<name>.glb. `settle` may rearrange the objects before export."""
+def bake(name, objs, res=1024, spp=12, emissive=False, margin=0.004, draft=False, attributes=False, settle=None, relief=1, quality=88):
+    """Pack UVs for all objs in one atlas, bake it, and export public/models/<name>.glb. `settle` may rearrange the objects before export.
+    `relief` shrinks the pictures of relief and roughness (0.5 is half as wide): for things only seen from far off, nobody can tell. `quality` is that of the WebP files."""
     if draft:
         res, spp = res // 2, 3
     for o in objs:
@@ -539,6 +540,8 @@ def bake(name, objs, res=1024, spp=12, emissive=False, margin=0.004, draft=False
             sc.cycles.samples = 1
         bpy.ops.object.bake(type="NORMAL" if mode == "normal" else "EMIT", use_clear=True)
         imgs[mode] = im
+        if relief < 1 and mode in ("normal", "orm") and not draft:
+            im.scale(round(res * relief), round(res * relief))
         im.pack()
         print("baked", name, mode, flush=True)
     bpy.data.objects.remove(joined)
@@ -575,7 +578,7 @@ def bake(name, objs, res=1024, spp=12, emissive=False, margin=0.004, draft=False
         settle(objs)
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), use_selection=True,
-                              export_image_format="WEBP", export_image_quality=88, export_yup=True,
+                              export_image_format="WEBP", export_image_quality=quality, export_yup=True,
                               export_apply=False, export_animations=False, export_extras=True, export_attributes=attributes)
     print(f"exported {name}: {len(objs)} meshes, {tris} tris, "
           f"{os.path.getsize(os.path.join(OUT, name + '.glb')) // 1024} KB", flush=True)

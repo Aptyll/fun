@@ -13,13 +13,14 @@ Checked by `node tools/budget.mjs --map=<id>` (needs `npm run dev`), standing st
 | Draw calls in a frame | 300 | 200 | 228 |
 | Depth laid down first (see below), not counted above | 0.6 M triangles | 0.4 M | 0.55 M |
 | Real lamps (`PointLight`) on a map | 6 | 7 | 6 |
-| Moving things that cast shadows, near one view | 300 k triangles | 373 k | 359 k |
+| Moving things that cast shadows, near one view | 300 k triangles | 275 k | 262 k |
 
 The hero alone is about 67 k. Aim for 15 k triangles or fewer for an enemy that comes in groups, and 50 k for a boss.
 
 ## Rules that keep it cheap
 
 - **Place still scenery with `instanced()`.** Only the copies in view are drawn, and one model is one draw call however often it appears (`src/world/herd.ts`). Its shadow is drawn once and kept. Anything else that casts a shadow is redrawn into the sun map every frame.
+- **Let what moves cast its shadow with `casts()`** (`src/render/shade.ts`). The shadow is then drawn from fewer triangles, at most 6 mm off, which `tools/lod.ts` works out by itself for the models named there in `SHADED`. Add new enemies, bosses and people to that list if their name isn't covered. What the player looks at is always drawn whole.
 - **Let things that stand still be skipped off screen.** `roaming()` in `src/world/cards.ts` is only for effects that follow the view. For one that stands in a place but is moved about by its shader, give its shape a `boundingSphere` that covers how far it gets (`src/world/fx.ts`).
   Changing the count, visibility or matrices of still scenery is noticed, but costs one full redraw, so do not do it every frame.
 - **Hidden surfaces are not painted.** Big solid models and tree crowns are drawn twice: first only their depth, then the paint, and whatever turns out to be hidden is
@@ -117,8 +118,8 @@ F3 in the game shows frame rate, picture size, level and, in browsers that tell,
 ## Download size
 
 Commit plain `.glb` files from Blender. `npm run build` packs everything in `public/models` by itself (`tools/pack.ts`): shapes are compressed, and
-each large texture is split into a small copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play, compressed on the
-graphics card to save memory (see docs/PERFORMANCE.md).
+each large texture is split into a small AVIF copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play, compressed on the
+graphics card to save memory (see above).
 The build prints the totals. `npm run dev` skips all of this and loads the plain files.
 
 - Load models with `kit()` from `src/world/assets.ts`, or `openModel()` from `src/world/model.ts` for anything with its own structure. Published models are packed,
@@ -126,3 +127,6 @@ The build prints the totals. `npm run dev` skips all of this and loads the plain
 - Load other files in `public/models` and `public/textures` through `url()` from `src/world/files.ts`, so a new release never mixes with old cached files.
 - Models and textures only one map uses belong in that map's `skin`. They load with the map, or quietly beforehand while the hero is next door.
 - Anything not needed for the first picture (weapons, bosses, music) should load after play starts.
+- Enemies within `CLOSE` metres of the start (`src/enemies/enemies.ts`) are downloaded before play, all others right after it begins. Nobody may be seen to appear:
+  the view from the start ends about 12 m from the hero towards the camera, zoomed all the way out.
+- AVIF is slow to make. `tools/pack.ts` uses effort 2: higher settings took minutes for a build and gained a few percent.

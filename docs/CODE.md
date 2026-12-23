@@ -28,6 +28,8 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/sky/` | Time of day and weather: blends a map's moods in place. A map lists its hours and weather in `sky`; `?time=night&weather=rain,fog` holds them. Read `world.sky.weather` and `world.sky.share('night')` to follow along |
 | `src/world/world.ts` | Builds the current map and frees it on travel. The road runs in the order of `src/maps/index.ts` |
 | `src/world/tracks.ts` | Footprints pressed into snow (or sand) |
+| `src/world/closed.ts` | Which models are closed bodies, so that only their near side is drawn and their edges stay clean |
+| `src/sky/limelight.ts` | The land steps back around a fight or boss, and on the walk to a boss that still sleeps |
 | `src/world/layout.ts` | Ground questions for the current map: edge distance, path distance, height. A map's plan can hang `ledges` below its rim, each with its own outline and floor |
 | `src/world/brook.ts` | A small stream for a map without a water level: spring, bed, falls and spray |
 | `src/world/dress.ts` | Shared prop placing: cliff skirt, teleporter terrace, walls, machinery |
@@ -107,6 +109,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/scenes/` | Story scenes in the game's own world: the opening and the ending. `docs/SCENES.md` shows how to make one |
 | `src/village/` | A village that sleeps in blue dusk until its great lamp burns. `plan.ts` says what one is made of, `dawn.ts` how the light spreads, [VILLAGES.md](VILLAGES.md) the rest |
 | `src/villagers/` | The people of the villages: how they look, move, feel and spend their day. [VILLAGERS.md](VILLAGERS.md) |
+| `src/pet/` | Glim, the lantern owlet: body, behaviour, treats, growth. [PET.md](PET.md) |
 | `src/lore/`, `src/ui/book.ts` | Things to find and read, what people left behind, and the book that keeps it (key B). [LORE.md](LORE.md) says how to add one |
 | `src/talk/` | Conversations as they are written (`conversation.ts`) and the painted portraits beside them. [DIALOGUE.md](DIALOGUE.md) shows how to write one |
 

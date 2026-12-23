@@ -50,7 +50,7 @@ export const opening: Script = ({ world, hero, A, pipe, fx, scene, company }) =>
   hero.life = 0;
   world.sweep = true;
   U.uThin.value = 0.2;
-  U.uEyes.value.w = 1;
+  hero.gentle = 1;
   let t0 = 0;
   sky.touch = (m, w) => {
     const day = fullMood(m), k = t0 < MORNING ? 0 : 1; // the night ends under black
@@ -154,8 +154,7 @@ export const opening: Script = ({ world, hero, A, pipe, fx, scene, company }) =>
       before.forEach((v, i) => { lit[i].value = i === last ? 1 : v; });
       U.uFlameCol.value.setRGB(0, 0, 0);
       U.uThin.value = 1;
-      U.uEyes.value.w = 0;
-      hero.staged = null; hero.life = 1;
+      hero.staged = null; hero.life = 1; hero.gentle = 0;
       if (skipped) hero.place(START.x, START.z, START.heading);
       maren.dispose();
       hearth?.dispose();

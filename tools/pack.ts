@@ -15,6 +15,7 @@ import { type LighterRef, withLighter } from './lod.ts';
 const SMALL = { color: 1024, other: 512 };
 /** Smaller still for what the opening alone shows and for small things met later on the first map: they come with the first download, and the large copies follow while the title is up. */
 const FIRST = /^(hearth|refuge|traces)$/, SMALLER = { color: 768, other: 256 };
+// the small copies are AVIF: a third smaller than WebP, and closer to the original in bumps and shine, where WebP halves the colour detail
 const WORTH = 50_000; // splitting a texture costs a request, so it has to save at least this many bytes up front
 
 const PARTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 } as Record<string, number>;
@@ -27,7 +28,7 @@ interface Primitive { attributes: Record<string, number>; indices?: number; mode
 interface Material { pbrMetallicRoughness?: { baseColorTexture?: { index: number } }; emissiveTexture?: { index: number } }
 interface Image { name?: string; mimeType?: string; bufferView?: number; extras?: object }
 interface Gltf {
-  accessors: Accessor[]; bufferViews: View[]; buffers: { byteLength: number; extensions?: object }[]; meshes?: { primitives: Primitive[]; extras?: { lighter?: LighterRef[] } }[];
+  accessors: Accessor[]; bufferViews: View[]; buffers: { byteLength: number; extensions?: object }[]; meshes?: { primitives: Primitive[]; extras?: { lighter?: LighterRef[]; shade?: LighterRef } }[];
   images?: Image[]; materials?: Material[]; textures?: { source?: number; extensions?: { EXT_texture_webp?: { source: number } } }[];
   extensionsUsed?: string[]; extensionsRequired?: string[];
 }
@@ -57,7 +58,7 @@ export async function packModel(name: string, plain: Buffer): Promise<Packed> {
     uses.set(i, (uses.get(i) ?? 0) + 1);
     kind.set(i, k);
   }
-  const lighter = new Map((j.meshes ?? []).map((m) => [m.primitives[0], m.extras?.lighter ?? []]));
+  const lighter = new Map((j.meshes ?? []).map((m) => [m.primitives[0], [...(m.extras?.lighter ?? []), ...(m.extras?.shade ? [m.extras.shade] : [])]]));
   for (const l of [...lighter.values()].flat()) kind.set(l.index, 'INDEX');
   for (const p of prims) {
     if (p.indices === undefined || p.targets || (p.mode ?? 4) !== 4 || [p.indices, ...Object.values(p.attributes)].some((i) => uses.get(i)! > 1)) continue;
@@ -116,7 +117,7 @@ export async function packModel(name: string, plain: Buffer): Promise<Packed> {
     if (im.bufferView === undefined) return undefined;
     const v = j.bufferViews[im.bufferView], full = Uint8Array.from(bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength));
     const { width = 0 } = await sharp(full).metadata(), size = FIRST.test(name) ? SMALLER : SMALL, to = colours.has(i) ? size.color : size.other;
-    const small = width > to && im.mimeType === 'image/webp' ? await sharp(full).resize(to).webp({ quality: 82, smartSubsample: true }).toBuffer() : full;
+    const small = width > to && im.mimeType === 'image/webp' ? await sharp(full).resize(to).avif({ quality: colours.has(i) ? 68 : 60, effort: 2, chromaSubsampling: '4:4:4' }).toBuffer() : full;
     return { full, small };
   })).then((list) => list.forEach((t, i) => {
     if (!t) return;
@@ -125,6 +126,7 @@ export async function packModel(name: string, plain: Buffer): Promise<Packed> {
       const path = `${name}.${i}.webp`;
       out.set(path, t.full);
       im.extras = { ...im.extras, full: `${basename(path)}?v=${hash(t.full)}` };
+      im.mimeType = 'image/avif';
     }
     const b = split ? t.small : t.full;
     im.bufferView = views.push({ buffer: 0, byteOffset: append(b), byteLength: b.length }) - 1;
@@ -169,7 +171,7 @@ export function packModels(): Plugin {
       if (command === 'build') console.log(`models: ${mb(before)} packed to ${mb(after)}, plus ${mb(later)} of full textures fetched during play`);
       return { define: { __FILES__: JSON.stringify(files) } };
     },
-    /** While developing, models are served plain, with only their lighter versions added. */
+    /** While developing, models are served plain, with only their lighter versions and stand-ins for shadows added. */
     configureServer(server) {
       const made = new Map<string, { at: number; file: Promise<Buffer> }>();
       server.middlewares.use((req, res, next) => {

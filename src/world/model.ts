@@ -1,3 +1,4 @@
+import { decode, element } from './picture';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshopt-decoder';
@@ -14,7 +15,7 @@ export async function openModel(name: string, quiet = false): Promise<GLTF> {
   const loader = new GLTFLoader(), address = url(`models/${name}.glb`), progress = quiet ? () => {} : track(`models/${name}.glb`);
   loader.setMeshoptDecoder(MeshoptDecoder);
   loader.register((p) => {
-    p.loadImageSource = (i: number) => picture(p, i);
+    p.loadImageSource = (i: number) => picture(p, i, address);
     return { name: 'decoded-textures' };
   });
   const g = await loader.loadAsync(address, (e) => progress(e.loaded)), mats = new Set<THREE.MeshStandardMaterial>(), waits: Promise<void>[] = [];
@@ -22,7 +23,8 @@ export async function openModel(name: string, quiet = false): Promise<GLTF> {
     if (!(o instanceof THREE.Mesh)) return;
     plain(o.geometry);
     // lighter versions of scenery, worked out by tools/lod.ts
-    const { lighter } = o.userData as { lighter?: { index: number; off: number }[] };
+    const { lighter, shade } = o.userData as { lighter?: { index: number; off: number }[]; shade?: { index: number } };
+    if (shade) waits.push(g.parser.getDependency('accessor', shade.index).then((a: THREE.BufferAttribute) => { o.geometry.userData.shade = a; }));
     if (lighter) waits.push(Promise.all(lighter.map(async ({ index, off }) => ({ geo: rejoin(o.geometry, await g.parser.getDependency('accessor', index) as THREE.BufferAttribute), off }))).then((l) => lighten(o.geometry, l)));
     mats.add(o.material as THREE.MeshStandardMaterial);
   });
@@ -42,18 +44,23 @@ const PICTURES = new WeakMap<THREE.Texture, Picture>();
  * Decodes a texture inside a model away from the game's own thread, so that sending it to the card is quick. It is made from the bytes themselves,
  * because strict hosts forbid fetching blob: addresses. The <img> beside it costs little and stands in if the texture ever has to be sent again.
  */
-async function picture(p: GLTFParser, i: number): Promise<THREE.Texture> {
-  const { bufferView, mimeType } = (p.json as { images: { bufferView: number; mimeType: string }[] }).images[i];
-  const blob = new Blob([await p.getDependency('bufferView', bufferView) as ArrayBuffer], { type: mimeType }), spare = new Image(), address = URL.createObjectURL(blob);
-  const [image] = await Promise.all([
-    createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }),
-    new Promise((done, failed) => { spare.onload = done; spare.onerror = failed; spare.src = address; }),
-  ]);
-  URL.revokeObjectURL(address);
+async function picture(p: GLTFParser, i: number, model: string): Promise<THREE.Texture> {
+  const { bufferView, mimeType, extras } = (p.json as { images: { bufferView: number; mimeType: string; extras?: { full?: string } }[] }).images[i];
+  const own = new Blob([await p.getDependency('bufferView', bufferView) as ArrayBuffer], { type: mimeType });
+  // small copies are AVIF. A browser that cannot read those waits for the full picture, which is WebP
+  const { image, spare, blob } = await both(own).catch(async (e) => {
+    if (!extras?.full) throw e;
+    return both(await (await fetch(new URL(extras.full, new URL(model, document.baseURI)))).blob());
+  });
   const t = new THREE.Texture(image);
   t.needsUpdate = true;
   PICTURES.set(t, { blob, spare });
   return t;
+}
+
+async function both(blob: Blob) {
+  const plain = element(blob), [image, spare] = await Promise.all([decode(blob, plain), plain]);
+  return { image, spare, blob };
 }
 
 /** Packed normals arrive as small integers. Turned back into floats, a published model is the same to the rest of the game as one from Blender. */
