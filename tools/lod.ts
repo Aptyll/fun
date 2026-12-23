@@ -9,7 +9,11 @@ const STRAY = [0.008, 0.02];
 /** A version has to save this share of the one before it to be worth its download. */
 const WORTH = 0.15;
 /** What moves is drawn one at a time and seen up close, so it stays whole. */
-const WHOLE = /^(enemies\/|hero|weapons|wear|gatewarden|hearth)/;
+const WHOLE = /^(enemies\/|folk\/|hero$|wayfinder$|sage$|weapons|wear|gatewarden|hearth|barnaby|hester|ansel|tamsin|umber)/;
+/** What moves and throws a shadow, which is drawn anew in every frame. It gets a stand-in for its shadow alone: see src/render/shade.ts. */
+const SHADED = /^(enemies\/|folk\/|hero$|wayfinder$|sage$|gatewarden|heron|bellwether|harbourmaster|snuffer|barnaby|hester|ansel|tamsin|umber)/;
+/** How far a stand-in may stray, in metres: less than half a dot of the sun map at its sharpest, which is 1.3 cm wide. */
+const SHADE = 0.006;
 
 interface Doc {
   accessors: { bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string; sparse?: unknown }[];
@@ -20,7 +24,8 @@ export interface LighterRef { index: number; off: number }
 
 /** Adds lighter versions to a plain .glb. Files that are not still scenery come back as they were. */
 export async function withLighter(name: string, file: Buffer): Promise<Buffer> {
-  if (WHOLE.test(name)) return file;
+  const whole = WHOLE.test(name), shaded = SHADED.test(name);
+  if (whole && !shaded) return file;
   await Promise.all([S.ready, M.ready]);
   const length = file.readUInt32LE(12), j = JSON.parse(file.toString('utf8', 20, 20 + length)) as Doc, bin = file.subarray(28 + length, 28 + length + file.readUInt32LE(20 + length));
   const chunks: Uint8Array[] = [bin, Buffer.alloc(-bin.length & 3)];
@@ -39,22 +44,28 @@ export async function withLighter(name: string, file: Buffer): Promise<Buffer> {
     const pos = floats(POSITION, 3), nor = floats(NORMAL, 3), uv = floats(UV, 2), n = pos.length / 3, look = new Float32Array(n * 5), scale = S.getScale(pos, 3);
     for (let i = 0; i < n; i++) { look.set(nor.subarray(i * 3, i * 3 + 3), i * 5); look.set(uv.subarray(i * 2, i * 2 + 2), i * 5 + 3); }
     const lighter: LighterRef[] = [];
+    const keep = (out: Uint32Array, error: number): LighterRef => {
+      const order = Uint32Array.from(out), [map] = M.reorderMesh(order, true, true), back = new Uint32Array(n);
+      map.forEach((to, from) => { if (to !== 0xffffffff) back[to] = from; });
+      const bytes = wide ? new Uint8Array(order.map((v) => back[v]).buffer) : new Uint8Array(Uint16Array.from(order, (v) => back[v]).buffer), pad = -bytes.length & 3;
+      j.bufferViews.push({ buffer: 0, byteOffset: end, byteLength: bytes.length, target: 34963 });
+      chunks.push(bytes, Buffer.alloc(pad));
+      end += bytes.length + pad;
+      return { index: j.accessors.push({ bufferView: j.bufferViews.length - 1, componentType: ia.componentType, count: order.length, type: 'SCALAR' }) - 1, off: Math.max(0.001, Number((error * scale).toFixed(4))) };
+    };
     let last = index.length;
-    for (const stray of STRAY) {
+    if (!whole) for (const stray of STRAY) {
       // both weights are a share of the model's size. A normal turned by 1 counts like a surface moved by 30 cm, and a texture slid across its
       // whole width like 1 m. With less on the normals, bevels vanish and stone and metal catch the light differently.
       const turn = 0.3 / scale, slide = 1 / scale, [out, error] = S.simplifyWithAttributes(index, pos, 3, look, 5, [turn, turn, turn, slide, slide], null, 0, stray / scale);
       if (!out.length || out.length > last * (1 - WORTH)) continue;
       last = out.length;
-      const order = Uint32Array.from(out), [map] = M.reorderMesh(order, true, true), back = new Uint32Array(n);
-      map.forEach((to, from) => { if (to !== 0xffffffff) back[to] = from; });
-      const bytes = wide ? new Uint8Array(order.map((v) => back[v]).buffer) : new Uint8Array(Uint16Array.from(order, (v) => back[v]).buffer), pad = -bytes.length & 3;
-      j.bufferViews.push({ buffer: 0, byteOffset: end, byteLength: bytes.length, target: 34963 });
-      lighter.push({ index: j.accessors.push({ bufferView: j.bufferViews.length - 1, componentType: ia.componentType, count: order.length, type: 'SCALAR' }) - 1, off: Math.max(0.001, Number((error * scale).toFixed(4))) });
-      chunks.push(bytes, Buffer.alloc(pad));
-      end += bytes.length + pad;
+      lighter.push(keep(out, error));
     }
     if (lighter.length) mesh.extras = { ...mesh.extras, lighter };
+    // a shadow has no bevels and no texture, so only the shape counts
+    const [least, error] = shaded ? S.simplify(index, pos, 3, 0, SHADE / scale) : [index, 0];
+    if (least.length && least.length < index.length * (1 - WORTH)) mesh.extras = { ...mesh.extras, shade: keep(least, error) };
   }
   j.buffers[0].byteLength = end;
   let text = Buffer.from(JSON.stringify(j));

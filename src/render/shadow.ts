@@ -6,8 +6,8 @@ const REACH = 24, SLACK = 3, HALF = REACH + SLACK;
 const RESTART = 1.2, SLICES = 8;
 /** Sun movement, in radians, that calls for a fresh map: about one texel at the top of a tree. */
 const TURN = 0.0012;
-/** How far outside the picture a moving thing can stand and still throw a shadow into it. */
-const SHADE = 5;
+/** A moving thing's shadow is followed this far below its lowest point, in metres, for ground that drops away and for things in the air. */
+const FALL = 7;
 
 const still = new WeakSet<THREE.Object3D>();
 /**
@@ -40,7 +40,7 @@ export class SunShadow {
   private sight = new THREE.Frustum(); private ball = new THREE.Sphere(); private m = new THREE.Matrix4();
   private dirty = new THREE.Box2(); // part of `live` that moving things drew on last frame
   private want = { dir: new THREE.Vector3(0, 1, 0), at: new THREE.Vector3() };
-  private right = new THREE.Vector3(); private up = new THREE.Vector3(); private v = new THREE.Vector3(); private s = new THREE.Vector3();
+  private right = new THREE.Vector3(); private up = new THREE.Vector3(); private v = new THREE.Vector3(); private s = new THREE.Vector3(); private end = new THREE.Vector3();
 
   constructor(private r: THREE.WebGLRenderer, private sun: THREE.DirectionalLight, size: number) {
     Object.assign(sun.shadow.camera, { left: -HALF, right: HALF, top: HALF, bottom: -HALF, near: 1, far: 110 });
@@ -173,13 +173,20 @@ export class SunShadow {
       let near: boolean = many || !m.frustumCulled;
       if (!near) {
         if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
-        const { center, radius } = m.geometry.boundingSphere!;
-        ball.radius = SHADE + (center.length() + radius) * this.s.setFromMatrixScale(m.matrixWorld).length();
+        ball.copy((m as THREE.SkinnedMesh).boundingSphere ?? m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld);
+        ball.radius = ball.radius * 1.3 + 0.5; // limbs and cloth swing outside the shape they were modelled in
         const bone = (m as THREE.SkinnedMesh).skeleton?.bones[0];
-        near = this.sight.intersectsSphere((ball.center.setFromMatrixPosition(m.matrixWorld), ball)) || (!!bone && this.sight.intersectsSphere((ball.center.setFromMatrixPosition(bone.matrixWorld), ball)));
+        near = this.shows() || (!!bone && (ball.center.setFromMatrixPosition(bone.matrixWorld), this.shows()));
       }
       (near ? casting : away).push(m);
     }
+  }
+
+  /** Whether `ball`, or the shadow it throws, can be in the picture: the two and all that lies between them. */
+  private shows() {
+    const { center, radius } = this.ball, { dir } = this.want;
+    this.end.copy(center).addScaledVector(dir, -(radius + FALL) / Math.max(dir.y, 0.15));
+    return this.sight.planes.every((p) => Math.max(p.distanceToPoint(center), p.distanceToPoint(this.end)) >= -radius);
   }
 
   private update(scene: THREE.Object3D, camera: THREE.Camera, draw: () => void) {

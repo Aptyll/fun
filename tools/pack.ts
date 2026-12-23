@@ -27,7 +27,7 @@ interface Primitive { attributes: Record<string, number>; indices?: number; mode
 interface Material { pbrMetallicRoughness?: { baseColorTexture?: { index: number } }; emissiveTexture?: { index: number } }
 interface Image { name?: string; mimeType?: string; bufferView?: number; extras?: object }
 interface Gltf {
-  accessors: Accessor[]; bufferViews: View[]; buffers: { byteLength: number; extensions?: object }[]; meshes?: { primitives: Primitive[]; extras?: { lighter?: LighterRef[] } }[];
+  accessors: Accessor[]; bufferViews: View[]; buffers: { byteLength: number; extensions?: object }[]; meshes?: { primitives: Primitive[]; extras?: { lighter?: LighterRef[]; shade?: LighterRef } }[];
   images?: Image[]; materials?: Material[]; textures?: { source?: number; extensions?: { EXT_texture_webp?: { source: number } } }[];
   extensionsUsed?: string[]; extensionsRequired?: string[];
 }
@@ -57,7 +57,7 @@ export async function packModel(name: string, plain: Buffer): Promise<Packed> {
     uses.set(i, (uses.get(i) ?? 0) + 1);
     kind.set(i, k);
   }
-  const lighter = new Map((j.meshes ?? []).map((m) => [m.primitives[0], m.extras?.lighter ?? []]));
+  const lighter = new Map((j.meshes ?? []).map((m) => [m.primitives[0], [...(m.extras?.lighter ?? []), ...(m.extras?.shade ? [m.extras.shade] : [])]]));
   for (const l of [...lighter.values()].flat()) kind.set(l.index, 'INDEX');
   for (const p of prims) {
     if (p.indices === undefined || p.targets || (p.mode ?? 4) !== 4 || [p.indices, ...Object.values(p.attributes)].some((i) => uses.get(i)! > 1)) continue;
@@ -169,7 +169,7 @@ export function packModels(): Plugin {
       if (command === 'build') console.log(`models: ${mb(before)} packed to ${mb(after)}, plus ${mb(later)} of full textures fetched during play`);
       return { define: { __FILES__: JSON.stringify(files) } };
     },
-    /** While developing, models are served plain, with only their lighter versions added. */
+    /** While developing, models are served plain, with only their lighter versions and stand-ins for shadows added. */
     configureServer(server) {
       const made = new Map<string, { at: number; file: Promise<Buffer> }>();
       server.middlewares.use((req, res, next) => {
