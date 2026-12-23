@@ -29,12 +29,17 @@ export const STEPS = [120, 560, 1450, 2600];
 /** No single enemy counts for more than this, so a boss brings one choice and not all of them. */
 const MOST = 600;
 
-export interface SavedForms { earned: number; picked: Partial<Record<Ability, FormId>> }
+/** `picked` may also hold abilities or forms this version does not know. */
+export interface SavedForms { version: number; earned: number; picked: Record<string, string> }
+/** Goes up when the meaning of a stored field changes. Saves without one are from before there were versions, and read the same. */
+const VERSION = 1;
 
 /** Which form each ability has taken, and how many choices the player has earned. */
 export class Forms {
   private earned = 0;
   private picked = new Map<Ability, FormId>();
+  /** Choices made in a newer version, kept so they are there again when that version is. */
+  private aside = new Map<string, string>();
   private watchers = new Set<(opened: boolean) => void>();
   /** Called with everything worth remembering after each change. */
   keep: (all: SavedForms) => void = () => {};
@@ -42,7 +47,7 @@ export class Forms {
   has(id: FormId) { for (const f of this.picked.values()) if (f === id) return true; return false; }
   of(move: Ability) { return this.picked.get(move); }
   /** Choices earned but not made yet. */
-  get spare() { return STEPS.filter((s) => s <= this.earned).length - this.picked.size; }
+  get spare() { return Math.max(0, STEPS.filter((s) => s <= this.earned).length - this.picked.size); }
   /** 0 to 1 on the way to the next choice, or null when all have been earned. */
   get progress() {
     const i = STEPS.findIndex((s) => s > this.earned), from = STEPS[i - 1] ?? 0;
@@ -55,6 +60,7 @@ export class Forms {
     if (this.picked.get(move) === id) this.picked.delete(move);
     else if (this.picked.has(move) || this.spare > 0) this.picked.set(move, id);
     else return false;
+    this.aside.delete(move);
     this.changed(false);
     return true;
   }
@@ -62,18 +68,20 @@ export class Forms {
   /** An enemy with this much health was beaten. */
   learn(health: number) {
     const before = this.spare;
-    this.earned = Math.min(STEPS.at(-1)!, this.earned + Math.min(MOST, health));
+    this.earned += Math.min(MOST, health); // counts on after the last step, in case a later version adds one
     this.changed(this.spare > before);
   }
 
-  /** Takes over what was saved. Anything damaged or unknown is left out. */
+  /** Takes over what was saved. Damaged parts are left out one by one. A form once chosen stays, even if `STEPS` has been raised since. */
   fill(saved: unknown) {
-    const s = (saved && typeof saved === 'object' ? saved : {}) as Partial<SavedForms>;
-    this.earned = Number.isFinite(s.earned) ? Math.min(STEPS.at(-1)!, Math.max(0, s.earned!)) : 0;
+    const s = (saved && typeof saved === 'object' ? saved : {}) as { earned?: unknown; picked?: unknown };
+    this.earned = Number.isFinite(s.earned) ? Math.max(0, s.earned as number) : 0;
     this.picked.clear();
-    for (const a of ABILITIES) {
-      const id = s.picked?.[a.move];
-      if (this.spare > 0 && a.forms.some((f) => f.id === id)) this.picked.set(a.move, id!);
+    this.aside.clear();
+    for (const [move, id] of Object.entries(s.picked && typeof s.picked === 'object' ? s.picked : {})) {
+      const form = ABILITIES.find((a) => a.move === move)?.forms.find((f) => f.id === id);
+      if (form) this.picked.set(move as Ability, form.id);
+      else if (typeof id === 'string') this.aside.set(move, id);
     }
     for (const w of this.watchers) w(false);
   }
@@ -82,7 +90,7 @@ export class Forms {
   watch(w: (opened: boolean) => void) { this.watchers.add(w); }
 
   private changed(opened: boolean) {
-    this.keep({ earned: this.earned, picked: Object.fromEntries(this.picked) });
+    this.keep({ version: VERSION, earned: this.earned, picked: Object.fromEntries([...this.aside, ...this.picked]) });
     for (const w of this.watchers) w(opened);
   }
 }
