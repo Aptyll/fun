@@ -343,7 +343,43 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, abilities, fall, input, quests, combat, warnings, fight, loot, enemies, boss, stage, scenes: { opening, ending: ending(() => lamp) } as Record<string, Script>, openLamp, preview, camera, sun, quality, U, tick, mixer, sounds, keys, buttons, settings, set, help,
+        // For the tools. One name to a line, in order: a shared line clashes in every merge
+        abilities,
+        boss,
+        buttons,
+        camera,
+        combat,
+        enemies,
+        fall,
+        fight,
+        healthBar,
+        help,
+        hero,
+        input,
+        keys,
+        loot,
+        mixer,
+        openLamp,
+        pipe,
+        preview,
+        quality,
+        quests,
+        renderer,
+        scene,
+        scenes: { opening, ending: ending(() => lamp) } as Record<string, Script>,
+        set,
+        settings,
+        skills,
+        sounds,
+        stage,
+        sun,
+        THREE,
+        tick,
+        U,
+        warnings,
+        get props() { return props; },
+        get world() { return world; },
+        travel: (id: string) => travel(MAPS[id]).then(refine),
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -404,7 +440,26 @@ async function start() {
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
   gamepad.onPress = () => { mixer.wake(); stage.nudge(); };
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, loot, hero, fight, combat, fall, warnings, boss, get props() { return props; }, mixer, music, sounds, action, input, quests, stage, get world() { return world; }, get map() { return world.map.id; } } });
+  if (query.has('debug')) Object.assign(window, { fun: { // one name to a line here too
+    action,
+    boss,
+    combat,
+    fall,
+    fight,
+    hero,
+    input,
+    loot,
+    mixer,
+    music,
+    quests,
+    sounds,
+    stage,
+    THREE,
+    warnings,
+    get props() { return props; },
+    get world() { return world; },
+    get map() { return world.map.id; },
+  } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   if (preview) help.say('Plays by itself. Take over any time: click to walk or attack, 5 drops one of each rarity.');

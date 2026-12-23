@@ -103,6 +103,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/check.mjs` | The automatic check on every pull request: starts, walks, attacks, crosses every map, download size. Rules live in `tools/checks/` |
 | `tools/atlas/` | Paints the travel map from the running game: `node tools/atlas/render.mjs [place]` with the dev server up, then `python3 tools/atlas/paint.py`. Run it again when a place changes much |
 | `tools/look.mjs` | Guards the look: compares fixed views of all maps with the accepted pictures in `docs/look/` and fails if one got darker, greyer, softer or lost a light. Run it before merging anything visible; `--accept` keeps a new look that is better |
+| `tools/merge-line.mjs` | Merges pull requests labelled `merge`, several tested together. Runs on GitHub, see `.github/workflows/merge.yml` |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison; `--map=bellfrost` for another map |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world, `--wear=cloak-rare,mail-rare` puts gear on |
 | `tools/worn.mjs` | Every rarity of worn gear from the game camera |
