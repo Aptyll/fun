@@ -4,7 +4,7 @@ import { U } from './render/material';
 import { CHOICES } from './render/governor';
 import { Quality } from './render/quality';
 import { SunShadow } from './render/shadow';
-import { after, FIRST, MAPS } from './maps';
+import { after, FIRST, MAPS, ROUTE } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets, prefetch } from './world/assets';
 import { refine, survive } from './world/refine';
@@ -31,6 +31,7 @@ import { type Find, Props } from './props/props';
 import { read, write } from './game/save';
 import { found } from './props/found';
 import { Fall } from './game/fall';
+import * as journey from './game/journey';
 import { onSetting } from './game/settings';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
@@ -38,6 +39,7 @@ import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { Input } from './input/input';
 import { Quests } from './quests/quests';
+import { atlas, loadAtlas } from './ui/atlas';
 import { Caption } from './ui/caption';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
@@ -253,14 +255,15 @@ async function start() {
     focus.set(hero.pos.x, 0.8, hero.pos.z);
     if (!still) void prefetch(after(next).skin);
   };
-  const jump = async () => {
-    const next = after(world.map);
+  journey.arrive(world.map.id);
+  const jump = async (next: MapDef) => {
     travelling = true;
     sign.style.opacity = '0';
     loading.lower(next.loading);
     try {
       await wait(450); // the veil closes first
       await travel(next);
+      journey.arrive(next.id, true);
       sign.textContent = next.name;
       caption.arrive(next.name);
       sign.style.opacity = '1';
@@ -279,10 +282,11 @@ async function start() {
     if (preview || after(world.map) === world.map) return;
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7 && !hero.down;
     if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
-    if (on && world.charge === 0) { sign.textContent = `To ${after(world.map).name}`; sign.style.opacity = '1'; }
-    if (!on && armed && world.charge > 0) sign.style.opacity = '0';
-    world.charge = THREE.MathUtils.clamp(world.charge + (on ? dt / 1.5 : -dt * 2), 0, 1);
-    if (world.charge === 1) void jump();
+    if (on && world.charge === 0) loadAtlas();
+    world.charge = THREE.MathUtils.clamp(world.charge + (on ? dt / 0.9 : -dt * 2), 0, 1);
+    if (world.charge < 1 || busy()) return;
+    armed = false; // whoever stays has to step off before the map opens again
+    atlas({ route: ROUTE, here: world.map.id, been: journey.been, ahead: journey.ahead(ROUTE), restored: (id) => !!quests && journey.restored(quests.log, id), go: (id) => void jump(MAPS[id]) });
   };
 
   if (still) {
@@ -410,7 +414,7 @@ async function start() {
   };
   await pipe.warm(scene, fx, camera);
   if (!preview) caption.arrive(world.map.name);
-  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); void refine().then(() => prefetch(after(world.map).skin)); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); void refine().then(() => { void loadAtlas(); return prefetch(after(world.map).skin); }); });
 }
 
 start().catch((e) => {

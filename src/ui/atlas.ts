@@ -1,0 +1,147 @@
+import css from './atlas.css?inline';
+import { close, open } from './screens';
+import './theme';
+
+const style = document.createElement('style');
+style.textContent = css;
+document.head.append(style);
+
+export interface Place { id: string; name: string }
+export interface Journey {
+  /** Every place, in the order of the road. */
+  route: Place[];
+  /** Where the hero is now. */
+  here: string;
+  been(id: string): boolean;
+  /** The next place along the road that has not been seen, which can be chosen too. */
+  ahead?: string;
+  /** The hero has given this place its light back. */
+  restored(id: string): boolean;
+  /** Runs once the hero has walked along the road to the chosen place. The map fades by itself. */
+  go(id: string): void;
+  /** Runs when the player stays. */
+  stay?(): void;
+}
+
+type P = [number, number];
+/** The painting: 1600 by 900. `at` is an island's middle, `foot` where the hero stands on it. tools/atlas makes the pictures. */
+const SPOTS: Record<string, { at: P; foot: P }> = {
+  autumn: { at: [262, 590], foot: [232, 615] },
+  bellfrost: { at: [522, 262], foot: [512, 290] },
+  moonwater: { at: [800, 590], foot: [836, 640] },
+  reach: { at: [1078, 262], foot: [1040, 312] },
+  glasswood: { at: [1338, 590], foot: [1372, 640] },
+};
+/** The road from each place to the next. */
+const ROADS = ['M420 640 C560 660 640 560 560 390', 'M700 280 C830 270 700 400 780 480', 'M960 640 C1100 660 1190 560 1110 390', 'M1255 280 C1385 270 1270 400 1330 480'];
+const LAMPS_AT = [0.3, 0.56, 0.8];
+
+const file = (name: string) => `${import.meta.env.BASE_URL}atlas/${name}.webp`;
+const LAMP = `<circle class="atlas-glow" cx="13" cy="-25" r="30" fill="url(#atlas-glow)"/>
+  <path class="atlas-iron" d="M0 0V-34Q0 -43 8 -42Q13 -41 13 -34"/><path class="atlas-glass" d="M8 -31L10 -34H16L18 -31L16.5 -20H9.5Z"/>
+  <path class="atlas-flame" d="M8 -31L10 -34H16L18 -31L16.5 -20H9.5Z" fill="#ffe2a0" stroke="#7a3f1c" stroke-width="1.6"/>`;
+const GLOW = '<radialGradient id="atlas-glow"><stop offset="0" stop-color="#ffd58a" stop-opacity=".95"/><stop offset=".35" stop-color="#f0a040" stop-opacity=".42"/><stop offset="1" stop-color="#f0a040" stop-opacity="0"/></radialGradient>';
+
+/** The same scatter on every opening. */
+const chance = (a: number, b: number) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+let pictures: Promise<unknown> | undefined;
+/** Fetches the painting ahead of time, so the map opens at once. */
+export const loadAtlas = () => (pictures ??= Promise.allSettled(['mist', 'hero', ...Object.keys(SPOTS)].map((n) => { const i = new Image(); i.src = file(n); return i.decode(); })));
+
+/** Opens the map of the Lamp Road. The player picks a place or stays. */
+export function atlas(j: Journey) {
+  void loadAtlas();
+  const root = document.createElement('section'), route = j.route.filter((p) => SPOTS[p.id]), index = (id: string) => route.findIndex((p) => p.id === id);
+  root.dataset.screen = 'atlas';
+  root.setAttribute('aria-label', 'The Lamp Road');
+  const can = (id: string) => j.been(id) || id === j.ahead, known = (id: string | undefined) => !!id && can(id);
+  const when = (i: number) => `--when:${(0.25 + i * 0.22).toFixed(2)}s`; // the lamps catch one after another, along the road
+  // where one Enter leads: on to somewhere new, or else to the next place along
+  const first = j.ahead ?? route.slice(index(j.here) + 1).concat(route).find((p) => can(p.id) && p.id !== j.here)?.id ?? j.here;
+  root.innerHTML = `<div class="atlas-mist" style="background-image:url('${file('mist')}')"></div>
+    <div class="atlas-stage"><h2>The Lamp Road</h2>
+      <svg class="atlas-road" viewBox="0 0 1600 900" aria-hidden="true"><defs>${GLOW}</defs>${ROADS.slice(0, route.length - 1).map((d, i) => `
+        <g class="${j.restored(route[i].id) ? 'lit' : ''} ${known(route[i + 1].id) ? '' : 'far'}" style="${when(i + 0.5)}"><path class="atlas-shine" d="${d}"/><path class="atlas-bed" d="${d}"/></g>`).join('')}</svg>
+      ${route.map(({ id, name }, i) => {
+        const [x, y] = SPOTS[id].at, lit = j.restored(id), state = id === j.here ? 'You are here' : !can(id) ? 'Lost in the mist' : j.been(id) ? '' : 'Not seen yet';
+        const label = [can(id) ? name : 'Unknown place', state, can(id) ? (lit ? 'Lamp lit' : 'Lamp dark') : ''].filter(Boolean).join('. ');
+        return `<button class="atlas-place ${lit ? 'lit' : ''} ${j.been(id) ? '' : 'next'}" data-place="${id}" aria-label="${label}" style="left:${x / 16}%;top:${y / 9}%;${when(i)}" ${can(id) ? '' : 'disabled'} ${id === first ? 'autofocus' : ''}>
+          <img src="${file(id)}" alt="" draggable="false">${can(id) ? `<span class="atlas-name"><svg viewBox="-4 -46 30 46">${LAMP}</svg>${name}</span>` : ''}</button>`;
+      }).join('')}
+      <img class="atlas-hero" src="${file('hero')}" alt="">
+      <button class="ui-item ui-small" data-back>Stay here</button>
+    </div>`;
+
+  const roads = [...root.querySelectorAll<SVGPathElement>('.atlas-bed')], hero = root.querySelector<HTMLElement>('.atlas-hero')!, places = [...root.querySelectorAll<HTMLButtonElement>('.atlas-place')];
+  // paving, with lamps beside it
+  const svg = root.querySelector('svg.atlas-road')!;
+  roads.forEach((road, i) => {
+    const n = road.getTotalLength();
+    let stones = '';
+    for (let d = 4, k = 0; d < n; k++) {
+      const long = 10 + chance(i, k) * 8, a = road.getPointAtLength(d), b = road.getPointAtLength(Math.min(n, d + long)), l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l, split = (chance(i, k + 50) - 0.5) * 7, c = (v: number) => (chance(i, k * 7 + v) - 0.5) * 3.4;
+      // two stones side by side, none of them square; the picture is seen at a slant, so the road is flatter where it runs across
+      const w = 9.5 - Math.abs(ny) * 2.5, at = (p: DOMPoint, off: number, v: number) => `${(p.x + nx * off + c(v)).toFixed(1)} ${(p.y + ny * off + c(v + 1)).toFixed(1)}`;
+      for (const [from, to, v] of [[-w, split - 0.9, 0], [split + 0.9, w, 3]]) stones += `<path class="atlas-stone" opacity="${(0.72 + chance(i, k * 3 + v) * 0.28).toFixed(2)}" d="M${at(a, from, v)}L${at(b, from, v + 1)}L${at(b, to, v + 2)}L${at(a, to, v + 3)}Z"/>`;
+      d += long + 2.6;
+    }
+    road.insertAdjacentHTML('afterend', stones);
+    for (const at of LAMPS_AT) {
+      const { x, y } = road.getPointAtLength(n * at), g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('transform', `translate(${(x + 12).toFixed(1)} ${(y + 3).toFixed(1)}) scale(.8)`);
+      g.setAttribute('class', road.parentElement!.getAttribute('class')!);
+      g.setAttribute('style', when(i + at));
+      g.innerHTML = LAMP;
+      svg.append(g);
+    }
+  });
+  const stand = ([x, y]: P, hop = 0) => `translate(calc(${x.toFixed(1)} * var(--u) - 50%), calc(${(y - hop).toFixed(1)} * var(--u) - 100%))`;
+  hero.style.transform = stand(SPOTS[j.here]?.foot ?? [800, 450]);
+
+  /** Walks the hero along the road, which takes about a second however far it is. */
+  const walk = async (to: string) => {
+    const a = index(j.here), b = index(to), way: P[] = [SPOTS[j.here].foot], on = Math.sign(b - a);
+    for (let i = a; i !== b; i += on) {
+      const road = roads[on > 0 ? i : i - 1], n = road.getTotalLength();
+      for (let k = 0; k <= 10; k++) { const { x, y } = road.getPointAtLength(n * (on > 0 ? k : 10 - k) / 10); way.push([x, y + 5]); }
+      way.push(SPOTS[route[i + on].id].foot);
+    }
+    const far = way.map((p, i) => (i ? Math.hypot(p[0] - way[i - 1][0], p[1] - way[i - 1][1]) : 0)), all = far.reduce((n, d) => n + d, 0);
+    let gone = 0;
+    const frames = way.map((p, i) => { gone += far[i]; return { transform: stand(p, i % 2 && i < way.length - 1 ? 7 : 0), offset: Math.min(1, gone / all) }; });
+    await hero.animate(frames, { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 800 + 250 * Math.abs(b - a), easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
+  };
+
+  let going = false;
+  const gone = () => { close(root); root.remove(); };
+  const stay = () => { if (going) return; gone(); j.stay?.(); };
+  const choose = async (id: string) => {
+    if (going) return;
+    if (id === j.here) return stay();
+    going = true;
+    await walk(id);
+    j.go(id);
+    root.classList.add('leaving'); // the loading screen is closing underneath
+    setTimeout(gone, 420);
+  };
+  for (const b of places) {
+    b.onclick = () => void choose(b.dataset.place!);
+    b.onpointermove = () => { if (!b.disabled && !going && document.activeElement !== b) b.focus({ preventScroll: true }); };
+  }
+  root.querySelector<HTMLElement>('[data-back]')!.onclick = stay;
+  // left and right follow the road; up and down step to the neighbour that lies that way
+  root.addEventListener('keydown', (e) => {
+    const way = /^Arrow(Left|Right|Up|Down)$/.exec(e.code)?.[1];
+    if (!way) return;
+    e.preventDefault();
+    const open = places.filter((b) => !b.disabled), i = open.indexOf(document.activeElement as HTMLButtonElement), out = root.querySelector<HTMLElement>('[data-back]')!;
+    if (i < 0) { (way === 'Down' ? undefined : root.querySelector<HTMLElement>(`[data-place="${first}"]`))?.focus(); return; }
+    if (way === 'Left' || way === 'Right') { open[i + (way === 'Right' ? 1 : -1)]?.focus(); return; }
+    const y = (b?: HTMLElement) => (b ? SPOTS[b.dataset.place!].at[1] : NaN), up = way === 'Up' ? -1 : 1;
+    const to = [open[i + 1], open[i - 1]].find((b) => (y(b) - y(open[i])) * up > 50);
+    if (to) to.focus(); else if (way === 'Down') out.focus();
+  });
+  open(root, { back: stay });
+}
