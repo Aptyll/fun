@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { settings } from '../../game/settings';
 import { patch, U } from '../../render/material';
 import type { Pipeline } from '../../render/pipeline';
@@ -44,7 +45,7 @@ export class LakeIce {
     for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 0.86 + 0.3 * Math.sin(a * 2 + 1); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
     const flat = slab.toNonIndexed(); flat.computeVertexNormals();
     this.floes = new THREE.InstancedMesh(flat, patch(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.36, 0.64, 0.76), roughness: 0.25 }), { rim: 0.8, snow: 0.6 }), most * FLOES);
-    const g = new THREE.IcosahedronGeometry(1, 3), b = g.getAttribute('position'), n = V();
+    const ico = new THREE.IcosahedronGeometry(1, 5).deleteAttribute('normal').deleteAttribute('uv'), g = mergeVertices(ico), b = g.getAttribute('position'), n = V(); // joined corners shade round, as snow does
     const lumps = Array.from({ length: 14 }, () => V(r() - 0.5, r() - 0.5, r() - 0.5).normalize());
     for (let i = 0; i < b.count; i++) { n.fromBufferAttribute(b, i); const k = 0.90 + 0.13 * lumps.reduce((m, l) => Math.max(m, l.dot(n) > 0.75 ? (l.dot(n) - 0.75) * 4 : 0), 0); b.setXYZ(i, n.x * k, n.y * k, n.z * k); }
     g.computeVertexNormals();

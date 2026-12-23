@@ -54,6 +54,47 @@ export default {
     hero.health.current = hero.health.max;
     return wrong;
   },
+  'after a fall enemies keep half their wounds, and mend them all when the hero runs': () => {
+    const { hero, fight, enemies, warnings, fall, THREE, U } = fun, still = new THREE.Vector3(), { encounters, spawn } = places.world.map, { at, waves } = encounters.find((e) => e.waves.flat().some((s) => s.kind === 'scrapjaw'));
+    const spot = waves.flat().find((s) => s.kind === 'scrapjaw'), foe = enemies.all.find((e) => e.kind === 'scrapjaw' && Math.hypot(e.home.x - spot.x, e.home.z - spot.z) < 0.5);
+    if (!foe) return 'The first Scrapjaw is missing';
+    let t = 900;
+    const run = (seconds, until) => { for (let i = 0; i < seconds * 60; i++) { t += 1 / 60; U.uTime.value = t; fall.update(1 / 60); warnings.update(t); hero.update(1 / 60, t, still); enemies.update(1 / 60, t); if (until?.()) return; } };
+    const meet = () => { hero.place(foe.home.x + 3, foe.home.z, 0); hero.health.current = hero.health.max; run(4, () => foe.hunting); foe.health.current = foe.health.max * 0.4; };
+    const after = () => { hero.place(foe.home.x + 24, foe.home.z, 0); run(16, () => foe.asleep); return foe.health.ratio; };
+    meet();
+    if (!foe.hunting) return 'It did not wake';
+    fight.strike(hero, { from: null, damage: 1e6, kind: 'test' });
+    run(5, () => !hero.down);
+    const fallen = after();
+    meet();
+    const ran = after();
+    fight.strike(foe, { from: null, damage: 1e6, kind: 'test' });
+    run(3);
+    hero.place(spawn.x, spawn.z, spawn.heading);
+    hero.health.current = hero.health.max;
+    if (Math.abs(fallen - 0.7) > 0.03) return `After a fall it stood at ${Math.round(fallen * 100)}% of its health instead of 70%`;
+    if (ran < 0.99) return `After the hero ran it stood at ${Math.round(ran * 100)}%`;
+  },
+  'a Rustling finds the open side of a nook': () => {
+    if (places.world.map.id !== 'autumn') return;
+    const { hero, enemies, warnings, fight, THREE, U } = fun, still = new THREE.Vector3(), { spawn } = places.world.map, x = -2.27, z = 4.71; // between three rocks, open to a fifth of the sides
+    const late = [];
+    let t = 1500;
+    for (const [dx, dz] of [[3, 1], [-3, 2], [1, -3.2]]) {
+      hero.place(x, z, 0);
+      const foe = enemies.spawn('rustling', x + dx, z + dz);
+      foe.rouse();
+      let after = 0;
+      for (; after < 8 && !foe.attacking; after += 1 / 60) { t += 1 / 60; U.uTime.value = t; warnings.update(t); hero.update(1 / 60, t, still); enemies.update(1 / 60, t); }
+      if (after >= 8) late.push(`from ${dx}, ${dz}`);
+      fight.strike(foe, { from: null, damage: 1e6, kind: 'test' });
+      for (let i = 0; i < 200; i++) { t += 1 / 60; enemies.update(1 / 60, t); }
+    }
+    hero.place(spawn.x, spawn.z, spawn.heading);
+    hero.health.current = hero.health.max;
+    if (late.length) return `It never leapt within 8 s, coming ${late.join(' and ')}`;
+  },
   'an enemy behind a wall keeps moving instead of standing there': () => {
     if (places.world.map.id !== 'autumn') return;
     const { hero, fight, enemies, warnings, THREE } = fun, still = new THREE.Vector3(), { spawn } = places.world.map, x = -14.8, z = -11.6; // a nook that once held a Rustling for good

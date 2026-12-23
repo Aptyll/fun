@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
-import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
 
 export const RUINBOUND: Nature = {
-  kind: 'ruinbound', surface: 'stone', health: 290, damage: 15, radius: 1.05, height: 2.9, weight: 9, scale: 1, nimble: 3, turning: 1.7, menace: 0.7,
+  kind: 'ruinbound', surface: 'stone', health: 290, damage: 15, radius: 1.05, height: 2.9, weight: 9, scale: 1, nimble: 3, turning: 1.7, menace: 0.7, balance: { size: 9, opens: 2.2, gain: 1 },
 };
 
 const SHUT = 0.6, OPEN = 1.6; // share of a blow that gets through while its chest is closed, and while it stands open
@@ -15,7 +14,6 @@ const AHEAD = 2.35, WIDE = 2.05; // where the slam lands, and how wide
 const SWEEP = 0.95, SWEEP_HOLD = 0.4, REACH = 3.5, ARC = 1.25, SWUNG = 0.9; // for whoever stays close or gets beside it
 const DRAG = 1.15, DRAG_HOLD = 0.6, LONG = 8.5, NARROW = 1.7, RIDGE_SPENT = 1.4; // a ridge of stone thrown up toward whoever keeps away
 const AGAIN = 0.75; // an elite slams twice, this many seconds after the first
-const JOLTS = 3; // heavy blows that knock it off balance
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 /**
@@ -26,7 +24,7 @@ export class Ruinbound extends Enemy {
   protected lasting = ['body', 'chest', 'slab_l', 'slab_r', 'arm_l', 'hand_l', 'arm_r', 'hand_r', 'leg_l', 'leg_r', 'shin_l', 'shin_r', 'rubble']; // the light goes out first
   protected puffs = 4;
   private feet: Feet;
-  private wait: number; private ridge = 3; private slams = 0; private jolts = 0; private jolted = 0;
+  private wait: number; private ridge = 3; private slams = 0;
   // eased pose values. The drum goes round its shoulder: angle from hanging (0) over ahead (90) to overhead (180), and distance
   private sink = 1; private gape = 0; private swing = 50; private far = 2.2; private across = -1.4; private round = 0; private around = 0; private lean = 0; private twist = 0; private bright = 0; private thud = 0; private shake = 0;
   private drum = new THREE.Vector3(); private fist = new THREE.Vector3(); private set = false;
@@ -47,21 +45,15 @@ export class Ruinbound extends Enemy {
 
   lets() { return this.bare ? OPEN : SHUT; }
 
-  /** Heavy blows add up. Lighter ones only chip at it. */
-  protected stagger(hit: Hit) {
-    if (hit.power <= 1.4 || this.state === 'stagger') return false;
-    this.jolted = 6;
-    if (++this.jolts < JOLTS) return false;
-    this.jolts = 0; this.slams = 0;
-    return true;
-  }
+  /** Far too heavy to flinch. When its balance breaks, its chest falls open. */
+  protected stagger() { return false; }
+  protected override broken() { this.slams = 0; }
 
   protected think(dt: number) {
     const { hero, warnings, rnd } = this.arena, to = this.toHero(P), d = to.length(), size = this.body.root.scale.x;
     if (d > 1e-3) to.divideScalar(d);
     const facing = Math.atan2(to.x, to.z), off = Math.abs(wrap(facing - this.heading));
     this.wait -= dt * DIFFICULTY.tempo; this.ridge -= dt * DIFFICULTY.tempo;
-    if ((this.jolted -= dt) < 0) this.jolts = 0;
     switch (this.state) {
       case 'wake':
         if (this.age > 0.5) this.face = facing;
@@ -115,7 +107,7 @@ export class Ruinbound extends Enemy {
         else if (this.age > SPENT) { this.wait = 0.7 + rnd() * 0.6; this.go('stalk'); }
         break;
       case 'stagger':
-        if (this.age > 2.2) { this.wait = 0.6; this.go('stalk'); }
+        if (this.age > 0.6) { this.wait = 0.6; this.go('stalk'); }
         break;
     }
   }
@@ -141,7 +133,7 @@ export class Ruinbound extends Enemy {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x + this.home.z * 1.3, asleep = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
     const slam = state === 'slam', drag = state === 'drag', full = slam ? LIFT : DRAG;
     const up = slam || drag ? ease(0, full * 0.62, age) * (1 - ease(full - 0.15, full, age)) : 0, down = slam || drag ? ease(full - 0.15, full, age) : 0;
-    const stuck = state === 'open' ? 1 - ease(SPENT - 0.6, SPENT, age) : 0, dazed = state === 'stagger' ? 1 - ease(1.7, 2.2, age) : 0, bare = Math.max(stuck, dazed);
+    const stuck = state === 'open' ? 1 - ease(SPENT - 0.6, SPENT, age) : 0, dazed = state === 'stagger' ? 1 - ease(0.25, 0.6, age) : 0, bare = Math.max(stuck, dazed);
     const wound = state === 'sweep' ? ease(0, SWEEP * 0.6, age) : 0, through = state === 'sweep' ? ease(SWEEP - 0.17, SWEEP + 0.03, age) : state === 'swung' ? 1 : 0, sweeping = state === 'sweep' ? ease(0, 0.3, age) : state === 'swung' ? 1 - ease(SWUNG * 0.45, SWUNG, age) : 0;
     const quick = down > 0 || (state === 'open' && age < 0.2);
     this.sink = damp(this.sink, asleep ? 1 : 0, asleep ? 2.5 : 3.6, dt);
@@ -154,7 +146,7 @@ export class Ruinbound extends Enemy {
     this.lean = damp(this.lean, down || stuck ? 0.62 : -up * 0.26 + dazed * 0.3 + Math.min(0.1, v * 0.05), quick ? 30 : 8, dt);
     this.twist = damp(this.twist, (state === 'sweep' || state === 'swung' ? -wound * 0.55 + through * 1.15 : 0) + up * -0.18, through ? 30 : 9, dt);
     this.thud = damp(this.thud, 0, 9, dt);
-    this.shake = damp(this.shake, (state === 'wake' ? Math.sin(Math.PI * Math.min(1, age / 1.3)) : 0) + up * 0.3 + (this.jolts > 0 ? 0.25 : 0), 12, dt);
+    this.shake = damp(this.shake, (state === 'wake' ? Math.sin(Math.PI * Math.min(1, age / 1.3)) : 0) + up * 0.3 + (0), 12, dt);
     this.bright = damp(this.bright, asleep ? 0.02 : 0.75 + up * 1.7 + wound * (1 - through) * 1.6 + this.gape * (1.3 + 0.5 * Math.sin(t * 9)), 10, dt);
     body.glow = this.bright;
 

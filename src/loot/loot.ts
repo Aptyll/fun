@@ -4,7 +4,7 @@ import { floorAt, glide } from '../game/ground';
 import { settings } from '../game/settings';
 import type { Hero } from '../hero/hero';
 import { RARITY, type CombatFx, type LootDrop, type Rarity } from '../world/combatfx';
-import type { Gear } from './gear';
+import { BAG, type Gear } from './gear';
 import { makeItem, makePiece, meltValue, nameOf, RARITIES, SLOTS, slotOf, type Item, type Slot } from './items';
 import type { Look } from './look';
 import { isMake, MAKES, type Make } from './maketable';
@@ -33,7 +33,7 @@ export interface DropOptions {
   /** Where it flies out from, such as an open lid. Default: just above the landing spot. */ from?: THREE.Vector3;
   /** A finished item instead of a random one. */ item?: Item;
 }
-interface Lying { item: Item; beam: LootDrop; model: THREE.Object3D; label: HTMLElement; from: THREE.Vector3; born: number; turn: number; full: boolean }
+interface Lying { item: Item; beam: LootDrop; model: THREE.Object3D; label: HTMLElement; from: THREE.Vector3; born: number; turn: number; full: boolean; /** Where a helper holds it on the way to the hero. */ held?: THREE.Vector3 }
 
 const CSS = `
 .loot { position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap; font: 500 calc(16px * var(--text-size, 1))/1.25 var(--text, Georgia, serif); letter-spacing: .02em; text-shadow: 0 1px 2px #000, 0 0 8px #000c;
@@ -153,6 +153,18 @@ export class Loot {
     return { any: this.lying.length > 0, at: this.lying.filter((l) => this.time - l.born > seconds).sort((a, b) => far(a) - far(b))[0]?.beam.at };
   }
 
+  /** Something left lying out of reach for `seconds`, for a helper to bring: the nearest to `who`, no further than `far` from the hero. Null while the bag has no room. */
+  stray(who: THREE.Vector3, seconds: number, far: number) {
+    const { hero, gear } = this;
+    if (gear.bag.length >= BAG) return null;
+    const near = (l: Lying) => l.beam.at.distanceToSquared(who);
+    return this.lying.filter((l) => !l.held && !l.full && this.time - l.born > FLIGHT + seconds && l.beam.at.distanceTo(hero.pos) < far).sort((a, b) => near(a) - near(b)).map((l) => ({
+      at: l.beam.at.clone(), rarity: l.item.rarity,
+      /** Still there to be brought. */ waits: () => this.lying.includes(l),
+      /** Takes it up. It is then wherever `by` is, and the hero gets it as soon as that comes close. */ lift: (by: THREE.Vector3) => { l.held = by; l.beam.take(); },
+    }))[0] ?? null;
+  }
+
   private leave(l: Lying, now = false) {
     this.lying.splice(this.lying.indexOf(l), 1);
     this.gear.lift(l.item);
@@ -203,6 +215,7 @@ export class Loot {
     const { hero } = this, p = new THREE.Vector3(), rows: { x: number; y: number }[] = [];
     for (const l of [...this.lying]) {
       const k = Math.min(1, (t - l.born) / FLIGHT), { at } = l.beam;
+      if (l.held) { at.copy(l.held); l.from.copy(at); }
       l.model.position.lerpVectors(l.from, at, k).y += 6 * k * (1 - k);
       l.model.rotation.set((1 - k) * 7, l.turn + (1 - k) * 3, 0);
       const d = Math.hypot(at.x - hero.pos.x, at.z - hero.pos.z), near = d < NEAR && k === 1;
