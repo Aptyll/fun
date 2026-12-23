@@ -65,7 +65,7 @@ export function texture(ctx: BaseAudioContext, name: Texture) {
 
 /** A new take of a single sound, heard in a place, with its loudest moment at 0.5. */
 export async function grain(ctx: BaseAudioContext, name: Grain, space: Space) {
-  if (!barred && !/grain|all/.test((window as unknown as { __off?: string }).__off ?? '')) return buffer(ctx, { make: 'grain', name, space });
+  if (!barred) return buffer(ctx, { make: 'grain', name, space });
   // without a worker the browser adds the echo, which holds the game up for less long
   const [dry, tail] = [[strike(name, ctx.sampleRate)], (tails[space] ??= echo(space, ctx.sampleRate))].map((sides) => {
     const b = ctx.createBuffer(sides.length, sides[0].length, ctx.sampleRate);

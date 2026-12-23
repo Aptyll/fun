@@ -28,7 +28,7 @@ function texturesOf(things: THREE.Object3D[]) {
 
 /** Sends the textures that `things` use to the graphics card, one after another. */
 export async function send(things: THREE.Object3D[]) {
-  if (!house || /send|all/.test((window as unknown as { __off?: string }).__off ?? '')) return;
+  if (!house) return;
   const { renderer } = house;
   for (const t of texturesOf(things)) {
     const { image } = t, seen = () => (renderer.properties.get(t) as { __version?: number }).__version === t.version;
@@ -40,7 +40,7 @@ export async function send(things: THREE.Object3D[]) {
 
 /** Resolves when `things`, which must not stand in the scene yet, can be shown without a hitch. They may hold no lamps. */
 export async function prepare(things: THREE.Object3D[]) {
-  if (!house || /prepare|all/.test((window as unknown as { __off?: string }).__off ?? '')) return;
+  if (!house) return;
   const { renderer, scene, camera, lobby } = house, was = renderer.getRenderTarget();
   renderer.setRenderTarget(lobby);
   const built = things.map((o) => renderer.compileAsync(o, camera, scene));

@@ -17,10 +17,6 @@ jobs:
     name: Game works
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        off: [none, send, prepare, grain, all]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -29,7 +25,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm install --no-save --ignore-scripts playwright-core@1.63.0 # drives the Chrome that GitHub's machines come with
-      - run: node tools/_early.mjs ${{ matrix.off }}
+      - run: npm run check -- ${{ github.event_name == 'pull_request' && 'live' || '' }}
         env:
           CHECK_BROWSER: chrome
       - uses: actions/upload-artifact@v7
