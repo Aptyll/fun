@@ -2,6 +2,7 @@ import type { CanyonPlan } from '../../world/canyon';
 import type { Lamp } from '../../world/dress';
 import { fbm2, noise2, smooth, type Layout, type P2 } from '../../world/layout';
 import type { SunPool } from '../../world/light';
+import { SPRING, SPRING_POSTS, springHead } from './warmspring';
 
 export const BELL: P2 = [27, -4.4];
 export const CABIN = { x: -15.2, z: -9.6, ry: 0.12 };
@@ -23,6 +24,7 @@ const DRIFTS: [number, number, number, number, number][] = [
 ];
 
 export const LAYOUT: Layout = {
+  ledges: [SPRING],
   outline: [
     [-37, -7], [-30, -12.4], [-21, -16.4], [-10, -18.6], [4, -19], [17, -18], [28, -15.6], [35.4, -11], [37.6, -3.6], [34.4, 4.4],
     [27, 9.2], [21, 14], [11, 17.6], [0, 17.4], [-11, 19.2], [-22, 17.4], [-29.6, 12], [-33, 5], [-37.4, 0.6],
@@ -43,6 +45,7 @@ export const LAYOUT: Layout = {
       if (q < 1) h += up * (1 - q * q) ** 2;
     }
     const d = lakeDist(x, z);
+    h = springHead(x, z, h);
     return d > 3 ? h : ICE - 0.05 + (h - ICE + 0.05) * smooth(-0.6, 3, d) - 0.25 * smooth(-0.4, -1.6, d);
   },
 };
@@ -50,7 +53,7 @@ export const LAYOUT: Layout = {
 export const LAMPS: Lamp[] = [[-13.0, 4.6, 0.4], [14.2, -3.4, 2.2], [-23.2, -4.0, 0.2]];
 
 /** More of the same posts, lit through the baked light map, which costs next to nothing. */
-export const LANTERNS: Lamp[] = [[-20.9, 9.6, 0.3], [6.4, 14.5, 0.2], [-18.6, -1.2, 0.1], [19.8, 0.4, 2.9], [15.4, 8.2, 2.8]];
+export const LANTERNS: Lamp[] = [[-20.9, 9.6, 0.3], [6.4, 14.5, 0.2], [-18.6, -1.2, 0.1], [19.8, 0.4, 2.9], [15.4, 8.2, 2.8], ...SPRING_POSTS];
 
 /** Lit windows over there: x, y, z, size. */
 export const HEARTHS: [number, number, number, number][] = [[48.6, -25.4, -23.6, 1.0], [51.2, -27.2, -23.4, 0.7], [41.2, -40.5, -81, 1.0], [-49.4, -31.5, -47.5, 1.0]];

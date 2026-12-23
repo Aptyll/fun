@@ -32,6 +32,7 @@ One quest each, and each is a different kind of thing to do. All four end with t
 - None of them is a puzzle. Nothing can be done wrong, and what is done stays done. Noah: "it should be easier to progress through a level".
 - The ember leads from the first word to the last. In Golden Reach it keeps to the footprints.
 - `node tools/quests.mjs [map]` plays them on foot and takes pictures. `tools/checks/later-quests.mjs` finishes each one in the automatic check.
+- After the quest, small talk goes round through `folk.next`. The first of it is about the map's boss, and changes once `found.has('boss/<name>')`. It hints and never sends: nobody has to meet a boss.
 - `quests.log.restored(map)` answers whether a map's main quest is finished, from any map.
 - Quest models are in `errands.glb` (`tools/blender/errands.py`). `Parts` hangs them in the world, and `talk.offer` gives something to do by hand.
 

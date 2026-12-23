@@ -1,0 +1,104 @@
+// Rules of the Lantern Sage, played on a page of its own. See combat.mjs for how checks work.
+export const query = 'class=sage';
+
+const stage = `(${(() => {
+  const { hero, fight, enemies, combat, THREE } = fun, still = new THREE.Vector3(), { spawn } = places.world.map, blows = [], dummies = [];
+  hero.forms.fill({ earned: 1e9 });
+  hero.place(spawn.x, spawn.z, 0); // facing +z
+  hero.health.heal(1e9);
+  fight.on('hit', (h) => { if (dummies.includes(h.target)) blows.push(h); });
+  let t = (window.sageTime ??= 500);
+  return {
+    hero, fight, enemies, blows, spawn, THREE,
+    dummy(x, z) {
+      const d = { side: 'enemy', kind: 'dummy', pos: new THREE.Vector3(spawn.x + x, hero.pos.y, spawn.z + z), radius: 0.4, height: 1.6, health: Object.assign(Object.create(Object.getPrototypeOf(hero.health)), { max: 1e5, current: 1e5 }), surface: 'metal', weight: Infinity };
+      fight.add(d); dummies.push(d);
+      return d;
+    },
+    foe(x, z) { const e = enemies.spawn('rustling', spawn.x + x, spawn.z + z); e.health.max = e.health.current = 1e5; e.rouse(); return e; },
+    run(seconds, each) { for (let i = 0; i < seconds * 60; i++) { window.sageTime = t += 1 / 60; combat.update(1 / 60, t); hero.update(1 / 60, t, still); enemies.update(1 / 60, t); each?.(); } },
+    end() { dummies.forEach((d) => fight.remove(d)); enemies.clear(); hero.forms.fill(null); hero.place(spawn.x, spawn.z, spawn.heading); hero.health.heal(1e9); },
+  };
+})})()`;
+const rule = (body) => new Function(`const T = ${stage}; try { return (${body})(T); } finally { T.end(); }`);
+
+export default {
+  'a light flies out and strikes what it was aimed at, once': rule(({ hero, dummy, run, blows }) => {
+    dummy(0, 7);
+    hero.act('attack', 0); run(0.2);
+    if (blows.length) return 'It struck before it could have arrived';
+    run(1);
+    if (blows.length !== 1) return `One attack struck ${blows.length} times`;
+  }),
+  'the third light bursts among a group': rule(({ hero, dummy, run, blows }) => {
+    dummy(0, 6); dummy(1.4, 6.4); dummy(-1.4, 6.4);
+    for (let i = 0; i < 3; i++) { hero.act('attack', 0); run(0.42); }
+    run(1.5);
+    const burst = new Set(blows.filter((b) => b.kind === 'gleam').map((b) => b.target)).size;
+    if (burst !== 3) return `The burst reached ${burst} of 3`;
+  }),
+  'every ability does what it is for, in every form': rule(({ hero, dummy, run, blows }) => {
+    const { x, z } = hero.pos;
+    for (const id of [null, ...hero.forms.list.flatMap((a) => a.forms.map((f) => f.id))]) {
+      if (id) hero.forms.pick(id);
+      for (const [move, far, side] of [['flare', 2, 0], ['beam', 5, 0], ['beacon', 5, 0]]) {
+        const d = dummy(-far, side), west = -Math.PI / 2; blows.length = 0; // that way no rock stands in the light
+        hero.place(x, z, west); run(0.1); hero.act(move, west, far); run(1.2);
+        d.health.current = 0;
+        if (!blows.some((b) => b.kind === move)) return `${move} with ${id ?? 'no form'} struck nothing`;
+      }
+    }
+  }),
+  'dazzled enemies crawl and start no attack': rule(({ hero, foe, run }) => {
+    const e = foe(0, 3);
+    run(1.5);
+    hero.pos.set(e.pos.x, hero.pos.y, e.pos.z - 2.5);
+    e.reel(0.05); e.dazzle(2); run(0.2);
+    let attacks = 0;
+    run(1.6, () => { attacks += +e.attacking; });
+    if (attacks) return 'It attacked with light in its eyes';
+    run(8, () => { attacks += +e.attacking; });
+    if (!attacks) return 'It never attacked again afterwards';
+  }),
+  'light step: gone for a moment, safe meanwhile, and whole again on solid ground': rule(({ hero, fight, run, spawn }) => {
+    const health = hero.health.current;
+    let hidden = 0, hurt = false;
+    hero.act('lightstep', 0, 5);
+    run(1.2, () => { if (!hero.root.visible) { hidden++; fight.strike(hero, { from: null, damage: 9, kind: 'test' }); hurt ||= hero.health.current < health; } });
+    const gone = Math.hypot(hero.pos.x - spawn.x, hero.pos.z - spawn.z);
+    if (!hidden || hidden > 24) return `He was light for ${hidden} frames`;
+    if (hurt) return 'A blow hurt him while he was light';
+    if (!hero.root.visible) return 'He never came back';
+    if (gone < 1.5 || gone > 7) return `A step of 5 m went ${gone.toFixed(1)} m`;
+    if (places.layout.edgeDist(hero.pos.x, hero.pos.z) < 0.3) return 'He ended up over the edge';
+  }),
+  'a lamp left behind draws enemies away': rule(({ hero, foe, run, THREE }) => {
+    hero.forms.pick('decoy');
+    const e = foe(-3, -2.5), from = hero.pos.clone();
+    run(1.2);
+    e.reel(0.05); run(0.3); // so that it is not in the middle of a leap
+    hero.act('lightstep', 0, 7); run(2);
+    const lamp = e.pos.distanceTo(from), him = e.pos.distanceTo(hero.pos);
+    if (e.prey === hero) return 'It did not care about the lamp';
+    if (lamp > him) return `It stood ${lamp.toFixed(1)} m from the lamp and ${him.toFixed(1)} m from him`;
+    run(3);
+    if (e.prey !== hero) return 'It never lost interest in the lamp';
+  }),
+  'the shelter catches a blow and dazzles who dealt it': rule(({ hero, fight, foe, run }) => {
+    const e = foe(0, 2.2), health = hero.health.current;
+    hero.act('haven'); run(0.3);
+    fight.strike(hero, { from: e, damage: 30, kind: 'test' });
+    if (hero.health.current < health) return 'The blow went through';
+    run(0.1);
+    if (!e.dazzled) return 'The attacker sees as well as before';
+  }),
+  'nothing is left behind when he travels': rule(({ hero, run, spawn }) => {
+    const count = () => { let n = 0; hero.root.parent.traverseVisible((o) => { if (o.isMesh && o.geometry === hero.craft.model.geo.lamp) n++; }); return n; }, before = count();
+    hero.act('beacon', 0, 4); run(1);
+    if (count() !== before + 1) return `The beacon hung ${count() - before} lamps`;
+    hero.act('lightstep', 0, 4); run(0.18);
+    hero.place(spawn.x, spawn.z, 0);
+    if (count() !== before) return 'A lamp stayed in the air';
+    if (!hero.root.visible) return 'He stayed invisible';
+  }),
+};
