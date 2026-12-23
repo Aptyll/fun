@@ -131,8 +131,10 @@ export default {
   }),
   'each legendary staff does what its card says': rule(({ hero, foe, enemies, run, blows, spawn }) => {
     const { loot } = fun, wrong = [];
+    const found = {}; // the same staff each time, so that two measurements differ only in what is measured
     const take = (kind) => {
-      let item; do { item = loot.loot.drop(hero.pos, { rarity: 'legendary', slot: 'blade' }); } while (item.kind !== kind);
+      let item = found[kind]; while (item?.kind !== kind) item = loot.loot.drop(hero.pos, { rarity: 'legendary', slot: 'blade' });
+      found[kind] = item;
       loot.leave(); loot.gear.reset(); loot.gear.take(item); hero.stats.set('steady', { add: { critChance: -1 } });
       enemies.clear(); hero.place(spawn.x, spawn.z, 0); hero.health.heal(1e9); run(0.3); blows.length = 0;
     };

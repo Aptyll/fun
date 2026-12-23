@@ -39,8 +39,8 @@ export const KINDS: Record<Kind, KindInfo> = {
   shortbow: { for: 'wayfinder', slot: 'blade', noun: 'Shortbow', about: 'A stream of arrows at a full run', weight: 2, main: ['damage'], fixed: { more: { damage: -0.2, attackSpeed: 0.25 } } },
   greatbow: { for: 'wayfinder', slot: 'blade', noun: 'Greatbow', about: 'Slow, heavy arrows that go through the first enemy', weight: 2, main: ['damage'], fixed: { more: { damage: 0.12, attackSpeed: -0.2, reach: 0.12 } } },
   crook: { for: 'sage', slot: 'blade', noun: 'Crook', about: 'Two quick lights, then one that bursts', weight: 3, main: ['damage'] },
-  hoopstaff: { for: 'sage', slot: 'blade', noun: 'Hoopstaff', about: 'A stream of small lights, kept up on the move', weight: 2, main: ['damage'], fixed: { more: { damage: -0.16, attackSpeed: 0.25 } } },
-  lamppost: { for: 'sage', slot: 'blade', noun: 'Lamppost', about: 'Slow, heavy lights that burst among a crowd', weight: 2, main: ['damage'], fixed: { more: { damage: 0.32, attackSpeed: -0.2, reach: 0.1 } } },
+  hoopstaff: { for: 'sage', slot: 'blade', noun: 'Hoopstaff', about: 'A stream of small lights, kept up on the move', weight: 2, main: ['damage'], fixed: { times: { damage: 0.84, attackSpeed: 1.25 } } },
+  lamppost: { for: 'sage', slot: 'blade', noun: 'Lamppost', about: 'Slow, heavy lights that burst among a crowd', weight: 2, main: ['damage'], fixed: { times: { damage: 1.36, attackSpeed: 0.8, reach: 1.1 } } },
   cloak: { slot: 'cloak', noun: 'Cloak', about: 'Worn on the back', weight: 6, main: ['moveSpeed'] },
   mail: { slot: 'mail', noun: 'Mail', about: 'Worn on the body', weight: 6, main: ['armour'] },
   lantern: { slot: 'keepsake', noun: 'Lantern', about: 'Keepsake', weight: 2, main: ['healthOnKill'] },
@@ -102,7 +102,7 @@ export function lines(i: Item): { stat: Stat; value: number }[] {
 
 /** Everything the item adds to the hero's numbers. */
 export function bonus(i: Item): Bonus {
-  const { fixed } = KINDS[i.kind], out = { add: { ...fixed?.add } as Partial<StatTable>, more: { ...fixed?.more } as Partial<StatTable> };
+  const { fixed } = KINDS[i.kind], out = { add: { ...fixed?.add } as Partial<StatTable>, more: { ...fixed?.more } as Partial<StatTable>, times: fixed?.times };
   for (const l of lines(i)) { const to = out[STATS[l.stat].how]; to[l.stat] = (to[l.stat] ?? 0) + l.value; }
   return out;
 }
