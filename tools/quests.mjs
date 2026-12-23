@@ -105,6 +105,60 @@ const PLAYS = {
     ok('it is all still there next time', (await quest('water')).step === 3 && (await stats()).healthOnKill === before + 3, await quest('water'));
     await walk(at(0, 0), at(-9, 0.2)); await picture('8-later', 1.3);
   },
+  async reach() {
+    await go(0.5);
+    const [tx, tz] = await person();
+    await walk([-2.6, 3.2], [-8, 6.2], [-15, 6], [tx + 0.6, tz + 1.9]);
+    await press(); await go(0.3); await picture('1-asked', 0.9);
+    const said = [await bubble(), ...await listen()];
+    ok('the little captain asks', said.length === 3 && (await quest('ship')).step === 1, [said, await quest('ship')]);
+    await walk([-27.4, 4.4], [-33, 1.2]); await go(1); await picture('2-footprints', 0.8);
+    await walk([-41.4, -3.6], [-44.6, -11.4], [-44, -13.2]); await go(0.2); await picture('3-fan', 0.8);
+    ok('the fan offers itself', (await bubble()).includes('Lift the fan'), await bubble());
+    await press(); await go(0.5);
+    const slow = (await stats()).moveSpeed;
+    await go(0.6, undefined, undefined, { act: 'attack' });
+    ok('swinging lets go of it', (await stats()).moveSpeed > slow && (await bubble()).includes('Lift the fan'), [slow, await stats(), await bubble()]);
+    await press();
+    await walk([-44.6, -11.4], [-41.4, -3.6]); await picture('4-carried', 0.8);
+    await walk([-33, 1.2], [-27.4, 4.8]); await go(0.4);
+    ok('it goes onto the launch', (await quest('ship')).found.length === 1, [await quest('ship'), await at()]);
+    await walk([-29.6, 5.4], [-32.6, 8.6], [-33.8, 10]); await go(0.2); await picture('5-sail', 0.8);
+    await press(); await walk([-32.6, 8.6]); await picture('6-sail-carried', 0.8); await walk([-28.6, 7.6]); await go(0.4);
+    ok('the launch is whole', (await quest('ship')).step === 2, await quest('ship'));
+    await walk([-26, 5], [-22.6, 5.4]); await go(0.3); await picture('7-ready', 0.8);
+    ok('it asks for a flame', (await bubble()).includes('Give your flame'), await bubble());
+    await press(); await go(1.2); await picture('8-giving', 0.8);
+    await go(0.8);
+    const left = (await stats()).now, full = await page.evaluate(() => window.fun.hero.health.max);
+    ok('it costs most of the hero\'s flame, never all', left > 0 && left < full * 0.2, [left, full]);
+    await go(1.9); await picture('9a-rising', 1.1); await go(1.8); await picture('9b-away', 1.4); await go(11.6); await picture('9c-home', 1.1);
+    await go(8); await picture('9d-landed', 0.9);
+    await walk([tx + 0.6, tz + 1.9]);
+    const before = (await stats()).moveSpeed, told = await listen();
+    ok('the thanks and the reward', (await quest('ship')).step === 4 && (await stats()).moveSpeed > before, [told, await quest('ship')]);
+    await load(); await go(0.5);
+    ok('it is all still there next time', (await quest('ship')).step === 4 && (await stats()).moveSpeed > before, await quest('ship'));
+  },
+  async glasswood() {
+    await go(0.5);
+    const [ux, uz] = await person();
+    await walk([ux + 1.4, uz + 1.2]);
+    await press(); await go(0.3); await picture('1-asked', 0.9);
+    const said = [await bubble(), ...await listen()];
+    ok('the old glassblower asks', said.length === 3 && (await quest('glass')).step === 1, [said, await quest('glass')]);
+    const turn = async (n, name) => { for (let i = 0; i < 8 && !(await quest('glass')).found.includes(n); i++) { ok('a glass offers itself', (await bubble()).includes('Turn the glass'), await bubble()); await press(); await go(0.6); if (i === 0) await picture(name + '-turning', 1); } await picture(name + '-true', 1.1); };
+    await walk([0.5, 1.6], [-2.2, 1.6], [-4.2, 2.6]); await go(0.2); await turn(0, '2-first');
+    await walk([-6.4, 2.9], [-14.6, 0.6], [-16.8, 1.6]); await go(0.2); await turn(1, '3-second');
+    await walk([-19.5, 3.4], [-24.4, 4.8]); await go(0.2); await turn(2, '4-third');
+    ok('the light goes through', (await quest('glass')).step === 2, await quest('glass'));
+    await go(1); await picture('5-through', 1.5);
+    await walk([-19.5, 3.4], [-14.6, 0.6], [-6.4, 2.9], [-2.2, 1.6], [0.5, 1.8], [ux + 1.2, uz - 1.4]);
+    const before = (await stats()).damage, told = await listen();
+    ok('the thanks and the reward', (await quest('glass')).step === 3 && (await stats()).damage > before * 1.1, [told, await quest('glass')]);
+    await load(); await go(0.5);
+    ok('it is all still there next time', (await quest('glass')).step === 3 && (await stats()).damage > before * 1.1, await quest('glass'));
+  },
 };
 for (map of only.length ? only : Object.keys(PLAYS)) {
   page = await browser.newPage({ viewport: { width, height } });
