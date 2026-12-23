@@ -1,7 +1,8 @@
 import { experienceOf, learnedAt, levelOf, sparksBy } from '../game/levels';
 import { read, write } from '../game/save';
 import type { Move } from './moves';
-import { type Choice, HEART, type Place, SHAPE, SHARED, type StepId, type StepInfo } from './paths';
+import type { Choice, FollowId, TouchId } from './choices';
+import { HEART, type Place, SHAPE, SHARED, type StepId, type StepInfo } from './paths';
 
 /**
  * What an ability is for. Every class has one or two of each, on the same keys, so gear can answer to "whatever strikes all around".
@@ -181,9 +182,9 @@ export class Forms {
   /** Whether a shape or passive is in force. With both shapes mastered, each of them is. */
   has(id: string) { return this.active.has(id); }
   /** What this ability leaves on enemies. */
-  touch(move: Move) { return this.choice(move, 'touch'); }
+  touch(move: Move) { return this.choice(move, 'touch') as TouchId | undefined; }
   /** What it sets off. */
-  follow(move: Move) { return this.choice(move, 'follow'); }
+  follow(move: Move) { return this.choice(move, 'follow') as FollowId | undefined; }
   mastery(move: Move) { return this.choice(move, 'mastery'); }
   /** How often it can be used before it has to rest. */
   uses(move: Move) { return this.mastery(move) === 'mastery.twice' ? 2 : 1; }

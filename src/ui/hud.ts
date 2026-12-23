@@ -33,7 +33,7 @@ const DOES: Record<Role, string> = {
   call: 'Calls down a star where you aim. It lands after a moment.',
   dodge: 'Out of the way. Blows pass through you at first.',
 };
-/** A class's abilities in the order of their keys, the dodge last. Pictures go by role unless an ability brings its own. */
+/** The abilities on the keys, in their order, the dodge last. Pictures and words go by role unless an ability brings its own. */
 export const slots = (list: readonly AbilityInfo[]): Slot[] => list.map(({ move, name, role, icon, does }, i) => ({ move, name, icon: icon ?? role, does: does ?? DOES[role], use: role === 'dodge' ? 'dodge' : `skill${i + 1}` as Action }));
 
 /** Places in the frame, in pixels from its top left. The same numbers are in tools/blender/hud.py. */
@@ -111,7 +111,7 @@ export class Hud {
     slots(this.hero.forms.list).forEach((slot, i) => {
       const p = this.places[i];
       if (p.slot.move === slot.move) return;
-      p.slot = slot; p.ready = NaN; p.said = '?';
+      p.slot = slot; p.ready = NaN; p.swept = ''; p.said = '?';
       p.root.dataset.move = slot.move;
       p.icon.src = art(slot.icon);
     });

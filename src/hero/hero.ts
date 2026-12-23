@@ -25,6 +25,7 @@ import { AT, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
 import { CLIPS, styleFor } from './styles';
 import { U } from '../render/material';
+import { Touches } from './touch';
 import { Worn, type Sheet } from './worn';
 
 const SAFE = 0.42; // clip seconds of a dodge in which blows pass through
@@ -83,6 +84,8 @@ export class Hero implements Fighter {
   private hurtAt = -99; private flinchAt = -99;
   private waves: EmberWave;
   private play: FormPlay;
+  /** What abilities leave on enemies and set off. */
+  readonly touches: Touches;
   /** What the class being played adds, when it does more than swing a blade. */
   readonly craft: Craft | undefined;
   private guard: EmberGuard;
@@ -169,6 +172,8 @@ export class Hero implements Fighter {
     this.guard = new EmberGuard(pipe, this, combat, this.forms, (target, how) => this.cut('guard', target, how));
     this.star = new FallingStar(pipe, this, combat, this.forms, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
+    this.touches = new Touches(this, combat);
+    if (!new URLSearchParams(location.search).has('build')) this.touches.chosen = { touch: (m) => this.forms.touch(m as Move), follow: (m) => this.forms.follow(m as Move) };
     this.craft = CLASS.craft?.(pipe, this, combat);
     if (this.craft) this.effects.add(this.craft.group);
     this.held = new Set(this.forms.list.map((a) => a.move));
@@ -225,8 +230,8 @@ export class Hero implements Fighter {
   /** Whether there is energy for a move. The second of two leaps is part of the first. */
   affords(m: Move) { return (m === 'leap' && this.play.encore) || this.energy.enough(m); }
 
-  /** Brings every ability back this much sooner. */
-  hasten(seconds: number) { for (const { move: m } of this.forms.list) if (m !== 'roll' && this.again[m]) this.again[m] -= seconds; }
+  /** Brings every ability back this much sooner, or every other one. */
+  hasten(seconds: number, but?: Move) { for (const { move: m } of this.forms.list) if (m !== 'roll' && m !== but && this.again[m]) this.again[m] -= seconds; }
   /** Makes a move usable again at once. */
   renew(m: Move) { this.again[m] = Math.min(this.again[m] ?? 0, this.clock + this.wait(m) * (this.forms.uses(m) - 1)); }
   /** 0 to 1 on the way to one more use, or 1 when it has them all. */
@@ -276,7 +281,7 @@ export class Hero implements Fighter {
     this.lunge = 0;
     this.waves.clear();
     this.play.clear();
-    this.guard.clear(); this.star.clear(); this.craft?.clear();
+    this.guard.clear(); this.star.clear(); this.craft?.clear(); this.touches.clear();
     this.again = {};
     this.energy.fill();
     this.struck.value = 0;
@@ -508,6 +513,7 @@ export class Hero implements Fighter {
     this.play.update(dt, t);
     this.guard.update(dt);
     this.star.update(dt, t);
+    this.touches.update(dt);
     this.craft?.update(dt, t);
     for (const s of M?.strikes ?? []) if (this.moveT >= s && was < s) {
       this.land(this.move!, t);

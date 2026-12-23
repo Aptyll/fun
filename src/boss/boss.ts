@@ -40,6 +40,7 @@ const GLOW = 0.5;
 export abstract class Boss<C extends string = string> implements Fighter {
   readonly side = 'enemy'; readonly weight = Infinity;
   /** It hands out its own rewards, so nothing random drops as well. */ readonly noLoot = true;
+  slowed = 0;
   abstract readonly kind: string; abstract readonly radius: number; abstract readonly height: number;
   abstract readonly health: Health;
   abstract readonly pos: THREE.Vector3;
@@ -183,7 +184,7 @@ export abstract class Boss<C extends string = string> implements Fighter {
 
   protected walk(dt: number, to: { x: number; z: number } | null, speed: number) {
     const v = V();
-    if (to) v.set(to.x - this.pos.x, 0, to.z - this.pos.z).normalize().multiplyScalar(speed);
+    if (to) v.set(to.x - this.pos.x, 0, to.z - this.pos.z).normalize().multiplyScalar(speed * (1 - this.slowed));
     this.vel.x = damp(this.vel.x, v.x, 5, dt); this.vel.z = damp(this.vel.z, v.z, 5, dt);
     this.shiftBy(this.vel.x * dt, this.vel.z * dt);
   }
