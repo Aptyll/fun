@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PLACE as LAKE } from './bellwether/tuning';
 import type { Boss, Stage } from './boss';
 import { tellBoss } from './events';
 import type { OpenLamp, Snuffer } from './snuffer/snuffer';
@@ -8,6 +9,7 @@ import { PLACE as YARD } from './tuning';
 /** Which boss lives on which map. A boss's code comes with its model, so neither delays the start of the game. */
 const POSTS: Record<string, { boss: string; home: { x: number; z: number }; arrive: (s: Stage) => Promise<Boss> }> = {
   autumn: { boss: 'gatewarden', home: YARD.home, arrive: async (s) => (await import('./gatewarden')).Gatewarden.arrive(s) },
+  bellfrost: { boss: 'bellwether', home: LAKE.home, arrive: async (s) => (await import('./bellwether/bellwether')).Bellwether.arrive(s) },
   glasswood: { boss: 'snuffer', home: GROTTO.home, arrive: async (s) => (await import('./snuffer/snuffer')).Snuffer.arrive(s) },
 };
 

@@ -9,6 +9,9 @@ export const FALL: P2 = [1.6, -10.2];
 /** Height of the lake's surface. */
 export const ICE = -0.42;
 
+/** Where the boss fights on the lake (src/boss/bellwether). Other fights and props stay off it. */
+export const FIGHT_ICE = { x: 0.6, z: 0.4, r: 7.4 };
+
 /** Metres to the shore: negative on the lake. */
 export const lakeDist = (x: number, z: number) => {
   const a = Math.atan2(z / 0.78, x), r = Math.hypot(x, z / 0.78);
