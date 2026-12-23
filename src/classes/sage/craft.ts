@@ -333,7 +333,7 @@ class SageCraft implements Craft {
     h.pulse *= Math.exp(-4.5 * dt);
     const k = up * (0.62 + 0.4 * h.pulse + 0.8 * swell), wick = T.set(h.at.x, y, h.at.z);
     light.glow(wick, (1.3 + 0.35 * h.pulse) * h.size * 0.8, k * 0.75, h.seed);
-    light.pool(h.at, h.radius * (0.4 + 0.6 * up), k * 1.1, { seed: h.seed });
+    light.pool(h.at, h.radius * (0.4 + 0.6 * up), k * 1.1, { seed: h.seed, edge: true });
     if (h.kind === 'beacon') for (let i = 0; i < 5; i++) { // light falling through its panes
       const a = (i / 5) * 6.283 + clock * 0.25 + h.seed * 6, r = h.radius * 0.62;
       light.shaft(wick, B.set(h.at.x + Math.cos(a) * r, h.at.y + 0.05, h.at.z + Math.sin(a) * r), 0.12 * h.size, h.radius * 0.7, k * 0.26, { stream: 0.4, seed: i * 0.21 + h.seed, fade: 0.9 });
@@ -393,7 +393,7 @@ class SageCraft implements Craft {
     this.places = this.places.filter((p) => {
       if (p.follows) { p.at.copy(hero.pos); if (hero.down) return false; }
       const k = rise(p.born, p.born + 0.3, clock) * rise(p.until, p.until - 0.5, clock);
-      light.pool(p.at, p.radius * 1.12, k * p.strength, { seed: p.seed });
+      light.pool(p.at, p.radius * 1.12, k * p.strength, { seed: p.seed, edge: true });
       this.combat.fx.embers(T.copy(p.at).setY(p.at.y + 0.15), dt * 7 * p.radius * k, { spread: p.radius * 0.7, speed: 0.55, size: 0.7, color: SPARK });
       if (clock >= p.next) { p.next += p.every; p.beat(p); }
       return clock < p.until;
@@ -425,7 +425,7 @@ class SageCraft implements Craft {
 
   private showShelter() {
     const { light, hero, clock, shelter: k } = this, { pos } = hero;
-    light.pool(pos, 2.3 * (0.6 + 0.4 * k), 0.8 * k, { seed: 0.7 });
+    light.pool(pos, 2.3 * (0.6 + 0.4 * k), 0.8 * k, { seed: 0.7, edge: true });
     for (let i = 0; i < 12; i++) { // curtains of light standing around him
       const a = (i / 12) * 6.283 + clock * 0.35, r = 1.25 + 0.1 * Math.sin(i * 2.4 + clock * 2), x = pos.x + Math.cos(a) * r, z = pos.z + Math.sin(a) * r;
       light.shaft(T.set(x, pos.y, z), B.set(x + Math.cos(a) * 0.12, pos.y + (1.7 + 0.5 * Math.sin(i * 1.7 + clock * 1.3)) * (0.4 + 0.6 * k), z + Math.sin(a) * 0.12), 0.7, 0.5, 0.8 * k, { stream: 0.7, seed: i * 0.13, fade: 1 });

@@ -16,10 +16,11 @@ HOOK = (0.335, 0.0, 1.150)  # where the lamp's ring hangs, from the middle of th
 def mats():
     H.mats()
     cloth = dict(wear=0.6, wear_r=0.012, bump=0.10, ao_dist=0.10, scale=3.0, streak=(1.4, 1.4, 0.2), rough=0.78)
-    paint("night", dark="#152a4a", mid="#28486e", light="#4a769a", edge="#a9cbd8", cavity="#080f20", **cloth)
+    paint("night", dark="#152a4a", mid="#28486e", light="#4a769a", edge="#a9cbd8", cavity="#080f20", rise=(0.25, 1.35, 0.5), calm=0.4, **cloth)
+    paint("mist", dark="#446672", mid="#648792", light="#8aa9ad", edge="#dbe8e0", cavity="#1c3040", calm=0.5, **cloth)  # what the high camera sees first
     paint("dusk", dark="#38285a", mid="#5d467e", light="#8a72a8", edge="#cdbbdc", cavity="#160e26", **cloth)
     paint("linen", dark="#9a8790", mid="#d6c6b8", light="#f4e8d4", edge="#fffaf0", cavity="#4a3444", wear=0.4, wear_r=0.012, bump=0.10, ao_dist=0.10, scale=3.5, streak=(1.3, 1.3, 0.2), rough=0.82)
-    paint("cap", dark="#16304c", mid="#2a5272", light="#4d829e", edge="#b8dbe0", cavity="#0a1424", wear=1.0, wear_r=0.014, bump=0.08, ao_dist=0.08, scale=3.5, rough=0.45, metal=0.25, chips=0.3)
+    paint("cap", dark="#2a4f66", mid="#4a7a90", light="#7aa8b6", edge="#b8dbe0", cavity="#0a1424", wear=1.0, wear_r=0.014, bump=0.08, ao_dist=0.08, scale=3.5, rough=0.45, metal=0.25, chips=0.3)
     paint("cover", dark="#5c1a1c", mid="#8e2c28", light="#bd5038", edge="#efb07c", cavity="#200a0c", wear=0.8, wear_r=0.01, bump=0.1, ao_dist=0.06, scale=4, rough=0.6)
     paint("wood", dark="#3c2419", mid="#704628", light="#a27042", edge="#dcae7c", cavity="#180c0a", wear=0.8, wear_r=0.01, bump=0.25, ao_dist=0.06, scale=5, streak=(2, 2, 0.2), rough=0.7)
     paint("core", dark="#ffb040", mid="#ffc860", light="#ffe8a8", emit="#ffb93e", bump=0, wear=0)
@@ -114,7 +115,7 @@ def skirt(s):
         front = max(0.0, u - 0.8) * 5
         return (a * k * math.sin(th), 0.008 - b * k * math.cos(th) + 0.03 * v * v, 1.0 - (0.80 - 0.05 * front) * v)
     n = "tailL" if s > 0 else "tailR"
-    ob, rest = cloth_panel(H.mir(F, s), 9, 9, 0.016, "night", "gold", 30, 18, hem=0.945, side=0.03, lining="dusk")
+    ob, rest = cloth_panel(H.mir(F, s), 9, 9, 0.016, "night", "gold", 30, 18, hem=0.945, side=0.03, lining="linen")
     CLOTH[n] = dict(bone="hips", cols=9, rows=9, rest=rest)
     return ob
 
@@ -136,7 +137,7 @@ def stole_ends():
 
 
 def cape():
-    ob, rest = cloth_panel(cape_shape(1.16, 0.24, 0.04), 9, 10, 0.016, "night", "gold", 28, 24, hem=0.95, side=0.03, lining="dusk")
+    ob, rest = cloth_panel(cape_shape(1.16, 0.24, 0.04), 9, 10, 0.016, "night", "gold", 28, 24, hem=0.95, side=0.03, lining="linen")
     CLOTH["cape"] = dict(bone="chest", cols=9, rows=10, rest=rest)
     return ob
 
@@ -147,7 +148,7 @@ def upper():
     for s in (1, -1):
         n = "L" if s > 0 else "R"
         E, W = AT["fore" + n], AT["hand" + n]
-        c = plate(sleeve(E, W, [(0.02, 0.080), (0.50, 0.096), (0.80, 0.120), (1.04, 0.152)], -178, 178, (0, 0, -1), 0.034), 28, 9, 0.010, "night", "gold", 0.0105, sides="T")
+        c = plate(sleeve(E, W, [(0.02, 0.080), (0.50, 0.096), (0.80, 0.120), (1.04, 0.152)], -178, 178, (0, 0, -1), 0.034), 28, 9, 0.010, "mist", "gold", 0.0105, sides="T")
         c += plate(sleeve(E, W, [(0.60, 0.090), (1.00, 0.128)], -178, 178, (0, 0, -1), 0.026), 24, 4, 0.005, "linen")
         out += skin(c, "fore" + n, ORDER)
     stole = []
@@ -166,7 +167,7 @@ def upper():
         th = TAU * u
         fold = 1.0 + 0.055 * v * math.sin(th * 11)
         return ((0.135 + 0.205 * v ** 0.75) * math.sin(th) * fold, 0.015 - (0.118 + 0.125 * v ** 0.8) * math.cos(th) * fold, 1.580 - 0.265 * v ** 1.35 - 0.035 * v * max(0, -math.cos(2 * th)))
-    mantle = plate(M, 72, 9, 0.012, "dusk", "gold", 0.0120, sides="T")
+    mantle = plate(M, 72, 9, 0.012, "mist", "gold", 0.0120, sides="T")
     clasp = [xf(lathe([(0.001, 0.030), (0.030, 0.024), (0.044, 0.004), (0.044, -0.010)], "gold", 8), (0, -0.196, 1.470), (78, 0, 0)), xf(lathe([(0.001, 0.036), (0.018, 0.030), (0.024, 0.014)], "core", 8), (0, -0.200, 1.471), (78, 0, 0))]
 
     def w(p):  # the hem over the arms lifts with them
@@ -200,13 +201,13 @@ def neck():
 def crook():
     """Shepherd's crook along +Z, grip at the origin. The bend goes to +X and its end curls up into a hook."""
     P = [(0, 0, -1.00), (0.012, 0, -0.5), (-0.008, 0, 0), (0.006, 0, 0.45), (0.0, 0, 0.90), (0.0, 0, 1.12), (0.045, 0, 1.31), (0.165, 0, 1.415), (0.300, 0, 1.385), (0.372, 0, 1.275), (0.362, 0, 1.175), (0.318, 0, 1.150), (0.296, 0, 1.190)]
-    p = [tube(P, [0.021, 0.024, 0.025, 0.027, 0.030, 0.034, 0.037, 0.036, 0.033, 0.028, 0.022, 0.016, 0.009], "wood", 10, subdiv=5)]
-    for z, r in ((-0.93, 0.034), (0.86, 0.041), (0.93, 0.044), (1.00, 0.041)):
+    p = [tube(P, [0.030, 0.033, 0.030, 0.037, 0.043, 0.048, 0.051, 0.049, 0.044, 0.036, 0.028, 0.020, 0.012], "wood", 10, subdiv=5)]
+    for z, r in ((-0.93, 0.043), (0.86, 0.055), (0.93, 0.059), (1.00, 0.056)):
         p.append(lathe([(r * 0.7, -0.020), (r, -0.013), (r, 0.013), (r * 0.7, 0.020)], "gold", 12, loc=(0, 0, z)))
-    p.append(lathe([(0.001, -1.06), (0.020, -1.045), (0.030, -1.0), (0.024, -0.97)], "gold", 10))
-    p += [lathe([(0.025, -0.005), (0.031, 0.0), (0.031, 0.016), (0.025, 0.022)], "dusk", 10, loc=(0, 0, -0.26 + 0.033 * i), rot=(8, 0, 0)) for i in range(12)]
+    p.append(lathe([(0.001, -1.06), (0.026, -1.045), (0.041, -1.0), (0.032, -0.97)], "gold", 10))
+    p += [lathe([(0.030, -0.005), (0.039, 0.0), (0.039, 0.016), (0.030, 0.022)], "dusk", 10, loc=(0, 0, -0.26 + 0.033 * i), rot=(8, 0, 0)) for i in range(12)]
     for z in (-0.28, 0.145):
-        p.append(lathe([(0.026, -0.012), (0.037, -0.006), (0.037, 0.008), (0.026, 0.014)], "gold", 12, loc=(0, 0, z)))
+        p.append(lathe([(0.032, -0.012), (0.047, -0.006), (0.047, 0.008), (0.032, 0.014)], "gold", 12, loc=(0, 0, z)))
     return p
 
 
@@ -220,7 +221,7 @@ def lamp():
     for i in range(4):
         a = math.radians(45 + 90 * i)
         p.append(tube([c + Vector((r * math.cos(a), r * math.sin(a), z)) for r, z in ((0.082, -0.080), (0.093, 0.0), (0.083, 0.070))], [0.0085] * 3, "gold", 5, subdiv=2))
-    return p
+    return [xf(o, scale=(1.22, 1.22, 1.22)) for o in p]
 
 
 def build():
