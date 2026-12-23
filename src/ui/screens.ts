@@ -1,3 +1,4 @@
+import { sounds } from '../audio/sounds';
 import './theme';
 
 interface Open { root: HTMLElement; pauses: boolean; back?: () => void; from: Element | null }
@@ -23,6 +24,7 @@ export const isOpen = (root: HTMLElement) => stack.some((s) => s.root === root);
 /** Puts a screen on top and moves the keyboard into it: to the element marked `autofocus`, or the first control. */
 export function open(root: HTMLElement, { pauses = true, back }: ScreenOptions = {}) {
   if (isOpen(root)) return;
+  sounds.play('ui.open');
   root.classList.add('ui-screen');
   root.tabIndex = -1; // so a click beside a button keeps the keyboard inside
   root.setAttribute('role', 'dialog');
@@ -41,6 +43,7 @@ export function close(root: HTMLElement) {
   const i = stack.findIndex((s) => s.root === root);
   if (i < 0) return;
   const [{ from }] = stack.splice(i, 1);
+  sounds.play('ui.close');
   root.hidden = true;
   const top = stack.at(-1);
   if (top) top.root.inert = false;
