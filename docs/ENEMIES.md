@@ -35,6 +35,25 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
 - **Galewing:** circles at 5 to 6 m. One or two gusts, which hurt little but push 2 m or more, then it swoops along a line and lies with its spring run down for 2.1 s.
 - **Animals** leave only a shell or a scarf when beaten. Loose limbs looked grim.
 
+## Elites
+An elite is a bigger, tougher version of any enemy with one **power**. The power adds a rule to the fight, and the enemy itself fights as always.
+The first word of its name says which, shown over its head for a few seconds when it first turns on the hero; its colour says it from then on.
+
+| Power | Colour | What it does | What to do |
+| --- | --- | --- | --- |
+| Ringing | Ice blue, a hoop around it | After each of its attacks a ring runs out along the ground | Roll through the ring, or break its balance before the attack lands |
+| Smouldering | Crimson | The ground burns for four seconds where it has walked, and glows for half a second first | Don't let it draw a circle around you |
+| Brimming | Rose, a bubble that swells | Bursts at three quarters, half and a quarter of its health, and once more after it falls | Stop hitting and back away; don't rush for the loot |
+| Tethered | Violet | A burning line ties it to a companion and reaches two metres past both | Fight from the side. Beat the companion: the line snaps back, takes 15% of its health and dazes it for two seconds |
+| Drawing | Green, rings running inward | Pulls the hero in for 1.55 s, then crushes a circle around it | Walk against it, or roll out. A heavy blow breaks it off |
+
+- All numbers are in `POWER` and `TOUGH` at the top of `src/enemies/powers.ts`; which kinds get which powers is in `SUITS` there. Their light is in `src/enemies/elitefx.ts`.
+- Plan one with `elite: true` in a fight, and `power: 'ringing'` to choose it. Without a power named, one that suits the kind is picked at random.
+- By chance: a fight of level 2 or higher with three or more enemies and without a planned elite has one in its last wave 3 times in 10, and about 2 in 3 when a beaten place has filled again. `enemies.luck = () => 1` turns that off, as `?still` does.
+- An elite is not thrown by light blows. It always drops a rare item (12% of those are legendary), and 60% of the time a second, magic or better.
+- Powers ask for a turn like any attack, so their blows also land apart from everyone else's.
+- `node tools/elites.mjs rustling:ringing scrapjaw:drawing` photographs any pair. Rules: `tools/checks/elites.mjs`.
+
 ## Adding fights and enemies
 - Fights are data: `encounters` on a map, see `src/maps/autumn/encounters.ts`. Keep them out from under trees on the camera's side, where they are hard to see.
 - An enemy that appears mid-fight joins through `arena.join(enemy, beside)`; one that is replaced leaves through `vanish()`. What a body leaves behind is `crumble`.

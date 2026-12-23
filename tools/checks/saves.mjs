@@ -16,6 +16,13 @@ export default {
     if (blade?.id !== 'a1' || blade.temper !== 2 || blade.power !== 'wave') return `The worn blade came back as ${JSON.stringify(blade)}`;
     if (g.bag.map((i) => i.id).join() !== 'b2,c3' || g.embers !== 17 || !g.known || g.sinceRare !== 4) return `The bag held ${g.bag.map((i) => i.id)} with ${g.embers} embers`;
   }),
+  'strengthening saved with each item passes to its place, and the rest is paid back once': keep(({ Gear, stats, put }) => {
+    put('gear', '{"version":1,"worn":{"cloak":{"id":"c","kind":"cloak","rarity":"magic","level":2,"roll":0.5,"extra":[["health",0.4]],"temper":3}},"bag":[{"id":"d","kind":"cloak","rarity":"rare","level":2,"roll":0.4,"extra":[["haste",0.4]],"power":"wake","temper":2},{"id":"e","kind":"mail","rarity":"magic","level":1,"roll":0.5,"extra":[["health",0.4]],"temper":0}],"embers":1,"sinceDrop":0,"sinceRare":0,"known":true}');
+    const g = new Gear(stats);
+    if (g.steps.cloak !== 3 || g.bag[0].temper !== 3 || g.bag[1].temper || g.embers !== 13) return `It came back with ${JSON.stringify(g.steps)} and ${g.embers} embers`;
+    g.gain(1);
+    if (new Gear(stats).embers !== 14) return 'Embers were paid back a second time';
+  }),
   'quests from their first, separate entry carry over': keep(({ Log, get }) => {
     localStorage.setItem('fun.quests', '{"road":{"step":2,"found":[0,1,2,3]}}');
     const log = new Log();
