@@ -27,6 +27,8 @@ export class Eye {
   zoom = 1;
   /** The zoom the player chose with the wheel. */
   chosen = 1;
+  /** Whoever the hero is in conversation with: the camera comes closer and shows both above the window. */
+  partner: THREE.Vector3 | null = null;
   /** The camera of the title or of a scene, and how much of it is mixed in. */
   intro: { view: Partial<View> & Pick<View, 'x' | 'y' | 'z' | 'zoom' | 'pitch'>; share: number } | null = null;
   /** How soft what is not in focus looks, and the distance that is sharp. Only scenes set it. */
@@ -41,6 +43,9 @@ export class Eye {
   /** Angle down at the ground in degrees, or the usual one. */
   tilt(degrees?: number) { this.pitch = degrees ? THREE.MathUtils.degToRad(degrees) : PITCH; }
 
+  /** Half the height of the picture in metres, at this zoom. */
+  reach(zoom: number) { return DIST * zoom * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)); }
+
   /** Mouse wheel. */
   scroll(by: number) { this.chosen = THREE.MathUtils.clamp(this.chosen * Math.exp(by * 0.001), 0.5, 1.35); }
 
@@ -48,10 +53,16 @@ export class Eye {
   follow(dt: number, hero: Followed, lean: THREE.Vector3, screen: { readonly open: boolean; readonly cover: number }) {
     const { focus, camera } = this, k = 1 - Math.exp(-7 * dt);
     // with the gear screen open the hero stands close, in the part of the picture it leaves free, facing the player
-    const near = screen.open ? 0.34 : this.chosen, aside = screen.open ? screen.cover * DIST * near * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect : 0;
+    const { partner } = this, near = screen.open ? 0.34 : partner ? Math.min(this.chosen, 0.5) : this.chosen, aside = screen.open ? screen.cover * DIST * near * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect : 0;
     if (screen.open && !hero.doing) hero.heading += wrap(0.3 - hero.heading) * k;
-    focus.x += (hero.pos.x + hero.vel.x / 7 + (screen.open ? aside : lean.x) - focus.x) * k;
-    focus.z += (hero.pos.z + hero.vel.z / 7 + (screen.open ? 0 : lean.z) - focus.z) * k;
+    let x = hero.pos.x + hero.vel.x / 7 + (screen.open ? aside : lean.x), z = hero.pos.z + hero.vel.z / 7 + (screen.open ? 0 : lean.z);
+    if (partner) { // both in the upper half of the picture, clear of the window, and looking at each other
+      const dx = partner.x - hero.pos.x, dz = partner.z - hero.pos.z;
+      if (!hero.doing) hero.heading += wrap(Math.atan2(dx, dz) - hero.heading) * k;
+      x = hero.pos.x + dx / 2; z = hero.pos.z + dz / 2 + 2.1;
+    }
+    focus.x += (x - focus.x) * k;
+    focus.z += (z - focus.z) * k;
     focus.y += (eyeline(hero.pos.y) - focus.y) * k;
     this.zoom += (near - this.zoom) * k;
     this.pitch += ((screen.open ? CLOSE : PITCH) - this.pitch) * k;
