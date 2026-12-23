@@ -148,6 +148,7 @@ export class HearthwickFolk {
   private seen = new Set<Neighbour>();
 
   constructor(private village: Village | null) {
+    this.root.name = 'villagers';
     const p = { x: 0, z: 0 };
     const ways = this.ways = findWays((x, z) => { p.x = x; p.z = z; glide(p, 0, 0, BODY); return Math.hypot(p.x - x, p.z - z) < 0.02; });
     for (const id of Object.keys(AWAKE) as Neighbour[]) {

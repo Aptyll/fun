@@ -2,7 +2,8 @@
 /** In the page. Plays a scene without drawing it, skipping `at` seconds in (or never), and says what it left behind. */
 const play = async (name, at) => {
   const { fun } = window, { stage, hero, U, pipe, world, THREE } = fun, none = new THREE.Vector3(), key = () => dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })), root = document.documentElement;
-  const count = () => { let n = 0; for (const s of [fun.scene, world.glow]) s.traverse(() => n++); return n; }, before = count(), lamp = pipe.glows[0];
+  const all = (o) => (o.name === 'villagers' ? 0 : o.children.reduce((n, c) => n + all(c), 1)); // villagers take up and put down things all day
+  const count = () => all(fun.scene) + all(world.glow), before = count(), lamp = pipe.glows[0];
   if (name === 'opening') await fun.fetchHearth();
   const real = (window.realNow ??= performance.now.bind(performance)); window.late ??= 0;
   performance.now = () => real() + window.late;
