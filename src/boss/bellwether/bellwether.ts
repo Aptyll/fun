@@ -17,7 +17,7 @@ import { GOLD, type Joints, PINK, wrap } from '../puppet';
 import { SheepBody } from './body';
 import { AT, BELL_LOW, blank, BLOW, type ClipName, CLIPS, FREE, GUARD, REST, RUN, SLEEP } from './poses';
 import { type Ball, type Hole, LakeIce, Whiteout } from './snow';
-import { ARMOUR, BELL, DAMAGE, HEALTH, HOLE, KICK, LINES, MERCY, type MoveName, NAME, PACE, PARTS, PLACE, PLAN, REWARD, SNOWBALL, STORM, WORN } from './tuning';
+import { ARMOUR, BELL, DAMAGE, HEALTH, HOLE, KICK, LINES, MERCY, type MoveName, NAME, PACE, PARTS, PLACE, PLAN, REWARD, SNOWBALL, STORM } from './tuning';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = Math.random, clamp = THREE.MathUtils.clamp;
 const { arena, home } = PLACE, ICE = new THREE.Color(0.45, 0.80, 1.0), SNOW = new THREE.Color(0.80, 0.86, 1.0), NOWHERE = 1e5;
@@ -54,7 +54,7 @@ export class Bellwether extends Boss<ClipName> {
   private storm = false; private hidden = false;
   private runs = 0; private ran = 0; private struck = false; private lane: Telegraph | null = null;
   private crust = BELL.crust; private tapped = 0; private rang = -99; private listening = false;
-  private shake = 0; private wary = false; private gone = false; private worn = 0; private settling = false; private lying = false; private lastT = 0;
+  private shake = 0; private wary = false; private gone = false; private settling = false; private lying = false; private lastT = 0;
   /** Its head and its hind quarters are solid too. */
   private solid = [{ x: NOWHERE, z: NOWHERE, r: 0.62 }, { x: NOWHERE, z: NOWHERE, r: 1.15 }];
 
@@ -223,7 +223,7 @@ export class Bellwether extends Boss<ClipName> {
       b.turn.premultiply(new THREE.Quaternion().setFromAxisAngle(axis.set(b.vz, 0, -b.vx).normalize(), (Math.hypot(b.vx, b.vz) * dt) / radius));
       if (rnd() < dt * 3) this.s.fx.billow(b.at.clone().setY(ground), 0.4, 2, DRIFT);
       if (!b.row.hit && !hero.down && Math.hypot(b.at.x - hero.pos.x, b.at.z - hero.pos.z) < radius + 0.22) {
-        const hit = this.s.fight.strike(hero, { from: b.fighter, kind: 'snowball', damage: DAMAGE.snowball, push: 6, power: 1.2 });
+        const hit = this.strike('snowball', 6, 1.2);
         if (hit) { b.row.hit = true; this.burst(b); }
         continue;
       }
@@ -444,15 +444,13 @@ export class Bellwether extends Boss<ClipName> {
   private block() { this.lying = true; BLOCKERS.push(this.trunk = { x: this.pos.x, z: this.pos.z, r: 1.45 }); }
   private trunk: { x: number; z: number; r: number } | null = null;
 
-  /** The hero fell or walked off: it goes back to its place and mends, though each fall it caused leaves it a little worn. */
+  /** The hero fell or walked off: it goes back to its place and mends. */
   leave() {
     if (!this.fighting) return;
     this.calmDown(); this.clear();
     this.act = null; this.ease(0.4); this.up = 0;
     this.state = 'leave'; this.listening = false;
     this.bar.show(false);
-    if (this.s.hero.health.dead) this.worn = Math.min(WORN.most, this.worn + WORN.each);
-    this.health.resize(HEALTH * (1 - this.worn));
     this.health.heal(this.health.max);
     this.part = 0; this.sinceStorm = 0; this.regrow();
     this.tell('reset');

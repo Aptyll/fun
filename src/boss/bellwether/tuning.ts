@@ -18,13 +18,12 @@ export const PARTS = [0.67, 0.34];
 export const ARMOUR = { wool: 15, open: -37 };
 /** Health handed back to the hero as each part ends, and when its bell rings. */
 export const MERCY = { part: 20, bell: 4 };
-/** Share of its full health it loses for good each time the hero falls to it, and the most that adds up to. */
-export const WORN = { each: 0.1, most: 0.3 };
 
-/** Item level of what it drops. */
-export const REWARD = 4;
+/** Item level of what it drops: above anything else on its map. */
+export const REWARD = 6;
 
-export const DAMAGE = { butt: 34, pounce: 38, kick: 27, run: 38, snowball: 20, crack: 24 };
+/** Before `bossHarm` in src/game/difficulty.ts. */
+export const DAMAGE = { butt: 20, pounce: 22, kick: 15, run: 22, snowball: 11, crack: 13 };
 /** Seconds at least between kicks at someone behind it. */
 export const KICK = 5;
 export type MoveName = 'butt' | 'pounce' | 'kick' | 'run' | 'flock' | 'storm';
