@@ -10,6 +10,7 @@ npm run build    # type-check and build to dist/
 ```
 
 Click or hold to walk, or use WASD. Scroll zooms. F shows frame rate and resolution.
+Temporary keys for trying the hero's moves: 1 attack (press again to chain three hits), 2 spin, Space dodge roll, 3 get hit, 4 fall and get up.
 
 ## How it is put together
 
@@ -19,10 +20,16 @@ Click or hold to walk, or use WASD. Scroll zooms. F shows frame rate and resolut
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
 | `src/world/layout.ts` | The map as data: cliff outline, paths, heights |
 | `src/world/*` | Terrain, foliage, props and effects built from that layout |
-| `src/game/hero.ts` | Movement, collision and code-driven animation |
+| `src/hero/hero.ts` | Movement, collision and which animation plays; `act()` starts a move, `blade()`, `swing` and `onStrike` feed combat |
+| `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |
+| `src/hero/gait.ts` | Walk, run, sidestep and backpedal, driven by real speed so planted feet stay put |
+| `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging ponytail |
+| `src/hero/cloth.ts` | Cape, coat tails and tabard simulation |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
 | `tools/textures/` | Script that paints the ground and noise textures |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison |
+| `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
+| `tools/film.mjs` | Films a scripted run through every move to an mp4 |
 
-Rebuild models with Python 3.13 and `pip install bpy==5.3.1`, then `tools/blender/build_all.sh [kit ...]`.
+Rebuild models with Python 3.13 and `pip install bpy==5.3.1 scikit-image`, then `tools/blender/build_all.sh [kit ...]`.
 `node tools/serve.mjs` serves `dist/` under a strict content policy, matching hosted pages.

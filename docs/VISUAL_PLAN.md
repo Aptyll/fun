@@ -10,6 +10,7 @@ All models and textures are original.
 - [x] Light: amber sun, violet fill, soft shadows, drifting shade, teleporter and lamp light
 - [x] Air: contact shading, layered mist, glow, sun shafts, colour grade
 - [x] Life: wind, falling leaves, teleporter energy, walking hero with cape
+- [x] Hero: one bending body, layered armour, cloth cape and coat, full move set
 
 ## Next
 - [ ] Tune for real graphics cards (built and checked with software rendering only)
