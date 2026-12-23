@@ -202,6 +202,8 @@ tools/sounds/fetch_samples.sh          # recordings, kept outside the repository
 python3 tools/sounds/build.py          # writes src/audio/bank/effects.mp3 and effects.json
 ```
 
+Keep them warm: `build.py` rounds off any sound with more than 16% of what the ear hears above 3 kHz, and showers of tiny clicks or raw noise read as static.
+
 They are layered from earshot by Leon Lin (MIT, partly from public domain recordings) and sounds by Kenney (CC0), plus synthesised weight and air.
 The licence and full credits ship in `public/sounds/CREDITS.txt`: keep them.
 
