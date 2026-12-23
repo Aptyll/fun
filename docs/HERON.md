@@ -19,7 +19,7 @@ The Gatewarden is about dodging big swings and the Great Snuffer about light. Th
 | Drink | its bill goes under | hit it hard, or it mends. Hit hard enough, it chokes and stands open |
 
 Part 1 is dry. In part 2 (70% health) every stone stays above the flood. In part 3 (36%) the water is deeper and only the tall pair is dry, it dives twice and
-the jet comes back. If the hero falls it loses 10% of its health for good, at most 30%.
+the jet comes back. If the hero falls it mends in full.
 
 ## Where things are
 
@@ -32,7 +32,7 @@ the jet comes back. If the hero falls it loses 10% of its health for good, at mo
 
 ```
 node tools/boss.mjs shots/heron.jpg surge --map=moonwater --part=2 --times=1,2.2     # look at one move
-node tools/bossbot.mjs --map=moonwater --fights=4 --skill=0.75 --react=0.3 --gear=3   # let a test player fight
+node tools/bossbot.mjs --map=moonwater --fights=4 --skill=0.75 --react=0.3 --gear=5   # let a test player fight
 ```
 
 The water needs 2.2 to 2.3 seconds from the first glow to the blow. The worst spot in the court is 7 m from a tall stone and

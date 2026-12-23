@@ -11,26 +11,25 @@ export const LINES = {
   end: 'Water for everyone! Mind your flame, little ember.',
 };
 
-/** About two minutes for a hero in a full set of level 3 finds, which is what the road here gives. */
-export const HEALTH = 5600;
+/** About two minutes for a careful hero in level 5 finds, which is what the road here gives. */
+export const HEALTH = 6600;
 /** Shares of health at which part 2 and part 3 begin. */
 export const PARTS = [0.7, 0.36];
 /** Damage it takes is multiplied by 100 / (100 + armour). `open` counts while its bill is stuck or it is drinking or choking: half as much again. */
 export const ARMOUR = { usual: 0, open: -33 };
 /** Health handed back to the hero as each part ends. */
 export const MERCY = 30;
-/** Share of its full health it loses for good each time the hero falls to it, and the most that adds up to. */
-export const WORN = { each: 0.1, most: 0.3 };
 /** Item level of what it drops. */
-export const REWARD = 4;
+export const REWARD = 8;
 
-export const DAMAGE = { stab: 21, beat: 17, jet: 24, dive: 31, surge: 40, wave: 14 };
+/** Before `bossHarm` in src/game/difficulty.ts. The long warnings hit hardest; stabs, wings and rings come often and cost less. */
+export const DAMAGE = { stab: 15, beat: 12, jet: 22, dive: 31, surge: 38, wave: 9 };
 export type MoveName = 'stab' | 'beat' | 'jet' | 'dive' | 'pour' | 'surge' | 'drink';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */
 export const PLAN: { moves: Partial<Record<MoveName, number>>; speed: number; rest: number; stabs: number; /** Dives in a row. */ dives: number; /** Sweeps of the jet. */ sweeps: number;
   /** Height of the flood. The low pair of millstones stands 0.35 m high, the tall pair 0.54. */ flood: number }[] = [
-  { moves: { stab: 4, beat: 1, jet: 3 }, speed: 1, rest: 0.8, stabs: 2, dives: 1, sweeps: 1, flood: 0 },
+  { moves: { stab: 4, beat: 1, jet: 3 }, speed: 1, rest: 1.1, stabs: 2, dives: 1, sweeps: 1, flood: 0 },
   { moves: { stab: 3, beat: 1, jet: 3, dive: 5 }, speed: 1.08, rest: 0.65, stabs: 2, dives: 1, sweeps: 1, flood: 0.24 },
   { moves: { stab: 3, beat: 1, jet: 3, dive: 5 }, speed: 1.16, rest: 0.5, stabs: 3, dives: 2, sweeps: 2, flood: 0.4 },
 ];

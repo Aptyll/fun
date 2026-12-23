@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Hit } from '../../game/combat';
+import { DIFFICULTY } from '../../game/difficulty';
 import { floorAt, glide } from '../../game/ground';
 import { Health } from '../../game/health';
 import { at as garden, POOLS, waterLevel } from '../../maps/moonwater/plan';
@@ -19,7 +20,7 @@ import { Blossom } from './blossom';
 import { BILL, HeronBody } from './body';
 import { AT, blank, BLOW, type ClipName, CLIPS, FOUNT, GUARD, SLEEP } from './poses';
 import { Spray } from './spray';
-import { ARMOUR, DAMAGE, DRINK, HEALTH, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN, REWARD, STUCK, SURGE, TIDE, WORN } from './tuning';
+import { ARMOUR, DAMAGE, DRINK, HEALTH, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN, REWARD, STUCK, SURGE, TIDE } from './tuning';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = Math.random, { clamp } = THREE.MathUtils;
 const { arena, home, rested } = PLACE;
@@ -52,7 +53,7 @@ export class Heron extends Boss<ClipName> {
   private tide = 0; private pace = 0.2;
   private wetFor = 0; private dryFor = 0; private sinceSurge = 0;
   private open_ = false; private aloft = false; private aiming: { yaw: number; pitch: number } | null = null;
-  private rest = 0; private closing = 0; private hugged = 0; private away = 0; private lastMove = ''; private again = 0; private drunk = 0; private worn = 0;
+  private rest = 0; private closing = 0; private hugged = 0; private away = 0; private lastMove = ''; private again = 0; private drunk = 0;
   private shake = 0; private wary = false; private gone = false; private walking = false; private pouring = 0; private done = false;
   private block = { x: 0, z: 0, r: 0.9 };
 
@@ -379,15 +380,13 @@ export class Heron extends Boss<ClipName> {
     this.s.opened(this.kind);
   }
 
-  /** The hero fell or walked off: it drinks up its flood and goes back to sleep, though each fall it caused leaves it a little worn. */
+  /** The hero fell or walked off: it drinks up its flood and goes back to sleep, mended. */
   leave() {
     if (!this.fighting) return;
     this.drop();
     this.act = null; this.ease(0.4);
     this.state = 'leave'; this.tide = 0; this.pace = 0.2;
     this.bar.show(false);
-    if (this.s.hero.health.dead) this.worn = Math.min(WORN.most, this.worn + WORN.each);
-    this.health.resize(HEALTH * (1 - this.worn));
     this.health.heal(this.health.max);
     this.part = 0;
     this.tell('reset');
@@ -397,7 +396,7 @@ export class Heron extends Boss<ClipName> {
 
   private think(dt: number) {
     const { hero } = this.s, d = this.near(this.pos), off = this.turn(dt, hero.pos, 2.4), P = PLAN[this.part], flooded = this.tide > 0;
-    this.rest -= dt;
+    this.rest -= dt * DIFFICULTY.bossTempo;
     this.hugged = d < 2.3 ? this.hugged + dt : Math.max(0, this.hugged - dt);
     if (hero.down) { this.walk(dt, null, 0); return; }
     this.walk(dt, d > 4.4 ? hero.pos : null, 1.9 * P.speed);
