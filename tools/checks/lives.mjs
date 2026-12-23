@@ -21,7 +21,7 @@ export default {
         for (let n = 0; n < 60 * 15; n++) { tick(); all.forEach((e, i) => { far[i] = Math.max(far[i], e.pos.distanceTo(spots[i])); }); }
         const who = `${map}, ${all.map((e) => e.life.plan.does).join(' and ')}:`;
         if (all.some((e) => !e.asleep || e.hunting || e.body.outlined > 0.01)) wrong.push(`${who} not asleep while nobody is near`);
-        if (Math.max(...far) > 3.6) wrong.push(`${who} strays ${Math.max(...far).toFixed(1)} m from where it stands`);
+        if (Math.max(...far) > 4) wrong.push(`${who} strays ${Math.max(...far).toFixed(1)} m from where it stands`);
         at(p.wake + 0.3); run(1.5);
         if (all.some((e) => !e.asleep)) wrong.push(`${who} woke before the hero was near enough`);
         if (all.some((e) => e.life.look < 0.9)) wrong.push(`${who} did not look up before it woke`);

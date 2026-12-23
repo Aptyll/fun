@@ -21,6 +21,7 @@ import { Galewing } from './galewing';
 import { Geodling } from './geodling';
 import { Gusts } from './gusts';
 import { Hazards } from './hazards';
+import { LanternLight } from './lifethings';
 import { Life, type Plan } from './lives';
 import { Lampwright } from './lampwright';
 import { Nightbloom } from './nightbloom';
@@ -80,6 +81,7 @@ export class Enemies {
   all: Enemy[] = [];
   private standing: Enemy[] = [];
   private lives: Life[] = [];
+  private lamp: LanternLight;
   private hazards: Hazards; private beams: Beams; private gusts: Gusts; private shelter: Shelter; private bars: Bars;
   private light: EliteFx; private names: Names; private powers: Power[] = [];
   /** Decides about unplanned elites, 0 to 1. Tests and pictures set it to `() => 1`, so nothing comes by chance. */
@@ -109,6 +111,7 @@ export class Enemies {
     this.beams = new Beams(pipe, glow);
     this.gusts = new Gusts(pipe, glow);
     this.shelter = new Shelter(pipe, glow);
+    this.lamp = new LanternLight(pipe, glow);
     this.bars = new Bars(glow);
     this.light = new EliteFx(pipe, glow, fight, this.prey);
     this.names = new Names(camera);
@@ -184,13 +187,13 @@ export class Enemies {
   get awake() { return this.standing.filter((e) => e.hunting); }
 
   /** Scenes hide everyone for a while. */
-  show(on: boolean) { this.shown = on; for (const e of this.all) e.body.root.visible = on; for (const l of this.lives) l.show(on); }
+  show(on: boolean) { this.shown = on; for (const e of this.all) e.body.root.visible = on; for (const l of this.lives) l.show(on); if (!on) this.lamp.set(0); }
 
   clear() {
     for (const p of this.powers) p.dispose();
     for (const e of this.all) e.dispose();
     for (const l of this.lives) l.dispose();
-    this.lives = []; this.powers = []; this.light.clear(); this.names.clear();
+    this.lives = []; this.lamp.set(0); this.powers = []; this.light.clear(); this.names.clear();
     this.due = []; this.all = []; this.standing = []; this.fights = []; this.waiting = [];
     this.hazards.clear();
     this.heat = 0; this.lastTurn = -1e9;
@@ -205,7 +208,7 @@ export class Enemies {
     const waves = plan.waves.map((w) => w.map((s) => this.spawn(s.kind, s.x, s.z, rank(s, w), s.noLoot)));
     for (const l of this.lives) if (l.fight === plan) l.dispose();
     this.lives = this.lives.filter((l) => l.fight !== plan);
-    plan.waves.forEach((w, i) => w.forEach((s, j) => { if (s.life) this.lives.push((waves[i][j].life = new Life(s.life, plan, waves[i][j], this.arena.fx, this.scene))); }));
+    plan.waves.forEach((w, i) => w.forEach((s, j) => { if (s.life) this.lives.push((waves[i][j].life = new Life(s.life, plan, waves[i][j], this.arena.fx, this.scene, this.lamp))); }));
     return { plan, level, first, wave: 0, waves, on: false, since: 0, done: 0, company: 0 };
   }
 

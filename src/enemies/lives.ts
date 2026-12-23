@@ -5,7 +5,7 @@ import type { CombatFx } from '../world/combatfx';
 import type { Body } from './body';
 import type { Encounter } from './enemies';
 import { ease, type Enemy } from './enemy';
-import { type Thing, thing } from './lifethings';
+import { type LanternLight, type Thing, thing } from './lifethings';
 
 // What a few enemies do while they have not noticed anybody: a short round of three or four clear poses, over and over, that says who they are.
 // For every rule of the game they are asleep like the others: they wake at the same moment, at the same distance, and nothing about the fight knows of it.
@@ -39,6 +39,7 @@ interface Act {
   /** Where it goes at a moment of the round: 0 at home, 1 at its other place. */ goes?(t: number): 0 | 1; pace?: number;
   pose(a: Actor, t: number): void;
   /** How far its head turns to whoever comes, in radians. */ heed?: number;
+  /** How brightly its lantern shines on what is below, 0 to 1. */ shines?(t: number): number;
   /** Light on top of what it always has. */ glow?(t: number): number;
   /** One of the things, taken up in a claw: 0 it lies, 1 it is held. */ holds?: { thing: Thing; limb: string; when(t: number): number };
 }
@@ -75,16 +76,18 @@ const ACTS = {
     },
     holds: { thing: 'cog', limb: 'leg_fr', when: (t) => hump(3.3, 3.6, 9.5, 9.7, t) },
   },
-  /** A Lampwright, still a keeper of light, comes by and holds its lantern over a Rustling's nest until it sleeps. Goes with `nest`: both rounds take equally long. */
+  /** A Lampwright, still a keeper of light, comes by and holds its lamp over a Rustling's nest until it sleeps. Goes with `nest`: both rounds take equally long. */
   watch: {
     long: 14.5, pace: 1.3,
     goes: (t) => (t > 0.6 && t < 12.6 ? 1 : 0),
     pose(a, t) {
       const { body, k } = a, over = hump(6.9, 8.0, 11.5, 12.4, t), eyes = hump(2.6, 3.2, 6.9, 7.6, t), nod = Math.sin(t * 1.7) * over, on = Math.max(over, eyes);
-      body.blend('body', k * on, 0.34 * over + 0.05 * eyes, -0.2 * over, 0, 0, -0.03 * over, 0.1 * over);
-      body.blend('head', k * on, 0.42 * over + 0.3 * eyes + 0.05 * nod, Math.sin(t * 1.6) * 0.22 * eyes, 0.24 * over);
-      a.reach('arm_r', over, -0.12, 1.42 + 0.04 * nod, 1.12);
+      body.blend('body', k * on, 0.12 * over + 0.05 * eyes, -0.35 * over, 0, 0, -0.02 * over, 0.06 * over);
+      body.blend('head', k * on, 0.4 * over + 0.3 * eyes + 0.05 * nod, 0.25 * over + Math.sin(t * 1.6) * 0.22 * eyes, 0);
+      a.reach('arm_l', over, 0.3, 0.62 + 0.03 * nod, -0.62); // its staff leans out, with the lamp at the end over whoever lies there
     },
+    shines: (t) => hump(7.2, 8.4, 11.3, 12.2, t),
+    glow: (t) => 1.5 * hump(7.2, 8.4, 11.3, 12.2, t),
   },
   /** Two Padcroaks sing in turn: one blows up its throat, the other listens low in the water. */
   sing: {
@@ -168,7 +171,7 @@ export class Life {
   private tips = new Map<string, THREE.Vector3>();
   private hold = new THREE.Vector3();
 
-  constructor(readonly plan: Plan, readonly fight: Encounter, me: Enemy, private fx: CombatFx, scene: THREE.Object3D) {
+  constructor(readonly plan: Plan, readonly fight: Encounter, me: Enemy, private fx: CombatFx, scene: THREE.Object3D, private lamp: LanternLight) {
     this.act = ACTS[plan.does];
     this.home = me.home;
     this.t = plan.second ? this.act.long / 2 : 0;
@@ -225,11 +228,12 @@ export class Life {
     } else this.yaw = 0;
     for (const [n, tip] of this.tips) body.reach(n, tip);
     this.carry(body, k);
+    if (this.act.shines) this.lamp.set(k * this.act.shines(t) * (0.94 + 0.06 * Math.sin(t * 9)), body.point('lamp', P, 0, -0.9, 0), 1.75);
     return true;
   }
 
   /** What it held lies where it belongs. */
-  private rest() { this.carry(null, 0); }
+  private rest() { this.carry(null, 0); if (this.act.shines) this.lamp.set(0); }
   private carry(body: Body | null, k: number) {
     const { holds } = this.act, o = holds && this.things[holds.thing];
     if (!holds || !o) return;
