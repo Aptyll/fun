@@ -13,6 +13,8 @@ import { type LighterRef, withLighter } from './lod.ts';
 
 /** Width of the small copies. Colour carries the look, so it keeps more. */
 const SMALL = { color: 1024, other: 512 };
+/** Smaller still for what the opening alone shows: it comes with the first download, and the large copies follow while the title is up. */
+const FIRST = /^hearth$/, SMALLER = { color: 768, other: 256 };
 const WORTH = 50_000; // splitting a texture costs a request, so it has to save at least this many bytes up front
 
 const PARTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 } as Record<string, number>;
@@ -113,7 +115,7 @@ export async function packModel(name: string, plain: Buffer): Promise<Packed> {
   await Promise.all((j.images ?? []).map(async (im, i) => {
     if (im.bufferView === undefined) return undefined;
     const v = j.bufferViews[im.bufferView], full = Uint8Array.from(bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength));
-    const { width = 0 } = await sharp(full).metadata(), to = colours.has(i) ? SMALL.color : SMALL.other;
+    const { width = 0 } = await sharp(full).metadata(), size = FIRST.test(name) ? SMALLER : SMALL, to = colours.has(i) ? size.color : size.other;
     const small = width > to && im.mimeType === 'image/webp' ? await sharp(full).resize(to).webp({ quality: 82, smartSubsample: true }).toBuffer() : full;
     return { full, small };
   })).then((list) => list.forEach((t, i) => {

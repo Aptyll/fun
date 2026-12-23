@@ -15,8 +15,8 @@ import soundfile as sf
 
 from engine import SR, highpass, levels, master, mix
 
-PIECES = ['amber_road', 'above_the_mist', 'first_light']
-FIGHTS = ['sparks_on_the_road', 'the_gatewarden', 'one_flame', 'the_great_snuffer']  # and the ending, which is one long cue
+PIECES = ['amber_road', 'above_the_mist', 'first_light', 'moon_in_the_water', 'sails_over_sand', 'honey_and_glass', 'a_light_in_the_window']
+FIGHTS = ['sparks_on_the_road', 'the_gatewarden', 'one_flame', 'the_great_snuffer', 'the_lamp_is_lit']  # and two staged scenes, each one long cue
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/music')
 SCORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/audio/score.json')
 LEAD = .15  # seconds kept before each cue's first beat, for early bows and breaths
@@ -66,6 +66,10 @@ def render_fight(name, stems=None, wav=None):
         x, p = mix(stage, piece.DESK, piece.BALANCE, ride, only=[k for k in stage.stems if takes(k)])
         layers[suffix] = highpass(x, 28)
         parts.update(p)
+    for a, b in getattr(piece, 'HUSH', []):  # a silence with nothing in it, not even the hall
+        t = np.arange(stage.n) / SR
+        quiet = np.interp(t, [clock(a) - .8, clock(a), clock(b) - .15, clock(b) - .1], [1, 0, 0, 1])[:, None]
+        layers = {k: x * quiet for k, x in layers.items()}
     lead, cues = int(LEAD * SR), sorted(piece.CUES.items(), key=lambda c: c[1][0])
     out, entry = {k: [] for k in layers}, {}
     at = {k: 0 for k in layers}

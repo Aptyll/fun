@@ -33,11 +33,7 @@ export class Gear {
 
   /** `keep` false plays without reading or changing what is stored. */
   constructor(private stats: Stats, private keep = true) {
-    if (keep) {
-      const nothing = this.text();
-      this.load();
-      whenLeaving(() => { if (this.text() !== nothing) this.save(); }); // looking at the title is not a game begun
-    }
+    if (keep) { this.load(); whenLeaving(() => this.save()); }
     this.changed(false);
   }
 
@@ -125,13 +121,10 @@ export class Gear {
     this.watchers.forEach((w) => w());
   }
 
-  save() { if (this.keep) write('gear', this.state()); }
-
-  private state() {
+  save() {
     const { worn, bag, ground, aside, embers, steps, reach, sinceDrop, sinceRare, known, order } = this;
-    return { version: 1, worn, bag, ground, aside, embers, steps, reach, sinceDrop, sinceRare, known, order };
+    if (this.keep) write('gear', { version: 1, worn, bag, ground, aside, embers, steps, reach, sinceDrop, sinceRare, known, order });
   }
-  private text() { return JSON.stringify(this.state()); }
 
   private load() {
     const o = read('gear', [(o) => o]) as Record<string, unknown> | null, count = (n: unknown) => Math.max(0, Math.floor(Number(n)) || 0);
