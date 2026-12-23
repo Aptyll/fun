@@ -1,10 +1,12 @@
 /** What the player chose, remembered in this browser. Read with `settings.quality`, follow with `onSetting('quality', ...)`. Volumes live in src/audio/mixer.ts. */
 export interface Settings {
   quality: 'auto' | 'low' | 'medium' | 'high';
+  /** Controller vibration. */
+  vibration: boolean;
 }
 
 const KEY = 'fun.settings';
-const DEFAULTS: Settings = { quality: 'auto' };
+const DEFAULTS: Settings = { quality: 'auto', vibration: true };
 
 const saved = (() => {
   try {

@@ -21,9 +21,9 @@ for (const kind of kinds.length ? kinds : ['greatsword']) {
       const id = `${kind}-${r}`;
       [hero.sword.geometry, hero.sword.material] = [kit.geo[id], kit.mat];
       const cellAt = (row) => g.drawImage(view, i * cell, row * cell, cell, cell);
-      fun.shot({ x: -7, z: 2, h: 0.9, zoom: 0.2, acts: [[0, 'attack']], after: 1.2 }); cellAt(0);
-      fun.shot({ x: -7, z: 2, h: 0.6, zoom: 0.27, after: 0.5 }); cellAt(1);
-      const at = new THREE.Vector3(-9, hero.constructor.floor(-9, 3), 3), o = art.lying(id), t = 40 + i * 10;
+      fun.shot({ t: (window.__t ?? 30) + 4, x: -7, z: 2, h: 0.9, zoom: 0.2, acts: [[0, 'attack']], after: 1.2 }); cellAt(0);
+      fun.shot({ t: (window.__t ?? 30) + 6, x: -7, z: 2, h: 0.6, zoom: 0.27, after: 0.5 }); cellAt(1);
+      const at = new THREE.Vector3(-9, hero.constructor.floor(-9, 3), 3), o = art.lying(id), t = (window.__t = (window.__t ?? 30) + 10); // effects expect a clock that never runs back
       o.position.copy(at); scene.add(o);
       combat.update(0.016, t); combat.loot(at.clone().setY(at.y + 1), at, r); combat.update(0.016, t + 2.5);
       hero.place(-14, 3, 1);

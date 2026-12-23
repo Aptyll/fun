@@ -1,13 +1,21 @@
 import { mixer, type Group } from '../audio/mixer';
+import { set, settings } from '../game/settings';
 import { panel } from './panel';
 
 const SLIDERS: [string, Group[]][] = [['Music', ['music']], ['Sound', ['effects', 'ambience', 'interface']]];
 
+interface Switch { name: string; on(): boolean; set(on: boolean): void; /** Fires on the document when it changes by itself. */ event?: string }
+
 /** Volume, picture and window. Every change applies at once, so there is nothing to confirm. */
 export function settingsScreen() {
   const rows = SLIDERS.map(([name]) => `<label class="ui-row"><span>${name}</span><input class="ui-slider" type="range" min="0" max="100" step="5"></label>`);
-  const full = document.fullscreenEnabled;
-  if (full) rows.push('<div class="ui-row"><span>Full screen</span><div class="ui-choices" data-full><button class="ui-item ui-small">Off</button><button class="ui-item ui-small">On</button></div></div>');
+  const switches: Switch[] = [];
+  if (document.fullscreenEnabled) switches.push({
+    name: 'Full screen', on: () => !!document.fullscreenElement, event: 'fullscreenchange',
+    set: (on) => { void (on ? document.documentElement.requestFullscreen() : document.fullscreenElement && document.exitFullscreen())?.catch(() => {}); },
+  });
+  if (navigator.getGamepads?.().some((g) => g)) switches.push({ name: 'Vibration', on: () => settings.vibration, set: (on) => set('vibration', on) });
+  for (const s of switches) rows.push(`<div class="ui-row"><span>${s.name}</span><div class="ui-choices"><button class="ui-item ui-small">Off</button><button class="ui-item ui-small">On</button></div></div>`);
   const p = panel('settings', 'Settings', `<div class="ui-rows">${rows.join('')}</div>`);
 
   p.root.querySelectorAll<HTMLInputElement>('.ui-slider').forEach((s, i) => {
@@ -24,13 +32,12 @@ export function settingsScreen() {
     };
   });
 
-  if (full) {
-    const box = p.root.querySelector<HTMLElement>('[data-full]')!, [off, on] = box.querySelectorAll('button');
-    const mark = () => { off.setAttribute('aria-pressed', `${!document.fullscreenElement}`); on.setAttribute('aria-pressed', `${!!document.fullscreenElement}`); };
-    off.onclick = () => void document.exitFullscreen().catch(() => {});
-    on.onclick = () => void document.documentElement.requestFullscreen().catch(() => {});
-    document.addEventListener('fullscreenchange', () => { if (box.isConnected) mark(); });
+  p.root.querySelectorAll('.ui-choices').forEach((box, i) => {
+    const s = switches[i], buttons = box.querySelectorAll('button');
+    const mark = () => buttons.forEach((b, on) => b.setAttribute('aria-pressed', `${s.on() === !!on}`));
+    buttons.forEach((b, on) => { b.onclick = () => { s.set(!!on); mark(); }; });
+    if (s.event) document.addEventListener(s.event, function follow() { if (box.isConnected) mark(); else document.removeEventListener(s.event!, follow); });
     mark();
-  }
+  });
   p.show();
 }
