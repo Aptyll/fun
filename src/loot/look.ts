@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { iconUrl, lying } from '../items/art';
 import { patch } from '../render/material';
 import type { Assets, Kit } from '../world/assets';
 import type { Rarity } from '../world/combatfx';
-import { KINDS, slotOf, type Item, type Kind, type Slot } from './items';
+import { slotOf, type Item, type Kind, type Slot } from './items';
 
 // How gear looks: on the ground, on the hero and as a picture. Everything that turns an item into something visible is here.
 
@@ -43,19 +44,22 @@ export class Look {
   private studio?: { scene: THREE.Scene; camera: THREE.OrthographicCamera; target: THREE.WebGLRenderTarget };
   private groundMats = new Map<string, THREE.Material>();
 
-  constructor(private A: Assets, private kit: Kit, private renderer: THREE.WebGLRenderer, private outfit: Outfit) {
+  /** `blades` holds finished looks by kind and rarity (src/items/art.ts); `kit` holds one plain shape per kind for everything else. */
+  constructor(private A: Assets, private kit: Kit, private blades: Kit, private renderer: THREE.WebGLRenderer, private outfit: Outfit) {
     const opts = { abyss: true, hero: true }, cloth = dyeable(A.hero.mat, this.wornPaint, 'dye', opts), plate = dyeable(A.hero.mat, this.wornPaint, 'plate', opts);
     outfit.cloth.forEach((m) => { m.material = cloth; });
     outfit.plates.forEach((m) => { m.material = plate; });
   }
 
-  private model(kind: Kind): { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial } {
+  private model({ kind, rarity }: { kind: Kind; rarity?: Rarity }): { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial } {
+    const made = this.blades.geo[`${kind}-${rarity}`];
+    if (made) return { geo: made, mat: this.blades.mat };
     return kind === 'greatsword' ? { geo: this.A.hero.geo.sword, mat: this.A.hero.mat } : { geo: this.kit.geo[kind], mat: this.kit.mat };
   }
 
   /** Shows what the hero wears. */
   wear(worn: Partial<Record<Slot, Item>>) {
-    const { geo, mat } = this.model(worn.blade?.kind ?? 'greatsword');
+    const { geo, mat } = this.model(worn.blade ?? { kind: 'greatsword' });
     this.outfit.blade(geo, mat);
     set(this.wornPaint, 'cloak', worn.cloak?.rarity);
     set(this.wornPaint, 'mail', worn.mail?.rarity);
@@ -63,7 +67,9 @@ export class Look {
 
   /** A model to lie on the ground, about life size. */
   lying(item: Item): THREE.Object3D {
-    const { geo, mat } = this.model(item.kind), slot = slotOf(item), g = new THREE.Group();
+    const finished = lying(`${item.kind}-${item.rarity}`);
+    if (finished) return finished;
+    const { geo, mat } = this.model(item), slot = slotOf(item), g = new THREE.Group();
     let m: THREE.Material = mat;
     if (slot === 'cloak' || slot === 'mail') {
       const key = `${slot}-${item.rarity}`;
@@ -91,7 +97,7 @@ export class Look {
   picture(item: Item): string {
     const key = `${item.kind}-${item.rarity}`;
     let url = this.pictures.get(key);
-    if (!url) this.pictures.set(key, (url = this.draw(item)));
+    if (!url) this.pictures.set(key, (url = iconUrl(key) ?? this.draw(item)));
     return url;
   }
 
@@ -111,7 +117,7 @@ export class Look {
       scene.add(key, rim, new THREE.HemisphereLight(0xfff0e4, 0x584050, 1.1));
       this.studio = { scene, camera, target: new THREE.WebGLRenderTarget(SIZE, SIZE, { samples: 4, type: THREE.HalfFloatType }) };
     }
-    const { scene, camera, target } = this.studio, { geo, mat } = this.model(item.kind), slot = slotOf(item), p = paint();
+    const { scene, camera, target } = this.studio, { geo, mat } = this.model(item), slot = slotOf(item), p = paint();
     set(p, slot, item.rarity);
     const flat = new THREE.MeshStandardMaterial({ map: mat.map, normalMap: mat.normalMap, roughnessMap: mat.roughnessMap, metalnessMap: mat.metalnessMap, metalness: 1, roughness: 1, emissiveMap: mat.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.1 });
     flat.onBeforeCompile = (sh) => {
@@ -154,6 +160,4 @@ export class Look {
     return c.toDataURL('image/png');
   }
 
-  /** Name of the kind, for screen readers. */
-  static alt(item: Item) { return KINDS[item.kind].noun; }
 }

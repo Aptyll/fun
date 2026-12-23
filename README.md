@@ -44,6 +44,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/game/stats.ts` | The hero's numbers: base values plus named bonuses from gear and upgrades |
 | `src/game/ground.ts` | Walking: standing height, and moving around props, bodies and the cliff edge |
 | `src/game/health.ts` | Hit points, for the hero and enemies |
+| `src/items/art.ts` | Item art by kind and rarity, such as `greatsword-rare`: icon address, blade for the hero's hand, model lying on the ground |
 | `src/ui/screens.ts`, `theme.css` | Opening, closing and pausing for anything that covers the world, and its look. `docs/MENUS.md` has the markup |
 | `src/game/settings.ts` | What the player chose, such as picture quality, remembered in the browser |
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
@@ -55,9 +56,11 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/textures/` | Scripts that paint the ground and noise textures, and the leaf sprays tree crowns are built from |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
+| `tools/arms.mjs` | Each item held, shouldered and lying under its loot beam |
 | `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |
 
 Rebuild models with Python 3.13 and `pip install bpy==5.3.1 scikit-image`, then `tools/blender/build_all.sh [kit ...]`.
+Item icons come from the same models: `python3 tools/blender/weapons.py --icons`.
 `node tools/serve.mjs` serves `dist/` under a strict content policy, matching hosted pages.
 
 ## Music

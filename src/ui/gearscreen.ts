@@ -14,7 +14,7 @@ const TOTALS: Stat[] = ['damage', 'attackSpeed', 'critChance', 'health', 'armour
 const SHORT: Partial<Record<Stat, string>> = { attackSpeed: 'Speed', critChance: 'Critical' };
 
 const CSS = `
-#gear { inset: 0 0 0 auto; width: min(480px, 100vw); display: block; padding: clamp(10px, 2.4vh, 30px) clamp(16px, 2.6vw, 34px); font-size: 17px; line-height: 1.32;
+#gear { inset: 0 0 0 auto; width: min(480px, 100vw); display: block; place-items: stretch; padding: clamp(10px, 2.4vh, 30px) clamp(16px, 2.6vw, 34px); font-size: 17px; line-height: 1.32;
   background: linear-gradient(90deg, #1b132000, #1b1320d9 9%, #1b1320f0 30%); }
 #gear[hidden] { display: none; }
 #gear h2 { margin: 0; font: 400 32px/1.1 var(--display); }
@@ -187,7 +187,7 @@ export class GearScreen {
     if (!i) { card.append(el('p', 'kind', 'Beaten foes drop gear. Walk over it to pick it up.')); return; }
     const info = KINDS[i.kind], css = RARITY[i.rarity].css, name = el('h3', '', nameOf(i)), props = el('ul', 'props');
     name.style.color = css;
-    card.append(name, el('p', 'kind', `${info.about}${i.temper ? `, strengthened ${i.temper} of ${MAX_TEMPER}` : ''}, level ${i.level}`));
+    card.append(name, el('p', 'kind', `Level ${i.level}. ${info.about}${i.temper ? `. Strengthened ${i.temper} of ${MAX_TEMPER}` : ''}`));
     for (const l of lines(i)) props.append(el('li', '', `${written(l.stat, l.value)} ${STATS[l.stat].name}`));
     card.append(props);
     if (i.power) card.append(el('p', 'power', POWERS[i.power].text(powerScale(i))));
@@ -203,7 +203,7 @@ export class GearScreen {
         li.append(el('span', '', STATS[k].name), `${a} to `, el('b', better ? 'up' : 'down', `${b} ${after[k] > stats.now[k] ? '▲' : '▼'}`));
         diff.append(li);
       }
-      if (old?.power && old.power !== i.power) diff.append(el('li', 'down', `Gives up: ${nameOf(old)}'s power`));
+      if (old?.power && old.power !== i.power) diff.append(el('li', 'down', `Loses the power of ${nameOf(old)}`));
       if (diff.childElementCount) card.append(diff);
       const place = this.shown;
       button('Wear', () => this.use(place));

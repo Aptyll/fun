@@ -3,6 +3,7 @@ import type { Combat } from '../game/combat';
 import type { Hero } from '../hero/hero';
 import type { Input } from '../input/input';
 import { GearScreen } from '../ui/gearscreen';
+import { loadBlades } from '../items/art';
 import { loadGear, type Assets } from '../world/assets';
 import type { CombatFx } from '../world/combatfx';
 import { Gear } from './gear';
@@ -14,7 +15,8 @@ interface Parts { A: Assets; renderer: THREE.WebGLRenderer; scene: THREE.Scene; 
 
 /** Everything about gear, put together: drops, the gear screen, powers, and how the hero looks. */
 export async function setupLoot({ A, renderer, scene, camera, fight, combat, hero, input, keep }: Parts) {
-  const gear = new Gear(hero.stats, keep), look = new Look(A, await loadGear(), renderer, hero.outfit), lamp = look.companion();
+  const [kit, blades] = await Promise.all([loadGear(), loadBlades()]);
+  const gear = new Gear(hero.stats, keep), look = new Look(A, kit, blades, renderer, hero.outfit), lamp = look.companion();
   const hint = document.querySelector<HTMLElement>('#hint');
   const loot = new Loot(fight, combat, hero, gear, look, (text) => { if (hint) { hint.textContent = text; hint.style.opacity = ''; } });
   const powers = new Powers(fight, combat, hero, gear, lamp), screen = new GearScreen(gear, hero.stats, look);

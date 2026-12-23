@@ -55,7 +55,7 @@ async function download(name: string): Promise<Kit> {
 }
 
 /** A kit with its own copy of the material, so each map can dress it differently. */
-async function kit(name: string, opts: PatchOptions, glow = 1): Promise<Kit> {
+export async function kit(name: string, opts: PatchOptions, glow = 1): Promise<Kit> {
   const { geo, mat } = await file(name), m = mat.clone();
   m.emissiveIntensity = glow;
   return { geo, mat: patch(m, opts) };
