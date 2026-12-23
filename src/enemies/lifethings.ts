@@ -80,26 +80,27 @@ export function thing(name: Thing) {
  * so the eye goes to the middle. One is enough: no two enemies carry one at a time.
  */
 export class LanternLight {
-  private mesh: THREE.Mesh; private at = { value: new THREE.Vector4() }; private power = { value: 0 };
+  private mesh: THREE.Mesh; private at = { value: new THREE.Vector4() }; private lamp = { value: new THREE.Vector3() }; private power = { value: 0 };
 
   constructor(pipe: Pipeline, glow: THREE.Object3D) {
     const m = additive(pipe, /* glsl */ `uniform vec4 uAt; varying vec3 vView, vWorld;
       void main(){ vec4 w = vec4(uAt.xyz + position*uAt.w*4.4, 1.0), v = viewMatrix*w; vWorld = w.xyz - cameraPosition; vView = v.xyz; gl_Position = projectionMatrix*v; }`, /* glsl */ `
-      uniform vec4 uAt; uniform float uPower; varying vec3 vView, vWorld;
+      uniform vec4 uAt; uniform vec3 uLamp; uniform float uPower; varying vec3 vView, vWorld;
       void main(){ // looks up what stands behind this pixel, as the warnings do
         float n = uNF.x, f = uNF.y, z = n*f/(f - texture2D(tDepth, gl_FragCoord.xy/uRes).r*(f-n));
-        vec3 p = cameraPosition + vWorld*(z/-vView.z) - uAt.xyz;
+        vec3 spot = cameraPosition + vWorld*(z/-vView.z), p = spot - uAt.xyz;
         float r = length(p)/uAt.w, ray = texture2D(uNoise, vec2(atan(p.x, p.z)*0.35, 0.3)).r;
         float lit = pow(max(0.0, 1.0 - r*(0.86 + 0.28*ray)), 1.5), dim = smoothstep(0.65, 1.05, r)*smoothstep(2.15, 1.2, r);
-        gl_FragColor = vec4(vec3(9.5, 5.6, 2.0)*lit, 0.45*dim)*uPower;
+        float glass = smoothstep(0.34, 0.16, length(spot - uLamp)); // the lamp itself burns gold, so the light has a source
+        gl_FragColor = vec4(mix(vec3(9.5, 5.6, 2.0)*lit, vec3(9.0, 3.4, 0.15), glass), mix(0.45*dim, 0.75, glass))*uPower;
       }`);
-    Object.assign(m.uniforms, { uAt: this.at, uPower: this.power });
+    Object.assign(m.uniforms, { uAt: this.at, uLamp: this.lamp, uPower: this.power });
     m.side = THREE.BackSide; m.blendSrc = THREE.DstColorFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor;
     this.mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m);
     this.mesh.renderOrder = -5; this.mesh.frustumCulled = false; this.mesh.visible = false;
     glow.add(this.mesh);
   }
 
-  /** Shines from `at` over `reach` metres. Without power it is out. */
-  set(power: number, at?: THREE.Vector3, reach = 1.6) { this.power.value = power; this.mesh.visible = power > 0.01; if (at) this.at.value.set(at.x, at.y, at.z, reach); }
+  /** Shines from `lamp` on what lies around `at`, over `reach` metres. Without power it is out. */
+  set(power: number, lamp?: THREE.Vector3, at?: THREE.Vector3, reach = 1.6) { if (lamp) this.lamp.value.copy(lamp); this.power.value = power; this.mesh.visible = power > 0.01; if (at) this.at.value.set(at.x, at.y, at.z, reach); }
 }

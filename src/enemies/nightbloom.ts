@@ -132,10 +132,10 @@ export class Nightbloom extends Enemy {
 
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x + this.home.z * 2.1, asleep = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
-    const open = state === 'open' ? ease(0.1, OPEN, age) : state === 'bloom' || state === 'stagger' ? 1 : state === 'snap' ? 1 + 0.22 * ease(0, SNAP * 0.7, age) - 1.22 * ease(SNAP - 0.08, SNAP, age) : 0;
+    const open = state === 'open' ? ease(0.04, OPEN * 0.45, age) : state === 'bloom' || state === 'stagger' ? 1 : state === 'snap' ? 1 + 1.05 * ease(0, SNAP * 0.28, age) - 2.05 * ease(SNAP - 0.08, SNAP, age) : 0;
     const reel = state === 'stagger' ? 1 - ease(0.25, 0.6, age) : 0, tense = state === 'snap' ? ease(0, SNAP, age) : 0;
-    this.shut = damp(this.shut, 1 - open, state === 'snap' || state === 'stalk' ? 40 : 14, dt);
-    this.sink = damp(this.sink, asleep ? 1 : state === 'bloom' || state === 'open' || state === 'snap' ? 0.35 : reel * 0.4, asleep ? 4 : 7, dt);
+    this.shut = damp(this.shut, 1 - open, state === 'snap' || state === 'stalk' ? 40 : 22, dt);
+    this.sink = damp(this.sink, asleep ? 1 : state === 'snap' ? -1.1 : state === 'open' ? -0.45 : state === 'bloom' ? 0.35 : reel * 0.4, asleep ? 4 : state === 'open' || state === 'snap' ? 16 : 7, dt);
     this.pulse = damp(this.pulse, 0, 5, dt); this.step = damp(this.step, 0, 12, dt);
     this.bright = damp(this.bright, asleep ? 0.12 + 0.08 * Math.sin(t * 1.2 + seed) : 0.7 + open * 0.9 + this.pulse * 2.4 + tense * 1.6 - reel * 0.5, 18, dt);
     body.glow = this.bright;

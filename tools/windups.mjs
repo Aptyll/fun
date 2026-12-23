@@ -4,7 +4,7 @@
 // (needs playwright, ffmpeg and a running `npm run dev`)
 import { execFileSync } from 'node:child_process';
 import { flags, names, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
-/** kind, metres from the hero, and what keeps it from choosing another attack. */
+/** kind, metres from the hero, what keeps it from choosing another attack, and the state it strikes from if that is not its first. */
 const ATTACKS = {
   leap: ['rustling', 3.2, {}],
   bite: ['scrapjaw', 2.8, { reload: 99, hunger: 0 }],
@@ -17,8 +17,11 @@ const ATTACKS = {
   tongue: ['padcroak', 5, { flopWait: 99 }],
   flop: ['padcroak', 2.2, { flopWait: 0 }],
   bloom: ['nightbloom', 5, {}],
+  shove: ['floeguard', 2.4, { bored: 9, dented: 5 }],
+  snap: ['nightbloom', 5, {}, 'snap'],
   tremble: ['dunedelver', 1, {}],
-  gust: ['galewing', 4, {}],
+  gust: ['galewing', 4, { spring: 1 }],
+  swoop: ['galewing', 5, { spring: 0 }],
   beam: ['prismsnail', 6, { flashIn: 99 }],
   burst: ['prismsnail', 2.2, { flashIn: 0 }],
   stomp: ['geodling', 2, {}],
@@ -31,9 +34,11 @@ const worker = async () => {
   await page.evaluate(({ x, z, H, zoom }) => {
     const { hero, enemies, fight, combat, warnings, U, THREE, renderer, camera } = fun, still = new THREE.Vector3(), view = document.querySelector('#view'), blank = new THREE.Scene(), black = new THREE.MeshBasicMaterial({ color: 0x14101a, side: THREE.DoubleSide });
     blank.background = new THREE.Color(0xe9e4da);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); // hides whatever is under the ground
+    floor.renderOrder = -1; blank.add(floor);
     let t = 60, far, e, began = null;
     const tick = () => { const d = fight.pace(1 / 120); t += d; U.uTime.value = t; warnings.update(t); combat.update(d, t); hero.update(d, t, still); enemies.update(d, t); };
-    window.stage = async ([kind, away, set]) => {
+    window.stage = async ([kind, away, set, state]) => {
       far = away;
       await enemies.bring([kind]);
       enemies.clear(); combat.clear(); t += 30; began = null;
@@ -44,7 +49,7 @@ const worker = async () => {
       for (let i = 0; i < 2400; i++) {
         if (began === null && !e.attacking) { Object.assign(e, i > 150 ? set : { reload: 9, hunger: 9, scared: 9, wait: 9, flopWait: 9, flashIn: 9 }); if (i === 151) e.wait = 0; e.pos.x = home.x; e.pos.z = home.z; e.vel.set(0, 0, 0); }
         tick();
-        if (e.attacking) { began = t; return true; }
+        if (e.attacking && (!state || e.state === state)) { began = t; return true; }
       }
       return false;
     };
@@ -56,10 +61,10 @@ const worker = async () => {
       const c = e.pos.clone().lerp(hero.pos, Math.min(0.35, 0.8 / far));
       fun.frame(c.x, c.z, zoom, t);
       if (as === 'ink') {
-        const { root, mesh, line } = e.body, was = mesh.material, on = line.visible, from = root.parent;
-        mesh.material = black; line.visible = false; blank.add(root);
+        const { root, mesh, line } = e.body, sand = e.heap?.material, was = mesh.material, on = line.visible, from = root.parent;
+        mesh.material = black; line.visible = false; blank.add(root); floor.position.copy(e.pos).y -= 0.04; if (e.heap) e.heap.material = black;
         renderer.setRenderTarget(null); renderer.render(blank, camera);
-        mesh.material = was; line.visible = on; from.add(root);
+        mesh.material = was; if (e.heap) e.heap.material = sand; line.visible = on; from.add(root);
       }
       const url = view.toDataURL('image/jpeg', 0.93);
       for (const o of pink) o.visible = true;

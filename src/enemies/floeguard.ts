@@ -117,19 +117,19 @@ export class Floeguard extends Enemy {
 
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x + this.home.z * 1.7, asleep = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
-    const up = state === 'swing' ? ease(0, LIFT * 0.6, age) * (1 - ease(LIFT - 0.13, LIFT, age)) : 0, down = state === 'swing' ? ease(LIFT - 0.13, LIFT, age) : state === 'stuck' ? 1 - ease(STUCK - 0.5, STUCK, age) : 0;
+    const up = state === 'swing' ? ease(0, LIFT * 0.28, age) * (1 - ease(LIFT - 0.13, LIFT, age)) : 0, down = state === 'swing' ? ease(LIFT - 0.13, LIFT, age) : state === 'stuck' ? 1 - ease(STUCK - 0.5, STUCK, age) : 0;
     const wide = state === 'stagger' ? 1 - ease(0.25, 0.6, age) : 0, tug = state === 'stuck' && age > 0.7 ? Math.max(0, Math.sin(age * 13)) * down : 0;
-    this.lift = damp(this.lift, up, 14, dt); this.fall = damp(this.fall, down, down === 1 ? 45 : 12, dt);
+    this.lift = damp(this.lift, up, 26, dt); this.fall = damp(this.fall, down, down === 1 ? 45 : 12, dt);
     this.sink = damp(this.sink, asleep ? 1 : 0, asleep ? 3 : 5, dt);
     this.cover = damp(this.cover, this.open ? 0 : 1, 10, dt);
-    this.push = damp(this.push, state === 'shove' ? (age < SHOVE * 0.75 ? -0.6 * ease(0, 0.25, age) : 1.3) : 0, 20, dt);
+    this.push = damp(this.push, state === 'shove' ? (age < SHOVE * 0.75 ? -1.5 * ease(0, 0.14, age) : 1.3) : 0, 20, dt);
     this.rattle = damp(this.rattle, 0, 9, dt); this.thud = damp(this.thud, 0, 10, dt);
     this.bright = damp(this.bright, asleep ? 0.03 : 0.85 + up * 2.4 + (state === 'shove' ? 1.4 : 0) - this.fall * 0.4 - wide * 0.5, 14, dt);
     body.glow = this.bright;
 
     const breath = asleep ? 0 : Math.sin(t * 1.8 + seed) * 0.015, sway = Math.sin(t * 1.1 + seed) * 0.02 * (asleep ? 0 : 1);
-    const lean = this.fall * 0.55 - this.lift * 0.28 + this.push * 0.16 + this.sink * 0.22 - wide * 0.24 - this.rattle * 0.05;
-    body.pose('body', lean, -this.lift * 0.35 + this.fall * 0.3 + sway, wide * Math.sin(age * 8) * 0.09, 0, breath - this.sink * 0.26 - this.fall * 0.16 - this.thud * 0.03, this.push * 0.15 + this.fall * 0.12);
+    const lean = this.fall * 0.55 - this.lift * 0.4 + this.push * 0.16 + this.sink * 0.22 - wide * 0.24 - this.rattle * 0.05;
+    body.pose('body', lean, -this.lift * 0.35 + this.fall * 0.3 + sway, wide * Math.sin(age * 8) * 0.09, 0, breath - this.sink * 0.26 - this.fall * 0.16 - this.thud * 0.03 + this.lift * 0.1 + Math.min(0, this.push) * 0.16, this.push * 0.15 + this.fall * 0.12);
     body.pose('head', this.sink * 0.45 - lean * 0.5 + wide * 0.2, wide * Math.sin(age * 9) * 0.4 + sway * 2, wide * Math.cos(age * 9) * 0.2, 0, -this.sink * 0.12, 0);
     body.pose('jaw', this.lift * 0.4 + wide * 0.35 + this.fall * 0.15);
     body.root.updateMatrixWorld(true);
@@ -138,12 +138,12 @@ export class Floeguard extends Enemy {
     const s = body.root.scale.x, c = Math.cos(this.heading), n = Math.sin(this.heading), put = (o: THREE.Vector3, x: number, y: number, z: number) => o.set(this.pos.x + (c * x + n * z) * s, this.pos.y + y * s, this.pos.z + (-n * x + c * z) * s);
     const L = this.lift, D = this.fall, C = this.cover;
     // fist: hanging, up over the head, down into the ground ahead
-    let x = -0.95 + 0.35 * L + 0.75 * D, y = 0.55 + 2.35 * L * (1 - D) - 0.42 * D + tug * 0.12, z = 0.35 - 0.25 * L + 1.05 * D;
+    let x = -0.95 - 0.1 * L + 0.75 * D, y = 0.55 + 2.75 * L * (1 - D) - 0.42 * D + tug * 0.12, z = 0.35 - 0.4 * L + 1.05 * D;
     y += this.sink * -0.3 + Math.sin(t * 1.8 + seed + 1) * 0.02; z += Math.sin(this.feet.feet[0].k * Math.PI) * 0.1 * Math.min(1, v);
     put(P, x, y, z);
     if (!this.set) this.hand.copy(P); else this.hand.lerp(P, 1 - Math.exp(-40 * dt));
     // shield: before the body, or swung wide when it is off guard
-    x = 0.42 + (1 - C) * 0.85; y = 0.78 - (1 - C) * 0.18 - this.sink * 0.2 + this.rattle * Math.sin(t * 60) * 0.05; z = 0.92 - (1 - C) * 0.75 + this.push * 0.35 - this.rattle * 0.12;
+    x = 0.42 + (1 - C) * 0.85; y = 0.78 + Math.max(0, -this.push) * 0.5 - (1 - C) * 0.18 - this.sink * 0.2 + this.rattle * Math.sin(t * 60) * 0.05; z = 0.92 - (1 - C) * 0.75 + this.push * 0.35 - this.rattle * 0.12;
     put(P, x, y, z);
     if (!this.set) this.held.copy(P); else this.held.lerp(P, 1 - Math.exp(-30 * dt));
     this.set = true;
