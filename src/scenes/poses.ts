@@ -13,8 +13,13 @@ export const KNEEL = pose({ hip: [0, -0.47, -0.2], hipR: [0.06, 0, 0], spine: [0
 export const OFFER = pose({ spine: [-0.1, -0.22, 0], head: [-0.42, 0.05, 0], hip: [0, -0.45, -0.16], free: [0.14, 1.52, 0.5], elbow: [0.1, 0.1] }, KNEEL);
 /** On the knee, the open hand before the face, looking at what burns in it. */
 export const PALM = pose({ spine: [0.2, -0.05, 0], head: [0.3, 0.12, 0], hip: [0, -0.48, -0.2], free: [0.0, 1.38, 0.62], elbow: [0.16, 0] }, KNEEL);
+/** Standing, a flame held up as high as the arm goes. */
+export const LIFT = pose({ spine: [-0.06, -0.16, 0], head: [-0.28, 0.08, 0], free: [0.16, 1.62, 0.42], elbow: [0.12, 0.05] }, REST);
 /** Standing, looking up. */
 export const GAZE = pose({ head: [-0.38, 0, 0], spine: [-0.06, 0.08, 0] }, REST);
+
+/** Standing, looking back and up over the left shoulder. */
+export const DOUBT = pose({ hipR: [0, 0.3, 0], spine: [-0.05, 0.5, 0.03], head: [-0.34, 0.82, 0] }, REST);
 
 export const wake: Clip = clip('wake', ASLEEP, [
   [0, {}],

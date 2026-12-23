@@ -30,9 +30,27 @@ const withVillage = (run) => fresh(`async (fun) => {
   };
   let t = 100;
   const wait = (s) => { for (let i = 0; i < s * 30; i++) { places.world.village?.update(1 / 30, t); quests.update(1 / 30, (t += 1 / 30)); } };
+  // watches the scene that has just been asked for to its end, as a player would, and then walks a few steps; says what went wrong
+  const watch = async () => {
+    const { stage, THREE } = fun, none = new THREE.Vector3(), faults = [], hear = (e) => faults.push(e.message);
+    addEventListener('error', hear);
+    try {
+      for (let i = 0; i < 200 && !stage.on; i++) await new Promise((r) => setTimeout(r, 50));
+      if (!stage.on) return 'The scene never began';
+      const names = quests.folk.map((f) => f.def.name);
+      if (new Set(names).size !== names.length) return `Somebody is there twice: ${names}`;
+      for (let i = 0; i < 90 * 30 && stage.on; i++) { t += 1 / 30; hero.update(1 / 30, t, stage.steer ?? none); quests.update(1 / 30, t); stage.update(1 / 30, t); }
+      await new Promise((r) => setTimeout(r));
+      if (faults.length) return `The game reported: ${faults[0]}`;
+      if (stage.on || input.paused || document.documentElement.dataset.scene !== undefined) return 'The player does not get the hero back';
+      const { x, z } = hero.pos;
+      for (let i = 0; i < 30; i++) hero.update(1 / 60, (t += 1 / 60), new THREE.Vector3(-1, 0, 0.5).normalize());
+      return Math.hypot(hero.pos.x - x, hero.pos.z - z) < 0.5 ? 'The hero cannot walk' : '';
+    } finally { removeEventListener('error', hear); }
+  };
   const had = quests.talk.memory.all; quests.talk.memory.all = new Set();
   fun.found.fill([]);
-  try { return await (${run})({ ...fun, go, speak, press, wait, free: () => fun.found.add('boss/gatewarden'), p: () => quests.log.of('hearthwick') }); }
+  try { return await (${run})({ ...fun, go, speak, press, wait, watch, free: () => fun.found.add('boss/gatewarden'), p: () => quests.log.of('hearthwick') }); }
   finally { quests.talk.memory.all = had; fun.found.fill([]); ROUTE.splice(0, ROUTE.length, ...was); await fun.travel(from); }
 }`);
 
@@ -90,7 +108,7 @@ export default {
     if (!make().done || gains !== 2) return 'The next visit forgets it';
   }),
 
-  'Hearthwick, in the order of the road: Barnaby, the Gatewarden, the lamp, Nell': withVillage(async ({ go, speak, press, wait, free, p, quests, hero, villages }) => {
+  'Hearthwick, in the order of the road: Barnaby, the Gatewarden, the lamp, Nell': withVillage(async ({ go, speak, press, wait, watch, free, p, quests, hero, villages }) => {
     const aims = [], note = () => aims.push(quests.goal?.aim), health = hero.health.max;
     await go('autumn'); hero.place(3.7, -2.2, 0); wait(0.1);
     if (quests.goal || quests.mark) return 'The guide explains the road before Barnaby does';
@@ -112,7 +130,8 @@ export default {
     if (v.lit) return 'It burned before it caught';
     if (fun.events.g.quiet()) return 'World events still wait although the lamp is lit';
     if (quests.goal) return 'The guide talks over the lighting';
-    wait(v.cues.end + 1);
+    const fault = await watch();
+    if (fault) return `After the scene of the lamp: ${fault}`;
     if (!v.awake) return 'The village did not wake';
     wait(1);
     if (quests.goal) return 'The next task talks over the homecoming';

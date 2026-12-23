@@ -24,7 +24,7 @@ const by = (b: { x: number; z: number; ry: number }, x: number, z: number, turn 
 const bench = (i: number, side: 1 | -1) => by(BENCHES[i], side * 0.42, 0.05, 0);
 const log = (i: number): Spot => facing(LOGS[i].x, LOGS[i].z, FIRE);
 /** A place at the long table: `side` 0 has its back to the lamp, 1 looks at it. */
-const place = (side: 0 | 1, i: number): Spot => {
+export const place = (side: 0 | 1, i: number): Spot => {
   const a = (SUPPER.from + ((i + 0.5) * (SUPPER.to - SUPPER.from)) / SUPPER.seats) * DEG, r = SUPPER.benches[side];
   return facing(r * Math.cos(a), -r * Math.sin(a), { x: SUPPER.r * Math.cos(a), z: -SUPPER.r * Math.sin(a) });
 };
@@ -148,6 +148,7 @@ export class HearthwickFolk {
   private seen = new Set<Neighbour>();
 
   constructor(private village: Village | null) {
+    this.root.name = 'villagers';
     const p = { x: 0, z: 0 };
     const ways = this.ways = findWays((x, z) => { p.x = x; p.z = z; glide(p, 0, 0, BODY); return Math.hypot(p.x - x, p.z - z) < 0.02; });
     for (const id of Object.keys(AWAKE) as Neighbour[]) {

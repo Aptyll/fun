@@ -91,6 +91,7 @@ import { ending } from './scenes/ending';
 import { example } from './scenes/example';
 import { opening } from './scenes/opening';
 import { fetchHearth } from './scenes/hearth';
+import { homecoming } from './scenes/homecoming';
 import { Storyline } from './scenes/storyline';
 import { social } from './social/social';
 import { Title } from './ui/title';
@@ -210,7 +211,7 @@ async function start() {
   input.add(gamepad);
   input.add(new Desktop(input, canvas, camera, fight.fighters));
   const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); adventurers.show(f); pet.show(f); }, people: () => quests?.folk ?? [] }));
-  stage.bystanders.push((on) => { enemies.blind = on; if (!on) pipe.lens.rest(); });
+  stage.bystanders.push((on) => { enemies.blind = on; quests?.guide(!on); if (!on) pipe.lens.rest(); });
   onScreens(() => { input.paused = busy() || stage.on; });
   stage.changed = () => { input.paused = busy() || stage.on; };
   stage.jumped = () => { eye.intro = null; eye.focus.set(hero.pos.x, 0.8, hero.pos.z); };
@@ -238,6 +239,7 @@ async function start() {
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move()));
   hud.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera, { forge: () => screen.toggle(true), market: (name) => loot.counter.market(name), store: () => loot.counter.store(), gain: (n) => loot.gear.gain(n) });
+  if (quests) quests.wake = () => { void story.light(); };
   world.village?.recall();
   if (quests) quests.talk.danger = () => enemies.heat > 0 || !!boss.now?.fighting;
   quests?.enter(world);
@@ -391,7 +393,7 @@ async function start() {
         quests,
         renderer,
         scene,
-        scenes: { opening, ending: ending(() => story.lamp), example } as Record<string, Script>,
+        scenes: { opening, homecoming, ending: ending(() => story.lamp), example } as Record<string, Script>,
         scoreBoss,
         set,
         settings,
