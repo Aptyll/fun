@@ -34,6 +34,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/world/brook.ts` | A small stream for a map without a water level: spring, bed, falls and spray |
 | `src/world/dress.ts` | Shared prop placing: cliff skirt, teleporter terrace, walls, machinery |
 | `src/world/combatfx.ts` | Hits, sword trails and loot beams, with one colour table for item rarity. `src/dev/fxpreview.ts` shows how to call it |
+| `src/world/quake.ts` | The paving stones that jump and stay crooked under a boss's blow. `combat.quake(at, reach)` starts it, with dust and loose stones |
 | `src/world/telegraph.ts` | Pink warnings on the ground before an enemy's blow: circle, fan, lane and travelling ring |
 | `src/props/` | Breakables, chests, and the bell and lantern puzzles. A map lists its own in `props` (see `plan.ts`; `src/maps/autumn/finds.ts` is an example). One draw call for all of them |
 | `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees, from the map's plan. Scenery only, no collision or shadows |

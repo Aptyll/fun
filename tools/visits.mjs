@@ -1,6 +1,7 @@
 // Real visits one after another: closing the page in the middle of a fight, coming back, and a second tab. Part of tools/check.mjs.
 // Nothing is drawn, so the game runs at full speed even without a graphics card.
-const blind = () => { for (const P of [WebGL2RenderingContext.prototype]) for (const k of Object.keys(P)) if (/^(draw(Arrays|Elements|RangeElements)|multiDraw|clear$|blitFramebuffer)/.test(k)) P[k] = () => {}; };
+/** Before the game loads: leaves out the drawing itself. What is counted and calculated stays the same. */
+export const blind = () => { for (const P of [WebGL2RenderingContext.prototype]) for (const k of Object.keys(P)) if (/^(draw(Arrays|Elements|RangeElements)|multiDraw|clear$|blitFramebuffer)/.test(k)) P[k] = () => {}; };
 
 export async function visits({ browser, serve, check, must }) {
   const server = await serve(0), context = await browser.newContext({ viewport: { width: 320, height: 180 } }), errors = [];

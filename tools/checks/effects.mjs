@@ -1,5 +1,15 @@
 // Combat effects: warnings stay on top, a crowd of hits does not blind, and the calm setting has no flashes. Same conditions as combat.mjs.
 export default {
+  'the road feels a heavy blow, and forgets it when the hero travels': () => {
+    const { combat, THREE, U } = fun, felt = () => U.uQuakes.value.filter((q) => q.w > 0).length;
+    combat.clear(); combat.update(1 / 60, 8000);
+    if (felt()) return 'The road was already shaking';
+    combat.quake(new THREE.Vector3(3, 0, 4), 2.4);
+    const q = U.uQuakes.value.find((v) => v.w > 0);
+    if (!q || q.x !== 3 || q.y !== 4 || q.z !== 2.4 || q.w !== 8000) return 'A heavy blow did not reach the road';
+    combat.clear();
+    if (felt()) return 'The road still shook after everything was cleared';
+  },
   'the outline of a warning is drawn above every combat effect': () => {
     const { combat, warnings } = fun, over = Math.max(...warnings.mesh.children.map((m) => m.renderOrder)), all = [combat.scars.mesh, combat.sprites.mesh, combat.lights.mesh, combat.motes.mesh, ...combat.dropQuads.map((q) => q.mesh)];
     fun.hero.effects.traverse((o) => { if (o.isMesh) all.push(o); });

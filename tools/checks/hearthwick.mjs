@@ -67,4 +67,16 @@ export default {
     run(60, () => linden.being === 'sit');
     return linden.being === 'sit' && Math.hypot(linden.pos.x, linden.pos.z) < 8 ? '' : `He never sat down: ${linden.pos.x.toFixed(1)}, ${linden.pos.z.toFixed(1)}`;
   }),
+  'whoever walks onto the bridge stands on its stone and not in it': there((world) => {
+    const { hero, scene, THREE } = fun, ray = new THREE.Raycaster(), stone = [];
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => { if (o.isInstancedMesh && o.visible) stone.push(o); });
+    for (const [x, z] of [[-1.95, 31.5], [0, 32], [1.5, 34]]) {
+      hero.place(x, z, 0);
+      ray.set(new THREE.Vector3(x, 1.6, z), new THREE.Vector3(0, -1, 0));
+      const top = ray.intersectObjects(stone, false).find((h) => h.point.y > -0.5)?.point.y;
+      if (top === undefined || Math.abs(top - hero.pos.y) > 0.09) return `At ${x}, ${z} the stone is at ${top?.toFixed(2)} m and the feet at ${hero.pos.y.toFixed(2)} m`;
+    }
+    return '';
+  }),
 };
