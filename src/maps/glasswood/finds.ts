@@ -4,7 +4,7 @@ import { ELDER } from './plan';
 
 /**
  * What there is to break and find under the glass trees: stores left by whoever hung the lamps.
- * Chests: one at the end of the south path, one beside the spring sealed by lanterns, one past the last hall sealed by bells,
+ * Chests: one at the end of the south path, one beside the spring that light must be led to, one past the last hall sealed by bells,
  * and one in the dark beside the crown of crystal. The hall itself (ARENA in plan.ts) stays empty for its fight.
  */
 export const FINDS: PropPlan = {
@@ -23,7 +23,7 @@ export const FINDS: PropPlan = {
     { id: 'dark', kind: 'coffer', x: -42.0, z: -14.6, ry: -0.2, best: 'rare' },
   ],
   puzzles: [
-    { kind: 'lanterns', opens: 'spring', at: [[1.6, -5.4], [-12.6, -13.6], [-10.6, 4.2]], seconds: 10 },
+    { kind: 'beam', opens: 'spring', from: [-18.9, -1.8], at: [[-13.4, 3.3], [-10.4, 8.6], [-5.8, 9.4]], turns: [2, 4, 3] },
     { kind: 'bells', opens: 'grotto', at: [[-51.8, 8.7, 0.3], [-38.3, 5.7, 0.2], [-39.6, -5.0, 2.8]] },
   ],
 };

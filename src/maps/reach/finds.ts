@@ -6,7 +6,7 @@ import { poolDepth } from './plan';
  * What there is to break and find in the dunes: cargo that fell wide when the ship came down.
  * Nothing stands at the camp itself, because people live there.
  * Chests: one in the open sand south of the camp, one past the small arch at the end of the side road,
- * one on the pool's far shore sealed by lanterns, and one under the hoodoos sealed by bells.
+ * one on the pool's far shore that opens for whoever keeps up with the whirlwind, and one under the hoodoos sealed by bells.
  */
 export const FINDS: PropPlan = {
   dry: (x, z) => poolDepth(x, z) < -0.12,
@@ -24,7 +24,7 @@ export const FINDS: PropPlan = {
     { id: 'hoodoos', kind: 'coffer', x: -43.6, z: -17.2, ry: 0.1, sealed: true, best: 'magic' },
   ],
   puzzles: [
-    { kind: 'lanterns', opens: 'pool', at: [[-48.0, 7.2], [-57.2, 13.2], [-49.6, 19.8]], seconds: 9 },
+    { kind: 'whirl', opens: 'pool', at: [[-43.4, 4.4], [-49.0, 5.4], [-54.2, 8.0], [-55.8, 11.4], [-55.8, 14.0], [-54.3, 17.2], [-52.8, 19.2], [-50.4, 20.0], [-47.6, 20.8], [-45.0, 21.5]] },
     { kind: 'bells', opens: 'hoodoos', at: [[-52.8, -14.8, 0.4], [-41.6, -13.0, 0.1], [-36.8, -19.4, -0.4]] },
   ],
 };

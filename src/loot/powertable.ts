@@ -1,12 +1,14 @@
 import type { Kind, Slot } from './items';
+import { MAKEPOWERS, type Make, type MakePowerId } from './maketable';
 
 export type PowerId = 'wave' | 'spark' | 'gather' | 'wake' | 'riposte' | 'answer' | 'lastlight' | 'lamp' | 'kindling' | 'measure'
-  | 'suns' | 'bell' | 'swallows' | 'hush' | 'glass' | 'road' | 'oak' | 'leaves';
-interface PowerInfo {
+  | 'suns' | 'bell' | 'swallows' | 'hush' | 'glass' | 'road' | 'oak' | 'leaves' | MakePowerId;
+export interface PowerInfo {
   slot: Slot;
   /** Set for the signature power of a legendary item: the one kind that carries it. What it does is in legends.ts. */ kind?: Kind;
+  /** Set for powers of gear made in one place (maketable.ts). Only that gear carries them. */ make?: Make;
   /** Ends the name of a rare item. */ suffix?: string;
-  /** Whole name of a legendary one, and its line of flavour. */ legend: string; lore: string;
+  /** Whole name of a legendary one, and its line of flavour. */ legend?: string; lore?: string;
   /** What it does, for strength `s` (1 for rare). */ text(s: number): string;
 }
 const pc = (n: number) => `${Math.round(n * 100)}%`, tenth = (n: number) => +n.toFixed(1);
@@ -31,6 +33,7 @@ export const LEGEND = {
   leaves: { damage: 0.28, range: 2.1 },
 };
 export const POWERS: Record<PowerId, PowerInfo> = {
+  ...MAKEPOWERS,
   wave: { slot: 'blade', suffix: 'of Daybreak', legend: 'Dawnfurrow', lore: 'Morning always finds a way through.', text: (s) => `The last blow of each chain and your leap send a wave of fire ahead for ${pc(POWER.wave.damage * s)} damage.` },
   spark: { slot: 'blade', suffix: 'of Sparks', legend: 'Tinderwing', lore: 'One light is seldom alone for long.', text: (s) => `Every blow leaps to a second foe nearby for ${pc(POWER.spark.damage * s)} damage.` },
   gather: { slot: 'blade', suffix: 'of the Gale', legend: 'Harvest Home', lore: 'Bring in the sheaves.', text: (s) => `Your spin pulls foes in from all around and burns them for ${pc(POWER.gather.damage * s)} damage.` },
