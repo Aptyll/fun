@@ -40,7 +40,7 @@ export class Gatewarden extends Boss<ClipName> {
   protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
   protected bar = new BossBar(NAME, this.health, PARTS, this.balance);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
-  private rest = 0; private closing = 0; private hugged = 0; private away = 0; private lastMove = ''; private again = 0; private shows = false;
+  private rest = 0; private closing = 0; private hugged = 0; private away = 0; private felled = false; private lastMove = ''; private again = 0; private shows = false;
   private lane: Telegraph | null = null; private readonly struck = new Set<Prey>(); private ran = 0;
   private rocks: Rock[] = [];
   private stones = new Map<string, { x: number; z: number; r: number }>();
@@ -414,23 +414,31 @@ export class Gatewarden extends Boss<ClipName> {
     this.s.opened(this.kind);
   }
 
-  /** The hero fell or walked off: it goes back to its post and mends. */
+  /**
+   * It goes back to its post and mends. Armour that burst off stays off if the hero fell: a part once beaten stays beaten, so every try can get further.
+   * Whoever walks out of the fight starts over.
+   */
   leave() {
     if (!this.fighting) return;
+    if (!this.felled) this.part = 0;
+    this.felled = false;
     this.calmDown();
     this.act = null; this.ease(0.4);
     this.state = 'leave';
     this.bar.show(false);
-    this.health.heal(this.health.max);
-    this.part = 0; this.shows = false;
+    this.health.current = this.health.max * (this.part ? PARTS[this.part - 1] : 1);
+    this.shows = this.part === 1;
     for (const r of this.rocks) if (r.state !== 'free') this.shatter(r);
-    for (const n of [...this.stones.keys()]) this.unblock(n);
+    for (const n of [...this.stones.keys()]) if (!this.bare(n)) this.unblock(n);
     this.tell('reset');
   }
 
+  /** Whether this piece of armour came off in a part that is over. */
+  private bare(n: string) { return SHED.slice(0, this.part + 1).some((l) => l.includes(n)); }
+
   private settle() {
     this.state = 'asleep'; this.wary = true; this.ease(0.9); this.vel.set(0, 0, 0);
-    for (const n of [...this.body.loose.keys()]) this.after(1, () => { // its armour climbs back on
+    for (const n of [...this.body.loose.keys()]) if (!this.bare(n)) this.after(1, () => { // its armour climbs back on
       const l = this.body.loose.get(n);
       if (!l) return;
       this.body.loose.delete(n);
@@ -507,6 +515,7 @@ export class Gatewarden extends Boss<ClipName> {
     if (this.fighting) {
       this.away = Math.hypot(hero.pos.x - arena.x, hero.pos.z - arena.z) > PLACE.leash || hero.health.dead ? this.away + dt : 0;
       this.remark(LINES.fell);
+      if (hero.health.dead) this.felled = true; else if (!this.away) this.felled = false;
       if (this.away > 1.2) this.leave();
     }
     this.spread(DAMAGE.wave);
