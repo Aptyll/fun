@@ -6,16 +6,18 @@ import { lightly } from '../render/shade';
 export interface Hider { readonly pos: THREE.Vector3; readonly height: number; readonly radius: number }
 
 const NEARER = 0.75; // metres in front of the hero from which something counts as hiding him: his own arms and cape never do
-const BEHIND = 0.1; // how far behind him the line of light lies, so that it runs around him and not across him
+// How far behind him the line of light lies, so that it runs around him and not across him. At his feet the ground is close behind, higher up there
+// is room: enough for the back of a hood or a hat, which would otherwise shine white out of the dark around his eyes.
+const BEHIND = 0.1, BEHIND_HEAD = 0.8;
 const WIDE = 0.026; // metres, a little finer than the line around enemies
 const UNDER = 20; // drawn after the land and everything that stands on it, and before the hero, so whatever shows of him always lies on top
 const LOW = 1.35; // whoever is smaller hides too little of him
 const P = new THREE.Vector3(), CHEST = new THREE.Vector3(), WAY = new THREE.Vector3();
 
-const vert = (shift: number) => /* glsl */ `
+const vert = (shift: string) => /* glsl */ `
 #include <common>
 #include <skinning_pars_vertex>
-uniform float uWide;
+uniform float uWide, uFoot;
 void main(){
   #include <beginnormal_vertex>
   #include <skinbase_vertex>
@@ -25,7 +27,7 @@ void main(){
   vec4 at = modelViewMatrix * vec4(transformed, 1.0);
   at.xyz += normalize(normalMatrix * objectNormal) * uWide;
   gl_Position = projectionMatrix * at;
-  vec4 near = projectionMatrix * vec4(at.xy, at.z + (${shift.toFixed(2)}), 1.0);
+  vec4 near = projectionMatrix * vec4(at.xy, at.z + (${shift}), 1.0);
   gl_Position.z = near.z / near.w * gl_Position.w; // compared as if he stood that much closer, or farther
 }`;
 const FRAG = /* glsl */ `uniform float uOn; uniform vec3 uColor;
@@ -41,15 +43,15 @@ void main(){
  */
 export class Silhouette {
   readonly group = new THREE.Group();
-  private on = { value: 0 }; private lit = { value: 0 }; private always = { value: 1 };
+  private on = { value: 0 }; private lit = { value: 0 }; private always = { value: 1 }; private foot = { value: 0 };
   private line = new THREE.Group(); private shape = new THREE.Group();
   private age = 0;
   /** A thin line of ember first, then the shape itself over it. */
   private mats = [[0.028, new THREE.Color(1.5, 0.62, 0.17)], [0, new THREE.Color(0.17, 0.016, 0.016)]].map(([wide, color]) => new THREE.ShaderMaterial({
-    uniforms: { uOn: this.on, uWide: { value: wide }, uColor: { value: color } }, vertexShader: vert(NEARER), fragmentShader: FRAG, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide,
+    uniforms: { uFoot: this.foot, uOn: this.on, uWide: { value: wide }, uColor: { value: color } }, vertexShader: vert(NEARER.toFixed(2)), fragmentShader: FRAG, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide,
   }));
 
-  private edge = new THREE.ShaderMaterial({ uniforms: { uOn: this.always, uWide: this.lit, uColor: { value: new THREE.Color(1.15, 1.05, 0.9) } }, vertexShader: vert(-BEHIND), fragmentShader: FRAG, side: THREE.BackSide });
+  private edge = new THREE.ShaderMaterial({ uniforms: { uFoot: this.foot, uOn: this.always, uWide: this.lit, uColor: { value: new THREE.Color(1.15, 1.05, 0.9) } }, vertexShader: vert(`-mix(${BEHIND}, ${BEHIND_HEAD}, smoothstep(0.25, 1.1, (modelMatrix * vec4(transformed, 1.0)).y - uFoot))`), fragmentShader: FRAG, side: THREE.BackSide });
 
   /** Follows these parts of him, which keep their own shape and place. */
   constructor(private root: THREE.Object3D, private parts: THREE.Mesh[]) {
@@ -84,6 +86,7 @@ export class Silhouette {
   get lined() { return this.lit.value / WIDE; }
 
   update(dt: number, hero: { pos: THREE.Vector3; down: boolean }, eye: THREE.Vector3, bodies: readonly Hider[], chief: Hider | null = null, hunted = false) {
+    this.foot.value = hero.pos.y;
     CHEST.copy(hero.pos).y += 0.8;
     WAY.subVectors(eye, CHEST).normalize();
     const hidden = !hero.down && ((chief !== null && this.hides(chief)) || bodies.some((b) => this.hides(b)));
