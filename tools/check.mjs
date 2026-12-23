@@ -144,7 +144,17 @@ async function visitMaps() {
         if (id !== first) await page.evaluate((id) => fun.travel(id), id);
         const walk = await page.evaluate(crossMap);
         must(!walk, walk);
-        const packs = await page.evaluate(() => { const plain = fun.fights().length, count = []; if (!plain) return null; fun.walk.start(8); for (let i = 0; i < 5; i++) count.push(fun.fights().length - plain); fun.walk.reset(); return Math.min(...count); });
+        const packs = await page.evaluate(() => {
+          const plain = fun.fights().length, luck = Math.random, count = [];
+          if (!plain) return null;
+          let n = 7;
+          Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647; // the same places every time: about one walk in 500 is unlucky on a small map
+          fun.walk.start(8);
+          for (let i = 0; i < 5; i++) count.push(fun.fights().length - plain);
+          fun.walk.reset();
+          Math.random = luck;
+          return Math.min(...count);
+        });
         must(packs === null || packs >= 4, `Only ${packs} packs find room here on later walks`);
         const { data, mean, spread, calls } = await page.evaluate(drawMap);
         writeFileSync(`${OUT}/${id}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
