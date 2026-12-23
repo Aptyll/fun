@@ -48,32 +48,41 @@ export function buildLamplight(renderer: THREE.WebGLRenderer, solid: THREE.Objec
   return {
     draw(homes) {
       const drawn = ways(homes, lamp);
-      for (let i = 0; i < SIZE * SIZE; i++) px[i * 4 + 1] = drawn[i * 4];
+      for (let i = 0; i < SIZE * SIZE; i++) px[i * 4 + 1] = drawn[i];
       map.needsUpdate = true;
     },
     dispose() { map.dispose(); },
   };
 }
 
-/** The light that comes out behind each house on its way to the sign, and the pool in which the sign stands. */
-function ways(homes: readonly Home[], lamp: THREE.Vector3): Uint8ClampedArray {
-  const canvas = document.createElement('canvas'), g = canvas.getContext('2d', { willReadFrequently: true })!;
-  canvas.width = canvas.height = SIZE;
-  g.fillStyle = '#000'; g.fillRect(0, 0, SIZE, SIZE);
-  g.setTransform(PER_M, 0, 0, PER_M, (REACH - lamp.x) * PER_M, (REACH - lamp.z) * PER_M);
-  g.globalCompositeOperation = 'lighter';
+/**
+ * The light that comes out behind each house on its way to the sign, and the pool in which the sign stands. One byte for each spot.
+ * Worked out here and not on a canvas: Safari reads a canvas back only after everything the graphics card still has to do, or not at all.
+ */
+function ways(homes: readonly Home[], lamp: THREE.Vector3): Uint8Array {
+  const light = new Uint8Array(SIZE * SIZE), { min, max, hypot, floor, ceil, abs, round } = Math, share = (n: number) => min(1, max(0, n));
+  /** Adds `f`, from 0 to 1, to every spot of a rectangle given in world metres. */
+  const add = (x0: number, z0: number, x1: number, z1: number, f: (x: number, z: number) => number) => {
+    const at = (n: number, middle: number) => (n - middle + REACH) * PER_M;
+    for (let j = max(0, floor(at(z0, lamp.z))); j < min(SIZE, ceil(at(z1, lamp.z))); j++) for (let i = max(0, floor(at(x0, lamp.x))); i < min(SIZE, ceil(at(x1, lamp.x))); i++) {
+      const o = j * SIZE + i;
+      light[o] = min(255, light[o] + round(255 * f((i + 0.5) / PER_M - REACH + lamp.x, (j + 0.5) / PER_M - REACH + lamp.z)));
+    }
+  };
   for (const h of homes) {
     if (!h.mark) continue;
-    const { x, z } = h, size = h.mark.size ?? SIGN, [mx, mz] = footOf(h, lamp), d = Math.hypot(mx - x, mz - z) || 1, ux = (mx - x) / d, uz = (mz - z) / d, wide = size * 0.4;
-    const way = g.createLinearGradient(x, z, mx, mz);
-    way.addColorStop(0, 'rgba(255,255,255,.7)'); way.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = way;
-    g.beginPath(); g.moveTo(x - uz * 0.6, z + ux * 0.6); g.lineTo(x + uz * 0.6, z - ux * 0.6); g.lineTo(mx + uz * wide, mz - ux * wide); g.lineTo(mx - uz * wide, mz + ux * wide); g.fill();
-    const pool = g.createRadialGradient(mx, mz, 0, mx, mz, size * 0.75);
-    pool.addColorStop(0, 'rgba(255,255,255,.75)'); pool.addColorStop(0.4, 'rgba(255,255,255,.3)'); pool.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = pool; g.fillRect(mx - size, mz - size, size * 2, size * 2);
+    const { x, z } = h, size = h.mark.size ?? SIGN, [mx, mz] = footOf(h, lamp), d = hypot(mx - x, mz - z) || 1, ux = (mx - x) / d, uz = (mz - z) / d, wide = size * 0.4, r = size * 0.75, room = max(0.6, wide);
+    // a beam that widens from the house to the sign and fades on the way
+    add(min(x, mx) - room, min(z, mz) - room, max(x, mx) + room, max(z, mz) + room, (px, pz) => {
+      const along = (px - x) * ux + (pz - z) * uz, beside = abs((pz - z) * ux - (px - x) * uz), k = share(along / d);
+      return 0.7 * (1 - k) * share((0.6 + (wide - 0.6) * k - beside) * PER_M + 0.5) * share(along * PER_M + 0.5) * share((d - along) * PER_M + 0.5);
+    });
+    add(mx - r, mz - r, mx + r, mz + r, (px, pz) => {
+      const k = hypot(px - mx, pz - mz) / r;
+      return k < 0.4 ? 0.75 - 0.45 * (k / 0.4) : 0.3 * share((1 - k) / 0.6);
+    });
   }
-  return g.getImageData(0, 0, SIZE, SIZE).data;
+  return light;
 }
 
 /** The height of whatever is highest at each spot around the lamp. Leaves are left out: light finds its way through a crown. */
