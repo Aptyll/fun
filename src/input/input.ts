@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 
 /** Things a player can ask for. Skills are slots: whoever binds one decides what it does. */
 export type Action = 'attack' | 'dodge' | 'skill1' | 'skill2' | 'skill3' | 'interact' | 'inventory' | 'pause';
-export type Device = 'desktop' | 'touch' | 'gamepad';
+export type Device = 'desktop' | 'gamepad';
 
 /** One way to play. Directions are on the ground: x to the right of the screen, z towards the player, length 0 to 1. */
 export interface Source {
@@ -28,7 +28,7 @@ export class Input {
   /** Wanted facing, or null when the device leaves it to the game. */
   aim: Vector3 | null = null;
   /** The device used last. */
-  device: Device = matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'desktop';
+  device: Device = 'desktop';
   private sources: Source[] = [];
   private bound = new Map<Action, Set<() => void>>();
   private down = new Map<Action, number>(); // and when each was pressed
