@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Boss, Stage } from './boss';
+import { prepare } from '../render/usher';
 import { tellBoss } from './events';
 import { PLACE as COURT } from './heron/tuning';
 import { PLACE as HARBOUR } from './harbour/tuning';
@@ -28,6 +29,8 @@ export class BossFights {
   private since = 0;
   private coming: Promise<void> | null = null;
   private near = false;
+  /** What the boss and its things hang on. */
+  private wings?: { scene: THREE.Group; glow: THREE.Group };
 
   constructor(private stage: Stage) {
     stage.fight.on('before', ({ target, blow }) => { if (this.now && target === this.now) blow.damage = this.now.limit(blow.damage); });
@@ -36,6 +39,7 @@ export class BossFights {
   /** Call when a map opens. */
   enter(map: string) {
     this.now?.dispose();
+    this.wings?.scene.removeFromParent(); this.wings?.glow.removeFromParent();
     this.now = null; this.map = map; this.since = 0; this.coming = null; this.near = false;
   }
 
@@ -45,9 +49,14 @@ export class BossFights {
   private async fetch() {
     const { map } = this;
     try {
-      const b = await POSTS[map].arrive(this.stage), { health, harm } = this.stage.times();
+      // it waits behind the scenes until its shaders and textures are ready, or the picture would freeze when it steps out
+      const { scene, glow } = this.stage, wings = (this.wings = { scene: new THREE.Group(), glow: new THREE.Group() });
+      const b = await POSTS[map].arrive({ ...this.stage, ...wings }), { health, harm } = this.stage.times();
       b.toughen(health, harm);
-      if (map === this.map && !this.now) { this.now = b; void this.stage.warm(); } else b.dispose(); // shaders ready before it is first seen
+      if (map === this.map && !this.now) this.now = b;
+      else { b.dispose(); return; }
+      await prepare([wings.scene, wings.glow]);
+      if (this.now === b) { scene.add(wings.scene); glow.add(wings.glow); }
     } catch (e) {
       console.warn('The boss could not load', e);
       if (map === this.map) { this.since = 0; this.coming = null; } // try again in a while

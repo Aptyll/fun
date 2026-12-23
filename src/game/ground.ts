@@ -23,12 +23,12 @@ export function floorAt(x: number, z: number) {
 /** Moves a body over the ground: around props and `bodies`, and along the cliff edge instead of over it. */
 export function glide(pos: { x: number; z: number }, dx: number, dz: number, radius = 0.35, bodies: Iterable<{ x: number; z: number; r: number }> = []) {
   let x = pos.x + dx, z = pos.z + dz;
-  const clear = (b: { x: number; z: number; r: number }) => {
-    const ex = x - b.x, ez = z - b.z, d = Math.hypot(ex, ez), m = b.r + radius;
-    if (d < m && d > 1e-4) { x = b.x + (ex / d) * m; z = b.z + (ez / d) * m; }
-  };
-  for (const b of bodies) clear(b);
-  for (const b of BLOCKERS) clear(b);
+  for (const all of [bodies, BLOCKERS]) for (const b of all) {
+    const ex = x - b.x, ez = z - b.z, d2 = ex * ex + ez * ez, m = b.r + radius;
+    if (m <= 0 || d2 >= m * m || d2 <= 1e-8) continue; // a negative size switches a blocker off
+    const d = Math.sqrt(d2);
+    x = b.x + (ex / d) * m; z = b.z + (ez / d) * m;
+  }
   let edge = radius + 0.6;
   const next = edgeDist(x, z);
   if (next < edge) edge = Math.min(edge, edgeDist(pos.x, pos.z)); // a leap or a blow can end too far out: from there every step inland counts

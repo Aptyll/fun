@@ -86,7 +86,7 @@ const STEP = Math.PI / 3, BEAM_AT = 1.22, FAR = 8;
 
 /** Crystals that hand a beam of light on, each turned by a blow, until it falls on the chest. */
 export class Beam {
-  readonly parts: { pos: THREE.Vector3; goal: number; left: number; turned: number; gem: number; line: Light; halo: Light; reach: number; lit: number }[] = [];
+  readonly parts: { pos: THREE.Vector3; goal: number; left: number; turned: number; gem: number; line: Light; halo: Light; reach: number; lit: number; /** How far the ground goes along the last heading looked at. */ rim: { a: number; d: number } }[] = [];
   private first: Light; private solved: boolean;
 
   constructor(p: Extract<Puzzle, { kind: 'beam' }>, readonly chest: Chest, private rig: Rig) {
@@ -102,7 +102,7 @@ export class Beam {
       const next = at[n + 1] ?? chest.pos, goal = Math.atan2(next.x - pos.x, next.z - pos.z), left = this.solved ? 0 : p.turns[n] % 6;
       batch.add('prism_foot', place(pos.x, pos.y, pos.z, n));
       block(pos.x, pos.z, 0.36);
-      const c = { pos, goal, left, turned: left, gem: batch.add('prism', new THREE.Matrix4()), line: glow.add(Shine.Beam, up(pos, BEAM_AT), GLASS, 0.3), halo: glow.add(Shine.Halo, up(pos, BEAM_AT), GLASS, 1.2), reach: 0, lit: 0 };
+      const c = { pos, goal, left, turned: left, gem: batch.add('prism', new THREE.Matrix4()), line: glow.add(Shine.Beam, up(pos, BEAM_AT), GLASS, 0.3), halo: glow.add(Shine.Halo, up(pos, BEAM_AT), GLASS, 1.2), reach: 0, lit: 0, rim: { a: NaN, d: 0 } };
       c.line.to = up(pos, BEAM_AT);
       this.parts.push(c);
       this.pose(c);
@@ -118,11 +118,17 @@ export class Beam {
 
   /** How far light gets along a heading before something stands in its way. */
   private clear(c: Beam['parts'][number], a: number): number {
-    for (let d = 0.8; d < FAR; d += 0.25) {
-      const x = c.pos.x + Math.sin(a) * d, z = c.pos.z + Math.cos(a) * d;
-      if (edgeDist(x, z) < 0 || BLOCKERS.some((b) => Math.hypot(b.x - x, b.z - z) < b.r)) return d;
+    const sx = Math.sin(a), sz = Math.cos(a);
+    if (c.rim.a !== a) { // the edge of the ground stays where it is, so it is only looked for when the crystal turns
+      c.rim = { a, d: FAR };
+      for (let d = 0.8; d < FAR; d += 0.25) if (edgeDist(c.pos.x + sx * d, c.pos.z + sz * d) < 0) { c.rim.d = d; break; }
     }
-    return FAR;
+    const near = BLOCKERS.filter((b) => { const x = b.x - c.pos.x, z = b.z - c.pos.z; return Math.abs(x * sz - z * sx) < b.r && x * sx + z * sz > -b.r; });
+    for (let d = 0.8; d < c.rim.d; d += 0.25) {
+      const x = c.pos.x + sx * d, z = c.pos.z + sz * d;
+      if (near.some((b) => (b.x - x) ** 2 + (b.z - z) ** 2 < b.r * b.r)) return d;
+    }
+    return c.rim.d;
   }
 
   update(dt: number) {
