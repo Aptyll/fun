@@ -14,9 +14,9 @@ Every merge to `main` is built and published to https://aptyll.github.io/fun/ by
 switched on with "GitHub Actions" as its source. That page is public.
 
 These are the keys at first; the Controls screen changes them, for controllers too, and Settings, Comfort has text size, less shaking and more.
-Left click walks, and attacks an enemy or breakable it points at; hold it to keep going. WASD walks too. T talks to someone nearby, and so does clicking them. Scroll zooms. N turns all sound off and on. F3 shows frame rate, resolution and quality level. Add `?bench` to the address for a speed test you can copy.
+WASD walks and the hero faces the mouse. Left click attacks toward it; hold it to keep attacking. T talks to someone nearby, and so does clicking them. Scroll zooms. N turns all sound off and on. F3 shows frame rate, resolution and quality level. Add `?bench` to the address for a speed test you can copy.
 With a controller: left stick or d-pad walks, right stick aims, X or right trigger attacks, A dodges, Y, B, RB, LB and left trigger are abilities, the left stick pressed in talks, View is the inventory and Menu pauses (same places on PlayStation and Nintendo).
-Shift stands still, so left click attacks toward the mouse. Right click spins, 1 leaps and slams, 2 sends a wave of embers, Space dodges. Two more are learned on the way: 3 guards and throws a blow back as fire, 4 calls down a star. F also attacks. Keys can be changed under Controls in the menu.
+Right click spins, 1 leaps and slams, 2 sends a wave of embers, Space dodges. Two more are learned on the way: 3 guards and throws a blow back as fire, 4 calls down a star. F also attacks. Keys can be changed under Controls in the menu, and "Move with: Mouse" there makes left click walk, and attack what it points at, with Shift to stand still.
 Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
 To try the light and weather, add `?debug` to the address: U hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
 

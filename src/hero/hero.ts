@@ -337,7 +337,7 @@ export class Hero implements Fighter {
     this.combat.strike(target, { from: this, origin, kind: move, crit, dir, echo: move === 'roll', /* a dodge is not an attack, so gear does not answer to it */ damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power });
   }
 
-  /** `want` is the desired direction of travel (length up to 1). `face` optionally points the hero elsewhere, for aiming while moving. */
+  /** `want` is the desired direction of travel (length up to 1). `face` optionally points the hero elsewhere, for aiming while moving or standing. */
   update(dt: number, t: number, want: THREE.Vector3, face?: number) {
     // --- moves
     let M = this.move ? CLIPS[this.move] : null;
@@ -375,10 +375,10 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
       const d = wrap(this.aim - this.heading);
       this.turnBy(d, 46, dt);
       this.turn = damp(this.turn, 0, 8, dt);
-    } else if (v > 0.4 && rooted) {
+    } else if ((v > 0.4 || face !== undefined) && rooted) {
       const d = wrap((face ?? Math.atan2(this.vel.x, this.vel.z)) - this.heading);
-      this.turnBy(d, 22, dt);
-      this.turn = damp(this.turn, d, 8, dt);
+      this.turnBy(d, v > 0.4 ? 22 : 16, dt);
+      this.turn = damp(this.turn, v > 0.4 ? d : 0, 8, dt);
     } else { this.turn = damp(this.turn, 0, 8, dt); this.spinning = 0; }
 
     // --- base pose: stance blended with the gait
