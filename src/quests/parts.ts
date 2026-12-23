@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { twin } from '../render/material';
+import { settled } from '../render/shadow';
 import { type Kit, kit } from '../world/assets';
 
 const SETTLE = 0.5; // seconds of play before the models are fetched
 
-const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
+const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0), was = new THREE.Matrix4();
 
 /** Something that glows, from 0 to about 3. */
 export interface Lit { value: number }
@@ -14,7 +15,7 @@ export interface Lit { value: number }
  * so a quest can place and move them at once; the shapes appear when the file has arrived, a moment after play begins.
  */
 export class Parts {
-  private wanted: { on: THREE.Object3D; name: string; lit?: Lit; tint?: THREE.Color; ghost?: Lit; shadow?: boolean }[] = [];
+  private wanted: { on: THREE.Object3D; name: string; lit?: Lit; tint?: THREE.Color; ghost?: Lit; shadow?: boolean; fixed?: boolean }[] = [];
   private lights: { m: THREE.MeshStandardMaterial; lit: Lit }[] = [];
   private ghosts: { m: THREE.MeshStandardMaterial; mesh: THREE.Mesh; ghost: Lit; shadow: boolean }[] = [];
   /** Pieces that stand in several places, drawn in one go. */
@@ -34,8 +35,10 @@ export class Parts {
     return g;
   }
 
-  /** Hangs a piece on `on`. `lit` sets how brightly it glows, `ghost` how solid it is (0 to 1), and `tint` multiplies its paint. Leave the shadow off what is small or inside something else. */
-  put(on: THREE.Object3D, name: string, o: { lit?: Lit; tint?: THREE.Color; ghost?: Lit; shadow?: boolean } = {}) { this.wanted.push({ on, name, ...o }); if (this.model) this.hang(); }
+  /**
+   * Hangs a piece on `on`. `lit` sets how brightly it glows, `ghost` how solid it is (0 to 1), and `tint` multiplies its paint. Leave the shadow off what is small or inside something else.
+   * `fixed` is for what never moves: its shadow is drawn once. */
+  put(on: THREE.Object3D, name: string, o: { lit?: Lit; tint?: THREE.Color; ghost?: Lit; shadow?: boolean; fixed?: boolean } = {}) { this.wanted.push({ on, name, ...o }); if (this.model) this.hang(); }
 
   /** Fetches the models, trying again after a dropped connection. Safe to call often. */
   arrive() { return (this.coming ??= this.fetch()); }
@@ -55,13 +58,14 @@ export class Parts {
   private hang() {
     const { geo, mat } = this.model!;
     const plain = this.wanted.filter((w) => !w.lit && !w.tint && !w.ghost);
-    for (const { on, name, lit, tint, ghost, shadow = !lit } of this.wanted) {
+    for (const { on, name, lit, tint, ghost, fixed, shadow = !lit } of this.wanted) {
       if (!geo[name]) throw new Error(`errands.glb has no "${name}"`);
       const same = plain.filter((w) => w.name === name).map((w) => w.on);
       if (same.length > 1 && same.includes(on)) {
         if (same[0] !== on) continue;
         const mesh = new THREE.InstancedMesh(geo[name], mat, same.length);
         mesh.castShadow = shadow; mesh.receiveShadow = true;
+        if (fixed) settled(mesh);
         mesh.frustumCulled = false; // they move, and stand far apart
         let top = on;
         while (top.parent && !(top.parent as THREE.Scene).isScene) top = top.parent;
@@ -89,9 +93,11 @@ export class Parts {
       on.forEach((g, i) => {
         let seen = true;
         for (let o: THREE.Object3D | null = g; o; o = o.parent) seen &&= o.visible;
-        if (seen) { g.updateWorldMatrix(true, false); mesh.setMatrixAt(i, g.matrixWorld); } else mesh.setMatrixAt(i, NOWHERE);
+        if (seen) g.updateWorldMatrix(true, false);
+        const now = seen ? g.matrixWorld : NOWHERE;
+        mesh.getMatrixAt(i, was);
+        for (let k = 0; k < 16; k++) if (Math.fround(now.elements[k]) !== was.elements[k]) { mesh.setMatrixAt(i, now); mesh.instanceMatrix.needsUpdate = true; break; } // what stands still keeps its shadow
       });
-      mesh.instanceMatrix.needsUpdate = true;
     }
   }
 

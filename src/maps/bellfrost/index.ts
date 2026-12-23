@@ -4,13 +4,16 @@ import { edgeDist, fbm2, pathDist, smooth, TELEPORTER } from '../../world/layout
 import { dusty } from '../../world/paving';
 import { Tracks } from '../../world/tracks';
 import { GROUND_COLOR, type GroundPaint, type Rect } from '../../world/terrain';
-import type { MapDef } from '../map';
+import type { MapDef, Mood } from '../map';
 import { buildBell } from './bell';
 import { FIND_POOLS, FINDS } from './finds';
-import { buildLake, ICE_LOOK } from './ice';
-import { BELL, CABIN, CRAGS, LAMPS, LAYOUT, ROADS, SUN_POOLS } from './plan';
+import { CLIFF_LOOK, SNOW_LOOK } from './cliffs';
+import { AURORA, buildLake, ICE_LOOK } from './ice';
+import { BELL, CABIN, CRAGS, LAMPS, LANTERNS, LAYOUT, ROADS, SUN_POOLS } from './plan';
 import { buildProps, farPine } from './props';
 import { buildWeather } from './weather';
+import { buildFarLights } from './gulf';
+import { frostSky } from './sky';
 import { WILDLIFE } from './wildlife';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
@@ -36,25 +39,27 @@ let tracks: Tracks | undefined;
 /** Leaves a footprint, for anyone but the hero, whose steps are followed below. */
 export const print = (x: number, z: number, heading: number) => tracks?.stamp(x, z, heading, 0.17, 0.10, 0.8);
 
+const DAWN: Mood = {
+  sunDir: [-0.66, 0.80, -0.36], sun: rgb(1.0, 0.63, 0.33), sunPower: 6.2,
+  sky: rgb(0.19, 0.37, 1.05), bounce: rgb(0.20, 0.29, 0.62), skyPower: 0.92,
+  envLow: rgb(0.10, 0.14, 0.24), envHigh: rgb(0.22, 0.36, 0.66), envSun: rgb(3.4, 2.0, 1.1), envPower: 0.42,
+  backdrop: rgb(0.36, 0.36, 0.56), deep: rgb(0.066, 0.082, 0.215), pale: rgb(0.52, 0.47, 0.76), warm: rgb(1.15, 0.62, 0.54), haze: rgb(0.20, 0.28, 0.42),
+  shadowTint: rgb(0.0010, 0.0022, 0.0080), lightTint: rgb(1.04, 1.0, 0.95), exposure: 0.58,
+  through: rgb(0.9, 0.75, 0.45), rim: rgb(0.80, 0.90, 1.05),
+  lamp: rgb(1.0, 0.48, 0.16), lampPower: 30, lanternPower: 2.0,
+  glimmer: { mote: rgb(0.75, 0.80, 1.0), shaft: rgb(1.0, 0.58, 0.34), lamp: rgb(1.0, 0.48, 0.15) },
+};
+
 /** A mountain pass at first light: rose gold on cobalt snow, a frozen lake, and the great bell that guides travellers in. */
 export const bellfrost: MapDef = {
   id: 'bellfrost', name: 'Bellfrost', loading: 'Looking for the bell in the snow',
   layout: LAYOUT, bounds: BOUNDS, sunRect: [-50, -32, 100, 64],
   footing: { open: 'snow' },
   spawn: { x: -26.8, z: -1.3, heading: 1.4 }, arrive: { x: -26.9, z: -1.4, heading: 1.4 },
-  lamps: LAMPS, lampReach: [0.76, 1.95],
+  lamps: LAMPS, lanterns: LANTERNS, lampReach: [0.76, 1.95],
   fires: [[BELL[0] - 0.3, 2.5, BELL[1] + 2.5], [CABIN.x + 0.4, 1.5, CABIN.z + 3.5]],
   pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, wildlife: WILDLIFE, edgeFrom: [-0.66, 0.42, -0.62],
-  mood: {
-    sunDir: [-0.66, 0.80, -0.36], sun: rgb(1.0, 0.63, 0.33), sunPower: 6.2,
-    sky: rgb(0.19, 0.37, 1.05), bounce: rgb(0.20, 0.29, 0.62), skyPower: 0.92,
-    envLow: rgb(0.10, 0.14, 0.24), envHigh: rgb(0.22, 0.36, 0.66), envSun: rgb(3.4, 2.0, 1.1), envPower: 0.42,
-    backdrop: rgb(0.28, 0.38, 0.52), deep: rgb(0.070, 0.100, 0.215), pale: rgb(0.40, 0.49, 0.74), warm: rgb(0.86, 0.60, 0.62), haze: rgb(0.20, 0.28, 0.42),
-    shadowTint: rgb(0.0010, 0.0022, 0.0080), lightTint: rgb(1.04, 1.0, 0.95), exposure: 0.58,
-    through: rgb(0.9, 0.75, 0.45), rim: rgb(0.80, 0.90, 1.05),
-    lamp: rgb(1.0, 0.48, 0.16), lampPower: 30,
-    glimmer: { mote: rgb(0.75, 0.80, 1.0), shaft: rgb(1.0, 0.58, 0.34), lamp: rgb(1.0, 0.48, 0.15) },
-  },
+  mood: DAWN, sky: frostSky(DAWN),
   skin: {
     groundFiles: ['snow.webp', 'snow_n.webp'], textures: ['ice.webp', 'needles.webp'],
     dress: {
@@ -81,14 +86,14 @@ export const bellfrost: MapDef = {
         dust *= 1.0 - 0.65*trod; snowK = dust;
         diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.333))), diffuseColor.rgb, 0.35)*vec3(0.78,0.88,1.06);`, { fragHead: TRACKED, surface: ' ' }),
     },
-    own: { frost: { ground: 0.5, rim: 0.4, snow: 0.74 }, ice: ICE_LOOK },
+    own: { peaks: { ...CLIFF_LOOK, open: true }, bluffs: CLIFF_LOOK, caps: SNOW_LOOK, frost: { ground: 0.5, rim: 0.4, snow: 0.74 }, ice: ICE_LOOK },
   },
   soilMean: 0.54,
   build(A) {
     tracks?.dispose();
     tracks = new Tracks(BOUNDS);
-    return [buildLake(A), ...buildProps(A), buildBell(A), buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [farPine(3, 0.6), farPine(8, 0.4), farPine(14, 0.75)] })];
+    return [buildLake(A), ...buildProps(A), buildBell(A), buildCanyon(A, { rock: A.own.peaks, crags: CRAGS, roads: ROADS, trees: [farPine(3, 0.6), farPine(8, 0.4), farPine(14, 0.75)] })];
   },
-  air: (_, pipe) => buildWeather(pipe),
-  live(_, hero) { tracks?.walk(hero); },
+  air: (_, pipe) => [buildFarLights(pipe), ...buildWeather(pipe)],
+  live(_, hero, sky) { tracks?.walk(hero); AURORA.value = sky.share('night'); },
 };

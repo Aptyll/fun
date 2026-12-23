@@ -57,7 +57,7 @@ export function sendTheLight({ world, hero, fight, log, sparks, talk, pipe, fx }
   const glasses = spots.map((foot, i) => {
     const [nx, nz] = GLASSES[i + 1] ?? DEEP, aim = Math.atan2(nx - foot.x, nz - foot.z), last = i === spots.length - 1;
     const stand = Parts.group(world.solid, foot.x, foot.y, foot.z, i), head = Parts.group(world.solid, foot.x, foot.y, foot.z), shine = { value: 0 };
-    parts.put(stand, 'stand'); parts.put(head, 'lens'); parts.put(head, 'lens_glass', { lit: shine });
+    parts.put(stand, 'stand', { fixed: true }); parts.put(head, 'lens', { shadow: false }); parts.put(head, 'lens_glass', { lit: shine });
     block(foot.x, foot.z, 0.45);
     const beam = new Beam(pipe, DAY, 0.42, last ? 1 : 0), eye = foot.clone().setY(foot.y + EYE);
     beam.from.value.copy(eye);

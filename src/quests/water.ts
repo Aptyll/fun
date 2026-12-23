@@ -57,7 +57,7 @@ export function letItRun({ world, hero, fight, log, sparks, talk, pipe, fx, comb
   const gates = GATES.map((g, i) => {
     const [x, z] = at(g.u, g.v), turn = TURN + g.turn, y = heightAt(x, z), root = Parts.group(world.solid, x, y, z, turn);
     const leaf = Parts.group(root), wheel = Parts.group(root, 0, 1.61, 0.46);
-    parts.put(root, 'sluice'); parts.put(leaf, 'sluice_gate', { shadow: false }); parts.put(wheel, 'sluice_wheel', { shadow: false });
+    parts.put(root, 'sluice', { fixed: true }); parts.put(leaf, 'sluice_gate', { shadow: false }); parts.put(wheel, 'sluice_wheel', { shadow: false });
     const side = new THREE.Vector3(Math.cos(turn), 0, -Math.sin(turn)), front = new THREE.Vector3(Math.sin(turn), 0, Math.cos(turn)), foot = new THREE.Vector3(x, y, z);
     for (const s of [-0.98, 0, 0.98]) block(x + side.x * s, z + side.z * s, 0.42);
     const rush = new Rush(pipe, foot.clone().addScaledVector(front, 0.1).setY(Math.max(y, i ? y : LOWER - 0.12) + 0.13), turn, 1.1, 3.0);
