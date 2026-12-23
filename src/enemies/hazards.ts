@@ -76,7 +76,7 @@ export class Hazards {
     if (s.warning.covers(hero.pos, hero.radius * 0.5)) fight.strike(hero, { from: null, dir: dir.lengthSq() > 0.01 ? dir : undefined, damage: s.damage, kind: 'mortar', push: 4, power: 1.2 });
     for (const prop of fight.within('prop', s.to, s.radius)) fight.strike(prop, { from: null, dir: prop.pos.clone().sub(s.to), damage: s.damage, kind: 'mortar', power: 1 });
     if (this.pools.length === POOLS) this.pools.shift();
-    this.pools.push({ by: s.by, at: s.to, radius: s.radius * 0.95, start: this.time, life: 3.4, damage: s.damage * 0.22, next: this.time + 0.45 });
+    this.pools.push({ by: s.by, at: s.to, radius: s.radius * 0.95, start: this.time, life: 3.4, damage: s.damage * 0.16, next: this.time + 0.45 });
   }
 
   update(t: number) {

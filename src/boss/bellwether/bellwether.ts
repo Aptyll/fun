@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../../game/difficulty';
 import { lakeDist } from '../../maps/bellfrost/plan';
 import type { Fighter, Hit } from '../../game/combat';
 import { floorAt, glide } from '../../game/ground';
@@ -461,7 +462,7 @@ export class Bellwether extends Boss<ClipName> {
   /** Between moves it trots round the hero, now one way, now the other. */
   private think(dt: number) {
     const { hero } = this.s, d = this.near(this.pos), P = PLAN[this.part], to = Math.atan2(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z), off = wrap(to - this.heading);
-    this.rest -= dt; this.sinceStorm += dt;
+    this.rest -= dt * DIFFICULTY.bossTempo; this.sinceStorm += dt;
     this.behind = d < 3.4 && Math.abs(off) > 1.9 ? this.behind + dt : Math.max(0, this.behind - dt);
     if (hero.down) { this.walk(dt, null, 0); return; }
     // a point a little further round the circle; near the shore it turns back
@@ -472,7 +473,7 @@ export class Bellwether extends Boss<ClipName> {
     this.turn(dt, far > 0.8 ? { x: go.x * 0.6 + hero.pos.x * 0.4, z: go.z * 0.6 + hero.pos.z * 0.4 } : hero.pos, 2.6);
     this.walk(dt, far > 0.5 ? go : null, PACE.trot * P.speed);
     for (const h of this.holes) if (h.stage >= 1 && h.stage < 1.7) { const x = this.pos.x - h.at.x, z = this.pos.z - h.at.z, n = Math.hypot(x, z) || 1, keep = HOLE.radius + 1.0; if (n < keep) this.shiftBy((x / n) * (keep - n) * Math.min(1, dt * 6), (z / n) * (keep - n) * Math.min(1, dt * 6)); }
-    if (this.behind > 0.35 && this.rest < 0.4 && this.time - (this.did.kick ?? -9) > KICK) { this.behind = 0; return this.begin('kick'); }
+    if (this.behind > 0.35 && this.rest < 0.5 && this.time - (this.did.kick ?? -9) > KICK) { this.behind = 0; return this.begin('kick'); }
     if (this.rest > 0) return;
     if (this.sinceStorm > P.storm) return this.begin('storm');
     const fits: Record<MoveName, boolean> = { butt: d < 5.6 && Math.abs(off) < 2.0, pounce: d < 9.5, run: true, flock: d > 2.2, kick: false, storm: false };

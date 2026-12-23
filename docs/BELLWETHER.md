@@ -44,7 +44,7 @@ In level 3 magic gear, 7000 health, 2026-12-23:
 
 | Test player | Dodges | Reacts in | Won | Length |
 |---|---|---|---|---|
-| careful | every blow it sees | 0.3 s | 5 of 5, almost unhurt | 2.5 min |
-| good | 75% | 0.3 s | 6 of 6 | 2.3 min |
-| average | 55% | 0.42 s | 5 of 8, twice with under 6 health left | 2 min |
-| weak | 35% | 0.6 s | 1 of 16 | |
+| careful | every blow it sees | 0.3 s | 15 of 15, almost unhurt | 2.7 min |
+| good | 75% | 0.3 s | 14 of 17 | 2.6 min |
+| average | 55% | 0.42 s | 11 of 20 | 2.5 min |
+| weak | 35% | 0.6 s | 1 of 20 | |

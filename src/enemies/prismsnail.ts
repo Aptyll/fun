@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import type { Warning } from '../world/telegraph';
@@ -53,7 +54,7 @@ export class Prismsnail extends Enemy {
   protected think(dt: number) {
     const { hero, warnings, crowd } = this.arena, to = this.toHero(P), d = to.length(), facing = Math.atan2(to.x, to.z);
     if (d > 1e-3) to.divideScalar(d);
-    this.reload -= dt; this.flashIn -= dt; this.firm -= dt; this.burn -= dt;
+    this.reload -= dt * DIFFICULTY.tempo; this.flashIn -= dt; this.firm -= dt; this.burn -= dt;
     switch (this.state) {
       case 'wake':
         this.face = facing;

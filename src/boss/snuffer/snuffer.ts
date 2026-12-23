@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../../game/difficulty';
 import { FIGHT_LAMPS } from '../../maps/glasswood/plan';
 import type { Fighter, Hit } from '../../game/combat';
 import { floorAt, glide } from '../../game/ground';
@@ -363,7 +364,7 @@ export class Snuffer extends Boss<ClipName> {
 
   private think(dt: number) {
     const { hero } = this.s, d = this.near(this.pos), off = this.turn(dt, hero.pos, 2.0), P = PLAN[this.part];
-    this.rest -= dt;
+    this.rest -= dt * DIFFICULTY.bossTempo;
     this.hugged = d < 2.6 ? this.hugged + dt : Math.max(0, this.hugged - dt);
     if (hero.down) { this.walk(dt, null, 0); return; }
     this.walk(dt, d > 4.0 ? hero.pos : null, (this.shut ? 1.5 : 2.2) * P.speed);
