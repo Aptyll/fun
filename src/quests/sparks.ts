@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import type { Pipeline } from '../render/pipeline';
+import { floorAt } from '../game/ground';
 import { additive } from '../world/fx';
+import type { P2 } from '../world/layout';
+import { Route } from './route';
 
 const N = 160;
 
@@ -15,6 +18,7 @@ export class Sparks {
   private shine = { value: 0 };
   private at = new THREE.Vector3();
   private goal = new THREE.Vector3();
+  private route = new Route();
   private lost = true; // the guide has no position yet
 
   constructor(pipe: Pipeline) {
@@ -55,12 +59,12 @@ export class Sparks {
     for (let i = 0; i < n; i++) { const k = Math.random() * 6.283, d = far * (0.4 + Math.random() * 0.6); this.send(a, b.set(a.x + Math.cos(k) * d, a.y - 0.4 + Math.random() * 1.3, a.z + Math.sin(k) * d), t, 0.6 + Math.random() * 0.7, 0.08); }
   }
 
-  /** Moves the guiding light: it keeps a few steps ahead of the hero on the way to `target`, and fades out on arrival or with no target. */
-  lead(hero: THREE.Vector3, target: THREE.Vector3 | null, dt: number, t: number) {
-    const d = target ? Math.hypot(target.x - hero.x, target.z - hero.z) : 0, on = target && d > 3.6 ? 1 : 0;
-    if (target && on) {
-      const ahead = Math.min(3.0, d - 1.4) / d;
-      this.goal.set(hero.x + (target.x - hero.x) * ahead, hero.y + 1.25 + 0.16 * Math.sin(t * 2.2), hero.z + (target.z - hero.z) * ahead);
+  /** Moves the guiding light: it keeps a few steps ahead of the hero on a way to `target` that can be walked, and fades out on arrival or with no target. It would rather walk along `tracks`, if there are any. */
+  lead(hero: THREE.Vector3, target: THREE.Vector3 | null, dt: number, t: number, tracks?: P2[]) {
+    const next = target && Math.hypot(target.x - hero.x, target.z - hero.z) > 3.6 ? this.route.ahead(hero, target, 3.0, tracks) : null, on = next ? 1 : 0;
+    if (next) {
+      const { x, z } = next;
+      this.goal.set(x, Math.max(hero.y, floorAt(x, z)) + 1.25 + 0.16 * Math.sin(t * 2.2), z);
       if (this.lost) { this.at.set(hero.x, hero.y + 1.3, hero.z); this.lost = false; } // it is a spark of the hero's own fire
     }
     this.at.lerp(this.goal, 1 - Math.exp(-3.2 * dt));
