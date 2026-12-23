@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Parts } from './model';
+import { arm, type Parts } from './model';
 import { struckFlash } from '../hero/effects';
 import { Rig } from '../hero/rig';
 import type { Pose } from '../hero/pose';
@@ -59,8 +59,14 @@ export class Figure {
   dress(role: Role) {
     this.look.uCloth.value.set(role.cloth); this.look.uPlate.value.set(role.plate);
     this.rig.scale = SCALE * role.tall;
-    const { blades, sword, steel } = this.parts, own = blades.geo[role.blade];
-    this.sword.geometry = own ?? sword; this.sword.material = own ? blades.mat : steel;
+    this.worn = role.blade;
+    this.hold();
+    if (!this.parts.blades) void arm(this.parts).then(() => this.hold(), () => {}); // a lost connection leaves them the plain one
+  }
+  private worn = '';
+  private hold() {
+    const { blades, sword, steel } = this.parts, own = blades?.geo[this.worn];
+    this.sword.geometry = own ?? sword; this.sword.material = own ? blades!.mat : steel;
   }
 
   /** World place of a point on the blade, `up` metres from the grip. */

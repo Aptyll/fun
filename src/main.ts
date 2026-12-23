@@ -207,7 +207,7 @@ async function start() {
   const together = setupParty({ hero, input, enemies, boss: () => boss.now, taken: () => !!quests?.talk.taken, keep, before: document.querySelector('#hint')! }), { party } = together;
   const adventurers = new Adventurers({ pipe, scene, glow: fx, hero, fight, fx: combat, enemies, social, together, lit: (id) => query.has('folk') || (!!quests && journey.restored(quests.log, id)), low: () => quality.level.name === 'low', keep });
   if (!preview) await adventurers.enter(world.map);
-  together.gather((id) => adventurers.here.find((a) => a.id === id)?.member);
+  together.gather((id) => adventurers.rejoin(id));
   const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {

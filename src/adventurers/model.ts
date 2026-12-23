@@ -8,7 +8,7 @@ import { CAPE } from './figure';
 
 export const EMBERBLADE_MODEL = 'hero';
 /** What every figure shares. `steel` is for the plain blade: a material must not serve skinned and unskinned meshes at once. */
-export interface Parts { geo: THREE.BufferGeometry; sword: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; steel: THREE.MeshStandardMaterial; rig: RigData; /** Every blade by look. */ blades: Kit }
+export interface Parts { geo: THREE.BufferGeometry; sword: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; steel: THREE.MeshStandardMaterial; rig: RigData; /** Every blade by look, once it is there. Until then they carry the hero's plain one. */ blades: Kit | null }
 
 /** Red cloth takes the wearer's colour with its folds and wear kept; pale plates take a tint. Gold trim, leather and the dark under the hood stay as painted. */
 const DYE = `{
@@ -22,15 +22,18 @@ let parts: Promise<Parts> | undefined;
 export function loadParts(): Promise<Parts> {
   parts ??= (async () => {
     const dressed = { abyss: true, hero: true };
-    const [k, plain, rig, blades] = await Promise.all([
+    const [k, plain, rig] = await Promise.all([
       kit(EMBERBLADE_MODEL, { ...dressed, color: DYE, fragHead: 'uniform vec3 uCloth, uPlate;' }, 4, true), kit(EMBERBLADE_MODEL, dressed, 4, true),
-      fetch(url(`models/${EMBERBLADE_MODEL}.json`)).then((r) => r.json() as Promise<RigData>), loadBlades(),
+      fetch(url(`models/${EMBERBLADE_MODEL}.json`)).then((r) => r.json() as Promise<RigData>), 
     ]);
-    return { geo: together(k, rig), sword: k.geo.sword, mat: k.mat, steel: plain.mat, rig, blades };
+    return { geo: together(k, rig), sword: k.geo.sword, mat: k.mat, steel: plain.mat, rig, blades: null };
   })();
   parts.catch(() => { parts = undefined; });
   return parts;
 }
+
+/** Fetches the blades. Called once somebody is about to be seen, because the first visit waits for nothing it does not need. */
+export const arm = (p: Parts) => loadBlades().then((k) => { p.blades = k; });
 
 const ease = (lo: number, hi: number, v: number) => { const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 

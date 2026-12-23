@@ -38,7 +38,7 @@ export default {
     if (said.length !== 3) return `Spoken to again: ${said.slice(2)}`;
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     light(); wait(8);
-    if (said.length < 5 || !said[3].includes('still lit')) return `After the lamp: ${said.slice(3)}`;
+    if (said.length !== 4 || !said[3].includes('still lit')) return `After the lamp: ${said.slice(3)}`;
     social.actions(t); t.attend(false); wait(50);
     if (t.bound || t.holds) return 'He still sits there';
   }),
@@ -78,6 +78,7 @@ export default {
     await begin(true, 0, 3); empty();
     hero.place(-14, 4.8, 0);
     hero.place(-14, 4.8, 0); const b = put('bram', -21, 5), e = enemies.spawn('scrapjaw', -19.5, 5), hits = [];
+    b.grow(1);
     fight.on('hit', (h) => { if (h.from === b) hits.push(h); });
     e.rouse(0, true); for (let i = 0; i < 40; i++) enemies.update(1 / 30, 950 + i / 30);
     e.health.max = e.health.current = 1e5;

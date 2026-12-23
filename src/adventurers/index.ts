@@ -36,7 +36,7 @@ const AWAY = 22; // nobody appears or leaves nearer to the hero than this
 const TOBIN = {
   first: ['I came to light it, too. I got this far.', 'If you give your flame away, what\'s left? I keep working it out. It\'s always none.'],
   again: ['You can see the gate from here. It\'s a good place to see it from.'],
-  after: ['You\'re still lit.', 'Then it isn\'t none.'],
+  after: ['You\'re still lit.'],
 };
 interface Kept { version: number; levels: Record<string, number>; since: number; told: number }
 const STEPS = [(o: object) => ({ levels: {}, since: 0, told: 0, ...o, version: 1 })];
@@ -104,6 +104,15 @@ export class Adventurers {
     this.lines = []; this.away.clear(); this.land = null;
   }
 
+  /** Someone who was with the player last time stands beside them again. */
+  rejoin(id: string) {
+    const a = this.find(id), { x, z } = this.p.hero.pos, i = this.here.length;
+    if (!a || !this.land) return undefined;
+    if (this.here.includes(a)) this.go(a);
+    this.come(a, { x: x + Math.cos(i * 2.1) * 2, z: z + Math.sin(i * 2.1) * 2 }, i);
+    return a.member;
+  }
+
   private scatter(a: Adventurer, hero: Spot) {
     const free = this.land!.places.filter((q) => far(q, hero) > AWAY && !this.here.some((o) => far(o.pos, q) < 6)), q = free[Math.floor(Math.random() * free.length)];
     if (q) this.come(a, q, q.heading);
@@ -154,7 +163,7 @@ export class Adventurers {
   /** For scenes that want the stage to themselves. */
   show(on: boolean) { for (const a of this.here) if (a.walker.figure) a.walker.figure.root.visible = on; for (const a of this.here) a.gone = !on; }
 
-  private save() { if (this.p.keep) write('adventurers', { ...this.kept, levels: Object.fromEntries(this.all.map((a) => [a.id, a.level])) }); }
+  private save() { if (this.p.keep && (this.kept.told || this.kept.since)) write('adventurers', { ...this.kept, levels: Object.fromEntries(this.all.map((a) => [a.id, a.level])) }); }
 
   /** Once a frame, in game time, after the hero and before the enemies. */
   update(dt: number, t: number) {
