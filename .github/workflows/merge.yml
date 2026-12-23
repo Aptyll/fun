@@ -1,14 +1,14 @@
-# The merge line. Add the label "merge" to a pull request and it goes into main by itself: see tools/merge-line.mjs.
+# The merge line. To put pull request 12 into main, add the label "merge" and start a round:
+#   gh api repos/Aptyll/fun/issues/12/labels -f 'labels[]=merge' && gh api repos/Aptyll/fun/actions/workflows/merge.yml/dispatches -f ref=main
+# See tools/merge-line.mjs. GitHub blocks starting this from the label alone (pull_request_target, public repositories, since December 2026).
 name: Merge line
 on:
-  pull_request_target: # runs the version of this file on main, also for a pull request that clashes
-    types: [labeled]
   workflow_dispatch:
     inputs:
       limit: { description: At most this many pull requests this round }
       attempt: { description: Rounds lost to merges past the line }
   schedule:
-    - cron: '*/15 * * * *' # in case a round was lost
+    - cron: '*/10 * * * *' # for a label without a start, and in case a round was lost
 
 permissions:
   contents: read
