@@ -1,14 +1,10 @@
-/** What the player chose, remembered in this browser. Read with `settings.music`, follow with `onSetting('music', ...)`. */
+/** What the player chose, remembered in this browser. Read with `settings.quality`, follow with `onSetting('quality', ...)`. Volumes live in src/audio/mixer.ts. */
 export interface Settings {
-  /** Slider positions from 0 to 1. Turn them into loudness with `loudness`. */
-  music: number;
-  /** Everything that is not music: hits, steps, wind. */
-  sound: number;
   quality: 'auto' | 'low' | 'medium' | 'high';
 }
 
 const KEY = 'fun.settings';
-const DEFAULTS: Settings = { music: 0.85, sound: 0.85, quality: 'auto' };
+const DEFAULTS: Settings = { quality: 'auto' };
 
 const saved = (() => {
   try {
@@ -34,6 +30,3 @@ export function onSetting<K extends keyof Settings>(key: K, f: (value: Settings[
   heard.get(key)!.add(f);
   f(now[key]);
 }
-
-/** Ears hear loudness on a curve, so half way along the slider should be a quarter of the power. */
-export const loudness = (slider: number) => slider * slider;
