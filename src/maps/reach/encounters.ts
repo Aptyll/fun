@@ -7,7 +7,7 @@ export const ENCOUNTERS: Encounter[] = [
   // by the camp: one Galewing off the ship
   { at: [-22, 5.6], wake: 6, waves: [[{ kind: 'galewing', x: -24.4, z: 4 }]] },
   // behind the ship, for those who look
-  { at: [-17, -19.6], wake: 5.5, level: 2, waves: [[{ kind: 'galewing', x: -15, z: -19.8 }], [{ kind: 'dunedelver', x: -18.6, z: -19.6 }]] },
+  { at: [-17, -19.6], wake: 5.5, level: 2, waves: [[{ kind: 'galewing', x: -13.4, z: -19.4 }], [{ kind: 'dunedelver', x: -20.4, z: -19.4 }]] },
   // the open road: gusts carry the hero over the mounds
   { at: [-35, 4], wake: 6, level: 2, waves: [[{ kind: 'dunedelver', x: -36.6, z: 2.6 }, { kind: 'galewing', x: -38, z: 5 }], [{ kind: 'dunedelver', x: -33, z: 5.4 }, { kind: 'dunedelver', x: -39.4, z: 3 }]] },
   // the far west, before the hoodoos
