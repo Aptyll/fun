@@ -23,6 +23,7 @@ export const FINDS: PropPlan = {
     { id: 'bells', kind: 'coffer', x: 2.6, z: 16.6, ry: -0.5, sealed: true, best: 'magic' },
     { id: 'lanterns', kind: 'chest', x: -55.2, z: -6.2, ry: 0.6, sealed: true, items: 3 },
     { id: 'hideaway', kind: 'coffer', x: -48.6, z: -19.4, ry: 0.1, best: 'rare' },
+    { id: 'gatewarden', kind: 'coffer', x: -58.9, z: 8.7, ry: 1.0, sealed: true, items: 1, best: 'rare' }, // behind the gate the boss sets down, see src/boss
   ],
   puzzles: [
     { kind: 'bells', opens: 'bells', at: [[-7.6, 14.0, 0.3], [5.8, 9.0, 2.8], [-3.6, 18.0, 0.2]] },

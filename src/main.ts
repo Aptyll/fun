@@ -25,6 +25,8 @@ import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { setupLoot } from './loot';
+import { BossFights } from './boss';
+import { scoreBoss } from './boss/score';
 import { type Find, Props } from './props/props';
 import { read, write } from './game/save';
 import { found } from './props/found';
@@ -153,6 +155,8 @@ async function start() {
   let props = await furnish();
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings);
   if (!previewFx) await enemies.enter(world.map.encounters);
+  const boss = new BossFights({ A, scene, hero, fight, fx: combat, warnings, reward: (from, at, rarity) => loot.loot.drop(at, { rarity, from, level: 3, exact: true }), opened: () => props?.unseal('gatewarden'), warm: () => pipe.warm(scene, fx, camera) });
+  if (!previewFx) boss.enter(world.map.id);
 
   // --- input: every device reports to `input`, and the game reads from it
   const input = new Input();
@@ -195,23 +199,24 @@ async function start() {
   zoom = zoomTo;
 
   const follow = (dt: number) => {
-    const k = 1 - Math.exp(-5.5 * dt);
+    const k = 1 - Math.exp(-5.5 * dt), lean = boss.lean();
     // with the gear screen open the hero stands close, in the part of the picture it leaves free, facing the player
     const near = screen.open ? 0.40 : zoomTo, aside = screen.open ? screen.cover * DIST * near * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect : 0;
     if (screen.open && !hero.doing) hero.heading += Math.atan2(Math.sin(0.3 - hero.heading), Math.cos(0.3 - hero.heading)) * k;
-    focus.x += (hero.pos.x + hero.vel.x * 0.18 + aside - focus.x) * k;
-    focus.z += (hero.pos.z + hero.vel.z * 0.18 - focus.z) * k;
+    focus.x += (hero.pos.x + hero.vel.x * 0.18 + (screen.open ? aside : lean.x) - focus.x) * k;
+    focus.z += (hero.pos.z + hero.vel.z * 0.18 + (screen.open ? 0 : lean.z) - focus.z) * k;
     focus.y = 0.8;
     zoom += (near - zoom) * k;
   };
-  let ticked = 0;
+  let ticked = 0, waited = 0; // seconds the fight stood still behind the gear screen, so that its own clock never jumps
   const tick = (t: number) => {
     const dt = THREE.MathUtils.clamp(t - ticked, 0, 0.05);
     ticked = t;
     preview?.update(dt, t);
+    if (screen.open) waited += dt; else boss.update(dt, t - waited);
     props?.update(dt, t, hero);
     combat.update(dt, t);
-    warnings.update(t);
+    warnings.update(t - waited);
     kick.copy(combat.kick);
     U.uTime.value = t;
     U.uHero.value.copy(hero.pos);
@@ -239,6 +244,7 @@ async function start() {
     enter();
     props = await furnish();
     await enemies.enter(next.encounters);
+    boss.enter(next.id);
     await pipe.warm(scene, fx, camera);
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     home = next.arrive;
@@ -282,7 +288,7 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, loot, enemies, preview, camera, sun, quality, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, loot, enemies, boss, preview, camera, sun, quality, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -335,6 +341,7 @@ async function start() {
   menuSounds();
   const action = new ActionSounds(hero, fight);
   const music = new Music();
+  scoreBoss(music);
   music.follow(fight);
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
@@ -376,7 +383,7 @@ async function start() {
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
-    enemies.update(held, t);
+    if (!busy()) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);
     music.update(dt);
     loot.update(held, t);
