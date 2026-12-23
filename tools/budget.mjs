@@ -3,7 +3,7 @@
 import { flags, openBrowser, openGame } from './lib/game.mjs';
 
 /** Per frame, standing still on the high setting. */
-const LIMIT = { triangles: 2.4e6, calls: 300, moving: 300e3, lamps: 6 };
+const LIMIT = { triangles: 2.4e6, calls: 300, first: 0.6e6, moving: 300e3, lamps: 6 };
 
 const browser = await openBrowser();
 const page = await openGame(browser, `still${flags.map ? `&map=${flags.map}` : ''}`, { width: 64, height: 36 });
@@ -14,18 +14,21 @@ const rows = await page.evaluate(async () => {
   scene.traverseVisible((o) => { if (o.isPointLight || o.isSpotLight) lamps++; });
   const size = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
   const movers = () => quality.sun.casting.reduce((n, o) => n + (o.isInstancedMesh ? 0 : size(o.geometry)), 0);
+  // shapes laid down as depth only, before painting: far cheaper than painted ones, so they have a limit of their own
+  const first = () => { const f = { calls: 0, tris: 0 }; scene.traverseVisible((o) => { if (o.isMesh && o.material.name === 'first') { f.calls++; f.tris += size(o.geometry) * (o.count ?? 1); } }); return f; };
   const roads = map.layout.paths.flatMap((p) => p.pts), spots = [[map.spawn.x, map.spawn.z], ...roads.filter((_, i) => i % 2 === 0)];
   for (const [x, z] of spots) {
     shot({ x, z, zoom: 1.2 });
     const { calls, tris } = shot({ x, z, zoom: 1.2 }); // the second frame has its shadows ready
-    out.push({ x, z, calls, tris, moving: movers() });
+    const f = first();
+    out.push({ x, z, calls: calls - f.calls, tris: tris - f.tris, first: f, moving: movers() });
   }
   return { id: map.id, lamps, out };
 });
 await browser.close();
 let over = 0;
 const check = (v, max) => { const bad = v > max; over += bad; return bad ? ' OVER' : ''; };
-for (const { x, z, calls, tris, moving } of rows.out)
-  console.log(`${rows.id} (${x.toFixed(1)}, ${z.toFixed(1)})`.padEnd(24), `${(tris / 1e6).toFixed(2)} M triangles${check(tris, LIMIT.triangles)}`.padEnd(26), `${calls} draws${check(calls, LIMIT.calls)}`.padEnd(16), `moving ${Math.round(moving / 1e3)}k${check(moving, LIMIT.moving)}`);
+for (const { x, z, calls, tris, first, moving } of rows.out)
+  console.log(`${rows.id} (${x.toFixed(1)}, ${z.toFixed(1)})`.padEnd(24), `${(tris / 1e6).toFixed(2)} M triangles${check(tris, LIMIT.triangles)}`.padEnd(26), `${calls} draws${check(calls, LIMIT.calls)}`.padEnd(16), `depth first ${(first.tris / 1e6).toFixed(2)} M in ${first.calls}${check(first.tris, LIMIT.first)}`.padEnd(26), `moving ${Math.round(moving / 1e3)}k${check(moving, LIMIT.moving)}`);
 console.log(`lamps ${rows.lamps} of ${LIMIT.lamps}${check(rows.lamps, LIMIT.lamps)}`);
 process.exit(over ? 1 : 0);

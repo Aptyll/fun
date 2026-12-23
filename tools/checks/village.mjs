@@ -1,6 +1,6 @@
 // A village wakes, on a copy of the first map with three houses put on it, so this tests the machinery and not one village. Same rules as in combat.mjs.
 const sleeping = `
-  const { MAPS } = places, home = places.world.map.id, homes = [{ id: 'near', x: -30, z: -6, r: 3 }, { id: 'east', x: -24, z: 2, r: 3 }, { id: 'far', x: -44, z: 6, r: 3, waits: 'somebody' }];
+  const { MAPS } = places, home = places.world.map.id, homes = [{ id: 'near', x: -30, z: -6, r: 3, mark: { shape: 'M0 0 H100 V100 H0 Z' } }, { id: 'east', x: -24, z: 2, r: 3 }, { id: 'far', x: -44, z: 6, r: 3, waits: 'somebody', mark: { shape: 'M0 0 H100 V100 H0 Z' } }];
   MAPS.trial = { ...MAPS.autumn, village: { lamp: [-34, 4.6, 2], near: 2.4, first: 'near', homes, people: [] } };
   await fun.travel('trial');
   const v = places.world.village, back = async () => { delete MAPS.trial; await fun.travel(home); };
@@ -11,7 +11,7 @@ export default {
   'a village sleeps until its lamp is lit, then wakes by itself and once': inVillage(async (v, homes) => {
     const { U } = fun, told = [];
     v.on('lit', () => told.push('lit')); v.on('awake', () => told.push('awake'));
-    if (v.lit || v.awake || homes.some((h) => v.wokenAt(h.x, h.z) > 0) || v.light.intensity > 0) return 'It was awake from the start';
+    if (v.lit || v.awake || homes.some((h) => v.wokenAt(h.x, h.z) > 0) || fun.U.uLamp.value.w > 0) return 'It was awake from the start';
     if (!(U.uAsleepSun.value.r < 0.6) || !(U.uMurk.value > 0.3)) return 'A sleeping village looks like any other place';
     for (let i = 0; i < 60; i++) v.update(0.1, i / 10);
     if (v.lit || told.length) return 'It woke although nobody lit the lamp';
@@ -36,6 +36,17 @@ export default {
     if (!v.awake) return 'A skipped village does not count as awake';
     let late = 0; v.on('awake', () => late++);
     if (late !== 1) return 'Whoever asks later is not told';
+  }),
+  'the lamp shines past houses, not through them, and draws a sign only for those who are home': inVillage(async (v, homes) => {
+    v.settle();
+    const { uLampMap: { value: map }, uLampRect: { value: r } } = fun.U, { data, width } = map.image;
+    const at = (x, z, k) => data[(Math.floor((z - r.y) * r.z * width) * width + Math.floor((x - r.x) * r.z * width)) * 4 + k];
+    const foot = (h) => { const d = Math.hypot(h.x + 34, h.z - 2), k = 1 + (h.r + 2.5) / d; return [-34 + (h.x + 34) * k, 2 + (h.z - 2) * k]; };
+    if (!(at(-31, 2, 0) > 200)) return 'No light three metres from the lamp: ' + at(-31, 2, 0);
+    let dark = 0; for (let i = 3; i < data.length; i += 4) if (data[i - 3] < 20) dark++;
+    if (!(dark > data.length / 4 * 0.05)) return 'Nothing on the whole map throws a shadow';
+    if (!(at(...foot(homes[0]), 1) > 120)) return 'No light under the sign of a home';
+    if (at(...foot(homes[2]), 1) > 0) return 'The home of a missing person shows its sign';
   }),
   'windows that wait for somebody stay dark': inVillage(async (v, homes) => {
     v.settle();

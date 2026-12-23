@@ -2,14 +2,18 @@ import * as THREE from 'three';
 
 // Many small flat pictures drawn in one go: snow, sparks, halos, spray. Each copy of the card reads its own numbers in the vertex shader.
 
-/** One shape drawn many times. `rows` holds what differs from copy to copy: an attribute's numbers, and how many of them belong to each. */
-export function copies(shape: THREE.BufferGeometry, rows: Record<string, [values: ArrayLike<number>, each: number]>): THREE.InstancedBufferGeometry {
+/** Numbers that change during play, `each` of them for every one of `n` copies. Set `needsUpdate` after writing. */
+export const changing = (n: number, each = 4, fill = 0) => new THREE.InstancedBufferAttribute(new Float32Array(n * each).fill(fill), each).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+
+/** One shape drawn many times. `rows` holds what differs from copy to copy: an attribute's numbers and how many of them belong to each, or an attribute from `changing`. */
+export function copies(shape: THREE.BufferGeometry, rows: Record<string, [values: ArrayLike<number>, each: number] | THREE.InstancedBufferAttribute>): THREE.InstancedBufferGeometry {
   const g = new THREE.InstancedBufferGeometry();
   g.index = shape.index;
   for (const n of ['position', 'uv']) g.setAttribute(n, shape.getAttribute(n));
-  for (const [n, [values, each]] of Object.entries(rows)) {
-    g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(values), each));
-    g.instanceCount = values.length / each;
+  for (const [n, row] of Object.entries(rows)) {
+    const a = Array.isArray(row) ? new THREE.InstancedBufferAttribute(new Float32Array(row[0]), row[1]) : row;
+    g.setAttribute(n, a);
+    g.instanceCount = a.count;
   }
   return g;
 }

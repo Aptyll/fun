@@ -1,14 +1,14 @@
 import { reworks, type Rework } from '../loot/craft';
 import type { Gear } from '../loot/gear';
 import { lines, STATS, written, type Item } from '../loot/items';
+import { el } from './dom';
 
 // The part of the gear screen where a worn item is reworked: a plain list of what it could become. The card below it shows what the choice in view would do.
 
 const SETTLE = 400; // ms after a change in which presses do nothing: another choice now stands where the last one was
-const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '') => Object.assign(document.createElement(tag), { textContent: text });
 
 export class Bench {
-  readonly root = make('div');
+  readonly root = el('div');
   /** The choice in view. */
   now: Rework | null = null;
   private item: Item | null = null;
@@ -28,9 +28,9 @@ export class Bench {
     root.replaceChildren();
     const group = (title: string, of: Rework[], text: (r: Rework) => string) => {
       if (!of.length) return;
-      const box = make('div');
+      const box = el('div');
       box.append(...of.map((r) => this.button(r, text(r), gear.embers < r.cost)));
-      root.append(make('p', title), box);
+      root.append(el('p', '', title), box);
     };
     const cost = (n: number) => `${n} embers`;
     group('Bring it up to your newest finds', list.filter((r) => r.what === 'level'), (r) => `Level ${r.after.level}, ${cost(r.cost)}`);
@@ -42,7 +42,7 @@ export class Bench {
   }
 
   private button(r: Rework, text: string, dear: boolean) {
-    const b = make('button', text);
+    const b = el('button', '', text);
     b.type = 'button';
     b.className = `${dear ? 'dear' : ''}${r === this.now ? ' shown' : ''}`;
     b.dataset.sound = dear ? 'ui.deny' : 'ui.upgrade';

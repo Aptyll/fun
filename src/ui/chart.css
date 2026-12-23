@@ -1,0 +1,20 @@
+/* The map of a land: src/ui/chart.ts. The land itself is on the canvas behind. */
+#chart { padding: 0; overflow: hidden; }
+#chart::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(60% 24% at 50% 0, #1b1320c4, #1b132000), radial-gradient(34% 17% at 50% 100%, #1b1320b0, #1b132000); }
+#chart h2 { position: absolute; top: 3.2%; left: 0; right: 0; margin: 0; font: 400 calc(46px * var(--text-size, 1))/1.1 var(--display); text-align: center; text-shadow: 0 2px 4px #1b1320, 0 2px 26px #1b1320; pointer-events: none; }
+#chart [data-back] { position: absolute; bottom: 3%; left: 50%; transform: translateX(-50%); min-width: 140px; text-shadow: 0 1px 3px #1b1320, 0 0 14px #1b1320; }
+#chart [data-back]:focus-visible { text-shadow: none; }
+body:has(#chart) > :not(#view, #chart) { visibility: hidden; } /* bars, bubbles and names belong to the closer view */
+.chart-marks { position: absolute; inset: 0; pointer-events: none; }
+.chart-mark { position: absolute; display: grid; justify-items: center; width: 0; height: 0; zoom: var(--text-size, 1); }
+.chart-mark svg { position: absolute; width: 24px; height: 24px; margin: -12px; overflow: visible; fill: #24141a; stroke: var(--ink); stroke-width: 1.8; filter: drop-shadow(0 1px 3px #1b1320); }
+.chart-mark span { position: absolute; top: 17px; white-space: nowrap; font: 500 17px/1.2 var(--text); text-shadow: 0 1px 2px #1b1320, 0 0 8px #1b1320, 0 0 16px #1b1320; }
+.chart-portal svg { stroke: #8fc4ff; fill: #1c3a72; }
+.chart-lamp svg { width: 26px; height: 34px; margin: -17px -13px; }
+.chart-lit svg { width: 26px; height: 34px; margin: -17px -13px; fill: var(--gold); stroke: #3a2218; filter: drop-shadow(0 0 9px #f0a040); }
+.chart-person svg { width: 15px; height: 15px; margin: -7.5px; fill: var(--ink); stroke: #24141a; }
+.chart-hero { z-index: 1; }
+.chart-hero svg { width: 34px; height: 34px; margin: -17px; fill: var(--gold); stroke: #24141a; stroke-width: 2; filter: drop-shadow(0 0 8px #1b1320); }
+.chart-hero::before { content: ''; position: absolute; width: 60px; height: 60px; margin: -30px; border-radius: 50%; border: 2px solid var(--gold); animation: chart-here 2.4s ease-out infinite; }
+@keyframes chart-here { from { transform: scale(.35); opacity: .9; } to { transform: scale(1.15); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .chart-hero::before { animation: none; opacity: .6; } }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isFirst } from '../../render/first';
 import { isCastOnly } from '../../render/shadow';
 
 /** Each height of water reflects its own few things, so each has a layer of its own, from here up. */
@@ -7,6 +8,8 @@ export const LAYER = 5;
 const SMALLER = 2;
 /** The camera always looks down at about 47 degrees, so a thing shows in water in front of it no further off than about this share of its height. */
 const REACH = 1.05;
+/** Wind carries leaves this far outside the shape they were built in, in metres. */
+const SWAY = 0.5;
 
 /** One height of standing water: its surface as plain triangles, used as a stencil, and where that surface is right now. */
 export interface Level { surface: THREE.BufferGeometry; y: () => number; /** Water that is not always there. It shows only what moves, because nothing is copied for it. */ here?: () => boolean }
@@ -27,15 +30,18 @@ export class Mirror {
     colorWrite: false, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide,
   }));
   private shores: Shore[];
-  private frustum = new THREE.Frustum(); private m = new THREE.Matrix4(); private ball = new THREE.Sphere();
+  private frustum = new THREE.Frustum(); private below = new THREE.Frustum(); private m = new THREE.Matrix4(); private ball = new THREE.Sphere();
   private plane = new THREE.Plane(); private clip = new THREE.Vector4(); private q = new THREE.Vector4();
   private scene: THREE.Scene | null = null;
   private marks = new Map<THREE.Object3D, number>();
+  /** The copies made for each height of water, with a ball round every one of them. They stand all over the map, so a model is often nowhere in view. */
+  private copies: { mesh: THREE.InstancedMesh; balls: THREE.Sphere[] }[][];
 
   constructor(private levels: Level[]) {
     this.window.frustumCulled = false;
     this.window.layers.enableAll();
     this.shores = levels.map((l) => new Shore(l));
+    this.copies = levels.map(() => []);
   }
 
   /** Picks out of `world` every placed model near enough to some water to show in it, and adds copies for the mirror to `world`. */
@@ -44,7 +50,7 @@ export class Mirror {
     const shores = this.shores.filter((_, k) => !this.levels[k].here);
     world.traverse((o) => {
       const from = o as THREE.InstancedMesh, box = new THREE.Box3();
-      if (!from.isMesh) return;
+      if (!from.isMesh || isFirst(from)) return;
       if (!from.isInstancedMesh) { box.setFromObject(from); shores.forEach((s, k) => { if (s.shows(box)) from.layers.enable(LAYER + k); }); return; }
       if (isCastOnly(from) || skip(from)) return;
       if (!from.geometry.boundingBox) from.geometry.computeBoundingBox();
@@ -68,8 +74,10 @@ export class Mirror {
         const im = new THREE.InstancedMesh(list[0].from.geometry, list[0].from.material, list.length);
         list.forEach(({ m, c }, i) => { im.setMatrixAt(i, m); if (c) im.setColorAt(i, c); });
         im.receiveShadow = true;
-        im.computeBoundingSphere();
+        im.frustumCulled = false; // render() looks at each copy instead
         im.layers.set(LAYER + k);
+        if (!im.geometry.boundingSphere) im.geometry.computeBoundingSphere();
+        this.copies[k].push({ mesh: im, balls: list.map(({ m }) => { const b = im.geometry.boundingSphere!.clone().applyMatrix4(m); b.radius += SWAY; return b; }) });
         // a crown keeps its shape with the share of leaves that casts its shadow
         const g = im.geometry, few = g.userData.shadowCount as number | undefined;
         if (few) { im.onBeforeRender = () => g.setDrawRange(0, few); im.onAfterRender = () => g.setDrawRange(0, Infinity); }
@@ -118,6 +126,9 @@ export class Mirror {
       if (l.here?.() === false || !this.shores[k].seen(this.frustum, this.ball, y)) return;
       this.look(cam, y);
       eye.layers.set(LAYER + k);
+      // the view's own projection: the tilted one has no far side to test against
+      this.below.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, eye.matrixWorldInverse));
+      for (const { mesh, balls } of this.copies[k]) mesh.visible = balls.some((b) => this.below.intersectsSphere(b));
       depth.setMask(true);
       depth.setClear(0); r.clear(false, true, false); depth.setClear(1);
       this.window.geometry = l.surface;

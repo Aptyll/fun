@@ -55,9 +55,9 @@ export function write(section: string, value: unknown) {
   return put(KEY(section), text);
 }
 
-/** True when there is a game to go back to, with the hero being played or another one. */
+/** True when there is a game to go back to, with the hero being played or another one. Time spent looking at the title is not one. */
 export function any(id?: ClassId) {
-  try { return Object.keys(localStorage).some((k) => k.startsWith(own(PREFIX, id))); } catch { return false; }
+  try { return Object.keys(localStorage).some((k) => k.startsWith(own(PREFIX, id)) && k !== own(KEY('clock'), id)); } catch { return false; }
 }
 
 /** Forgets all progress of the hero being played. Reload the page afterwards, so every part starts from nothing; until then nothing more is stored. */
@@ -89,10 +89,10 @@ export function takeTurn(onLost: () => void) {
 // --- the page may end without warning, so what is not stored at once is stored when it goes out of sight
 
 const last: (() => void)[] = [];
-/** Runs `store` when the page is hidden or left. For small things that are not worth storing on every change. */
+/** Runs `store` when the page is hidden or left, once a game has begun. For small things that are not worth storing on every change. */
 export function whenLeaving(store: () => void) {
   if (last.push(store) > 1) return;
-  const all = () => last.forEach((f) => f());
+  const all = () => { if (any()) last.forEach((f) => f()); }; // a look at the title must leave the next visit a new game
   document.addEventListener('visibilitychange', () => { if (document.hidden) all(); });
   addEventListener('pagehide', all);
 }

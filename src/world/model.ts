@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshopt-decoder';
 import { track } from '../ui/loading';
 import { url } from './files';
 import { lighten, rejoin } from './herd';
-import { later } from './refine';
+import { later, type Picture } from './refine';
 
 /**
  * Opens public/models/<name>.glb. Every model comes through here, because published ones are packed (see tools/pack.ts) and a plain loader
@@ -13,10 +13,9 @@ import { later } from './refine';
 export async function openModel(name: string, quiet = false): Promise<GLTF> {
   const loader = new GLTFLoader(), address = url(`models/${name}.glb`), progress = quiet ? () => {} : track(`models/${name}.glb`);
   loader.setMeshoptDecoder(MeshoptDecoder);
-  // decode embedded textures through <img>: strict hosts forbid fetching blob: URLs
   loader.register((p) => {
-    p.textureLoader = new THREE.TextureLoader(p.options.manager);
-    return { name: 'image-element-textures' };
+    p.loadImageSource = (i: number) => picture(p, i);
+    return { name: 'decoded-textures' };
   });
   const g = await loader.loadAsync(address, (e) => progress(e.loaded)), mats = new Set<THREE.MeshStandardMaterial>(), waits: Promise<void>[] = [];
   g.scene.traverse((o) => {
@@ -32,9 +31,29 @@ export async function openModel(name: string, quiet = false): Promise<GLTF> {
   for (const m of mats) for (const [slot, t] of [['map', m.map], ['normalMap', m.normalMap], ['other', m.roughnessMap], ['emissiveMap', m.emissiveMap]] as const) {
     if (!t) continue;
     const x = textures[g.parser.associations.get(t)?.textures ?? -1], full = images[x?.extensions?.EXT_texture_webp?.source ?? x?.source ?? -1]?.extras?.full;
-    later(name, slot, t, full && new URL(full, new URL(address, document.baseURI)).href);
+    later(name, slot, t, full && new URL(full, new URL(address, document.baseURI)).href, PICTURES.get(t));
   }
   return g;
+}
+
+const PICTURES = new WeakMap<THREE.Texture, Picture>();
+
+/**
+ * Decodes a texture inside a model away from the game's own thread, so that sending it to the card is quick. It is made from the bytes themselves,
+ * because strict hosts forbid fetching blob: addresses. The <img> beside it costs little and stands in if the texture ever has to be sent again.
+ */
+async function picture(p: GLTFParser, i: number): Promise<THREE.Texture> {
+  const { bufferView, mimeType } = (p.json as { images: { bufferView: number; mimeType: string }[] }).images[i];
+  const blob = new Blob([await p.getDependency('bufferView', bufferView) as ArrayBuffer], { type: mimeType }), spare = new Image(), address = URL.createObjectURL(blob);
+  const [image] = await Promise.all([
+    createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }),
+    new Promise((done, failed) => { spare.onload = done; spare.onerror = failed; spare.src = address; }),
+  ]);
+  URL.revokeObjectURL(address);
+  const t = new THREE.Texture(image);
+  t.needsUpdate = true;
+  PICTURES.set(t, { blob, spare });
+  return t;
 }
 
 /** Packed normals arrive as small integers. Turned back into floats, a published model is the same to the rest of the game as one from Blender. */

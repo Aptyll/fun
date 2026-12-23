@@ -27,7 +27,7 @@ export default {
   'abilities take energy, a second vault does not, and plain arrows bring it back': shoot(({ hero, foe, run }) => {
     const { energy, forms } = hero, free = forms.list.filter((a) => a.role !== 'dodge' && !energy.cost(a.move)).map((a) => a.name);
     if (free.length) return `${free} costs nothing`;
-    forms.pick('secondwind');
+    forms.take('arrive', 'secondwind');
     hero.act('vault', 0, 5); run(0.8);
     const one = energy.max - energy.current;
     energy.current = 1; hero.act('vault', 0, 5); run(0.1);
@@ -63,7 +63,7 @@ export default {
     foe(0, 4); foe(0.2, 7); foe(-0.2, 10);
     hero.act('piercer', 0, 7); run(1.2);
     if (![0, 1, 2].every((i) => of(i) === 1)) return `Hits along the line: ${[0, 1, 2].map(of)}`;
-    hero.forms.pick('recall'); run(6);
+    hero.forms.take('ahead', 'recall'); run(6);
     hero.act('piercer', 0, 7); run(2);
     if (![0, 1, 2].every((i) => of(i) === 3)) return `With the returning arrow: ${[0, 1, 2].map(of)}, expected 3 each`;
   }),

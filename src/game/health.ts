@@ -22,6 +22,12 @@ export class Health {
   /** Changes the maximum and keeps the same share of it filled. */
   resize(max: number) { const r = this.ratio; this.max = Math.max(1, max); this.current = r * this.max; }
 
+  private raised = 1;
+  /** Makes an enemy tougher for a party: `by` 1.25 is a quarter more than against the player alone, however often it is asked. */
+  raise(by: number) { this.resize(this.worth * by); this.raised = by; }
+  /** The maximum against the player alone. What an enemy brings goes by this, so a party changes neither experience nor loot. */
+  get worth() { return this.max / this.raised; }
+
   private shift(by: number) {
     const before = this.current;
     this.current = Math.min(this.max, Math.max(0, before + by));
