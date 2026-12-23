@@ -147,7 +147,7 @@ void main(){
     p = viewMatrix*vec4(c,1.0); q.x *= m > 0.5 ? -0.86 : 0.86; p.xy += vec2(q.x*(0.75+0.25*b), (q.y+0.34)*b*(0.85+0.3*fract(m*9.0)))*s;
   } else if (vKind == ${Kind.Thrust}) { // a lance of light from aPos along aVel, drawn on the plane that faces the camera
     vec3 a = (viewMatrix*vec4(aPos.xyz,1.0)).xyz, b = (viewMatrix*vec4(aPos.xyz+aVel.xyz,1.0)).xyz; vec2 d = normalize(b.xy-a.xy+1e-5);
-    p = vec4(mix(a, b, (q.x+0.5)*min(1.0, 0.45+k*4.0)), 1.0); p.xy += vec2(-d.y,d.x)*q.y*s; p.xyz += normalize(-p.xyz)*0.4;
+    p = vec4(mix(a, b, (q.x+0.5)*min(1.0, 0.65+k*4.0)), 1.0); p.xy += vec2(-d.y,d.x)*q.y*s; p.xyz += normalize(-p.xyz)*0.4;
   } else if (vKind == ${Kind.Ember}) {
     vec3 c = aPos.xyz + aVel.xyz*(1.0-exp(-aMisc.w*t))/aMisc.w; c.y += t*t*0.35; c.xz += 0.16*t*vec2(sin(t*5.0+aMisc.y*40.0), cos(t*4.1+aMisc.y*63.0));
     p = viewMatrix*vec4(c,1.0); p.xy += q*s*(1.0-k);
@@ -208,7 +208,7 @@ void main(){
     // one stroke of a dry brush: bright along the middle, ragged at its ends
     float thrust = vKind == ${Kind.Thrust} ? 1.0 : 0.0, x = vUv.x, y = vUv.y, n = texture2D(uNoise, vec2(x*0.30+vSeed*5.0, y*0.45+vSeed)).r, m = texture2D(uNoise, vec2(x*0.12+vSeed*3.0, y*1.6)).g;
     y += mix((x*x-0.35)*(vSeed > 0.5 ? 0.9 : -0.9), 0.0, thrust); // bent like the cut that made it
-    float w = mix(pow(max(0.0,1.0-x*x),1.1)*0.62, smoothstep(-1.0,0.55,x)*smoothstep(1.0,0.80,x), thrust)*(1.0-k*k*0.8); y += (n-0.5)*0.25*(1.0-thrust);
+    float w = mix(pow(max(0.0,1.0-x*x),1.1)*0.62, pow(smoothstep(-1.0,0.35,x),2.0)*sqrt(clamp((1.0-x)/0.65,0.0,1.0))*0.8, thrust)*(1.0-k*k*0.8); y += (n-0.5)*0.25*(1.0-thrust);
     float in_ = clamp(1.0-abs(y)/max(w*0.62,1e-3), 0.0, 1.0), dry = smoothstep(k*1.05-0.25, k*1.05, m*0.75+in_*0.45);
     o = vec4(burn(0.30+in_*(0.72-0.35*k)-k*0.25, c), 0.85)*smoothstep(0.0,0.14,in_)*dry*softDepth(0.25);
   } else if (vKind == ${Kind.Ring}) {
@@ -568,12 +568,12 @@ export class CombatFx {
   /** Soot left on the ground, with cracks that glow at first when `heat` is above 0. */
   scorch(at: THREE.Vector3, radius: number, heat = 0, life = 4, color = SURFACE.ember.hot) { this.scars.add(this.time, at, radius, color, this.r(), heat, life); }
 
-  /** A thrust: a narrow streak of light from the hero out to the point's full reach. `from` is where they stand. */
-  thrust(from: THREE.Vector3, heading: number, length: number) {
-    const d = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading)), at = from.clone().addScaledVector(d, 0.5).setY(from.y + 1.0), c = TRAILS.longblade.edge, r = this.r, v = new THREE.Vector3();
-    this.sprite(Kind.Thrust, at, d.clone().multiplyScalar(length - 0.5), 0.2, c, 0.62, from.y, 1);
-    at.addScaledVector(d, length - 0.6);
-    for (let i = 0; i < 9; i++) this.sprite(Kind.Spark, at, v.copy(d).multiplyScalar(3 + r() * 7).add(TMP.set(r() - 0.5, r() * 0.7, r() - 0.5).multiplyScalar(4)), 0.18 + r() * 0.22, c, 0.04 + r() * 0.02, from.y, 3);
+  /** A thrust: a needle of light, thin at `from` and pointed at `to`. */
+  thrust(from: THREE.Vector3, to: THREE.Vector3, floor: number) {
+    const d = to.clone().sub(from), c = TRAILS.longblade.edge, r = this.r, v = new THREE.Vector3();
+    this.sprite(Kind.Thrust, from, d, 0.2, c, 0.42, floor, 1);
+    d.normalize();
+    for (let i = 0; i < 9; i++) this.sprite(Kind.Spark, to, v.copy(d).multiplyScalar(3 + r() * 7).add(TMP.set(r() - 0.5, r() * 0.7, r() - 0.5).multiplyScalar(4)), 0.18 + r() * 0.22, c, 0.04 + r() * 0.02, floor, 3);
   }
 
   /** An enemy falls apart: what it was made of flies up and settles, around one last burst. `size` is its height in metres. */

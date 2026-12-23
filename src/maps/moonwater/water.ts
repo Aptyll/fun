@@ -85,8 +85,9 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
         c+=vec3(0.15,0.25,0.38)*smoothstep(0.42,0.75,cloud)*(0.35+1.8*glow);
         float seas=texture2D(uNoise, r.xz*3.1).r;
         c+=vec3(1.25,1.5,1.75)*disc*(0.35+1.0*smoothstep(0.3,0.7,seas))+vec3(0.16,0.32,0.56)*glow;
-        vec2 s=q*46.0, cell=floor(s); float h=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5);
-        c+=vec3(0.45,0.55,0.7)*step(0.985,h)*smoothstep(0.22,0.0,length(fract(s)-0.5))*(0.3+0.5*sin(uTime*2.0+h*900.0));
+        vec2 s=q*21.0, cell=floor(s); float h=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5);
+        float big=fract(h*7919.0); vec2 off=(fract(vec2(h*3571.0,h*6121.0))-0.5)*0.6; // few stars, scattered off the grid, most of them faint
+        c+=vec3(0.45,0.55,0.7)*step(0.972,h)*smoothstep(0.10+0.12*big,0.0,length(fract(s)-0.5-off))*(0.12+0.75*big*big*big)*(0.8+0.2*sin(uTime*1.3+h*900.0));
         return c;
       }
       void main(){
@@ -131,11 +132,11 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
         vec4 held=texture2D(tMirror,m+push)*0.5+texture2D(tMirror,m+push*1.7+vec2(0.0,2.5/uRes.y))*0.25+texture2D(tMirror,m+push*0.4-vec2(0.0,2.5/uRes.y))*0.25;
         // a painter's mirror: what stands in the water is lifted, so its colour carries in the dark
         mirror=mirror*(1.0-held.a)+min(held.rgb*1.8+held.a*vec3(0.004,0.009,0.018),vec3(6.0))*vec3(0.92,0.98,1.0);
-        // moonlight breaks into sparks where the surface is rough
-        vec2 fine=(texture2D(uNoise,vP.xz*1.9+t*0.050).rg+texture2D(uNoise,vP.zx*2.7-t.yx*0.063).gr-1.0)*0.9+n*2.0;
+        // moonlight breaks into sparks where the surface is rough; coarse enough to be glints, since pixel-sized ones look like static
+        vec2 fine=(texture2D(uNoise,vP.xz*0.62+t*0.030,1.0).rg+texture2D(uNoise,vP.zx*0.85-t.yx*0.036,1.0).gr-1.0)*0.9+n*2.0;
         float spark=pow(max(0.0,dot(reflect(ray,normalize(vec3(fine.x,1.0,fine.y))),vec3(-0.180,0.680,-0.711))),220.0);
         float path=exp(-pow(abs(dot(ray.xz,vec2(0.711,-0.180)))*9.0,2.0)); // they gather in a lane toward the moon
-        mirror+=vec3(0.9,1.15,1.35)*smoothstep(0.55,0.95,spark)*path*(1.0-0.8*held.a);
+        mirror+=vec3(0.9,1.15,1.35)*smoothstep(0.72,1.0,spark)*path*0.8*(1.0-0.8*held.a);
         float F=0.54+0.46*pow(1.0-max(0.0,dot(-ray,N)),3.0);
         F*=smoothstep(0.0,0.10,deep)*0.75+0.25;
         col=mix(col,mirror,F);

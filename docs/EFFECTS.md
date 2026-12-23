@@ -17,7 +17,7 @@ a flame that loops and two scorch marks as heat, cover and light. `src/world/pai
 | `slam` | A heavy blow into the ground: cracks, fire, a ring of dust, leaves or snow |
 | `shatter` | An enemy falling apart |
 | `flame`, `scorch` | One standing tongue of fire; soot, with glowing cracks if `heat` is above 0 |
-| `thrust` | A streak of light for a stab |
+| `thrust` | A needle of light over a stab, from one point to another |
 | `TRAILS`, `SwordTrail.restyle` | How each kind of blade cuts the air |
 
 Look at every change with `tools/fx.mjs`, `tools/abilities.mjs`, `tools/legends.mjs` and `tools/brawl.mjs`. The last one prints how far the warnings stand out: compare with `main` before merging.
