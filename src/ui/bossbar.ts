@@ -1,4 +1,5 @@
 import type { Health } from '../game/health';
+import { addStyle } from './dom';
 
 const CSS = `
 #boss { position: fixed; left: 50%; top: 30px; width: min(440px, 62vw); transform: translateX(-50%); opacity: 0; transition: opacity .8s; pointer-events: none; text-align: center; color: #f6e6d0; font: 500 17px/1.3 Alegreya, Georgia, serif; letter-spacing: .08em; text-shadow: 0 1px 6px #000c; }
@@ -21,8 +22,7 @@ export class BossBar {
   private until = 0;
 
   constructor(name: string, private health: Health, parts: number[]) {
-    const style = document.createElement('style');
-    style.textContent = CSS;
+    const style = addStyle(CSS);
     this.root.id = 'boss'; this.words.id = 'says';
     this.words.setAttribute('role', 'status');
     this.root.innerHTML = `<div></div><div class="bar"><div class="in"><i></i><i></i>${parts.map((p) => `<b style="left:${p * 100}%"></b>`).join('')}</div></div>`;
@@ -31,7 +31,7 @@ export class BossBar {
     this.root.setAttribute('aria-label', name);
     this.root.setAttribute('aria-hidden', 'true');
     this.fills = [...this.root.querySelectorAll('i')];
-    document.body.append(style, this.root, this.words);
+    document.body.append(this.root, this.words);
     this.dispose = () => { style.remove(); this.root.remove(); this.words.remove(); };
   }
   dispose: () => void;

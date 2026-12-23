@@ -16,8 +16,8 @@ export const LINES = {
     stand: 'I will hold it still.',
   },
   under: 'It was told to wait',
-  /** When it wakes without the scene, one after another. The first is for a hero it has not turned back. */
-  start: ['No one passes. It is not safe.'],
+  /** When it wakes without the scene. `again` is for a hero it has turned back, one after another. */
+  start: 'No one passes. It is not safe.',
   again: ['Turn around, traveller. Please.', 'I do not want to count you again.', 'You knock louder than they did.'],
   phase2: 'They knocked all night. I kept it shut.',
   phase3: 'Why did he never come back?',
@@ -46,7 +46,7 @@ export const MERCY = 30;
 export const REWARD = 3;
 
 /** Before `bossHarm` in src/game/difficulty.ts. What is easy to see coming hits hardest; rings and stomps, which catch careful players too, cost little. */
-export const DAMAGE = { slam: 21, sweep: 16, stone: 9, charge: 24, stomp: 9, wave: 6 };
+export const DAMAGE = { slam: 23, sweep: 17, stone: 9, charge: 26, stomp: 9, wave: 6 };
 export type MoveName = 'slam' | 'sweep' | 'toss' | 'charge' | 'stomp' | 'waves';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */

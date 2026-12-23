@@ -77,7 +77,8 @@ function install() {
 
   // the boss stands apart from the ordinary fights; here it is simply the sixth
   const { boss } = fun, BOSS = PLANS.length, TIER = Object.keys(places.MAPS).indexOf(map.id), extra = fun.tier();
-  const GUARD = { autumn: { at: [-50, 9], from: [-43, 8], wake: 0 }, glasswood: { at: [-47, -1], from: [-42, 3], wake: 0 } }[map.id]; // in front of its post, close enough to wake it
+  const GUARD = { autumn: { at: [-50, 9], from: [-43, 8], wake: 0 }, glasswood: { at: [-47, -1], from: [-42, 3], wake: 0 },
+    reach: { at: [-70.0, -1.0], from: [-63.0, -1.0], wake: 0 } }[map.id]; // in front of its post, close enough to wake it. The Heron is not here: this player doesn't know to climb out of its flood
   window.count = PLANS.length + (GUARD ? 1 : 0);
   // from one fight to the nearest that is left, and the boss last
   window.order = [];
@@ -207,11 +208,15 @@ function install() {
     if (P.tempers) for (let more = true; more;) more = ['blade', 'mail', 'cloak', 'keepsake'].some((s) => loot.gear.worn[s] && loot.gear.temper(loot.gear.worn[s]));
   }
 
-  const FORMS = hero.forms.list.flatMap((a) => a.forms.map((f) => f.id));
+  /** Places every spark, wherever takes their fancy. */
   const grow = () => {
-    const { forms } = hero;
-    for (let n = 0; n < 500 && forms.spare; n++) { const id = FORMS[Math.floor(Math.random() * FORMS.length)]; if (!forms.has(id)) forms.pick(id); }
-  }; // a new form for an ability, whichever takes their fancy
+    const { forms } = hero, any = (list) => list[Math.floor(Math.random() * list.length)];
+    for (let n = 0; n < 200; n++) {
+      const open = [...forms.list.map((a) => a.role), 'heart'].flatMap((place) => forms.path(place).filter((s) => s.state === 'open').map((s) => [place, any(s.options).id]));
+      if (!open.length) break;
+      forms.take(...any(open));
+    }
+  };
   /** What the maps before this one gave: nine finds from each, a level higher for the later ones, and the first boss's rewards. */
   const AT = [1, 10, 11, 12, 14, 15, 17, 18, 20, 21, 22, 24, 25, 26, 28, 29, 30, 30, 30, 30, 30]; // the hero's level as each walk begins, from docs/LEVELS.md
   function pack(P) {

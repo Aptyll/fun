@@ -73,4 +73,13 @@ export default {
     if (max !== worn.health || worn.health <= base.health) return `Health is ${max}, the stats say ${worn.health}`;
     if (JSON.stringify(hero.stats.now) !== JSON.stringify(base) || hero.health.max !== base.health) return 'Taking the bonus off did not restore the old numbers';
   },
+  'warnings still show after the gear screen was open': () => {
+    const { warnings, hero, loot, tick } = fun; let t = 3000;
+    const run = (s) => { for (let i = 0; i < s * 20; i++) tick((t += 0.05)); };
+    run(0.2); loot.screen.toggle(); run(3); loot.screen.toggle(); run(0.1);
+    warnings.start({ shape: 'circle', radius: 2 }, hero.pos, 0, 1); run(0.2);
+    const { value: now } = warnings.mesh.children[0].material.uniforms.uTime, [start, end] = warnings.data.aTime.array;
+    warnings.clear();
+    if (now < start || now > end) return `A warning from ${start.toFixed(1)} to ${end.toFixed(1)} is drawn as if it were ${now.toFixed(1)}, so nobody sees it`;
+  },
 };

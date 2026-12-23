@@ -19,12 +19,11 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export { damp };
 
 /** What a fight needs from the game around it. */
-export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Scene; /** Effects drawn after the mist. */ glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
+export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Object3D; /** Effects drawn after the mist. */ glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
   /** Makes and stores all rewards at once, and gives one throw to the ground for each. */ owe: (rarities: Rarity[], level: number) => ((from: THREE.Vector3, at: THREE.Vector3) => void)[];
   /** How much tougher everything is here than on the first walk along the road. */ times: () => { health: number; harm: number };
   /** The way is free: now, or already when the hero comes back. */ opened: (boss: string) => void;
-  /** Plays a scene the first time it is asked for. False when it was seen before, or none can play now. */ perform?: (id: string, script: Script) => boolean;
-  /** Prepares shaders for whatever just joined the scene. */ warm: () => Promise<void> }
+  /** Plays a scene the first time it is asked for. False when it was seen before, or none can play now. */ perform?: (id: string, script: Script) => boolean }
 
 /** The ground a boss keeps to. */
 export interface Ring { x: number; z: number; r: number }
@@ -140,13 +139,17 @@ export abstract class Boss<C extends string = string> implements Fighter {
   }
 
   protected blow(kind: string, damage: number, push: number, power: number) {
-    return this.s.fight.strike(this.s.hero, { from: this, kind, damage: damage * DIFFICULTY.bossHarm * this.harm, push, power });
+    const { hero, fight } = this.s, most = (DIFFICULTY.most * hero.health.max * (100 + (hero.armour ?? 0))) / 100;
+    return fight.strike(hero, { from: this, kind, damage: Math.min(most, damage * DIFFICULTY.bossHarm * this.harm), push, power });
   }
+
+  /** Colour of what it kicks up, where that is not stone dust. */
+  protected readonly dust?: THREE.Color;
 
   /** The ground takes the blow whether or not the hero does. */
   protected thud(at: THREE.Vector3, reach: number, power: number) {
     const { fx } = this.s;
-    fx.billow(at, reach, Math.round(8 + reach * 5));
+    fx.billow(at, reach, Math.round(8 + reach * 5), this.dust);
     fx.impact(at.clone().setY(at.y + 0.25), { dir: V(0, 1, 0), surface: 'stone', power, floor: at.y });
     fx.jolt(V(0, -2.4 * power, 0.8 * power));
   }
@@ -172,6 +175,16 @@ export abstract class Boss<C extends string = string> implements Fighter {
       return w.warn.progress < 1;
     });
     if (this.live.length) this.live = this.live.filter((w) => w.progress < 1);
+  }
+
+  private falls = 0; private wakes = 0; private counted = false;
+  /** What it says when it wakes without a scene: `start` to a new hero, one of `again` to one who fell here before. */
+  protected greeting(l: { start: string; again: string[] }) { this.counted = false; return this.falls ? l.again[this.wakes++ % l.again.length] : l.start; }
+  /** Call every frame of a fight. When the hero falls it says the next of `lines`, and stays with the last. */
+  protected remark(lines: string[]) {
+    if (!this.s.hero.health.dead || this.counted) return;
+    this.counted = true;
+    this.bar.say(lines[Math.min(this.falls++, lines.length - 1)], this.time, 5);
   }
 
   private waiting: { text: string; until: number } | null = null;

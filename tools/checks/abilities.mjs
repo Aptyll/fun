@@ -2,7 +2,7 @@
 const form = (id) => `(${(id) => {
   const { hero, fight, THREE } = fun, still = new THREE.Vector3(), { spawn } = places.world.map, blows = [];
   hero.forms.fill({ earned: 1e9 });
-  if (id) hero.forms.pick(id);
+  if (id) hero.forms.take(hero.forms.list.find((a) => a.forms.some((f) => f.id === id)).role, id);
   hero.place(spawn.x, spawn.z, 0);
   const dummies = [];
   const dummy = (x, z, weight = 1) => {
@@ -25,7 +25,7 @@ export default {
     dummy(4.4, 0, Infinity);
     hero.act('whirl'); run(1.2);
     const wide = blows.length;
-    hero.forms.pick('sweep'); hero.place(x, z, 0); blows.length = 0;
+    hero.forms.back('around'); hero.place(x, z, 0); blows.length = 0;
     hero.act('whirl'); run(1.2);
     if (!wide || blows.length) return `At 4.4 m it struck ${wide} times, and a plain spin ${blows.length}`;
   }),
@@ -34,7 +34,7 @@ export default {
     hero.act('whirl'); run(2.6);
     const long = blows.length;
     if (hero.doing) return `The hero was still busy after 2.6 s (${hero.doing})`;
-    hero.forms.pick('unbroken'); hero.place(hero.pos.x, hero.pos.z, 0); blows.length = 0;
+    hero.forms.back('around'); hero.place(hero.pos.x, hero.pos.z, 0); blows.length = 0;
     hero.act('whirl'); run(2.6);
     if (blows.length !== 2 || long !== 6) return `A plain spin struck ${blows.length} times and an unbroken one ${long}, instead of 2 and 6`;
   }),
@@ -135,7 +135,7 @@ export default {
     const { hero } = fun, { forms } = hero, { keep } = forms;
     try {
       forms.fill(null);
-      if (forms.knows('guard') || forms.pick('mend') || hero.ready('star') !== 0) return 'A new hero already has them';
+      if (forms.knows('guard') || forms.take('guard', 'mend') || hero.ready('star') !== 0) return 'A new hero already has them';
       hero.act('guard'); hero.update(1 / 60, 900, new fun.THREE.Vector3());
       if (hero.doing) return 'A new hero could use the guard';
       let saved;
@@ -160,19 +160,64 @@ export default {
     const { forms } = fun.hero;
     try {
       forms.fill(null);
-      if (forms.pick('fan')) return 'A form could be picked before any was earned';
+      if (forms.take('ahead', 'fan')) return 'A form could be picked before any was earned';
       forms.learn(130);
-      if (forms.spare !== 1 || !forms.pick('fan') || forms.pick('charge')) return 'One choice did not give exactly one form';
-      if (!forms.pick('homing') || !forms.has('homing') || forms.has('fan')) return 'Changing between the two forms of one ability failed';
+      if (forms.sparks !== 1 || !forms.take('ahead', 'fan') || forms.take('dodge', 'charge')) return 'One choice did not give exactly one form';
+      if (!forms.take('ahead', 'homing') || !forms.has('homing') || forms.has('fan')) return 'Changing between the two forms of one ability failed';
       let saved;
       forms.keep = (all) => { saved = JSON.stringify(all); };
       forms.learn(1);
       forms.fill(JSON.parse(saved));
       if (!forms.has('homing')) return 'The form was lost by saving and loading';
       for (const bad of ['x', 3, [], { earned: 'many', picked: 7 }, { earned: 130, picked: { wave: 'sword', roll: 'fan' } }]) forms.fill(bad);
-      if (forms.spare !== 1) return 'A damaged save gave the wrong number of choices';
+      if (forms.sparks !== 1) return 'A damaged save gave the wrong number of choices';
     } finally { forms.keep = () => {}; forms.fill(null); }
   },
+  'a spark lights the next step, in order and from its level on': () => {
+    const F = fun.hero.forms.constructor, f = new F(fun.hero.forms.all), step = (id, p = 'around') => f.path(p).find((s) => s.id === id);
+    f.fill({ earned: fun.climb.TOTAL[0] });
+    if (f.sparks !== 1 || !f.waits('around') || f.path('guard').some((s) => s.state !== 'later')) return 'Level 2 did not open the first steps of known abilities only';
+    if (f.take('around', 'mastery.both')) return 'The last step could be lit first';
+    if (!f.take('around', 'sweep') || f.sparks !== 0 || step('shape').taken !== 'sweep') return 'The spark was not placed';
+    if (step('shape', 'arrive').state !== 'spark' || f.take('arrive', 'twice')) return 'A choice was possible without a spark';
+    if (!f.take('around', 'unbroken') || !f.has('unbroken') || f.has('sweep')) return 'Changing a choice was not free';
+    if (!f.back('around') || f.has('unbroken') || f.sparks !== 1 || f.back('around')) return 'The spark did not come back once';
+    f.fill({ earned: 1e9 });
+    for (const s of f.path('around')) if (!f.take('around', s.options[0].id)) return `At level 30 the step ${s.id} did not light`;
+    if (f.lit('around') !== f.path('around').length || f.sparks !== 22 - f.lit('around')) return 'Lighting a whole key counted wrong';
+    if (!f.take('around', 'mastery.both') || !f.has('sweep') || !f.has('unbroken')) return 'Mastery did not bring both shapes';
+  },
+  'two abilities share a key and its sparks, and each keeps its own choices': () => {
+    const F = fun.hero.forms.constructor, one = fun.hero.forms.all, two = { move: 'other', role: 'around', name: 'Other', short: 'other', forms: [{ id: 'x1', name: 'x', does: '' }, { id: 'x2', name: 'y', does: '' }] }, f = new F([one[0], two, ...one.slice(1)]);
+    f.fill({ earned: fun.climb.TOTAL[7] });
+    if (f.knows('other') || f.put('other') || f.offered || f.list.length !== one.length) return 'The second ability came before level 10';
+    f.take('around', 'sweep');
+    f.learn(fun.climb.TOTAL[8] - fun.climb.TOTAL[7]);
+    if (f.level !== 10 || f.offered?.move !== 'other' || f.known('around').length !== 2) return 'Level 10 did not offer it';
+    const left = f.sparks;
+    if (!f.put('other') || f.list[0].move !== 'other' || f.has('sweep')) return 'It did not take the key';
+    const s = f.path('around')[0];
+    if (s.state !== 'open' || !s.free || !f.take('around', 'x2') || f.sparks !== left) return 'Its first step asked for another spark';
+    const saved = JSON.parse(JSON.stringify(f.save())), g = new F(f.all);
+    g.fill(saved);
+    if (g.list[0].move !== 'other' || !g.has('x2') || g.sparks !== left) return 'Loading lost it';
+    if (!g.put('whirl') || !g.has('sweep') || g.has('x2')) return 'The first ability forgot its shape';
+    const old = new F(one); // a version without the second ability
+    old.fill(saved);
+    if (old.list[0].move !== 'whirl' || !old.has('sweep') || old.save().keys.around !== 'other' || old.save().picked.other !== 'x2') return 'A version that does not know it lost it';
+  },
+  'a mastered ability can be used twice, then rests as long as ever': rule('sweep', ({ hero, fight, run }) => {
+    let n = 0;
+    fight.on('act', (a) => { if (a.move === 'whirl') n++; });
+    const count = (seconds) => { n = 0; for (let i = 0; i < seconds * 5; i++) { hero.energy.fill(); hero.act('whirl'); run(0.2); } return n; };
+    hero.forms.preview('around', 'mastery.twice');
+    run(9);
+    if (hero.stock('whirl') !== 2) return `It began with ${hero.stock('whirl')} uses`;
+    const soon = count(3);
+    if (soon !== 2) return `In three seconds it was used ${soon} times`;
+    const long = count(12);
+    if (long < 2 || long > 4) return `In the next twelve seconds it was used ${long} times`;
+  }),
   // Texts below are saves as earlier versions wrote them. Never edit one: add a new one when the format changes.
   'ability choices saved by earlier versions still load in full': () => {
     const { forms } = fun.hero;
@@ -181,9 +226,10 @@ export default {
         '{"earned":1500,"picked":{"whirl":"sweep","leap":"twice","roll":"escape"}}',
         '{"version":1,"earned":1500,"picked":{"whirl":"sweep","leap":"twice","roll":"escape"}}',
         '{"earned":100,"picked":{"whirl":"sweep","leap":"twice","roll":"escape"}}', // earned when choices opened sooner
+        '{"version":1,"earned":1500,"picked":{"whirl":"sweep","leap":"twice","roll":"escape"},"tried":["guard"],"lit":{"around":["shape"],"arrive":["shape"],"dodge":["shape"]},"chosen":{},"keys":{},"heart":{}}',
       ]) {
         forms.fill(JSON.parse(text));
-        if (!['sweep', 'twice', 'escape'].every((id) => forms.has(id)) || forms.spare !== 0) return `${text} came back incomplete`;
+        if (!['sweep', 'twice', 'escape'].every((id) => forms.has(id))) return `${text} came back incomplete`;
       }
     } finally { forms.fill(null); }
   },
@@ -195,7 +241,7 @@ export default {
       forms.fill({ version: 2, earned: 5000, picked: { whirl: 'sweep', wave: 'spiral', shield: 'wide' } });
       forms.learn(10);
       if (saved.picked.wave !== 'spiral' || saved.picked.shield !== 'wide' || saved.earned !== 5010) return `Saving dropped them: ${JSON.stringify(saved)}`;
-      forms.pick('fan');
+      forms.take('ahead', 'fan');
       if (saved.picked.wave !== 'fan' || saved.picked.shield !== 'wide') return `A new choice did not take its place: ${JSON.stringify(saved)}`;
     } finally { forms.keep = keep; forms.fill(null); }
   },

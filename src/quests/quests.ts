@@ -75,7 +75,7 @@ export class Quests {
   async everyone() { await Promise.all(this.errands.flatMap((e) => [...e.folk, ...(e.parts ? [e.parts] : [])]).map((f) => f.arrive())); }
 
   /** Scenes hide everyone for a while. */
-  show(on: boolean) { for (const e of this.errands) for (const f of e.folk) f.root.visible = on; }
+  show(on: boolean) { for (const e of this.errands) for (const f of e.folk) f.show(on); }
 
   /** What to do next here, for the line on screen. */
   get goal(): Goal | null { return goalOf(this.map, this.log); }

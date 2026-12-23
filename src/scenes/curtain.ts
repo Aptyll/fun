@@ -17,7 +17,7 @@ const CSS = `
 #stage p b { display: block; margin-bottom: .25em; color: #ffd68c; font-size: .74em; font-weight: 600; letter-spacing: .1em; }
 #stage p b:empty { display: none; }
 #stage h2 { position: absolute; left: 0; right: 0; bottom: calc(9.5vh + 5vh); margin: 0; opacity: 0; transition: opacity .5s; text-align: center; color: var(--ink);
-  font: 500 calc(clamp(38px, 7.6vh, 92px) * min(var(--text-size, 1), 1.25))/1.1 var(--text); letter-spacing: .06em; text-shadow: 0 2px 6px #000, 0 0 40px #000c; }
+  font: 500 calc(clamp(38px, 7.6vh, 92px) * min(var(--text-size, 1), 1.25))/1.1 var(--text); letter-spacing: .06em; text-shadow: 0 1px 4px #000, 0 2px 14px #000, 0 0 40px #000c; }
 #stage h2.on { opacity: 1; }
 #stage h2 small { display: block; margin-top: .3em; color: #ffd68c; font-size: .4em; letter-spacing: .08em; }
 #stage button { position: absolute; right: 26px; bottom: 0; height: 9.5vh; min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--ink-soft); font: 500 calc(17px * var(--text-size, 1))/1 var(--text); opacity: 0; transition: opacity .3s; cursor: pointer; }

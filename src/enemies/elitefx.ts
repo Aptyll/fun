@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Combat } from '../game/combat';
 import type { Hero } from '../hero/hero';
 import type { Pipeline } from '../render/pipeline';
+import { changing, copies, roaming } from '../world/cards';
 import { additive } from '../world/fx';
 import { HOSTILE } from '../world/telegraph';
 import { POWER } from './powers';
@@ -60,18 +61,15 @@ void main(){
 }`;
 
 function batch(shape: THREE.BufferGeometry, n: number, sizes: Record<string, number>) {
-  const geo = new THREE.InstancedBufferGeometry(), rows: Record<string, THREE.InstancedBufferAttribute> = {};
-  geo.index = shape.index;
-  geo.setAttribute('position', shape.getAttribute('position'));
-  for (const [name, size] of Object.entries(sizes)) geo.setAttribute(name, (rows[name] = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute));
-  return { geo, rows };
+  const rows = Object.fromEntries(Object.entries(sizes).map(([name, size]) => [name, changing(n, size)]));
+  return { geo: copies(shape, rows), rows };
 }
 
 export class EliteFx {
   private hoops: (Hoop & { tint: THREE.Color })[] = [];
   private bubbles: (Bubble & { tint: THREE.Color })[] = [];
   private scorches: Scorch[] = [];
-  private burnt = 0; private time = 0;
+  private burnt = 0; private time = 0; private now = { value: 0 }; // `now` hands the fight's clock to the ground that burns; the world's runs on behind the gear screen
   private sets;
 
   constructor(pipe: Pipeline, glow: THREE.Object3D, private fight: Combat, private hero: Hero) {
@@ -79,14 +77,14 @@ export class EliteFx {
     const bubble = batch(new THREE.IcosahedronGeometry(1, 4), BUBBLES, { aAt: 4, aTint: 4 });
     const scorch = batch(new THREE.BoxGeometry(1, 1, 1), SCORCHES, { aFrom: 4, aTo: 4, aTime: 4 });
     this.sets = [
-      { ...hoop, mesh: new THREE.Mesh(hoop.geo, additive(pipe, HOOP, HOOP_LIGHT)) },
-      { ...bubble, mesh: new THREE.Mesh(bubble.geo, additive(pipe, BUBBLE, BUBBLE_LIGHT)) },
-      { ...scorch, mesh: new THREE.Mesh(scorch.geo, additive(pipe, SCORCH, SCORCH_LIGHT, { uColor: { value: HOSTILE } })) },
+      { ...hoop, mesh: roaming(hoop.geo, additive(pipe, HOOP, HOOP_LIGHT)) },
+      { ...bubble, mesh: roaming(bubble.geo, additive(pipe, BUBBLE, BUBBLE_LIGHT)) },
+      { ...scorch, mesh: roaming(scorch.geo, additive(pipe, SCORCH, SCORCH_LIGHT, { uTime: this.now, uColor: { value: HOSTILE } })) },
     ];
     this.sets.forEach(({ mesh }, i) => {
       mesh.material.blendDst = THREE.OneMinusSrcAlphaFactor; // so it also shows on bright stone and snow
       mesh.renderOrder = i === 2 ? -4 : 3; // burning ground lies under the warnings
-      mesh.frustumCulled = false; mesh.visible = false;
+      mesh.visible = false;
       glow.add(mesh);
     });
     this.sets[1].mesh.material.side = THREE.FrontSide;
@@ -120,7 +118,7 @@ export class EliteFx {
   }
 
   update(t: number) {
-    this.time = t;
+    this.time = this.now.value = t;
     const { hero } = this;
     this.scorches = this.scorches.filter((s) => t < s.until);
     if (this.scorches.length && t > this.burnt && !hero.down && !hero.safe) {
