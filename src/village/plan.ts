@@ -13,6 +13,22 @@ export interface Home {
   chimney?: [number, number, number];
   /** Its windows stay dark, even in a woken village, until this person has been found. */
   waits?: string;
+  mark?: Mark;
+}
+
+/**
+ * A home's own sign, thrown onto the mist behind it when the lamp shines through: this is how its people find their door. `shape` is an SVG path in a
+ * square of 100 by 100, y downward, bold and simple. It stands upright and faces the camera, on open ground behind the house unless `at` names a better place.
+ */
+export interface Mark { shape: string; /** Metres across. */ size?: number; at?: P2 }
+
+/** Metres across, unless a sign says otherwise. */
+export const SIGN = 6;
+
+/** Where a home's sign stands: on the far side from the lamp. */
+export function footOf({ x, z, r, mark }: Home, lamp: { x: number; z: number }): P2 {
+  const d = Math.hypot(x - lamp.x, z - lamp.z) || 1;
+  return mark?.at ?? [x + ((x - lamp.x) / d) * (r + 2.5), z + ((z - lamp.z) / d) * (r + 2.5)];
 }
 
 /** Somebody who comes home when the lamp burns: from where, past what, to which spot, and how many seconds after the hero lifts the flame. */

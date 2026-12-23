@@ -19,6 +19,7 @@ painted by `tools/textures/make_abilities.py`. Look at it with `node tools/hud.m
 
 | When | What | Why |
 | --- | --- | --- |
+| Always, faint in a fight | The next step of the main quest and who it is for, two short lines at the upper right (`src/ui/tracker.ts`). Can be switched off | Noah was lost on a first play: what to do next, and why, must never be a question |
 | Below 30% health | Red screen edges | The player watches the hero, not the bar |
 | After an enemy is hurt | A thin bar over that enemy, gone when it dies or recovers | Shows whether to press on or back off |
 | After a big enemy, an elite or a boss is hit | A thin gold line under its health, filling with each blow | Shows how close it is to standing open: stay and finish the chain, or step away |
@@ -40,7 +41,7 @@ It answers one question: is this better for me? One line says so, and below it a
 The hero tries on whatever is looked at. A green mark in the bag means better than what is worn. "Clear out" picks the plain items nobody would miss and
 melts them after a second press; rare and legendary items always ask once more.
 
-**Left out:** health numbers that are always on, damage numbers, minimap, quest list.
+**Left out:** health numbers that are always on, damage numbers, minimap, a list of quests. The tracker names one step and never more.
 A quest shows the way with one small ember that flies ahead of the hero, and shows progress by changing the world, such as lamps that burn.
 Exact figures belong on the character screen, which opens on demand.
 
