@@ -20,7 +20,6 @@ interface Made {
 const MADE = made as unknown as Record<string, Made>;
 /** The unfinished house has its own name among the models. */
 const MODEL: Record<string, string> = { unfinished: 'site' }, model = (h: Hold) => MODEL[h.id] ?? h.id;
-export const isMade = (h: Hold) => model(h) in MADE;
 
 type Leaf = { m: THREE.Mesh; x: number; z: number; ry: number };
 /** Everything of a home that stands still, and its door. */

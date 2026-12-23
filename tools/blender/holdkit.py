@@ -78,7 +78,7 @@ class Hand:
 
 # ------------------------------------------------------------------ rope
 
-SPAN = 1.3  # metres of rope in one repeat of the texture
+SPAN = 2.6  # metres of rope in one repeat of the texture
 ROPES = []
 STRAW = []  # its one material
 BLOCKS = []  # places besides the hands where nobody can walk
@@ -88,6 +88,7 @@ def rope(path, out, rad, tint, phase=0.0, sides=6, spread=112, tips=(False, Fals
     """A rope lying on a surface: only the part that shows is built, `spread` degrees either side of `out`. The first `free` rings hang free and are whole."""
     wide = [spread + (180 - spread) * ease(free + 3, free, i) if free else spread for i in range(len(path))]
     n = len(path)
+    own = 0.82 + 0.4 * (phase * 7.3 % 1)  # nobody sews at quite the same distance
     rings = []
     dist = [0.0]
     for a, b in zip(path, path[1:]):
@@ -106,7 +107,7 @@ def rope(path, out, rad, tint, phase=0.0, sides=6, spread=112, tips=(False, Fals
     lookup = {}
     for i, ring in enumerate(rings):
         for k, v in enumerate(ring):
-            lookup[v] = (dist[i] / SPAN + phase, 0.5 + (k / sides - 0.5) * wide[i] / 180, tint(i / (n - 1), i))
+            lookup[v] = (dist[i] / (SPAN * own) + phase, 0.5 + (k / sides - 0.5) * wide[i] / 180, tint(i / (n - 1), i))
     for j, on in ((0, tips[0]), (n - 1, tips[1])):
         if on:  # a rounded end, bound off
             q = path[j] + (path[j] - path[1 if j == 0 else n - 2]).normalized() * rad[j] * 0.7
@@ -137,7 +138,7 @@ def rope(path, out, rad, tint, phase=0.0, sides=6, spread=112, tips=(False, Fals
     return ob
 
 
-SILVER, HONEY, DAMP = Vector((1.0, 0.98, 0.95)), Vector((0.58, 0.36, 0.20)), Vector((0.46, 0.40, 0.38))
+SILVER, HONEY, DAMP = Vector((1.0, 0.94, 0.80)), Vector((0.62, 0.37, 0.18)), Vector((0.56, 0.42, 0.29))
 
 
 def hood(h, upto=1.0, whole=False, fresh=False):
@@ -171,6 +172,9 @@ def hood(h, upto=1.0, whole=False, fresh=False):
             high.append(path[-1].z)
         # the fingertips run on past the opening and curl in towards the flame
         d = (path[0] - path[1]).normalized()
+        above = n - 1 - k  # the topmost ropes end at very different lengths, as fingertips do
+        if above < 4 and upto == 1.0:
+            reach = (0.45, 1.25, 0.75, 1.55)[(above + h.seed) % 4] * h.b / 3
         for s in range(1, 4):
             path.insert(0, path[0] + (d + Vector((-0.30, 0, -0.10)) * s).normalized() * reach / 3)
             out.insert(0, out[0])
@@ -186,6 +190,43 @@ def hood(h, upto=1.0, whole=False, fresh=False):
             c = c * own * (0.88 + 0.16 * ease(1.5, h.r1 + 1.2, z))
             return tuple(clamp(x) for x in c)
         rope([h.m @ p for p in path], [h.m.to_3x3() @ o for o in out], rad, tint, rnd.random(), sides=9 if whole else 7, tips=(True, False), free=0 if whole else 5, spread=180 if whole else 112)
+        R3 = h.m.to_3x3()
+        fray(h.m @ path[0], (R3 @ (path[0] - path[1])).normalized(), (R3 @ out[0]).normalized(), rad[0], tint(0, 0), k + h.seed * 20)
+
+
+def fray(p, d, up, r, tint, seed, n=6, long=0.34):
+    """Loose stalks that stick out where a rope ends, so that no outline is quite clean."""
+    rnd = random.Random(seed)
+    bm = bmesh.new()
+    uv, cl = bm.loops.layers.uv.new("UVMap"), bm.verts.layers.float_color.new("tint")
+    s = d.cross(up).normalized()
+    up = s.cross(d)
+    for k in range(n):
+        a, reach = rnd.uniform(0, TAU), long * rnd.uniform(0.5, 1.15)
+        side = up * math.sin(a) + s * math.cos(a)
+        q = p + side * r * rnd.uniform(0.2, 0.75)
+        w = d.cross(side).normalized() * 0.016
+        far = q + d * reach + side * reach * rnd.uniform(0.1, 0.55) - Vector((0, 0, reach * 0.18))
+        mid = q + (far - q) * 0.5 + d * 0.03
+        vs = [bm.verts.new(v) for v in (q - w, q + w, mid + w * 0.8, far, mid - w * 0.8)]
+        for v in vs:
+            v[cl] = (*tint, 1)
+        for order in (vs, vs[::-1]):
+            if order is not vs:
+                order = [bm.verts.new(v.co) for v in order]
+                for v in order:
+                    v[cl] = (*tint, 1)
+            f = bm.faces.new(order)
+            for l, t in zip(f.loops, ((0.2, 0.5), (0.2, 0.51), (0.25, 0.51), (0.3, 0.505), (0.25, 0.5))):
+                l[uv].uv = t
+    me = bpy.data.meshes.new("fray")
+    bm.normal_update()
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("fray", me)
+    bpy.context.collection.objects.link(ob)
+    me.materials.append(STRAW[0])
+    ROPES.append(ob)
 
 
 def braid(points, outs, r=0.1, tint=(0.98, 0.93, 0.86), turns=1.5):
@@ -295,9 +336,13 @@ def mats(cloth=("#1c5058", "#2f7a80", "#5aa8a2")):
     P("apple", dark="#8e2a22", mid="#c04a2c", light="#e8924a", edge="#ffd49a", cavity="#3a1016", wear=0.4, wear_r=0.01, bump=0.05, ao_dist=0.06, scale=6, rough=0.45)
     P("leafy", dark="#4e5a30", mid="#75803e", light="#a4a85a", edge="#d8d08a", cavity="#22281c", wear=0.4, wear_r=0.01, bump=0.2, ao_dist=0.08, scale=5, rough=0.85)
     P("amber", dark="#ffa02c", mid="#ffb848", light="#ffd880", emit="#ffa83a", bump=0.15, wear=0, rough=0.25, scale=1.5)
+    P("ruby", dark="#b03028", mid="#d8483a", light="#f08058", emit="#ff4a2a", bump=0.15, wear=0, rough=0.25, scale=1.5)
+    P("sky", dark="#2c6aa0", mid="#4a90c8", light="#8cc4e8", emit="#3a90e0", bump=0.15, wear=0, rough=0.25, scale=1.5)
     P("fire", dark="#ff8a30", mid="#ffa040", light="#ffd080", emit="#ff9630", bump=0, wear=0)
     rings(MATS["slab"])
     uneven(MATS["amber"], "#a03a08", "#ffb44c")
+    uneven(MATS["ruby"], "#7c1208", "#ff6a40")
+    uneven(MATS["sky"], "#123a78", "#60b4f0")
     uneven(MATS["fire"], "#d84a10", "#ffd070", 5)
     for m in list(MATS.values()):
         warmed(m)

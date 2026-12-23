@@ -22,21 +22,20 @@ export const CROSSINGS = [{ to: 'autumn', x: 0, z: 31, heading: 0 }, { to: 'bell
 type V3 = [number, number, number];
 /** A house, standing on the middle of its floor. Everything but x and z is in its own metres: +z is its front. */
 export interface House {
-  id: string; kit: 'town' | 'homes'; model: string; x: number; z: number; ry: number;
+  id: string; kit: string; model: string; x: number; z: number; ry: number;
   /** Size of its walls, across and front to back, and how high the floor lies. */
   w: number; d: number; y?: number;
   /** x and z of the doorway's middle, its width and height, and which door hangs in it. */
   door?: [x: number, z: number, w: number, h: number, leaf: string];
   chimneys: V3[];
-  /** A closed shape for the shadow: walls as [x, z, w, d, h], roofs as [x, z, half width, length, eaves, ridge, ridge runs along x]. */
+  /** Where nobody can walk: [x, z, w, d, height]. */
   walls: [number, number, number, number, number][];
-  roofs: [number, number, number, number, number, number, boolean][];
 }
 
 export const HOUSES: House[] = [
-  { id: 'smithy', kit: 'town', model: 'smithy', x: 23.4, z: 7.4, ry: -0.08, w: 6.4, d: 2.4, chimneys: [], walls: [[0, -1.2, 6.2, 2.3, 2.8]], roofs: [[0, -0.2, 2.65, 7.6, 2.55, 4.45, true]] },
-  { id: 'keep', kit: 'town', model: 'storehouse', x: -24, z: 7.4, ry: 0.08, w: 6.2, d: 5.6, chimneys: [], walls: [[0, 0, 5.8, 5.2, 4.1]], roofs: [[0, 0, 3.5, 6.5, 3.75, 7, false]] },
-  { id: 'chapel', kit: 'homes', model: 'chapel', x: -26.4, z: -9.4, ry: 0.1, y: 0.8, w: 5.4, d: 7.2, door: [0, 3.5, 1.5, 2.75, 'leaf_chapel'], chimneys: [], walls: [[0, 0, 4.8, 6.8, 3.5]], roofs: [[0, 0, 2.6, 6.8, 3.4, 7.4, false]] },
+  { id: 'smithy', kit: 'hold_smithy', model: 'smithy', x: 23.4, z: 7.4, ry: -0.08, w: 6.4, d: 2.4, chimneys: [], walls: [[0, -1.2, 6.2, 2.3, 2.8]] },
+  { id: 'keep', kit: 'hold_keep', model: 'keep', x: -24, z: 7.4, ry: 0.08, w: 6.2, d: 5.6, chimneys: [], walls: [[0, 0, 5.8, 5.2, 4.1]] },
+  { id: 'chapel', kit: 'hold_chapel', model: 'chapel', x: -26.4, z: -9.4, ry: 0.1, y: 0.8, w: 5.4, d: 7.2, door: [0, 3, 1.5, 2.75, 'chapel_door'], chimneys: [], walls: [[0, 0, 4.8, 6.8, 3.5]] },
 ];
 export const house = (id: string) => HOUSES.find((h) => h.id === id)!;
 
@@ -60,8 +59,8 @@ export function at(h: { x: number; z: number; ry: number }, x: number, z: number
 /** Where the unfinished house is made: the steam box, the ring for the rope and its drum. */
 export const YARD = (() => { const h = home('unfinished'), [x, z] = at(h, 5.7, 0.4); return { x, z, ry: h.ry, w: 5, d: 9 }; })();
 
-/** Small places people keep clear about their homes: whose, where in its own metres, how wide. Posy's own house and the lantern rail, the letter rack, the kitchen garden. */
-const KEPT = ([['foxes', -4.1, -4.9, 1.5], ['foxes', -5.3, -2.1, 1.9], ['hare', 3.9, -0.4, 1.8], ['hare', 5.2, -3.4, 2.1]] as const).map(([id, x, z, r]) => { const [px, pz] = at(home(id), x, z); return { x: px, z: pz, r }; });
+/** Small places people keep clear about their homes: whose, where in its own metres, how wide. Posy's own house and the lantern rail, the letter rack, the kitchen garden, the smith's floor, the ground before the storehouse. */
+const KEPT = ([['foxes', -4.1, -4.9, 1.5], ['foxes', -5.3, -2.1, 1.9], ['hare', 3.9, -0.4, 1.8], ['hare', 5.2, -3.4, 2.1], ['smithy', 0, 0.6, 3.6], ['keep', 0, 3.6, 2.6]] as const).map(([id, x, z, r]) => { const [px, pz] = at(HOLDS.find((h) => h.id === id) ?? house(id), x, z); return { x: px, z: pz, r }; });
 export const kept = (x: number, z: number) => KEPT.some((k) => Math.hypot(x - k.x, z - k.z) < k.r);
 
 /** How bare people have trodden the ground, 0 to 1: about their homes, on the way to the door, and behind, where everybody comes to see whose sign lies there. */

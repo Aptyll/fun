@@ -194,7 +194,7 @@ def loaf_home():
 
 def kettle_home():
     """The inn. An inn is many hands: a wide one held out over the fire, a lower one for the family, and a small one with bunks for whoever is on the road."""
-    warm = Hand(1, 2.7, 3.3, 34, 3.55, 3.2, 3.6, 1.15, 2.0, 86, skew=0.25, fingers=5, each=3, seed=4, eyes=((-0.70, 0.5, 0.22, 0.045), (-0.05, 0.5, 0.22, 0.045)))
+    warm = Hand(1, 2.7, 3.3, 34, 3.75, 3.4, 3.3, 1.05, 2.0, 86, skew=0.25, fingers=5, each=3, seed=4, eyes=((-0.70, 0.5, 0.22, 0.045), (-0.05, 0.5, 0.22, 0.045)))
     quiet = Hand(-1, 2.7, 3.0, 24, 2.6, 2.2, 2.45, 1.0, 1.35, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=9, eyes=((-0.65, 1 / 3, 0.26, 0.055), (0.10, 1 / 3, 0.26, 0.055)))
     guest = Hand(-1, 9.6, -1.3, 60, 1.95, 1.75, 1.8, 0.72, 1.15, 80, skew=0.1, foot=0.36, fingers=3, each=2, seed=14, eyes=((0.0, 0.5, 0.26, 0.07),))
     p = set_up((warm, quiet, guest), "kettle", ((-1.1, -0.7, -0.3, 0.1, 0.5, 0.9, 1.2), (-0.95, -0.42, 0.12, 0.66), (-0.8, 0.0, 0.8)), y=3.55, z=2.05, r=1.5, lips=(0.12, 0.10, 0.085))
@@ -263,8 +263,8 @@ def kettle_home():
 
 def foxes_home():
     """Corin keeps the village's lanterns, and Posy keeps Corin. It is seen mostly from behind, so the backs of both hands tell about them."""
-    warm = Hand(1, 2.5, 2.9, 36, 2.8, 2.5, 3.0, 1.0, 1.8, 86, skew=0.25, fingers=4, each=3, seed=7, eyes=((-0.35, 0.5, 0.24, 0.05), (0.35, 0.5, 0.24, 0.05)))
-    quiet = Hand(-1, 2.5, 2.7, 27, 2.35, 2.05, 2.25, 0.95, 1.3, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=16, eyes=((-0.15, 1 / 3, 0.26, 0.06), (0.60, 1 / 3, 0.26, 0.06)))
+    warm = Hand(1, 2.5, 3.0, 36, 3.0, 2.7, 3.5, 1.15, 2.0, 86, skew=0.25, fingers=4, each=3, seed=7, eyes=((-0.35, 0.5, 0.24, 0.05), (0.35, 0.5, 0.24, 0.05)))
+    quiet = Hand(-1, 2.5, 2.6, 27, 2.25, 1.9, 1.8, 0.88, 1.15, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=16, eyes=((-0.15, 1 / 3, 0.26, 0.06), (0.60, 1 / 3, 0.26, 0.06)))
     p = set_up((warm, quiet), "foxes", ((-1.05, -0.62, -0.18, 0.26, 0.70, 1.10), (-0.95, -0.42, 0.12, 0.66)), seed=11)
     W, F = warm, warm.foot - 0.06
     p += opening(W, (-2.6, 0.0, 1.5)) + footing(W, -2.55, -0.25)
@@ -327,8 +327,8 @@ def foxes_home():
 
 def hare_home():
     """Linden carries the letters, and is never at home for long: a narrow house, tall as ears, with more pigeonholes than chairs."""
-    warm = Hand(-1, 2.5, 2.8, 30, 2.35, 2.0, 3.0, 1.45, 1.7, 84, skew=0.35, fingers=4, each=3, seed=21, eyes=((-0.35, 0.5, 0.26, 0.05), (0.40, 0.5, 0.26, 0.05)))
-    quiet = Hand(1, 2.5, 2.6, 25, 2.1, 1.8, 2.0, 0.95, 1.2, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=23, eyes=((-0.05, 1 / 3, 0.28, 0.06),))
+    warm = Hand(-1, 2.5, 2.8, 30, 2.2, 1.85, 3.5, 1.9, 1.9, 84, skew=0.35, fingers=4, each=3, seed=21, eyes=((-0.35, 0.5, 0.26, 0.05), (0.40, 0.5, 0.26, 0.05)))
+    quiet = Hand(1, 2.5, 2.6, 25, 2.05, 1.7, 2.3, 1.15, 1.2, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=23, eyes=((-0.05, 1 / 3, 0.28, 0.06),))
     p = set_up((warm, quiet), "hare", ((-1.0, -0.5, 0.0, 0.5, 1.0), (-0.85, -0.2, 0.45)), seed=17)
     W, F = warm, warm.foot - 0.06
     p += opening(W, (-2.15, 1.2)) + footing(W, -2.1, -0.5)
@@ -381,6 +381,239 @@ def hare_home():
         p.append(log([(x, y0, 0.05), (x, y1, 0.05)], 0.055, "bark", sides=6, seed=int(x)))
     return {"hare": p, "hare_door": leaf}, {"hare_door": hinge}, [
         (W.at(1.0, 0.8, 1.0), 190, 0.3), (W.at(0.8, -1.0, 2.1), 190, 0.15), (W.at(1.0, 0, 2.6), 120, 0.3), (Q.at(1.0, -0.7, 1.25), 130, 0.12), (Q.at(1.0, 0.6, 1.6), 80, 0.3)], (warm, quiet)
+
+
+# ------------------------------------------------------------------ what belongs to everybody
+
+def chapel():
+    """Two hands together. Its ropes stand upright like fingers and meet over the nave; this is the one house the whole village twisted for at once."""
+    p, L, n = [], 3.35, 12
+
+    def side(u, y=0.0, off=0.0):
+        """The pointed arch: u from the foot (0) to where the fingertips meet (1), on the +x side."""
+        q = [Vector(v) for v in ((2.45, 0.30), (3.25, 3.0), (2.05, 5.1), (0.0, 6.9))]
+        a = (1 - u) ** 3 * q[0] + 3 * u * (1 - u) ** 2 * q[1] + 3 * u * u * (1 - u) * q[2] + u ** 3 * q[3]
+        d = (3 * (1 - u) ** 2 * (q[1] - q[0]) + 6 * u * (1 - u) * (q[2] - q[1]) + 3 * u * u * (q[3] - q[2])).normalized()
+        o = Vector((d.y, -d.x))
+        return Vector((a.x + o.x * off, y, a.y + o.y * off)), Vector((o.x, 0, o.y)), Vector((d.x, 0, d.y))
+    rnd = random.Random(31)
+    for sx in (1, -1):
+        flip = Vector((sx, 1, 1))
+        for k in range(n):
+            finger, place = divmod(k, 3)
+            g = 1 - abs(place - 1) * 0.8
+            y0 = -L + (k + 0.5) * 2 * L / n
+            mid = -L + (finger + 0.5) * 6 * L / n
+            path, out = [], []
+            for i in range(15):
+                u = i / 14
+                y = mid + (y0 - mid) * (1 - 0.30 * u ** 2)
+                q, o, d = side(u, y, 0.36 * g * (1 - 0.5 * u) - 0.10)
+                path.append(q * flip)
+                out.append(o * flip)
+            reach = (0.62, 0.95, 0.50)[place] * rnd.uniform(0.85, 1.1)  # each tip rests against the one across
+            q, o, d = side(1, path[-1].y, 0)
+            tip = Vector((-0.16 * reach, 0, 0.62 * reach)) * flip
+            path += [path[-1] + tip * 0.5, path[-1] + tip]
+            out += [out[-1]] * 2
+            rad = [0.34 - 0.13 * ease(0.35, 1, i / 14) for i in range(15)] + [0.19, 0.15]
+            own = rnd.uniform(0.92, 1.05)
+
+            def tint(u, i, g=g, own=own, path=tuple(path)):
+                c = HONEY.lerp(SILVER, clamp(1.1 * g)).lerp(DAMP, 0.5 * (1 - ease(0.4, 1.6, path[i].z)))
+                return tuple(clamp(v * own) for v in c)
+            rope(path, out, rad, tint, rnd.random(), sides=7, spread=120, tips=(False, True))
+        # stone foot, laid like the homes'
+        for k in range(8):
+            y = -L + (k + 0.5) * 2 * L / 8
+            p.append(chisel((0.72, 2 * L / 8 * 1.0, 0.55 + 0.05 * (k % 2)), "stone", 900 + k + 20 * sx, cuts=5, depth=(0.84, 0.97), bevel=0.05, loc=(sx * 2.52, y, -0.08)))
+        # inside, bent ribs and a plastered skin
+        rows = [[side(i / 12, y, -0.22)[0] * flip for y in (-L + 0.05, 0, L - 0.05)] for i in range(13)]
+        o = sheet(rows, "lime")
+        if sum(f.normal.dot(Vector((-sx, 0, -0.3))) * f.area for f in o.data.polygons) < 0:
+            o.data.flip_normals()
+        p.append(o)
+    # plaited lips at both ends
+    for y in (-L - 0.10, L + 0.10):
+        P, O = [], []
+        for i in range(25):
+            u = i / 24
+            v = 2 * u if u < 0.5 else 2 - 2 * u
+            q, o, d = side(v, y, 0.02)
+            f = Vector((1 if u < 0.5 else -1, 1, 1))
+            P.append(q * f)
+            O.append((o * f + Vector((0, -1 if y < 0 else 1, 0))).normalized())
+        braid(P, O, 0.15)
+    # the front: a plastered wall with one tall door and the round window over it
+    dw, dh, wy = 1.5, 2.75, -3.02
+    arch = [side(u / 12, 0, -0.10)[0] for u in range(13)]
+    ring = [(q.x, q.z) for q in arch] + [(-q.x, q.z) for q in arch[-2::-1]]
+    door = [(-dw / 2, 0.0)] + [(-dw / 2 * math.cos(math.pi * i / 10), dh - dw / 2 + dw / 2 * math.sin(math.pi * i / 10)) for i in range(11)] + [(dw / 2, 0.0)]
+    # built from slats of wall between outline and doorway, so that every face stays simple
+    N = 30
+    xs = [-2.6 + 5.2 * i / N for i in range(N + 1)]
+
+    def top(x):
+        pts = sorted((abs(a), b) for a, b in ((q.x, q.z) for q in arch) if b > 2.9)
+        for (a, za), (c, zc) in zip(pts, pts[1:]):
+            if a <= abs(x) <= c:
+                return za + (zc - za) * (abs(x) - a) / max(c - a, 1e-6)
+        return 3.0
+
+    def low(x):
+        return dh - dw / 2 + math.sqrt(max(0, (dw / 2) ** 2 - x * x)) if abs(x) < dw / 2 else 0.0
+    for a, c in zip(xs, xs[1:]):
+        rows = [[Vector((x, wy, low(x) + (top(x) - low(x)) * k / 4)) for x in (a, c)] for k in range(5)]
+        o = sheet(rows, "lime")
+        if o.data.polygons[0].normal.y > 0:
+            o.data.flip_normals()
+        p.append(o)
+    p.append(tube([Vector((x * 1.09, wy - 0.06, z)) for x, z in door], 0.12, "maple", sides=7, subdiv=1))
+    back = [Vector((q.x * s_, L - 0.35, q.z)) for s_, qs in ((1, arch), (-1, arch[-2::-1])) for q in qs]
+    p.append(prism([(q.x, q.z) for q in back], 0.12, "lime", bevel=0, loc=(0, L - 0.35, 0)))
+    wz = 4.30
+    c = Vector((0, wy - 0.10, wz))
+    p.append(tube([c + Vector((0.74 * math.cos(a), 0, 0.74 * math.sin(a))) for a in (TAU * i / 26 for i in range(27))], 0.085, "maple", sides=7, subdiv=1, cap=False))
+    p.append(xf(cyl(0.17, 0.05, "amber", 14, 0, 0), c + Vector((0, 0.02, 0)), (90, 0, 0)))
+    for k in range(8):  # eight hearths, eight panes: amber, red and blue in turn
+        a = TAU * k / 8 + TAU / 16
+        rows = [[c + Vector((r * math.cos(a + d), -0.01, r * math.sin(a + d))) for d in (-0.33, -0.11, 0.11, 0.33)] for r in (0.22, 0.45, 0.70)]
+        o = sheet(rows, ("ruby", "amber", "sky", "amber")[k % 4])
+        if o.data.polygons[0].normal.y > 0:
+            o.data.flip_normals()
+        p.append(o)
+        a += TAU / 16
+        p.append(tube([c + Vector((0.18 * math.cos(a), -0.03, 0.18 * math.sin(a))), c + Vector((0.72 * math.cos(a), -0.03, 0.72 * math.sin(a)))], 0.03, "maple", sides=5, subdiv=1))
+    p.append(tube([c + Vector((0.20 * math.cos(a), -0.03, 0.20 * math.sin(a))) for a in (TAU * i / 14 for i in range(15))], 0.035, "maple", sides=5, subdiv=1, cap=False))
+    for s_ in (-1, 1):
+        p += [xf(o, (s_ * 1.22, wy - 0.22, 1.9), (0, 0, 20 * s_), 1.25) for o in lantern()]
+        p.append(tube([(s_ * 1.22, wy, 2.55), (s_ * 1.22, wy - 0.22, 2.60), (s_ * 1.22, wy - 0.22, 2.44)], 0.02, "iron", sides=5, subdiv=2))
+    # a plain cross where the first fingers meet
+    z = 7.25
+    p += [b((0.13, 0.12, 1.25), "slab", (0, -L + 0.45, z), bevel=0.025, seg=2), b((0.68, 0.12, 0.13), "slab", (0, -L + 0.45, z + 0.72), bevel=0.025, seg=2)]
+    p.append(lashing((0, -L + 0.45, z + 0.78), (0, 0, 1), 0.10, "wool", 3))
+    # floor, benches and a candle table, seen through the open door
+    for k in range(7):
+        p.append(b((0.62, 6.0, 0.06), "floor", (-1.92 + k * 0.64, 0.05, 0.02), bevel=0.012))
+    for y in (-1.2, 0.0, 1.2):
+        p += [xf(o, (s_ * 1.18, y, 0.06)) for s_ in (-1, 1) for o in bench(1.45, 0.36, 0.46)]
+    p += [xf(o, (0, 2.3, 0.06)) for o in table(1.5, 0.7, 0.9)]
+    for k in range(5):
+        x, tall = (k - 2) * 0.26, 0.16 + 0.07 * (k % 2)
+        p += [cyl(0.035, tall, "dough", 8, 0.006, 1, loc=(x, 2.3, 0.96)), ball(0.035, "fire", (x, 2.3, 0.96 + tall + 0.04), (0.8, 0.8, 1.5), 8, 6)]
+    p += [chisel((2.3 - k * 0.0 + k * 0.5, 0.55, 0.20 - 0.07 * k), "stone", 940 + k, cuts=5, depth=(0.88, 0.97), bevel=0.05, loc=(0, -L - 0.12 - 0.5 * k, -0.04)) for k in range(2)]
+    # the bell on its own two posts: rung when the mist rises, so that people out there can hear where home is
+    B = Vector((3.35, -4.0, 0))
+    for s_ in (-1, 1):
+        p.append(log([B + Vector((s_ * 0.52, 0, 0)), B + Vector((s_ * 0.44, 0, 1.3)), B + Vector((s_ * 0.10, 0, 2.55))], [0.10, 0.09, 0.07], seed=s_ + 5))
+    p.append(lashing(B + Vector((0, 0, 2.42)), (0, 0, 1), 0.15, "wool", 5))
+    p.append(lathe([(0.03, 0.62), (0.12, 0.60), (0.18, 0.48), (0.21, 0.24), (0.31, 0.03), (0.33, 0.0), (0.28, 0.0), (0.16, 0.30)][::-1], "copper", sides=18, loc=(B.x, B.y, 1.55)))
+    p += [tube([B + Vector((0, 0, 2.15)), B + Vector((0, 0, 2.4))], 0.02, "iron", sides=5, subdiv=1), ball(0.06, "iron", (B.x, B.y, 1.55), u=8, v=6), tube([B + Vector((0, 0, 1.52)), B + Vector((0.03, -0.05, 0.9))], 0.016, "linen", sides=4, subdiv=1)]
+    leaf = []
+    pw = (dw - 0.04) / 6
+    for k in range(6):
+        x = pw * (k + 0.5)
+        leaf.append(b((pw - 0.012, 0.09, dh - dw / 2 + math.sqrt(max(0, (dw / 2) ** 2 - (x - dw / 2) ** 2)) - 0.03), "teal", (x, 0, 0), bevel=0.015))
+    leaf += [b((dw * 0.86, 0.03, 0.09), "iron", (dw * 0.45, -0.06, z_), bevel=0.008) for z_ in (0.55, 1.75)]
+    BLOCKS.extend([(3.35, -4.0)])
+    return {"chapel": p, "chapel_door": leaf}, {"chapel_door": (Vector((-dw / 2, wy, 0.02)), 0)}, [((0, 1.4, 2.2), 300, 0.3), ((0, -1.6, 2.6), 200, 0.3), ((-1.22, wy - 0.55, 2.1), 14, 0.1), ((1.22, wy - 0.55, 2.1), 14, 0.1)], ()
+
+
+def smithy():
+    """One open hand. Sparks and straw don't mix, so its fingers are plates from the old machines, riveted over bent iron."""
+    h = Hand(1, -7.6, -0.75, 90, 3.8, 2.4, 2.75, 1.6, 1.7, 70, skew=0.0, foot=0.35, fingers=5, each=1, seed=41)
+    p, rnd = plinth(h, 41, 0.5), random.Random(9)
+    for i in range(6):  # flagstones, black with years of scale
+        for j in range(4):
+            if (i, j) not in ((0, 3), (5, 3)):
+                p.append(chisel((1.12, 0.92, 0.12), "stone", 980 + i * 5 + j, cuts=4, depth=(0.86, 0.97), bevel=0.03, loc=(-2.95 + i * 1.18 + 0.2 * (j % 2), -2.0 + j * 0.96, -0.03 - 0.01 * ((i + j) % 2)), rot=(0, 0, (i * 7 + j * 5) % 6 - 3)))
+    for k in range(5):
+        mat = ("red", "iron", "red", "red", "teal")[k]
+        cuts = [-1.50, -0.62 + rnd.uniform(-0.12, 0.12), 0.38 + rnd.uniform(-0.12, 0.12), 1.38]
+        for j, (a, c) in enumerate(zip(cuts, cuts[1:])):
+            t0, t1 = k / 5 - 0.015, (k + 1) / 5 + 0.03
+            rows = []
+            for i in range(9):
+                th = a - 0.03 + (c - a + 0.06) * i / 8
+                squeeze = 0.35 * ease(-0.9, -1.5, th)  # each finger narrows to its tip
+                mid = (t0 + t1) / 2
+                rows.append([h.on(th, mid + (t - mid) * (1 - squeeze), 0.05 + 0.10 * math.sin(math.pi * v) + 0.045 * (j % 2) + 0.03 * (1 - v)) for v, t in ((v / 4, t0 + (t1 - t0) * v / 4) for v in range(5))])
+            o = sheet(rows, mat if (k + j) % 4 else "iron", 0.05)
+            p.append(o)
+            for i in (0.6, 7.4):
+                th = a + (c - a) * i / 8
+                p += [ball(0.036, "copper" if k % 2 else "iron", h.on(th, t0 + (t1 - t0) * v, 0.13 + 0.10 * math.sin(math.pi * v) + 0.045 * (j % 2)), u=6, v=4) for v in (0.22, 0.5, 0.78)]
+    p += [tube([h.on(th, i / 9, -0.10) for i in range(10)], 0.055, "iron", sides=6, subdiv=1) for th in (-1.1, -0.6, -0.1, 0.4, 0.9)]
+    p.append(shell(h, off=-0.04, mat="soot"))
+    for x in (-3.15, 3.15):
+        top = h.on(-1.2 if x > 0 else 1.2, 0.93, -0.1)
+        p.append(log([(top.x, top.y - 0.1, 0), (top.x, top.y, top.z)], [0.15, 0.12], seed=int(x)))
+        p.append(lashing((top.x, top.y - 0.02, top.z - 0.25), (0, 0, 1), 0.13, "wool", 5))
+    # anvil on its stump, trough, wheel, and everything hung where a hand finds it
+    A = Vector((-0.9, -0.9, 0))
+    p += [xf(o, A) for o in (cyl(0.36, 0.52, "bark", 14, 0.03, 1), cyl(0.33, 0.015, "slab", 14, 0, 0, loc=(0, 0, 0.52)), b((0.42, 0.26, 0.12), "iron", (0, 0, 0.53), bevel=0.02), b((0.24, 0.18, 0.12), "iron", (0, 0, 0.64), bevel=0.02), b((0.62, 0.26, 0.15), "iron", (-0.02, 0, 0.76), bevel=0.025), xf(cyl(0.12, 0.42, "iron", 10, 0.01, 1, r2=0.02), (0.28, 0, 0.84), (0, 90, 0)))]
+    p += [xf(o, (1.1, -0.75, 0)) for o in barrel(0.95)]
+    p.append(xf(cyl(0.24, 0.02, "sky", 12, 0, 0), (1.1, -0.75, 0.66)))
+    W = Vector((2.35, -0.4, 0))
+    p += [xf(cyl(0.42, 0.13, "stone", 20, 0.02, 1), (W.x - 0.065, W.y, 0.72), (0, 90, 0))] + [log([(W.x + sx * 0.2, W.y + sy * 0.34, 0), (W.x + sx * 0.15, W.y, 0.74)], 0.045, seed=3) for sx in (-1, 1) for sy in (-1, 1)]
+    p += [tube([(W.x - 0.3, W.y, 0.72), (W.x + 0.34, W.y, 0.72), (W.x + 0.34, W.y - 0.2, 0.60), (W.x + 0.46, W.y - 0.2, 0.60)], 0.025, "iron", sides=5, subdiv=1)]
+    p += [xf(o, (-2.0, 0.65, 0)) for o in table(1.6, 0.7, 0.86)]
+    p += [xf(tube([(r * math.cos(a), r * math.sin(a), 0) for a in (TAU * i / 14 for i in range(15))], 0.05, "red", sides=6, subdiv=1, cap=False), (-2.35 + i * 0.5, 0.62, 0.93)) for i, r in enumerate((0.17, 0.14, 0.17))]  # rings for the ropes
+    p.append(log([(-1.3, 1.45, 1.95), (1.9, 1.45, 1.95)], 0.045, seed=1))
+    for i in range(9):
+        x = -1.15 + i * 0.36
+        p.append(tube([(x, 1.40, 1.96), (x, 1.36, 1.35 - 0.12 * (i % 3))], 0.02, "iron" if i % 2 else "maple", sides=5, subdiv=1))
+        p.append(b((0.17, 0.08, 0.10) if i % 3 == 0 else (0.05, 0.05, 0.2), "iron", (x, 1.36, 1.22 - 0.12 * (i % 3)), bevel=0.012))
+    p += [xf(o, (0.35, -0.95, 1.95), (0, 0, 20), 1.3) for o in lantern()] + [tube([(0.35, -0.95, 2.5), h.on(0.1, 0.96, -0.1)], 0.012, "iron", sides=4, subdiv=1)]
+    for i in range(6):  # plates still to be used
+        p.append(b((0.9 - 0.05 * i, 0.62, 0.045), ("red", "iron", "teal")[i % 3], (3.0, -1.6, 0.05 * i), (0, 0, i * 11 - 20), bevel=0.012))
+    ROPES.clear()
+    coil(Vector((-2.9, -1.3, 0)), 0.34, 4, 0.06, seed=4)
+    return {"smithy": p}, {}, [((-0.9, -0.6, 1.9), 160, 0.3), ((0.35, -0.9, 1.9), 120, 0.15), ((-3.0, -0.2, 1.4), 200, 0.4)], ()
+
+
+def storehouse():
+    """A closed hand: what it holds, it keeps for everyone. It stands on stone mushrooms, which mice can't climb."""
+    big = Hand(1, -0.35, 2.75, 3, 2.85, 2.35, 2.75, 0.95, 2.6, 90, skew=0.15, foot=0.95, fingers=4, each=3, seed=51)
+    low = Hand(-1, -0.15, 2.65, 3, 2.7, 2.25, 2.35, 0.95, 2.3, 88, skew=0.15, foot=0.95, fingers=4, each=3, seed=52)
+    p = []
+    for h in (big, low):
+        hood(h)
+        lip(h, 0.12)
+        p.append(shell(h))
+        p += ribs(h, (-0.8, 0, 0.8), tips=0.4)
+        P = [h.m @ Vector((*(h.surf(-1.45 + 2.9 * i / 16, 0.0) * 0.98).xy, 0.86)) for i in range(17)]
+        p.append(tube(P, 0.12, "maple", sides=7, subdiv=1))
+    for i, (x, y) in enumerate(((-1.9, -1.7), (0, -2.35), (1.9, -1.7), (-2.35, 0.4), (2.45, 0.4), (-1.4, 2.2), (1.5, 2.2), (0, 0.2))):
+        p.append(lathe([(0.24, -0.05), (0.19, 0.25), (0.15, 0.55), (0.40, 0.58), (0.36, 0.70), (0.18, 0.80), (0.05, 0.82)], "stone", sides=12, loc=(x, y, 0), rot=(0, 0, i * 31)))
+    p.append(b((4.4, 4.6, 0.12), "plank", (0, 0, 0.80), bevel=0.02))
+    # between the fingertips a round hatch, closed with a wheel
+    c = Vector((0, -2.78, 2.02))
+    p.append(b((2.7, 0.10, 2.4), "plank", (0, -2.58, 0.85), bevel=0.02))
+    p.append(tube([c + Vector((1.0 * math.cos(a), 0, 1.0 * math.sin(a))) for a in (TAU * i / 26 for i in range(27))], 0.12, "maple", sides=7, subdiv=1, cap=False))
+    for k in range(6):
+        x = -0.80 + k * 0.32
+        tall = 2 * math.sqrt(max(0.05, 0.94 ** 2 - x * x))
+        p.append(b((0.31, 0.08, tall), "teal", (x, c.y + 0.02, c.z - tall / 2), bevel=0.015))
+    p.append(tube([c + Vector((0.34 * math.cos(a), -0.14, 0.34 * math.sin(a))) for a in (TAU * i / 16 for i in range(17))], 0.045, "red", sides=6, subdiv=1, cap=False))
+    p += [tube([c + Vector((0.34 * math.cos(a), -0.14, 0.34 * math.sin(a))), c + Vector((-0.34 * math.cos(a), -0.14, -0.34 * math.sin(a)))], 0.03, "red", sides=5, subdiv=1) for a in (0.3, 0.3 + math.pi / 3, 0.3 + 2 * math.pi / 3)]
+    p += [b((1.7, 0.07, 0.10), "iron", (0, c.y - 0.03, c.z + z), bevel=0.01) for z in (-0.55, 0.45)]
+    # a ramp with treads, a hoist over the hatch
+    for k in range(2):
+        o = b((0.62, 2.0, 0.08), "plank", (0, 0, 0), bevel=0.02)
+        p.append(xf(o, ((k - 0.5) * 0.65, -3.66, 0.46), (24, 0, 0)))
+    p += [xf(b((1.2, 0.07, 0.05), "maple", bevel=0.01), (0, -4.36 + i * 0.36, 0.20 + i * 0.16), (24, 0, 0)) for i in range(5)]
+    top = Vector((0, -2.6, 4.15))
+    p.append(log([(0, 0.0, 4.6), (0, -1.6, 4.45), (0, -3.6, 4.25)], [0.13, 0.12, 0.09], seed=2))
+    p += [cyl(0.15, 0.10, "red", 14, 0.02, 1, loc=(-0.05, -3.35, 3.98), rot=(0, 90, 0)), tube([(0.0, -3.50, 4.0), (0.0, -3.50, 1.5)], 0.018, "linen", sides=4, subdiv=1), tube([(0, -3.2, 4.0), (0.35, -2.7, 2.6), (0.95, -2.5, 1.25)], 0.018, "linen", sides=4, subdiv=2)]
+    p += [xf(o, (0, -3.50, 0.80)) for o in sack(1.0)]
+    # what has just come in
+    for i, (x, y, s_) in enumerate(((2.0, -3.3, 1.0), (2.55, -3.0, 0.9), (2.3, -3.75, 0.8))):
+        p += [xf(o, (x, y, 0), (0, 0, i * 50)) for o in sack(s_, 0.95)]
+    p += [xf(o, (-1.9, -3.4, 0)) for o in barrel(1.0)] + [xf(o, (-2.5, -3.0, 0)) for o in barrel(0.85)] + [xf(o, (-1.45, -3.95, 0)) for o in basket("apple", 5, 1.2)]
+    coil(Vector((-3.0, -3.7, 0)), 0.36, 4, 0.055, seed=6)
+    p += [xf(o, (-0.95, -2.75, 2.55), (0, 0, 10), 1.3) for o in lantern()] + [tube([(-0.95, -2.75, 3.1), (-0.85, -2.5, 3.25)], 0.014, "iron", sides=4, subdiv=1)]
+    return {"keep": p}, {}, [((-0.7, -3.1, 2.4), 60, 0.1)], ()
 
 
 # ------------------------------------------------------------------ the home being built
@@ -651,7 +884,8 @@ def game_view(at=(0, 0, 0.8), zoom=1.0):
     return (at[0], at[1] - math.cos(p) * d, at[2] + math.sin(p) * d), at
 
 
-HOMES = {"loaf": loaf_home, "kettle": kettle_home, "foxes": foxes_home, "hare": hare_home, "site": site_home}
+HOMES = {"loaf": loaf_home, "kettle": kettle_home, "foxes": foxes_home, "hare": hare_home, "chapel": chapel, "smithy": smithy, "keep": storehouse, "site": site_home}
+SMALL = ("chapel", "smithy", "keep")  # seen from further off, so half the texture
 CLOTH = {"kettle": ("#26406e", "#3f66a0", "#7da2cc"), "foxes": ("#4a3a72", "#71589e", "#a892c8"), "hare": ("#2c5a44", "#4b8562", "#8cb890")}
 
 
@@ -716,7 +950,7 @@ def main():
         straw.data.materials.clear()
         straw.data.materials.append(plain)
         straw.select_set(True)
-    bake(f"hold_{name}", everything, res=2048, spp=10, emissive=True, margin=0.002, draft=draft, settle=with_straw)
+    bake(f"hold_{name}", everything, res=1024 if name in SMALL and not draft else 2048, spp=10, emissive=True, margin=0.002, draft=draft, settle=with_straw)
     print("of rope:", sum(len(q.vertices) - 2 for q in straw.data.polygons), "tris")
     # the picture itself, on one short piece
     ROPES.clear()

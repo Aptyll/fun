@@ -74,6 +74,8 @@ export interface PatchOptions {
   keep?: string;
   /** What glows are windows and lanterns of a village, so they are dark until its light reaches them. */
   hearth?: boolean;
+  /** Share of its own colour it holds on to while its village sleeps, 0 to 1. */
+  keeps?: number;
   /** Trunks and boughs: see-through where they would hide the hero. */
   branch?: boolean;
   /** Like `branch`, but only for what rises above head height, such as pillars: low stone hides nobody. */
@@ -204,7 +206,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           // It touches the ground first and climbs from there: walls, windows, roofs and crowns, one after the other
           inside = uFront.z - length(vWPos.xz - uFront.xy) - (texture2D(uNoise, vWPos.xz*0.09).r - 0.5)*3.0 - clamp(vWPos.y, 0.0, 9.0)*0.6;
           woke = smoothstep(0.0, 2.8, inside);
-          ${o.hero ? '' : 'diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15))*vec3(0.74, 1.0, 1.30), uFade*(1.0 - woke));'}
+          ${o.hero ? '' : `diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15))*vec3(0.74, 1.0, 1.30), uFade*(1.0 - woke)*${(1 - (o.keeps ?? 0)).toFixed(2)});`}
         }` : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${o.snow || o.surface ? `
