@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 const require = createRequire(import.meta.url), { chromium } = (() => { try { return require('playwright'); } catch { return require('playwright-core'); } })();
 
 const VIEWS = {
-  autumn: ['key', 'road', 'plaza', 'east'],
+  autumn: ['key', 'road', 'plaza', 'east', 'ledge'],
   bellfrost: ['arrive', 'cabin', 'lake'],
   moonwater: ['key', 'bridge', 'plaza'],
   reach: ['arch', 'ship', 'oasis', 'basin', 'pier'],

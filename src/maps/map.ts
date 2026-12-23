@@ -52,6 +52,9 @@ export interface MistPlan {
 /** Ground there are footstep sounds for. */
 export type Footing = 'grass' | 'stone' | 'metal' | 'snow' | 'sand' | 'wood';
 
+/** An optional place off the road. The first time the hero stands within `r` of `at`, its line from src/story/lines.ts is shown. */
+export interface Hidden { id: string; at: [x: number, z: number]; r: number }
+
 /** One place in the game. Add it to the list in src/maps/index.ts. */
 export interface MapDef {
   id: string;
@@ -100,6 +103,8 @@ export interface MapDef {
   wildlife?: WildlifePlan;
   /** Where fights happen. Left out: a peaceful place. */
   encounters?: Encounter[];
+  /** Side places worth finding. */
+  hidden?: Hidden[];
   /** Everything specific to the map. Runs after the ground and paving exist. */
   build(A: Assets): THREE.Object3D[];
   /** Extra objects for the glow layer, drawn after the mist: water, falls, light. `pipe.soft` holds the finished world's depth and colour. */
