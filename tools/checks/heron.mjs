@@ -19,14 +19,15 @@ export default {
     if (boss.now.state !== 'asleep') return `It was ${boss.now.state} with the hero far away`;
     hero.place(...heronAt.near, -1.6);
     if (!heronRun(8, () => boss.now.state === 'ready')) return `It never finished waking (${boss.now.state})`;
+    hero.stats.set('check', { add: { health: 1000 } }); // two heavy blows fell a hero without gear
   },
   'its flood strikes whoever stands in the water, and nobody on a dry millstone': () => {
     const { boss, hero, fight } = fun, b = boss.now, stones = b.stones;
     fight.strike(b, { from: hero, damage: 1e5, kind: 'test' });
     if (b.part !== 1) return `A huge blow took it to part ${b.part + 1}`;
     const surge = (x, z) => {
-      if (!heronRun(50, () => { hero.health.heal(1000); hero.place(x, z, 0); return b.state === 'ready' && b.flooded; })) return 'never';
-      hero.health.heal(1000); b.begin('surge');
+      if (!heronRun(50, () => { hero.health.heal(2000); hero.place(x, z, 0); return b.state === 'ready' && b.flooded; })) return 'never';
+      hero.health.heal(2000); b.begin('surge');
       let hurt = false;
       heronRun(4, () => { hurt ||= hero.health.ratio < 1; hero.place(x, z, 0); return !b.surging; });
       return hurt ? 'hurt' : 'dry';
@@ -42,9 +43,9 @@ export default {
   'a millstone holds its bill fast, and water does not': () => {
     const { boss, hero } = fun, b = boss.now;
     const dive = (x, z) => {
-      if (!heronRun(20, () => { hero.health.heal(1000); hero.place(x, z, 0); return b.state === 'ready'; })) return 'It never came to rest';
+      if (!heronRun(20, () => { hero.health.heal(2000); hero.place(x, z, 0); return b.state === 'ready'; })) return 'It never came to rest';
       b.begin('dive');
-      return heronRun(6, () => { hero.health.heal(1000); hero.place(x, z, 0); return b.act?.name === 'stuck' && b.open; });
+      return heronRun(6, () => { hero.health.heal(2000); hero.place(x, z, 0); return b.act?.name === 'stuck' && b.open; });
     };
     const s = b.stones[0];
     if (dive(s.x, s.z) !== true) return 'Lured onto a stone, it did not get stuck';
@@ -53,7 +54,7 @@ export default {
   },
   'struck hard while it drinks, it chokes': () => {
     const { boss, hero, fight } = fun, b = boss.now;
-    const keep = () => { hero.health.heal(1000); hero.place(b.middle.x, b.middle.z, 0); };
+    const keep = () => { hero.health.heal(2000); hero.place(b.middle.x, b.middle.z, 0); };
     if (!heronRun(20, () => { keep(); return b.state === 'ready'; })) return 'It never came to rest';
     b.begin('drink');
     if (!heronRun(3, () => { keep(); return b.open; })) return 'It never began to drink';
@@ -78,14 +79,15 @@ export default {
     const { boss, hero, fight } = fun, b = boss.now, seen = new Set();
     hero.place(...heronAt.near, -1.6);
     heronRun(8, () => b.state === 'ready');
-    for (let i = 0; i < 60 && !b.health.dead; i++) { hero.health.heal(1000); seen.add(b.part); fight.strike(b, { from: hero, damage: 1e6, kind: 'test' }); heronRun(1); }
+    for (let i = 0; i < 60 && !b.health.dead; i++) { hero.health.heal(2000); seen.add(b.part); fight.strike(b, { from: hero, damage: 1e6, kind: 'test' }); heronRun(1); }
     if (!b.health.dead) return `It was still fighting in part ${b.part + 1} after a minute of huge blows`;
     if (!(seen.has(1) && seen.has(2))) return `Parts seen: ${[...seen].map((p) => p + 1)}`;
-    hero.health.heal(1000);
+    hero.health.heal(2000);
     if (!heronRun(40, () => b.fountain)) return 'It never began to pour';
     heronRun(6);
     if (hero.health.ratio < 1) return 'It hurt the hero after being freed';
     if (b.level > 0.001) return 'The court stayed under water';
+    hero.stats.set('check');
     const got = fun.loot.loot.lying.map((l) => l.item.rarity);
     fun.loot.leave(); fun.loot.gear.reset(); // the checks after this one start without gear
     if (got.length !== 6 || !got.includes('legendary')) return `Its rewards were ${got.join(', ') || 'missing'}`;
