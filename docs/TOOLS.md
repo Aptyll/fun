@@ -27,6 +27,7 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | `frame.mjs` | The processor's work per frame in a big fight, the same fight every time. `--profile=20` lists the dearest functions, see [PERFORMANCE.md](PERFORMANCE.md) |
 | `governor.mjs` | Plays the automatic quality level against made-up machines. Needs nothing but Node |
 | `gamepad.mjs` | Checks controller support with a simulated controller |
+| `play.mjs` | Plays the first hour from the title to the lit lamp with real key presses, and stops at the first thing that goes wrong. Run it after changing quests, talks, portals, scenes or keys |
 | `firsthour.mjs`, `quests.mjs` | Play the first quest, and those of the four later maps, from start to finish, and take pictures |
 | `keep-old.mjs` | Runs on GitHub when publishing: keeps the code of versions replaced in the last 12 hours, so an update does not break a game in progress |
 | `settle.mjs` | Settles clashes where both sides only added to the same list. The merge line uses it; by hand, in the middle of a merge: `node tools/settle.mjs` |
@@ -65,6 +66,7 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | `fx.mjs`, `abilities.mjs`, `legends.mjs` | Combat effects, ability forms (*built*) and the powers of gear (*built*), moment by moment |
 | `brawl.mjs` | *Built*. One staged fight on every map, with a number for how clearly enemy warnings stand out |
 | `kill.mjs` | How each enemy ends: later moments side by side, eight at once, or a film |
+| `lives.mjs` | What enemies do before they notice anybody: moments of each round side by side, at game size, close up, in plain black, or as they look up and wake |
 | `windups.mjs` | The pose before each blow: moments side by side, with the warnings, without them, or in plain black |
 | `fight.mjs`, `elites.mjs`, `boss.mjs` | A fight, an elite with a chosen power, each move of a boss |
 | `storm.mjs` | A storm of falling stars with a simple player in it, and how it went |

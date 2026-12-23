@@ -175,7 +175,7 @@ export class Padcroak extends Enemy {
   private hideTongue() { this.body.pose('tongue', 0, 0, 0, 0, 0, 0, 1e-3); this.body.pose('tongue_tip', 0, 0, 0, 0, 0, 0, 1e-3); }
 
   protected animate(dt: number) {
-    const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.9 + this.home.z, asleep = state === 'asleep', s = body.root.scale.x;
+    const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.9 + this.home.z, asleep = this.hiding, s = body.root.scale.x;
     const swell = state === 'swell' ? ease(0, 0.26, age) * (0.92 + 0.08 * ease(0.26, SWELL, age)) : 0, squat = state === 'squat' ? ease(0, 0.2, age) : 0, shoot = state === 'swell' ? ease(SWELL - SHOOT, SWELL, age) : 0, flop = state === 'flop', flat = state === 'splat' ? 1 - ease(SPLAT - 0.3, SPLAT, age) : 0;
     const out = state === 'reel' || state === 'stuck', hit = state === 'stagger' ? 1 - ease(0.1, 0.5, age) : 0;
     this.hide = damp(this.hide, asleep ? 1 : 0, asleep ? 4 : 13, dt);
@@ -189,7 +189,7 @@ export class Padcroak extends Enemy {
     this.bright = damp(this.bright, asleep ? Math.max(0, Math.sin(t * 0.9 + seed) - 0.85) * 3 : 0.9 + this.swell * 2.4 + squat * 1.5 - flat * 0.4, 16, dt);
     body.glow = this.bright;
 
-    const breath = Math.sin(t * 2.6 + seed), H = this.hide, croak = asleep ? 0 : Math.max(0, Math.sin(t * 1.3 + seed)) ** 6 * 0.35;
+    const breath = Math.sin(t * 2.6 + seed), H = this.hide, croak = this.asleep ? 0 : Math.max(0, Math.sin(t * 1.3 + seed)) ** 6 * 0.35;
     const shake = this.swell * Math.sin(t * 44) * 0.012 + (state === 'stuck' && age > 0.5 ? Math.sin(t * 26) * 0.05 : 0);
     body.pose('body', this.tilt, 0, shake + hit * Math.sin(age * 20) * 0.15, 0, breath * 0.012 - H * 0.84 - this.squash * 0.2 + this.swell * 0.12 + this.air / s, -this.swell * 0.2 - this.crouch * 0.14 + (out ? 0.1 : 0));
     body.stretch('body', 1 + this.crouch * 0.16, 1 - this.crouch * 0.24, 1 + this.crouch * 0.06); // pressed flat before it jumps

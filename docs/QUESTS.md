@@ -17,7 +17,7 @@ No quest is ever needed to travel: every portal works from the start.
 
 The hero wakes in the orchard east of the clearing (`src/maps/autumn/orchard.ts`). Nobody speaks there and nothing is written on screen:
 apples rolled down the lane and the last burning lamp lead on, and the teleporter dims itself until Barnaby has been met. The guiding light helps only after 40 seconds.
-Walk the whole path by script with `node tools/firsthour.mjs`. `quests.mark` says where the next goal lies, for a map of the land.
+Walk the whole path by script with `node tools/firsthour.mjs`, for pictures and times. `node tools/play.mjs` plays it with real keys and finds what the checks can't, such as a key press that counts twice. `quests.mark` says where the next goal lies, for a map of the land.
 
 1. Barnaby calls out once by the last burning lamp, tells of Hearthwick and its forty people, and sends the hero to the Gatewarden. After that the road is quiet.
 2. The Gatewarden, freed, gives back the lamp's wick. `found` already keeps that, so a boss freed early or in an old save counts.

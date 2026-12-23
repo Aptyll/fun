@@ -21,6 +21,8 @@ import { Galewing } from './galewing';
 import { Geodling } from './geodling';
 import { Gusts } from './gusts';
 import { Hazards } from './hazards';
+import { LanternLight } from './lifethings';
+import { Life, type Plan } from './lives';
 import { Lampwright } from './lampwright';
 import { Nightbloom } from './nightbloom';
 import { Padcroak } from './padcroak';
@@ -54,7 +56,7 @@ export interface Encounter {
   /** Seconds of quiet before the last wave: it waits until everyone else is beaten, so the hero can breathe, wins back some health and knows that something is coming. */
   breath?: number;
 }
-export interface Spot { kind: Kind; x: number; z: number; /** Stronger, with a power: this one, or any that suits it. */ elite?: boolean; power?: PowerName; noLoot?: boolean }
+export interface Spot { kind: Kind; x: number; z: number; /** Busy with something of its own until it is roused, instead of hiding. */ life?: Plan; /** Stronger, with a power: this one, or any that suits it. */ elite?: boolean; power?: PowerName; noLoot?: boolean }
 
 const APART = 0.42; // seconds between two blows, long enough to dodge one and see the next
 const ASIDE = 9; // metres from the hero at which someone else's fight does not concern them
@@ -81,6 +83,8 @@ export class Enemies {
   private models: Partial<Record<Kind, Model>> = {};
   all: Enemy[] = [];
   private standing: Enemy[] = [];
+  private lives: Life[] = [];
+  private lamp: LanternLight;
   private hazards: Hazards; private beams: Beams; private gusts: Gusts; private shelter: Shelter; private bars: Bars;
   private light: EliteFx; private names: Names; private powers: Power[] = [];
   /** Decides about unplanned elites, 0 to 1. Tests and pictures set it to `() => 1`, so nothing comes by chance. */
@@ -110,6 +114,7 @@ export class Enemies {
     this.beams = new Beams(pipe, glow);
     this.gusts = new Gusts(pipe, glow);
     this.shelter = new Shelter(pipe, glow);
+    this.lamp = new LanternLight(pipe, glow);
     this.bars = new Bars(glow);
     this.light = new EliteFx(pipe, glow, fight, this.prey);
     this.names = new Names(camera);
@@ -185,12 +190,13 @@ export class Enemies {
   get awake() { return this.standing.filter((e) => e.hunting); }
 
   /** Scenes hide everyone for a while. */
-  show(on: boolean) { this.shown = on; for (const e of this.all) e.body.root.visible = on; }
+  show(on: boolean) { this.shown = on; for (const e of this.all) e.body.root.visible = on; for (const l of this.lives) l.show(on); if (!on) this.lamp.set(0); }
 
   clear() {
     for (const p of this.powers) p.dispose();
     for (const e of this.all) e.dispose();
-    this.powers = []; this.light.clear(); this.names.clear();
+    for (const l of this.lives) l.dispose();
+    this.lives = []; this.lamp.set(0); this.powers = []; this.light.clear(); this.names.clear();
     this.due = []; this.all = []; this.standing = []; this.fights = []; this.waiting = [];
     this.hazards.clear();
     this.heat = 0; this.lastTurn = -1e9;
@@ -203,6 +209,9 @@ export class Enemies {
     const risen = !all.some((s) => s.elite) && all.length >= PACK && level > 1 && this.luck() < (again ? CHANCE.again : CHANCE.first) ? late[Math.floor(this.luck() * late.length)] : null;
     const rank = (s: Spot, w: Spot[]) => (s.elite || s === risen ? { level, elite: true, power: (!again && s.power) || pickPower(s.kind, w.length < 2, this.luck) } : { level, elite: false });
     const waves = plan.waves.map((w) => w.map((s) => this.spawn(s.kind, s.x, s.z, rank(s, w), s.noLoot)));
+    for (const l of this.lives) if (l.fight === plan) l.dispose();
+    this.lives = this.lives.filter((l) => l.fight !== plan);
+    plan.waves.forEach((w, i) => w.forEach((s, j) => { if (s.life) this.lives.push((waves[i][j].life = new Life(s.life, plan, waves[i][j], this.arena.fx, this.scene, this.lamp))); }));
     return { plan, level, first, wave: 0, waves, on: false, since: 0, done: 0, quiet: 0, falls: 0, company: 0 };
   }
 

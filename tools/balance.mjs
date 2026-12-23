@@ -78,7 +78,7 @@ function install() {
   const SKILLS = [[move('around'), AFAR ? 3.4 : 2.4], ...(AFAR ? [] : [[move('arrive'), 6]]), [move('ahead'), ARCHER ? 11 : 7], [move('call'), 9]];
 
   // the boss stands apart from the ordinary fights; here it is simply the sixth
-  const { boss } = fun, BOSS = PLANS.length, TIER = Object.keys(places.MAPS).indexOf(map.id), extra = fun.tier();
+  const { boss } = fun, BOSS = PLANS.length, TIER = Object.values(places.MAPS).filter((m) => m.encounters?.length).indexOf(map), extra = fun.tier();
   const GUARD = { autumn: { at: [-50, 9], from: [-43, 8], wake: 0 }, glasswood: { at: [-47, -1], from: [-42, 3], wake: 0 },
     bellfrost: { at: [2.2, -2.8], from: [4.6, 3.4], wake: 0 },
     reach: { at: [-70.0, -1.0], from: [-63.0, -1.0], wake: 0 } }[map.id]; // in front of its post, close enough to wake it. The Heron is not here: this player doesn't know to climb out of its flood
@@ -332,7 +332,7 @@ const ids = await (async () => { return flags.only ? flags.only.split(',').map(N
 
 for (const who of skills) for (let r = 0; r < runs; r++) {
   if (mode === 'fights') for (const i of ids) jobs.push({ who, order: [i], single: true, packed: 'packed' in flags });
-  else jobs.push({ who, order: mode === 'road' && map === 'autumn' ? [0, 1, 4, 6] : null /* all, in the page's own order. The other maps have no list of their own, so there the road is the whole map */, single: false, packed: true });
+  else jobs.push({ who, order: mode === 'road' && map === 'autumn' ? [0, 3, 5] : null /* all, in the page's own order. The other maps have no list of their own, so there the road is the whole map */, single: false, packed: true });
 }
 const results = [];
 await Promise.all(pages.map(async (page) => {
@@ -345,7 +345,7 @@ await browser.close(); game.close();
 if (flags.json) writeFileSync(flags.json, JSON.stringify(results));
 
 const mean = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length), pct = (v) => `${Math.round(v * 100)}%`, col = (v, n = 9) => String(v).padStart(n);
-const NAMES = { autumn: ['1 lone Rustling', '2 road pack', '3 south Scrapjaw', '4 north path', '5 plaza', '6 ledge below', '7 Gatewarden'], glasswood: ['1 Geodling', '2 Prismsnail', '3 south path', '4 last stand', '5 Great Snuffer'] }[map] ?? [];
+const NAMES = { autumn: ['1 road pack', '2 south Scrapjaw', '3 north path', '4 plaza', '5 ledge below', '6 Gatewarden'], glasswood: ['1 Geodling', '2 Prismsnail', '3 south path', '4 last stand', '5 Great Snuffer'] }[map] ?? [];
 for (const who of skills) {
   const mine = results.filter((r) => r.who === who);
   console.log(`\n${who}, ${mode}, ${runs} runs${bonus.damage || bonus.health ? `, +${pct(bonus.damage)} damage +${pct(bonus.health)} health` : ''}`);
