@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
+import { wrap } from '../game/ease';
 import { GLASS } from '../maps/glasswood/crystal';
 import { twin, U } from '../render/material';
 import { ENDING } from '../story/lines';
@@ -121,8 +122,7 @@ export const ending = (great?: () => GreatLamp | null | undefined): Script => (s
       if (!arrived && t > 0.8) steer.set(dx / far, 0, dz / far).multiplyScalar(0.21 * Math.min(1, 0.35 + far)); else steer.set(0, 0, 0);
       if (arrived) {
         if (t > KNEEL - 0.4) { hero.pos.x += dx * Math.min(1, dt * 5); hero.pos.z += dz * Math.min(1, dt * 5); }
-        const turn = Math.atan2(Math.sin(FACING - hero.heading), Math.cos(FACING - hero.heading));
-        hero.heading += turn * (1 - Math.exp(-4 * dt));
+        hero.heading += wrap(FACING - hero.heading) * (1 - Math.exp(-4 * dt));
       }
       // --- the body
       hero.staged = t < KNEEL ? hold(GAZE, ramp(4.6, 6, t)) : t < WAKE + 0.9 ? lay(giveUp, t - KNEEL) : lay(wake, t - WAKE - 0.9, 1 - ramp(wake.length - 0.2, wake.length + 0.6, t - WAKE - 0.9));

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Assets } from '../world/assets';
 import type { Combat, Fighter, Hit } from '../game/combat';
+import { wrap } from '../game/ease';
 import { Health } from '../game/health';
 import type { Loot } from '../loot/loot';
 import { type CombatFx, type Rarity, type Surface } from '../world/combatfx';
@@ -78,7 +79,7 @@ export class FxPreview {
     const d = near(this.dummies.filter((o) => !o.health.dead), (o) => o.pos);
     if (!d) return want.set(0, 0, 0);
     want.copy(d.pos).sub(hero.pos).setY(0);
-    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(want.x, want.z) - hero.heading), Math.cos(Math.atan2(want.x, want.z) - hero.heading)));
+    const off = Math.abs(wrap(Math.atan2(want.x, want.z) - hero.heading));
     if (want.length() > 2.0 || off > 0.4) return want.normalize().multiplyScalar(0.85);
     if (this.time > this.nextBlow) { hero.act('attack'); this.nextBlow = this.time + 0.36; }
     return want.set(0, 0, 0);
