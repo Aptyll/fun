@@ -7,6 +7,7 @@
 | Always | Hero's health, one slim bar at the bottom centre | The one number that ends a run |
 | Below 30% health | Red screen edges | The player watches the hero, not the bar |
 | After an enemy is hurt | A thin bar over that enemy, gone when it dies or recovers | Shows whether to press on or back off |
+| During a boss fight | Its name and one slim bar at the top, with a notch where the fight changes; its few spoken lines | Shows how far the fight has come and when to expect something new |
 | When loot drops | A light beam in the rarity colour, and its name on approach | Loot is the reward, so the world announces it |
 | Always | Three small abilities beside the health bar, filling as they become ready | When to use one is a choice made every few seconds |
 | Only while playing by touch | A thumb stick where the thumb lands, attack, dodge and one button per bound skill; menus top right | Glass has no keys. Health moves to the top, because thumbs cover the bottom |
