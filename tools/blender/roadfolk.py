@@ -46,37 +46,58 @@ def barnaby():
     cuffs(v, "berry", 0.93, 0.071, 0.034)
     v.hands(slim=1.05, claw=0.42, rough=1.35, tris=660)
     shawl(v, (0, -0.020, 1.180), 0.128, 0.122, 0.040, "teal", 2100, tail=(tail_on(B, 26, 0.76, 1.13, 0.074, 0.080), 11), knot=((0.075, -0.155, 1.140), (0.040, 0.034, 0.036)))
-    # his whole shop, on a frame of ash wood
+    # his whole shop, in one round bundle wider than himself: roped canvas, patched with whatever was left over
     back = lambda x, y, z: V((x, 0.235 + y, z))
-    parts = []
+    c, R = np.array((0.0, 0.310, 1.150)), np.array((0.415, 0.330, 0.470))
+    ropes = [math.radians(k * 45 + 20) for k in range(8)]
+
+    def bundle(p, grow=0.0):
+        q = (p - c) / R
+        r = np.linalg.norm(q, axis=1)
+        a = np.arctan2(q[:, 0], q[:, 2])
+        far = np.clip(np.arccos(np.clip(q[:, 1] / np.maximum(r, 1e-6), -1, 1)) / math.radians(60), 0, 1.4)
+        full = 0.030 * (np.abs(np.sin((a - ropes[0]) * 4)) ** 0.6 - 0.6) * S2(far / 0.5) - 0.024 * np.exp(-((far - 1.0) / 0.10) ** 2)  # it swells between the ropes
+        full += 0.006 * np.sin(q[:, 0] * 11 + q[:, 2] * 7) + 0.004 * np.sin(q[:, 2] * 19 - q[:, 0] * 9)
+        return np.maximum((r - 1) * R.min() - full - grow, 0.262 - p[:, 1])
+    v.by(model(bundle, c - R - 0.06, c + R + 0.06, 0.0105, "brown", 2600), "chest")
+
+    def on(far, a):  # a place on the bundle: degrees from its hindmost point, and the way round
+        f = math.radians(far)
+        d = np.array((math.sin(f) * math.sin(a), math.cos(f), math.sin(f) * math.cos(a)))
+        lo, hi = 0.5, 1.4
+        for _ in range(18):
+            m = (lo + hi) / 2
+            lo, hi = (m, hi) if bundle((c + d * R * m)[None])[0] < 0 else (lo, m)
+        return V(c + d * R * (lo + 0.012))
+    for a in ropes:
+        v.by(tube([on(f, a) for f in (3, 20, 40, 60, 78, 92)], 0.0125, "straw", 6, subdiv=2), "chest")
+    v.by(tube([on(60, k * TAU / 32) for k in range(33)], 0.0125, "straw", 6, subdiv=1), "chest")
+    v.by(ball(on(0, 0), 0.030, "straw", sides=10), "chest")
+    for a0, a1, f0, f1, cloth_ in ((22, 62, 24, 56, "mustard"), (158, 198, 64, 88, "teal"), (-66, -28, 64, 90, "berry"), (-112, -72, 26, 55, "slate")):
+        v.by(sheet(lambda s, t: on(f0 + (f1 - f0) * t, math.radians(a0 + (a1 - a0) * s)) * 1.0 + V((0, 0.004, 0)), 7, 6, cloth_, 0.010), "chest")
+        edge = [(s, 0.08) for s in (0.1, 0.3, 0.5, 0.7, 0.9)] + [(s, 0.92) for s in (0.1, 0.3, 0.5, 0.7, 0.9)]
+        v.by(stitches([on(f0 + (f1 - f0) * t, math.radians(a0 + (a1 - a0) * s)) + V((0, 0.012, 0)) for s, t in edge], "thread"), "chest")
+    # what would not go in: a blanket across the top, and maps standing up behind it
     for s in (-1, 1):
-        parts.append(tube([back(s * 0.200, 0.02, 0.62), back(s * 0.205, 0.02, 1.10), back(s * 0.200, 0.035, 1.62)], 0.0165, "wood", 8, subdiv=2))
-        parts.append(tube([back(s * 0.200, 0.02, 0.68), back(s * 0.200, 0.235, 0.672)], 0.0145, "wood", 8, subdiv=1))
-        v.by(tube([B.on(180 - s * 38, 0.84, 0.05), B.on(s * 72, 0.92, 0.046), B.on(s * 46, 1.06, 0.056), V((s * 0.135, -0.01, 1.232)), back(s * 0.155, 0.02, 1.16)], 0.0165, "hide", 7, subdiv=5), v.torso)
-    for z in (0.68, 0.98, 1.30, 1.58):
-        parts.append(tube([back(-0.225, 0.022, z), back(0.225, 0.022, z)], 0.0125, "wood", 7, subdiv=1))
-    v.by(parts, "chest")
-    v.by([xf(box((0.40, 0.215, 0.32), "wood", 0.014), back(0, 0.135, 0.815))] + [xf(box((0.036, 0.226, 0.332), "hide", 0.008), back(x, 0.135, 0.815)) for x in (-0.125, 0.125)]
-         + [xf(box((0.17, 0.010, 0.040), "hide", 0.006), back(0, 0.246, 0.80)), ball(back(0, 0.252, 0.80), 0.012, "brass", sides=8)], "chest")
-    for z, r, w, c, d in ((1.065, 0.093, 0.62, "berry", 0.130), (1.230, 0.078, 0.54, "linen", 0.115)):
-        v.by(aim(cyl(r, w, c, 20, 0.024), back(-w / 2, d, z), (1, 0, 0)), "chest")
-        for s in (-1, 1):  # the end of a roll is a spiral
-            v.by(tube([back(s * (w / 2 + 0.002), d + math.sin(t) * r * (1 - t / 17) * 0.88, z + math.cos(t) * r * (1 - t / 17) * 0.88) for t in [k * 0.62 for k in range(25)]], 0.0052, "thread", 5, subdiv=1), "chest")
-            v.by(aim(arc(r - 0.004, r + 0.010, -0.014, 0.014, 0, 360, "hide", 20, 0.003, 0.003), back(s * w * 0.30, d, z), (1, 0, 0)), "chest")
-    for x, L, tilt, c in ((-0.115, 0.36, -9, "paper"), (-0.050, 0.30, 4, "linen"), (-0.150, 0.27, -20, "paper"), (0.010, 0.24, 13, "paper")):
-        o, d = back(x, 0.120, 1.285), V((math.sin(math.radians(tilt)), 0.12, 1)).normalized()
-        v.by([aim(cyl(0.028, L, c, 12, 0.005), o, d), aim(arc(0.027, 0.034, -0.008, 0.008, 0, 360, "berry", 12, 0.002, 0.002), o + d * L * 0.62, d)], "chest")
-    k = back(-0.330, 0.110, 0.855)  # the kettle that goes with good advice
+        v.by(tube([B.on(180 - s * 38, 0.84, 0.05), B.on(s * 72, 0.92, 0.046), B.on(s * 46, 1.06, 0.056), V((s * 0.135, -0.01, 1.232)), back(s * 0.155, 0.04, 1.20)], 0.0175, "hide", 7, subdiv=5), v.torso)
+    z, r, w, d = 1.655, 0.098, 0.70, 0.030
+    v.by(aim(cyl(r, w, "berry", 20, 0.024), back(-w / 2, d, z), (1, 0, 0)), "chest")
+    for s in (-1, 1):  # the end of a roll is a spiral
+        v.by(tube([back(s * (w / 2 + 0.002), d + math.sin(t) * r * (1 - t / 17) * 0.88, z + math.cos(t) * r * (1 - t / 17) * 0.88) for t in [k * 0.74 for k in range(21)]], 0.0055, "thread", 4, subdiv=1), "chest")
+        v.by(aim(arc(r - 0.004, r + 0.011, -0.016, 0.016, 0, 360, "hide", 20, 0.003, 0.003), back(s * w * 0.29, d, z), (1, 0, 0)), "chest")
+    for x, L, tilt, m in ((-0.120, 0.44, -13, "paper"), (-0.045, 0.36, 3, "linen"), (-0.195, 0.33, -27, "paper"), (0.040, 0.40, 14, "paper"), (0.115, 0.30, 26, "linen")):
+        o, d_ = back(x, 0.145, 1.500), V((math.sin(math.radians(tilt)), 0.16, 1)).normalized()
+        v.by([aim(cyl(0.036, L, m, 12, 0.005), o, d_), aim(arc(0.035, 0.043, -0.010, 0.010, 0, 360, "teal", 12, 0.002, 0.002), o + d_ * L * 0.70, d_), aim(cyl(0.018, 0.004, "hide", 10, 0.001), o + d_ * (L - 0.001), d_)], "chest")
+    k = back(-0.430, 0.060, 0.860)  # the kettle that goes with good advice
     v.by([xf(lathe([(0.0, -0.085), (0.070, -0.085), (0.096, -0.030), (0.084, 0.040), (0.045, 0.070), (0.0, 0.076)], "iron", 20, 0.0), k), ball(k + V((0, 0, 0.088)), 0.015, "brass", sides=10),
           tube([k + V((-0.070, 0.02, -0.01)), k + V((-0.125, 0.03, 0.02)), k + V((-0.145, 0.035, 0.070))], [0.023, 0.016, 0.012], "iron", 9), tube([k + V((0, -0.076, 0.035)), k + V((0, -0.045, 0.135)), k + V((0, 0.045, 0.135)), k + V((0, 0.076, 0.035))], 0.0085, "brass", 7),
-          tube([k + V((0, 0, 0.128)), back(-0.225, 0.02, 1.0)], 0.006, "straw", 6)], "chest")
-    q = back(0.305, 0.100, 0.90)  # a pan and two spoons on the other side
-    v.by([aim(lathe([(0.0, 0.0), (0.062, 0.0), (0.082, 0.026), (0.076, 0.026), (0.058, 0.007), (0.0, 0.007)], "brass", 20), q, (1, 0.1, 0.05)), tube([q + V((0.012, 0, 0.074)), q + V((0.010, 0.0, 0.215))], 0.008, "iron", 7)], "chest")
+          tube([k + V((0, 0, 0.128)), back(-0.385, 0.05, 1.10)], 0.007, "straw", 6)], "chest")
+    q = back(0.435, 0.060, 0.900)  # a pan and a copper pot on the other side
+    v.by([aim(lathe([(0.0, 0.0), (0.072, 0.0), (0.096, 0.030), (0.089, 0.030), (0.067, 0.008), (0.0, 0.008)], "brass", 20), q, (1, 0.1, 0.05)), tube([q + V((0.012, 0, 0.088)), q + V((0.0, 0.0, 0.250))], 0.009, "iron", 7)], "chest")
+    e = back(0.330, 0.250, 0.700)
+    v.by([xf(lathe([(0.0, -0.065), (0.062, -0.065), (0.086, -0.020), (0.070, 0.045), (0.082, 0.060), (0.072, 0.060), (0.0, 0.050)], "brass", 18, 0.0), e), tube([e + V((-0.060, 0, 0.05)), e + V((-0.02, 0, 0.16)), e + V((0.060, 0, 0.05))], 0.006, "iron", 6)], "chest")
     # the bracket his lantern hangs from, over the left shoulder where he can see by it
-    v.by([tube([back(0.200, 0.035, 1.40), back(0.225, 0.06, 1.72), back(0.262, 0.02, 1.985), back(0.310, -0.10, 2.055), back(0.335, -0.215, 2.030)], [0.015, 0.014, 0.012, 0.010, 0.007], "iron", 8, subdiv=5), aim(cyl(0.022, 0.05, "brass", 10, 0.005), back(0.204, 0.04, 1.44), (0.1, 0.1, 1))], "chest")
-    # leaves that travel with him
-    for x, y, z, a in ((-0.16, 0.10, 1.165, 20), (0.10, 0.16, 1.158, 140), (0.17, 0.06, 0.968, 70)):
-        v.by(aim(sheet(lambda s, t: V(((s - 0.5) * 0.062 * math.sin(math.pi * min(1, 0.12 + 0.88 * t)), (t - 0.5) * 0.095, 0.014 * (2 * s - 1) ** 2 + 0.010 * t)), 4, 6, "apple", 0.004), back(x, y, z), V((0.2, 0.1, 1)), a), "chest")
+    v.by([tube([back(0.250, 0.060, 1.40), back(0.290, 0.06, 1.74), back(0.262, 0.02, 1.985), back(0.310, -0.10, 2.055), back(0.335, -0.215, 2.030)], [0.015, 0.014, 0.012, 0.010, 0.007], "iron", 8, subdiv=5), aim(cyl(0.022, 0.05, "brass", 10, 0.005), back(0.262, 0.06, 1.52), (0.1, 0.1, 1))], "chest")
     return v
 
 

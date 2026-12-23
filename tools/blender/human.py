@@ -286,6 +286,15 @@ class Human(Villager):
         lipfront = -0.440 + 0.085 * np.clip(x, 0, 1) ** 2
         deep = S2((q[:, 1] - lipfront - 0.030) / 0.010) * (np.abs(q[:, 2] - line) < 0.0085) * S2((0.90 - x) / 0.15) * (q[:, 1] < -0.30)
         c = to(c, HEX("#30101a"), deep[:, None])
+        # a dark face loses its features in shade first: its planes and lips are set further apart, its colour stays
+        dark = float(S2((0.20 - (base * (0.21, 0.72, 0.07)).sum()) / 0.14))
+        if dark > 0:
+            planes = 0.75 * g((0.165, -0.30, -0.085), (0.070, 0.10, 0.040)) + 0.90 * g((0, -0.46, -0.07), (0.026, 0.12, 0.10)) + 0.55 * g((0, -0.52 - F.nose_out, nz + 0.010), (0.024, 0.05, 0.022)) \
+                + 0.45 * g((0.04, -0.36, 0.20), (0.15, 0.16, 0.09)) + 0.55 * g((0, -0.38, -0.44 + F.chin_z), (0.060, 0.10, 0.036)) + 0.60 * g(F.eye + (0.0, -0.07, 0.062), (0.080, 0.06, 0.022))
+            c = to(c, light * (1.42, 1.22, 1.05), dark * 0.42 * np.clip(planes, 0, 1))
+            lower = lip[:, 0] * (q[:, 2] < line)
+            c = to(c, np.clip(lips * (2.0, 1.55, 1.5), 0, 1), dark * (0.62 * lower + 0.22 * (lip[:, 0] - lower))[:, None])
+            c = to(c, light * (1.35, 1.25, 1.2), dark * (0.45 * S2(1.4 - np.abs(q[:, 2] - top - 0.007) / 0.006) * front * S2((0.95 - x) / 0.2))[:, None])
         # the edge of the lids, dark with lashes above, moist and pink below
         th, ph, r = F.lid_angles(q)
         u, l = F.rim(th)
