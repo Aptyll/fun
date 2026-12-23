@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wrap } from '../game/ease';
 import { floorAt } from '../game/ground';
 import { onSetting } from '../game/settings';
 import { U } from '../render/material';
@@ -35,7 +36,6 @@ export interface Telegraph {
 export const HOSTILE = new THREE.Color(1.0, 0.055, 0.30);
 
 const MAX = 48, FADE = 0.28, KIND = { circle: 0, fan: 1, lane: 2, wave: 3 } as const;
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 interface Live extends Telegraph { size: Warning; start: number; end: number; gone: number; seed: number; /** The ground under it, and where that was measured. */ lie: number[]; lieAt: number[] }
 

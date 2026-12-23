@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Assets } from '../world/assets';
 import type { Pipeline } from '../render/pipeline';
 import type { Combat, Fighter, Hit } from '../game/combat';
+import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
 import { settings } from '../game/settings';
@@ -23,8 +24,6 @@ import { CLIPS, styleFor } from './styles';
 import { U } from '../render/material';
 import { Worn, type Sheet } from './worn';
 
-const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const SAFE = 0.42; // clip seconds of a dodge in which blows pass through
 const OUT = 0.44; // clip seconds of a dodge after which he may run or strike: just past the safe part
 const GAIN = 24, BRAKE = 20; // how quickly he gets up to speed, and stops

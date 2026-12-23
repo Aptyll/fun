@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
 import type { Combat, Fighter, Hit } from '../game/combat';
+import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
 import { settings } from '../game/settings';
@@ -43,8 +44,7 @@ export interface Nature {
 /** `power`: what an elite can do beyond its kind, see powers.ts. */
 export interface Rank { level: number; elite: boolean; power?: PowerName }
 
-export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
-export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+export { damp, wrap };
 export const ease = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
 const T = new THREE.Vector3(), TILT = new THREE.Quaternion();
 
