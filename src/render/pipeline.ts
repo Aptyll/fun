@@ -141,6 +141,11 @@ void main(){
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+/** Lays mist over everything, glowing things included. For the map of a land, where nothing may show through. */
+const COVER = /* glsl */ `
+varying vec2 vUv; uniform sampler2D tMist; uniform vec2 uTexel;
+void main(){ vec4 s = vec4(0.0); for (int y=0;y<2;y++) for (int x=0;x<2;x++) s += texture2D(tMist, vUv + (vec2(x,y)*2.0-1.0)*uTexel); gl_FragColor = s*0.25; }`;
+
 const DOWN = /* glsl */ `
 varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uFirst;
 vec3 s(vec2 o){ vec3 c = texture2D(tSrc, vUv+o*uTexel).rgb; if(uFirst>0.5){ c=min(c,vec3(24.0)); float l=max(max(c.r,c.g),c.b); c*=max(0.0,l-0.85)/max(l,1e-4); c/=1.0+l*0.06; } return c; }
@@ -211,7 +216,7 @@ export class Pipeline {
   private qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   /** What the glow layer may read: depth and colour of the solid world, before mist. */
   readonly soft = { tDepth: { value: null as THREE.Texture | null }, tWorld: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2() } };
-  private mAO; private mAir; private mDown; private mUp; private mGrade;
+  private mAO; private mAir; private mDown; private mUp; private mGrade; private mCover;
 
   constructor(private renderer: THREE.WebGLRenderer, private samples = 4) {
     const recon = () => ({ tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() } });
@@ -224,6 +229,8 @@ export class Pipeline {
       uGlow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uGlowCol: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
     });
     this.mDown = pass(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
+    this.mCover = pass(COVER, { tMist: { value: null }, uTexel: { value: new THREE.Vector2() } });
+    Object.assign(this.mCover, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     this.mUp = pass(UP, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uGain: { value: 1 } });
     this.mUp.blending = THREE.AdditiveBlending;
     this.mUp.transparent = true;
@@ -286,12 +293,18 @@ export class Pipeline {
     await Promise.all([solid, glow]);
   }
 
-  render(scene: THREE.Scene, fx: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) {
+  /** The picture's size in pixels. */
+  size(out: THREE.Vector2) { return out.set(this.world.width, this.world.height); }
+
+  /** One frame. `again` keeps the solid world as it was drawn last, for a picture in which only the air moves. */
+  render(scene: THREE.Scene, fx: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3, again = false) {
     const r = this.renderer, { width: w, height: h } = this.world;
-    gather(cam, h);
     r.autoClear = true;
-    r.setRenderTarget(this.world);
-    r.render(scene, cam);
+    if (!again) {
+      gather(cam, h);
+      r.setRenderTarget(this.world);
+      r.render(scene, cam);
+    }
     r.autoClear = false;
     const depth = this.world.depthTexture;
     for (const m of [this.mAO, this.mAir]) {
@@ -311,7 +324,7 @@ export class Pipeline {
     a.uAOTexel.value.set(1 / this.ao.width, 1 / this.ao.height);
     a.uCam.value.copy(cam.position);
     if (this.mood) a.uSunSide.value.set(this.mood.sunDir[0], this.mood.sunDir[2]).normalize();
-    a.uMistOn.value = this.mist.on ? 1 : 0;
+    a.uMistOn.value = this.mist.on && !this.mist.chart ? 1 : 0;
     if (this.mist.on) {
       this.mist.render((m, to) => this.draw(m, to), cam, focus, depth, this.world, this.fog, a.uSunSide.value, this.lean);
       a.tMist.value = this.mist.out.texture;
@@ -329,6 +342,11 @@ export class Pipeline {
     this.soft.uNF.value.set(cam.near, cam.far);
     r.setRenderTarget(this.air);
     r.render(fx, cam);
+    if (this.mist.chart) {
+      const m = this.mCover.uniforms, t = this.mist.out;
+      m.tMist.value = t.texture; m.uTexel.value.set(1 / t.width, 1 / t.height);
+      this.draw(this.mCover, this.air);
+    }
 
     let src = this.air;
     this.down.forEach((t, i) => {

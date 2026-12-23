@@ -32,6 +32,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | --- | --- |
 | `src/render/pipeline.ts` | HDR frame: world, contact shading, layered mist, glow effects, bloom, colour grade |
 | `src/render/mist.ts` | Mist over sleeping villages, in caves and on foggy nights, see [docs/MIST.md](docs/MIST.md) |
+| `src/ui/chart.ts`, `src/game/explored.ts` | Map of the land from above, clear where the hero has been |
 | `src/render/quality.ts` | Quality levels, and `governor.ts`, which finds the best one a machine can hold. `docs/PERFORMANCE.md` has the budget every map must keep |
 | `src/render/shadow.ts` | Sun shadows: still scenery is drawn once and kept, moving things every frame |
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |

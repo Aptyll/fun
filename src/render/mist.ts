@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { U } from './material';
 import { pass, RECON } from './pass';
 
-/** Metres the plan of the mist covers, and its size in pixels. */
-const SPAN = 112, PLAN = 320;
+/** Metres the plan of the mist covers in play and on the map of a land, and its size in pixels. */
+const SPAN = 112, WIDE = 230, PLAN = 320;
 /** Lowest and highest it stands, and how far around the hero it opens, in metres: over a sleeping village, and where there may be a fight. */
 const VILLAGE = new THREE.Vector3(2.5, 4.9, 6.5), WILDS = new THREE.Vector3(1.0, 2.6, 9.5);
 /** The trodden mist around the hero: cells along one side, and metres each covers. */
@@ -12,7 +12,7 @@ const CELLS = 64, CELL = 0.5, HALF = (CELLS * CELL) / 2;
 /** Seen from above: how high the mist stands at each spot (r), how thick it is (g), how golden (b), and where it begins (a). Everything that shapes mist is decided here, once for each spot instead of once for each step of each ray. */
 const SHAPE = /* glsl */ `
 varying vec2 vUv; uniform vec4 uPlan, uGroundRect, uSunRect, uFront, uFoes[4]; uniform vec3 uHero; uniform vec2 uWind, uHere; uniform float uTime, uMurk, uVeil; uniform vec3 uBody; // lowest and highest it stands, and how far the hero sees
-uniform sampler2D uNoise, uGroundMap, uPathMap, uSunMap, tWake;
+uniform sampler2D uNoise, uGroundMap, uPathMap, uSunMap, tWake, tSeen; uniform vec4 uSeen; uniform float uChart;
 void main(){
   vec2 p = uPlan.xy + vUv/uPlan.zw, g = (p - uGroundRect.xy)*uGroundRect.zw;
   float ground = texture2D(uGroundMap, g).a*4.0 - 2.0, toPaving = texture2D(uPathMap, g).r;
@@ -34,24 +34,34 @@ void main(){
   // the village's light rolls it back: it heaps up before the edge, then thins from the ground up, and the last of it is gold
   float in_ = uFront.z - length(p - uFront.xy) + (small - 0.5)*2.4, burn = min(uFront.w*2.2, 1.0);
   float crest = exp(-pow((in_ + 2.2)/2.4, 2.0))*burn, gone = smoothstep(-0.4, 5.0, in_);
-  high += crest*1.7*(1.0 - open*0.8);
+  // here and there it is thinner, and the light falls through in long soft lanes
+  vec2 from = p - uFront.xy; float lane = smoothstep(0.50, 0.66, textureLod(uNoise, normalize(from + 0.001)*0.21 + 0.4, 3.0).r)*burn*exp(-max(-in_, 0.0)*0.07);
+  high = (high + crest*1.7*(1.0 - open*0.8))*(1.0 - 0.62*lane);
   float thick = max(uMurk*(1.0 - gone), uVeil)*texture2D(uSunMap, (p - uSunRect.xy)*uSunRect.zw).b;
-  gl_FragColor = vec4(ground + high, thick, max(crest, smoothstep(-3.5, 1.0, in_)*burn), ground - 0.4 + (uMurk > uVeil ? gone*3.4 : 0.0));
+  if (uChart > 0.5) { // on the map of a land it covers what the hero has not reached, trees and all
+    // looked at from so far away it needs broader swells, and gentle slopes where it ends
+    vec2 q = (p - uSeen.xy)*uSeen.zw, e = 2.6*uSeen.zw;
+    float big = textureLod(uNoise, (p + go*0.7)*0.0085, 3.8).b*0.62 + textureLod(uNoise, (p + go)*0.021 + 0.37, 3.6).r*0.38;
+    float seen = (texture2D(tSeen, q + e).r + texture2D(tSeen, q - e).r + texture2D(tSeen, q + vec2(e.x, -e.y)).r + texture2D(tSeen, q - vec2(e.x, -e.y)).r)*0.25;
+    seen = smoothstep(0.16, 0.92, seen + (big - 0.5)*0.4);
+    high = max((1.0 - seen)*(8.0 + 6.0*(1.0 - seen)*smoothstep(0.25, 0.72, big)), high*step(0.001, thick));
+    thick = max(thick, 1.0 - seen);
+  }
+  gl_FragColor = vec4(ground + high, thick, max(max(crest, lane*0.55), smoothstep(-3.5, 1.0, in_)*burn), ground - 0.4 + (uMurk > uVeil ? gone*3.4 : 0.0));
 }`;
 
 /** Walks through the mist along the line of sight: its light, and how much of what lies behind still shows. */
 const WALK = /* glsl */ `
 varying vec2 vUv; ${RECON}
-uniform sampler2D tPlan, uNoise; uniform float uTime; uniform vec4 uPlan; uniform vec3 uCam, uHero, uLow, uHigh, uGold; uniform vec2 uSunSide; uniform float uSteps;
-const float ROOF = 7.0;
+uniform sampler2D tPlan, uNoise; uniform float uTime; uniform vec4 uPlan; uniform vec3 uCam, uHero, uLow, uHigh, uGold; uniform vec2 uSunSide; uniform float uSteps, uRoof, uMurk; uniform vec4 uFront;
 void main(){
   vec2 uv = (floor(vUv/uTexel)+0.5)*uTexel;
   float z = texture2D(tDepth, uv).r;
   vec3 far = (uInvView*vec4(viewPos(uv), 1.0)).xyz, rd = far - uCam; float t = length(rd); rd /= t;
-  float from = rd.y < 0.0 ? max(0.0, (ROOF - uCam.y)/rd.y) : 0.0, to = min(t, from + 46.0), left = 1.0;
-  if (rd.y > 0.0) to = min(to, uCam.y < ROOF ? (ROOF - uCam.y)/rd.y : 0.0);
+  float from = rd.y < 0.0 ? max(0.0, (uRoof - uCam.y)/rd.y) : 0.0, to = min(t, from + 46.0), left = 1.0;
+  if (rd.y > 0.0) to = min(to, uCam.y < uRoof ? (uRoof - uCam.y)/rd.y : 0.0);
   if (rd.y < 0.0) to = min(to, (-2.6 - uCam.y)/rd.y); // below every floor
-  vec3 light = vec3(0.0); float len = to - from;
+  vec3 light = vec3(0.0); float len = to - from, thin = mix(0.4, 1.0, smoothstep(0.12, 0.5, -rd.y)); // seen from low down there is so much of it that it would hide everything
   if (len > 0.0) {
     // the 4 by 4 pattern of starts is evened out again by the filter that joins this to the picture
     vec2 c4 = mod(floor(gl_FragCoord.xy), 4.0); float start = fract((c4.x*4.0 + c4.y)*7.0/16.0 + 0.03125);
@@ -62,25 +72,29 @@ void main(){
       vec4 m = textureLod(tPlan, q, 0.0);
       // wisps: threads drawn out along the way the air moves, which fray the surface and stay faint inside
       float thread = textureLod(uNoise, vec2(p.x*0.075 + p.z*0.03 + uTime*0.012, p.z*0.13 - p.x*0.04 + p.y*0.11), 2.6).r - 0.5;
-      float deep = m.r - p.y + thread*3.4, some = m.g*(1.0 + thread*1.2)*smoothstep(0.0, 1.8, deep)*smoothstep(0.0, 0.8, p.y - m.a);
+      float deep = m.r - p.y + thread*(uRoof > 10.0 ? 1.4 : 3.4), some = m.g*(1.0 + thread*1.2)*smoothstep(0.0, 1.8, deep)*smoothstep(0.0, 0.8, p.y - m.a);
       if (some > 0.002) {
-        float slope = m.r - textureLod(tPlan, q + uSunSide*1.6*uPlan.zw, 0.0).r; // falls away toward the light: a bright flank
-        float lit = clamp(0.60 - deep*0.20 + slope*0.50, 0.0, 1.0);
+        float slope = m.r - textureLod(tPlan, q + uSunSide*(uRoof > 10.0 ? 4.0 : 1.6)*uPlan.zw, 0.0).r; // falls away toward the light: a bright flank
+        float lit = clamp(0.60 - deep*0.20 + slope*(uRoof > 10.0 ? 0.26 : 0.50), 0.0, 1.0);
         vec3 h = p - uHero; float own = exp(-dot(h.xz, h.xz)*0.015);
         vec3 c = mix(uLow, uHigh, lit) + uGold*(m.b*(0.5 + 0.9*lit) + own*0.30*(0.35 + lit));
-        float a = 1.0 - exp(-some*step_*0.95);
+        float a = 1.0 - exp(-some*step_*0.95*thin);
         light += c*a*left; left *= 1.0 - a;
         if (left < 0.02) break;
       }
     }
   }
-  gl_FragColor = vec4(light, left);
+  // over a sleeping village the air pales with distance, row by row, so near roofs stand dark before far ones
+  float air = uMurk*0.85*smoothstep(1.0, 15.0, t - distance(uCam, uHero))*(1.0 - smoothstep(-3.0, 5.0, uFront.z - distance(far.xz, uFront.xy)))*step(uRoof, 10.0);
+  gl_FragColor = vec4(light + mix(uLow, uHigh, 0.42)*air*left, left*(1.0 - air));
 }`;
 
 /** Mist that lies on the ground and can be walked through. Costs nothing on maps and at times that have none. */
 export class Mist {
   /** What the last pass joins to the picture: light, and in alpha what is left of the world behind. */
   readonly out: THREE.WebGLRenderTarget;
+  /** While the map of a land is open: what the hero has seen of it. */
+  chart: { rect: readonly number[]; tex: THREE.Texture } | null = null;
   private plan = new THREE.WebGLRenderTarget(PLAN, PLAN, { type: THREE.HalfFloatType, depthBuffer: false });
   private open = new Float32Array(CELLS * CELLS);
   private px = new Uint8Array(CELLS * CELLS);
@@ -95,15 +109,15 @@ export class Mist {
     this.wake.minFilter = this.wake.magFilter = THREE.LinearFilter;
     this.wake.needsUpdate = true;
     const uPlan = { value: new THREE.Vector4(0, 0, 1 / SPAN, 1 / SPAN) }, { uNoise, uTime, uHero, uFoes, uGroundMap, uGroundRect, uPathMap, uSunMap, uSunRect, uFront, uMurk, uVeil, uWind } = U;
-    this.shape = pass(SHAPE, { uPlan, uNoise, uTime, uHero, uFoes, uGroundMap, uGroundRect, uPathMap, uSunMap, uSunRect, uFront, uMurk, uVeil, uWind, uBody: { value: new THREE.Vector3() }, uHere: { value: this.here }, tWake: { value: this.wake } });
+    this.shape = pass(SHAPE, { uPlan, uNoise, uTime, uHero, uFoes, uGroundMap, uGroundRect, uPathMap, uSunMap, uSunRect, uFront, uMurk, uVeil, uWind, uBody: { value: new THREE.Vector3() }, uHere: { value: this.here }, tWake: { value: this.wake }, tSeen: { value: null }, uSeen: { value: new THREE.Vector4() }, uChart: { value: 0 } });
     this.walk = pass(WALK, {
-      uPlan, uHero, uNoise, uTime, tPlan: { value: this.plan.texture }, tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() },
-      uCam: { value: new THREE.Vector3() }, uSunSide: { value: new THREE.Vector2() }, uSteps: { value: 14 },
+      uPlan, uHero, uNoise, uTime, uMurk, uFront, tPlan: { value: this.plan.texture }, tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() },
+      uCam: { value: new THREE.Vector3() }, uSunSide: { value: new THREE.Vector2() }, uSteps: { value: 14 }, uRoof: { value: 7 },
       uLow: { value: new THREE.Color() }, uHigh: { value: new THREE.Color() }, uGold: { value: new THREE.Color(1.0, 0.50, 0.17) },
     });
   }
 
-  get on() { return U.uMurk.value > 0.002 || U.uVeil.value > 0.002; }
+  get on() { return this.chart !== null || U.uMurk.value > 0.002 || U.uVeil.value > 0.002; }
 
   /** Somebody or something stands or passes there: within `dt` the mist parts a little more, up to `r` metres around, and slowly closes again. */
   part(x: number, z: number, r: number, dt: number) {
@@ -143,16 +157,19 @@ export class Mist {
 
   /** Draws it for this view. `draw` fills a target with a pass. */
   render(draw: (m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget) => void, cam: THREE.PerspectiveCamera, focus: THREE.Vector3, depth: THREE.Texture | null, size: { width: number; height: number }, fog: THREE.Color, sunSide: THREE.Vector2, lean: boolean) {
-    const s = this.shape.uniforms, w = this.walk.uniforms, px = SPAN / PLAN;
+    const s = this.shape.uniforms, w = this.walk.uniforms, span = this.chart ? WIDE : SPAN, px = span / PLAN;
     // moves along in whole pixels, or its edges would shimmer; further ahead than behind, because the view reaches further there
-    s.uPlan.value.x = Math.round((focus.x - SPAN / 2) / px) * px; s.uPlan.value.y = Math.round((focus.z - SPAN * 0.6) / px) * px;
+    s.uPlan.value.x = Math.round((focus.x - span / 2) / px) * px; s.uPlan.value.y = Math.round((focus.z - span * 0.6) / px) * px;
     s.uBody.value.lerpVectors(WILDS, VILLAGE, THREE.MathUtils.clamp((U.uMurk.value - U.uVeil.value) * 4, 0, 1));
+    s.uChart.value = this.chart ? 1 : 0;
+    if (this.chart) { const [x, z, wide, deep] = this.chart.rect; s.uSeen.value.set(x, z, 1 / wide, 1 / deep); s.tSeen.value = this.chart.tex; }
+    s.uPlan.value.z = s.uPlan.value.w = 1 / span;
     draw(this.shape, this.plan);
     w.tDepth.value = depth;
     w.uInvProj.value.copy(cam.projectionMatrixInverse); w.uInvView.value.copy(cam.matrixWorld);
     w.uTexel.value.set(1 / size.width, 1 / size.height);
     w.uCam.value.copy(cam.position); w.uSunSide.value.copy(sunSide);
-    w.uSteps.value = lean ? 7 : 14;
+    w.uSteps.value = this.chart ? 20 : lean ? 7 : 14; w.uRoof.value = this.chart ? 17 : 7;
     w.uLow.value.setRGB(fog.r * 0.52, fog.g * 0.55, fog.b * 0.68); w.uHigh.value.setRGB(fog.r * 2.0, fog.g * 2.15, fog.b * 2.3);
     draw(this.walk, this.out);
   }

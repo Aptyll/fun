@@ -30,3 +30,13 @@ With no mist all three are skipped.
 ## Looking at it
 
 `node tools/mist.mjs` draws a sleeping and waking village, `--wild` the cave and a foggy night, `--low` the same on the low level.
+
+## The map of a land
+
+`src/ui/chart.ts`, on the map key (Tab or M) and in the pause menu. It is no drawing but the land itself from high above, lit as it is right now, under this mist wherever the hero has not been.
+
+- `src/game/explored.ts` remembers where the hero has been: cells of 2 m, one bit each, in the saved section `explored`. Land counts as seen 11 m around the hero.
+- What was discovered since the map was last open clears while one watches, spreading from the hero.
+- The land is drawn once when the map opens. After that only the mist and the air are drawn again (`pipe.render(..., true)`), so an open map costs less than play.
+- Marks show only on ground the hero has seen, except the hero and a village's great lamp. Enemies are left out: a map does not tell where they wait.
+- A new map needs nothing. Look at it with `node tools/chart.mjs <map>`.
