@@ -2,9 +2,8 @@
 // With --numbers it draws nothing and prints how far feet on the ground slip, and how sharply the body jumps (both should be small).
 // Usage: node tools/motion.mjs [--numbers] [--cell=300] [--zoom=0.24] [--every=3] [--studio] [--away] [--world] [--at=x,z] [--film] [--wear=cloak-rare,mail-rare] [name ...]
 // (--film keeps every frame in shots/motion-<name>/ for a video; needs playwright and a running `npm run dev`)
-import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
+import { flags, names, openBrowser, openGame, savePicture } from './lib/game.mjs';
 
 // `go` is [seconds, direction in radians or null to stand] in order; `acts` is [seconds, move]; pictures run from `from` to `to`
 const SCENES = {
@@ -29,15 +28,9 @@ const SCENES = {
   wave: { h: 0.9, go: [], acts: [[0.2, 'wave']], from: 0.2, to: 1.3 },
   struck: { h: 0.9, go: [], acts: [[0.2, 'hit']], from: 0.2, to: 0.9 },
 };
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const names = process.argv.slice(2).filter((a) => !a.startsWith('--')), cell = +(flags.cell ?? 300), out = flags.out ?? 'shots';
-mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: cell, height: cell } });
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
+const cell = +(flags.cell ?? 300), out = flags.out ?? 'shots';
+const browser = await openBrowser();
+const page = await openGame(browser, 'still', { width: cell, height: cell });
 if (!('world' in flags)) await page.evaluate(() => { // bare floor
   const { scene, hero, THREE } = window.fun;
   for (const o of scene.children) if (!o.isLight && o !== hero.root) o.visible = !!o.target;
@@ -83,7 +76,7 @@ for (const name of names.length ? names : Object.keys(SCENES)) {
     }
     return { slip, jolt: worst, frames, sheet: numbers || film ? null : c.toDataURL('image/jpeg', 0.88) };
   }, { S, cell, zoom: +(flags.zoom ?? 0.24), every, numbers: 'numbers' in flags, film, at: (flags.at ?? '-7,2').split(',').map(Number) });
-  if (sheet) writeFileSync(`${out}/motion-${name}.jpg`, Buffer.from(sheet.split(',')[1], 'base64'));
+  if (sheet) savePicture(`${out}/motion-${name}.jpg`, sheet);
   if (film) { mkdirSync(`${out}/motion-${name}`, { recursive: true }); frames.forEach((f, i) => writeFileSync(`${out}/motion-${name}/${String(i).padStart(4, '0')}.jpg`, Buffer.from(f, 'base64'))); }
   console.log(name.padEnd(9), `feet slip ${((slip.L + slip.R) * 100).toFixed(0).padStart(4)} cm   sharpest jolt ${jolt.by.toFixed(1).padStart(5)} m/s in a frame (${jolt.joint}, ${jolt.at?.toFixed(2)} s, ${jolt.doing ?? 'no move'})`);
 }

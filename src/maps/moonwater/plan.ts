@@ -61,7 +61,17 @@ export const WHEEL = { u: -20, v: -5.2, axle: 2.6 }, turning = { value: 0 };
 /** The round gate at the head of the upper stairs. */
 export const GATE = { u: -34, v: -11.1 };
 export const URNS: P2[] = [[-40.4, -5.2], [-27.6, -5.2], [-40.4, 5.4], [2.6, -6.4], [-16.7, 2.9]];
-export const bridgeRise = (du: number) => 0.8 * (1 - Math.min(1, Math.abs(du) / 3.3) ** 2);
+
+/** The mill court in the far west, where the Thirsty Heron stands. Its fight is in src/boss/heron: nothing solid stands inside it but the pool. */
+export const COURT = { u: -48.5, v: 0.4, r: 6.7 };
+/** Old millstones lie in it. `h` is how far the top stands above the court: the low pair goes under when the flood is at its highest. */
+export const MILLSTONES: { u: number; v: number; h: number }[] = [
+  { u: -51.9, v: -2.3, h: 0.54 }, { u: -44.7, v: -1.5, h: 0.35 }, { u: -45.7, v: 4.2, h: 0.54 }, { u: -51.7, v: 3.9, h: 0.35 },
+];
+export const MILLSTONE = 1.3; // radius
+/** In the open part of the court, where flowers and fallen stone would be in the way. */
+export const inCourt = (u: number, v: number, spare = 0) => Math.hypot(u - COURT.u, v - COURT.v) < COURT.r + spare && v > -3.6;
+const bridgeRise = (du: number) => 0.8 * (1 - Math.min(1, Math.abs(du) / 3.3) ** 2);
 
 /** True on stairs and the bridge, where nothing should grow. */
 export const built = (u: number, v: number) =>
@@ -94,6 +104,7 @@ function relief(x: number, z: number): number {
   let h = base + off * (0.02 + 0.10 * fbm2(x * 0.3, z * 0.3, 302));
   for (const p of POOLS) if (p.y === base) h -= dip(p, x, z, u, v, off) * p.depth;
   for (const s of STAIRS) if (Math.abs(u - s.u) < 2.1 && v > s.v - 0.5 && v < s.v + 2.5) h = s.low + s.rise * Math.min(1, Math.max(0, (s.v + 2.35 - v) / 2.7));
+  for (const s of MILLSTONES) { const d = Math.hypot(u - s.u, v - s.v); if (d < MILLSTONE) h += (s.h - 0.05 - h) * smooth(MILLSTONE, MILLSTONE - 0.3, d); }
   if (Math.abs(v - BRIDGE.v) < 1.45 && Math.abs(u - BRIDGE.u) < 3.4) h = bridgeRise(u - BRIDGE.u) - 0.06;
   return h;
 }
@@ -129,7 +140,7 @@ const crown = (u: number, v: number, r: number, k: number): SunPool => { const [
 export const MOON_POOLS: SunPool[] = [
   sun(-1.5, 0, 4.6, 0.95), sun(-9, -4.6, 5.2, 1), sun(-13, 1, 3.4, 0.7), sun(6, -4, 3, 0.7), sun(-2.4, 5, 3.4, 0.75), sun(-9, -11, 4, 0.8),
   sun(-20, -2.4, 4.6, 0.95), sun(-19.6, -6.2, 4.2, 0.95), sun(-34, -10.6, 3.6, 0.9), sun(-41.5, -14, 3.4, 0.75), sun(-20.4, -13, 4.4, 0.9), sun(-26, 1, 3, 0.7), sun(-34, 0, 7.4, 1), sun(-33.5, -13.4, 4.4, 0.85), sun(-45, -5, 5, 0.9),
-  sun(-47, 2, 4.6, 0.85), sun(-9.6, 12, 4.6, 0.9), sun(-20, 13.4, 5.4, 1), sun(-31, 15, 4.8, 0.85), sun(-38, 11.4, 4.4, 0.85), sun(-2, 13, 4.4, 0.8), sun(-45, 14, 4.4, 0.8),
+  sun(-48.4, 0.6, 7.4, 1), sun(-9.6, 12, 4.6, 0.9), sun(-20, 13.4, 5.4, 1), sun(-31, 15, 4.8, 0.85), sun(-38, 11.4, 4.4, 0.85), sun(-2, 13, 4.4, 0.8), sun(-45, 14, 4.4, 0.8),
   // crowns that stand in the moon, so the blossom glows from every stretch of the walk; the great court keeps its own light.
   // Kept under 0.85, where a pool also gets a see-through shaft (world/fx.ts), which weak graphics cards would feel
   crown(7.4, 7.6, 3.6, 0.84), crown(-4.0, -12.2, 4.2, 0.84), crown(-14.6, 5.5, 3.2, 0.75), crown(-15.8, -10.2, 2.8, 0.84), crown(-26, -6.8, 2.8, 0.84), crown(-26.2, 11.4, 3.4, 0.75), crown(-28.8, 17.4, 3.8, 0.84), crown(1.4, 16.2, 3.4, 0.84),
