@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { Combat } from '../game/combat';
 import type { Folk } from '../folk/folk';
+import type { Villager } from '../villagers/villager';
 import type { Hero } from '../hero/hero';
 import type { Input } from '../input/input';
 import type { Pipeline } from '../render/pipeline';
@@ -17,6 +18,7 @@ import { QuestLog } from './log';
 import type { Parts } from './parts';
 import { lightTheRoad } from './road';
 import { keepShop } from './shops';
+import { peopleLive } from './people';
 import { Sparks } from './sparks';
 import { keepVillages } from './villages';
 
@@ -32,13 +34,15 @@ export interface Here {
 
 /** A quest with its characters, running on one map. */
 export interface Errand {
-  folk: Folk[];
+  folk: (Folk | Villager)[];
+  /** Hides everyone for a while. Left out, `folk` are hidden one by one. */
+  show?(on: boolean): void;
   /** Models still on their way. */
   parts?: Parts;
   update(dt: number, t: number): void; dispose(): void }
 
 /** Quests by map id. Each one sets itself up from saved progress every time the hero arrives. */
-const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [lightTheRoad, leaveTraces], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight], hearthwick: [keepShop] };
+const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [lightTheRoad, leaveTraces], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight], hearthwick: [peopleLive, keepShop] };
 
 /** The friendly side of a map: who is there, what they say and what they ask for. */
 export class Quests {
@@ -80,7 +84,7 @@ export class Quests {
   async everyone() { await Promise.all(this.errands.flatMap((e) => [...e.folk, ...(e.parts ? [e.parts] : [])]).map((f) => f.arrive())); }
 
   /** Scenes hide everyone for a while. */
-  show(on: boolean) { for (const e of this.errands) for (const f of e.folk) f.show(on); }
+  show(on: boolean) { for (const e of this.errands) if (e.show) e.show(on); else for (const f of e.folk) (f as Folk).show(on); }
 
   /** What to do next here, for the line on screen. */
   get goal(): Goal | null { return goalOf(this.map, this.log); }

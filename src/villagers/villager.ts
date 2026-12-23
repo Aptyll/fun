@@ -36,6 +36,10 @@ export interface VillagerLook {
   model: string;
   /** Top of the head: where speech bubbles point. */
   height: number;
+  /** Where people know them from, such as "at the Loaf". */
+  from?: string;
+  /** How their face sits in the picture beside a talk: its height, how much is shown, as shares of `height`, and how far they are turned. */
+  portrait?: { up?: number; show?: number; turn?: number };
   manner?: Manner;
 }
 
@@ -76,6 +80,8 @@ export class Villager {
   heading: number;
   /** As for every friendly character: beckons to the hero from afar, and is talking now. */
   hail = false; speaking = false;
+  /** Takes them out of their day for a scene (true) and gives them back. Set by whoever keeps that day. */
+  lend?: (on: boolean) => void;
   body?: Body;
   private coming?: Promise<void>;
   private gone = false;
@@ -130,6 +136,8 @@ export class Villager {
 
   /** True once the model stands in the world. */
   get here() { return !!this.body; }
+  /** Metres by which their hips are lower than when they stand. */
+  get sunk() { return this.body && this.stance !== 'stand' ? max(0, -this.pose.hip[1] * this.body.leg) : 0; }
   get visible() { return this.root.visible; }
   set visible(on) { this.root.visible = on; }
 

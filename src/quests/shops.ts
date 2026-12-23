@@ -1,12 +1,9 @@
-import { ANSEL } from '../folk/ansel';
-import { Folk } from '../folk/folk';
-import { TAMSIN } from '../folk/tamsin';
-import { KEEPERS } from '../maps/town/plan';
 import type { Conversation, Memory } from '../talk/conversation';
+import { folkOf } from '../villagers/hearthwick';
 import type { Errand, Here, Shop } from './quests';
 
 // Orla the smith and Pim the trader. They come home with everyone else, so nobody stands at the anvil while the great lamp is dark.
-// Their bodies are borrowed from two friends of later lands until the villagers' own models are ready.
+// They keep their shop wherever they are: at the anvil, on a bench, or at the long table on the first evening.
 
 const GIFT = 4; // embers: enough to strengthen a first find once
 
@@ -45,27 +42,19 @@ const pim = (shop: Shop, name: string): Conversation => {
   };
 };
 
-export function keepShop({ world, hero, talk, shop }: Here): Errand {
-  const smith = new Folk({ ...ANSEL, name: 'Orla' }, KEEPERS.smith.x, KEEPERS.smith.z, KEEPERS.smith.heading);
-  const trader = new Folk({ ...TAMSIN, name: 'Pim' }, KEEPERS.trader.x, KEEPERS.trader.z, KEEPERS.trader.heading);
-  const folk = [smith, trader], { village } = world, told: Memory = talk.memory;
-  for (const f of folk) { f.lamp.visible = false; f.root.visible = false; world.solid.add(f.root); } // a light that is hidden costs nothing
-
-  let home = false;
-  const settle = () => {
-    home = true;
-    for (const f of folk) f.root.visible = true;
-    const work = orla(shop), wares = pim(shop, trader.def.name);
-    talk.add({ who: smith, news: () => !told.has('orla.gift'), begin: () => work });
-    talk.add({ who: trader, news: () => !told.has('pim.met'), begin: () => wares });
-  };
-
+export function keepShop({ world, talk, shop }: Here): Errand {
+  const { orla: smith, pim: trader } = folkOf(world).people, told: Memory = talk.memory, fresh = () => !told.has('orla.gift'), unmet = () => !told.has('pim.met');
+  let open = false;
   return {
-    folk,
-    update(dt, t) {
-      if (!home) { if (!village || village.awake) settle(); else return; }
-      for (const f of folk) { f.speaking = talk.with === f; f.hail = !told.has(f === smith ? 'orla.gift' : 'pim.met'); f.update(dt, t, hero.pos); }
+    folk: [], // they live here, see people.ts
+    update() {
+      smith.hail = open && fresh(); trader.hail = open && unmet();
+      if (open || !smith.visible || !trader.visible) return;
+      open = true;
+      const work = orla(shop), wares = pim(shop, trader.def.name);
+      talk.add({ who: smith, news: fresh, begin: () => work });
+      talk.add({ who: trader, news: unmet, begin: () => wares });
     },
-    dispose() { folk.forEach((f) => f.dispose()); },
+    dispose() {},
   };
 }

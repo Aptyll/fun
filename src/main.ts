@@ -21,6 +21,7 @@ import { quiet } from './events/quiet';
 import { Telegraphs } from './world/telegraph';
 import { showBench } from './dev/bench';
 import { FxPreview } from './dev/fxpreview';
+import { folkOf, HearthwickFolk } from './villagers/hearthwick';
 import { Life } from './villagers/life';
 import { PEOPLE } from './villagers/people';
 import { GESTURES } from './villagers/poses';
@@ -369,7 +370,7 @@ async function start() {
         tier,
         tracker,
         U,
-        villagers: { Villager, PEOPLE, Life, GESTURES },
+        villagers: { Villager, PEOPLE, Life, GESTURES, HearthwickFolk, folkOf },
         villages,
         walk,
         warnings,
