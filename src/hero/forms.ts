@@ -1,5 +1,6 @@
 import { experienceOf, learnedAt, levelOf, sparksBy } from '../game/levels';
 import { read, write } from '../game/save';
+import type { ClassForm } from '../classes/moves';
 import type { Move } from './moves';
 import type { Choice, FollowId, TouchId } from './choices';
 import { HEART, type Place, SHAPE, SHARED, type StepId, type StepInfo } from './paths';
@@ -18,8 +19,8 @@ export interface AbilityInfo {
 }
 
 /** An ability that can grow. */
-export type Ability = Extract<Move, 'whirl' | 'leap' | 'wave' | 'guard' | 'star' | 'roll' | 'watchfire'>;
-export type FormId = 'sweep' | 'unbroken' | 'hearth' | 'twice' | 'fan' | 'homing' | 'charge' | 'escape' | 'mend' | 'carry' | 'shower' | 'draw' | 'twin' | 'recall';
+export type Ability = Move;
+export type FormId = 'sweep' | 'unbroken' | 'hearth' | 'twice' | 'fan' | 'homing' | 'charge' | 'escape' | 'mend' | 'carry' | 'shower' | 'draw' | 'twin' | 'recall' | ClassForm;
 
 /** The Emberblade's. Other classes have theirs in src/classes. */
 export const ABILITIES: AbilityInfo[] = [
@@ -33,23 +34,23 @@ export const ABILITIES: AbilityInfo[] = [
   ] },
   { move: 'leap', role: 'arrive', name: 'Leap', short: 'leap', forms: [
     { id: 'hearth', name: 'Burning ground', does: 'The ground burns for four seconds where you land.' },
-    { id: 'twice', name: 'Second leap', does: 'Leap again within three seconds. The second lands harder.' },
+    { id: 'twice', name: 'Second leap', does: 'Leap again within three seconds, and land harder.' },
   ] },
   { move: 'wave', role: 'ahead', name: 'Ember wave', short: 'wave', forms: [
     { id: 'fan', name: 'Three waves', does: 'Spreads out in a fan.' },
-    { id: 'homing', name: 'Returning wave', does: 'Turns around and strikes again on its way back to you.' },
+    { id: 'homing', name: 'Returning wave', does: 'Turns around and strikes again on its way back.' },
   ] },
   { move: 'guard', role: 'guard', name: 'Ember guard', short: 'guard', forms: [
     { id: 'mend', name: 'Warming guard', does: 'Each blow you catch gives back some health.' },
-    { id: 'carry', name: 'Walking guard', does: 'Lasts more than twice as long, and you can walk with it.' },
+    { id: 'carry', name: 'Walking guard', does: 'Lasts twice as long, and you can walk with it.' },
   ] },
   { move: 'star', role: 'call', name: 'Falling star', short: 'star', forms: [
     { id: 'shower', name: 'Star shower', does: 'Six smaller stars fall over a wide area.' },
     { id: 'draw', name: 'Drawing star', does: 'Pulls enemies together before it lands.' },
   ] },
   { move: 'roll', role: 'dodge', name: 'Dodge', short: 'dodge', forms: [
-    { id: 'charge', name: 'Rolling charge', does: 'Knocks enemies out of your way and breaks off their attacks.' },
-    { id: 'escape', name: 'Narrow escape', does: 'Dodge a blow, and your abilities return three seconds sooner.' },
+    { id: 'charge', name: 'Rolling charge', does: 'Knocks enemies aside and breaks off their attacks.' },
+    { id: 'escape', name: 'Narrow escape', does: 'Dodge a blow and your abilities return sooner.' },
   ] },
 ];
 

@@ -8,9 +8,9 @@ export type FollowId = 'follow.burst' | 'follow.break' | 'follow.quicken';
 export interface Choice<I extends string = string> { id: I; name: string; does: string }
 
 export const TOUCHES: Choice<TouchId>[] = [
-  { id: 'touch.alight', name: 'Alight', does: 'Enemies it reaches burn for a few seconds.' },
-  { id: 'touch.held', name: 'Held', does: 'Enemies it reaches are stopped for a moment, then slowed.' },
-  { id: 'touch.marked', name: 'Marked', does: 'Your plain attacks on those it reaches give more energy.' },
+  { id: 'touch.alight', name: 'Alight', does: 'Sets enemies on fire for a few seconds.' },
+  { id: 'touch.held', name: 'Held', does: 'Stops enemies for a moment, then slows them.' },
+  { id: 'touch.marked', name: 'Marked', does: 'Attacks on marked enemies give more energy.' },
 ];
 export const FOLLOWS: Choice<FollowId>[] = [
   { id: 'follow.burst', name: 'Burst', does: 'Striking someone burning, the fire leaps to everyone near.' },
@@ -34,13 +34,13 @@ export type HeartId = `heart.${'rhythm' | 'closecall' | 'overflow' | 'rooted' | 
 // The Heart: how the hero fights, whichever abilities are on the keys. Five steps, one of three each. What they do is in heart.ts, the fourth step in touch.ts.
 /** What feeds you? */
 export const HEART1: Choice<HeartId>[] = [
-  { id: 'heart.rhythm', name: 'Rhythm', does: 'Finish a chain of attacks and your next ability is free.' },
+  { id: 'heart.rhythm', name: 'Rhythm', does: 'Finish a chain and your next ability is free.' },
   { id: 'heart.closecall', name: 'Close Call', does: 'Dodging through a blow fills your energy.' },
-  { id: 'heart.overflow', name: 'Overflow', does: 'At full energy, an ability spends it all and grows huge.' },
+  { id: 'heart.overflow', name: 'Overflow', does: 'Full energy is spent at once on one huge ability.' },
 ];
 /** Where do you stand? */
 export const HEART2: Choice<HeartId>[] = [
-  { id: 'heart.rooted', name: 'Rooted', does: 'Stand still for a moment and blows no longer interrupt you.' },
+  { id: 'heart.rooted', name: 'Rooted', does: 'Stand still and blows no longer interrupt you.' },
   { id: 'heart.momentum', name: 'Momentum', does: 'Keep running and your next attack lands heavily.' },
   { id: 'heart.thick', name: 'In the Thick', does: 'Energy pours back while three enemies are close.' },
 ];

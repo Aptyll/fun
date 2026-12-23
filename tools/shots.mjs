@@ -6,6 +6,12 @@ import { flags, names, openBrowser, openGame, savePicture, size } from './lib/ga
 // name: hero x, z and heading h, zoom, and optionally where to look (fx, fz) instead of at the hero
 const PLACES = {
   bellfrost: {
+    spring: { x: -0.4, z: 28.4, h: 2.6, fx: 1.6, fz: 27, zoom: 1.2 },
+    pools: { x: 3.4, z: 25.4, h: 0.6, zoom: 0.75 },
+    frozen: { x: 10.2, z: 27.4, h: 2.9, fx: 10, fz: 26, zoom: 0.7 },
+    down: { x: -9, z: 23, h: 0, zoom: 1.15 },
+    head: { x: -9, z: 15.4, h: 0, fz: 17, zoom: 1.1 },
+    brink: { x: 0.6, z: 31, h: 0, fz: 31, zoom: 1.2 },
     arrive: { x: -27.4, z: -1.4, h: 1.4, zoom: 1.12 },
     road: { x: -17, z: 1.8, h: 1.5, run: 1.1, fx: -14, zoom: 1.0 },
     cabin: { x: -15.4, z: -4.2, h: 2.6, fz: -7, zoom: 0.95 },
@@ -16,6 +22,9 @@ const PLACES = {
     east: { x: 32, z: -2.4, h: 1.4, fx: 34, zoom: 1.3 },
   },
   moonwater: {
+    falls: { x: -1.6, z: 27.8, h: 2.4, fx: 1.4, fz: 25.4, zoom: 1.2 },
+    behind: { x: 1.2, z: 22.2, h: 3.3, fz: 23.4, zoom: 0.8 },
+    stairhead: { x: -5.4, z: 18.6, h: 0.2, fz: 20.4, zoom: 1.1 },
     key: { x: -3.4, z: 1.2, h: 2.2, fx: -1.4, fz: -0.2, zoom: 1.12 },
     pool: { x: -8.6, z: 1.8, h: 3.4, fx: -9.4, fz: -1.6, zoom: 0.85 },
     bridge: { x: -19, z: 6, h: -1.6, zoom: 1.05 },

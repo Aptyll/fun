@@ -17,6 +17,8 @@ export const PLACES: Record<string, string> = {
 
 /** Shown the first time the hero finds a hidden place, by its id. */
 export const HIDDEN: Record<string, string> = {
+  'bellfrost/spring': 'Under all this snow the mountain keeps a little warmth. Rest here.',
+  'moonwater/gate': 'Someone built a door for the moon, and hung the river over it.',
   'autumn/ledge': 'The wind never found this place. It is still summer here.',
 };
 

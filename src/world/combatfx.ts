@@ -166,7 +166,7 @@ void main(){
     if (vKind != ${Kind.Puff}) p.xyz += normalize(-p.xyz)*0.7; // clear of the surface that was hit
     vec2 ax = vec2(1.0,0.0);
     if (vKind == ${Kind.Slash}) { vec2 w = (viewMatrix*vec4(aVel.xyz,0.0)).xy; ax = length(w) > 1e-3 ? normalize(w) : ax; q *= vec2(0.95+0.45*k, 0.26); }
-    if (vKind == ${Kind.Flash}) { float a = aMisc.y*6.2831; ax = vec2(cos(a),sin(a)); q *= 0.65+0.5*sqrt(k); }
+    if (vKind == ${Kind.Flash}) { float a = aMisc.y*6.2831; vec2 w = (viewMatrix*vec4(aVel.xyz,0.0)).xy; ax = length(w) > 1e-3 ? normalize(w) : vec2(cos(a),sin(a)); q *= 0.65+0.5*sqrt(k); }
     if (vKind == ${Kind.Puff}) { float a = (aMisc.y-0.5)*(1.8+k); ax = vec2(cos(a),sin(a)); q *= 0.75+0.75*sqrt(k); } // turned a little only: its light comes from above
     if (vKind == ${Kind.Fire}) { float a = (aMisc.y-0.5)*1.8; ax = vec2(cos(a),sin(a)); }
     p.xy += mat2(ax.x,ax.y,-ax.y,ax.x)*q*s;
@@ -206,10 +206,14 @@ void main(){
     vec3 leaf = c*mix(vec3(0.62,0.50,0.55), vec3(1.25,1.65,1.35), fract(vSeed*13.7)); // each its own shade
     o = vec4(leaf*(vUv.y > 0.0 ? 1.15 : 0.72)*(1.0+0.5*vein)*mix(uAirlit, vec3(1.0), 0.2), 1.0)*a*softDepth(0.04);
   } else if (vKind == ${Kind.Flash}) {
-    // a painted star: a few long points with firm edges, over a small round heart
-    float a = atan(vUv.y,vUv.x), n = 4.0+floor(vSeed*3.0), long_ = pow(abs(cos(a*n*0.5)), 9.0), short_ = 0.5*pow(abs(sin(a*n*0.5+0.4)), 12.0);
-    float edge = 0.15+0.85*max(long_, short_)*sqrt(f), h = clamp((edge-r)/max(edge,0.05), 0.0, 1.0);
-    o = vec4(burn(0.42+0.75*h, c)*1.3, 0.8)*smoothstep(0.0,0.10,h)*f*softDepth(0.3) + vec4(c*pow(max(0.0,1.0-r),3.0)*0.5*f, 0.0);
+    // fire torn open by a blow: one long ray the way it went, a shorter one to each side and a stub behind, never two alike
+    float a = atan(vUv.y,vUv.x), edge = 0.0;
+    for (int i = 0; i < 4; i++) {
+      float m = fract(vSeed*(7.3+5.1*float(i))), at = i==0 ? 0.24*(m-0.5) : i==1 ? 0.65+0.55*m : i==2 ? -0.75-0.70*m : 2.7+0.9*m, len = i==0 ? 1.0 : i==3 ? 0.26+0.16*m : 0.42+0.30*m;
+      float off = abs(atan(sin(a-at),cos(a-at))); edge = max(edge, len/(1.0+off*(9.0+7.0*m)*len)); // straight edges that meet in a point
+    }
+    edge *= 0.55+0.45*sqrt(f); float h = clamp((edge-r)/max(edge,0.05), 0.0, 1.0);
+    o = vec4(burn(0.34+0.62*h*h, c)*1.15, 0.85)*smoothstep(0.0,0.08,h)*f*softDepth(0.3) + vec4(c*pow(max(0.0,1.0-r),3.0)*0.35*f, 0.0);
   } else if (vKind == ${Kind.Slash} || vKind == ${Kind.Thrust}) {
     // one stroke of a dry brush: bright along the middle, ragged at its ends
     float thrust = vKind == ${Kind.Thrust} ? 1.0 : 0.0, x = vUv.x, y = vUv.y, n = texture2D(uNoise, vec2(x*0.30+vSeed*5.0, y*0.45+vSeed)).r, m = texture2D(uNoise, vec2(x*0.12+vSeed*3.0, y*1.6)).g;
@@ -229,8 +233,8 @@ void main(){
     float a = clamp(lip+0.75*drag,0.0,1.0)*smoothstep(k*0.9-0.25,k*0.9+0.1,n*0.7+m*0.4)*f;
     o = vec4(burn(0.30+0.55*lip+0.2*drag-0.25*k, c), 0.55)*a*softDepth(0.10);
   } else { // smoke and dust: the later drawings of a burst, without its heat
-    vec3 d = play(first, 0.36+0.40*k, uv); float n = texture2D(uNoise, vUv*0.22+vSeed*7.0).r, a = d.g*smoothstep(0.0,0.10,k)*smoothstep(1.0,0.25,k+(n-0.5)*0.5)*0.60*softDepth(0.45);
-    o = vec4(c*(0.45+1.25*d.b)*mix(uAirlit, vec3(1.0), 0.2), 1.0)*a;
+    vec3 d = play(first, 0.36+0.40*k, uv); float n = texture2D(uNoise, vUv*0.22+vSeed*7.0).r, a = d.g*smoothstep(0.0,0.10,k)*smoothstep(1.0,0.25,k+(n-0.5)*0.5)*0.48*softDepth(0.45);
+    o = vec4(c*c/max(c.r,max(c.g,c.b))*(0.40+1.35*d.b)*(1.0+0.30*vUv.y)*mix(uAirlit, vec3(dot(uAirlit, vec3(0.333))), 0.7), 1.0)*a; // keeps the colour of the ground it came from
   }
   gl_FragColor = o;
 }`;
@@ -524,10 +528,11 @@ export class CombatFx {
   impact(at: THREE.Vector3, o: ImpactOptions = {}) {
     const look = SURFACE[o.surface ?? 'metal'], S = o.tint ? { ...look, hot: o.tint } : look, pw = o.power ?? 1, floor = o.floor ?? at.y - 1, r = this.r;
     const dir = (o.dir ?? new THREE.Vector3(0, 0, 1)).clone().normalize(), v = new THREE.Vector3(), p = new THREE.Vector3();
-    const heavy = pw > 1.4, small = pw < 0.5, amt = Math.sqrt(pw), none = v.clone(), glare = small ? 1 : this.share();
+    const heavy = pw > 1.4, small = pw < 0.5, amt = Math.sqrt(pw), glare = small ? 1 : this.share();
     const cone = (spread: number, speed: number, up: number) => v.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(spread).add(dir).normalize().multiplyScalar(speed).setY(v.y + up);
+    const smoke = S.smoke.clone().lerp(this.litter.dust, 0.65); // mostly what lies on the ground here
     // back to front: smoke, fire, debris, sparks, then the light of the blow
-    if (!small) for (let i = 0; i < S.dust * amt; i++) this.sprite(Kind.Puff, p.copy(at).addScaledVector(cone(1.4, 0.25, 0), 1), cone(1.2, 1.7 * amt, 0.5), 0.55 + r() * 0.5, S.smoke, (1.0 + r() * 0.7) * amt, floor, 4);
+    if (!small) for (let i = 0; i < S.dust * amt; i++) this.sprite(Kind.Puff, p.copy(at).addScaledVector(cone(1.4, 0.25, 0), 1), cone(1.2, 1.7 * amt, 0.5), 0.55 + r() * 0.5, smoke, (1.0 + r() * 0.7) * amt, floor, 4);
     if (!small) for (let i = 0; i < Math.round(S.fire * (heavy ? 1.5 : 1) * (0.35 + 0.65 * glare)); i++) this.sprite(Kind.Fire, p.copy(at).addScaledVector(cone(1.0, 0.15 + 0.3 * i * r(), 0), 1), cone(0.9, 1.4 * amt, 0.6), (heavy ? 0.55 : 0.38) + r() * 0.15, S.hot, (1.25 - 0.18 * i + r() * 0.3) * amt, floor, 4);
     for (let i = 0; i < S.chips * amt; i++) this.sprite(Kind.Chip, at, cone(1.1, 2.5 + r() * 4 * amt, 1.5 + r() * 2.5), 0.6 + r() * 0.6, S.chip, 0.07 + r() * r() * 0.17, floor, 1.6);
     for (let i = 0; i < S.leaves * amt; i++) this.sprite(Kind.Leaf, at, cone(1.3, 2 + r() * 5 * amt, 1 + r() * 2), 1.4 + r() * 1.2, S.chip, 0.15 + r() * 0.10, floor, 3.2);
@@ -535,7 +540,7 @@ export class CombatFx {
     for (let i = 0; i < S.sparks * amt; i++) this.sprite(Kind.Spark, at, cone(0.75, (4 + r() * r() * 14) * amt, r() * 3), 0.2 + r() * 0.36, S.hot, 0.045 + r() * 0.035, floor, 3.4);
     for (let i = 0; i < S.embers * amt; i++) this.sprite(Kind.Ember, at, cone(1.5, 1 + r() * 2.4, 0.6), 0.6 + r() * 0.7, S.hot, 0.07 + r() * 0.07, floor, 2.6);
     if (!small) this.sprite(Kind.Slash, at, dir, heavy ? 0.16 : 0.12, S.hot, (heavy ? 1.75 : 1.45) * amt * (0.6 + 0.4 * glare), floor, 1);
-    if (heavy && glare > 0.4 && !settings.calm) this.sprite(Kind.Flash, at, none, 0.16, S.hot, 1.4 * amt * Math.sqrt(glare), floor, 1);
+    if (heavy && glare > 0.4 && !settings.calm) this.sprite(Kind.Flash, at, dir, 0.16, S.hot, 1.5 * amt * Math.sqrt(glare), floor, 1);
     this.light(at, S.hot, 1.1 * amt * glare, 0.26);
     if (!settings.calm) { // about 2.5 pixels for a normal blow and 7 for a heavy one at 1080p; blows that land together share one push
       const most = Math.max(this.kickVel.length(), heavy ? HEAVY_PUSH : LIGHT_PUSH);
@@ -645,7 +650,7 @@ export class CombatFx {
     const S = SURFACE[surface], { r } = this, v = new THREE.Vector3(), p = new THREE.Vector3(), none = new THREE.Vector3(), k = Math.min(1.7, 0.55 + 0.45 * size), living = surface === 'leaf';
     const fly = (go: number, up: number) => { const a = r() * 6.283, s = go * (0.3 + 0.7 * r()); return v.set(Math.cos(a) * s + dir.x * go * 0.5, up * (0.6 + 0.7 * r()), Math.sin(a) * s + dir.z * go * 0.5); };
     const about = () => p.set(at.x + (r() - 0.5) * k * 0.7, at.y + (r() - 0.5) * k * 0.6, at.z + (r() - 0.5) * k * 0.7);
-    for (let i = 0; i < 5; i++) this.sprite(Kind.Puff, about(), fly(2.4, 1.0), 0.8 + r() * 0.6, living ? this.litter.dust : S.smoke, (1.3 + r() * 0.7) * k, floor, 3);
+    for (let i = 0; i < 5; i++) this.sprite(Kind.Puff, about(), fly(2.4, 1.0), 0.8 + r() * 0.6, living ? this.litter.dust : S.smoke.clone().lerp(this.litter.dust, 0.65), (1.3 + r() * 0.7) * k, floor, 3);
     for (let i = 0; i < (living ? 2 : 4); i++) this.sprite(Kind.Fire, about(), fly(1.2, 1.2), 0.5 + r() * 0.25, S.hot, (1.6 - 0.2 * i + r() * 0.4) * k, floor, 3);
     for (let i = 0; i < S.leaves * 3.2 * k; i++) this.sprite(Kind.Leaf, about(), fly(5, 4.5), 1.9 + r() * 1.7, S.chip, 0.16 + r() * 0.13, floor, 2.4);
     for (let i = 0; i < S.chips * 1.6 * k; i++) this.sprite(Kind.Chip, about(), fly(4.5, 5), 0.8 + r() * 0.7, S.chip, 0.10 + r() * r() * 0.24, floor, 1.2);
@@ -724,7 +729,7 @@ export class CombatFx {
     const r = this.r, v = new THREE.Vector3(), p = new THREE.Vector3(), S = SURFACE[surface];
     for (let i = 0; i < amount; i++) {
       const a = r() * 6.283, s = 0.5 + r() * 1.6;
-      this.sprite(Kind.Puff, p.copy(at).add(v.set((r() - 0.5) * 0.5, r() * 0.4, (r() - 0.5) * 0.5)), v.set(Math.cos(a) * s, 0.5 + r() * 0.8, Math.sin(a) * s), 0.7 + r() * 0.6, S.smoke, 0.9 + r() * 0.8, floor, 3);
+      this.sprite(Kind.Puff, p.copy(at).add(v.set((r() - 0.5) * 0.5, r() * 0.4, (r() - 0.5) * 0.5)), v.set(Math.cos(a) * s, 0.5 + r() * 0.8, Math.sin(a) * s), 0.7 + r() * 0.6, S.smoke.clone().lerp(this.litter.dust, 0.65), 0.9 + r() * 0.8, floor, 3);
     }
   }
 
