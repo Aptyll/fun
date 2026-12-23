@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wrap } from '../game/ease';
 import { floorAt } from '../game/ground';
 import { BLOCKERS, edgeDist } from '../world/layout';
 import type { Part } from './body';
@@ -16,7 +17,7 @@ export interface Throw {
   /** Comes to rest on other parts, this many metres up. */ bed?: number;
   /** Keeps hold of what hangs on it: these parts stay fastened. */ holds?: readonly string[];
   /** Cloth with nobody in it: sinks into itself down to this share of its height, and spreads. */ slumps?: number;
-  /** Never comes to rest upright, so its side shows. */ tips?: boolean;
+  /** Comes to rest on its side with its top away from the player's eye, so what is in it shows. */ tips?: boolean;
   /** Sinks this much later than its turn. */ stays?: number;
 }
 /** How a kind of enemy ends. */
@@ -33,6 +34,7 @@ const LAG = 0.11; // seconds the heaviest part leaves after the lightest
 const BRIEF = 0.16; // seconds in which parts that leave nothing behind vanish
 const TURN = 0.12, ALL = 0.8, SINK = 0.5; // between two parts sinking, at most for all of them together, and how long each takes
 const FALL = 16;
+const AWAY = Math.PI; // the way the player looks over the ground
 export const HIDDEN = 1e-3; // scale of a part nobody should see; 0 would break its matrix
 
 interface Piece {
@@ -165,6 +167,7 @@ export class Remains {
     const axis = B.copy(up).multiplyScalar(sign), off = axis.angleTo(UP);
     if (!c.brief && off > 1e-3) bone.quaternion.premultiply(Q.setFromAxisAngle(A.crossVectors(axis, UP).normalize(), off * (1 - Math.exp(-11 * dt))));
     if (over < 0) p.y -= over;
+    if (c.tips) bone.quaternion.premultiply(Q.setFromAxisAngle(UP, wrap(AWAY - Math.atan2(AXES[1].x, AXES[1].z)) * (1 - Math.exp(-5 * dt)))); // a lantern rolls round before it lies still
     const hard = -v.y * s;
     if (!c.landed) { c.landed = true; if (!c.brief) this.onLand?.(A.set(x, floorAt(x, z), z).clone(), hard, wide * 2 * s); }
     const hop = hard > 1.4 && !c.bed;
@@ -174,6 +177,6 @@ export class Remains {
     v.x *= drag; v.z *= drag; w.x *= turn; w.z *= turn; w.y *= c.skids ? Math.exp(-1.1 * dt) : turn;
     const go = Math.hypot(v.x, v.z) * s;
     if (c.skids && go > 0) { const k = Math.max(0, 1 - (2.6 * dt) / go); v.x *= k; v.z *= k; w.y *= k; } // friction stops it dead in the end
-    if (go < 0.05 && off < 0.03 && v.y === 0 && this.age > c.wait + 0.5) c.rest = true;
+    if (go < 0.05 && off < 0.03 && v.y === 0 && this.age > c.wait + (c.tips ? 1.4 : 0.5)) c.rest = true;
   }
 }
