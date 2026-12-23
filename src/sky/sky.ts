@@ -128,7 +128,7 @@ export class Sky {
     m.skyPower *= 1 + 0.6 * veil;
     dull(m.sun, 0.45 * veil); dull(m.sky, 0.35 * veil); dull(m.bounce, 0.4 * veil);
     m.through.multiplyScalar(1 - 0.65 * veil);
-    m.edge.multiplyScalar(1 - 0.35 * veil);
+    m.edge.multiplyScalar(1 - 0.15 * veil);
     m.airlit.multiplyScalar(1 - 0.35 * veil);
     for (const c of [m.backdrop, m.pale, m.warm, m.haze]) dull(c, 0.45 * veil, 1 - 0.12 * rain);
     dull(m.deep, 0.35 * veil);

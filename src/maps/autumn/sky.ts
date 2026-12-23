@@ -29,7 +29,7 @@ export const autumnSky = (golden: Mood): SkyPlan => {
     backdrop: rgb(0.085, 0.090, 0.185), deep: rgb(0.026, 0.028, 0.066), pale: rgb(0.140, 0.150, 0.290), warm: rgb(0.17, 0.13, 0.27), haze: rgb(0.045, 0.055, 0.125),
     shadowTint: rgb(0.0008, 0.0016, 0.0085), lightTint: rgb(1.0, 1.0, 1.0), exposure: 0.66,
     through: rgb(0.10, 0.13, 0.26), rim: rgb(0.34, 0.46, 0.95),
-    edge: rgb(1.9, 2.5, 4.4), edgeBack: rgb(0.45, 0.55, 1.5), airlit: rgb(0.16, 0.20, 0.36),
+    edge: rgb(2.6, 3.3, 5.4), edgeBack: rgb(0.45, 0.55, 1.5), airlit: rgb(0.16, 0.20, 0.36),
     lampPower: 46, lanternPower: 6.5, ember: rgb(0.85, 0.36, 0.13), fog: rgb(0.10, 0.12, 0.23),
     glimmer: { mote: rgb(0.80, 0.72, 0.26), shaft: rgb(0.05, 0.08, 0.17), lamp: rgb(1.15, 0.52, 0.16) },
   };
