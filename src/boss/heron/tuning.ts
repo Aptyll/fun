@@ -24,7 +24,7 @@ export const WORN = { each: 0.1, most: 0.3 };
 /** Item level of what it drops. */
 export const REWARD = 4;
 
-export const DAMAGE = { stab: 18, beat: 15, jet: 20, dive: 27, surge: 34, wave: 12 };
+export const DAMAGE = { stab: 21, beat: 17, jet: 24, dive: 31, surge: 40, wave: 14 };
 export type MoveName = 'stab' | 'beat' | 'jet' | 'dive' | 'pour' | 'surge' | 'drink';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */
