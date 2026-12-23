@@ -54,7 +54,7 @@ export class Dunedelver extends Enemy {
   protected lasting = ['scarf']; // it slips away under a cloud of sand and leaves its scarf
   private feet: Feet; private heap = mound();
   private tries = 0; private trail = 0; private under = false; private thrown = 0;
-  private sink = 0.62; private up = 0; private raise = 0; private bright = 0; private hill = 0.6; private tilt = 0;
+  private sink = 0.62; private up = 0; private raise = 0; private bright = 0; private hill = 0.6; private tilt = 0; private claws = 0;
 
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
     super(DUNEDELVER, model, arena, x, z, heading, rank);
@@ -167,9 +167,10 @@ export class Dunedelver extends Enemy {
     const flung = this.thrown > 0 ? 1 - this.thrown / THROWN : 0;
     this.sink = damp(this.sink, hidden ? 0.62 : under ? 0.98 : dive ? dive * 0.98 : 0, burst || flung ? 45 : hidden ? 4 : 20, dt);
     this.up = flung ? Math.sin(Math.PI * flung) * 1.25 : burst ? Math.sin(Math.PI * Math.min(1, age / JUMP)) * 0.95 : damp(this.up, 0, 20, dt);
-    this.raise = damp(this.raise, burst || dive || flung ? 1 : 0, burst ? 40 : 14, dt);
+    this.raise = damp(this.raise, burst || dive || flung || trembling ? 1 : 0, burst ? 40 : trembling ? 18 : 14, dt);
+    this.claws = damp(this.claws, trembling, trembling ? 18 : 30, dt); // both paws stand out of the sand, and stay there
     this.tilt = damp(this.tilt, burst ? -0.45 + (age / JUMP) * 0.7 : flung ? -0.9 : dive * 0.9 + hit * -0.3, 20, dt);
-    this.hill = damp(this.hill, hidden ? 0.7 : under ? 1 + trembling * 0.25 : dive * 0.8, burst ? 30 : 10, dt);
+    this.hill = damp(this.hill, hidden ? 0.7 : under ? 1 + trembling * 0.35 : dive * 0.8, burst ? 30 : 10, dt);
     this.bright = damp(this.bright, hidden ? 0.18 + 0.12 * Math.sin(t * 1.3 + seed) : 0.9 + (burst ? 1.6 : 0) + wake - shake * 0.2 - hit * 0.4, 14, dt);
     body.glow = this.bright;
 
@@ -181,12 +182,18 @@ export class Dunedelver extends Enemy {
     body.pose('tail_1', 0.2 + shake * 0.3 * Math.sin(t * 15), Math.sin(t * 5 + seed) * 0.4, 0);
     if (s < 0.25 && !burst && !dive && !flung) this.feet.update(dt, this.vel, { time: 0.14, slack: 0.08 + v * 0.07, lift: 0.12 });
     else {
-      const paddle = under ? Math.sin(t * 14) * 0.4 : 0;
+      const c = this.claws, paddle = under && !trembling ? Math.sin(t * 14) * 0.4 : 0;
       for (const [n, side] of [['l', 1], ['r', -1]] as const) {
         body.pose(`arm_${n}`, -this.raise * 1.5 + side * paddle, 0, side * this.raise * 0.35);
         body.pose(`hand_${n}`, -this.raise * 0.35);
         body.pose(`leg_${n}`, this.raise * 0.5, 0, 0, 0, low, 0);
         body.pose(`shin_${n}`, this.raise * 0.4);
+      }
+      if (c > 0.02) for (const [n, side] of [['l', 1], ['r', -1]] as const) { // straight up through the sand, wide apart
+        const s = body.root.scale.x, x = side * 0.76, z = 0.3, sn = Math.sin(this.heading), cs = Math.cos(this.heading);
+        body.pose(`arm_${n}`, 0, 0, 0, side * 0.2 * c, 0.72 * c, 0);
+        body.root.updateMatrixWorld(true);
+        body.reach(`arm_${n}`, P.set(this.pos.x + (cs * x + sn * z) * s, this.pos.y + (0.2 + 1.05 * c) * s, this.pos.z + (cs * z - sn * x) * s));
       }
     }
     const h = Math.max(0.001, this.hill);

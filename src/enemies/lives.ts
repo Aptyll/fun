@@ -136,8 +136,8 @@ const ACTS = {
       body.blend('jaw', k, 0.25 * peck + 0.4 * wide);
       for (const [n, s, up] of [['l', 1, one], ['r', -1, two]] as const) {
         const open = Math.max(up, wide), shut = 1 - open;
-        body.blend(`wing_${n}`, k, -0.25 * up, s * shut * 0.75, s * (0.95 * up + 1.05 * wide + quiver - 0.25 * shut));
-        body.blend(`wingtip_${n}`, k, 0, s * shut * 0.7, s * (0.3 * open - 0.3 * shut));
+        body.blend(`wing_${n}`, k, -0.25 * up, s * shut * (0.75 + 0.45 * any), s * (0.6 * up + 1.05 * wide + quiver - (0.25 + 0.3 * any) * shut));
+        body.blend(`wingtip_${n}`, k, 0, s * shut * (0.7 + 0.5 * any), s * (0.3 * open - 0.3 * shut));
       }
       body.blend('tail_1', k, -0.35 * wide + 0.1 * any, 0, 0.1 * side);
     },
@@ -160,7 +160,7 @@ const ACTS = {
 } satisfies Record<string, Act>;
 
 const SILVER = new THREE.Color(0.34, 0.5, 0.56), SNOW = new THREE.Color(0.75, 0.82, 0.95);
-const P = new THREE.Vector3(), Q = new THREE.Vector3(), R = new THREE.Vector3();
+const P = new THREE.Vector3(), Q = new THREE.Vector3(), R = new THREE.Vector3(), L = new THREE.Vector3();
 
 export class Life {
   private act: Act;
@@ -228,7 +228,7 @@ export class Life {
     } else this.yaw = 0;
     for (const [n, tip] of this.tips) body.reach(n, tip);
     this.carry(body, k);
-    if (this.act.shines) this.lamp.set(k * this.act.shines(t) * (0.94 + 0.06 * Math.sin(t * 9)), body.point('lamp', P, 0, -0.9, 0), 1.75);
+    if (this.act.shines) this.lamp.set(k * this.act.shines(t) * (0.94 + 0.06 * Math.sin(t * 9)), body.point('lamp', L), body.point('lamp', P, 0, -0.9, 0), 1.75);
     return true;
   }
 

@@ -150,11 +150,11 @@ export class Prismsnail extends Enemy {
 
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.3 + this.home.z, hidden = this.hiding, v = Math.hypot(this.vel.x, this.vel.z);
-    const charge = state === 'charge' ? ease(0, CHARGE, age) : 0, sweep = state === 'sweep' ? 1 : 0, gather = state === 'gather' ? ease(0, GATHER, age) : 0;
+    const charge = state === 'charge' ? ease(0, CHARGE * 0.28, age) : 0, sweep = state === 'sweep' ? 1 : 0, gather = state === 'gather' ? ease(0, GATHER * 0.28, age) : 0;
     const tired = state === 'tired' ? ease(0, 0.3, age) * (1 - ease(TIRED - 0.4, TIRED, age)) : 0, hit = state === 'stagger' ? 1 - ease(0.3, 0.9, age) : 0;
-    this.tucked = damp(this.tucked, hidden ? 1 : gather * 0.75 + hit * 0.6, hidden ? 3 : 7, dt);
+    this.tucked = damp(this.tucked, hidden ? 1 : gather + hit * 0.6, hidden ? 3 : gather ? 18 : 7, dt);
     this.droop = damp(this.droop, tired, 9, dt);
-    this.rear = damp(this.rear, charge * 0.8 + sweep, 8, dt);
+    this.rear = damp(this.rear, charge + sweep, 14, dt);
     this.squash = damp(this.squash, gather, state === 'tired' ? 26 : 12, dt);
     this.glide += v * dt * 5;
     const blink = state === 'wake' && Math.sin(t * 40) < 0 ? 0.3 : 1;
@@ -163,13 +163,13 @@ export class Prismsnail extends Enemy {
 
     const k = this.tucked, out = 1 - k, wave = Math.sin(this.glide) * Math.min(1, v), breath = Math.sin(t * 1.9 + seed) * out, turn = THREE.MathUtils.clamp(wrap(this.aim - this.heading), -1.2, 1.2), kick = sweep * Math.sin(t * 50) * 0.008;
     body.pose('body', -this.rear * 0.05 + this.droop * 0.05, hit * Math.sin(age * 18) * 0.1, 0, 0, wave * 0.02 - k * 0.1 - this.squash * 0.04, 0);
-    body.pose('neck', -this.rear * 0.22 + this.droop * 0.3 + wave * 0.05 + breath * 0.02, turn * 0.25, 0, 0, -k * 0.08, -k * 0.42, 1 - k * 0.42);
-    body.pose('head', this.droop * 0.35 + this.rear * 0.18 - wave * 0.05, turn * 0.25 + Math.sin(t * 0.8 + seed) * 0.12 * out * (1 - this.rear), 0, 0, -k * 0.2, -k * 0.2);
+    body.pose('neck', -this.rear * 0.5 + this.droop * 0.3 + wave * 0.05 + breath * 0.02, turn * 0.25, 0, 0, -k * 0.08, -k * 0.42, 1 - k * 0.42);
+    body.pose('head', this.droop * 0.35 + this.rear * 0.42 - wave * 0.05, turn * 0.25 + Math.sin(t * 0.8 + seed) * 0.12 * out * (1 - this.rear), 0, 0, -k * 0.2, -k * 0.2);
     body.pose('jaw', this.rear * 0.25 + this.droop * (0.3 + 0.1 * Math.sin(t * 9)));
     for (const [n, side] of [['stalk_l', 1], ['stalk_r', -1]] as const)
       body.pose(n, this.droop * 0.9 - this.rear * 0.35 + Math.sin(t * 1.7 + side + seed) * 0.07, 0, side * (-0.05 - this.droop * 0.35) + Math.sin(t * 1.3 + side * 2) * 0.05, 0, 0, 0, 1 - k * 0.55);
     body.pose('shell', -this.rear * 0.1 + this.droop * 0.08 + wave * 0.02, 0, hit * Math.sin(age * 22) * 0.12, 0, -k * 0.14 + breath * 0.008, -this.rear * 0.04, 1 + this.squash * 0.07 + (state === 'tired' && age < 0.3 ? 0.1 * (1 - age / 0.3) : 0));
-    body.pose('prism', this.rear * 0.16 + kick, this.shining ? turn + kick : Math.sin(t * 0.6 + seed) * 0.35 * out, 0, 0, this.rear * 0.05 - k * 0.12, 0, 1 + charge * 0.18 + sweep * 0.12);
+    body.pose('prism', this.rear * 0.16 + kick, this.shining ? turn + kick : Math.sin(t * 0.6 + seed) * 0.35 * out, 0, 0, this.rear * 0.4 - k * 0.12 + this.squash * 0.26, 0, 1 + this.rear * 0.4 + this.squash * 0.6);
     body.pose('tail_1', wave * -0.07, -turn * 0.3 + Math.sin(this.glide * 0.5) * 0.06 * Math.min(1, v), 0, 0, 0, k * 0.4, 1 - k * 0.45);
   }
 }

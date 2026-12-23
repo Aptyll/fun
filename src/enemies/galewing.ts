@@ -129,14 +129,14 @@ export class Galewing extends Enemy {
 
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.1 + this.home.z, hidden = this.hiding, perched = this.asleep, v = Math.hypot(this.vel.x, this.vel.z);
-    const lift = state === 'lift' ? ease(0, LIFT * 0.6, age) : 0, blown = state === 'blown' ? Math.exp(-age * 5) : 0, tuck = state === 'tuck' ? ease(0, TUCK * 0.7, age) : 0, swoop = state === 'swoop' ? 1 : 0;
+    const lift = state === 'lift' ? ease(0, LIFT * 0.28, age) : 0, blown = state === 'blown' ? Math.exp(-age * 5) : 0, tuck = state === 'tuck' ? ease(0, TUCK * 0.28, age) : 0, swoop = state === 'swoop' ? 1 : 0;
     const down = state === 'rundown' ? 1 : 0, rewind = state === 'rewind' ? 1 : 0, hit = state === 'stagger' ? 1 - ease(0.15, 0.6, age) : 0, wake = state === 'wake' ? ease(0.2, 0.9, age) : 1;
-    this.low = damp(this.low, perched || down ? 0.62 : swoop ? 0.42 : tuck * -0.35 + hit * 0.3 + (1 - wake) * 0.6, swoop ? 14 : down ? 16 : 6, dt);
-    this.lift = damp(this.lift, lift - blown * 0.9 + tuck * 0.35, blown > 0.4 ? 40 : 12, dt);
-    this.fold = damp(this.fold, hidden ? 1 : down ? 0.35 : swoop ? 0.55 : tuck * 0.25, 10, dt);
-    this.nose = damp(this.nose, lift * -0.35 + blown * 0.35 + tuck * -0.3 + swoop * 0.28 + down * 0.2 + v * 0.03, 12, dt);
+    this.low = damp(this.low, perched || down ? 0.62 : swoop ? 0.42 : tuck * -0.6 - lift * 0.15 + hit * 0.3 + (1 - wake) * 0.6, swoop ? 14 : down || tuck ? 16 : 6, dt);
+    this.lift = damp(this.lift, lift * 0.75 - blown * 0.9 + tuck * 1.5, blown > 0.4 ? 40 : 22, dt);
+    this.fold = damp(this.fold, hidden ? 1 : down ? 0.35 : swoop ? 0.55 : tuck * 0.3 - lift * 0.35, 18, dt);
+    this.nose = damp(this.nose, lift * -0.75 + blown * 0.35 + tuck * 0.7 + swoop * 0.28 + down * 0.2 + v * 0.03, 18, dt);
     this.bank = damp(this.bank, perched || down ? 0 : -(this.vel.x * Math.cos(this.heading) - this.vel.z * Math.sin(this.heading)) * 0.07, 6, dt);
-    const flying = perched || down || swoop ? 0 : 1 - lift * 0.8, quick = state === 'rewind' ? 22 : 10 + v;
+    const flying = perched || down || swoop ? 0 : 1 - lift * 0.9 - tuck, quick = state === 'rewind' ? 22 : 10 + v;
     this.beat += dt * quick;
     this.key += dt * (hidden ? 0 : perched ? 1.6 : down ? 9 * Math.exp(-age * 3) : rewind ? -22 : 4 + lift * 10 + tuck * 14);
     this.bright = damp(this.bright, hidden ? 0.05 : 0.85 + lift * 1.6 + tuck * 2 + swoop * 1.6 - down * 0.6 - hit * 0.3, 12, dt);
