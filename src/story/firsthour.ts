@@ -31,11 +31,12 @@ export const CALLS = {
 /** Said in passing, one at a time. */
 export const PASSING = {
   barnaby: {
-    road: ['West, along the road. Mind the bushes. Some of them bite.', 'I’d take the blue door, but it only opens for folk with a flame of their own. I’ve a kettle.'],
+    road: ['West, along the road. Mind the bushes. Some of them bite.', 'I’d use the blue ring, but it only takes folk with a flame of their own.'],
     open: ['I heard a gate open. Do you know, I’d forgotten the sound.', 'Go on ahead. I’ll be there by supper. I didn’t say which.'],
-    home: ['There. And you’re no dimmer for it, are you? Brighter, if anything.'],
+    home: ['Is there soup?'],
   },
-  posy: ['This is Duck. He waited.'],
+  /** The second comes with a short length of rope. A new home begins with rope from an old one (docs/STORY.md); she doesn’t say so, and nobody else does. */
+  posy: ['This is Duck. He waited.', 'You have to keep this bit. It’s off our house.'],
   /** Anyone, asked whose house has the uncut board. Never explained before the ending. */
   board: ['That? That’s a shed.', 'Whose what is?', 'Lovely evening.'],
 };
@@ -51,8 +52,8 @@ export function barnaby(freed: () => boolean): Conversation {
   let met = false; // before this talk; each talk begins with `start`
   return { start: (m) => { met = m.has('barnaby.met'); return 'hello'; }, parts: {
     hello: {
-      say: (): Page[] => (met ? ['Still here. So is the kettle.'] : freed()
-        ? [{ text: 'I heard a gate open. That was never you?', face: 'surprised' }, 'Barnaby’s the name. I’m from Hearthwick. So is everybody I’m missing.']
+      say: (): Page[] => (met ? ['Still here. I don’t do sudden.'] : freed()
+        ? [{ text: 'I heard a gate open. Was that you?', face: 'surprised' }, 'Barnaby’s the name. I’m from Hearthwick. So is everybody I’m missing.']
         : ['Easy now, little ember. Barnaby’s the name. Pots, maps and good advice, in that order.', 'I’m from Hearthwick. So is everybody I’m missing.']),
       remember: 'barnaby.met',
       replies: [{ text: 'What happened here?', to: 'story' }, { text: 'Who are you missing?', to: 'missing' }, go],
@@ -61,12 +62,12 @@ export function barnaby(freed: () => boolean): Conversation {
       say: [
         'Our lamp went out. You could see it from anywhere up here. That was rather the point of it.',
         'We were forty, picking apples. The mist came up behind us, and when we got to our gate, it was shut.',
-        'They’re not dead, little ember. They’re lost. The difference is about one lamp wide.',
+        'They’re not dead, little ember. They’re lost. Lost people only need something to walk toward.',
       ],
       replies: [{ text: 'Who shut the gate?', to: 'gate' }, out, go],
     },
     gate: {
-      say: ['The Gatewarden. Big fellow, end of the road. Good as gold until last week. Somebody told him to hold it, and he’s very thorough.'],
+      say: ['The Gatewarden. Good as gold, until Tallow told him to hold it, and gave him our wick to mind. He’s very thorough.'],
       replies: [out, go],
     },
     missing: {
@@ -75,14 +76,14 @@ export function barnaby(freed: () => boolean): Conversation {
     },
     out: {
       say: [
-        'I followed the kettle. It was rolling downhill, and I had nothing else on. The others haven’t got a kettle.',
+        'I followed the kettle. It went rolling off downhill, and it was the only thing I could hear.',
         'I met one woman walking the other way. Maren. One small lamp and no hood, in that cold.',
         'That’s a good hood you’ve got.',
       ],
       replies: [go],
     },
     task: { say: ['Would you? You’re the only fire for miles.'], quest: LAMP.id, yes: 'yes', no: 'no' },
-    yes: { say: ['Nell will still be in there. Badger. Bakes. Tell her forty for supper, and that we’re sorry we’re late.'] },
+    yes: { say: () => [...(freed() ? [] : ['You’ll want the wick first. No wick, no lamp. The Gatewarden has it, at the end of the road.']), 'Nell will still be in there. Badger. Bakes. Tell her forty for supper, and that we’re sorry we’re late.'] },
     no: { say: ['No hurry. Well. Some hurry.'] },
   } };
 }
@@ -99,17 +100,17 @@ export function nell(wick: () => boolean): Conversation {
   let met = false;
   return { start: (m) => { met = m.has('nell.met'); return wick() ? 'ours' : 'hello'; }, parts: {
     hello: {
-      say: (): Page[] => (met ? ['Still here. So are the buns.']
-        : ['Don’t touch the buns. They’re for the forty. They went up for apples, nine days ago.', 'I stayed to bake. So I’m the one who knows where everybody isn’t.']),
+      say: (): Page[] => (met ? ['Back? Good. Sit.']
+        : ['Sit. Not the buns, they’re for the forty. They went up for apples, nine days ago.', 'I keep the fire up. You can’t see it from the gate. I went and looked.']),
       remember: 'nell.met', replies: about,
     },
     story: {
-      say: ['A man came and asked for our light. To keep it safe, he said. He’d built the lamp himself. You’d have given it to him too.', { text: 'Then it got dark, and nobody could see us from the road.', face: 'sad' }],
+      say: ['Tallow came and asked for our light. To keep it safe, he said. He built that lamp. You’d have given it to him too.', { text: 'I heard them knock. All night. I couldn’t shift that gate.', face: 'sad' }],
       replies: about,
     },
-    barnaby: { say: [{ text: 'That old pan is alive?', face: 'surprised' }, { text: 'Right. That’s one. Thirty-nine more, and I can put the soup on.', face: 'glad' }], replies: about },
-    oswin: { say: ['My husband. He walked to Bellfrost with forty loaves, because they’d none. He’ll want one when he’s back.', 'There are nine now. I’m not counting. The birds are.'], replies: about },
-    lamp: { say: ['It won’t burn without its wick, love. That long plaited thing in the middle.', 'The man who took our light gave it to the Gatewarden, so nobody could light it again.'], quest: LAMP.id },
+    barnaby: { say: [{ text: 'Barnaby? Alive?', face: 'surprised' }, { text: 'Right. That’s one. Thirty-nine more, and I can put the soup on.', face: 'glad' }], replies: about },
+    oswin: { say: ['Oswin. My husband. He took a sack of bread up to Bellfrost, because they’d none. Two days, he said.', 'So I bake him one, every morning. He likes the crust.'], replies: about },
+    lamp: { say: ['Not without its wick. A long plaited thing. It’s the part that burns.', 'Tallow gave it to the Gatewarden, so nobody could light it again. Go and get it.'], quest: LAMP.id },
     ours: { say: [{ text: 'Is that ours? Give it here.', face: 'surprised' }, 'No. You do it. I’m all flour.'], remember: 'nell.met' },
   } };
 }
@@ -119,12 +120,12 @@ export const NELL_AFTER: Conversation = {
   start: (m) => (m.has('nell.oswin') ? 'again' : 'count'),
   parts: {
     count: {
-      say: ['Forty plates, thirty-nine people. The last one’s outside the gate, thinking I can’t see his ears.', 'And nine loaves, and no Oswin. He’ll be up in the snow, telling somebody how to knead.'],
+      say: ['Forty plates, thirty-nine home. The last one’s outside the gate, thinking I can’t see his ears.', { text: 'And nine loaves, and no Oswin. Two days, he said.', face: 'worried' }],
       replies: [{ text: 'I’ll bring him home.', to: 'bring', remember: 'nell.promise' }, { text: 'I’ll look for him.', to: 'look' }],
     },
-    bring: { say: ['Don’t promise, love. Just look.'], remember: 'nell.oswin' },
-    look: { say: ['That’s the right answer. Take a bun.'], remember: 'nell.oswin' },
-    again: { say: ['Up the road and into the snow. You can’t miss Bellfrost. He didn’t.'] },
+    bring: { say: ['Don’t promise, love. Just look. Here. Take a bun.'], remember: 'nell.oswin' },
+    look: { say: ['Take a bun. Take two. One’s for him.'], remember: 'nell.oswin' },
+    again: { say: ['Out by the east gate, and up into the snow. Go on.'] },
   },
 };
 
@@ -132,11 +133,11 @@ export const CORIN: Conversation = {
   start: (m) => (m.has('corin.said') ? 'again' : 'hello'),
   parts: {
     hello: {
-      say: ['I’ve lit that lamp four thousand times, and I gave it away because he said please.'],
+      say: ['I’ve lit that lamp four thousand times, and I gave it to Tallow because he said please.'],
       remember: 'corin.said',
       replies: [{ text: 'You brought her home.', to: 'home' }, { text: 'He asked kindly.', to: 'kindly' }],
     },
-    home: { say: ['No. She brought me.'] },
+    home: { say: ['We’d passed each other in there. She heard me cough, and thought I was a sheep.'] },
     kindly: { say: [{ text: 'Yes. That’s what I can’t put down.', face: 'sad' }] },
     again: { say: ['I’ve trimmed it twice since you came. It didn’t need it.'] },
   },
