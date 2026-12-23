@@ -1,15 +1,22 @@
 import * as THREE from 'three';
+import { MAKES } from '../loot/maketable';
 import { kit, type Kit } from '../world/assets';
 
 // Item art by look id, which is kind and rarity: 'greatsword-rare'.
-// Blades are made by tools/blender/weapons.py, everything else by tools/blender/wear.py.
+// Blades are made by tools/blender/weapons.py, gear that belongs to one map by finds.py, everything else by wear.py.
 
 /** How each kind comes to rest on the ground: how far it leans back to face the high camera, and how much larger than life it is, to be found in the light of a beam. */
 const REST: Record<string, { lean: number; size: number }> = {
   greatsword: { lean: 1.27, size: 1.25 }, cleaver: { lean: 1.27, size: 1.25 }, longblade: { lean: 1.27, size: 1.25 },
   cloak: { lean: 0.95, size: 1.3 }, mail: { lean: 0.6, size: 1.55 }, lantern: { lean: 0.3, size: 1.75 }, acorn: { lean: 0.65, size: 1.9 }, leaf: { lean: 0.95, size: 1.75 },
+  millblade: { lean: 1.27, size: 1.25 }, icebreaker: { lean: 1.27, size: 1.25 }, heronblade: { lean: 1.27, size: 1.25 }, duneblade: { lean: 1.27, size: 1.25 }, shardblade: { lean: 1.27, size: 1.25 },
+  weathervane: { lean: 0.5, size: 1.6 }, driftcloak: { lean: 0.95, size: 1.3 }, moonshell: { lean: 0.8, size: 1.7 }, hourglass: { lean: 0.4, size: 1.6 }, geodemail: { lean: 0.6, size: 1.5 },
 };
-const MADE = new Set(Object.keys(REST).flatMap((k) => ['common', 'magic', 'rare', 'legendary'].map((r) => `${k}-${r}`)));
+/** File of each look that belongs to one map. All of a map's looks are in one file. */
+const HOME = new Map(Object.entries(MAKES).flatMap(([make, { finds }]) => finds.map((f) => [f.look, `finds/${make}`] as const)));
+const BLADES = new Set(['greatsword', 'cleaver', 'longblade', ...Object.values(MAKES).map(({ finds }) => finds[0].look)]); // each place makes its blade first
+const kindOf = (id: string) => id.split('-')[0];
+const MADE = new Set(Object.keys(REST).flatMap((k) => ['common', 'magic', 'rare', 'legendary'].filter((r) => r !== 'common' || !HOME.has(k)).map((r) => `${k}-${r}`)));
 
 /** Address of an item's picture, square and clear behind, or undefined if that look is not drawn yet. */
 export const iconUrl = (id: string) => (MADE.has(id) ? `${import.meta.env.BASE_URL}icons/${id}.webp` : undefined);
@@ -26,11 +33,14 @@ export const loadBlades = () => load('weapons');
 /** Downloads cloaks, mail and keepsakes, once. */
 export const loadWear = () => load('wear');
 
+/** Downloads the file a look is in, once. `geo[id]` with `mat` is the look. */
+export const loadLook = (id: string) => load(HOME.get(kindOf(id)) ?? (BLADES.has(kindOf(id)) ? 'weapons' : 'wear'));
+
 /** An item at rest on the ground, above the origin, facing the camera. Undefined until the file it is in has loaded. */
 export function lying(id: string): THREE.Object3D | undefined {
   const from = Object.values(ready).find((k) => k.geo[id]);
   if (!from) return;
-  const m = new THREE.Mesh(from.geo[id], from.mat), o = new THREE.Group(), { lean, size } = REST[id.split('-')[0]], blade = from === ready.weapons;
+  const m = new THREE.Mesh(from.geo[id], from.mat), o = new THREE.Group(), { lean, size } = REST[kindOf(id)], blade = BLADES.has(kindOf(id));
   m.castShadow = m.receiveShadow = true;
   o.scale.setScalar(size);
   // blades lie along X, propped on one arm of the guard; the rest leans back
