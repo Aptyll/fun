@@ -80,7 +80,7 @@ const record = async ([name, scene]) => {
     if (scene.peaceful) enemies.clear();
     if (scene.weather) fun.world.sky.hold('day', scene.weather);
     if (scene.map) { await fun.travel(scene.map); sounds.needAll(); await until(() => sounds.ready); }
-    if (scene.boss) { enemies.clear(); await fun.boss.load(); music.gatewarden('near'); await music.tapes.the_gatewarden; }
+    if (scene.boss) { enemies.clear(); await fun.boss.load(); music.bossFight(fun.boss.now.kind, 'near'); await Promise.all(Object.values(music.tapes)); }
     /** Stands the hero a few steps from the nearest enemy still asleep. */
     const next = () => { const foe = enemies.all.filter((e) => e.asleep).sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0]; if (foe) { hero.place(foe.pos.x + 3.5, foe.pos.z + 1, -1.6); foe.rouse(); } for (const e of enemies.all) if (e.asleep || e === foe) e.health.max = e.health.current = 400; }; // long lived, so that every attack is heard
     let calm = 9;
