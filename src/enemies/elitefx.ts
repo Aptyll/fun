@@ -71,7 +71,7 @@ export class EliteFx {
   private hoops: (Hoop & { tint: THREE.Color })[] = [];
   private bubbles: (Bubble & { tint: THREE.Color })[] = [];
   private scorches: Scorch[] = [];
-  private burnt = 0; private time = 0;
+  private burnt = 0; private time = 0; private now = { value: 0 }; // `now` hands the fight's clock to the ground that burns; the world's runs on behind the gear screen
   private sets;
 
   constructor(pipe: Pipeline, glow: THREE.Object3D, private fight: Combat, private hero: Hero) {
@@ -81,7 +81,7 @@ export class EliteFx {
     this.sets = [
       { ...hoop, mesh: new THREE.Mesh(hoop.geo, additive(pipe, HOOP, HOOP_LIGHT)) },
       { ...bubble, mesh: new THREE.Mesh(bubble.geo, additive(pipe, BUBBLE, BUBBLE_LIGHT)) },
-      { ...scorch, mesh: new THREE.Mesh(scorch.geo, additive(pipe, SCORCH, SCORCH_LIGHT, { uColor: { value: HOSTILE } })) },
+      { ...scorch, mesh: new THREE.Mesh(scorch.geo, additive(pipe, SCORCH, SCORCH_LIGHT, { uTime: this.now, uColor: { value: HOSTILE } })) },
     ];
     this.sets.forEach(({ mesh }, i) => {
       mesh.material.blendDst = THREE.OneMinusSrcAlphaFactor; // so it also shows on bright stone and snow
@@ -120,7 +120,7 @@ export class EliteFx {
   }
 
   update(t: number) {
-    this.time = t;
+    this.time = this.now.value = t;
     const { hero } = this;
     this.scorches = this.scorches.filter((s) => t < s.until);
     if (this.scorches.length && t > this.burnt && !hero.down && !hero.safe) {
