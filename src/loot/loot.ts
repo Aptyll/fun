@@ -4,13 +4,13 @@ import { floorAt, glide } from '../game/ground';
 import type { Hero } from '../hero/hero';
 import { RARITY, type CombatFx, type LootDrop, type Rarity } from '../world/combatfx';
 import type { Gear } from './gear';
-import { makeItem, meltValue, nameOf, RARITIES, type Item, type Slot } from './items';
+import { makeItem, meltValue, nameOf, RARITIES, SLOTS, slotOf, type Item, type Slot } from './items';
 import type { Look } from './look';
 
 const FLIGHT = 0.52, REACH = 1.0, NEAR = 3.4; // seconds in the air (as combatfx draws it), metres to pick up, metres to show the name
 
 /** How likely each kind of foe leaves something. Packs are low, so one drop never hides another. */
-const CHANCE: Record<string, number> = { rustling: 0.13, scrapjaw: 0.35, lampwright: 0.5, ruinbound: 0.8 };
+const CHANCE: Record<string, number> = { rustling: 0.15, scrapjaw: 0.35, lampwright: 0.5, ruinbound: 0.8 };
 const USUAL = 0.2;
 const SHARE: Record<Rarity, number> = { common: 0.44, magic: 0.37, rare: 0.155, legendary: 0.035 };
 
@@ -52,7 +52,7 @@ export class Loot {
       const from = t.pos.clone().setY(t.pos.y + Math.min(1.2, t.height * 0.6)), level = t.level ?? 1;
       if (t.elite) { this.drop(t.pos, { level: level + 1, best: 'magic', from }); return; }
       // luck builds with every foe that leaves nothing, so a dry spell always ends
-      const chance = (CHANCE[t.kind] ?? USUAL) + gear.sinceDrop * 0.035;
+      const chance = this.empty && gear.sinceDrop >= 2 ? 1 : (CHANCE[t.kind] ?? USUAL) + gear.sinceDrop * 0.045; // and the very first find comes early
       gear.sinceDrop++;
       this.drop(t.pos, { level, chance, from });
     });
@@ -85,11 +85,18 @@ export class Loot {
     return item;
   }
 
-  /** The first find always carries a power and is a blade, so the best part of the game shows early. */
-  private wanted(): Slot | undefined { return Object.keys(this.gear.worn).length ? undefined : 'blade'; }
+  /** Nothing found yet, in this game or on the ground. */
+  private get empty() { return !Object.keys(this.gear.worn).length && !this.gear.bag.length && !this.lying.length; }
+
+  /** The first find is a blade with a power, so the best part of the game shows early. After that, places still empty come up more often. */
+  private wanted(): Slot | undefined {
+    if (this.empty) return 'blade';
+    const open = SLOTS.filter((s) => !this.gear.worn[s] && !this.lying.some((l) => slotOf(l.item) === s));
+    return open.length && Math.random() < 0.6 ? open[Math.floor(Math.random() * open.length)] : undefined;
+  }
 
   private luck(best: Rarity = 'common'): Rarity {
-    const { gear } = this, first = !Object.keys(gear.worn).length && !gear.bag.length, floor = first || gear.sinceRare >= 7 ? 'rare' : 'common';
+    const { gear } = this, first = this.empty, floor = first || gear.sinceRare >= 7 ? 'rare' : 'common';
     let at = Math.random(), r = RARITIES.find((k) => (at -= SHARE[k]) < 0) ?? 'common';
     if (first) r = 'rare';
     for (const least of [best, floor] as Rarity[]) if (RARITIES.indexOf(r) < RARITIES.indexOf(least)) r = least;

@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { Encounter } from '../enemies/enemies';
 import type { Pipeline } from '../render/pipeline';
 import type { SkyPlan } from '../sky/sky';
 import type { Assets, Skin } from '../world/assets';
@@ -73,6 +74,8 @@ export interface MapDef {
   lanterns?: Lamp[];
   /** Changes to the shared materials, such as settled snow, and any models only this map uses. */
   skin?: Skin;
+  /** Where fights happen. Left out: a peaceful place. */
+  encounters?: Encounter[];
   /** Everything specific to the map. Runs after the ground and paving exist. */
   build(A: Assets): THREE.Object3D[];
   /** Extra objects for the glow layer, drawn after the mist: water, falls, light. `pipe.soft` holds the finished world's depth and colour. */

@@ -1,5 +1,6 @@
 import type { Hero } from '../hero/hero';
-import type { Input } from '../input/input';
+import { glyphOf, onButtons } from '../input/hints';
+import type { Action, Input } from '../input/input';
 import type { Move } from '../hero/moves';
 
 const S = 34; // CSS pixels at full size
@@ -15,7 +16,7 @@ export class SkillRow {
   private row = document.createElement('div');
   private slots: { slot: Slot; g: CanvasRenderingContext2D; shown: number; flash: number }[];
   private size = 1;
-  private keys = true; // letters only help at a keyboard
+  private names: string[] | null = null; // what to press on the device in use, if it has names
 
   constructor(private hero: Hero, slots: Slot[], after: Element) {
     const style = document.createElement('style');
@@ -32,11 +33,12 @@ export class SkillRow {
     addEventListener('resize', () => this.resize());
   }
 
-  /** Matches the device in use: touch draws its own buttons, and only a keyboard has these letters. */
+  /** Matches the device in use: touch draws its own buttons, a keyboard shows its letters and a controller its buttons. */
   follow(input: Input) {
-    const fit = () => { this.keys = input.device === 'desktop'; this.row.style.display = input.device === 'touch' ? 'none' : ''; this.slots.forEach((s) => { s.shown = -1; }); };
+    const fit = () => { if (input.device === 'desktop') this.names = this.slots.map((s) => s.slot.key); else if (input.device === 'touch') this.names = null; this.row.style.display = input.device === 'touch' ? 'none' : ''; this.slots.forEach((s) => { s.shown = -1; }); };
     input.onDevice(fit);
     fit();
+    onButtons((f) => { if (f) this.names = this.slots.map((_, i) => glyphOf(`skill${i + 1}` as Action, f)); this.slots.forEach((s) => { s.shown = -1; }); });
   }
 
   private resize() {
@@ -54,17 +56,17 @@ export class SkillRow {
   }
 
   update(dt: number) {
-    for (const s of this.slots) {
+    for (const [i, s] of this.slots.entries()) {
       const r = this.hero.ready(s.slot.move);
       if (r === 1 && s.shown >= 0 && s.shown < 1) s.flash = 1;
       if (r === s.shown && s.flash === 0) continue;
       s.flash = r < 1 ? 0 : Math.max(0, s.flash - dt * 3);
       s.shown = r;
-      this.draw(s.g, s.slot, r, s.flash);
+      this.draw(s.g, s.slot, this.names?.[i], r, s.flash);
     }
   }
 
-  private draw(g: CanvasRenderingContext2D, { move, key }: Slot, r: number, flash: number) {
+  private draw(g: CanvasRenderingContext2D, { move }: Slot, name: string | undefined, r: number, flash: number) {
     const m = S / 2, diamond = (i: number) => { g.beginPath(); g.moveTo(m, i); g.lineTo(S - i, m); g.lineTo(m, S - i); g.lineTo(i, m); g.closePath(); };
     g.clearRect(0, 0, S, S);
     diamond(0); g.fillStyle = '#1a1119'; g.fill();
@@ -86,6 +88,6 @@ export class SkillRow {
     else if (move === 'leap') { g.moveTo(m, y - 5.5); g.lineTo(m, y + 3.5); g.moveTo(m - 3.6, y); g.lineTo(m, y + 3.8); g.lineTo(m + 3.6, y); }
     else { g.arc(m - 1, y + 5, 7.5, -2.5, -0.64); g.moveTo(m - 4.5, y + 3); g.arc(m - 1, y + 5.4, 4, -2.5, -0.64); }
     g.stroke();
-    if (this.keys) { g.fillStyle = r < 1 ? '#c79a7a' : '#fff0d2'; g.font = '600 7.5px Georgia, serif'; g.textAlign = 'center'; g.fillText(key, m, S - 6.6); }
+    if (name) { g.fillStyle = r < 1 ? '#c79a7a' : '#fff0d2'; g.font = '600 7.5px Georgia, serif'; g.textAlign = 'center'; g.fillText(name, m, S - 6.6); }
   }
 }

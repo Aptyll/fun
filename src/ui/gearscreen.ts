@@ -47,6 +47,14 @@ const CSS = `
 #gear .do { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; color: var(--ink-soft); font-size: 15.5px; }
 #gear .do button { min-height: 38px; padding: 4px 18px; border: 1px solid #b8713a; border-radius: 3px; background: #3a2420; color: var(--ink); font: inherit; font-size: 17px; cursor: pointer; }
 #gear .do button:hover:not(:disabled) { background: #54332a; } #gear .do button:disabled { opacity: .45; cursor: default; }
+@media (max-height: 520px) and (min-width: 500px) { /* a phone held sideways: slots on the left, the card on the right */
+  #gear { width: 100vw; padding: 8px 14px; background: #1b1320f4; font-size: 15px; }
+  #gear:not([hidden]) { display: grid; grid-template: auto auto auto 1fr / 1fr 1fr; column-gap: 18px; }
+  #gear header { grid-column: 1 / 3; margin: 0; } #gear h2 { font-size: 24px; } #gear .shut { width: 44px; height: 40px; }
+  #gear .worn div { width: 52px; font-size: 13px; line-height: 1.15; } #gear dl { margin: 5px 0; padding: 3px 0; } #gear dt { font-size: 13px; } #gear dd { font-size: 16px; }
+  #gear .bag { gap: 4px; align-content: start; }
+  #gear .card { grid-area: 2 / 2 / 5 / 3; margin: 0; overflow: auto; } #gear .card h3 { font-size: 18px; } #gear .kind, #gear .diff { font-size: 14px; } #gear .diff li span { min-width: 130px; }
+}
 @media (max-width: 620px) { #gear { background: #1b1320f4; } }
 `;
 
