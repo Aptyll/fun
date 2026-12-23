@@ -3,9 +3,27 @@ import { ARENA } from '../../maps/glasswood/plan';
 
 export const NAME = 'The Great Snuffer';
 
-/** Tallow's words, from the cabin. What is said once the lamp stands open belongs to the ending. */
+/**
+ * Tallow's words, from the cabin. As a boy he was lost in the dark. He came to fear that the light would run out, so he took it from every village and
+ * shut it in here. He is afraid, not cruel, and believes he is saving it. What is said once the lamp stands open belongs to the ending.
+ */
 export const LINES = {
-  start: 'Stay back, little ember! I am keeping the light safe.',
+  /** The first meeting, src/boss/story/snuffer.ts. */
+  meet: {
+    hush: 'Hush now. Nothing can blow you out in here.',
+    who: 'Who is there? A light? Out there, all alone?',
+    boy: 'I was lost in the dark once, as a boy. I looked for one light. There was none.',
+    took: 'So I took them all, from every village, and locked them in here. Safe.',
+    give: 'Give me yours too. Before it goes out.',
+    take: 'Then I must take it. For its own good.',
+  },
+  under: 'With Tallow, master of the lamps, at the levers',
+  start: 'Stay back, traveller! I am keeping the light safe.',
+  again: ['You are still burning? How?', 'Please stop. You will use yourself up.', 'I am trying to save you!'],
+  /** The first time the hero has lit all three lamps. */
+  dazzled: 'You lit all three, and you still have your own?',
+  /** The hero falls. */
+  fell: ['I told you. One small flame does not last.', 'I never wanted this. Go home.', 'Why do you keep coming back?'],
   phase2: 'No more lamps! They only burn it away.',
   phase3: 'There is so little left. Please.',
   calm: 'Let me see it. Let me see that it is safe.',

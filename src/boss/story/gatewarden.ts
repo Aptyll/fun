@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { GAZE, lay } from '../../scenes/poses';
+import { lay } from '../../scenes/poses';
 import type { Script } from '../../scenes/stage';
 import { ramp, swell } from '../../scenes/track';
-import { clip } from '../../hero/pose';
 import type { Gatewarden } from '../gatewarden';
 import { LINES, NAME, PLACE } from '../tuning';
+import { no } from './gestures';
 
 const { home, gate, rested } = PLACE;
 /** Between the open gate and the machine beside it. */
@@ -16,11 +16,6 @@ const FACING = Math.atan2(home.x - HERE.x, home.z - HERE.z);
 const SEES = { x: gate.x + 3.6, z: gate.z + 0.2 };
 // seconds: it hears the hero, the hero answers, its hope goes, it is on its feet and wakes for the fight
 const HEARS = 7.4, ANSWER = 11.9, SINKS = 14.0, WAKES = 23.2;
-
-/** The hero never speaks. A slow shake of the head: no. */
-const no = clip('no', GAZE, [
-  [0, {}], [0.45, { head: [-0.2, 0.06, 0] }], [0.8, { head: [-0.16, 0.42, 0] }], [1.2, { head: [-0.14, -0.4, 0] }], [1.6, { head: [-0.12, 0.2, 0] }], [2.1, { head: [-0.02, 0, 0] }],
-]);
 
 /** The first meeting. It counts in its sleep, takes the hero's light for its master, and stands up when it is not. */
 export const meeting = (b: Gatewarden): Script => ({ hero }) => {

@@ -168,6 +168,16 @@ export abstract class Boss<C extends string = string> implements Fighter {
     if (this.live.length) this.live = this.live.filter((w) => w.progress < 1);
   }
 
+  private falls = 0; private wakes = 0; private counted = false;
+  /** What it says when it wakes without a scene: `start` to a new hero, one of `again` to one who fell here before. */
+  protected greeting(l: { start: string; again: string[] }) { this.counted = false; return this.falls ? l.again[this.wakes++ % l.again.length] : l.start; }
+  /** Call every frame of a fight. When the hero falls it says the next of `lines`, and stays with the last. */
+  protected remark(lines: string[]) {
+    if (!this.s.hero.health.dead || this.counted) return;
+    this.counted = true;
+    this.bar.say(lines[Math.min(this.falls++, lines.length - 1)], this.time, 5);
+  }
+
   private waiting: { text: string; until: number } | null = null;
   /** Says something in the fight, once no blow is being warned of. What had to wait too long is left unsaid. */
   protected speak(text: string) { this.waiting = { text, until: this.time + 7 }; }
