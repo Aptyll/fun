@@ -82,7 +82,7 @@ export const moonwater: MapDef = {
       ground: { color: LAWN }, paving: SILTED, stone: { color: COOL(0.28, 0.84, 1.0, 1.06) },
       cliffs: slate(1.35, COOL(0.22, 0.80, 1.0, 1.18), 0.7), canyon: slate(1.75, COOL(0.20, 0.76, 0.98, 1.18), 0.85, CANYON_COLOR), trees: { color: COOL(0.5, 0.9, 0.95, 1.2) }, props: { color: COOL(0.75, 0.92, 1.0, 1.08) },
     },
-    own: { garden: { ground: 0.4, rim: 0.4, branch: true }, waterworks: { rim: 0.45, branch: true } },
+    own: { garden: { ground: 0.4, rim: 0.4, branch: true }, waterworks: { rim: 0.45, branch: true }, millstone: { ground: 0.3, rim: 0.4, branch: true } },
   },
   wildlife: WILDLIFE,
   build: (A) => [

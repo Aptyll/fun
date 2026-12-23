@@ -37,6 +37,6 @@ const data = await page.evaluate(async ({ move, part, times, zoom, w, h, hx, hz 
     g.drawImage(document.querySelector('#view'), (i % cols) * w, Math.floor(i / cols) * h, w, h);
   }
   return sheet.toDataURL('image/jpeg', 0.9);
-}, { move, part: +(flags.part ?? 0), times: (flags.times ?? '0.3,0.8,1.05,1.12,1.5,2.2').split(',').map(Number), zoom: +(flags.zoom ?? 0.7), w: width, h: height, hx: +(flags.hx ?? (flags.map === 'glasswood' ? -48.4 : -49.5)), hz: +(flags.hz ?? (flags.map === 'glasswood' ? 0.6 : 9)) });
+}, { move, part: +(flags.part ?? 0), times: (flags.times ?? '0.3,0.8,1.05,1.12,1.5,2.2').split(',').map(Number), zoom: +(flags.zoom ?? 0.7), w: width, h: height, hx: +(flags.hx ?? { glasswood: -48.4, moonwater: -45.4 }[flags.map] ?? -49.5), hz: +(flags.hz ?? { glasswood: 0.6, moonwater: 15.6 }[flags.map] ?? 9) });
 writeFileSync(out, Buffer.from(data.split(',')[1], 'base64'));
 await browser.close();

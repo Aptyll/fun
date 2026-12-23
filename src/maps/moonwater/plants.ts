@@ -7,7 +7,7 @@ import type { GlowPool } from '../../world/light';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
 import { trodden } from './finds';
-import { at, type Bloom, built, CYAN, drained, GATE, LOWER, ROSE, pool, POOLS, RUNS, TURN, UPPER, URNS, uv, VIOLET, waterLevel } from './plan';
+import { at, type Bloom, built, CYAN, drained, GATE, inCourt, LOWER, MILLSTONE, MILLSTONES, ROSE, pool, POOLS, RUNS, TURN, UPPER, URNS, uv, VIOLET, waterLevel } from './plan';
 
 export const BLOSSOM: Palette = { gap: col('#1b1230'), deep: col('#54306e'), mid: col('#a765ad'), top: col('#e9aedb'), accent: col('#fff0fb') };
 export const WILLOW: Palette = { gap: col('#06141a'), deep: col('#12424a'), mid: col('#2c7a74'), top: col('#79c4ae'), accent: col('#c6f2dc') };
@@ -20,8 +20,8 @@ export const TREES: Tree[] = [
   { k: 'treeB', u: -25.2, v: -12.2, s: 0.95, ry: 4.1 }, { k: 'treeA', u: -29.4, v: -17.6, s: 0.95, ry: 5.0 }, { k: 'treeA', u: -40.2, v: -16.6, s: 0.9, ry: 2.4, willow: true },
   { k: 'treeC', u: -15.8, v: -10.2, s: 0.8, ry: 0.6 }, { k: 'treeB', u: -48.6, v: -11.4, s: 0.9, ry: 1.1 },
   // middle terrace
-  { k: 'treeB', u: -14.6, v: 5.5, s: 0.92, ry: 0.9, willow: true }, { k: 'treeC', u: 7.4, v: 7.6, s: 1.0, ry: 3.3 }, { k: 'treeB', u: -51.6, v: 5.4, s: 1.0, ry: 0.2 },
-  { k: 'treeC', u: -26.0, v: -6.8, s: 0.95, ry: 2.0 }, { k: 'treeA', u: -52.0, v: -5.0, s: 0.85, ry: 3.8, willow: true }, { k: 'treeC', u: -43.6, v: 6.6, s: 1.05, ry: 5.1 },
+  { k: 'treeB', u: -14.6, v: 5.5, s: 0.92, ry: 0.9, willow: true }, { k: 'treeC', u: 7.4, v: 7.6, s: 1.0, ry: 3.3 }, 
+  { k: 'treeC', u: -26.0, v: -6.8, s: 0.95, ry: 2.0 }, { k: 'treeA', u: -53.4, v: -7.2, s: 0.85, ry: 3.8, willow: true },
   // drowned lawn
   { k: 'treeA', u: -26.2, v: 11.4, s: 0.82, ry: 1.7, willow: true }, { k: 'treeB', u: -28.8, v: 17.4, s: 0.95, ry: 4.4 }, { k: 'treeA', u: -44.6, v: 15.6, s: 0.95, ry: 0.8 },
   { k: 'treeB', u: -44.0, v: 11.6, s: 0.8, ry: 3.0, willow: true }, { k: 'treeC', u: 1.4, v: 16.2, s: 1.0, ry: 0.1 },
@@ -95,6 +95,10 @@ export function garden(): Garden {
       if (r() < 0.10) { g.blooms.push({ x, y, z, size: 1.4, c: VIOLET }); g.lights.push(pool(x, z + 0.4, 2.2, VIOLET, 0.55)); }
     }
   }
+  const open = (x: number, z: number) => !inCourt(...uv(x, z), -0.6); // the boss's court stays clear
+  g.bells = g.bells.filter(({ m }) => open(m.elements[12], m.elements[14]));
+  g.blooms = g.blooms.filter((b) => open(b.x, b.z));
+  g.lights = g.lights.filter(([x, z]) => open(x, z));
   return (grown = g);
 }
 
@@ -232,6 +236,9 @@ const afloat = (m: THREE.MeshStandardMaterial) => {
 
 // ---------------------------------------------------------------- planting
 
+/** Flowers that open round the mill court once its heron pours again (src/boss/heron). Lotus for the water, moonbells for the ground. */
+export const courtFlowers = () => ({ lotus: [lotus(1, 1), glowing(1.5)] as const, bell: [moonbell(3), glowing(0.8)] as const });
+
 export function buildPlants(A: Assets): THREE.Group {
   const root = new THREE.Group(), G = garden(), r = rng(515), leafMat = leafMaterial(A), grassMat = grassMaterial(), petals = petalMaterial();
   const crownStars: Placement[] = [];
@@ -304,7 +311,9 @@ export function buildPlants(A: Assets): THREE.Group {
     const high = smooth(0.8, 3.2, p) * smooth(0.42, 0.64, n), k = r() < high * 0.7 ? 1 : r() < 0.45 ? 2 : 0;
     lists[k].push({ m: place(x, heightAt(x, z) - 0.03, z, r() * 6.28, 0.8 + r() * 0.55), c });
   }
-  const sprig: Placement[] = CRACKS.filter(([x, z]) => (wetAt(x, z)?.deep ?? -1) < 0).map(([x, z, s]) => ({ m: place(x, heightAt(x, z), z, r() * 6.28, s), c: c2.clone().lerp(c3, r() * 0.7).multiplyScalar(0.8 + r() * 0.3) }));
+  const bare = ({ m }: Placement) => { const [u, v] = uv(m.elements[12], m.elements[14]); return !MILLSTONES.some((q) => Math.hypot(q.u - u, q.v - v) < MILLSTONE + 0.05); };
+  lists.forEach((l, i) => { lists[i] = l.filter(bare); });
+  const sprig: Placement[] = CRACKS.filter(([x, z]) => (wetAt(x, z)?.deep ?? -1) < 0).map(([x, z, s]) => ({ m: place(x, heightAt(x, z), z, r() * 6.28, s), c: c2.clone().lerp(c3, r() * 0.7).multiplyScalar(0.8 + r() * 0.3) })).filter(bare);
   root.add(tagged(instanced(flat(tuft(4, 7, 0.22, 0.032, 0.09)), grassMat, shuffle(sprig, r), { cell: 20, cast: false })));
   geos.forEach((g, i) => root.add(tagged(instanced(g, grassMat, shuffle(lists[i], r), { cell: 16, cast: false }))));
   root.add(tagged(instanced(reeds(9), grassMat, shuffle(tall, r), { cell: 24, cast: false })));

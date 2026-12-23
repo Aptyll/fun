@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 
 /** Each height of water reflects its own few things, so each has a layer of its own, from here up. */
-const LAYER = 5;
+export const LAYER = 5;
 /** The mirror picture is this much smaller than the view on each side. Ripples hide the difference. */
 const SMALLER = 2;
 /** The camera always looks down at about 47 degrees, so a thing shows in water in front of it no further off than about this share of its height. */
 const REACH = 1.05;
 
 /** One height of standing water: its surface as plain triangles, used as a stencil, and where that surface is right now. */
-export interface Level { surface: THREE.BufferGeometry; y: () => number }
+export interface Level { surface: THREE.BufferGeometry; y: () => number; /** Water that is not always there. It shows only what moves, because nothing is copied for it. */ here?: () => boolean }
 
 /**
  * A true mirror for water that stands at several heights. Each height that is in view gets its own camera under the
@@ -40,17 +40,18 @@ export class Mirror {
   /** Picks out of `world` every placed model near enough to some water to show in it, and adds copies for the mirror to `world`. */
   collect(world: THREE.Object3D, skip: (m: THREE.InstancedMesh) => boolean) {
     const lots = this.levels.map(() => new Map<string, { from: THREE.InstancedMesh; m: THREE.Matrix4; c: THREE.Color | null }[]>());
+    const shores = this.shores.filter((_, k) => !this.levels[k].here);
     world.traverse((o) => {
       const from = o as THREE.InstancedMesh, box = new THREE.Box3();
       if (!from.isMesh) return;
-      if (!from.isInstancedMesh) { box.setFromObject(from); this.shores.forEach((s, k) => { if (s.shows(box)) from.layers.enable(LAYER + k); }); return; }
+      if (!from.isInstancedMesh) { box.setFromObject(from); shores.forEach((s, k) => { if (s.shows(box)) from.layers.enable(LAYER + k); }); return; }
       if (skip(from)) return;
       if (!from.geometry.boundingBox) from.geometry.computeBoundingBox();
       for (let i = 0; i < from.count; i++) {
         const m = new THREE.Matrix4();
         from.getMatrixAt(i, m);
         box.copy(from.geometry.boundingBox!).applyMatrix4(m);
-        this.shores.forEach((s, k) => {
+        shores.forEach((s, k) => {
           if (!s.shows(box)) return;
           const key = `${from.geometry.id} ${(from.material as THREE.Material).id}`, lot = lots[k].get(key) ?? [];
           if (!lot.length) lots[k].set(key, lot);
@@ -113,7 +114,7 @@ export class Mirror {
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     if (!empty) this.levels.forEach((l, k) => {
       const y = l.y();
-      if (!this.shores[k].seen(this.frustum, this.ball, y)) return;
+      if (l.here?.() === false || !this.shores[k].seen(this.frustum, this.ball, y)) return;
       this.look(cam, y);
       eye.layers.set(LAYER + k);
       depth.setMask(true);
