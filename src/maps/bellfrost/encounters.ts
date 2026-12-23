@@ -15,10 +15,10 @@ export const ENCOUNTERS: Encounter[] = [
   // the southern loop, past two of the sealed chests
   { at: [-17.4, 10], wake: 5.4, level: 2, waves: [[{ kind: 'drumlin', x: -14.8, z: 9.2 }, { kind: 'drumlin', x: -15.6, z: 12.6 }]] },
   { at: [-0.6, 13], wake: 5.8, level: 2, waves: [[{ kind: 'floeguard', x: 0.6, z: 12.6 }, { kind: 'drumlin', x: 4.2, z: 12.4 }]] },
-  // the terrace of the great bell
-  { at: [BELL[0], BELL[1]], wake: 6.4, level: 2, waves: [
-    [{ kind: 'floeguard', x: 27.2, z: -7.4 }, { kind: 'drumlin', x: 26.6, z: -1.2 }],
-    [{ kind: 'drumlin', x: 31.2, z: -6.4 }, { kind: 'drumlin', x: 31, z: -2.2 }, { kind: 'drumlin', x: 23.6, z: -7 }],
-    [{ kind: 'floeguard', x: 31.4, z: -4.2, elite: true }, { kind: 'drumlin', x: 24, z: -0.4 }],
+  // the terrace of the great bell, on its near side: the bell itself would hide whoever stands behind it
+  { at: [BELL[0] - 0.6, BELL[1] + 3.4], wake: 6, level: 2, waves: [
+    [{ kind: 'floeguard', x: 27, z: 0.2 }, { kind: 'drumlin', x: 23.4, z: 0.8 }],
+    [{ kind: 'drumlin', x: 31.6, z: -1.6 }, { kind: 'drumlin', x: 29.4, z: 1 }, { kind: 'drumlin', x: 23.4, z: -5.8 }],
+    [{ kind: 'floeguard', x: 31.8, z: -4, elite: true }, { kind: 'drumlin', x: 24.6, z: -2.4 }],
   ] },
 ];
