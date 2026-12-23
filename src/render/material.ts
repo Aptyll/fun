@@ -85,6 +85,8 @@ export interface PatchOptions {
   lit?: number;
   /** Scenery out in the canyon, beyond the placed sun pools: lit by broad drifting cloud shade, dimmer the deeper it lies. */
   open?: boolean;
+  /** Close enough to a village to sleep and wake with it, although it is `open`. */
+  joined?: boolean;
   /** GLSL value in 0..1 that decides which leaves go first when a crown thins in front of the hero. */
   keep?: string;
   /** What glows are windows and lanterns of a village, so they are dark until its light reaches them. */
@@ -170,7 +172,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
   mat.userData.hides = crown ? 'crown' : o.wind || o.vertexBody || cut || o.sunk || mat.alphaTest > 0 || mat.transparent ? undefined : o.branch || o.tall ? 'far' : 'all';
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    const lit = U.uGlowMap.value !== null, village = WITH.village && !o.open, solid = o.branch || o.tall, thins = o.wind === 'leaf' || solid;
+    const lit = U.uGlowMap.value !== null, village = WITH.village && (!o.open || o.joined), solid = o.branch || o.tall, thins = o.wind === 'leaf' || solid;
     const wind = o.wind === 'leaf'
       ? `vec3 wo = windOffset(wp.xyz, aSway*0.16, aPhase); wp.xyz += wo; vKeep = aPhase/6.2832;`
       : o.wind === 'grass'

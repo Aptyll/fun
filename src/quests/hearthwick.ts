@@ -34,6 +34,7 @@ export const AT_GATE = 1, HEARD = 2;
 /** The Gatewarden kept the wick of the lamp. Freed, it gave it to the hero, also to one who never heard of the lamp. */
 export const hasWick = () => found.has('boss/gatewarden');
 
+const MOMENT = 4; // seconds that belong to the people who came home, before a reward or a task asks for attention
 const LOST = 40; // seconds without meeting Barnaby after which the guiding light shows the way to him
 const HAIL = 11, SIGHT = 24; // metres at which Barnaby calls out, and from which the gate can be seen
 
@@ -113,7 +114,7 @@ export function theGreatLamp(here: Here): Errand {
   const { nell, posy, corin, linden } = folkOf(world).people, folk: Folk[] = []; // the village's people live in people.ts, and the quest only talks to them
   /** Those who come home with the light and have something to say, from the moment they are there. */
   let away: [who: Villager, says: () => ReturnType<Speaker['begin']>][] = [[posy, inTurn(PASSING.posy)], [corin, () => CORIN], [linden, () => LINDEN]];
-  let gone = false, flare = false, answer = 0, home = lit(); // `home`: everyone has arrived. `answer`: seconds left of Nell's words about the wick
+  let gone = false, flare = false, answer = 0, home = lit(), seen = 0; // `home`: everyone has arrived, and the player had a moment with them (`seen`, in seconds). `answer`: seconds left of Nell's words about the wick
   if (home) {
     village.settle();
     if (stands.barnaby) {
@@ -124,7 +125,6 @@ export function theGreatLamp(here: Here): Errand {
     }
   } else {
     village.on('lit', () => { if (gone) return; flare = true; giveGains(hero.stats, log); hero.health.heal(hero.health.max); });
-    village.on('awake', () => { if (gone) return; home = true; talk.call({ pos: foot, def: { name: 'Their light stays with you', height: 2.3 } }, 'Your health grows by 20.', 6); });
   }
   for (const f of folk) world.solid.add(f.root);
 
@@ -151,6 +151,7 @@ export function theGreatLamp(here: Here): Errand {
     get quiet() { return lit() && !home; },
     update(dt, t) {
       answer -= dt;
+      if (!home && village.awake && !village.led && corin.visible && (seen += dt) > MOMENT) { home = true; talk.call({ pos: foot, def: { name: 'Their light stays with you', height: 2.3 } }, 'Your health grows by 20.', 6); } // people first, thanks after, and never over a scene
       hail();
       if (!p.found.includes(HEARD) && memory.has('nell.met')) { p.found.push(HEARD); log.save(); }
       if (home && memory.has('nell.oswin')) to(Tale.Onward);

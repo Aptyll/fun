@@ -3,6 +3,7 @@ import type { CanyonPlan } from '../../world/canyon';
 import type { Lamp } from '../../world/dress';
 import { fbm2, noise2, smooth, type Layout, type P2 } from '../../world/layout';
 import type { SunPool } from '../../world/light';
+import { HEARTHWICK } from '../soon';
 import { SPRING, SPRING_POSTS, springHead } from './warmspring';
 
 export const BELL: P2 = [27, -4.4];
@@ -29,9 +30,11 @@ const DRIFTS: [number, number, number, number, number][] = [
 
 /** The bridge from the Amber Cliffs arrives on the south rim. */
 export const SOUTH_ROAD: Causeway = { x: -20.8, z: 17.2, heading: -0.12 };
+/** The bridge from Hearthwick, further east. It comes with the village. */
+export const TOWN_ROAD: Causeway = { x: 24.2, z: 11.2, heading: 0.42 };
 
 export const LAYOUT: Layout = {
-  ledges: [SPRING, deck(SOUTH_ROAD)],
+  ledges: [SPRING, deck(SOUTH_ROAD), ...(HEARTHWICK ? [deck(TOWN_ROAD)] : [])],
   outline: [
     [-37, -7], [-30, -12.4], [-21, -16.4], [-10, -18.6], [4, -19], [17, -18], [28, -15.6], [35.4, -11], [37.6, -3.6], [34.4, 4.4],
     [27, 9.2], [21, 14], [11, 17.6], [0, 17.4], [-11, 19.2], [-22, 17.4], [-29.6, 12], [-33, 5], [-37.4, 0.6],
@@ -44,6 +47,7 @@ export const LAYOUT: Layout = {
     { w: 1.0, pts: [[-19, 1.6], [-17.2, -2.4], [-14.6, -6.2]] },
     { w: 1.2, pts: [[-20, 1.6], [-19.4, 7], [-13, 11.4], [-3, 13], [6, 12.4], [13, 9], [16.4, 3.6], [17, -1.2]] },
     { w: 1.7, pts: [[-19.4, 6], [-19.2, 10], [-20.2, 13.6], [-20.7, 17.8]] },
+    ...(HEARTHWICK ? [{ w: 1.7, pts: [[16.8, 2.4], [20.6, 4.6], [23, 8], [24.4, 11.8]] as P2[] }] : []),
   ],
   ice: { y: ICE, over: (x, z) => lakeDist(x, z) < 3 }, // as far as the shore slopes down to it
   relief(x, z, h) {

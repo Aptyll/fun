@@ -18,7 +18,7 @@ import { type Causeway, MIST, onDeck } from '../world/causeway';
 import { TELEPORTER } from '../world/layout';
 import { WayOn } from '../world/way';
 import type { World } from '../world/world';
-import { type Crossing, landing } from './crossing';
+import { before, beyond, type Crossing, landing } from './crossing';
 import type { Eye } from './eye';
 import * as journey from './journey';
 import { levels, walk, WALKS } from './walk';
@@ -29,6 +29,8 @@ export interface Realm {
   readonly world: World; readonly quests: Quests | null; readonly input: Input;
   /** Puts another map in place of this one, with the hero at `spot`, or where the map says newcomers arrive. */
   travel: (next: MapDef, spot?: MapDef['arrive']) => Promise<void>;
+  /** The hero is about to leave on foot: what happens on this map only ends now. */
+  leaving: () => void;
   /** The hero has come over on foot and walks ashore from this bridge. */
   ashore: (from: Causeway) => void;
   /** Called once the veil or the mist lifts on a new map, or on the old one when the way was closed. */
@@ -46,6 +48,7 @@ export class Portals {
   travelling = false;
   /** The ways on that stand on this map. */
   ways: WayOn[] = [];
+  private gate: WayOn | null = null;
   private sign = document.querySelector<HTMLElement>('#sign')!;
   private armed = true; // the hero has been off the pad since the last jump
   private home: MapDef['arrive']; // where the hero comes back after falling
@@ -67,13 +70,26 @@ export class Portals {
   /** Puts up the ways on that belong to this map. */
   raise() {
     const { world, pipe } = this.realm;
+    this.gate = null;
     this.ways = world.map.way ? [new WayOn(world, pipe, world.map.way)] : [];
     if (found.has(freedOf(world.map.id))) this.openGate();
   }
 
   private openGate() {
     const { world, pipe } = this.realm, { gate: g } = world.map;
-    if (g) this.ways.push(new WayOn(world, pipe, { x: g.x, z: g.z, gate: g.heading }));
+    if (!g) return;
+    this.gate = new WayOn(world, pipe, { x: g.x, z: g.z, gate: g.heading });
+    this.ways.push(this.gate);
+    if (g.to) mist.gather();
+  }
+
+  /** Through the gate into the land behind it, on foot. */
+  private async pass(by: Crossing) {
+    const { hero, world, leaving } = this.realm;
+    leaving();
+    await mist.close(world.map.mood);
+    if (hero.down || this.travelling || this.realm.world !== world) return mist.open(); // something stopped them on the threshold
+    return this.cross(by);
   }
 
   /** Sets the hero down where they enter this map. `home` is where they wake after a fall. */
@@ -98,19 +114,20 @@ export class Portals {
     eye.jump(hero.pos.x, hero.pos.z);
   }
 
-  /** Over a bridge into the next land. The mist has closed already. */
+  /** Over a bridge or through a gate into the next land. The mist has closed already. */
   cross(by: Crossing) { return this.jump(by.to, by); }
 
-  /** The journey the player sees: the veil closes, the map changes, and its name appears. On foot, mist takes the veil's place. With `at` the hero is set down there instead of at the teleporter. */
-  private async jump(next: MapDef, by?: Crossing, at = by && landing(by)) {
+  /** The journey the player sees: the veil closes, the map changes, and its name appears. On foot, mist takes the veil's place. */
+  private async jump(next: MapDef, by?: Crossing) {
     const { sign, realm } = this;
     this.travelling = true;
     sign.style.opacity = '0';
+    realm.caption.leave();
     if (by) mist.turn(next.mood);
     else loading.lower(next.loading);
     try {
       if (!by) await wait(450); // the veil closes first
-      await realm.travel(next, at);
+      await realm.travel(next, by && landing(by));
       if (by?.onto) realm.ashore(by.onto);
       journey.arrive(next.id, true);
       sign.textContent = walk.now > 1 ? `${next.name}, walk ${walk.now}` : next.name;
@@ -122,7 +139,7 @@ export class Portals {
       sign.textContent = 'The way is closed. Check your connection, then step on again.';
       sign.style.opacity = '1';
       this.armed = false;
-      if (by) this.turnBack(by.from);
+      if (by) this.turnBack(by);
     }
     realm.world.charge = 0;
     this.travelling = false;
@@ -134,9 +151,9 @@ export class Portals {
   }
 
   /** Sets the hero down on the near side of the mist again, facing the land they came from. */
-  private turnBack(from: Causeway) {
-    const { hero, eye } = this.realm, [x, z] = onDeck(from, MIST.free - 1);
-    hero.place(x, z, from.heading + Math.PI);
+  private turnBack({ here, from }: Crossing) {
+    const { hero, eye } = this.realm, [bx, bz] = onDeck(from, MIST.free - 1), { x, z, heading } = from === here.gate ? before(from) : { x: bx, z: bz, heading: from.heading + Math.PI };
+    hero.place(x, z, heading);
     eye.jump(x, z);
   }
 
@@ -153,7 +170,11 @@ export class Portals {
   /** Call every frame: charges the teleporter and the ways on while the hero stands in them. */
   update(dt: number) {
     const { hero, world, boss } = this.realm;
-    for (const w of this.ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting, boss.now?.fighting ? 1 : boss.dread)) { const next = after(world.map); if (next.village) void this.jump(next, undefined, next.spawn); else this.consult(); } // a road that ends at a village's gate goes on inside it
+    const open = this.gate && beyond(world.map); // a gate that stands open is the way to go, so the ring beside it nearly goes out
+    for (const w of this.ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting, boss.now?.fighting ? 1 : open && w !== this.gate ? 1.45 : boss.dread)) {
+      const by = w === this.gate && beyond(world.map);
+      if (by) void this.pass(by); else this.consult();
+    }
     const { arrive } = world.map;
     if (this.home !== arrive && Math.hypot(hero.pos.x - arrive.x, hero.pos.z - arrive.z) < 9) this.home = arrive; // whoever falls later need not walk the way in again
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = this.armed && d < 1.7 && !hero.down;

@@ -12,13 +12,14 @@ import { additive } from '../../world/fx';
 import { canopy, col, crowns, leafMaterial, type Pad, type Palette } from '../../world/foliage';
 import { instanced, place, type Placement } from '../../world/scatter';
 import PADS from './orchard.json';
+import { HEARTHWICK } from '../soon';
 
 /**
  * The orchard east of the clearing, where the hero wakes. Nobody is here: the pickers put their baskets down and ran for home when their light went out.
  * The way leads down to the one lamp that still burns, and to Barnaby. West of it nothing moves, so the fights, the finds and old saves stay as they were.
  * Not finished. Until it is, only addresses with `?hearthwick` have it.
  */
-export const ORCHARD = new URLSearchParams(location.search).has('hearthwick');
+export const ORCHARD = HEARTHWICK;
 const only = <T>(list: T[]): T[] => (ORCHARD ? list : []);
 
 /** Where it joins the old rim, and how far the ground reaches with it. */

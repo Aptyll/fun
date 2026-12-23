@@ -1,4 +1,6 @@
 // Bridges between lands: each can be walked to from where the hero arrives, leads into the mist, and brings the walker ashore on the bridge of the land it leads to.
+export const query = 'hearthwick'; // the village and the ways to it, before it opens to everybody
+
 export default {
   'every bridge can be reached and leads to a land with a bridge back': async () => {
     const { MAPS, layout: L } = places, { hero, walker, enemies, THREE } = fun, ids = Object.keys(MAPS), home = places.world.map.id, wrong = [];
@@ -6,7 +8,9 @@ export default {
     let t = 12000;
     for (const id of ids) {
       const roads = Object.entries(MAPS[id].roads ?? {});
-      for (const [to] of roads) if (!MAPS[to]?.roads?.[id]) wrong.push(`${id} has a bridge to ${to}, but none leads back`);
+      for (const [to] of roads) if (!MAPS[to]?.roads?.[id] && MAPS[to]?.gate?.to !== id) wrong.push(`${id} has a bridge to ${to}, but nothing leads back`);
+      const { to: behind } = MAPS[id].gate ?? {};
+      if (behind && !MAPS[behind]?.roads?.[id]) wrong.push(`${id} has a gate to ${behind}, but no bridge leads back`);
       if (!roads.length) continue;
       await fun.travel(id);
       enemies.clear();
@@ -34,5 +38,28 @@ export default {
     await fun.travel(home);
     enemies.clear();
     return wrong.join('; ');
+  },
+  // As a player does it: stand in the freed gate until it takes them, come out on the village's bridge, walk back over it, and stand before the gate again.
+  'the freed gate leads into Hearthwick, and its bridge back to the gate': async () => {
+    const { MAPS } = places, { hero, portals, walker, enemies, found } = fun, home = places.world.map.id, here = () => places.world.map.id, keep = found.keep, { gate } = MAPS.autumn, back = MAPS.hearthwick.roads.autumn;
+    const until = async (ok, each) => { for (let i = 0; i < 1500 && !ok(); i++) { each?.(); await new Promise((r) => setTimeout(r, 20)); } return ok(); };
+    const there = (id) => until(() => here() === id && !portals.travelling), near = (x, z, r) => Math.hypot(hero.pos.x - x, hero.pos.z - z) < r;
+    found.keep = undefined;
+    try {
+      await fun.travel('hearthwick'); enemies.clear();
+      void portals.cross({ here: MAPS.hearthwick, from: back, to: MAPS.autumn });
+      if (!(await there('autumn'))) return 'Nobody came over the bridge while the gate was shut';
+      if (!near(MAPS.autumn.arrive.x, MAPS.autumn.arrive.z, 1)) return 'With the gate still shut the bridge led behind it';
+      found.add('boss/gatewarden');
+      await fun.travel('autumn'); enemies.clear();
+      hero.place(gate.x, gate.z, gate.heading);
+      if (!(await until(() => portals.travelling || here() !== 'autumn', () => portals.update(1 / 60)))) return 'Standing in the gate did nothing';
+      if (!(await there('hearthwick'))) return 'The gate did not lead into Hearthwick';
+      if (Math.abs(hero.pos.x - back.x) > 2 || hero.pos.z < back.z + 10 || !walker.steer) return `The hero is at ${hero.pos.x.toFixed(1)}, ${hero.pos.z.toFixed(1)}, not coming in over the bridge`;
+      walker.stop(); enemies.clear();
+      void portals.cross({ here: MAPS.hearthwick, from: back, to: MAPS.autumn });
+      if (!(await there('autumn'))) return 'The bridge did not lead back';
+      if (!near(gate.x, gate.z, 4) || near(gate.x, gate.z, 1.3)) return 'The way back does not end in front of the gate';
+    } finally { found.fill([]); found.keep = keep; walker.stop(); await until(() => !portals.travelling); await fun.travel(home); enemies.clear(); }
   },
 };
