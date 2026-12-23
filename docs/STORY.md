@@ -71,9 +71,9 @@ Forty people of Hearthwick went up the cliffs to pick apples. Their light went o
 table. Every word people say until the lamp is lit is in `src/story/firsthour.ts`. Facts that must agree everywhere:
 
 - Tallow began at his own end of the road, so lands further on have been dark for longer, Moonwater for years.
-- He asked politely, and Corin gave him the light. Then Corin ran after him, through the east gate, and comes home from there, alone.
+- He asked politely, and Corin gave him the light. Then Corin ran after him, through the north gate, and comes home from there, alone.
 - The forty knocked all night, then went back into the mist on one rope. Barnaby held the end of it, and put it down to pick up his kettle.
-- Nell stayed to bake. One long table stands in the square, laid for forty. On her sill are nine loaves, one a day, for Oswin, who is not one of the forty.
+- Nell stayed to bake. She heard them knock all night, and could not move the gate. One long table stands in the square, laid for forty. On her sill are nine loaves, one a day, for Oswin, who is not one of the forty.
 - One toy: Posy's wooden duck. It waits for her father at the gate, the Gatewarden remembers it, and Posy brings it home.
 
 ## How people live
@@ -83,12 +83,15 @@ through it. The lamp shines in at one side and out through the shape, and throws
 pictures, and you walk toward yours. That is why one lamp matters to everybody.
 
 - Nobody blocks a lightway. Houses lean and step aside so that a neighbour's light gets through, and that shapes the streets.
+- A home is called a **hold**: two hoods of straw rope on either side of the lightway, like hands cupped around a candle in the wind. Everybody twists a length of
+  rope each evening. The same rope leads people through the mist, so the forty walked out holding what their houses are made of.
+- A new home begins with a length of rope from an old one. Posy gives the hero a piece of hers and does not say what it means.
 - The homemark is raised first, on two posts, before walls or roof, so the family can be found from the first night.
 - People are named by it: Nell and Oswin at the Loaf, Corin and Posy at the Two Foxes, Barnaby at the Kettle, Linden at the Boot.
 - **The uncut board.** One house in Hearthwick stays unfinished and grows a little with each land that is freed. Asked about it, people change the
   subject. It is for the hero, who has no home. In the ending its small hooded flame is the last picture in the mist, and it leads the hero back.
 
-Each land does this its own way: bells in Drift End, floating lights in Lilybank, sails in Sailrest. The look is still being tried.
+Each land does this its own way: bells in Drift End, floating lights in Lilybank, sails in Sailrest.
 
 ## Opening and ending
 **Opening.** A memory of the night first, then morning, in the light the player then plays in. A supper on a table, and later the same
