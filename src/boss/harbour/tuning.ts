@@ -28,7 +28,7 @@ export const LINES = {
 };
 
 /** About a minute and a half in the gear and levels the road here gives. */
-export const HEALTH = 9500;
+export const HEALTH = 12500;
 /** Shares of health at which part 2 and part 3 begin. */
 export const PARTS = [0.68, 0.34];
 /** Damage it takes is multiplied by 100 / (100 + armour). `caught` counts while its chain is stuck on a mooring post. */
@@ -38,7 +38,7 @@ export const MERCY = 30;
 /** Item level of what it drops. */
 export const REWARD = 9;
 
-export const DAMAGE = { cast: 41, haul: 47, whirl: 41, reel: 37, pinch: 36, stamp: 32, gale: 50, devil: 14 };
+export const DAMAGE = { cast: 62, haul: 71, whirl: 62, reel: 56, pinch: 55, stamp: 49, gale: 72, devil: 18 };
 export type MoveName = 'cast' | 'whirl' | 'pinch' | 'stamp' | 'gale' | 'devils';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */

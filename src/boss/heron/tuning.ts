@@ -28,7 +28,7 @@ export const LINES = {
 };
 
 /** About two minutes for a careful hero in level 5 finds, which is what the road here gives. */
-export const HEALTH = 6600;
+export const HEALTH = 7600;
 /** Shares of health at which part 2 and part 3 begin. */
 export const PARTS = [0.7, 0.36];
 /** Damage it takes is multiplied by 100 / (100 + armour). `open` counts while its bill is stuck or it is drinking or choking: half as much again. */
@@ -39,7 +39,7 @@ export const MERCY = 30;
 export const REWARD = 8;
 
 /** Before `bossHarm` in src/game/difficulty.ts. The long warnings hit hardest; stabs, wings and rings come often and cost less. */
-export const DAMAGE = { stab: 15, beat: 12, jet: 22, dive: 31, surge: 38, wave: 9 };
+export const DAMAGE = { stab: 21, beat: 17, jet: 32, dive: 45, surge: 54, wave: 11 };
 export type MoveName = 'stab' | 'beat' | 'jet' | 'dive' | 'pour' | 'surge' | 'drink';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */
