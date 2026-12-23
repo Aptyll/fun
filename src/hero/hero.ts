@@ -219,9 +219,9 @@ export class Hero implements Fighter {
   /** Seconds between two uses of a move. */
   lasts(m: Move) { return this.wait(m); }
   /** Whether there is energy for a move. */
-  affords(m: Move) { return this.free(m) || this.energy.enough(m); }
+  affords(m: Move) { return this.gratis(m) || this.energy.enough(m); }
   /** The second of two leaps is part of the first. */
-  private free(m: Move) { return (m === 'leap' && this.play.encore) || !!this.craft?.free?.(m); }
+  private gratis(m: Move) { return (m === 'leap' && this.play.encore) || !!this.craft?.free?.(m); }
 
   /** Brings every ability back this much sooner. */
   hasten(seconds: number) { for (const { move: m } of this.forms.list) if (m !== 'roll' && this.again[m]) this.again[m] -= seconds; }
@@ -324,7 +324,7 @@ export class Hero implements Fighter {
     }
     this.slipped = false;
     this.move = m; this.moveT = 0; this.traveled = 0; this.queued = null;
-    this.energy.spend(m, this.free(m));
+    this.energy.spend(m, this.gratis(m));
     this.again[m] = this.clock + this.wait(m);
     this.play.begin(m);
     this.craft?.begin?.(m, this.aim ?? aim, far ?? dist, prey);
