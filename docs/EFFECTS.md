@@ -10,6 +10,15 @@ a flame that loops and two scorch marks as heat, cover and light. `src/world/pai
 - **Less shake and flashes** (`settings.calm`): no stars, a third of the light, no camera push. Any new flash must check it.
 - **Suit the map.** Smoke, stones and leaves are lit by `uAirlit`. What a heavy blow throws up is in `LITTER` in `combatfx.ts`: a new map needs a line there.
 
+## Abilities (`src/hero/abilityfx.ts`)
+- **One fire, two shapes.** An ability burns orange until it takes a shape. Of its two shapes one is `TONE.gold`, the other `TONE.coal` (`src/hero/tones.ts`). The outline must tell them apart in grey: open arms or a closed ring, one wave or a turning wheel. Colour only helps.
+- **Growth is more of the same picture.** `forms.lit(role)` counts the steps taken, 0 to 4. From the second a layer joins in, and a mastered ability ends in `crown()`: tall flames at the reach it really has. Keep the middle open, so feet and warnings show.
+- **Never lie about reach.** Pass the real number in, do not copy it. Landing marks stay gold whatever falls: a red one could be taken for a warning.
+- A drawing belongs to one hero (the practice yard has a second one), stops in `clear()`, and is hidden while nothing burns.
+- `FireRings.raise` stands flames in a circle, `Swirls.start` lays streaks on the ground, and `stir`, `spikes` and `strand` below do the rest.
+
+`node tools/abilities.mjs [--quiet] [--steps=4] [sweep ...]` draws them. `--quiet` keeps enemies asleep.
+
 ## What to call (`CombatFx`)
 | Call | For |
 | --- | --- |
@@ -17,6 +26,8 @@ a flame that loops and two scorch marks as heat, cover and light. `src/world/pai
 | `slam` | A heavy blow into the ground: cracks, fire, a ring of dust, leaves or snow |
 | `shatter` | An enemy falling apart |
 | `flame`, `scorch` | One standing tongue of fire; soot, with glowing cracks if `heat` is above 0 |
+| `stir` | Whatever lies on the ground swept up and thrown outward |
+| `spikes`, `strand` | Spears of light over the ground, one stroke of light between two points |
 | `thrust` | A needle of light over a stab, from one point to another |
 | `TRAILS`, `SwordTrail.restyle` | How each kind of blade cuts the air |
 

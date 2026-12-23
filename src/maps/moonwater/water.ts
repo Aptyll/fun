@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { pebbles } from '../../world/probe';
 import { U } from '../../render/material';
 import type { Pipeline } from '../../render/pipeline';
 import type { Assets } from '../../world/assets';
-import { edgeDist, heightAt } from '../../world/layout';
+import { rimDist as edgeDist, heightAt } from '../../world/layout';
 import { place } from '../../world/scatter';
 import { buildFlood, floodLevel } from './flood';
 import { Mirror } from './mirror';
@@ -12,11 +13,12 @@ import { at, BRINKS, CHANNEL, CRAGS, drained, FOUNTAIN, LOWER, POOLS, SPRINGS, T
 export interface Fall { x: number; y: number; z: number; heading: number; w: number; to: number; throw: number }
 
 const spill = (u: number, v: number, w: number, y: number, to: number, thrown = 0.55): Fall => { const [x, z] = at(u, v); return { x, y, z, heading: TURN, w, to, throw: thrown }; };
+// the second brink's water lands on the shelf below, so shelf.ts draws it
 export const FALLS: Fall[] = [
   spill(-20, -9.4, 0.86, UPPER + 5.79, -0.12, 2.3), // the broken aqueduct
   spill(-8.6, -7.55, 1.2, UPPER - 0.14, -0.12), spill(-20, 7.6, 1.2, -0.14, LOWER - 0.12), spill(-2.4, 7.6, 1.2, -0.14, LOWER - 0.12),
   // over the cliff: the sheet slides to the edge first, so it starts a little inland
-  ...BRINKS.map((b) => spill(b.u, b.v - 1.0, b.w, LOWER - 0.12, -46, 6.2)),
+  ...BRINKS.slice(0, 1).map((b) => spill(b.u, b.v - 1.0, b.w, LOWER - 0.12, -46, 6.2)),
 ];
 /** Where falls land in a pool: x, z, height of the water, strength. Rings spread from here. */
 const LANDINGS = FALLS.filter((f) => f.to > -5).map((f) => new THREE.Vector4(f.x + Math.sin(f.heading) * f.throw, f.z + Math.cos(f.heading) * f.throw, f.to, f.y - f.to > 3 ? 1 : 0.55));
@@ -163,12 +165,10 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
 
 /** Springs on the crags across the drop: each spills from the edge its rock turns to the camera. */
 function springs(A: Assets): Fall[] {
-  const ray = new THREE.Raycaster(), out: Fall[] = [];
+  const out: Fall[] = [];
   for (const [i, off, w] of SPRINGS) {
-    const c = CRAGS[i], rock = new THREE.Mesh(A.canyon.geo[c.k], new THREE.MeshBasicMaterial());
-    rock.matrixAutoUpdate = false;
-    rock.matrixWorld.copy(place(c.x, c.y, c.z, c.ry, c.s ?? 1));
-    const top = (z: number) => { ray.set(new THREE.Vector3(c.x + off, 40, c.z + z), new THREE.Vector3(0, -1, 0)); return ray.intersectObject(rock)[0]?.point; };
+    const c = CRAGS[i], drop = pebbles(A.canyon.geo[c.k], place(c.x, c.y, c.z, c.ry, c.s ?? 1));
+    const top = (z: number) => drop(c.x + off, 40, c.z + z)?.point;
     let edge: THREE.Vector3 | undefined;
     for (let z = 0; z < 16; z += 0.4) { const p = top(z); if (!p || (edge && p.y < edge.y - 2.5)) break; edge = p; }
     if (edge) out.push({ x: edge.x, y: edge.y + 0.1, z: edge.z - 0.6, heading: 0, w, to: edge.y - 44, throw: 2.6 });

@@ -47,6 +47,13 @@ export function mix(out: Pose, a: Pose, b: Pose, w: number, lower = 1): Pose {
   return out;
 }
 
+/** The same pose seen in a mirror: left and right change places. */
+export function mirror(p: Pose): Pose {
+  for (const i of [AT.hip, AT.hipR + 1, AT.hipR + 2, AT.spine + 1, AT.spine + 2, AT.head + 1, AT.head + 2, AT.grip, AT.blade, AT.flat, AT.free, AT.spin]) p[i] = -p[i];
+  for (let k = 0; k < 5; k++) { const l = p[AT.footL + k], r = p[AT.footR + k], s = k === 0 || k === 4 ? -1 : 1; p[AT.footL + k] = r * s; p[AT.footR + k] = l * s; }
+  return p;
+}
+
 export interface Clip {
   name: string;
   length: number;

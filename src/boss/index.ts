@@ -18,6 +18,9 @@ const POSTS: Record<string, { boss: string; home: { x: number; z: number }; arri
 /** The name a map's boss has among the finds once it is freed, or '' where there is none. */
 export const freedOf = (map: string) => (POSTS[map] ? `boss/${POSTS[map].boss}` : '');
 
+/** Where a map's boss sleeps, if it has one. */
+export const freedAt = (map: string) => POSTS[map]?.home;
+
 /** Brings each map its boss and takes it away again. The model is only downloaded once the hero has settled in, or heads that way. */
 export class BossFights {
   now: Boss | null = null;
@@ -42,7 +45,8 @@ export class BossFights {
   private async fetch() {
     const { map } = this;
     try {
-      const b = await POSTS[map].arrive(this.stage);
+      const b = await POSTS[map].arrive(this.stage), { health, harm } = this.stage.times();
+      b.toughen(health, harm);
       if (map === this.map && !this.now) { this.now = b; void this.stage.warm(); } else b.dispose(); // shaders ready before it is first seen
     } catch (e) {
       console.warn('The boss could not load', e);
@@ -67,6 +71,9 @@ export class BossFights {
     this.since += dt;
     if (this.since > 8 || (this.since > 1 && far < 42)) void this.load();
   }
+
+  /** The post of this map's boss, whether it is here yet or not. */
+  get home() { return POSTS[this.map]?.home; }
 
   /** Where the boss stands, once it is here. */
   get place() { return this.now?.pos; }

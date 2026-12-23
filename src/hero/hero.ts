@@ -6,6 +6,7 @@ import type { Combat, Fighter, Hit } from '../game/combat';
 import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
+import { EACH } from '../game/levels';
 import { settings } from '../game/settings';
 import { HERO_BASE, Stats } from '../game/stats';
 import { AIRBORNE, type Attack, ATTACKS, LEAP, TEMPO, WAIT } from './attacks';
@@ -19,11 +20,13 @@ import { FallingStar, STAR } from './fallingstar';
 import { FormPlay } from './formplay';
 import { Forms } from './forms';
 import { ease, standing, stepLegs, strideLength, swingArms } from './gait';
-import { MOVES, REST, TRAIL, type Move } from './moves';
-import { AT, mix, sample, SIZE, type Pose } from './pose';
+import { MOVES, REST, type Move } from './moves';
+import { LEFTY } from '../classes/who';
+import { AT, mirror, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
 import { CLIPS, styleFor } from './styles';
 import { U } from '../render/material';
+import { Touches } from './touch';
 import { Worn, type Sheet } from './worn';
 
 const SAFE = 0.42; // clip seconds of a dodge in which blows pass through
@@ -56,9 +59,15 @@ export class Hero implements Fighter {
   /** 0 to 1 while the edge is cutting; 0 through wind-up and recovery. */
   swing = 0;
   private sword: THREE.Mesh;
+  /** What he holds, placed in the world, and the model he came with. For the class's own drawing. */
+  get weapon() { return this.sword; }
+  readonly model: Assets['hero'];
+  /** How he stands right now. Read only. */
+  get stance(): Readonly<Pose> { return this.out; }
   /** Gear he visibly has on: hero.worn.wear('cloak', 'cloak-rare'). */
   readonly worn: Worn;
   private solids: Record<string, Capsule & { from: [string, number, number, number]; to: [string, number, number, number] }> = {};
+  private lap: Capsule | null = null; // the robe between the knees, for classes that wear one
   private trail: SwordTrail;
   private fire: SpiritFire;
   private eyes: THREE.Vector3[];
@@ -81,13 +90,15 @@ export class Hero implements Fighter {
   private hurtAt = -99; private flinchAt = -99;
   private waves: EmberWave;
   private play: FormPlay;
+  /** What abilities leave on enemies and set off. */
+  readonly touches: Touches;
   /** What the class being played adds, when it does more than swing a blade. */
   readonly craft: Craft | undefined;
   private guard: EmberGuard;
   private star: FallingStar; private starAt = { x: 0, z: 0 };
   private struck: { value: number }; // body flash after a blow
   private slipped = false; // a blow already passed through this dodge
-  private style = styleFor();
+  private style = styleFor(undefined, CLASS.style);
   private combo = 0;
   private comboUntil = 0;
   private out = REST.slice();
@@ -110,6 +121,7 @@ export class Hero implements Fighter {
     combat.on('hit', (h) => { if (h.from === this && h.target.side === 'enemy' && !h.echo && !this.down) { this.health.heal(this.stats.now.healthOnHit); this.energy.landed(h.kind); } });
     combat.on('death', (h) => { if (h.target.side === 'enemy' && !this.down) this.health.heal(this.stats.now.healthOnKill); });
     combat.on('evade', ({ target }) => { if (target === this && this.move === 'roll' && !this.slipped) { this.slipped = true; combat.slip(this); } });
+    this.model = A.hero;
     this.struck = struckFlash(A.hero.mat);
     this.stats.watch(() => this.health.resize(this.stats.now.health));
     this.rig = new Rig(A.rig, SCALE);
@@ -144,6 +156,11 @@ export class Hero implements Fighter {
       solid('arm' + n, 0.1, ['arm' + n, 0, 0, 0], ['fore' + n, 0, 0, 0]);
     }
     const S = this.solids, legs = [S.thighL, S.thighR, S.shinL, S.shinR];
+    if (A.rig.robe) { // a long robe reaches further out than the legs in it, and spans the gap between them
+      for (const l of legs) l.r = A.rig.robe * 0.8;
+      this.lap = { a: new THREE.Vector3(), b: new THREE.Vector3(), r: A.rig.robe };
+      legs.push(this.lap as typeof S.thighL);
+    }
     const tune = {
       cape: { hold: [9, 1.6], wind: 5, solids: [S.trunk, S.coat, ...legs, S.armL, S.armR] },
       tailL: { hold: [16, 5], wind: 1.5, solids: legs }, tailR: { hold: [16, 5], wind: 1.5, solids: legs }, tabard: { hold: [14, 3.5], wind: 1.5, solids: legs },
@@ -164,21 +181,34 @@ export class Hero implements Fighter {
       cut: (move, target, how) => this.cut(move, target, how),
       hasten: (seconds) => this.hasten(seconds),
     });
-    this.guard = new EmberGuard(pipe, this, combat, this.forms, (target, how) => this.cut('guard', target, how));
-    this.star = new FallingStar(pipe, this, combat, this.forms, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
+    this.guard = new EmberGuard(pipe, this, combat, this.forms, this.play.show, (target, how) => this.cut('guard', target, how));
+    this.star = new FallingStar(pipe, this, combat, this.forms, this.play.show, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
-    this.craft = CLASS.craft?.(pipe, this, combat);
+    this.touches = new Touches(this, combat);
+    this.craft = CLASS.craft?.(pipe, this, combat, A.hero);
     if (this.craft) this.effects.add(this.craft.group);
-    this.forms.watch((opened) => { if (opened) this.play.flare(); });
+    this.forms.watch((opened) => {
+      this.grow();
+      if (opened && !this.down) { this.play.flare(); this.health.heal(this.health.max); } // a new level makes whole again
+    });
   }
 
   /** The parts gear can change. src/loot/look.ts decides how. */
-  get outfit() { return { worn: this.worn, blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; } }; }
+  get outfit() { return { worn: this.worn, blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; this.craft?.hold?.(geo, mat); } }; }
+
+  /** The strength that comes with the level. */
+  private grow() {
+    const more = EACH * (this.forms.level - 1);
+    if (more === this.grown) return;
+    this.grown = more;
+    this.stats.set('level', more ? { more: { health: more, damage: more } } : undefined);
+  }
+  private grown = 0;
 
   /** Fights in the way of this kind of blade from the next blow on. */
   wield(kind?: string) {
-    const style = styleFor(kind);
-    if (style !== this.style) { this.style = style; this.combo = 0; this.trail.restyle(TRAILS[style.trail]); }
+    const style = styleFor(kind, CLASS.style);
+    if (style.chain !== this.style.chain) { this.style = style; this.combo = 0; this.trail.restyle(TRAILS[style.trail]); }
   }
 
   static floor(x: number, z: number) { return floorAt(x, z); }
@@ -192,7 +222,7 @@ export class Hero implements Fighter {
   get moveAge() { return this.moveT; }
   /** 0 to 1 over a left and a right step. The left foot lands at 0, the right at a half. */
   get stride() { return this.phase; }
-  get safe() { return (this.move === 'roll' && this.moveT < SAFE) || this.move === 'rise' || this.guard.up; }
+  get safe() { return (this.move === 'roll' && this.moveT < SAFE) || this.move === 'rise' || this.guard.up || !!this.craft?.safe; }
 
   /** 0 just after use, up to 1 when the move can be used again. Always 0 for an ability not learned yet. */
   ready(m: Move) {
@@ -205,11 +235,13 @@ export class Hero implements Fighter {
   waits(m: Move) { return Math.max(0, this.left(m)); }
   /** Seconds between two uses of a move. */
   lasts(m: Move) { return this.wait(m); }
-  /** Whether there is energy for a move. The second of two leaps is part of the first. */
-  affords(m: Move) { return (m === 'leap' && this.play.encore) || this.energy.enough(m); }
+  /** Whether there is energy for a move. */
+  affords(m: Move) { return this.gratis(m) || this.energy.enough(m); }
+  /** The second of two leaps is part of the first. */
+  private gratis(m: Move) { return (m === 'leap' && this.play.encore) || !!this.craft?.free?.(m); }
 
-  /** Brings every ability back this much sooner. */
-  hasten(seconds: number) { for (const { move: m } of this.forms.list) if (m !== 'roll' && this.again[m]) this.again[m] -= seconds; }
+  /** Brings every ability back this much sooner, or every other one. */
+  hasten(seconds: number, but?: Move) { for (const { move: m } of this.forms.list) if (m !== 'roll' && m !== but && this.again[m]) this.again[m] -= seconds; }
   /** Makes a move usable again at once. */
   renew(m: Move) { this.again[m] = this.clock; }
 
@@ -235,12 +267,13 @@ export class Hero implements Fighter {
   }
 
   /** The enemy an attack should go for: close, and near the way it points. A given aim is only nudged; otherwise anything in front counts. */
-  private pick(aim: number | undefined, toward: number, range: number) {
+  private pick(aim: number | undefined, toward: number, range: number, aimed = false) {
     let best: Fighter | null = null, score = Infinity;
     for (const f of this.combat.within('enemy', this.pos, range)) {
       const x = f.pos.x - this.pos.x, z = f.pos.z - this.pos.z, d = Math.hypot(x, z), off = Math.abs(wrap(Math.atan2(x, z) - (aim ?? toward)));
-      if (off > (aim === undefined ? (d < 2.6 ? Math.PI : 1.3) : 0.4)) continue;
-      if (d + off * 1.6 < score) { score = d + off * 1.6; best = f; }
+      if (off > (aim === undefined ? (d < 2.6 ? Math.PI : 1.3) : aimed ? Math.min(0.4, 1.1 / d + 0.04) : 0.4)) continue;
+      const s = aimed && aim !== undefined ? off * 14 + d * 0.25 : d + off * 1.6; // from afar the one pointed at counts, not the closest
+      if (s < score) { score = s; best = f; }
     }
     return best;
   }
@@ -255,7 +288,7 @@ export class Hero implements Fighter {
     this.lunge = 0;
     this.waves.clear();
     this.play.clear();
-    this.guard.clear(); this.star.clear(); this.craft?.clear();
+    this.guard.clear(); this.star.clear(); this.craft?.clear(); this.touches.clear();
     this.again = {};
     this.energy.fill();
     this.struck.value = 0;
@@ -295,10 +328,12 @@ export class Hero implements Fighter {
     this.pivot = false;
     const { steer } = this, going = steer.lengthSq() > 0.01 ? Math.atan2(steer.x, steer.z) : v > 0.5 ? Math.atan2(this.vel.x, this.vel.z) : this.heading;
     this.aim = null; this.lunge = 0;
+    let prey: Fighter | null = null, dist: number | undefined; // whom it goes for, for the class's own moves
     if (m === 'roll') this.heading = aim ?? going;
     else if (ATTACKS[m]) {
-      const A = ATTACKS[m], exact = m === 'star' && aim !== undefined && far !== undefined, target = A.turns === false || exact ? null : this.pick(aim, going, A.range ?? 4);
+      const A = ATTACKS[m], exact = A.placed && aim !== undefined && far !== undefined, target = A.turns === false || exact ? null : this.pick(aim, going, A.range ?? 4, A.aimed);
       const x = target ? target.pos.x - this.pos.x : 0, z = target ? target.pos.z - this.pos.z : 0, d = Math.hypot(x, z);
+      if (target) { prey = target; dist = d; }
       if (A.turns !== false) this.aim = target ? Math.atan2(x, z) : aim ?? going;
       if (m === 'star') { const way = this.aim!, d = far ?? STAR.ahead; this.starAt = target ? { x: target.pos.x, z: target.pos.z } : { x: this.pos.x + Math.sin(way) * d, z: this.pos.z + Math.cos(way) * d }; }
       if (m === 'leap') this.lunge = Math.min(LEAP.max, Math.max(LEAP.min, target ? d - 0.6 : far ?? 4)) - LEAP.own;
@@ -306,10 +341,12 @@ export class Hero implements Fighter {
     }
     this.slipped = false;
     this.move = m; this.moveT = 0; this.traveled = 0; this.queued = null;
-    this.energy.spend(m, m === 'leap' && !!this.play.encore);
+    this.energy.spend(m, this.gratis(m));
     this.again[m] = this.clock + this.wait(m);
     this.play.begin(m);
-    this.craft?.begin?.(m, aim, far);
+    const tone = this.play.show.edge(m), look = TRAILS[this.style.trail];
+    this.trail.restyle(tone ? { ...look, edge: tone } : look);
+    this.craft?.begin?.(m, this.aim ?? aim, far ?? dist, prey);
     if (m === 'guard') this.guard.begin();
     this.forms.tried(m);
     this.alertFor = m === 'roll' ? this.alertFor : 4.5;
@@ -351,13 +388,15 @@ export class Hero implements Fighter {
       this.combat.fx.thrust(tip.clone().addScaledVector(along, -2.3), tip.clone().addScaledVector(along, 0.9), this.pos.y);
     }
     if (move === 'wave') { this.play.send(this.waves, now.reach); return; }
+    this.play.struck(move, A.reach * now.reach);
     for (const side of ['enemy', 'prop'] as const) for (const target of this.combat.within(side, at, A.reach * now.reach, this.heading, A.arc)) this.cut(move, target, A);
   }
 
-  private cut(move: Move, target: Fighter, A: Attack, origin?: THREE.Vector3) {
+  /** One blow of a move on one target, with everything gear adds. */
+  cut(move: Move, target: Fighter, A: Attack, origin?: THREE.Vector3) {
     const { now } = this.stats, crit = Math.random() < now.critChance, to = target.pos.clone().sub(origin ?? this.pos).setY(0).normalize();
     const dir = A.across ? new THREE.Vector3(to.z, 0, -to.x).multiplyScalar(A.across).addScaledVector(to, 0.55).setY(0.12) : to.setY(-0.5); // the way the edge travels
-    this.combat.strike(target, { from: this, origin, kind: move, crit, dir, echo: move === 'roll', /* a dodge is not an attack, so gear does not answer to it */ damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power });
+    this.combat.strike(target, { from: this, origin, kind: move, crit, dir, echo: move === 'roll', /* a dodge is not an attack, so gear does not answer to it */ damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power, quiet: A.quiet });
   }
 
   /** `want` is the desired direction of travel (length up to 1). `face` optionally points the hero elsewhere, for aiming while moving or standing. */
@@ -380,7 +419,7 @@ export class Hero implements Fighter {
       this.last[AT.spin] -= Math.PI * 2;
     }
     if (this.queued && this.queued.move !== 'attack' && !this.affords(this.queued.move)) this.queued = null; // the energy went elsewhere since it was asked for
-const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborne && this.move !== 'roll' && this.move !== 'rise'; // a dodge breaks off anything but a leap
+    const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborne && this.move !== 'roll' && this.move !== 'rise'; // a dodge breaks off anything but a leap
     const early = this.move === 'roll' ? OUT : M?.free ?? 0, open = !M || cut || this.moveT >= early;
     if (Q && open && (Q.move === 'attack' || this.left(Q.move) <= 0)) { this.begin(Q.move, Q.aim, Q.far); M = CLIPS[this.move!]; was = 0; }
     else if (M && !M.hold && (this.moveT >= M.length || (this.moveT > early && want.lengthSq() > 0.1))) { this.comboUntil = t + 0.45; if (this.move === 'roll') this.runOut(want); this.blend(want.lengthSq() > 0.1 ? 0.2 : 0.3); this.move = this.aim = M = null; this.feet.mode = null; }
@@ -389,7 +428,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     // --- travel
     const kept = M ? ATTACKS[this.move!]?.pace : 1; // share of his speed a move leaves him
     const rooted = !M ? 1 : M.layered ? kept ?? 0.85 : this.moveT < (M.impact ?? M.strikes?.at(-1) ?? 0) ? kept ?? 0 : 0;
-    const pace = SPEED * (this.move === 'whirl' ? this.play.pace : this.move === 'guard' && this.guard.up ? this.guard.pace : rooted) * this.stats.now.moveSpeed;
+    const pace = SPEED * (this.move === 'whirl' ? this.play.pace : this.move === 'guard' && this.guard.up ? this.guard.pace : (this.move && this.craft?.pace?.(this.move)) ?? rooted) * this.stats.now.moveSpeed;
     const grip = M ? 11 : want.lengthSq() > 0.01 ? GAIN : BRAKE;
     this.vel.x = damp(this.vel.x, want.x * pace, grip, dt);
     this.vel.z = damp(this.vel.z, want.z * pace, grip, dt);
@@ -417,7 +456,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     this.alertFor = Math.max(0, this.alertFor - dt);
     this.alert = damp(this.alert, this.alertFor > 0 ? 1 : 0, this.alertFor > 0 ? 14 : 4, dt);
     const asked = want.lengthSq() > 0.01, onward = asked ? (this.vel.x * want.x + this.vel.z * want.z) / want.length() : v, { feet } = this;
-    if (!M && feet.mode !== 'stand' && (!asked || (v > 2.2 && onward < -0.3 * v))) { if (feet.mode) this.blend(0.3); feet.take(this.fresh ? mix(this.b, REST, this.style.guard, this.alert) : this.out, this.pos, this.heading); this.pivot = asked; }
+    if (!M && feet.mode !== 'stand' && (!asked || (v > 2.2 && onward < -0.3 * v))) { if (feet.mode) this.blend(0.3); feet.take(this.fresh ? mix(this.b, this.style.rest, this.style.guard, this.alert) : this.out, this.pos, this.heading); this.pivot = asked; }
     const off = !M && asked && feet.mode !== 'walk' && !(this.pivot && onward < 1.6);
     if (off) {
       if (feet.mode === 'stand') { this.phase = feet.behind(want.x, want.z) ? 0.12 : 0.62; this.blend(0.17); } // the foot behind swings first
@@ -427,11 +466,11 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     this.onward = damp(this.onward, mz, 14, dt);
     const planted = feet.mode === 'stand' && !off && !M, go = ease(0.15, 1.3, gait), jog = ease(1.2, 3.6, gait);
     this.carry = damp(this.carry, go * (planted && !this.pivot ? 0 : 1), v > 1 && !planted ? 13 : 6.5, dt);
-    mix(base, REST, this.style.guard, this.alert);
+    mix(base, this.style.rest, this.style.guard, this.alert);
     this.breathe(base, t, 1 - go);
     if (go > 0 || this.carry > 0.01) {
       const stance = base.slice(), { carry } = this;
-      mix(base, base, TRAIL, planted ? carry : Math.min(carry, 0.2 + jog));
+      mix(base, base, this.style.run, planted ? carry : Math.min(carry, 0.2 + jog));
       for (let i = 0; i < AT.spine; i++) base[i] = stance[i];
       if (!planted) stepLegs(base, this.phase, this.stepping, mx, mz, go);
       swingArms(base, this.phase, planted ? 4 : gait, this.onward, carry);
@@ -470,7 +509,8 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
       if (M.impact && this.moveT >= M.impact && was < M.impact) {
         const at = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(1.75).add(this.pos);
         at.y = Hero.floor(at.x, at.z);
-        this.combat.fx.slam(at, this.move === 'leap' ? 1.15 * this.play.landed(at, t) : 0.85 * (ATTACKS[this.move!]?.crack ?? 1));
+        if (this.move === 'leap') { const { size, tone } = this.play.landed(at, t); this.combat.fx.slam(at, 1.15 * size, tone); }
+        else this.combat.fx.slam(at, 0.85 * (ATTACKS[this.move!]?.crack ?? 1));
       }
     } else { this.legs = 1; out.set(base); }
 
@@ -480,12 +520,13 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
 
     this.pos.y = damp(this.pos.y, Hero.floor(this.pos.x, this.pos.z), 16, dt);
     this.swing = Math.min(1, Math.max(0, trail));
-    this.staged?.(this.out);
+    if (this.staged) { if (LEFTY) mirror(this.out); this.staged(this.out); if (LEFTY) mirror(this.out); } // scenes are written for the right hand
     this.settle(dt, t, trail);
     this.sweep(dt, t);
     this.play.update(dt, t);
     this.guard.update(dt);
     this.star.update(dt, t);
+    this.touches.update(dt);
     this.craft?.update(dt, t);
     for (const s of M?.strikes ?? []) if (this.moveT >= s && was < s) {
       this.land(this.move!, t);
@@ -538,6 +579,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     this.last.set(this.out); this.lastAt.copy(this.pos); this.lastTurn = this.heading; this.lastTrail = trail;
     rig.finish(this.fresh ? 0 : dt, this.fresh, floor);
     for (const c of Object.values(this.solids)) { rig.point(c.from[0], c.a, c.from[1], c.from[2], c.from[3]); rig.point(c.to[0], c.b, c.to[1], c.to[2], c.to[3]); }
+    if (this.lap) { const { shinL: l, shinR: r } = this.solids; this.lap.a.lerpVectors(l.a, r.a, 0.5); this.lap.b.lerpVectors(l.b, r.b, 0.5); }
     const n = Math.min(6, Math.max(1, Math.round(dt / STEP)));
     this.worn.update(dt, this.fresh, floor);
     for (const { cloth: c, bone: name } of this.worn.sheets) {
@@ -557,6 +599,12 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     tip.set(0, 1.66, 0).applyMatrix4(this.sword.matrix);
     return { base, tip };
   }
+
+  /** World position of a point on what he holds, measured from the hand: y runs along it. */
+  held(out: THREE.Vector3, x: number, y: number, z: number) { return out.set(x, y, z).applyMatrix4(this.sword.matrix); }
+
+  /** He was carried somewhere at once: cloth, feet and pose start anew there instead of being dragged along. */
+  anew() { this.fresh = true; this.feet.mode = null; this.trail.clear(); }
 
   private trace(t: number, strength: number) {
     const m = this.sword.matrix.compose(this.rig.swordPos, this.rig.swordQ, new THREE.Vector3(1, 1, 1)).premultiply(this.rig.world);

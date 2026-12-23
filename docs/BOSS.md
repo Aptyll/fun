@@ -4,7 +4,7 @@ An old machine told to keep people safe, still doing it long after everyone left
 The hero does not destroy it: beaten, it calms down, builds its gate again out of its own armour and holds it open.
 
 ## The fight
-It stands in the yard at the far west of the autumn map and wakes when the hero comes within 8 m. About two minutes.
+It stands in the yard at the far west of the autumn map and wakes when the hero comes within 8 m. A little over a minute in good gear.
 
 | Part | Health | Looks | New |
 | --- | --- | --- | --- |

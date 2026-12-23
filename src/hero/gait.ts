@@ -1,3 +1,4 @@
+import { LEFTY } from '../classes/who';
 import { AT, type Pose } from './pose';
 
 const { cos, sin, PI, max, min, abs, pow } = Math;
@@ -60,10 +61,11 @@ export function swingArms(p: Pose, phase: number, v: number, mz: number, w: numb
   put(AT.head + 1, -0.12 * c);
   put(AT.head + 2, 0);
   // free arm pumps against the legs
-  put(AT.free, lerp(0.4, 0.36, run) - max(0, -c) * 0.13 * run);
-  put(AT.free + 1, lerp(0.86, 1.06, run) + max(0, -c) * 0.16 * run + abs(c) * 0.02);
-  put(AT.free + 2, 0.06 - lerp(0.2, 0.3, run) * c + 0.1 * run);
+  const f = LEFTY ? -c : c;
+  put(AT.free, (lerp(0.4, 0.36, run) - max(0, -f) * 0.13 * run) * (LEFTY ? -1 : 1));
+  put(AT.free + 1, lerp(0.86, 1.06, run) + max(0, -f) * 0.16 * run + abs(f) * 0.02);
+  put(AT.free + 2, 0.06 - lerp(0.2, 0.3, run) * f + 0.1 * run);
   add(AT.grip + 1, 0.022 * b * run);
-  add(AT.grip + 2, lerp(0.02, 0.07, run) * c);
+  add(AT.grip + 2, lerp(0.02, 0.07, run) * f);
   add(AT.blade + 1, -0.05 * b * run);
 }
