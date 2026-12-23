@@ -28,6 +28,10 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
   behind, or stand where rock stops it. Close up it gathers light and bursts in a circle. After either it droops for 1.7 s. Only one beam shines at a time.
 - **Geodling:** rears up and crushes a circle, then a ring runs out along the floor. Beaten, it cracks into two halves with a third of its health in all, which lunge along
   a line. If both still stand after about 7 s they run to each other and close up at half health, but only once.
+- **Dunedelver:** cannot be struck while it tunnels (it leaves the list of fighters), and only a moving mound and its scarf show where it is. The ground trembles for 0.78 s and
+  stops following the hero after 0.3 s, then it bursts up and shakes off sand for 1.65 s, the moment to strike. An elite bursts three times first.
+- **Galewing:** circles at 5 to 6 m. One or two gusts, which hurt little but push 2 m or more, then it swoops along a line and lies with its spring run down for 2.1 s.
+- **Animals** leave only a shell or a scarf when beaten. Loose limbs looked grim.
 
 ## Adding fights and enemies
 - Fights are data: `encounters` on a map, see `src/maps/autumn/encounters.ts`. Keep them out from under trees on the camera's side, where they are hard to see.
@@ -40,7 +44,7 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
 
 ## Enemies for the other maps
 Two for each map, each asking something different of the player. The models are finished and jointed; **how they fight below is a proposal** until
-someone writes the class. In play so far: Prismsnail and Geodling. Colours are chosen against the ground they stand on: warm on snow, violet on sand.
+someone writes the class. In play so far: Prismsnail, Geodling, Dunedelver and Galewing. Colours are chosen against the ground they stand on: warm on snow, violet on sand.
 
 | Enemy | Map | Role | Attack idea | Opening |
 | --- | --- | --- | --- | --- |
