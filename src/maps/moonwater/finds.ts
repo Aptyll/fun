@@ -17,7 +17,7 @@ export const FINDS: PropPlan = {
   dry: (x, z) => level(...uv(x, z)) - heightAt(x, z) < 0.03,
   clutter: [
     group(5.0, -4.6, 1.6, 'crate barrel jar'), group(4.6, 4.4, 1.6, 'jar jar bowl'), group(-15.6, 5.2, 1.5, 'crate jar'), group(-28.0, 5.4, 1.5, 'stack bowl'),
-    group(-40.8, -6.6, 1.5, 'jar bowl barrel'), group(-50.6, 4.4, 1.7, 'stack barrel jar'), group(-44.6, 5.6, 1.5, 'crate jar'),
+    group(-40.8, -6.6, 1.5, 'jar bowl barrel'), group(-48.8, 14.2, 1.7, 'stack barrel jar'), group(-40.8, 7.2, 1.3, 'crate jar'),
     group(-16.0, -16.6, 1.7, 'crate barrel jar'), group(-26.6, -16.6, 1.7, 'barrel barrel bowl'), group(-29.4, -11.6, 1.4, 'stack jar'), group(-41.0, -16.0, 1.6, 'crate jar jar'),
     group(-14.8, 11.0, 1.7, 'crate barrel'), group(-35.0, 11.6, 1.5, 'jar jar bowl'), group(-28.0, 17.2, 1.6, 'crate barrel'), group(-1.6, 9.6, 1.6, 'jar bowl'),
   ],
