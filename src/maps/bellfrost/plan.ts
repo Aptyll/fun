@@ -49,6 +49,12 @@ export const LAYOUT: Layout = {
 
 export const LAMPS: Lamp[] = [[-13.0, 4.6, 0.4], [14.2, -3.4, 2.2], [-23.2, -4.0, 0.2]];
 
+/** More of the same posts, lit through the baked light map, which costs next to nothing. */
+export const LANTERNS: Lamp[] = [[-20.9, 9.6, 0.3], [6.4, 14.5, 0.2], [-18.6, -1.2, 0.1], [19.8, 0.4, 2.9], [15.4, 8.2, 2.8]];
+
+/** Lit windows over there: x, y, z, size. */
+export const HEARTHS: [number, number, number, number][] = [[48.6, -25.4, -23.6, 1.0], [51.2, -27.2, -23.4, 0.7], [41.2, -40.5, -81, 1.0], [-49.4, -31.5, -47.5, 1.0]];
+
 export const SUN_POOLS: SunPool[] = [
   // arrival and the road to the lake
   [-28.4, -0.6, 4.2, 1], [-19.6, 2.4, 3.6, 0.9], [-12.6, 2.0, 2.8, 0.85],
@@ -70,7 +76,7 @@ export const CRAGS: CanyonPlan['crags'] = [
   { k: 'crag0', x: 50, y: -30, z: -26, ry: -0.35, s: 0.8, trees: 5, top: 'tower1', ts: 0.5, tr: -0.5 },
   { k: 'crag1', x: 78, y: -24, z: -56, ry: -0.4, trees: 12 },
   { k: 'needle', x: 34, y: -30, z: -52, ry: 1.0, s: 0.9, trees: 3 },
-  { k: 'crag2', x: -58, y: -30, z: -54, ry: 0.3, s: 0.9, trees: 9 },
+  { k: 'crag2', x: -50, y: -34, z: -52, ry: 0.3, s: 0.9, trees: 9, top: 'tower1', ts: 0.6, tr: 0.3 },
   { k: 'crag0', x: 47, y: -36, z: 12, ry: 0.9, s: 0.7, trees: 6 },
   // far
   { k: 'crag0', x: 42, y: -46, z: -84, ry: 0.4, s: 0.8, trees: 10, top: 'tower0', ts: 0.5, tr: 0.4 },
@@ -81,6 +87,7 @@ export const CRAGS: CanyonPlan['crags'] = [
 ];
 
 export const ROADS: CanyonPlan['roads'] = [
+  { a: [-46, -33, -24], b: [-52, -35, -46], gap: [0.34, 0.52] },
   { a: [45, -46.6, -80], b: [60, -47.6, -52] },
   { a: [53, -31.6, -30], b: [74, -36, -50], gap: [0.42, 0.66] },
   { a: [36, -47, -86], b: [20, -45, -90], gap: [0.4, 0.6] },
