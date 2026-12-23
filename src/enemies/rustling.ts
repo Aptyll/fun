@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import { sounds } from '../audio/sounds';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
@@ -52,7 +53,7 @@ export class Rustling extends Enemy {
         break;
       case 'stalk': {
         this.face = facing;
-        this.wait -= dt;
+        this.wait -= dt * DIFFICULTY.tempo;
         if ((this.rethink -= dt) < 0) { // now and then it changes its mind about where to stand
           this.rethink = 0.8 + rnd() * 1.4;
           this.range = 3.2 + rnd() * 1.6;
