@@ -40,3 +40,10 @@ wayfinder
 bows
 sage
 orchard
+nell
+foxes
+linden
+maren
+keepers
+neighbours
+things

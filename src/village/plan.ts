@@ -20,7 +20,7 @@ export interface Home {
  * A home's own sign, thrown onto the mist behind it when the lamp shines through: this is how its people find their door. `shape` is an SVG path in a
  * square of 100 by 100, y downward, bold and simple. It stands upright and faces the camera, on open ground behind the house unless `at` names a better place.
  */
-export interface Mark { shape: string; /** Metres across. */ size?: number; at?: P2 }
+export interface Mark { shape: string; /** Metres across. */ size?: number; at?: P2; /** How bright: 1 as usual, less for one that should stay a quiet question. */ power?: number; /** Moonlight instead of amber: nobody lives there yet. */ pale?: boolean }
 
 /** Metres across, unless a sign says otherwise. */
 export const SIGN = 6;

@@ -12,6 +12,7 @@ import { RARITY } from '../world/combatfx';
 import { addStyle, el } from './dom';
 import { count, stepTo, title, versus, wayOf } from './itemcard';
 import css from './counter.css?inline';
+import './frame';
 import { busy, close, isOpen, open } from './screens';
 
 // One screen for every counter in the game: the storekeeper's shelves or a trader's goods on the left, the hero's bag on the right.
@@ -32,16 +33,17 @@ export class Counter {
 
   constructor(private gear: Gear, private stats: Stats, private look: Look) {
     addStyle(css);
-    const { root } = this, head = el('header'), shut = el('button', 'shut', '×'), sides = el('div', 'sides'), foot = el('div', 'foot');
+    const { root } = this, head = el('header'), shut = el('button', 'shut', '×'), sides = el('div', 'sides'), window = el('div', 'window ui-frame');
     root.id = 'counter'; root.dataset.screen = 'counter'; root.hidden = true;
     shut.dataset.back = ''; shut.setAttribute('aria-label', 'Close'); shut.onclick = () => close(root);
     head.append(this.name, this.purse, shut);
     for (const [grid, note] of [[this.shelf, this.kept], [this.bag, this.held]] as const) { const box = el('div'); box.append(note, grid); sides.append(box); }
     this.bag.after(this.all);
+    sides.append(this.card);
     this.all.onclick = () => { sounds.play(gear.stow(...spare(gear, stats)) ? 'ui.equip' : 'ui.deny'); };
     this.card.setAttribute('aria-live', 'polite');
-    foot.append(this.card, this.hint);
-    root.append(head, this.says, sides, foot);
+    window.append(head, this.says, sides, this.hint);
+    root.append(window);
     root.addEventListener('padstep', (e) => { e.preventDefault(); this.step((e as CustomEvent<[number, number]>).detail); });
     root.addEventListener('keydown', (e) => { const way = !e.ctrlKey && !e.metaKey && !e.altKey && wayOf(e.code); if (way) { e.preventDefault(); this.step(way); } });
     gear.watch(() => { if (this.open) this.draw(); });
