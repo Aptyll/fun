@@ -9,7 +9,7 @@ const STRAY = [0.008, 0.02];
 /** A version has to save this share of the one before it to be worth its download. */
 const WORTH = 0.15;
 /** What moves is drawn one at a time and seen up close, so it stays whole. */
-const WHOLE = /^(enemies\/|weapons|wear|gatewarden)/;
+const WHOLE = /^(enemies\/|weapons|wear|gatewarden|hearth)/;
 /** Bodies the adventurers of src/adventurers/ share with the hero. There can be several of them, always further from the camera's middle than the hero, so they get
  * one version of about a third. Folds and seams come from the normal map there, so turned normals count for less than on stone. */
 const BODY = /^hero(\.|$)/, BODY_STRAY = [0.01];

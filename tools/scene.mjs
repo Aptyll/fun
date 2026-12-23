@@ -20,6 +20,7 @@ const length = await page.evaluate(async ({ name, act }) => {
   const { fun } = window;
   await fun.quests?.everyone();
   if (name === 'ending') await fun.openLamp();
+  if (name === 'opening') await fun.fetchHearth();
   Object.assign(window, { clock: 5, film: 0 });
   if (act) { // the boss as it is just before the scene, and the hero where they would stand
     await fun.boss.load();

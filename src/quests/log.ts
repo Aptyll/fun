@@ -18,8 +18,13 @@ export class QuestLog {
 
   of(id: string): Progress { return (this.all[id] ??= { step: 0, found: [] }); }
 
+  /** The same to read only: asking about a quest never begins it. */
+  peek(id: string): Readonly<Progress> { return this.all[id] ?? { step: 0, found: [] }; }
+
+  reached(id: string, step: number): boolean { return this.peek(id).step >= step; }
+
   /** Whether the main quest of a map is finished, whichever map is being played. */
-  restored(map: string): boolean { const m = MAIN[map]; return !!m && (this.all[m[0]]?.step ?? 0) >= m[1]; }
+  restored(map: string): boolean { const m = MAIN[map]; return !!m && this.reached(...m); }
 
   save() { write('quests', { version: 1, all: this.all }); }
 

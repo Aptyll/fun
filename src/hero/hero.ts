@@ -182,6 +182,9 @@ export class Hero implements Fighter {
     this.fire = new SpiritFire(pipe);
     this.waves = new EmberWave(pipe, this.combat.fx);
     this.eyes = A.rig.eyes.map((e) => new THREE.Vector3(...e));
+    const at = this.eyes[0].clone();
+    for (let b = A.rig.bones.find((k) => k.name === 'head'); b; b = A.rig.bones.find((k) => k.name === b!.parent)) at.add(new THREE.Vector3(...b.at));
+    U.uEyes.value.set(at.x, at.y, at.z, 0);
     this.effects.add(this.trail.mesh, this.fire.group, this.waves.mesh, this.worn.halo);
     this.play = new FormPlay(pipe, this, combat, this.forms, {
       cut: (move, target, how) => this.cut(move, target, how),
