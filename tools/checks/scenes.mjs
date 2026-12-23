@@ -12,6 +12,10 @@ const play = async (name, at) => {
   void over.then(() => { ended = true; });
   if (!fun.input.paused) return 'The controls still work during the scene';
   if (!hero.safe) return 'The hero can be hurt during the scene';
+  const note = document.querySelector('#newability'), had = note.classList.contains('on'); note.classList.add('on'); // a new ability just came
+  const shown = [...document.body.children].filter((e) => !e.matches('canvas, audio, script, style, #stage, #veil, #fallen, #mist, #fps, [data-screen]')).filter((e) => { e.style.setProperty('transition', 'none', 'important'); const seen = getComputedStyle(e).opacity !== '0'; e.style.removeProperty('transition'); return seen; });
+  note.classList.toggle('on', had);
+  if (shown.length) return `Still on screen during the scene: ${shown.map((e) => e.id || e.className || e.tagName).join(', ')}`;
   while (stage.on && t < 90) {
     hero.update(1 / 30, 50 + t, stage.steer ?? none);
     world.sky.advance(1 / 30);
