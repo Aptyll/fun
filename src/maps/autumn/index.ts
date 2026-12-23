@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { buildCanyon, tinyTree } from '../../world/canyon';
 import { edgeDist, fbm2, pathDist, smooth } from '../../world/layout';
 import type { GroundPaint } from '../../world/terrain';
-import type { MapDef } from '../map';
+import type { MapDef, Mood } from '../map';
 import { buildFoliage } from './foliage';
 import { buildFallingLeaves } from './leaves';
-import { CRAGS, LAMPS, LAYOUT, ROADS, SUN_POOLS } from './plan';
+import { CRAGS, LAMPS, LANTERNS, LAYOUT, ROADS, SUN_POOLS } from './plan';
 import { buildProps } from './props';
+import { autumnSky } from './sky';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 const STRAW = C('#9c7a4a'), RUST = C('#8a5a3a'), SOIL = C('#5a463f'), PATH = C('#76655c'), GOLD = C('#b3935a');
@@ -19,24 +20,26 @@ const ground: GroundPaint = (x, z, out) => {
   return out;
 };
 
+const mood: Mood = {
+  sunDir: [0.62, 0.95, -0.12], sun: rgb(1.0, 0.72, 0.46), sunPower: 5.8,
+  sky: rgb(0.44, 0.42, 0.80), bounce: rgb(0.50, 0.23, 0.16), skyPower: 0.72,
+  envLow: rgb(0.30, 0.13, 0.09), envHigh: rgb(0.42, 0.36, 0.62), envSun: rgb(3.2, 1.9, 1.0), envPower: 0.42,
+  backdrop: rgb(0.42, 0.34, 0.42), deep: rgb(0.155, 0.120, 0.165), pale: rgb(0.58, 0.48, 0.585), warm: rgb(0.60, 0.42, 0.42), haze: rgb(0.33, 0.23, 0.24),
+  shadowTint: rgb(0.0035, 0.0012, 0.0065), lightTint: rgb(1.045, 1.0, 0.93), exposure: 0.60,
+  through: rgb(1.25, 0.72, 0.36), rim: rgb(1.0, 0.80, 0.66),
+  lamp: rgb(1.0, 0.45, 0.15), lampPower: 26,
+  glimmer: { mote: rgb(1.0, 0.66, 0.34), shaft: rgb(1.0, 0.55, 0.26), lamp: rgb(1.0, 0.46, 0.14) },
+};
+
 /** An autumn cliff ruin above violet mist: rust, straw and amber against cold purple. */
 export const autumn: MapDef = {
   id: 'autumn', name: 'Amber Cliffs', loading: 'Gathering leaves', leadsTo: 'autumn',
   layout: LAYOUT, bounds: [-66, -30, 84, 58], sunRect: [-72, -36, 112, 72],
   spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 4.4, z: -2.6, heading: 4.9 },
   lamps: LAMPS, pools: SUN_POOLS, ground,
-  mood: {
-    sunDir: [0.62, 0.95, -0.12], sun: rgb(1.0, 0.72, 0.46), sunPower: 5.8,
-    sky: rgb(0.44, 0.42, 0.80), bounce: rgb(0.50, 0.23, 0.16), skyPower: 0.72,
-    envLow: rgb(0.30, 0.13, 0.09), envHigh: rgb(0.42, 0.36, 0.62), envSun: rgb(3.2, 1.9, 1.0), envPower: 0.42,
-    backdrop: rgb(0.42, 0.34, 0.42), deep: rgb(0.155, 0.120, 0.165), pale: rgb(0.58, 0.48, 0.585), warm: rgb(0.60, 0.42, 0.42), haze: rgb(0.33, 0.23, 0.24),
-    shadowTint: rgb(0.0035, 0.0012, 0.0065), lightTint: rgb(1.045, 1.0, 0.93), exposure: 0.60,
-    through: rgb(1.25, 0.72, 0.36), rim: rgb(1.0, 0.80, 0.66),
-    lamp: rgb(1.0, 0.45, 0.15), lampPower: 26,
-    glimmer: { mote: rgb(1.0, 0.66, 0.34), shaft: rgb(1.0, 0.55, 0.26), lamp: rgb(1.0, 0.46, 0.14) },
-  },
+  mood, sky: autumnSky(mood), lanterns: LANTERNS,
   build: (A) => [
-    buildProps(A, LAMPS),
+    buildProps(A, [...LAMPS, ...LANTERNS]),
     buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')] }),
     buildFoliage(A), buildFallingLeaves(),
   ],
