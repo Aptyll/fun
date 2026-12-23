@@ -33,7 +33,10 @@ export function sunMap(pools: readonly SunPool[], [MIN_X, MIN_Z, W, D]: Rect, la
     // ragged edges, like light through leaves rather than a spotlight
     const n = (fbm2(x * 0.42, z * 0.42, 131) - 0.5) * 0.9;
     let dark = 1 - 0.2 * smooth(0.35, 0.7, fbm2(x * 0.11, z * 0.11, 140));
-    for (const [cx, cz, r, k] of pools) dark *= 1 - k * smooth(1.35, 0.55, Math.hypot(x - cx, z - cz) / r + n);
+    for (const [cx, cz, r, k] of pools) {
+      const dx = x - cx, dz = z - cz, far = r * 1.81; // out here a pool adds nothing, however ragged its edge
+      if (dx * dx + dz * dz < far * far) dark *= 1 - k * smooth(1.35, 0.55, Math.hypot(dx, dz) / r + n);
+    }
     let glow = 0;
     for (const p of heads) { const d2 = (x - p.x) ** 2 + (z - p.z) ** 2; if (d2 < 81) glow += (1 - d2 / 81) ** 2 / (1 + d2 * 0.55); }
     px[(j * w + i) * 4] = Math.round((1 - dark) * 255);
