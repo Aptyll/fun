@@ -57,6 +57,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/world/ribbons.ts` | Streaks of light behind things that fly, all in one draw call |
 | `src/world/rock.ts` | Layered sandstone drawn over the baked cliffs. Used by the Amber Cliffs through `skin.dress`; another map can opt in with `bedded(1.4)` |
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
+| `src/pet/` | Glim, the lantern owlet: body, behaviour, treats, growth. `docs/PET.md` |
 | `src/wildlife/` | Birds, animals, butterflies and fireflies. Each map lists its own; `docs/WILDLIFE.md` says how |
 | `src/world/*` | Terrain, foliage and effects shared by all maps |
 | `src/classes/` | The heroes a player can choose from. `who.ts` says which one is played and keeps their progress apart, `classes.ts` lists them. `docs/CLASSES.md` says how to build one; `?classes` shows the unfinished ones |

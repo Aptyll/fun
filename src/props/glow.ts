@@ -69,6 +69,9 @@ export class PropGlow {
     return l;
   }
 
+  /** Takes a light away again. */
+  drop(l: Light) { const i = this.lights.indexOf(l); if (i >= 0) this.lights.splice(i, 1); }
+
   update() {
     let n = 0;
     for (const l of this.lights) {

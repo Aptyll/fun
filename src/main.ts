@@ -57,6 +57,8 @@ import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { AbilityScreen } from './ui/abilities';
+import { setupPet } from './pet';
+import { PetFigure } from './pet/figure';
 import { Practice } from './practice';
 import { Look } from './loot/look';
 import { Quests } from './quests/quests';
@@ -120,7 +122,7 @@ async function start() {
   scene.add(hero.root);
   const hud = new Hud(hero, slots(hero.forms.list), document.querySelector('#hint')!), caption = new Caption();
   if (!still && !previewFx) { remember(hero.forms); rememberClock(); hero.forms.watch((up) => { if (up) reached(hero.forms.level); }); }
-  const practice = new Practice({ A, pipe, scene, fx, camera, eye, hero, world: () => world, shine: () => light.shine(world.sky.live), company: (on) => { enemies.show(on); quests?.show(on); },
+  const practice = new Practice({ A, pipe, scene, fx, camera, eye, hero, world: () => world, shine: () => light.shine(world.sky.live), company: (on) => { enemies.show(on); quests?.show(on); pet.show(on); },
     dress: (h) => { new Look(A, h.outfit).wear(loot.gear.worn); h.wield(loot.gear.worn.blade?.kind); } });
   const abilities = new AbilityScreen(hero.forms, practice);
   fight.on('death', ({ target }) => {
@@ -146,7 +148,7 @@ async function start() {
   };
   const find = (f: Find) => { loot.loot.drop(f.to, { level: 1 + tier(), chance: f.chance, best: f.best, from: f.from, exact: true }); }; // what breakables and chests let go
   if (keep) { const ids = read('found'); if (Array.isArray(ids)) found.fill(ids.filter((id) => typeof id === 'string')); found.keep = (all) => write('found', all); }
-  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, (best) => loot.loot.owe(best.map((b) => ({ best: b, level: 1 + tier() }))), propSounds) : null);
+  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, (best) => loot.loot.owe(best.map((b) => ({ best: b, level: 1 + tier() }))), (what, at, more) => { propSounds(what, at, more); if (what === 'open') pet.chest(`${world.map.id}/${at.x.toFixed()},${at.z.toFixed()}@${walk.now}`, at); }) : null);
   let props = await furnish();
   combat.visit(world.map.id);
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings, camera);
@@ -175,7 +177,7 @@ async function start() {
   gamepad.rumble.listen(fight);
   input.add(gamepad);
   input.add(new Desktop(input, canvas, camera, fight.fighters));
-  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); } }));
+  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); pet.show(f); } }));
   onScreens(() => { input.paused = busy() || stage.on; });
   stage.changed = () => { input.paused = busy() || stage.on; };
   stage.jumped = () => { eye.intro = null; eye.focus.set(hero.pos.x, 0.8, hero.pos.z); };
@@ -215,13 +217,21 @@ async function start() {
     if (e.code === 'KeyO') events.begin();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); eye.scroll(e.deltaY); }, { passive: false });
-  const follow = (dt: number) => { eye.partner = quests?.talk.close?.pos ?? null; eye.follow(dt, hero, boss.lean(), screen); };
+  const pet = setupPet({ pipe, scene, glow: fx, hero, fight, combat, loot: loot.loot, keep, lit: () => !!quests && journey.restored(quests.log, 'autumn'), say: (line) => caption.say(line), hint: (html) => help.say(html) });
+  pet.enter(world.map.id);
+  input.on('pet', () => pet.screen.toggle());
+  const known = () => { screen.pet.hidden = !pet.larder.met; };
+  known(); pet.larder.watch(known);
+  screen.pet.onclick = () => { screen.toggle(false); pet.screen.toggle(true); };
+  /** A screen at the side is open: the fight and the day wait, and the hero comes close. */
+  const beside = () => (pet.screen.open ? pet.screen : screen);
+  const follow = (dt: number) => { eye.partner = quests?.talk.close?.pos ?? null; eye.follow(dt, hero, boss.lean(), beside()); };
   let ticked = 0, waited = 0; // seconds the fight stood still behind the gear screen, so that its own clock never jumps
   const tick = (t: number) => {
     const dt = THREE.MathUtils.clamp(t - ticked, 0, 0.05);
     ticked = t;
     preview?.update(dt, t);
-    if (screen.open) waited += dt; else boss.update(dt, t - waited);
+    if (beside().open) waited += dt; else boss.update(dt, t - waited);
     props?.update(dt, t, hero);
     combat.update(dt, t);
     warnings.update(t - waited);
@@ -249,6 +259,7 @@ async function start() {
   const travel = async (next: MapDef) => {
     await Promise.all([loadAssets(next.skin), Enemies.fetch(next.encounters)]); // download before letting go of the old map, so a lost connection leaves it standing
     loot.leave();
+    pet.leave();
     events.leave();
     props?.dispose();
     combat.clear();
@@ -260,6 +271,7 @@ async function start() {
     enter();
     combat.visit(next.id);
     loot.loot.here = next.id;
+    pet.enter(next.id);
     props = await furnish();
     await enemies.enter(fights(next), tier());
     quests?.enter(world);
@@ -356,6 +368,8 @@ async function start() {
         Ambience,
         mixer,
         openLamp,
+        pet,
+        PetFigure,
         pipe,
         Press,
         preview,
@@ -390,6 +404,7 @@ async function start() {
             hero.update(dt, t, stage.steer ?? preview?.steer(want) ?? want);
             enemies.update(dt, t);
             loot.update(dt, t);
+            pet.update(dt, t, !(enemies.heat > 0 || boss.now?.fighting), world.sky.share('night'));
             follow(dt);
             events.update(dt, false);
             world.sky.advance(dt);
@@ -437,6 +452,7 @@ async function start() {
     loot,
     mixer,
     music,
+    pet,
     quests,
     social,
     sounds,
@@ -500,7 +516,7 @@ async function start() {
     fall.update(Math.min(0.05, raw));
     t += dt;
     if (!title) clock.seconds += Math.min(0.25, raw); // time in the world, for the pace of levels
-    const held = screen.open ? 0 : dt; // the fight and the day wait while the gear screen is open
+    const held = beside().open ? 0 : dt; // the fight and the day wait while a screen at the side is open
     portal(held);
     if (owed && !stage.on && !busy() && Math.hypot(hero.pos.x + 50, hero.pos.z + 3) < 7) void playEnding();
     input.update(hero.pos);
@@ -515,6 +531,7 @@ async function start() {
     music.fight(enemies.heat);
     music.update(dt);
     loot.update(held, t);
+    pet.update(dt, t, !(enemies.heat > 0 || boss.now?.fighting), world.sky.share('night'));
     hud.update(dt, t);
     action.update(dt, world.map);
     if (!stage.on) {

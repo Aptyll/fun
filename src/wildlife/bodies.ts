@@ -15,7 +15,7 @@ const BODY: Joint = { part: PART.body, w: 0, id: 0, py: 0, pz: 0 };
 
 type Paint = (t: number, up: number, at: THREE.Vector3) => THREE.Color;
 
-class Sculpt {
+export class Sculpt {
   p: number[] = []; c: number[] = []; j: number[] = []; v: number[] = []; i: number[] = [];
 
   point(p: THREE.Vector3, c: THREE.Color, j: Joint) {

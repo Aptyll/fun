@@ -37,6 +37,7 @@ const PLACES: Record<string, Place> = {
   'loot.': { rank: 2, most: 5 },
   'chest.': { rank: 1, shy: 6 },
   'chest.shut': { rank: 1, shy: 6, gap: 1.2 }, // a sealed chest beside a fight is struck by every swing
+  'pet.': { rank: 0, most: 2, shy: 6 }, // company, never in the way
   'enemy.': { rank: 1, most: 5 },
   'enemy.step.': { rank: 0, most: 2, shy: 4 },
   'enemy.prismsnail.beam': { rank: 3 }, // both last as long as the danger does

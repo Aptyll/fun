@@ -48,6 +48,7 @@ export class GearScreen {
   private bench: Bench; private making = false; // reworking a worn item: the bag makes room for what it could become
   private typed = false; private pad = false; // used last: the keyboard, a controller. Hints name what it has
   private trying = 0;
+  /** Leads to the owlet's food, for whoever has no key for it. Shown once there is an owlet. */ readonly pet = el('button', 'pet', 'Feed Glim');
   onOpen?: () => void;
 
   constructor(private gear: Gear, private stats: Stats, private look: Look) {
@@ -59,7 +60,8 @@ export class GearScreen {
     root.setAttribute('aria-label', 'Gear');
     shut.dataset.back = ''; shut.setAttribute('aria-label', 'Close');
     shut.onclick = () => this.back();
-    head.append(el('h2', '', 'Gear'), this.purse, shut);
+    this.pet.type = 'button'; this.pet.hidden = true;
+    head.append(el('h2', '', 'Gear'), this.purse, this.pet, shut);
     worn.append(...SLOTS.map((s) => this.slot(s)));
     bag.append(...Array.from({ length: BAG }, (_, i) => this.slot(i)));
     this.left.onclick = () => this.sort();
@@ -125,7 +127,7 @@ export class GearScreen {
   private step([dx, dy]: [number, number]) {
     const at = document.activeElement?.getBoundingClientRect();
     if (!at) return;
-    const ahead = [...this.root.querySelectorAll<HTMLElement>('.slot.has:not([tabindex="-1"]), .tools button:not([hidden]), .bench button')].filter((b) => b.offsetParent).map((b) => {
+    const ahead = [...this.root.querySelectorAll<HTMLElement>('.slot.has:not([tabindex="-1"]), #gear .pet:not([hidden]), .tools button:not([hidden]), .bench button')].filter((b) => b.offsetParent).map((b) => {
       const r = b.getBoundingClientRect(), x = r.x + r.width / 2 - at.x - at.width / 2, y = r.y + r.height / 2 - at.y - at.height / 2;
       return { b, along: x * dx + y * dy, off: Math.abs(x * dy) + Math.abs(y * dx) };
     }).filter((o) => o.along > 8 && (dy || o.off < at.height / 2));
