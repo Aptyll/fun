@@ -166,7 +166,10 @@ async function play() {
     must(await run(() => window.__menus === 0), "The browser's own menu opened over the game");
     await until('The attack never ended', () => !fun.hero.doing, null, 40);
   });
+  /** Back to the start: a dodge or two leads onto the teleporter beside it, and its journey would swallow the next keys. */
+  const home = () => run(() => { const { spawn } = places.world.map; fun.hero.place(spawn.x, spawn.z, spawn.heading); });
   await check('Space dodges, Q spins', async () => {
+    await home();
     await key.press('space');
     await until('No dodge', () => fun.hero.doing === 'roll');
     await until('The dodge never ended', () => !fun.hero.doing, null, 40);
@@ -175,6 +178,7 @@ async function play() {
     await until('The spin never ended', () => !fun.hero.doing, null, 40);
   });
   await check('keys are let go when the window loses focus', async () => {
+    await home();
     await key.down('d');
     await until('Holding D did nothing', () => fun.input.move.x > 0);
     await run(() => { dispatchEvent(new Event('blur')); });
@@ -196,8 +200,9 @@ async function play() {
   });
 
   await check('Escape pauses, and the settings open with the mouse', async () => {
+    await home();
     await key.press('escape');
-    await until('No pause menu', () => document.querySelector('[data-screen=pause]:not([hidden])'), null, 20);
+    await until('No pause menu', () => document.querySelector('[data-screen=pause]:not([hidden])'), null, 20).catch(async (e) => { throw new Error(`${e.message}: ${await run(() => `map ${places.world.map.id}, hero at ${fun.hero.pos.x.toFixed(1)}, ${fun.hero.pos.z.toFixed(1)}, loading screen ${document.querySelector('#veil').className || 'up'}, open: ${[...document.querySelectorAll('.ui-screen:not([hidden])')].map((s) => s.dataset.screen)}`)}`); });
     await click('[data-screen=pause] .ui-item', 1);
     await until('No settings', () => document.querySelector('[data-screen=settings]:not([hidden])'), null, 20);
     await wait(500);
