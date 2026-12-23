@@ -29,7 +29,7 @@ export function lower(message: string) {
   veil.classList.remove('gone');
 }
 
-export const lift = () => veil.classList.add('gone');
+export const lift = () => { veil.classList.add('gone'); performance.mark('play'); }; // tools/check.mjs counts what is downloaded before the first of these marks
 export const remove = () => veil.remove();
 
 export function fail(why: string) {

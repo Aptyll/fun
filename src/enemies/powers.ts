@@ -31,6 +31,8 @@ export const POWER = {
 const SUITS: Record<string, readonly PowerName[]> = {
   rustling: ['smouldering', 'ringing', 'tethered', 'brimming'],
   scrapjaw: ['ringing', 'drawing', 'brimming', 'tethered'],
+  ruinbound: ['drawing', 'brimming', 'ringing'], // too slow for a trail
+  lampwright: ['tethered', 'brimming'], // it lives by its companions
   drumlin: ['smouldering', 'tethered', 'ringing'],
   floeguard: ['drawing', 'ringing', 'brimming'],
   padcroak: ['ringing', 'brimming'],
