@@ -410,6 +410,7 @@ async function start() {
         warnings,
         practice,
         get props() { return props; },
+        portals,
         get ways() { return portals.ways; },
         get world() { return world; },
         travel: (id: string) => travel(MAPS[id]).then(refine),
