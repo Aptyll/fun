@@ -17,7 +17,7 @@ single number, and change `PLAYERS` once real people have played.
 - Difficulty comes from damage and pace. Enemies gain health only by level, about as fast as gear makes the hero stronger.
 - Each map starts two levels above the one before, for enemies and for chests, so gear keeps improving.
 - A fall never costs gear. Beaten enemies stay beaten for four minutes, long enough to walk back. After that a fight returns one level higher, two at most.
-- Bosses never get weaker. Someone stuck needs better dodging or better gear.
+- Bosses never get weaker. The Gatewarden keeps its beaten parts beaten after a fall, but each part has to be beaten in one go. Someone stuck needs better dodging or better gear.
 - No blow should take more than about 70% of the health of a hero with the usual gear for that place. Without gear, the last boss fells a hero in one or two blows.
 
 ## Where to change it
@@ -53,7 +53,8 @@ Falls on the whole way, Gatewarden included:
 | Average | road only | 2.7 (6 runs) | 0.9 (20 runs) |
 
 The Gatewarden's `DAMAGE` went up by about 30% for this; with the numbers before, the average player hardly ever fell to it. Its heaviest blow takes 61 of the 100 health of a hero without gear.
-A weak player falls about once in the plaza and most often to the Gatewarden. The other four bosses can be broken too; of those only the Great Snuffer was compared (8 fights each: 7 lost before, 6 after).
+A weak player falls about once in the plaza and most often to the Gatewarden: 12 times, and most of them gave up. Since its beaten parts stay beaten after a fall it is 8 times and they get through
+(8 runs each). The average player falls to it 0.7 times either way, one who only holds attack about 5 times (8 runs). The other four bosses can be broken too; of those only the Great Snuffer was compared (8 fights each: 7 lost before, 6 after).
 Runs of eight are too few: the same numbers gave 0.3 falls once and 1.1 the next time. Use 20 or more.
 
 ### With levels and later walks, same day
