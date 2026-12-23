@@ -367,6 +367,30 @@ def hare_home():
         rack += [b((0.36, 0.17, 0.30), "teal" if k != 1 else "bark", (x, -0.02, 0.10), (0, 0, k * 6), bevel=0.05, seg=2), b((0.38, 0.19, 0.14), "bark" if k != 1 else "teal", (x, -0.02, 0.29), (0, 0, k * 6), bevel=0.05, seg=2)]
     p += [xf(o, (a.x, a.y, 0), (0, 0, turn)) for o in rack]
     BLOCKS.extend([(a.x + s * math.cos(math.radians(turn)), a.y + s * math.sin(math.radians(turn))) for s in (-0.7, 0, 0.7)])
+    # the letter mast, seen from every door: one long cloth hangs for each home that has something waiting, and the bag for the next road is hauled up out of the wet
+    side = Vector((math.cos(math.radians(turn)), math.sin(math.radians(turn)), 0))
+    c = Vector((a.x, a.y, 0)) + side * 1.75 + Vector((d.x, d.y, 0)).normalized() * 0.35
+    arm, off = Vector((-0.819, 0.574, 0)), Vector((0.574, 0.819, 0))  # square to the game's camera, where this house stands
+    mast = lambda u, z, y=0.0: c + arm * u + off * y + Vector((0, 0, z))
+    top = 6.3
+    p += [log([mast(0, -0.1), mast(0.05, top * 0.35), mast(-0.03, top * 0.7), mast(0.02, top)], [0.12, 0.10, 0.08, 0.055], seed=31),
+          log([mast(-0.95, top - 0.62), mast(0, top - 0.50), mast(1.25, top - 0.34)], [0.045, 0.06, 0.04], seed=32), ball(0.10, "copper", mast(0.02, top + 0.04), (1, 1, 0.8), 8, 6)]
+    p.append(lashing(mast(0, top - 0.50), (0, 0, 1), 0.09, turns=6))
+    for k, (u, long, mat) in enumerate(((0.42, 1.95, "wool"), (0.76, 1.35, "linen"), (1.10, 1.65, "apple"))):
+        z0, wide = top - 0.44 + u * 0.09, 0.15
+        grid = []
+        for i in range(9):
+            f = i / 8
+            sway = 0.16 * f * math.sin(f * 4.2 + k * 1.3)
+            w = wide * (1 - 0.35 * f)
+            grid.append([mast(u + e * w + sway, z0 - long * f + (0.10 if i == 8 and e == 0 else 0), 0.10 * f * math.sin(f * 6 + k)) for e in (-1, 0, 1)])
+        p.append(sheet(grid, mat))
+        back = sheet([list(reversed(row)) for row in grid], mat)
+        p.append(back)
+    p.append(tube([mast(-0.72, top - 0.60), mast(-0.72, 3.7)], 0.014, "linen", sides=4))
+    p.append(tube([mast(-0.66, top - 0.60), mast(-0.35, 2.6), mast(-0.07, 1.25)], 0.014, "linen", sides=4))
+    p += [b((0.52, 0.30, 0.46), "bark", mast(-0.72, 3.42), (0, 0, 145), bevel=0.08, seg=2), b((0.55, 0.33, 0.20), "teal", mast(-0.72, 3.60), (0, 0, 145), bevel=0.07, seg=2)]
+    BLOCKS.append((c.x, c.y))
     rnd = random.Random(8)
     gx = Vector((4.6, 3.4, 0))
     for row in range(3):
