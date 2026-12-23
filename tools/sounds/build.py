@@ -15,6 +15,7 @@ from scipy import signal
 
 from kit import SR, fade, high
 from recipes import SOUNDS
+import foes  # noqa: F401  adds the enemies to SOUNDS
 
 OUT = os.path.join(os.path.dirname(__file__), '../../src/audio/bank')
 GAP, LEAD = .06, .1  # seconds of quiet between takes, and before the marker click
