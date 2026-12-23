@@ -1,10 +1,11 @@
-"""Enemy concepts: four creatures the mist has taken, each made from something already in the ruin.
+"""Enemy concepts: four troublemakers, each made from something already in the ruin.
 
-rustling    small ambusher that hides as an autumn shrub
-scrapjaw    walking salvage from the red machinery, lobs mist from range
-ruinbound   slow heavy built from fallen masonry
-lampwright  floating caster that carries off the path's lamps
+rustling    acorn-faced prankster that hides as an autumn shrub
+scrapjaw    runaway salvage machine, lobs mist from range
+ruinbound   slow giant of tumbled blocks and vines
+lampwright  old lamp-keeping machine that has lost its way
 
+Tone: storybook adventure. No skulls, horns, blood or ritual; beaten enemies fall apart into leaves, gears and blocks.
 They share one hostile colour (hot magenta) that nothing friendly in the world uses.
 Every enemy is modelled in a fixed key pose facing -Y with its feet on z = 0. These are
 concept models: they are not split into joints for animation yet.
@@ -13,37 +14,45 @@ import kit
 from kit import *
 from kit import _finish
 
-LEAF = dict(edge="#ffd98a", cavity="#3a1220", wear=0.35, wear_r=0.01, bump=0.08, ao_dist=0.16, scale=2.5, rough=0.75)
+GLOW = "#ff1f7c"
+LEAF = dict(edge="#fff0b0", cavity="#8a3418", wear=0.35, wear_r=0.01, bump=0.08, ao_dist=0.16, scale=2.5, rough=0.75)
 
 
 def mats():
-    paint("bark", dark="#33222c", mid="#594043", light="#866258", edge="#b98d70", cavity="#160c16", wear=0.5, wear_r=0.02,
+    paint("bark", dark="#7d5746", mid="#b08660", light="#dcb68a", edge="#f6dcb2", cavity="#4a2c34", wear=0.5, wear_r=0.02,
           bump=0.45, ao_dist=0.2, scale=3, streak=(1.6, 1.6, 0.4), rough=0.85)
-    paint("bone", dark="#a08a80", mid="#d9c8b2", light="#f7ecd6", edge="#fffaf0", cavity="#40222e", wear=0.6, wear_r=0.015,
+    paint("pale", dark="#c4ae9c", mid="#efe0c8", light="#fffaea", edge="#fffdf6", cavity="#6a4450", wear=0.6, wear_r=0.015,
           bump=0.12, ao_dist=0.12, scale=3, cracks=0.7, rough=0.6)
-    paint("leafA", dark="#9c3216", mid="#dc5a1c", light="#ff9236", **LEAF)
-    paint("leafB", dark="#a8501a", mid="#e88a24", light="#ffc14c", **LEAF)
-    paint("leafC", dark="#6c1c1c", mid="#ab3420", light="#e0602c", **LEAF)
-    paint("red", dark="#6a2229", mid="#ab403a", light="#d06a58", edge="#f2bda0", cavity="#260c1a", wear=0.95, wear_r=0.025,
+    paint("leafA", dark="#d0551a", mid="#f58a26", light="#ffbe4c", **LEAF)
+    paint("leafB", dark="#dc8420", mid="#ffb634", light="#ffe07a", **LEAF)
+    paint("leafC", dark="#b8401c", mid="#e8682a", light="#ff9a4a", **LEAF)
+    paint("red", dark="#a43e34", mid="#e06a4c", light="#ff9c76", edge="#ffe0c4", cavity="#54202c", wear=0.95, wear_r=0.025,
           bump=0.14, ao_dist=0.25, scale=2, rough=0.5, metal=0.15, worn_metal=0.5)
-    paint("iron", dark="#25232c", mid="#413e49", light="#666070", edge="#b3a8a6", cavity="#100c16", wear=0.8, wear_r=0.02,
+    paint("iron", dark="#4c5268", mid="#787f98", light="#a6aec4", edge="#dfe4ee", cavity="#2a2638", wear=0.8, wear_r=0.02,
           bump=0.15, ao_dist=0.2, scale=2.4, rough=0.45, metal=0.7)
-    paint("brass", dark="#6b4420", mid="#b27a35", light="#e2b25c", edge="#ffe3a0", cavity="#2c1420", wear=0.8, wear_r=0.015,
+    paint("steel", dark="#8a93a8", mid="#bcc6d6", light="#e6eef6", edge="#ffffff", cavity="#4a4a62", wear=0.8, wear_r=0.015,
+          bump=0.08, ao_dist=0.12, scale=3, rough=0.35, metal=0.6)
+    paint("brass", dark="#9a6a2c", mid="#dca044", light="#ffd37a", edge="#fff0be", cavity="#50282c", wear=0.8, wear_r=0.015,
           bump=0.1, ao_dist=0.15, scale=3, rough=0.4, metal=0.8)
-    paint("stone", dark="#625b6a", mid="#918790", light="#bdb0aa", edge="#eadccb", cavity="#291d30", wear=0.85, wear_r=0.04,
+    paint("stone", dark="#94898c", mid="#c6b8ac", light="#ece0cc", edge="#fff6e4", cavity="#56465a", wear=0.85, wear_r=0.04,
           bump=0.35, ao_dist=0.35, cracks=0.85, scale=1.4, rough=0.88)
-    paint("mossy", dark="#625b6a", mid="#918790", light="#bdb0aa", edge="#eadccb", cavity="#291d30", top="#b8622a", wear=0.8,
+    paint("mossy", dark="#94898c", mid="#c6b8ac", light="#ece0cc", edge="#fff6e4", cavity="#56465a", top="#e0953c", wear=0.8,
           wear_r=0.04, bump=0.35, ao_dist=0.35, cracks=0.8, scale=1.4, rough=0.88)
-    paint("paving", dark="#4f4758", mid="#6f6673", light="#8d8288", edge="#b5a59c", cavity="#241a2c", wear=0.7, wear_r=0.03,
+    paint("moss", dark="#6f8a34", mid="#a2ba4c", light="#d6e07c", edge="#f6f8b8", cavity="#3c4a28", wear=0.3, wear_r=0.01,
+          bump=0.08, ao_dist=0.12, scale=2.5, rough=0.75)
+    paint("vine", dark="#66703a", mid="#8e9650", light="#bcbf78", cavity="#3c3c28", wear=0.3, wear_r=0.01, bump=0.2, ao_dist=0.1, scale=4)
+    paint("paving", dark="#6d6474", mid="#928894", light="#b2a6a8", edge="#d8c8ba", cavity="#3c3044", wear=0.7, wear_r=0.03,
           bump=0.3, ao_dist=0.3, cracks=0.7, scale=2.2, rough=0.9)
-    paint("cloak", dark="#1d2238", mid="#333a58", light="#56607e", edge="#8c96b0", cavity="#0e0a1a", wear=0.35, wear_r=0.015,
+    paint("cloak", dark="#6460a0", mid="#928ecb", light="#c4c0ee", edge="#e8e4ff", cavity="#38305c", wear=0.35, wear_r=0.015,
           bump=0.2, ao_dist=0.25, scale=2, streak=(1.5, 1.5, 0.25), rough=0.85)
-    paint("lining", dark="#4a1638", mid="#7a2456", light="#a83c74", edge="#d87aa0", cavity="#1c0818", wear=0.3, wear_r=0.015,
-          bump=0.15, ao_dist=0.25, scale=2, streak=(1.5, 1.5, 0.25), rough=0.8)
-    paint("skin", dark="#4e4660", mid="#7d7288", light="#aea0ac", edge="#d0c4c8", cavity="#1c1226", wear=0.4, wear_r=0.012,
-          bump=0.12, ao_dist=0.1, scale=4, rough=0.65)
-    paint("void", dark="#0c0812", mid="#120c1a", light="#1a1224", cavity="#060408", wear=0, bump=0.05, rough=0.95)
-    paint("glow", dark="#ff2f9e", mid="#ff52b4", light="#ff9ad8", emit="#ff1f7c", bump=0, wear=0, emit_power=4.5)
+    paint("scarf", dark="#c4782c", mid="#f0a93e", light="#ffd37c", edge="#fff0be", cavity="#7a3a20", wear=0.3, wear_r=0.015,
+          bump=0.15, ao_dist=0.2, scale=2.5, streak=(1.5, 1.5, 0.25), rough=0.8)
+    paint("husk", dark="#b8804c", mid="#e4b478", light="#ffe0ae", edge="#fff2d2", cavity="#7c4a34", wear=0.4, wear_r=0.02,
+          bump=0.12, ao_dist=0.12, scale=2.5, streak=(1.5, 1.5, 0.35), rough=0.6)
+    paint("glove", dark="#8a5a44", mid="#c08a62", light="#e6b98c", edge="#ffe2bc", cavity="#4c2c2c", wear=0.5, wear_r=0.012,
+          bump=0.12, ao_dist=0.1, scale=4, rough=0.7)
+    paint("void", dark="#3a2a38", mid="#4a3646", light="#5c4656", cavity="#2a1e2a", wear=0, bump=0.05, rough=0.95)
+    paint("glow", dark="#ff2f9e", mid="#ff52b4", light="#ff9ad8", emit=GLOW, bump=0, wear=0, emit_power=4.5)
 
 
 # ------------------------------------------------------------------ helpers
@@ -159,26 +168,30 @@ def rustling():
         for k, a in enumerate((-32, 0, 32)):
             d = Vector((math.sin(math.radians(a)), -math.cos(math.radians(a)), 0))
             o = Vector((s * 0.47, -0.52, 0.12)) + d * 0.04
-            p.append(spike([o, o + d * 0.13 + Vector((0, 0, 0.05)), o + d * 0.25 + Vector((0, 0, -0.10))], 0.044, "bone"))
+            p.append(spike([o, o + d * 0.08 + Vector((0, 0, 0.02)), o + d * 0.15 + Vector((0, 0, -0.07))], 0.046, "pale"))
         for a in (-20, 20):
             d = Vector((math.sin(math.radians(a)), -math.cos(math.radians(a)), 0))
             o = Vector((s * 0.35, 0.20, 0.06))
-            p.append(spike([o, o + d * 0.07 + Vector((0, 0, 0.02)), o + d * 0.13 + Vector((0, 0, -0.04))], 0.028, "bone"))
+            p.append(spike([o, o + d * 0.07 + Vector((0, 0, 0.02)), o + d * 0.13 + Vector((0, 0, -0.04))], 0.028, "pale"))
 
-    # bone mask with a heavy brow over sunken eyes
-    head = Matrix.Translation((0, -0.42, 0.60)) @ Matrix.Rotation(math.radians(-12), 4, "X") @ Matrix.Rotation(math.radians(9), 4, "Y")
-    h = [mask(0.275, 0.245, 0.15, "bone", 0.58, 0.035, 0.05)]
+    # acorn face: chestnut cheeks, a scaly cap, leaf ears and a cheeky grin
+    head = Matrix.Translation((0, -0.46, 0.62)) @ Matrix.Rotation(math.radians(-14), 4, "X") @ Matrix.Rotation(math.radians(9), 4, "Y")
+    h = [ball((0, 0, 0), (0.265, 0.215, 0.235), "husk", sides=28), ball((0, -0.165, -0.075), (0.135, 0.085, 0.085), "pale"),
+         ball((0, -0.245, -0.035), (0.040, 0.030, 0.028), "bark"),
+         tube([(-0.105, -0.205, -0.095), (-0.05, -0.243, -0.125), (0.04, -0.246, -0.125), (0.125, -0.198, -0.075)], 0.009, "void", 6),
+         box((0.034, 0.020, 0.044), "pale", 0.006, loc=(-0.019, -0.250, -0.166)), box((0.034, 0.020, 0.040), "pale", 0.006, loc=(0.019, -0.250, -0.162))]
+    cap = lathe([(0.285, 0.055), (0.305, 0.075), (0.30, 0.115), (0.255, 0.185), (0.16, 0.245), (0.05, 0.27), (0.01, 0.272)], "bark", 24)
+    h.append(xf(cap, (0, 0.01, 0.01), (0, 0, 0), (1, 0.88, 1)))
+    for row, (z, r, m) in enumerate(((0.085, 0.305, 20), (0.135, 0.285, 18), (0.185, 0.235, 14), (0.23, 0.165, 9))):  # overlapping cap scales
+        for k in range(m):
+            a = TAU * (k + 0.5 * (row % 2)) / m
+            h.append(ball((r * math.cos(a), 0.01 + 0.88 * r * math.sin(a), z), (0.043, 0.043, 0.026), "bark", (0, 0, math.degrees(a)), 8))
+    h.append(tube([(0, 0.01, 0.26), (0.01, 0.02, 0.34), (0.05, 0.03, 0.40)], [0.034, 0.026, 0.030], "bark", 8))
     for s in (-1, 1):
-        h.append(ball((s * 0.125, -0.100, 0.015), (0.092, 0.055, 0.056), "void", (0, s * -24, s * 22)))
-        h.append(ball((s * 0.120, -0.140, 0.008), (0.056, 0.026, 0.026), "glow", (0, s * -24, s * 22)))
-        h.append(spike([(s * 0.02, -0.185, 0.045), (s * 0.13, -0.165, 0.085), (s * 0.25, -0.07, 0.15), (s * 0.33, -0.02, 0.24)], 0.036, "bone"))
-        h.append(ball((s * 0.022, -0.166, -0.075), (0.013, 0.02, 0.028), "void", (0, s * 14, 0)))
-        h.append(spike([(s * 0.17, -0.02, 0.17), (s * 0.29, -0.03, 0.28), (s * 0.31, -0.10, 0.44)], 0.05, "bone"))
-        h.append(spike([(s * 0.24, -0.02, 0.05), (s * 0.35, 0.0, 0.08), (s * 0.42, -0.05, 0.16)], 0.032, "bone"))
-        for k in range(3):  # teeth
-            x, L = s * (0.026 + 0.05 * k), (0.085, 0.13, 0.08)[k]
-            h.append(spike([(x, -0.085 + 0.022 * k, -0.165 + 0.02 * k), (x, -0.098 + 0.022 * k, -0.20 + 0.02 * k), (x * 1.04, -0.08 + 0.022 * k, -0.20 + 0.02 * k - L)], 0.026, "bone", 6))
-    h.append(ball((0, -0.02, -0.10), (0.16, 0.11, 0.13), "void"))
+        h.append(ball((s * 0.105, -0.180, 0.030), (0.066, 0.040, 0.066), "void", (0, 0, s * 26)))
+        h.append(ball((s * 0.103, -0.196, 0.028), (0.052, 0.036, 0.052), "glow", (0, 0, s * 26)))
+        h.append(tube([(s * 0.035, -0.236, 0.078), (s * 0.10, -0.226, 0.108), (s * 0.175, -0.175, 0.128)], [0.017, 0.021, 0.012], "bark", 7))
+        h.append(aim(leaf(0.30, 0.17, "leafB", 0.15), (s * 0.25, 0.02, 0.07), (s * 0.85, 0.12, 0.42), s * 25))
     for o in h:
         o.data.transform(head)
     p += h
@@ -262,9 +275,9 @@ def scrapjaw():
         c, s = math.cos(a), math.sin(a)
         big = (0.8, 1.45, 0.85, 1.05, 0.7, 1.45, 0.9)[k]
         b = Vector((c * 0.45, -0.24 + s * 0.46, 0.72 + s * -0.16))
-        p.append(spike([b, b + Vector((c * 0.03, s * 0.03, 0.11 * big)), b + Vector((0, 0, 0.21 * big))], 0.05, "bone", 6))
+        p.append(spike([b, b + Vector((c * 0.03, s * 0.03, 0.11 * big)), b + Vector((0, 0, 0.17 * big))], 0.05, "steel", 6))
         b = Vector((c * 0.42, -0.24 + s * 0.43, 1.10 + s * 0.09))
-        p.append(spike([b, b + Vector((c * 0.02, s * 0.02, -0.08)), b + Vector((0, 0, -0.15 * big))], 0.042, "bone", 6))
+        p.append(spike([b, b + Vector((c * 0.02, s * 0.02, -0.08)), b + Vector((0, 0, -0.12 * big))], 0.042, "steel", 6))
     # three mismatched lenses
     for x, y, z, r, col in ((-0.20, -0.52, 1.33, 0.10, 1), (0.12, -0.56, 1.32, 0.065, 1), (0.27, -0.49, 1.34, 0.05, 1)):
         d = Vector((x * 0.5, -1, 0.18)).normalized()
@@ -317,7 +330,7 @@ def scrapjaw():
         for g in (-1, 0, 1):  # three-toed grapple foot
             w = (out + out.cross(Vector((0, 0, 1))) * g * 0.8).normalized()
             b = foot - u * 0.38
-            p.append(spike([b, b + w * 0.16 + Vector((0, 0, -0.08)), Vector((b.x, b.y, 0)) + w * 0.20], 0.07, "bone", 8))
+            p.append(spike([b, b + w * 0.16 + Vector((0, 0, -0.08)), Vector((b.x, b.y, 0)) + w * 0.20], 0.075, "brass", 8))
     return p
 
 
@@ -342,12 +355,16 @@ def ruinbound():
     st((0.86, 0.60, 0.40), 6, (0.02, 0.02, 1.06), (0, 3, 0))
     st((0.40, 0.36, 0.34), 7, (0.0, -0.30, 1.02), (12, 0, 45))
     # head: a carved corbel, sunk between the shoulders
+    first = len(p)
     st((0.46, 0.46, 0.52), 8, (0.02, -0.42, 2.38), (10, 5, 4), "stone", 6)
     p.append(xf(box((0.30, 0.03, 0.10), "void", 0), (0.02, -0.645, 2.335), (10, 5, 4)))
     p.append(xf(box((0.52, 0.20, 0.13), "stone", 0.025), (0.02, -0.65, 2.425), (14, 5, 4)))
     for s in (-1, 1):
         p.append(ball((0.02 + s * 0.105, -0.655, 2.375), (0.066, 0.035, 0.032), "glow", (0, s * -16, 0)))
     p.append(xf(box((0.20, 0.10, 0.17), "stone", 0.02, 2, 0.8), (0.0, -0.63, 2.13), (6, 5, 4)))
+    look = Matrix.Translation((0, -0.42, 2.28)) @ Matrix.Rotation(math.radians(-20), 4, "X") @ Matrix.Translation((0, 0.42, -2.24))
+    for ob in p[first:]:  # chin up, so the face reads from the game camera
+        ob.data.transform(look)
     # left shoulder: a broken arch segment used as a pauldron
     for k in range(4):
         a = arc(0.42, 0.80, -0.32, 0.32, k * 33 + 2, k * 33 + 31, "mossy", 4, 0.03, 0.04)
@@ -377,18 +394,15 @@ def ruinbound():
     p.append(aim(arc(0.40, 0.475, 0, 0.12, 0, 360, "iron", 16, 0.015, 0.012), c0 + d * 1.40, d))
     p.append(aim(arc(0.20, 0.245, 0, 0.02, 0, 360, "glow", 28, 0, 0), c0 + d * 1.972, d))
     p.append(aim(arc(0.17, 0.275, 0, 0.012, 0, 360, "void", 28, 0, 0), c0 + d * 1.972, d))
-    # iron chain across the chest
-    pts = [(-0.95, -0.30, 2.42), (-0.55, -0.53, 2.05), (0.0, -0.56, 1.66), (0.42, -0.50, 1.36), (0.60, -0.25, 1.15)]
-    for k in range(17):
-        t = k / 16 * 4
+    # a flowering vine slung across the chest like a sash
+    pts = [Vector(q) for q in ((-0.98, -0.20, 2.46), (-0.60, -0.50, 2.10), (-0.05, -0.56, 1.70), (0.42, -0.50, 1.38), (0.66, -0.20, 1.18))]
+    p.append(tube(pts, [0.035, 0.045, 0.045, 0.04, 0.025], "vine", 8, wobble=0.3))
+    vr = random.Random(8)
+    for k in range(34):
+        t = k / 34 * 4
         i = min(int(t), 3)
-        a, b = Vector(pts[i]), Vector(pts[i + 1])
-        o = a.lerp(b, t - i)
-        ring = xf(arc(0.045, 0.085, -0.018, 0.018, 0, 360, "iron", 10, 0.008, 0.006), scale=(1, 1.5, 1))
-        ax = (b - a).normalized()
-        m = ax.to_track_quat("Y", "Z").to_matrix().to_4x4()
-        ring.data.transform(Matrix.Translation(o) @ m @ Matrix.Rotation(math.radians(90 * (k % 2) + 15), 4, "Y"))
-        p.append(ring)
+        o = pts[i].lerp(pts[i + 1], t - i)
+        p.append(aim(leaf(vr.uniform(0.13, 0.19), 0.11, vr.choice(["moss", "moss", "leafB"]), 0.25), o, (vr.uniform(-1, 1), -0.75, vr.uniform(-0.9, 0.7)), vr.uniform(-40, 40)))
     # legs
     for s, fy, seed in ((-1, -0.22, 30), (1, 0.16, 40)):
         st((0.44, 0.48, 0.50), seed, (s * 0.38, fy * 0.5 + 0.02, 0.78), (-8 if fy < 0 else 8, s * -8, 0))
@@ -414,119 +428,94 @@ def ruinbound():
 
 def lampwright():
     p = []
-    rnd = random.Random(3)
-    hem = [rnd.uniform(-0.16, 0.30) for _ in range(26)]
 
-    # cloak: closed bell with deepening folds and a torn hem that never touches the ground
-    def cl(grow, z0, z1, r0, r1, open_front, seed):
+    # long work coat, neatly hemmed, over a round boiler of a body
+    def coat(grow, z1, r1, gap):
         def f(u, v):
-            a = -math.pi / 2 + open_front + (TAU - 2 * open_front) * u
-            h = hem[(int(u * 25.99) + seed) % 26]
-            t = v
-            z = z0 + (z1 - z0) * t - h * max(0, t - 0.6) * 1.5
-            r = r0 + (r1 - r0) * (t ** 1.35) + grow
-            fold = 0.13 * t * math.sin(a * 9 + 1.8 * t + seed) + 0.05 * t * math.sin(a * 17 + seed)
-            r *= 1 + fold
-            sweep = 0.55 * t * t  # drifts behind as it glides
-            return (math.cos(a) * r, math.sin(a) * r * 0.86 + sweep, z)
+            a = -math.pi / 2 + gap * v + (TAU - 2 * gap * v) * u
+            r = 0.19 + (r1 - 0.19) * v ** 1.25 + grow + 0.10 * math.sin(math.pi * min(1, v * 1.6)) * (1 - v)
+            r *= 1 + 0.045 * v * math.sin(a * 8)
+            return (math.cos(a) * r, math.sin(a) * r * 0.88 + 0.10 * v * v, 1.66 + (z1 - 1.66) * v)
         return f
-    p.append(sheet(cl(0, 1.52, 0.42, 0.15, 0.56, 0.0, 0), 90, 22, "lining", 0.02))
-    p.append(sheet(cl(0.03, 1.60, 0.20, 0.17, 0.78, 0.48, 5), 90, 24, "cloak", 0.025))
-    # ribbons trailing under the hem
-    for k in range(7):
-        a = k * 0.9 + 0.3
-        x, y = 0.26 * math.cos(a), 0.24 + 0.22 * math.sin(a)
-        p.append(spike([(x, y, 0.55), (x * 1.2, y + 0.12, 0.32), (x * 0.9, y + 0.34, 0.20 + 0.04 * (k % 3))], 0.05, "lining", 6))
+    p.append(sheet(coat(0, 0.34, 0.47, 0.30), 72, 20, "cloak", 0.035))
+    p.append(sheet(lambda u, v: Vector(coat(0.012, 0.34, 0.47, 0.30)(u, 0.93 + 0.075 * v)), 72, 2, "scarf", 0.045))
+    p.append(xf(lathe([(0.10, 0.45), (0.25, 0.55), (0.29, 0.85), (0.27, 1.2), (0.20, 1.5)], "iron", 20), (0, 0.04, 0)))
+    for k in range(4):
+        z = 1.40 - k * 0.17
+        for s in (-1, 1):
+            p.append(ball((s * (0.075 + 0.012 * k), -0.235 - 0.022 * k, z), (0.026, 0.016, 0.026), "brass", sides=10))
+    for s in (-1, 1):  # sturdy boots
+        p.append(tube([(s * 0.14, 0.04, 0.62), (s * 0.15, 0.02, 0.34), (s * 0.155, 0.0, 0.14)], [0.085, 0.08, 0.10], "iron", 12))
+        p.append(fuse([ball((s * 0.155, -0.02, 0.10), (0.115, 0.13, 0.10), "glove"), ball((s * 0.165, -0.15, 0.075), (0.11, 0.13, 0.078), "glove")], 0.02, 4))
+        p.append(xf(box((0.23, 0.42, 0.045), "iron", 0.015), (s * 0.16, -0.08, 0.0)))
+        p.append(xf(arc(0.095, 0.125, 0, 0.05, 0, 360, "brass", 16, 0.01, 0.01), (s * 0.153, 0.0, 0.24)))
+    # short shoulder cape with a scalloped edge
+    def cape(u, v):
+        a = TAU * u
+        r = 0.10 + 0.34 * math.sin(min(1, v) * 1.42)
+        return (math.cos(a) * r * 1.12, math.sin(a) * r * 0.84 + 0.02, 1.80 - 0.34 * v ** 1.8 - 0.03 * v * abs(math.sin(a * 6)))
+    p.append(sheet(cape, 96, 12, "cloak", 0.035))
+    p.append(sheet(lambda u, v: Vector(cape(u, 0.90 + 0.11 * v)) + Vector((0, 0, 0.004)), 96, 2, "scarf", 0.045))
+    # chunky knitted scarf, one end blowing back
+    p.append(tube([(0.19 * math.cos(a), 0.165 * math.sin(a) + 0.0, 1.83 + 0.02 * math.sin(a * 2)) for a in [TAU * k / 12 for k in range(13)]], 0.075, "scarf", 10, ridges=5, ridge=0.10, twist=0.5))
+    p.append(tube([(0.10, -0.17, 1.80), (0.15, -0.30, 1.66), (0.17, -0.31, 1.48), (0.18, -0.30, 1.30)], [0.055, 0.065, 0.07, 0.075], "scarf", 10, ridges=5, ridge=0.10))
+    p.append(tube([(0.12, 0.14, 1.84), (0.28, 0.36, 1.86), (0.40, 0.56, 1.76), (0.55, 0.74, 1.80)], [0.055, 0.065, 0.07, 0.075], "scarf", 10, ridges=5, ridge=0.10))
 
-    # shoulder mantle in two torn tiers
-    def man(z0, drop, r, seed):
-        def f(u, v):
-            a = TAU * u
-            jag = 0.10 * abs(((u * 13 + seed) % 1) - 0.5)
-            rr = 0.09 + r * math.sin(min(1, v * 1.02) * 1.45)
-            return (math.cos(a) * rr * 1.18, math.sin(a) * rr * 0.86 + 0.03, z0 - (drop + jag * 2) * v ** 1.9 + 0.012 * math.sin(a * 13))
-        return f
-    p.append(sheet(man(1.80, 0.44, 0.35, 0.0), 78, 10, "cloak", 0.025))
-    p.append(sheet(man(1.86, 0.26, 0.26, 0.5), 78, 10, "lining", 0.025))
-    p.append(xf(arc(0.12, 0.19, 0, 0.07, 0, 360, "brass", 16, 0.02, 0.012), (0, 0.02, 1.83)))
-
-    # head: a street lamp torn from the path, with something living inside
-    H = []
-    H.append(lathe([(0.02, 0), (0.15, 0.0), (0.19, 0.04), (0.17, 0.08), (0.05, 0.09)], "iron", 6, 0.01))
-    H.append(ball((0, 0, 0.25), (0.105, 0.105, 0.14), "glow"))
+    # head: a street lamp with round spectacles for eyes
+    H = [lathe([(0.02, -0.04), (0.13, -0.03), (0.19, 0.02), (0.20, 0.06), (0.05, 0.07)], "brass", 8, 0.01),
+         lathe([(0.05, 0.05), (0.13, 0.10), (0.165, 0.22), (0.15, 0.34), (0.07, 0.41)], "glow", 20)]
     for k in range(6):
-        a = TAU * k / 6
+        a = TAU * (k + 0.5) / 6
         c, s = math.cos(a), math.sin(a)
-        H.append(tube([(c * 0.165, s * 0.165, 0.05), (c * 0.215, s * 0.215, 0.24), (c * 0.185, s * 0.185, 0.44)], 0.018, "iron", 6))
-    H.append(lathe([(0.02, 0.42), (0.215, 0.42), (0.27, 0.45), (0.245, 0.49), (0.12, 0.60), (0.07, 0.70), (0.02, 0.72)], "iron", 6, 0.012))
-    H.append(arc(0.20, 0.235, 0.23, 0.26, 0, 360, "brass", 18, 0.005, 0.004))
-    H.append(lathe([(0.02, 0.70), (0.045, 0.73), (0.03, 0.78), (0.004, 0.86)], "brass", 8))
-    # a cracked bone mask wired across the cage
-    H.append(xf(mask(0.135, 0.19, 0.05, "bone", 0.5, 0.02, 0.022), (0, -0.215, 0.245)))
+        H.append(tube([(c * 0.18, s * 0.18, 0.05), (c * 0.215, s * 0.215, 0.23), (c * 0.19, s * 0.19, 0.43)], 0.017, "iron", 8))
+    H.append(lathe([(0.02, 0.41), (0.22, 0.41), (0.33, 0.425), (0.335, 0.45), (0.22, 0.50), (0.15, 0.60), (0.13, 0.66), (0.02, 0.67)], "iron", 24, 0.012))
+    H.append(arc(0.145, 0.19, 0.50, 0.545, 0, 360, "scarf", 24, 0.01, 0.008))
+    H.append(lathe([(0.02, 0.66), (0.055, 0.68), (0.06, 0.72), (0.03, 0.76), (0.004, 0.77)], "brass", 12))
     for s in (-1, 1):
-        H.append(ball((s * 0.062, -0.262, 0.262), (0.050, 0.026, 0.032), "void", (0, s * -20, s * 12)))
-        H.append(ball((s * 0.060, -0.284, 0.260), (0.028, 0.010, 0.012), "glow", (0, s * -20, s * 12)))
-    H.append(prism([(-0.010, 0.33), (0.004, 0.41), (0.014, 0.33), (0.002, 0.29)], 0.012, "void", 0, loc=(0.02, -0.276, 0.02)))
-    for s in (-1, 1):  # crown of bent lamp hooks
-        H.append(spike([(s * 0.22, 0, 0.45), (s * 0.40, 0.02, 0.55), (s * 0.42, 0.02, 0.76), (s * 0.30, 0.02, 0.84)], 0.032, "iron"))
-        H.append(spike([(s * 0.17, 0.12, 0.46), (s * 0.28, 0.24, 0.62), (s * 0.22, 0.26, 0.82)], 0.024, "iron"))
-    M = Matrix.Translation((0, -0.05, 1.86)) @ Matrix.Diagonal((1.28, 1.28, 1.28, 1)) @ Matrix.Rotation(math.radians(8), 4, "X") @ Matrix.Rotation(math.radians(-9), 4, "Y")
+        e = Vector((s * 0.088, -0.205, 0.235))
+        d = Vector((s * 0.22, -1, 0.10)).normalized()
+        H.append(aim(arc(0.055, 0.083, -0.02, 0.035, 0, 360, "brass", 20, 0.008, 0.008), e, d))
+        H.append(aim(cyl(0.060, 0.02, "pale", 20, 0.004), e - d * 0.01, d))
+        H.append(aim(cyl(0.030, 0.012, "iron", 16, 0.004), e + d * 0.012 + Vector((-s * 0.008, 0, -0.006)), d))
+        H.append(xf(box((0.13, 0.03, 0.026), "iron", 0.008), e + Vector((s * 0.004, -0.045, 0.072)), (0, -s * 16, s * 10)))
+    H.append(tube([(-0.02, -0.232, 0.235), (0, -0.242, 0.245), (0.02, -0.232, 0.235)], 0.012, "brass", 6))
+    M = Matrix.Translation((0, -0.04, 1.90)) @ Matrix.Diagonal((1.3, 1.3, 1.3, 1)) @ Matrix.Rotation(math.radians(-9), 4, "X") @ Matrix.Rotation(math.radians(-7), 4, "Y")
     for o in H:
         o.data.transform(M)
     p += H
 
-    # arms: long sleeves, thin hands
-    def hand(o, d, up, s, spread, curl):
-        """Palm at o with four long fingers along d."""
-        d, up = Vector(d).normalized(), Vector(up).normalized()
-        side = d.cross(up).normalized()
-        q = [aim(ball((0, 0, 0), (0.050, 0.030, 0.062), "skin"), o, d)]
-        for k in range(4):
-            r = side * (k - 1.5) * 0.026
-            f = (d + side * (k - 1.5) * spread).normalized()
-            q.append(tube([o + r + d * 0.03, o + r + f * 0.13 + up * 0.03 * curl, o + r + f * 0.20 - up * 0.05 * curl, o + r + f * 0.24 - up * 0.12 * curl], [0.018, 0.015, 0.012, 0.003], "skin", 7))
-        q.append(tube([o, o + side * s * 0.07 + d * 0.04, o + side * s * 0.08 + d * 0.12], [0.02, 0.015, 0.004], "skin", 7))
+    def arm(a, b, c, grip):
+        """Sleeve with a turned cuff and a big work glove closed round something at `grip`."""
+        a, b, c, grip = Vector(a), Vector(b), Vector(c), Vector(grip)
+        d = (c - b).normalized()
+        q = [tube([a, b, c], [0.105, 0.09, 0.115], "cloak", 14), tube([c - d * 0.07, c + d * 0.01], [0.128, 0.135], "scarf", 14), tube([c - d * 0.05, c + d * 0.07], 0.06, "glove", 10)]
+        q.append(fuse([ball(c + d * 0.11, 0.082, "glove"), ball(grip, (0.085, 0.085, 0.092), "glove"), ball(grip + Vector((0, -0.05, 0.06)), (0.05, 0.05, 0.045), "glove")], 0.018, 4))
         return q
 
-    def sleeve(a, b, c):
-        a, b, c = Vector(a), Vector(b), Vector(c)
-        q = [tube([a, b, c], [0.10, 0.085, 0.155], "cloak", 14, ridges=5, ridge=0.10)]
-        d = (c - b).normalized()
-        q.append(tube([b.lerp(c, 0.8), c + d * 0.012], [0.10, 0.135], "lining", 14))
-        q.append(tube([c - d * 0.1, c + d * 0.12], [0.035, 0.03], "skin", 8))
-        for k in range(3):  # torn strips off the cuff
-            q.append(spike([c + Vector((0.05 * (k - 1), 0.02, -0.08)), c + Vector((0.07 * (k - 1), 0.06, -0.26)), c + Vector((0.05 * (k - 1), 0.12, -0.40 + 0.05 * k))], 0.045, "cloak", 6))
-        return q
-    p += sleeve((-0.28, 0.02, 1.62), (-0.52, -0.02, 1.34), (-0.60, -0.32, 1.38))
-    p += hand(Vector((-0.625, -0.44, 1.41)), (-0.05, -0.6, 0.75), (0.1, 0.75, 0.6), 1, 0.35, 0.5)
-    p += sleeve((0.28, 0.02, 1.62), (0.54, 0.02, 1.36), (0.60, -0.26, 1.24))
-    p += hand(Vector((0.62, -0.38, 1.22)), (-0.55, -0.5, 0.1), (0, 0.1, 1), -1, 0.05, 1.2)
-    # stolen flame over the open palm
-    f = Vector((-0.66, -0.56, 1.78))
-    p.append(lathe([(0.01, -0.12), (0.075, -0.05), (0.085, 0.02), (0.05, 0.12), (0.02, 0.21), (0.002, 0.29)], "glow", 12, loc=f))
-    for k in range(5):
-        a = k * TAU / 5
-        p.append(ball(f + Vector((0.17 * math.cos(a), 0.17 * math.sin(a), 0.04 * math.sin(a * 2) - 0.02)), 0.016 + 0.006 * (k % 2), "glow", sides=8))
-    # staff: a whole lamp post, snapped at the base
-    sx, sy = 0.60, -0.46
-    p.append(tube([(sx + 0.03, sy + 0.03, 0.12), (sx, sy, 1.2), (sx - 0.02, sy, 2.15), (sx + 0.06, sy, 2.52), (sx + 0.30, sy, 2.62), (sx + 0.46, sy, 2.44)], [0.045, 0.036, 0.034, 0.034, 0.032, 0.024], "iron", 10, subdiv=6))
-    for z in (0.42, 0.98, 1.52, 2.05):
-        p.append(cyl(0.056, 0.07, "brass" if z != 0.98 else "red", 8, 0.01, loc=(sx, sy, z)))
-    p.append(spike([(sx + 0.03, sy + 0.03, 0.18), (sx + 0.05, sy + 0.03, 0.05), (sx + 0.02, sy + 0.05, -0.02)], 0.05, "iron", 6))
-    p.append(spike([(sx, sy, 2.2), (sx - 0.10, sy, 2.36), (sx - 0.22, sy, 2.34)], 0.025, "iron"))
-    L = [lathe([(0.01, 0.0), (0.085, 0.0), (0.10, 0.03), (0.03, 0.05)], "iron", 6, 0.006), ball((0, 0, 0.12), (0.055, 0.055, 0.075), "glow", sides=12),
-         lathe([(0.02, 0.20), (0.115, 0.20), (0.135, 0.22), (0.05, 0.30), (0.015, 0.33)], "iron", 6, 0.006)]
-    for k in range(6):
-        a = TAU * k / 6
-        L.append(tube([(0.08 * math.cos(a), 0.08 * math.sin(a), 0.02), (0.1 * math.cos(a), 0.1 * math.sin(a), 0.21)], 0.009, "iron", 5))
-    for o in L:
-        p.append(xf(o, (sx + 0.46, sy, 2.09)))
-    # keys and wick tins on a belt of brass rings
-    p.append(xf(arc(0.215, 0.25, 0, 0.05, 0, 360, "brass", 20, 0.01, 0.008), (0, 0.03, 1.22), (4, 6, 0), (1.05, 0.95, 1)))
-    for k, a in enumerate((-125, -98, -62)):
-        b = math.radians(a)
-        o = Vector((0.27 * math.cos(b), 0.03 + 0.25 * math.sin(b), 1.12))
-        p.append(xf(cyl(0.045, 0.12, "red" if k == 1 else "brass", 8, 0.01), o + Vector((0, 0, -0.06 - 0.02 * k)), (8, 0, 0)))
+    def lantern(o, k=1.0):
+        q = [lathe([(0.01, 0.0), (0.085, 0.0), (0.10, 0.03), (0.03, 0.05)], "iron", 8, 0.006), ball((0, 0, 0.12), (0.066, 0.066, 0.08), "glow", sides=14),
+             lathe([(0.02, 0.20), (0.115, 0.20), (0.14, 0.215), (0.06, 0.28), (0.015, 0.30)], "iron", 12, 0.006),
+             tube([(-0.05, 0, 0.27), (-0.045, 0, 0.34), (0, 0, 0.37), (0.045, 0, 0.34), (0.05, 0, 0.27)], 0.010, "brass", 6)]
+        for i in range(6):
+            a = TAU * i / 6
+            q.append(tube([(0.08 * math.cos(a), 0.08 * math.sin(a), 0.02), (0.1 * math.cos(a), 0.1 * math.sin(a), 0.21)], 0.009, "brass", 5))
+        return [xf(x, o, scale=k) for x in q]
+    # one hand holds a lantern out, the other a lamp post for a walking staff
+    p += arm((-0.26, 0.02, 1.62), (-0.50, -0.02, 1.36), (-0.56, -0.28, 1.42), (-0.57, -0.44, 1.46))
+    p += lantern((-0.57, -0.47, 0.98), 1.25)
+    sx, sy = 0.58, -0.42
+    p += arm((0.26, 0.02, 1.62), (0.52, 0.02, 1.34), (0.56, -0.24, 1.26), (sx, sy, 1.26))
+    p.append(tube([(sx, sy, 0.03), (sx, sy, 1.2), (sx, sy, 2.10), (sx + 0.05, sy, 2.42), (sx + 0.24, sy, 2.56), (sx + 0.42, sy, 2.46), (sx + 0.44, sy, 2.36)], [0.036, 0.034, 0.032, 0.032, 0.030, 0.026, 0.02], "iron", 12, subdiv=6))
+    p.append(lathe([(0.02, 0), (0.075, 0.0), (0.08, 0.03), (0.05, 0.09), (0.04, 0.14)], "brass", 12, 0.006, loc=(sx, sy, 0)))
+    for z in (0.55, 0.98, 1.58, 2.02):
+        p.append(cyl(0.054, 0.06, "brass", 12, 0.01, loc=(sx, sy, z)))
+    p += lantern((sx + 0.44, sy, 1.99))
+    # tool belt: oil can, spare wick tins
+    p.append(xf(arc(0.285, 0.325, 0, 0.06, 0, 360, "glove", 28, 0.01, 0.01), (0, 0.04, 1.10), (3, 4, 0), (1.0, 0.92, 1)))
+    p.append(xf(box((0.10, 0.03, 0.085), "brass", 0.012), (0, -0.275, 1.09)))
+    for x, y, m, h in ((-0.17, -0.235, "red", 0.14), (0.19, -0.23, "brass", 0.12), (0.27, -0.14, "steel", 0.15)):
+        p.append(cyl(0.05, h, m, 14, 0.012, loc=(x, y, 0.96)))
+        p.append(cyl(0.022, 0.04, "brass", 8, 0.004, loc=(x, y, 0.96 + h)))
     return p
 
 
