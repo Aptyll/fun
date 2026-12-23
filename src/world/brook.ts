@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
+import type { Pieces } from './land';
 import { edgeDist, heightAt, type P2 } from './layout';
 
 /** A sheet of falling water: where it leaves the stone, which way it heads, how wide it is, the height it falls to, and how far out it lands. */
@@ -20,7 +21,7 @@ float viewZ(float d){ return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x)); }
 float day(vec3 p){ return smoothstep(0.1, 0.8, texture2D(uSunMap, (p.xz - uSunRect.xy)*uSunRect.zw).r); }`;
 export const over = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation } as const;
 
-export function buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flow, falls, parts, tint = new THREE.Color(1, 1, 1) }: Brook): THREE.Object3D[] {
+export function* buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flow, falls, parts, tint = new THREE.Color(1, 1, 1) }: Brook): Pieces<THREE.Object3D[]> {
   const shared = waterUniforms(pipe);
 
   // --- the surface, wherever the bed lies under it. Each corner knows its depth, the way the water runs there and how fast
@@ -44,7 +45,7 @@ export function buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flow
     pos.push(x, level, z); run.push(way.x, way.y, along / s0); deep.push(level - heightAt(x, z), edgeDist(x, z));
     return pos.length / 3 - 1;
   };
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+  for (let j = 0; j < nz; j++, yield) for (let i = 0; i < nx; i++) {
     const wet = [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => { const x = x0 + (i + a) * S, z = z0 + (j + b) * S; return heightAt(x, z) < level + 0.02 && edgeDist(x, z) > -0.45; });
     if (!wet) continue;
     const a = vert(i, j), b = vert(i + 1, j), c = vert(i, j + 1), d = vert(i + 1, j + 1);

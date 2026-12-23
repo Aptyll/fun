@@ -83,6 +83,13 @@ export class BossFights {
     if (this.since > 8 || (this.since > 1 && far < 42)) void this.load();
   }
 
+  /** How near the hero has come to a boss that still sleeps: 0 far off, 1 a few steps before it wakes. Everything goes quiet with it. */
+  get dread() {
+    if (this.now?.state !== 'asleep') return 0;
+    const { pos } = this.stage.hero, k = THREE.MathUtils.clamp((25 - Math.hypot(pos.x - this.now.pos.x, pos.z - this.now.pos.z)) / 14, 0, 1);
+    return k * k * (3 - 2 * k);
+  }
+
   /** The post of this map's boss, whether it is here yet or not. */
   get home() { return POSTS[this.map]?.home; }
 

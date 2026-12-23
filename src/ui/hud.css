@@ -58,7 +58,7 @@
 #hint, #newability { bottom: calc((var(--hud, 150px) + 6px) / var(--text-size, 1)) !important; }
 #hint { bottom: calc((var(--hud, 150px) + 6px) / var(--text-size, 1)) !important; }
 #caption, #says { bottom: max(13%, calc((var(--hud, 150px) + 44px) / var(--text-size, 1))) !important; }
-body:has(#gear:not([hidden])) #hud { opacity: 0; transition: opacity .15s; } /* the fight waits, and the gear screen would cut it in half */
+body:has(:is(#gear, #pet):not([hidden])) #hud { opacity: 0; transition: opacity .15s; } /* the fight waits, and the gear screen would cut it in half */
 [data-title] :is(#hud, #hint, #risen, #hudtip) { opacity: 0 !important; transition: none; }
 @media (prefers-reduced-motion: reduce) { #hud .place.fresh { animation: none; box-shadow: 0 0 0 2px #ffd67a; } }
 [data-calm] #hud .burst { display: none; }

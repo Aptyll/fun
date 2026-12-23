@@ -55,7 +55,7 @@ export class SunShadow {
   private hook() {
     const { r, sun } = this, draw = r.shadowMap.render.bind(r.shadowMap);
     r.shadowMap.render = (lights, scene, camera) => {
-      if (!(lights as unknown as THREE.Light[]).includes(sun)) return;
+      if (!(lights as unknown as THREE.Light[]).includes(sun)) { if (lights.length) draw(lights, scene, camera); return; } // a rehearsal, see rehearse.ts
       this.update(scene, camera, () => draw(lights, scene, camera));
     };
   }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
-import type { Hit } from '../game/combat';
+import type { Prey } from '../game/combat';
 import { floorAt } from '../game/ground';
 import type { Warning } from '../world/telegraph';
 import { type Beam, lightReach } from './beams';
@@ -8,7 +8,7 @@ import type { Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
 
 export const PRISMSNAIL: Nature = {
-  kind: 'prismsnail', surface: 'arcane', health: 120, damage: 11, radius: 0.72, height: 1.7, weight: 3.4, scale: 1.12, nimble: 3, turning: 2.4, menace: 0.45,
+  kind: 'prismsnail', surface: 'arcane', health: 120, damage: 11, radius: 0.72, height: 1.7, weight: 3.4, scale: 1.12, nimble: 3, turning: 2.4, menace: 0.45, balance: { size: 6, opens: 1.6 },
 };
 
 const CHARGE = 1.25, LOCK = 0.8, REACH = 12, WIDE = 0.8; // the line is shown for CHARGE seconds and holds still after LOCK
@@ -27,7 +27,7 @@ export class Prismsnail extends Enemy {
   private aim: number; private way = 1; private left = 0; // where the prism points, which way it turns, sweeps still to come
   private lane: Extract<Warning, { shape: 'lane' }> = { shape: 'lane', length: REACH, width: WIDE };
   private beam: Beam;
-  private reload: number; private flashIn = 3.5; /* the beam comes first */ private firm = 4; /* its first beam holds */ private burn = 0;
+  private reload: number; private flashIn = 3.5; /* the beam comes first */ private first = 4; /* its first beam holds */ private burnt = new WeakMap<Prey, number>(); // until when the light leaves someone alone
   private blind = 0; private round = 1; // how long something has stood between it and the hero, and which way round it goes
   private tucked = 1; private droop = 0; private bright = 0; private rear = 0; private glide = 0; private squash = 0;
 
@@ -43,18 +43,14 @@ export class Prismsnail extends Enemy {
 
   private get shining() { return this.state === 'charge' || this.state === 'sweep'; }
 
-  /** Only a heavy blow breaks its light, and not twice in a row. */
-  protected stagger(hit: Hit) {
-    if (hit.power <= 1.4 || this.firm > 0) return false;
-    this.firm = 4;
-    this.reload = 1.2;
-    return true;
-  }
+  protected stagger() { return false; }
+  protected override broken() { this.reload = 1.2; }
+  protected override get firm() { return this.first > 0; }
 
   protected think(dt: number) {
     const { hero, warnings, crowd } = this.arena, to = this.toHero(P), d = to.length(), facing = Math.atan2(to.x, to.z);
     if (d > 1e-3) to.divideScalar(d);
-    this.reload -= dt * DIFFICULTY.tempo; this.flashIn -= dt; this.firm -= dt; this.burn -= dt;
+    this.reload -= dt * DIFFICULTY.tempo; this.flashIn -= dt; this.first -= dt;
     switch (this.state) {
       case 'wake':
         this.face = facing;
@@ -127,11 +123,14 @@ export class Prismsnail extends Enemy {
 
   /** Burns the hero while the light is on them. A roll carries them through unhurt. */
   private shine() {
-    const { hero, fight } = this.arena, x = hero.pos.x - this.pos.x, z = hero.pos.z - this.pos.z, s = Math.sin(this.aim), c = Math.cos(this.aim);
-    const side = Math.abs(x * c - z * s), ahead = x * s + z * c, near = hero.radius * 0.5;
-    if (this.burn > 0 || hero.down || side > WIDE / 2 + near || ahead < 0.4 || ahead > this.lane.length + near) return;
-    this.burn = 0.55; // also after a dodge, so one roll is enough to get across
-    fight.strike(hero, { from: this, kind: 'beam', damage: this.damage, push: 2, power: 1.1 });
+    const { fight, prey, time } = this.arena;
+    for (const hero of prey) {
+      const x = hero.pos.x - this.pos.x, z = hero.pos.z - this.pos.z, s = Math.sin(this.aim), c = Math.cos(this.aim);
+      const side = Math.abs(x * c - z * s), ahead = x * s + z * c, near = hero.radius * 0.5;
+      if (time < (this.burnt.get(hero) ?? 0) || hero.down || side > WIDE / 2 + near || ahead < 0.4 || ahead > this.lane.length + near) continue;
+      this.burnt.set(hero, time + 0.55); // also after a dodge, so one roll is enough to get across
+      fight.strike(hero, { from: this, kind: 'beam', damage: this.damage, push: 2, power: 1.1 });
+    }
   }
 
   override update(dt: number) {

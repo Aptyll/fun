@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { patch } from '../../render/material';
 import type { Assets } from '../../world/assets';
-import { Builder, canopy, col, crowns, EMBER, flower, grassMaterial, leaf, leafMaterial, petalMaterial, shuffle, tagged, tuft, UP, YELLOW } from '../../world/foliage';
+import { Builder, col, crown, crowns, EMBER, flower, grassMaterial, leaf, leafMaterial, petalMaterial, shuffle, tagged, tuft, UP, YELLOW } from '../../world/foliage';
+import type { Pieces } from '../../world/land';
 import { block, fbm2, heightAt, noise2, OUTLINE, pathDist, rimDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
-import { at, BENCHES, FORGE, HOLDS, HOUSES, OVEN, PICTURE, STALLS, TABLES, WAGON, WELL } from './plan';
+import { ANVIL, at, BENCHES, FORGE, HOLDS, HOUSES, KEEPERS, OVEN, PICTURE, STALLS, TABLES, WAGON, WELL } from './plan';
 
 interface Tree { k: 'treeA' | 'treeB' | 'treeC'; x: number; z: number; s: number; ry: number; yellow?: boolean }
 /** Behind and between the houses, never in front of a door or a shop sign. */
@@ -25,8 +26,8 @@ const BOXES = [...HOUSES, ...HOLDS, { ...FORGE, w: 3.4, d: 2.6 }, { ...OVEN, w: 
 const PICTURES = HOLDS.map((h) => { const [x, z] = at(h, 0, -h.d / 2 - PICTURE / 2); return { x, z }; });
 const pictured = (x: number, z: number) => PICTURES.some((p) => Math.hypot(x - p.x, z - p.z) < PICTURE / 2 + 0.4);
 /** Beside the road and where people stand and talk, tall grass would hide their feet. */
-const CLEAR = [[0.9, 7.9], [4.7, 8.3]];
-const mown = (x: number, z: number) => (z > 6 && z < 24 && Math.abs(x) < 4.2) || CLEAR.some(([a, b]) => Math.hypot(x - a, z - b) < 2);
+const CLEAR = [[0.9, 7.9, 2], [4.7, 8.3, 2], [ANVIL.x, ANVIL.z + 0.8, 2.6], [KEEPERS.trader.x, KEEPERS.trader.z + 0.8, 2]];
+const mown = (x: number, z: number) => (z > 6 && z < 24 && Math.abs(x) < 4.2) || CLEAR.some(([a, b, r]) => Math.hypot(x - a, z - b) < r);
 /** Metres to the nearest thing people built, below zero inside it. */
 function built(x: number, z: number) {
   let d = 99;
@@ -37,7 +38,7 @@ function built(x: number, z: number) {
   return d;
 }
 
-export function buildFoliage(A: Assets): THREE.Group {
+export function* buildFoliage(A: Assets): Pieces<THREE.Group> {
   const root = new THREE.Group(), r = rng(410);
   const leafMat = leafMaterial(A, { translucent: 0.4, lit: 0.22, late: GLOW }), grassMat = grassMaterial({ translucent: 0.3, lit: 0.2 });
   const xs = OUTLINE.map((p) => p[0]), zs = OUTLINE.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
@@ -47,7 +48,7 @@ export function buildFoliage(A: Assets): THREE.Group {
     root.add(instanced(A.trees.geo[k], A.trees.mat, spots.map(where), { cell: 24 }));
     for (const y of [false, true]) {
       const list = spots.filter((t) => !!t.yellow === y).map(where);
-      if (list.length) root.add(crowns(canopy(A.pads[k], y ? YELLOW : EMBER, 11, 40, 0.62), leafMat, list));
+      if (list.length) root.add(crowns(yield* crown(A.pads[k], y ? YELLOW : EMBER, 11, 40, 0.62), leafMat, list));
     }
     for (const t of spots) block(t.x, t.z, SPREAD[k] * t.s);
   }
@@ -56,6 +57,7 @@ export function buildFoliage(A: Assets): THREE.Group {
   const lb = new Builder(), litter: Placement[] = [];
   leaf(lb, new THREE.Vector3(-0.5, 0, 0), new THREE.Vector3(1, 0, 0), UP, 1, 0.6, UP, new THREE.Color(1, 1, 1), 0, 0);
   for (let i = 0; i < 9000; i++) {
+    if (i % 300 === 0) yield;
     const near = r() < 0.6, t = TREES[Math.floor(r() * TREES.length)], a = r() * 6.28, q = Math.pow(r(), 0.7) * 5.5;
     const x = near ? t.x + Math.cos(a) * q : x0 + r() * (x1 - x0), z = near ? t.z + Math.sin(a) * q : z0 + r() * (z1 - z0), p = pathDist(x, z), b = built(x, z);
     if (rimDist(x, z) < 0.3 || b < 0.05 || (!near && r() > (b < 0.9 ? 0.8 : p < 0.6 ? 0.35 : 0.25)) || (p < -0.9 && r() < 0.8)) continue;
@@ -66,22 +68,23 @@ export function buildFoliage(A: Assets): THREE.Group {
 
   // shrubs hug the walls and the drop
   const shapes = [
-    canopy([[0, 0.18, 0, 0.75, 0.38], [0.6, 0.12, 0.25, 0.5, 0.3], [-0.5, 0.14, 0.3, 0.52, 0.3]], YELLOW, 21, 42, 0.52),
-    canopy([[0, 0.2, 0, 0.6, 0.42], [0.45, 0.1, -0.3, 0.42, 0.28]], YELLOW, 22, 42, 0.5),
-    canopy([[0, 0.25, 0, 0.62, 0.5], [-0.5, 0.15, 0.1, 0.45, 0.34], [0.4, 0.15, 0.35, 0.4, 0.3]], EMBER, 23, 42, 0.54),
+    yield* crown([[0, 0.18, 0, 0.75, 0.38], [0.6, 0.12, 0.25, 0.5, 0.3], [-0.5, 0.14, 0.3, 0.52, 0.3]], YELLOW, 21, 42, 0.52),
+    yield* crown([[0, 0.2, 0, 0.6, 0.42], [0.45, 0.1, -0.3, 0.42, 0.28]], YELLOW, 22, 42, 0.5),
+    yield* crown([[0, 0.25, 0, 0.62, 0.5], [-0.5, 0.15, 0.1, 0.45, 0.34], [0.4, 0.15, 0.35, 0.4, 0.3]], EMBER, 23, 42, 0.54),
   ], shrubs: Placement[][] = [[], [], []];
   for (let i = 0; i < 5000; i++) {
+    if (i % 300 === 0) yield;
     const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), e = rimDist(x, z), p = pathDist(x, z), b = built(x, z);
     if (e < 0.7 || p < 0.7 || b < 0.5 || pictured(x, z) || mown(x, z)) continue;
     if (r() > smooth(0.56, 0.74, fbm2(x * 0.3, z * 0.3, 55)) * 0.3 + smooth(2.4, 0.6, e) * 0.12 + smooth(1.4, 0.5, b) * 0.16) continue;
     shrubs[r() < 0.45 ? 0 : r() < 0.72 ? 1 : 2].push({ m: place(x, heightAt(x, z) - 0.05, z, r() * 6.28, 0.6 + r() * 0.5) });
   }
-  shapes.forEach((g, i) => root.add(instanced(g, leafMat, shrubs[i])));
+  for (const [i, g] of shapes.entries()) { yield; root.add(instanced(g, leafMat, shrubs[i])); }
 
   // short lawns with taller tufts at the edges, a little greener than the cliffs because somebody looked after them
   const geos = [tuft(1, 9, 0.38, 0.05, 0.24), tuft(2, 8, 0.6, 0.045, 0.2), tuft(3, 10, 0.27, 0.05, 0.28)], lists: Placement[][] = [[], [], []], blooms: Placement[] = [];
   const c1 = col('#a8904a'), c2 = col('#8f7a3c'), c3 = col('#c4a45c'), c4 = col('#6f6a3a');
-  for (let x = x0; x < x1; x += 0.27) for (let z = z0; z < z1; z += 0.27) {
+  for (let x = x0; x < x1; x += 0.27, yield) for (let z = z0; z < z1; z += 0.27) {
     const wx = x + (r() - 0.5) * 0.3, wz = z + (r() - 0.5) * 0.3, e = rimDist(wx, wz);
     if (e < 0.25) continue;
     const p = pathDist(wx, wz);
@@ -95,7 +98,7 @@ export function buildFoliage(A: Assets): THREE.Group {
   }
   const sprigs: Placement[] = CRACKS.map(([x, z, s]) => ({ m: place(x, heightAt(x, z), z, r() * 6.28, s), c: c2.clone().lerp(c3, r() * 0.7).lerp(c4, r() * 0.4).multiplyScalar(0.8 + r() * 0.3) }));
   root.add(tagged(instanced(tuft(4, 7, 0.24, 0.032, 0.09), grassMat, shuffle(sprigs, r), { cell: 12, cast: false })));
-  geos.forEach((g, i) => root.add(tagged(instanced(g, grassMat, shuffle(lists[i], r), { cell: 12, cast: false }))));
+  for (const [i, g] of geos.entries()) { yield; root.add(tagged(instanced(g, grassMat, shuffle(lists[i], r), { cell: 12, cast: false }))); }
   root.add(instanced(flower(5), petalMaterial(), blooms, { cast: false }));
   return root;
 }
