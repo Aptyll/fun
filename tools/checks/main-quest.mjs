@@ -120,6 +120,8 @@ export default {
     wait(4);
     if (hero.health.max !== health + 20) return `Health went from ${health} to ${hero.health.max}`;
     note();
+    const asks = () => quests.talk.people.filter((s) => s.news?.()).map((s) => s.who.def.name).join();
+    if (asks() !== 'Nell') return `These ask for attention first: ${asks()}`;
     if (!speak('Nell', 'I’ll look for him.').includes('Oswin')) return 'Nell did not speak of Oswin';
     wait(0.1);
     if (p().step !== 2) return 'Nell did not ask about Oswin';
