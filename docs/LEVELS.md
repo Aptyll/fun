@@ -23,7 +23,7 @@ few enemies over and over. So the road can be walked twenty times. The next walk
 On each walk after the first:
 
 - enemies, bosses and finds are higher: 9 levels above the start on walk 2, then 1.5 more with each walk;
-- 5 to 10 more packs roam each map, somewhere else on every visit. They are the map's own enemies, in the company they keep there;
+- up to 10 more packs roam each map, as many as find room, somewhere else on every visit. They are the map's own enemies, in the company they keep there;
 - bosses and chests are back. Quests stay done, and earlier walks stay open.
 
 No map is ever locked, on any walk.

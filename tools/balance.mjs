@@ -269,7 +269,7 @@ function install() {
       rec.start = null;
       let part = 0, tries = 0, on = false, dt = 1 / 60;
       const health = () => (rec.start ??= hero.health.ratio);
-      for (let n = 0; n < 60 * (last ? 1200 : 600) && !over(); n++) {
+      for (let n = 0; n < 60 * (last ? 1200 : 300) && !over(); n++) {
         const foes = hero.down ? [] : hunters(), met = foes.length > 0 || (!hero.down && enemies.all.some((e) => e.hunting && near(e) < 26));
         if (met && !on) { on = true; tries++; health(); }
         if (hero.down) on = false;
@@ -329,7 +329,7 @@ for (const who of names) {
     for (const x of f) for (const [k, v] of Object.entries(x.by)) by[k] = (by[k] ?? 0) + v;
     const total = Object.values(by).reduce((a, b) => a + b, 0) || 1;
     console.log([(walk > 1 ? `fight ${i + 1}` : NAMES[i] ?? `fight ${i + 1}`).padEnd(16), col(mode === 'fights' ? pct(mean(f.map((x) => +(x.falls > 0)))) : mean(f.map((x) => x.falls)).toFixed(2)), col(mean((won.length ? won : f).map((x) => x.seconds)).toFixed(0)), col(mean(f.map((x) => x.lost / x.max)).toFixed(2)), col(pct(mean(f.map((x) => x.low)))), col(mean(f.map((x) => x.dodged)).toFixed(1)), ...(f[0].found ? [col(mean(f.map((x) => x.found.length)).toFixed(1)), col(mean(f.map((x) => x.upgrades)).toFixed(1)), col(mean(f.map((x) => x.hit)).toFixed(2)), col(mean(f.map((x) => x.last)).toFixed(2))] : []),
-      `  ${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pct(v / total)}`).join(', ')}${f.some((x) => !x.won && !x.falls) ? `  UNFINISHED ${f.filter((x) => !x.won && !x.falls).length}` : ''}`].join(''));
+      `  ${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pct(v / total)}`).join(', ')}${f.some((x) => !x.won && !x.falls) ? `  UNFINISHED ${f.filter((x) => !x.won && !x.falls).length}, hero at ${f.find((x) => !x.won && !x.falls).at.map((n) => n.toFixed(0))}, left: ${f.find((x) => !x.won && !x.falls).alive}` : ''}`].join(''));
   }
   if (mode !== 'fights') console.log(`whole way: ${(mean(mine.map((r) => r.seconds)) / 60).toFixed(1)} min, ${mean(mine.map((r) => r.fights.reduce((n, f) => n + f.falls, 0))).toFixed(1)} falls (half of the runs at most ${mine.map((r) => r.fights.reduce((n, f) => n + f.falls, 0)).sort((a, b) => a - b)[Math.floor((mine.length - 1) / 2)]}, most ${Math.max(...mine.map((r) => r.fights.reduce((n, f) => n + f.falls, 0)))}), ${pct(mean(mine.map((r) => +r.fights.every((f) => !f.falls))))} never fall, ${mean(mine.map((r) => r.waited)).toFixed(0)} s waiting to mend, ${mean(mine.map((r) => r.earned)).toFixed(0)} experience, level ${mean(mine.map((r) => r.level)).toFixed(1)} at the end`);
 }
