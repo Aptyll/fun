@@ -88,6 +88,10 @@ export interface PatchOptions {
   keep?: string;
   /** What glows are windows and lanterns of a village, so they are dark until its light reaches them. */
   hearth?: boolean;
+  /** Share of its own colour it holds on to while its village sleeps, 0 to 1. */
+  keeps?: number;
+  /** Its picture fades towards this plain colour, and its relief flattens, by half where the model's second UV map says 1: a large thing needs a side where the eye can rest. */
+  calm?: THREE.Color;
   /** Trunks and boughs: see-through where they would hide the hero. */
   branch?: boolean;
   /** Like `branch`, but only for what rises above head height, such as pillars: low stone hides nobody. */
@@ -183,8 +187,9 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         varying vec3 vWPos; uniform float uTime; uniform sampler2D uNoise; uniform vec3 uHero; uniform vec2 uWind;
         ${o.wind ? 'attribute float aSway; attribute float aPhase;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
+        ${o.calm ? 'attribute vec2 uv1; varying float vCalm;' : ''}
         ${WIND} ${o.vertexHead ?? ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.vertexBody ?? ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.calm ? 'vCalm = uv1.x;' : ''}${o.vertexBody ?? ''}`)
       .replace('#include <project_vertex>', `
         vec4 wp = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
@@ -198,6 +203,9 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         vWPos = wp.xyz;
         vec4 mvPosition = viewMatrix * wp;
         gl_Position = projectionMatrix * mvPosition;`);
+    if (o.calm) sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>\n        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${o.calm.toArray().map((v) => v.toFixed(3)).join(', ')}), 0.5*vCalm);`)
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*(1.0 - 0.5*vCalm);'));
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <shadowmap_pars_fragment>', SHADOW_READS)
       .replace('#include <common>', `#include <common>
@@ -209,6 +217,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         ${village && o.hearth ? 'uniform vec4 uShut[4], uFirst;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${thins ? 'uniform vec4 uFoes[4];' : ''}
+        ${o.calm ? 'varying float vCalm;' : ''}
         ${o.fragHead ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${thins ? `{
@@ -243,7 +252,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           // It touches the ground first and climbs from there: walls, windows, roofs and crowns, one after the other
           inside = uFront.z - length(vWPos.xz - uFront.xy) - (texture2D(uNoise, vWPos.xz*0.09).r - 0.5)*3.0 - clamp(vWPos.y, 0.0, 9.0)*0.6;
           woke = smoothstep(0.0, 2.8, inside);
-          ${o.hero ? '' : 'diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15))*vec3(0.74, 1.0, 1.30), uFade*(1.0 - woke));\n          diffuseColor.rgb *= 1.0 - 0.52*uLull*smoothstep(0.42, 0.68, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15)));'}
+          ${o.hero ? '' : `diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15))*vec3(0.74, 1.0, 1.30), uFade*(1.0 - woke)*${(1 - (o.keeps ?? 0)).toFixed(2)});\n          diffuseColor.rgb *= 1.0 - 0.52*uLull*smoothstep(0.42, 0.68, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15)));`}
         }` : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${o.snow || o.surface ? `
