@@ -17,6 +17,7 @@ export class Desktop implements Source {
   constructor(private input: Input, view: HTMLElement, private camera: THREE.Camera) {
     const point = (e: PointerEvent) => this.mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     view.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return; // fingers belong to touch.ts
       input.use('desktop');
       if (input.paused) return;
       point(e); this.seen = e.pointerType === 'mouse';
@@ -25,6 +26,7 @@ export class Desktop implements Source {
     });
     // while one mouse button is down, another going down or up arrives as a move
     view.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
       point(e);
       if (e.pointerType !== 'mouse') return;
       this.seen = true;
@@ -35,7 +37,7 @@ export class Desktop implements Source {
       if (this.held && !left) this.held = false; else if (left && !this.held && e.button === 0) { this.held = true; this.pick(); }
     });
     view.addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('pointerup', () => { this.held = false; this.sheathe(); });
+    addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') return; this.held = false; this.sheathe(); });
     addEventListener('keydown', (e) => {
       input.use('desktop');
       this.keys.add(e.code);
