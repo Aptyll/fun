@@ -100,7 +100,7 @@ void main(){
     }
   }
   // thin ground haze lifts the far side of the plateau
-  float haze = (1.0-exp(-max(0.0,t-26.0)*0.014))*0.32;
+  float haze = (1.0-exp(-max(0.0,t-30.0)*0.014))*0.22;
   col = mix(col, mix(pale, warm, 0.55)*0.95, haze*step(d,0.99999)*(1.0-f));
   for (int i=0;i<4;i++) if (uGlow[i].w > 0.0) col += uGlowCol[i]*uGlow[i].w*inscatter(uCam, rd, uGlow[i].xyz, min(t, 90.0));
   gl_FragColor = vec4(col, 1.0);
@@ -140,12 +140,13 @@ void main(){
   if (bl > 0.02){ vec3 s=c; for(int i=1;i<10;i++){ float a=float(i)*2.4; s+=texture2D(tColor, vUv+vec2(cos(a),sin(a))*sqrt(float(i)/9.0)*uTexel*bl).rgb; } c=s/10.0; }
   c += texture2D(tBloom, vUv).rgb*0.15;
   c *= uExposure;
-  c *= mix(1.0, 0.24, smoothstep(0.07, 0.50, r2));
+  c *= mix(1.0, 0.36, smoothstep(0.09, 0.52, r2));
   c = film(c);
   float l = dot(c, vec3(0.2126,0.7152,0.0722));
   c = mix(vec3(l), c, 0.92);
+  c *= l/(l+0.011); // toe: deep shade settles to near black
   // violet shadows, amber lights
-  c += vec3(0.018,0.006,0.026)*(1.0-smoothstep(0.0,0.42,l));
+  c += vec3(0.0035,0.0012,0.0065)*(1.0-smoothstep(0.0,0.30,l));
   c *= mix(vec3(1.0), vec3(1.045,1.0,0.93), smoothstep(0.25,0.85,l));
   c = clamp(c, 0.0, 1.0);
   c = mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c));
@@ -157,7 +158,7 @@ const LEVELS = 6;
 
 /** Opaque world in HDR with MSAA, then AO + mist, additive effects, bloom, and the grade. */
 export class Pipeline {
-  exposure = 0.70;
+  exposure = 0.60;
   aoEnabled = true;
   glows: { pos: THREE.Vector3; color: THREE.Color; power: number }[] = [];
   private world!: THREE.WebGLRenderTarget;
