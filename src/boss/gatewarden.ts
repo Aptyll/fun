@@ -10,6 +10,7 @@ import { url } from '../world/files';
 import { BLOCKERS, edgeDist } from '../world/layout';
 import type { Telegraph, Telegraphs, Warning } from '../world/telegraph';
 import { Body, GOLD, type Joints, PINK, wrap } from './body';
+import { found } from '../props/found';
 import { tellBoss } from './events';
 import { AT, blank, BLOW, CALM, type ClipName, CLIPS, GUARD, mix, type Pose, RAM, REST, sample, SLEEP } from './poses';
 import { ARMOUR, DAMAGE, HEALTH, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN } from './tuning';
@@ -32,12 +33,13 @@ interface Act { name: ClipName; t: number; speed: number; end: number; cues: [nu
   /** Keeps turning towards the hero until this moment of the clip. */ aim: number; follow?: () => void; then?: () => void }
 interface Rock { mesh: THREE.Mesh; to: THREE.Vector3; from: THREE.Vector3; t: number; time: number; warn?: Telegraph; state: 'free' | 'held' | 'air' | 'down'; keep: boolean; block: { x: number; z: number; r: number } }
 
-/** Beaten once, it keeps the gate open for the rest of the visit. */
-let freed = false;
+/** Beaten once, it keeps the gate open for good: saved with the other finds. */
+const FREED = 'boss/gatewarden';
 
 /** The first boss. Tuning is in tuning.ts, poses in poses.ts, the machine's body in body.ts. */
 export class Gatewarden implements Fighter {
   readonly side = 'enemy'; readonly kind = 'gatewarden'; readonly weight = Infinity; readonly radius = 1.2; readonly height = 4.4;
+  /** It hands out its own rewards, so nothing random drops as well. */ readonly noLoot = true;
   readonly pos = V(home.x, 0, home.z);
   readonly health = new Health(HEALTH);
   heading = home.heading;
@@ -76,7 +78,7 @@ export class Gatewarden implements Fighter {
     this.pos.y = floorAt(this.pos.x, this.pos.z);
     body.plant(this.pos, this.heading);
     body.solve(this.pose, this.pos, this.heading, [0, 0], 0, 0);
-    if (freed) this.stand(); else s.fight.add(this);
+    if (found.has(FREED)) this.stand(); else s.fight.add(this);
   }
 
   /** Downloads the machine and puts it at its post. */
@@ -366,7 +368,6 @@ export class Gatewarden implements Fighter {
   /** Beaten. The pink goes out, a gold light comes on, and it sets its gate down over the road. */
   private soften() {
     const { fx, reward } = this.s;
-    freed = true;
     this.calmDown();
     this.state = 'calm';
     this.vel.set(0, 0, 0); this.shake = 1;
@@ -382,6 +383,7 @@ export class Gatewarden implements Fighter {
       const a = this.heading + (i - (drops.length - 1) / 2) * 0.34, d = 3.0 + (i % 2) * 1.1, at = V(this.pos.x + Math.sin(a) * d, 0, this.pos.z + Math.cos(a) * d);
       const off = Math.hypot(at.x - arena.x, at.z - arena.z);
       if (off > arena.r - 0.5) at.set(arena.x + ((at.x - arena.x) / off) * (arena.r - 0.5), 0, arena.z + ((at.z - arena.z) / off) * (arena.r - 0.5));
+      if (i === 0) found.add(FREED); // not before the rewards are out
       reward(this.body.point('torso', 0, 0.6, 1.1), at.setY(floorAt(at.x, at.z) + 0.05), rarity);
     }));
     this.after(3.2, () => { this.spot = this.rested; });
