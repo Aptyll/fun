@@ -18,10 +18,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 /** What a fight needs from the game around it. */
-export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Scene; /** Effects drawn after the mist. */ glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
+export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Object3D; /** Effects drawn after the mist. */ glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
   /** Makes and stores all rewards at once, and gives one throw to the ground for each. */ owe: (rarities: Rarity[], level: number) => ((from: THREE.Vector3, at: THREE.Vector3) => void)[];
-  /** The way is free: now, or already when the hero comes back. */ opened: (boss: string) => void;
-  /** Prepares shaders for whatever just joined the scene. */ warm: () => Promise<void> }
+  /** The way is free: now, or already when the hero comes back. */ opened: (boss: string) => void }
 
 /** The ground a boss keeps to. */
 export interface Ring { x: number; z: number; r: number }

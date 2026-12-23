@@ -113,8 +113,18 @@ export const GLOW = 3.2; // brightness of eyes and lights at rest
 
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler();
 
+/** The top of a body. While it rests, nothing in it has moved, so its bones keep their places. */
+class Root extends THREE.Group {
+  resting = false; private done = false;
+  override updateMatrixWorld(force?: boolean) {
+    if (this.resting && this.done) return;
+    super.updateMatrixWorld(force);
+    this.done = this.resting;
+  }
+}
+
 export class Body {
-  readonly root = new THREE.Group();
+  readonly root = new Root();
   readonly parts: Record<string, Part> = {};
   readonly limbs: Record<string, Limb> = {};
   readonly mesh: THREE.SkinnedMesh;

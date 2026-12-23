@@ -59,15 +59,19 @@ export class Talk {
   private readonly key = '<kbd><button-hint for="interact">T</button-hint></kbd>';
   private at = new THREE.Vector3();
   private size = { w: 0, h: 0 };
+  private page = { w: 1, h: 1 }; // the picture's size, kept because asking for it in the middle of a frame makes the browser lay out the page
   private wanted: Speaker | null = null; // clicked from afar: talk on arrival
 
-  constructor(private input: Input, private view: HTMLCanvasElement, private camera: THREE.Camera, private hero: Hero) {
+  constructor(private input: Input, view: HTMLCanvasElement, private camera: THREE.Camera, private hero: Hero) {
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.append(style);
     this.box.id = 'talk';
     this.box.setAttribute('role', 'status');
     document.body.append(this.box);
+    const measure = () => { this.page = { w: view.clientWidth, h: view.clientHeight }; };
+    measure();
+    new ResizeObserver(measure).observe(view);
     input.on('interact', () => this.press());
     this.box.addEventListener('pointerdown', (e) => { if (!input.paused) { e.stopPropagation(); this.press(true); } });
     input.people.push((e) => this.people.some((s) => s.who.here && this.over(s, e)));
@@ -132,7 +136,7 @@ export class Talk {
 
   private project(p: THREE.Vector3, up: number) {
     const v = this.at.copy(p).setY(p.y + up).project(this.camera);
-    return { x: ((v.x + 1) / 2) * this.view.clientWidth, y: ((1 - v.y) / 2) * this.view.clientHeight };
+    return { x: ((v.x + 1) / 2) * this.page.w, y: ((1 - v.y) / 2) * this.page.h };
   }
 
   private show(html: string, kind: string) {
@@ -150,15 +154,14 @@ export class Talk {
     if (this.wanted && this.input.move.lengthSq() === 0 && !near) this.wanted = null; // stopped short: they changed their mind
     const who: Voice | undefined = this.with ?? (task ? { pos: task.at, def: { name: task.label(), height: task.height } } : undefined) ?? this.shout?.who ?? near?.who ?? this.people.find((s) => s.who.here && s.news())?.who;
     if (!who || this.input.paused) { this.show('', ''); return; }
-    const { key } = this;
+    const { key } = this, { w: W, h: H } = this.page, p = this.project(who.pos, who.def.height + (this.with || this.shout || near || task ? 0.75 : 0.95));
+    if (!this.with && !this.shout && (p.x < 0 || p.x > W || p.y < 0 || p.y > H)) { this.show('', ''); return; }
     if (this.with) this.show(`<b>${who.def.name}</b>${this.lines[0]}${this.note && this.lines.length === 1 ? `<em>${key}${this.note}</em>` : key}`, '');
     else if (!task && this.shout) this.show(`<b>${who.def.name}</b>${this.shout.line}`, 'call');
     else if (near || task) this.show(`<b>${who.def.name}</b>${key}`, 'brief');
     else this.show('…', 'far');
     // sits above the head, and stays on screen while someone is speaking
-    const { w, h } = this.size, p = this.project(who.pos, who.def.height + (this.with || this.shout || near || task ? 0.75 : 0.95)), W = this.view.clientWidth, H = this.view.clientHeight;
-    if (!this.with && !this.shout && (p.x < 0 || p.x > W || p.y < 0 || p.y > H)) { this.show('', ''); return; }
-    const side = this.project(this.hero.pos, 1).x - p.x, lean = !this.with && (task || !this.shout) ? 0.5 : side > 0 ? 0.86 : 0.14; // speech leans away from the hero, so it does not cover them
+    const { w, h } = this.size, side = this.project(this.hero.pos, 1).x - p.x, lean = !this.with && (task || !this.shout) ? 0.5 : side > 0 ? 0.86 : 0.14; // speech leans away from the hero, so it does not cover them
     const x = THREE.MathUtils.clamp(p.x - w * lean, 10, W - w - 10), y = THREE.MathUtils.clamp(p.y - h - 8, 10, H - h - 80);
     this.box.style.setProperty('--tail', `${THREE.MathUtils.clamp(p.x - x, 22, w - 22).toFixed(1)}px`);
     this.box.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;

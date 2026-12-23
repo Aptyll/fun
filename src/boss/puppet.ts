@@ -52,6 +52,7 @@ export class Puppet {
     this.mesh.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
+    this.mesh.boundingSphere = new THREE.Sphere(); // only sorts it; left out, three measures every bent point in the first frame
   }
 
   /** Bounds of a part around its joint, in metres. */

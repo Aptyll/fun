@@ -38,7 +38,8 @@ function catmull(c: P2[], closed: boolean, sub: number): P2[] {
 export let TELEPORTER: P2 = [0, 0];
 export let OUTLINE: P2[] = [];
 let PLAZAS: Layout['plazas'] = [];
-let PATH_LINES: Layout['paths'] = [];
+/** Each path with a box around it, to pass over those too far away to matter. */
+let PATH_LINES: { pts: P2[]; w: number; box: [number, number, number, number] }[] = [];
 let relief: Layout['relief'];
 /** The ledges of this map: their smoothed outlines, and boxes that say quickly when a point is far from one. */
 export let LEDGES: (Ledge & { ring: P2[]; box: [number, number, number, number] })[] = [];
@@ -47,7 +48,10 @@ export function useLayout(l: Layout) {
   TELEPORTER = l.teleporter;
   OUTLINE = catmull(l.outline, true, 6);
   PLAZAS = l.plazas;
-  PATH_LINES = l.paths.map((p) => ({ w: p.w, pts: catmull(p.pts, false, 6) }));
+  PATH_LINES = l.paths.map((p) => {
+    const pts = catmull(p.pts, false, 6), xs = pts.map((q) => q[0]), zs = pts.map((q) => q[1]);
+    return { w: p.w, pts, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] };
+  });
   relief = l.relief;
   LEDGES = (l.ledges ?? []).map((k) => {
     const ring = catmull(k.outline, true, 6), xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
@@ -56,7 +60,9 @@ export function useLayout(l: Layout) {
   BLOCKERS.length = 0;
 }
 
-/** Squared distance to a line piece. Asked millions of times while a map is built, so no Math.hypot here: it is many times slower. */
+/** Math.hypot, but many times faster. What follows is asked millions of times while a map is built, and for every body in every frame. */
+const away = (x: number, z: number) => Math.sqrt(x * x + z * z);
+/** Squared distance to a line piece. */
 function segDist2(px: number, pz: number, a: P2, b: P2) {
   const x = px - a[0], z = pz - a[1], dx = b[0] - a[0], dz = b[1] - a[1], k = (x * dx + z * dz) / (dx * dx + dz * dz || 1), t = k < 0 ? 0 : k > 1 ? 1 : k;
   const u = x - dx * t, v = z - dz * t;
@@ -97,13 +103,15 @@ function ringDist(ring: P2[], x: number, z: number): number {
 /** Signed distance to paving: negative on the path. */
 export function pathDist(x: number, z: number): number {
   let d = Infinity;
-  for (const p of PLAZAS) d = Math.min(d, Math.hypot(x - p.x, z - p.z) - p.r);
+  for (const p of PLAZAS) d = Math.min(d, away(x - p.x, z - p.z) - p.r);
   for (const p of PATH_LINES) {
+    const [x0, x1, z0, z1] = p.box, bx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, bz = z < z0 ? z0 - z : z > z1 ? z - z1 : 0, most = d + p.w;
+    if (most <= 0 || bx * bx + bz * bz > most * most + 1e-6) continue; // even its box is further than what was found
     let near = Infinity;
     for (let i = 1; i < p.pts.length; i++) near = Math.min(near, segDist2(x, z, p.pts[i - 1], p.pts[i]));
     d = Math.min(d, Math.sqrt(near) - p.w);
   }
-  return Math.min(d, Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]) - 4.3);
+  return Math.min(d, away(x - TELEPORTER[0], z - TELEPORTER[1]) - 4.3);
 }
 
 export const smooth = (a: number, b: number, v: number) => {

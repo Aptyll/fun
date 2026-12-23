@@ -184,7 +184,11 @@ export class Enemies {
     this.arena.time = t;
     for (const f of [...this.fights]) this.direct(f);
     const { pos } = this.hero;
-    for (const e of this.all) if (e.hunting || e.health.dead || Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) < 34) e.update(dt); // far sleepers cost nothing
+    for (const e of this.all) { // far sleepers cost nothing
+      const up = e.hunting || e.health.dead || Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) < 34;
+      e.body.root.resting = !up;
+      if (up) e.update(dt);
+    }
     if (this.all.some((e) => e.gone)) {
       for (const e of this.all) if (e.gone) e.dispose();
       this.all = this.all.filter((e) => !e.gone);

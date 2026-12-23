@@ -5,6 +5,7 @@ import { U } from './render/material';
 import { CHOICES } from './render/governor';
 import { Quality } from './render/quality';
 import { SunShadow } from './render/shadow';
+import { openHouse, send } from './render/usher';
 import { after, FIRST, MAPS, ROUTE } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets, prefetch } from './world/assets';
@@ -96,6 +97,7 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.05;
 const shadow = new SunShadow(renderer, sun, 4096), quality = new Quality(renderer, camera, pipe, shadow);
 scene.add(sun, sun.target, sky);
+openHouse(renderer, scene, camera);
 
 let envTarget: THREE.WebGLRenderTarget | undefined;
 /** Sun and sky for this moment. */
@@ -185,7 +187,7 @@ async function start() {
   if (still) enemies.luck = () => 1;
   enemies.onBeaten = ({ opens }) => { if (opens) props?.unseal(opens); };
   if (!previewFx) await enemies.enter(world.map.encounters, tier());
-  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level, piece: i === rarities.indexOf('rare') /* the first rare one belongs to the map's set */ }))), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
+  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level, piece: i === rarities.indexOf('rare') /* the first rare one belongs to the map's set */ }))), opened: (id) => props?.unseal(id) });
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
   let lamp: GreatLamp | null = null, owed = false;
   const openLamp = async () => { lamp = await boss.finale(); };
@@ -333,6 +335,7 @@ async function start() {
     world.charge = 0;
     travelling = false;
     loading.lift();
+    void send([scene, fx]); // what stands further on, before the hero gets there
   };
   /** Opens the travel map with the next place already picked. Every portal does the same, and none is ever locked. */
   const consult = () => atlas({
@@ -461,6 +464,7 @@ async function start() {
     boss,
     bossEvents,
     combat,
+    enemies,
     fall,
     fight,
     hero,
@@ -564,7 +568,7 @@ async function start() {
   };
   await pipe.warm(scene, fx, camera);
   if (!preview) caption.arrive(world.map.name);
-  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void refine().finally(() => quality.settling(false)).then(() => { void loadAtlas(); return prefetch(after(world.map).skin); }); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void refine().finally(() => quality.settling(false)).then(() => { void send([scene, fx]); void loadAtlas(); return prefetch(after(world.map).skin); }); });
 }
 
 start().catch((e) => {

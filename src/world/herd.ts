@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { twin } from '../render/material';
 
 /**
  * Draws many copies of one model, but only those the camera can see. Copies are kept in small map cells; when a new cell
@@ -44,6 +45,13 @@ export function simplify(on: boolean) {
 interface Cell { x: number; y: number; z: number; r: number; from: number; n: number; scale: number; way: number }
 
 const herds = new Set<Herd>();
+/** Tinted and untinted copies cannot share one material: three would look up its shader again at every change from one to the other, several times a frame. */
+const looks = new WeakMap<THREE.Material, { first: boolean; other?: THREE.Material }>();
+function own(mat: THREE.Material, tinted: boolean) {
+  const known = looks.get(mat);
+  if (!known) { looks.set(mat, { first: tinted }); return mat; }
+  return known.first === tinted ? mat : (known.other ??= twin(mat));
+}
 const planes: THREE.Vector4[] = Array.from({ length: 5 }, () => new THREE.Vector4());
 const inside = (c: Cell, pad: number) => {
   for (const p of planes) if (p.x * c.x + p.y * c.y + p.z * c.z + p.w < -c.r - pad) return false;
@@ -98,8 +106,9 @@ export class Herd {
     this.shown = new Uint8Array(this.cells.length);
     this.lean = geo.hasAttribute('aSway') ? LEAN : 0;
     this.offs = lighter.map((l) => l.off);
+    const paint = own(mat, this.tints !== null);
     this.meshes = [geo, ...lighter.map((l) => l.geo)].map((g) => {
-      const m = new THREE.InstancedMesh(g, mat, n);
+      const m = new THREE.InstancedMesh(g, paint, n);
       if (this.tints) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.instanceColor?.setUsage(THREE.DynamicDrawUsage);
