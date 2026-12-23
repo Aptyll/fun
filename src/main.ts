@@ -11,6 +11,7 @@ import type { FullMood } from './sky/blend';
 import { CombatFx } from './world/combatfx';
 import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
+import { mixer } from './audio/mixer';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { Fall } from './game/fall';
@@ -21,6 +22,7 @@ import { Input } from './input/input';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
 import * as loading from './ui/loading';
+import { back, busy, onScreens, paused } from './ui/screens';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
@@ -135,6 +137,8 @@ async function start() {
   // --- input: every device reports to `input`, and the game reads from it
   const input = new Input();
   input.add(new Desktop(input, canvas, camera));
+  onScreens(() => { input.paused = busy(); });
+  input.on('pause', back);
   // attacks go where the device points; left alone, the hero picks what is in front. A dodge goes the way he is walking
   const strike = (m: Move | 'attack') => {
     const at = input.spot(), way = input.aim;
@@ -150,6 +154,7 @@ async function start() {
   canvas.addEventListener('pointerdown', () => { document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
+    if (busy()) return; // keys belong to the open screen
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
   });
@@ -266,18 +271,20 @@ async function start() {
     return;
   }
 
+  mixer.listen();
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, music, input } });
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, mixer, music, input } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
-  let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false;
+  let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false, drawn = 0;
   const loop = (now: number) => {
     const raw = (now - last) / 1000;
-    fall.update(Math.min(0.05, raw));
     const dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
     last = now;
     requestAnimationFrame(loop);
     if (travelling) return;
+    if (paused()) { input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
+    fall.update(Math.min(0.05, raw));
     t += dt;
     portal(dt);
     input.update(hero.pos);
