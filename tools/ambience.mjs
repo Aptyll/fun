@@ -15,6 +15,7 @@ const SCENES = {
   'autumn-rim': { map: 'autumn', path: [[0, 5, 17.2]] },
   'autumn-walk': { map: 'autumn', path: [[0, -20, 5], [8, -12, 0], [20, -11, -2], [28, -9.6, 5], [36, -9.6, 5], [46, 3, -2], [54, 8.4, -3.9], [60, 8.4, -3.9]], charge: [55, 56.5] },
   bellfrost: { map: 'bellfrost', path: [[0, -18, 12]] },
+  'bellfrost-bell': { map: 'bellfrost', visit: 'bellfrost', path: [[0, 25, 1]] },
   moonwater: { map: 'moonwater', path: [[0, -18, 12]] },
   goldenreach: { map: 'goldenreach', path: [[0, -18, 12]] },
   glasswood: { map: 'glasswood', path: [[0, -18, 12]] },
@@ -32,6 +33,7 @@ await page.waitForFunction(() => document.documentElement.dataset.ready, null, {
 for (const [name, scene] of Object.entries(SCENES)) {
   if (only.length && !only.includes(name)) continue;
   const { b64, worst } = await page.evaluate(async ({ scene, seconds }) => {
+    if (fun.world.map.id !== (scene.visit ?? 'autumn')) await fun.travel(scene.visit ?? 'autumn'); // its machines come from the map as built
     const { Ambience } = await import('/src/audio/ambience/index.ts');
     const rate = 44100, ctx = new OfflineAudioContext(2, rate * seconds, rate), a = new Ambience(ctx, ctx.destination);
     let worst = 0;

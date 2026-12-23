@@ -42,6 +42,12 @@ export const VOICES: Record<string, Voice> = {
     tones: [[220, 0.6, 'triangle'], [220.6, 0.6, 'triangle'], [659.6, 0.08, 'sine']],
     now: { play: 'tick', every: [8, 24], db: [-42, -35] },
   },
+  /** The great bell, humming to itself in the wind. */
+  bell: {
+    range: 16, db: -38, dull: 700, life: (t, s) => 0.35 + 0.65 * wave(t * 0.35, s) ** 2,
+    tones: [[73.4, 0.4, 'sine'], [146.8, 0.7, 'sine'], [147.1, 0.5, 'sine'], [293.6, 0.3, 'sine'], [440.4, 0.08, 'sine']],
+    now: { play: 'bell', every: [16, 40], db: [-27, -23] },
+  },
   lamp: {
     range: 5, db: -32, dull: 2600, life: (t, s) => 0.65 + 0.2 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2) + 0.15 * wave(t * 3.7, s), // flickers with its light
     tones: [],
