@@ -442,6 +442,21 @@ export class CombatFx {
     if (!this.calm) this.kickVel.addScaledVector(dir, heavy ? 3.4 : 0.9);
   }
 
+  /** Dust thrown outward along the ground: footfalls, landings, heavy blows. `reach` is roughly how far it rolls, in metres. */
+  billow(at: THREE.Vector3, reach: number, amount = 10) {
+    const v = new THREE.Vector3(), p = new THREE.Vector3(), r = this.r;
+    for (let i = 0; i < amount; i++) {
+      const a = ((i + r()) / amount) * 6.283, s = reach * (1.6 + r() * 2);
+      this.sprite(Kind.Puff, p.set(at.x + Math.cos(a) * reach * 0.25, at.y + 0.2 + r() * 0.3, at.z + Math.sin(a) * reach * 0.25), v.set(Math.cos(a) * s, 0.5 + r() * 0.8, Math.sin(a) * s), 0.7 + r() * 0.7, SURFACE.stone.smoke, (0.6 + r() * 0.5) * Math.sqrt(reach), at.y, 3.2);
+    }
+  }
+
+  /** One puff of smoke or steam drifting along `v`. */
+  puff(at: THREE.Vector3, v: THREE.Vector3, life: number, size: number, color: THREE.Color) { this.sprite(Kind.Puff, at, v, life, color, size, at.y - 9, 1.2); }
+
+  /** Pushes the camera for a moment, for heavy things that hit the ground rather than a target. */
+  jolt(v: THREE.Vector3) { if (!this.calm) this.kickVel.add(v); }
+
   /** A happy burst for finds: a fountain of sparks, drifting motes, a ring on the floor and light on everything near. */
   burst(at: THREE.Vector3, color: THREE.Color, power = 1, floor = at.y) {
     const r = this.r, v = new THREE.Vector3(), p = new THREE.Vector3();
