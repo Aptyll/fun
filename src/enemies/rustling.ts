@@ -11,7 +11,7 @@ export const RUSTLING: Nature = {
 
 const AIM = 0.36, COIL = 0.62, FLIGHT = 0.36, REST = 0.85; // seconds: follows the hero, holds still, in the air, off balance
 const NEAR = 2.4, FAR = 5.2; // leap distances, in metres
-const P = new THREE.Vector3(), Q = new THREE.Vector3();
+const P = new THREE.Vector3(), Q = new THREE.Vector3(), LAND = new THREE.Vector3();
 
 /** Pack ambusher. Hides as a shrub, circles just out of reach, and leaps when its turn comes. */
 export class Rustling extends Enemy {
@@ -61,8 +61,7 @@ export class Rustling extends Enemy {
         this.travel(dir, d > 7 ? 5.4 : 4.2);
         if (hero.down) { this.wait = 0.8; break; }
         if (this.wait > 0 || d < NEAR || d > FAR) break;
-        this.aim(to, d);
-        if (clearWay(this.pos, this.to, this.radius * 0.7) && this.arena.turn(this)) {
+        if (this.aim(to, d) && this.arena.turn(this)) {
           this.go('coil');
           sounds.play('hit.leaf', { at: this.pos, pitch: -5 }); // a rustle as it crouches
           this.warning = warnings.start({ shape: 'circle', radius: 1.15 * this.body.root.scale.x }, this.to, 0, COIL + FLIGHT);
@@ -99,10 +98,13 @@ export class Rustling extends Enemy {
   }
 
   /** Lands just short of where the hero is heading, so the hero stands well inside the circle. */
+  /** Sets where it will land. False, and no change, when something is in the way or the cliff edge is too close. */
   private aim(to: THREE.Vector3, d: number) {
     const { hero } = this.arena, reach = THREE.MathUtils.clamp(d - 0.6, NEAR - 0.8, FAR);
-    this.to.copy(this.pos).addScaledVector(to, reach).addScaledVector(hero.vel, 0.16);
-    this.to.y = floorAt(this.to.x, this.to.z);
+    LAND.copy(this.pos).addScaledVector(to, reach).addScaledVector(hero.vel, 0.16);
+    if (!clearWay(this.pos, LAND, this.radius * 0.8)) return false;
+    this.to.copy(LAND).setY(floorAt(LAND.x, LAND.z));
+    return true;
   }
 
   protected animate(dt: number) {

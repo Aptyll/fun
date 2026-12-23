@@ -146,6 +146,7 @@ export abstract class Enemy implements Fighter {
   update(dt: number) {
     const { body } = this, { root } = body;
     body.flash.value = Math.max(0, body.flash.value - dt * 6);
+    body.outlined = damp(body.outlined, this.hunting ? 1 : 0, 6, dt); // a sleeper keeps its disguise
     if (this.health.dead) { this.gone = body.scatter(dt, floorAt); return; }
     this.age += dt;
     if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) this.go('wake'); }

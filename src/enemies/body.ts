@@ -41,14 +41,15 @@ async function download(name: string): Promise<Model> {
   // one mesh, each vertex following one bone, so an enemy costs a single draw call
   let verts = 0, tris = 0;
   for (const m of meshes) { verts += m.geometry.getAttribute('position').count; tris += m.geometry.index!.count; }
-  const pos = new Float32Array(verts * 3), nor = new Float32Array(verts * 3), uv = new Float32Array(verts * 2), bone = new Uint16Array(verts * 4), weight = new Float32Array(verts * 4), index = new Uint32Array(tris);
+  const pos = new Float32Array(verts * 3), nor = new Float32Array(verts * 3), uv = new Float32Array(verts * 2), bone = new Uint16Array(verts * 4), weight = new Float32Array(verts * 4), out = new Float32Array(verts * 3), index = new Uint32Array(tris);
   let v0 = 0, i0 = 0, reach = 0;
   meshes.forEach((m, b) => {
-    const G = m.geometry, P = G.getAttribute('position'), N = G.getAttribute('normal'), T = G.getAttribute('uv'), I = G.index!, { at } = joints[b];
+    const G = m.geometry, P = G.getAttribute('position'), N = G.getAttribute('normal'), T = G.getAttribute('uv'), I = G.index!, { at, mid } = joints[b], v = new THREE.Vector3();
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i) + at.x, y = P.getY(i) + at.y, z = P.getZ(i) + at.z, k = v0 + i;
       pos.set([x, y, z], k * 3); nor.set([N.getX(i), N.getY(i), N.getZ(i)], k * 3); uv.set([T.getX(i), T.getY(i)], k * 2);
       bone[k * 4] = b; weight[k * 4] = 1;
+      v.fromBufferAttribute(P, i).sub(mid).normalize().toArray(out, k * 3);
       reach = Math.max(reach, Math.hypot(x, y, z));
     }
     for (let i = 0; i < I.count; i++) index[i0 + i] = I.getX(i) + v0;
@@ -62,6 +63,7 @@ async function download(name: string): Promise<Model> {
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(bone, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
+  geo.setAttribute('aOut', new THREE.BufferAttribute(out, 3)); // away from the middle of its part, for the outline
   const mat = meshes[0].material as THREE.MeshStandardMaterial;
   for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) if (t) t.anisotropy = 4;
   mat.side = THREE.DoubleSide; // leaves are single sheets
@@ -81,6 +83,21 @@ function skin(model: Model, flash: { value: number }) {
   return m;
 }
 
+const WIDE = 0.034; // metres
+
+/** A slightly larger, flat copy of the body drawn just behind it, so a thin line surrounds the whole creature. Works for single leaves too, which a line pushed along normals would tear. */
+function outline(strength: { value: number }) {
+  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.62, 0.8), side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uAwake = strength;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aOut; uniform float uAwake;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += aOut * ${WIDE} * uAwake;`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 back = projectionMatrix * vec4(mvPosition.xyz - vec3(0.0, 0.0, 0.16), 1.0);\ngl_Position.z = back.z / back.w * gl_Position.w;');
+  };
+  m.customProgramCacheKey = () => 'enemy outline';
+  return m;
+}
+
 export interface Part { bone: THREE.Bone; rest: THREE.Vector3; joint: Joint }
 interface Limb { upper: Part; lower: Part; a: THREE.Vector3; b: THREE.Vector3; pole: THREE.Vector3; la: number; lb: number }
 interface Chunk { part: Part; p: THREE.Vector3; v: THREE.Vector3; w: THREE.Vector3; mid: THREE.Vector3; r: number; brief: boolean }
@@ -96,6 +113,8 @@ export class Body {
   readonly mesh: THREE.SkinnedMesh;
   /** 0 to 1, white when just struck. */
   readonly flash = { value: 0 };
+  private awake = { value: 0 };
+  private line: THREE.SkinnedMesh;
   private mat: THREE.MeshStandardMaterial;
   private chunks: Chunk[] = [];
   private broken = 0;
@@ -115,7 +134,11 @@ export class Body {
     this.root.add(this.mesh);
     this.root.updateMatrixWorld(true);
     this.mesh.bind(new THREE.Skeleton(list.map((p) => p.bone)), new THREE.Matrix4());
-    this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.6, 0), model.reach + 0.8); // generous, so poses never leave it
+    this.line = new THREE.SkinnedMesh(model.geo, outline(this.awake));
+    this.line.bind(this.mesh.skeleton, this.mesh.bindMatrix);
+    this.line.visible = false;
+    this.root.add(this.line);
+    this.line.boundingSphere = this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.6, 0), model.reach + 0.8); // generous, so poses never leave it
     for (const [name, upper] of Object.entries(this.parts)) {
       const [kind, side] = [name.split('_')[0], name.slice(name.indexOf('_'))], lower = this.parts[(kind === 'arm' ? 'hand' : 'shin') + side];
       if ((kind !== 'arm' && kind !== 'leg') || !lower) continue;
@@ -123,6 +146,10 @@ export class Body {
       this.limbs[name] = { upper, lower, a, b, pole: pole.normalize(), la: a.length(), lb: b.length() };
     }
   }
+
+  /** 0 blends into the scenery, 1 has a thin light line around it. */
+  get outlined() { return this.awake.value; }
+  set outlined(k: number) { this.awake.value = k; this.line.visible = k > 0.02; }
 
   set glow(k: number) { this.mat.emissiveIntensity = GLOW * k; }
 
@@ -163,6 +190,7 @@ export class Body {
   /** Lets every part go. They fly along `push`, bounce, lie still and shrink away. With `lasting`, all other parts vanish at once. */
   burst(push: THREE.Vector3, power: number, rnd: () => number, lasting?: readonly string[]) {
     this.glow = 0;
+    this.outlined = 0;
     this.root.updateMatrixWorld(true);
     const s = this.root.scale.x, all = Object.values(this.parts), world = all.map((p) => p.bone.matrixWorld.clone()), base = this.root.position;
     this.root.rotation.set(0, 0, 0);
@@ -208,6 +236,7 @@ export class Body {
   dispose() {
     this.root.removeFromParent();
     this.mesh.skeleton.dispose();
+    (this.line.material as THREE.Material).dispose();
     this.mat.dispose(); // geometry and textures belong to the model, which other bodies share
   }
 }
