@@ -45,7 +45,8 @@ export class Village {
   radius = 0;
   /** Seconds since the flame was lifted; -1 while the village sleeps. */
   now = -1;
-  private led = false; // a scene moves the time
+  /** A scene moves the time. */
+  led = false;
   private first: number; private all: number; // how far the light is to come: first the square, then everything
   private told = new Set<When>();
   private ears: [When, () => void][] = [];

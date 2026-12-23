@@ -31,7 +31,16 @@ await page.evaluate(async () => {
       return { seconds: Math.round(i / 30), said };
     },
     near: (name) => { const f = quests.folk.find((f) => f.def.name === name); return f && [f.pos.x, f.pos.z]; },
-    go: (x, z, reach = 1.6) => { let i = 0; for (; i < 60 * 30 && far({ x, z }) > reach; i++) step(towards({ x, z })); step([0, 0], true); return { seconds: Math.round(i / 30), left: +far({ x, z }).toFixed(1) }; },
+    /** Straight there, and around whatever stands in the way: a second of no progress turns the walk aside, once to each side. */
+    go: (x, z, reach = 1.6) => {
+      let i = 0, best = far({ x, z }), since = 0, aside = 0, side = 1;
+      for (; i < 60 * 30 && far({ x, z }) > reach; i++) {
+        const [a, b] = towards({ x, z }), d = far({ x, z });
+        step(aside > 0 ? [-b * side, a * side] : [a, b]);
+        aside--;
+        if (d < best - 0.05) { best = d; since = 0; } else if (aside < 0 && ++since > 30) { aside = 24; side = -side; since = 0; }
+      } step([0, 0], true); return { seconds: Math.round(i / 30), left: +far({ x, z }).toFixed(1) };
+    },
     press: () => { input.press('interact', 'desktop'); input.release('interact'); step([0, 0], true); },
     /** What is being said now, then the next page, or the first answer that has not been given yet. */
     hear: () => {
@@ -66,7 +75,7 @@ if (flags.part !== 'road') {
   log('back to the lamp', await w('go', 0, 0, 2.9)); await picture('7-ready');
   await w('press');
   let at = 0;
-  for (const s of [7, 3, 6, 6, 10, 7]) { await w('wait', s); await picture(`8-light-${String(at += s).padStart(2, '0')}s`); }
+  for (const s of [7, 3, 6, 6, 10, 7, 12, 14, 12]) { await w('wait', s); await picture(`8-light-${String(at += s).padStart(2, '0')}s`); }
   log('to Nell again', await w('follow', ...await w('near', 'Nell'), 2.4)); log('Nell', await listen()); await picture('9-home');
   log('the guide says', await page.evaluate(() => fun.quests.goal));
 }

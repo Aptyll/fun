@@ -114,6 +114,8 @@ export default {
     if (quests.goal) return 'The guide talks over the lighting';
     wait(v.cues.end + 1);
     if (!v.awake) return 'The village did not wake';
+    wait(1);
+    if (!['Corin', 'Posy', 'Linden'].every((n) => quests.folk.some((f) => f.def.name === n))) return `On the first evening only these are home: ${quests.folk.map((f) => f.def.name)}`;
     if (hero.health.max !== health + 20) return `Health went from ${health} to ${hero.health.max}`;
     note();
     if (!speak('Nell', 'I’ll look for him.').includes('Oswin')) return 'Nell did not speak of Oswin';
