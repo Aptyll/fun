@@ -102,7 +102,7 @@ export function garden(): Garden {
 
 /** A round floating leaf with a notch, pale veins and a lifted rim. */
 function lily(seed: number): THREE.BufferGeometry {
-  const b = new Builder(), r = rng(seed), N = 22, open = 0.32, mid = col('#296650'), rim = col('#6cae88'), deep = col('#16433e'), c = new THREE.Color(), rows: number[][] = [];
+  const b = new Builder(), r = rng(seed), N = 15, open = 0.32, mid = col('#296650'), rim = col('#6cae88'), deep = col('#16433e'), c = new THREE.Color(), rows: number[][] = [];
   const o = b.v(new THREE.Vector3(0, 0.012, 0), UP, rim, 0, 0);
   for (const [t, y] of [[0.35, 0.004], [0.8, 0.008], [1, 0.05]]) {
     const row: number[] = [];
@@ -257,7 +257,7 @@ export function buildPlants(A: Assets): THREE.Group {
 
   // --- water plants
   const padMat = afloat(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }), { rim: 0.5, vertexBody: '#ifdef USE_INSTANCING\n transformed.y += 0.012*sin(uTime*0.9 + instanceMatrix[3].x*1.3 + instanceMatrix[3].z*1.7);\n#endif' }));
-  G.pads.forEach((l, i) => root.add(instanced(flat(lily(i + 1)), padMat, l, { cast: false })));
+  G.pads.forEach((l, i) => root.add(instanced(flat(lily(i + 1)), padMat, l, { cast: false, cell: 36 })));
   root.add(instanced(lotus(1, 1), afloat(glowing(1.5)), G.lotus, { cast: false, cell: 40 }), instanced(lotus(2, 0.12), afloat(glowing(1.0)), G.bud, { cast: false, cell: 40 }));
   const lit = glowing(0.8);
   root.add(instanced(moonbell(3), lit, G.bells, { cast: false, cell: 24 }));
@@ -287,7 +287,7 @@ export function buildPlants(A: Assets): THREE.Group {
   root.add(instanced(canopy(box, HEDGE, 71, 150, 0.2), leafMat, hedges), instanced(canopy([[0, 0.55, 0, 0.68, 0.6]], HEDGE, 72, 150, 0.18), leafMat, balls));
 
   // --- grass and reeds
-  const geos = [flat(tuft(1, 9, 0.42, 0.05, 0.24)), flat(tuft(2, 8, 0.66, 0.045, 0.2)), flat(tuft(3, 10, 0.26, 0.05, 0.28))], lists: Placement[][] = [[], [], []], tall: Placement[] = [];
+  const geos = [flat(tuft(1, 8, 0.42, 0.05, 0.24)), flat(tuft(2, 8, 0.66, 0.045, 0.2)), flat(tuft(3, 9, 0.26, 0.05, 0.28))], lists: Placement[][] = [[], [], []], tall: Placement[] = [];
   const c1 = col('#3c7f74'), c2 = col('#2a5f66'), c3 = col('#6fae8e'), c4 = col('#3a4a78');
   for (let u = -57; u < 15; u += 0.27) for (let v = -21; v < 21; v += 0.27) {
     const [x, z] = at(u + (r() - 0.5) * 0.3, v + (r() - 0.5) * 0.3), e = edgeDist(x, z);
@@ -318,6 +318,6 @@ export function buildPlants(A: Assets): THREE.Group {
     const w = wetAt(x, z), floats = w && w.deep > 0.02, y = floats ? w.y + 0.012 : heightAt(x, z) + (pathDist(x, z) < 0 ? 0.10 : 0.05) + r() * 0.02, tip = floats ? 0 : 0.6;
     fallen.push({ m: place(x, y, z, r() * 6.28, 0.09 + r() * 0.08, (r() - 0.5) * tip, (r() - 0.5) * tip), c: BLOSSOM.mid.clone().lerp(BLOSSOM.accent, r()).multiplyScalar(0.8) });
   }
-  root.add(instanced(flat(pb.geo()), afloat(petals), fallen, { cast: false }));
+  root.add(instanced(flat(pb.geo()), afloat(petals), fallen, { cast: false, cell: 36 }));
   return root;
 }

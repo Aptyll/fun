@@ -86,7 +86,7 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
         float seas=texture2D(uNoise, r.xz*3.1).r;
         c+=vec3(1.25,1.5,1.75)*disc*(0.35+1.0*smoothstep(0.3,0.7,seas))+vec3(0.16,0.32,0.56)*glow;
         vec2 s=q*46.0, cell=floor(s); float h=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5);
-        c+=vec3(0.8,0.95,1.2)*step(0.965,h)*smoothstep(0.22,0.0,length(fract(s)-0.5))*(0.3+0.5*sin(uTime*2.0+h*900.0));
+        c+=vec3(0.45,0.55,0.7)*step(0.985,h)*smoothstep(0.22,0.0,length(fract(s)-0.5))*(0.3+0.5*sin(uTime*2.0+h*900.0));
         return c;
       }
       void main(){
@@ -148,7 +148,7 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
       }`,
   });
   const o = new THREE.Mesh(g, m);
-  o.onBeforeRender = (r, _, cam) => mirror.render(r, cam as THREE.PerspectiveCamera, pipe.soft.uRes.value.x, pipe.soft.uRes.value.y, world);
+  o.onBeforeRender = (r, _, cam) => mirror.render(r, cam as THREE.PerspectiveCamera, pipe.soft.uRes.value.x, pipe.soft.uRes.value.y, world, pipe.lean);
   m.addEventListener('dispose', () => mirror.dispose());
   o.renderOrder = -10;
   return o;
@@ -198,8 +198,9 @@ export function buildFalls(A: Assets, pipe: Pipeline): THREE.Object3D[] {
     fragmentShader: HEAD + /* glsl */ `varying vec4 vF; varying vec3 vP;
       void main(){
         float sz=viewZ(texture2D(tDepth,gl_FragCoord.xy/uRes).r), soft=clamp((sz-viewZ(gl_FragCoord.z)+0.05)/0.15,0.,1.); if (soft<=0.0) discard;
-        float drop=vF.y, fall=sqrt(drop+0.05), along=fall*1.4-uTime*1.5;
-        float a=texture2D(uNoise,vec2(vF.x*0.42,along*0.16)).g, b=texture2D(uNoise,vec2(vF.x*1.35+0.3,along*0.30)).r;
+        float drop=vF.y, fall=sqrt(drop+0.05), along=fall*1.4+drop*0.22-uTime*1.5;
+        float sway=(texture2D(uNoise,vec2(vF.x*0.11,along*0.07)).b-0.5)*1.1;
+        float a=texture2D(uNoise,vec2((vF.x+sway)*0.42,along*0.19)).g, b=texture2D(uNoise,vec2((vF.x+sway*0.6)*1.35+0.3,along*0.34)).r;
         float streak=smoothstep(0.30,0.80,a*0.6+b*0.5), torn=smoothstep(0.0,0.9,drop/vF.z);
         float side=smoothstep(0.02,0.14+0.12*torn,min(vF.w,1.0-vF.w)+(b-0.55)*0.16);
         float body=mix(0.80,0.42,torn)+streak*0.55-torn*(1.0-streak)*0.55;

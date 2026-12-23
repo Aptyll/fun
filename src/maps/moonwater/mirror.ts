@@ -87,8 +87,8 @@ export class Mirror {
     o.traverse((c) => this.shores.forEach((_, k) => (bits & (1 << k) ? c.layers.enable(LAYER + k) : c.layers.disable(LAYER + k))));
   }
 
-  /** `anchor` is anything that lives in the world: the scene is found through it. */
-  render(r: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera, w: number, h: number, anchor: THREE.Object3D) {
+  /** `empty` leaves only sky in the water, for slow machines. `anchor` is anything that lives in the world: the scene is found through it. */
+  render(r: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera, w: number, h: number, anchor: THREE.Object3D, empty: boolean) {
     if (!this.scene) {
       let o = anchor;
       while (o.parent) o = o.parent;
@@ -111,7 +111,7 @@ export class Mirror {
     r.setClearColor(0, 0);
     r.clear(true, false, false);
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    this.levels.forEach((l, k) => {
+    if (!empty) this.levels.forEach((l, k) => {
       const y = l.y();
       if (!this.shores[k].seen(this.frustum, this.ball, y)) return;
       this.look(cam, y);
@@ -175,7 +175,7 @@ class Shore {
 
   shows(b: THREE.Box3) {
     const top = b.max.y - this.l.y();
-    return top > 0.05 && this.near((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) * 0.4 + 0.1, top * 0.8, (b.max.z - b.min.z) * 0.4 + 0.1);
+    return top > 0.3 && this.near((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) * 0.4 + 0.1, top * 0.8, (b.max.z - b.min.z) * 0.4 + 0.1);
   }
 
   seen(f: THREE.Frustum, s: THREE.Sphere, y: number) { return this.pools.some((p) => { s.copy(p); s.center.y = y; return f.intersectsSphere(s); }); }
