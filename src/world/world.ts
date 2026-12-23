@@ -90,6 +90,7 @@ export class World {
     if (map.village) {
       this.village = new Village(map.id, map.village, pipe, this.sky, this.solid);
       this.glow.add(this.village.glow);
+      this.shine(this.sky); // a sleeping village keeps to its own hour, which the sky learned only now
       yield;
     }
     this.wildlife = new Wildlife(map.wildlife, pipe);

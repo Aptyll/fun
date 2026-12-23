@@ -1,36 +1,43 @@
 # Fun
 
-An isometric loot action RPG. Right now it is a visual foundation: two explorable places, an autumn cliff ruin and a snowbound pass, with a walking hero.
-Beaten foes drop randomized gear that changes how the hero fights. I opens the gear screen, and progress is kept in the browser.
+An isometric action RPG in the browser: beat enemies, pick up randomized gear, grow stronger, and light the Lamp Road again across five places,
+from the Amber Cliffs to Glasswood. It is original work throughout, drawn with [three.js](https://threejs.org), and made for desktop computers.
+
+**Play it: https://aptyll.github.io/fun/**
+
+## Run it yourself
+
+You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```sh
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # type-check and build to dist/
-npm run check    # play the built game in a browser and report what is broken (needs playwright)
+npm run dev      # play at http://localhost:5173, changes show at once
+npm run build    # type-check, and build the published game into dist/
+npm run check    # play the built game by itself and report what is broken (needs Playwright, see docs/TOOLS.md)
 ```
 
-Every merge to `main` is built and published to https://aptyll.github.io/fun/ by `.github/workflows/pages.yml`, once GitHub Pages is
-switched on with "GitHub Actions" as its source. That page is public.
+## Controls
 
-These are the keys at first; the Controls screen changes them, for controllers too, and Settings, Comfort has text size, less shaking and more.
-WASD walks and the hero faces the mouse. Left click attacks toward it; hold it to keep attacking. T talks to someone nearby, and so does clicking them. Scroll zooms. N turns all sound off and on. F3 shows frame rate, resolution and quality level. Add `?bench` to the address for a speed test you can copy.
-With a controller: left stick or d-pad walks, right stick aims, X or right trigger attacks, A dodges, Y, B, RB, LB and left trigger are abilities, the left stick pressed in talks, View is the inventory and Menu pauses (same places on PlayStation and Nintendo).
-Right click spins, 1 leaps and slams, 2 sends a wave of embers, Space dodges. Two more are learned on the way: 3 guards and throws a blow back as fire, 4 calls down a star. F also attacks. Keys can be changed under Controls in the menu, and "Move with: Mouse" there makes left click walk, and attack what it points at, with Shift to stand still.
-Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
-To try the light and weather, add `?debug` to the address: U hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
+| | Keyboard and mouse | Controller |
+| --- | --- | --- |
+| Walk, face | WASD, the mouse | Left stick or d-pad, right stick |
+| Attack | Left click, or hold it | X or right trigger |
+| Dodge | Space | A |
+| Abilities | Right click, 1 and 2. 3 and 4 are learned on the way | Y, B, RB, LB, left trigger |
+| Talk | T, or click the person | Left stick pressed in |
+| Chat, emotes | Enter, G | |
+| Someone asks to join you | Y for yes, X for no | Left stick pressed in for yes |
+| Gear, abilities, map, book | I, K, Tab, B | View for gear, right stick pressed in for abilities |
+| Pause | Escape | Menu |
+| Zoom, all sound off | Scroll, N | |
 
-Stand on the glowing teleporter to open the travel map, where the next place is already picked: one press travels. You can also choose any place you have reached. There is a second portal at the far end of each map, and none is ever locked. Add `?map=bellfrost` or `?map=moonwater` to the address to start there.
+Every key and button can be changed on the Controls screen. Settings, Comfort has text size, less shaking and more.
+Stand on a glowing teleporter to travel. None is ever locked.
+Health comes back a little with each enemy beaten, and slowly after a few seconds without being hurt.
 
-Add `?fx` to the address for the combat effects preview: practice targets that break and drop loot. It plays itself until you take over
-(5 drops one of each rarity). `node tools/fx.mjs` renders each effect moment by moment, and `node tools/brawl.mjs` one staged fight
-on every map, with a number for how clearly enemy warnings stand out in it. How effects are painted: docs/EFFECTS.md.
+## Where things are
 
-## How it is put together
-
-This list is moving. Please add new rows to [docs/CODE.md](docs/CODE.md), and new scripts to [docs/TOOLS.md](docs/TOOLS.md), not here.
-
-| Where | What |
+| Folder | What is in it |
 | --- | --- |
 | `src/render/pipeline.ts` | HDR frame: world, contact shading, layered mist, glow effects, bloom, colour grade |
 | `src/render/mist.ts` | Mist over sleeping villages, in caves and on foggy nights, see [docs/MIST.md](docs/MIST.md) |
@@ -161,123 +168,81 @@ This list is moving. Please add new rows to [docs/CODE.md](docs/CODE.md), and ne
 | `tools/arms.mjs` | Each item held, shouldered and lying under its loot beam |
 | `tools/scene.mjs`, `memories.mjs` | Pictures or a film of a story scene, and the pictures in the ending's crystals |
 | `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |
+| `src/` | The game. `src/main.ts` puts the parts together; [docs/CODE.md](docs/CODE.md) says what each part does |
+| `src/maps/` | One folder for each place. [docs/MAPS.md](docs/MAPS.md) shows how to add one |
+| `public/` | Models, textures, icons and music, copied into the build as they are. Nearly all are made by scripts in `tools/`, so change the script and not the file |
+| `tools/` | Scripts that make models, textures, sounds and music, take pictures, and test: [docs/TOOLS.md](docs/TOOLS.md) |
+| `tools/checks/` | The rules `npm run check` tests, one file for each part of the game |
+| `docs/` | How each part works and why |
+| `docs/look/` | The accepted picture of each view. `tools/look.mjs` compares new ones with them |
+| `sounds.html` | Every sound effect on one page: http://localhost:5173/sounds.html |
 
-Rebuild models with Python 3.13 and `pip install bpy==5.3.1 scikit-image`, then `tools/blender/build_all.sh [kit ...]`.
-Item icons come from the same models: `python3 tools/blender/weapons.py --icons` for blades, `wear.py --icons` for everything else.
-Each map's own items come from `tools/blender/finds.py [map ...]`, one kit for each map, fetched when one of its items is first seen. Gear on the hero's body comes from `tools/blender/worn.py [look ...]`. It is built around the skeleton in `hero.py`, so rebuild it after changing that. The cloak and mail that belong to one map are drawn in `worn_finds.py`.
-`node tools/serve.mjs` serves `dist/` under a strict content policy, matching hosted pages.
+## Read before you change
 
-## Download size
-
-Commit plain `.glb` files from Blender. `npm run build` packs everything in `public/models` by itself (`tools/pack.ts`): shapes are compressed, and
-each large texture is split into a small copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play, compressed on the
-graphics card to save memory (see docs/PERFORMANCE.md).
-The build prints the totals. `npm run dev` skips all of this and loads the plain files.
-
-- Load models with `kit()` from `src/world/assets.ts`, or `openModel()` from `src/world/model.ts` for anything with its own structure. Published models are packed,
-  so a separate `GLTFLoader` cannot read them; the build stops if it finds one.
-- Load other files in `public/models` and `public/textures` through `url()` from `src/world/files.ts`, so a new release never mixes with old cached files.
-- Models and textures only one map uses belong in that map's `skin`. They load with the map, or quietly beforehand while the hero is next door.
-- Anything not needed for the first picture (weapons, bosses, music) should load after play starts.
-
-## Adding a map
-
-Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps/index.ts`. `src/maps/map.ts` explains every field. The useful ones:
-
-- `layout`: cliff outline, paths, plazas, teleporter, and `relief` to reshape the ground (lakes, drifts, dunes).
-- `mood`: sun, sky, mist, colour grade and lamp colours.
-- `skin.groundFiles` swaps the ground textures (set `soilMean` to their average linear brightness), `skin.dress` adds options to the shared model kits
-  (for example `snow`) and to the ground, `skin.own` loads kits only this map uses, `skin.textures` loads its data textures.
-- `build`: scenery. `air`: glow drawn after the mist. `live`: runs every frame.
-- `pools`: places without a sun pool are in deep shade. `fires`, `lanterns` and `glowPools` add warm or coloured light. Add viewpoints for the map in `tools/shots.mjs`.
-- `way`: a second portal at the far end, always open, so nobody has to walk back. Keep it easy to see from the road and out of any boss's reach. Only the last map leaves it out.
-- The travel map needs an island: add the place to `VIEWS` in `tools/atlas/render.mjs`, `ISLANDS` in `tools/atlas/paint.py` and `SPOTS` in `src/ui/atlas.ts`.
-
-## Music
-
-Twelve original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
-one, built on the same call upside down. *Sparks on the Road* is the fight theme: Amber Road's waltz at a gallop, in two layers that the game
-fades between as a fight grows. *The Gatewarden* is the boss: the upside-down call as something heavy and sad, in three parts, with an ending
-where both forms of the tune meet. *The Great Snuffer* is the last boss, a heavy waltz for a lamp on three legs: the call A, D, E, F, put out
-on its last note, with a second layer that fades as its lamps go out. Freed, it leaves that note unplayed for the next piece. *One Flame* is the ending, written second by second to its scene.
-Each land has its own: *First Light* (Bellfrost, a slow carol), *The Moon in the Water* (Moonwater Gardens, a nocturne), *Sails over Sand* (Golden Reach,
-a walking guitar) and *Honey and Glass* (Glasswood, in five). A village is silent until its lamp is lit; then Hearthwick has *A Light in the Window*.
-*The Lamp Is Lit* belongs to the scene between the two, `music.scene('relight')`. When its film changes, change the seconds in `MOMENTS` at the top of
-`tools/music/the_lamp_is_lit.py` and build that piece again. Maps are given their pieces in `WALKS` at the top of `src/audio/music.ts`, and a
-map's theme downloads only on that map. Maps without one share Amber Road and Above the Mist.
-
-`src/audio/music.ts` moves between them. Fights start on the next beat of the exploration piece and leave at the end of a bar. The game calls
-`music.fight(heat)` every frame while the hero is hunted (blows count by themselves), `music.won()` when the last enemy falls, and
-`music.bossFight(who, step)` for a boss; one without a piece in `BOSSES` borrows the Gatewarden's. Staged scenes call `music.scene(name)`, and `music.scene(null)` when cut short. `src/audio/score.json` holds the beat and cue times and is written by `build.py`.
-
-To change a piece, edit its file in `tools/music/`, then:
-
-```sh
-sudo apt-get install fluidsynth musescore-general-soundfont-lossless ffmpeg
-pip install numpy scipy soundfile mido
-tools/music/fetch_samples.sh                                   # recorded instruments, kept outside the repository
-python3 tools/music/build.py --wav /tmp/music --stems /tmp/stems
-python3 tools/music/check.py /tmp/stems /tmp/music amber_road  # balance, clashing notes, tuning, clicks
-node tools/music/rehearse.mjs fight                            # with `npm run dev` running: a whole scene through the game's own code, as WAV
-```
-
-Credits for the recorded instruments: piano from Salamander Grand Piano by Alexander Holm
-([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), strings, brass, winds, harp and drums from VSCO 2 Community Edition by Versilian Studios
-(CC0), guitar and celesta from the MuseScore_General soundfont by S. Christian Collins, Frank Wen and others (MIT).
-Fonts: Alegreya and Fondamento, both SIL OFL (`public/fonts/OFL.txt`).
-The loading screen and `public/credits.html` carry these credits for players: update them when the instruments change.
-
-## Sound effects
-
-`npm run dev`, then open `/sounds.html` to hear every sound, alone and in short scenes. The game plays them by name:
-
-```ts
-sounds.play('break.wood', { at: crate.pos });   // also gain (dB), pitch (semitones), delay (seconds)
-```
-
-Blows between fighters, swings, footsteps, loot and screens already have theirs. A map says what its ground sounds like with `footing`, such as
-`{ open: 'snow', path: 'stone' }`. An enemy's
-sounds follow its states: `src/audio/foes.ts` lists them, and each enemy's file loads only with a map that has it. To change or add a sound, edit `tools/sounds/recipes.py`, or
-`tools/sounds/foes.py` for an enemy (`snuffer.py` for the last boss, `powers.py` for elites and legendary items, `village.py` for a waking village), then:
-
-```sh
-pip install numpy scipy                # and ffmpeg
-tools/sounds/fetch_samples.sh          # recordings, kept outside the repository
-python3 tools/sounds/build.py          # writes src/audio/bank; add `foes` or `effects` to do only half
-```
-
-Keep them warm: `build.py` rounds off any sound with more than 16% of what the ear hears above 3 kHz, and showers of tiny clicks or raw noise read as static.
-
-They are layered from earshot by Leon Lin (MIT, partly from public domain recordings) and sounds by Kenney (CC0), plus synthesised weight and air.
-The licence and full credits ship in `public/sounds/CREDITS.txt`: keep them.
-
-### Balance
-
-`src/audio/mix.ts` decides how loud each family of sounds is, how many may sound at once and who gives way, by the start of a sound's name.
-For a new sound, a good name is enough:
-
-- `warn.` says a blow is coming. It is never pushed down, and everything else makes room while it sounds. Use it for nothing else, or it stops meaning anything.
-- `enemy.` is what enemies do besides: waking, attacking, being hit, falling apart. At most five at once. Their footsteps are `enemy.step.`: at most two, and the first to give way in a crowd.
-- `boss.`, `hit.`, `break.`, `loot.`, `step.` and `ui.` are the families that exist today. Give a new sound the level its neighbours have in `recipes.py`.
-
-To check a change, record real stretches of play and measure them. Nothing is drawn, so all six scenes take about a minute:
-
-```sh
-node tools/mix.mjs --out=/tmp/mix                # or one scene: explore, rain, boss, harbour, heron, snuffer, snow, water, desert, crystal, travel, menus, loot. --watch=warn.,hurt picks sounds to follow
-python3 tools/mix_report.py /tmp/mix             # says TOO SHARP past the limits below. Needs numpy and scipy
-python3 tools/mix_report.py public/music/*.mp3   # the same limits for finished recordings, and where each is sharpest
-```
-
-| What | Aim |
+| Changing | Read |
 | --- | --- |
-| Exploring, overall | -23 LUFS, give or take 1 |
-| Fights, overall | at most 5 louder than exploring |
-| Loudest moment against the 3 seconds before | at most +6 |
-| Limiter holding back more than 1 dB | under 2% of the time |
-| Each warning stands out, headphones and laptop | better than 25%, without getting brighter |
+| Abilities and how they grow | [docs/ABILITIES.md](docs/ABILITIES.md) |
+| The ability screen | [docs/ABILITY_SCREEN.md](docs/ABILITY_SCREEN.md) |
+| Adventurers who play by themselves | [docs/ADVENTURERS.md](docs/ADVENTURERS.md) |
+| How hard fights are, enemy and boss strength | [docs/BALANCE.md](docs/BALANCE.md) |
+| The Bellwether | [docs/BELLWETHER.md](docs/BELLWETHER.md) |
+| The Gatewarden | [docs/BOSS.md](docs/BOSS.md) |
+| The heroes a player can choose from | [docs/CLASSES.md](docs/CLASSES.md) |
+| Walking from one land into the next | [docs/CROSSINGS.md](docs/CROSSINGS.md) |
+| Conversations | [docs/DIALOGUE.md](docs/DIALOGUE.md) |
+| Hits, fire, smoke and warnings | [docs/EFFECTS.md](docs/EFFECTS.md) |
+| Enemies, elites and fights | [docs/ENEMIES.md](docs/ENEMIES.md) |
+| World events | [docs/EVENTS.md](docs/EVENTS.md) |
+| The Harbourmaster | [docs/HARBOURMASTER.md](docs/HARBOURMASTER.md) |
+| The Thirsty Heron | [docs/HERON.md](docs/HERON.md) |
+| Hearthwick, the first village | [docs/HEARTHWICK.md](docs/HEARTHWICK.md) |
+| Anything on screen during play | [docs/HUD.md](docs/HUD.md) |
+| Levels and growth | [docs/LEVELS.md](docs/LEVELS.md) |
+| The world that runs by itself | [docs/LIVING_WORLD.md](docs/LIVING_WORLD.md) |
+| Places, or adding one | [docs/MAPS.md](docs/MAPS.md) |
+| Screens, menus, keys, settings | [docs/MENUS.md](docs/MENUS.md) |
+| Mist and fog | [docs/MIST.md](docs/MIST.md) |
+| Parties | [docs/PARTY.md](docs/PARTY.md) |
+| Scenery, lights, shadows, loading and download size | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
+| Characters and quests | [docs/QUESTS.md](docs/QUESTS.md) |
+| Anything that is remembered between visits | [docs/SAVING.md](docs/SAVING.md) |
+| The opening, the ending, a new scene | [docs/SCENES.md](docs/SCENES.md) |
+| The Great Snuffer, or adding a boss | [docs/SNUFFER.md](docs/SNUFFER.md) |
+| Names, chat and emotes | [docs/SOCIAL.md](docs/SOCIAL.md) |
+| Music, sound effects, loudness | [docs/SOUND.md](docs/SOUND.md) |
+| Things to find and read | [docs/LORE.md](docs/LORE.md) |
+| Names, lines and tone | [docs/STORY.md](docs/STORY.md) |
+| The people of the villages | [docs/VILLAGERS.md](docs/VILLAGERS.md) |
+| Villages and their great lamp | [docs/VILLAGES.md](docs/VILLAGES.md) |
+| Animals | [docs/WILDLIFE.md](docs/WILDLIFE.md) |
 
-**Warm before clear.** The first version was heard as static and very sharp. Wind, rain and streams are recordings (`tools/sounds/air.py`), never computed
-noise. At most 16% of an effect may lie above 3 kHz, and 4% of the air of a map, which `npm run check` tests. If a sound does not stand out,
-give it a tone or a rhythm of its own or let others make room; never make it brighter. `SOFT` in `mix.ts` takes the edge off everything at the end.
+Two rules hold everywhere. **The look must not slip:** warm rust foliage against cold violet mist, chunky chiselled stone,
+worn red machinery, and one blue light that pulls the eye. Run `node tools/look.mjs` before merging anything visible, and look at its pictures.
+**The game must stay playable:** every merge to `main` is published for everyone within minutes.
 
-New music: exploring at -20 LUFS and fights at about -18 in the file, as `build.py` masters them. New ambience: 11 to 15 under the music.
+## Try things quickly
+
+Add these to the address, for example `http://localhost:5173/?play&map=reach&time=night`.
+
+| Address | What it does |
+| --- | --- |
+| `?play` | Skips the title |
+| `?map=bellfrost` | Starts in a place: `autumn`, `bellfrost`, `moonwater`, `reach` or `glasswood` |
+| `?time=night`, `?weather=rain,fog` | Holds the time of day or the weather |
+| `?debug` | U hurries on to the next time of day, Y changes the weather, and `window.fun` is there for the console |
+| `?bench` | A speed test whose result can be copied. F3 shows the frame rate in any game |
+| `?fx` | Practice targets that break and drop loot. 5 drops one of each rarity |
+| `?story` | Shows story lines and scenes again. `?map=glasswood&scene=ending` goes straight to the ending |
+| `?classes` | Adds the unfinished heroes to the choice of heroes |
+| `?still` | For scripts: starts in the world and stops the clock |
+
+## Merging and publishing
+
+Work on a branch and open a pull request to `main`. Label it `merge` to put it in the merge line, which tests waiting pull requests together and merges
+them: see the top of `.github/workflows/merge.yml`. Each merge to `main` is built, checked and published by `.github/workflows/pages.yml`.
+
+## Credits
+
+The music is original. Its piano is the Salamander Grand Piano by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
+Everyone else whose instruments, sounds and fonts are in the game is named in `public/credits.html`, `public/music/CREDITS.txt`,
+`public/sounds/CREDITS.txt` and `public/fonts/OFL.txt`. Their licences ask for this: keep the files, and update them when something changes.
