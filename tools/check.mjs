@@ -1,11 +1,12 @@
 // Plays the built game in a browser and fails when something a player would notice is broken.
 // Usage: npm run build && npm run check        Pictures of every map land in shots/check/.
-//        npm run check -- rules   runs one part again: live, maps or rules.
+//        npm run check -- rules   runs one part again: live, maps, rules or visits.
 // To cover a new feature, add a file to tools/checks/ (combat.mjs is an example). It needs no change here.
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { serve } from './serve.mjs';
+import { visits } from './visits.mjs';
 
 const MB = 1e6;
 /** Megabytes. Raising one is a decision about every player's wait, so say why in the pull request. */
@@ -89,8 +90,10 @@ async function playLive() {
       await page.evaluate(() => { fun.quests.log.of('road').found.push(0); });
     });
     const early = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('music/first_light')).length);
-    if (maps > 1) await check('standing on the teleporter travels', async () => {
+    if (maps > 1) await check('the teleporter opens the map, and Enter travels', async () => {
       const from = await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); places.world.charge = 0.9; return places.world.map.id; });
+      await until('The travel map did not open', () => document.querySelector('[data-screen="atlas"]')?.contains(document.activeElement));
+      await page.keyboard.press('Enter'); // the place it suggests
       await until('The hero stayed on the same map', (id) => places.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
       return `${from} to ${await page.evaluate(() => places.world.map.id)}`;
     });
@@ -208,7 +211,7 @@ await check('size of the whole game', () => {
   must(total <= LIMITS.wholeGame, `${total.toFixed(0)} MB, over the ${LIMITS.wholeGame} MB limit`);
   return `${total.toFixed(1)} of ${LIMITS.wholeGame} MB`;
 });
-const parts = { live: playLive, maps: visitMaps, rules }, asked = process.argv.slice(2), unknown = asked.filter((a) => !parts[a]);
+const parts = { live: playLive, maps: visitMaps, rules, visits: () => visits({ browser, serve, check, must }) }, asked = process.argv.slice(2), unknown = asked.filter((a) => !parts[a]);
 if (unknown.length) { console.error(`No part called ${unknown.join(', ')}. Choose from ${Object.keys(parts).join(', ')}.`); process.exit(2); }
 // A crash in one part is a failure of its own and does not hide what the others found.
 await Promise.all(Object.entries(parts).filter(([n]) => !asked.length || asked.includes(n)).map(([n, run]) => run().catch((e) => report(`${n} ran to the end`, `${e.message ?? e}`))));

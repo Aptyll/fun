@@ -4,7 +4,7 @@ import { U } from './render/material';
 import { CHOICES } from './render/governor';
 import { Quality } from './render/quality';
 import { SunShadow } from './render/shadow';
-import { after, FIRST, MAPS } from './maps';
+import { after, FIRST, MAPS, ROUTE } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets, prefetch } from './world/assets';
 import { refine, survive } from './world/refine';
@@ -29,9 +29,12 @@ import { BossFights } from './boss';
 import { scoreBoss } from './boss/score';
 import { soundBoss } from './boss/sounds';
 import { type Find, Props } from './props/props';
-import { read, write } from './game/save';
+import { read, takeTurn, write } from './game/save';
 import { found } from './props/found';
 import { Fall } from './game/fall';
+import * as journey from './game/journey';
+import { atlas, loadAtlas, mapOpen } from './ui/atlas';
+import { visited } from './ui/caption';
 import { onSetting, set, settings } from './game/settings';
 import { Hero } from './hero/hero';
 import { remember } from './hero/forms';
@@ -49,8 +52,10 @@ import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
 import * as loading from './ui/loading';
 import { pauseMenu } from './ui/pause';
+import { elsewhere } from './ui/elsewhere';
 import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
 import { Title, type View } from './ui/title';
+import { tameWindow } from './ui/window';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
@@ -134,6 +139,7 @@ function aim() {
 }
 
 async function start() {
+  if (keep) takeTurn(elsewhere); // before anything reads its progress
   const fx = new THREE.Scene();
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
   const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
@@ -161,11 +167,11 @@ async function start() {
   quality.hold(CHOICES.high); // the test viewpoints always show the best
   const find = (f: Find) => { loot.loot.drop(f.to, { chance: f.chance, best: f.best, from: f.from, exact: true }); }; // what breakables and chests let go
   if (keep) { const ids = read('found'); if (Array.isArray(ids)) found.fill(ids.filter((id) => typeof id === 'string')); found.keep = (all) => write('found', all); }
-  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, propSounds) : null);
+  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, (best) => loot.loot.owe(best.map((b) => ({ best: b }))), propSounds) : null);
   let props = await furnish();
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings);
   if (!previewFx) await enemies.enter(world.map.encounters);
-  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, reward: (from, at, rarity, level) => loot.loot.drop(at, { rarity, from, level, exact: true }), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
+  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, owe: (rarities, level) => loot.loot.owe(rarities.map((rarity) => ({ rarity, level }))), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
   if (!previewFx) boss.enter(world.map.id);
 
   // --- input: every device reports to `input`, and the game reads from it
@@ -176,6 +182,7 @@ async function start() {
   input.add(new Desktop(input, canvas, camera, fight.fighters));
   onScreens(() => { input.paused = busy(); });
   input.on('pause', back);
+  tameWindow();
   input.on('forms', () => abilities.toggle());
   const help = new HelpLine(input);
   fight.on('act', ({ hero: h, move }) => { if (h === hero && move === 'roll') help.did('dodge'); });
@@ -198,7 +205,7 @@ async function start() {
   quests?.enter(world);
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
-    if (busy()) return; // keys belong to the open screen
+    if (busy() || e.ctrlKey || e.metaKey || e.altKey) return; // keys belong to the open screen, or to the browser
     if (e.repeat || keys.use(e.code)) return; // a key the player chose does only that
     if (e.code === 'F3') { e.preventDefault(); fps.hidden = !fps.hidden; }
     if (!query.has('debug')) return;
@@ -267,14 +274,16 @@ async function start() {
     focus.set(hero.pos.x, 0.8, hero.pos.z);
     if (!still) void prefetch(after(next).skin);
   };
-  const jump = async () => {
-    const next = after(world.map);
+  journey.arrive(world.map.id);
+  for (const m of ROUTE) if (visited(m.name)) journey.arrive(m.id); // places seen before the game kept this list
+  const jump = async (next: MapDef) => {
     travelling = true;
     sign.style.opacity = '0';
     loading.lower(next.loading);
     try {
       await wait(450); // the veil closes first
       await travel(next);
+      journey.arrive(next.id, true);
       sign.textContent = next.name;
       caption.arrive(next.name);
       sign.style.opacity = '1';
@@ -302,10 +311,11 @@ async function start() {
       if (d < 1.7 && !hero.down && !title) { sign.textContent = 'Light a lamp on the road to wake it'; sign.style.opacity = '1'; } else if (d > 1.7) sign.style.opacity = '0';
       return;
     }
-    if (on && world.charge === 0) { sign.textContent = `To ${after(world.map).name}`; sign.style.opacity = '1'; }
-    if (!on && armed && world.charge > 0) sign.style.opacity = '0';
-    world.charge = THREE.MathUtils.clamp(world.charge + (on ? dt / 1.5 : -dt * 2), 0, 1);
-    if (world.charge === 1) void jump();
+    if (on && world.charge === 0) loadAtlas();
+    world.charge = THREE.MathUtils.clamp(world.charge + (on ? dt / 0.9 : -dt * 2), 0, 1);
+    if (world.charge < 1 || busy()) return;
+    armed = false; // whoever stays has to step off before the map opens again
+    atlas({ route: ROUTE, here: world.map.id, been: journey.been, ahead: journey.ahead(ROUTE), restored: (id) => !!quests && journey.restored(quests.log, id), go: (id) => void jump(MAPS[id]) });
   };
 
   soundBoss(() => boss.place);
@@ -328,6 +338,7 @@ async function start() {
           world.sky.advance(dt);
           tick(t);
         },
+        atlas,
         /** Renders one deterministic frame: hero at (x,z) facing `h`, after running for `run` seconds and then playing `acts` ([time, move] pairs) for `after` seconds. */
         shot(o: { x: number; z: number; h?: number; run?: number; go?: number; dir?: number; acts?: [number, Move | 'attack'][]; after?: number; t?: number; zoom?: number; fx?: number; fz?: number; low?: number }) {
           const t = o.t ?? 12, d = o.dir ?? o.h ?? 2.2, run = o.run ?? 0, total = run + (o.after ?? 0), dir = new THREE.Vector3(Math.sin(d), 0, Math.cos(d)).multiplyScalar(o.go ?? 1), still = new THREE.Vector3();
@@ -379,6 +390,7 @@ async function start() {
   let begun = false;
   /** Runs once the player has control. Anything that greets a new game belongs here, not at load time. */
   const begin = () => {
+    loot.loot.resume();
     onMenuKey(() => { if (!travelling) pauseMenu(input, () => abilities.open()); });
     begun = true;
   };
@@ -402,7 +414,7 @@ async function start() {
     music.visit(world.map.id);
     ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') }, world.awake);
     if (travelling) { quality.pause(); return; }
-    if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
+    if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250 && !mapOpen()) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));
     t += dt;
     const held = screen.open ? 0 : dt; // the fight and the day wait while the gear screen is open
@@ -438,7 +450,7 @@ async function start() {
   };
   await pipe.warm(scene, fx, camera);
   if (!preview) caption.arrive(world.map.name);
-  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void refine().finally(() => quality.settling(false)).then(() => prefetch(after(world.map).skin)); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void refine().finally(() => quality.settling(false)).then(() => { void loadAtlas(); return prefetch(after(world.map).skin); }); });
 }
 
 start().catch((e) => {

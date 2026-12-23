@@ -13,7 +13,7 @@ import { Body } from './body';
 import { Boss, damp, type Stage } from './boss';
 import { GOLD, type Joints, PINK, wrap } from './puppet';
 import { AT, blank, BLOW, CALM, type ClipName, CLIPS, GUARD, type Pose, RAM, REST, SLEEP } from './poses';
-import { ARMOUR, DAMAGE, HEALTH, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN, REWARD } from './tuning';
+import { ARMOUR, DAMAGE, HEALTH, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN, REWARD, WORN } from './tuning';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = Math.random;
 const { arena, home, gate } = PLACE;
@@ -44,6 +44,7 @@ export class Gatewarden extends Boss<ClipName> {
   private stones = new Map<string, { x: number; z: number; r: number }>();
   private look: [number, number] = [0, 0];
   private shake = 0; private steam = 0; private wary = false;
+  private worn = 0; // share of HEALTH it has lost for good
   private spot: { x: number; z: number; heading: number } | null = null;
   private gone = false;
 
@@ -304,7 +305,7 @@ export class Gatewarden extends Boss<ClipName> {
 
   /** Beaten. The pink goes out, a gold light comes on, and it sets its gate down over the road. */
   private soften() {
-    const { fx, reward } = this.s;
+    const { fx, owe } = this.s;
     this.calmDown();
     this.state = 'calm';
     this.vel.set(0, 0, 0); this.shake = 1;
@@ -316,12 +317,13 @@ export class Gatewarden extends Boss<ClipName> {
     this.play('soften', {}, 0.1);
     this.after(1.4, () => this.bar.say(LINES.calm, this.time, 3));
     const drops: Rarity[] = ['legendary', 'rare', 'rare', 'magic', 'magic', 'common'];
-    drops.forEach((rarity, i) => this.after(2.3 + i * 0.16, () => {
+    const throws = owe(drops, REWARD); // stored together with the victory, so closing the game now costs neither and gives neither twice
+    found.add(FREED);
+    drops.forEach((_, i) => this.after(2.3 + i * 0.16, () => {
       const a = this.heading + (i - (drops.length - 1) / 2) * 0.34, d = 3.0 + (i % 2) * 1.1, at = V(this.pos.x + Math.sin(a) * d, 0, this.pos.z + Math.cos(a) * d);
       const off = Math.hypot(at.x - arena.x, at.z - arena.z);
       if (off > arena.r - 0.5) at.set(arena.x + ((at.x - arena.x) / off) * (arena.r - 0.5), 0, arena.z + ((at.z - arena.z) / off) * (arena.r - 0.5));
-      if (i === 0) found.add(FREED); // not before the rewards are out
-      reward(this.body.point('torso', 0, 0.6, 1.1), at.setY(floorAt(at.x, at.z) + 0.05), rarity, REWARD);
+      throws[i](this.body.point('torso', 0, 0.6, 1.1), at.setY(floorAt(at.x, at.z) + 0.05));
     }));
     this.after(3.2, () => { this.spot = this.rested; });
     let t = 3.6;
@@ -370,13 +372,15 @@ export class Gatewarden extends Boss<ClipName> {
     this.s.opened(this.kind);
   }
 
-  /** The hero fell or walked off: it goes back to its post, whole again. */
+  /** The hero fell or walked off: it goes back to its post and mends, though each fall it caused leaves it a little worn. */
   leave() {
     if (!this.fighting) return;
     this.calmDown();
     this.act = null; this.ease(0.4);
     this.state = 'leave';
     this.bar.show(false);
+    if (this.s.hero.health.dead) this.worn = Math.min(WORN.most, this.worn + WORN.each);
+    this.health.resize(HEALTH * (1 - this.worn)); // its maximum shrinks, so the parts still begin at their shares of it
     this.health.heal(this.health.max);
     this.part = 0;
     for (const r of this.rocks) if (r.state !== 'free') this.shatter(r);

@@ -15,7 +15,7 @@ export default {
     if (strayed.length) return `Rare items rolled a signature power: ${strayed.map(([k]) => k)}`;
   },
   'saved legendary items keep their power, older ones included': () => {
-    const KEY = 'fun.save.gear', old = localStorage.getItem(KEY), Gear = fun.loot.gear.constructor, item = (kind, rarity, power) => ({ id: power + rarity, kind, rarity, level: 1, roll: 0.5, extra: [], power, temper: 0 });
+    const KEY = 'fun.save.gear', old = localStorage.getItem(KEY), Gear = fun.loot.gear.constructor, item = (kind, rarity, power) => ({ id: power + rarity + kind, kind, rarity, level: 1, roll: 0.5, extra: [], power, temper: 0 });
     try {
       localStorage.setItem(KEY, JSON.stringify({ version: 1, worn: {}, bag: [item('greatsword', 'legendary', 'wave'), item('greatsword', 'legendary', 'suns'), item('greatsword', 'rare', 'suns'), item('cleaver', 'legendary', 'suns')] }));
       const got = new Gear({ set() {} }).bag.map((i) => i.power ?? 'none').join(' ');

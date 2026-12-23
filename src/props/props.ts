@@ -29,6 +29,8 @@ const MAKE: Record<Clutter | 'rubble', Make> = {
 
 /** What a broken or opened prop asks for. The loot system decides what it becomes. */
 export interface Find { from: THREE.Vector3; to: THREE.Vector3; chance: number; best?: 'magic' | 'rare' | 'legendary' }
+/** Asks for everything in a chest at once, before the first piece flies, and gets one throw for each. */
+export type Owe = (best: Find['best'][]) => ((from: THREE.Vector3, to: THREE.Vector3) => void)[];
 export type PropEvent = 'break' | 'creak' | 'open' | 'shut' | 'bell' | 'wrong' | 'lantern' | 'out' | 'solved';
 /** Tells sound and others what happened. `kind` is set for 'break', `note` counts up for bells and lanterns. */
 export type PropTell = (what: PropEvent, at: THREE.Vector3, more: { kind?: string; note?: number }) => void;
@@ -43,7 +45,7 @@ export class Props {
   private puzzles: (Bells | Lanterns)[] = [];
   private mine: Fighter[];
 
-  constructor(plan: PropPlan, map: string, A: Assets, pipe: Pipeline, solid: THREE.Object3D, shine: THREE.Object3D, private fight: Combat, private fx: CombatFx, private find: (f: Find) => void, private tell: PropTell = () => {}) {
+  constructor(plan: PropPlan, map: string, A: Assets, pipe: Pipeline, solid: THREE.Object3D, shine: THREE.Object3D, private fight: Combat, private fx: CombatFx, private find: (f: Find) => void, owe: Owe, private tell: PropTell = () => {}) {
     const before = new Set(fight.fighters);
     const words = plan.clutter.reduce((n, c) => n + c[3].split(' ').length, 0);
     this.batch = new Batch(A.props, Debris.ROOM + words * 2 + plan.rubble.length + plan.chests.length * 3 + plan.puzzles.length * 12);
@@ -51,7 +53,8 @@ export class Props {
     this.glow = new PropGlow(pipe);
     for (const spot of plan.chests) {
       const id = `${map}/${spot.id}`;
-      this.chests.push(new Chest(spot, this.batch, this.glow, fight, fx, found.has(id), (r) => { if (r.first) found.add(id); find({ from: r.from, to: r.to, chance: 1, best: r.best }); }, (what, at) => tell(what, at, {})));
+      let finds: ReturnType<Owe> = [];
+      this.chests.push(new Chest(spot, this.batch, this.glow, fight, fx, found.has(id), (r) => { if (r.of) { finds = owe(Array.from({ length: r.of }, (_, k) => (k ? undefined : r.best))); found.add(id); } finds.shift()?.(r.from, r.to); }, (what, at) => tell(what, at, {})));
     }
     const rig = { batch: this.batch, glow: this.glow, fight, fx, tell: (what: PropEvent, at: THREE.Vector3, note?: number) => tell(what, at, { note }) };
     for (const p of plan.puzzles) {
