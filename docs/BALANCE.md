@@ -1,25 +1,42 @@
-# Balance of the Amber Cliffs
+# How hard the game is
 
-How hard the first map should be, and how to measure it. The players are imagined (`PLAYERS` in `tools/balance.mjs`): nobody has been measured yet,
-so trust the differences between runs more than any single number, and change `PLAYERS` once real people have played.
+Noah asked for a difficult game. The aim is **hard but fair**: every attack is announced and can be dodged, and a mistake costs a lot.
+The players are imagined (`PLAYERS` in `tools/balance.mjs`): nobody has been measured yet, so trust the differences between runs more than any
+single number, and change `PLAYERS` once real people have played.
 
-## Targets, with the gear found on the way
-Someone new is probably between weak and average.
+## Targets, for a whole map with the gear found on the way
 
-| Fight | Average player loses | Weak player falls | What it is for |
-| --- | --- | --- | --- |
-| 1 Lone Rustling | about 5% of full health | never | See one leap |
-| 2 Road pack | 5 to 15% | never | The first crowd |
-| 3 South Scrapjaw | 5 to 20% | never | The first machine |
-| 4 North path | 15 to 30% | up to 0.3 times | Both kinds together, with a chest behind |
-| 5 Plaza | 35 to 60% | about once | The test before the boss |
-| 6 Gatewarden | falls up to 0.5 times | about twice | The end of the map |
+| Player | Target |
+| --- | --- |
+| Average: answers two warnings in three, often dodges at the wrong moment | Falls several times on the way through the game, most of them to the bosses |
+| Careful: slower, but watches everything and attacks only when it is safe | Can win every fight, and falls less than once a map |
+| Only holds the attack button | Loses to both bosses and to the last ordinary fight of most maps |
 
-- Each fight should cost more than the one before, for all three players.
-- Gear: something to wear after nearly every fight, and about 1.6 times the damage and 1.4 times the staying power at the boss.
-- A fall never costs gear, and beaten enemies stay beaten for four minutes, long enough to walk back and try again.
+- The very first fight is a lesson and stays harmless.
+- What is easy to see coming hits hardest. Rings, stomps and mist, which catch careful players too, cost little.
+- Difficulty comes from damage and pace. Enemies gain health only by level, about as fast as gear makes the hero stronger.
+- Each map starts two levels above the one before, for enemies and for chests, so gear keeps improving.
+- A fall never costs gear. Beaten enemies stay beaten for four minutes, long enough to walk back. After that a fight returns one level higher, two at most.
+- Bosses never get weaker. Someone stuck needs better dodging or better gear.
+
+## Where to change it
+`src/game/difficulty.ts` holds the numbers for all enemies and bosses together. Single enemies: the first lines of their files in `src/enemies/`.
+Bosses: `src/boss/tuning.ts` and `src/boss/snuffer/tuning.ts`. Who stands where: `encounters.ts` of each map.
+
+## Measured on 2026-12-23, falls per map
+Eight to twelve runs each. A few unlucky runs fall very often and pull the average up, so the middle run is given too.
+
+| Map | Average player (middle run) | Careful player |
+| --- | --- | --- |
+| Amber Cliffs with the Gatewarden | 5.5 (2) | 0.2 |
+| Golden Reach | 0.8 (0) | 0 |
+| Glasswood with the Great Snuffer | 1.4 (0) | 0.1 |
+
+A weak player, who answers one warning in three and never learns, fell about 50 times in the Amber Cliffs with nearly the same numbers.
+Bellfrost and Moonwater Gardens have no fights yet.
 
 ## Measuring
-`npm run build`, then `node tools/balance.mjs --mode=journey --runs=12` (a few minutes). It plays the built game's own code without drawing it.
-Try `--mode=fights --only=1` for one fight alone, or `--try=file.mjs` to test numbers without changing the game.
-Twelve runs are enough to see a trend; a difference of 0.2 falls is noise.
+`npm run build`, then `node tools/balance.mjs --map=autumn --mode=journey --runs=12` (a few minutes). It plays the built game's own code without drawing it.
+On later maps the hero arrives with what the maps before would have given.
+Try `--mode=fights --only=1` for one fight alone, or `--set=harm:1.5,tempo:1` to test other difficulty numbers without changing the game.
+Even with twelve runs, a difference of one fall for the average player is noise.

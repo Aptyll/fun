@@ -111,7 +111,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/quest.mjs` | Plays the first quest from start to finish, checks each step and takes pictures |
 | `tools/folk.mjs` | Photographs a friendly character on its map: talking, waving, celebrating, at rest |
 | `tools/fight.mjs` | Plays and photographs fights with a scripted hero, or prints how they went |
-| `tools/balance.mjs` | Three imagined players, from weak to strong, play the first map many times and it prints how hard each fight was. Targets are in `docs/BALANCE.md` |
+| `tools/balance.mjs` | Imagined players, from weak to careful to strong, play a map many times and it prints how hard each fight was. Targets are in `docs/BALANCE.md` |
 | `tools/boss.mjs`, `bossbot.mjs` | Contact sheets of each boss move, and a test player that fights it many times and prints how it went |
 | `tools/gamepad.mjs` | Checks controller support with a simulated controller |
 | `tools/gear.mjs` | The gear screen with a full bag, in several states and sizes |

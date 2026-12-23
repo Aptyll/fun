@@ -20,7 +20,7 @@ It wakes when the hero comes within 9.5 m. Three lamps stand round the ground.
 - Every blow is marked on the ground first. Volleys never overlap. The ground glows for half a second where a ring will start.
 - One blow can't carry it past the end of a part. Each part that ends gives the hero 30 health, each lamp 4.
 - If the hero falls or walks away it returns to its post, mends and lights the lamps again.
-- Freed, it stays a lamp, saved with the other finds as `boss/snuffer`. It drops seven items of level 6.
+- Freed, it stays a lamp, saved with the other finds as `boss/snuffer`. It drops seven items of level 12.
 
 ## Connecting to it
 `bossEvents` (`src/boss/events.ts`) announces the same moments as for the Gatewarden, with `boss: 'snuffer'`, and `lamp` with `lit` or `out`.
@@ -33,7 +33,7 @@ It also works on a later visit, and puts the open lamp in place at once.
 - Look at a move: `node tools/boss.mjs out.jpg draw --map=glasswood --part=2`. `dazzle` and `calm` work too.
 - Balance: `node tools/bossbot.mjs --map=glasswood --gear=3 --rarity=magic`. The test player needs
   0.3 s to react, like a person. In level 3 magic gear it won 8 of 8 at skill 1 (one to six light hits at most, about 175 s) and 3 of 3 at skill
-  0.75, with as little as 20 health left. In level 3 rare gear it won 3 of 3 at 0.75, in about 75 s. No person has played it yet.
+  0.75, with as little as 20 health left. In level 3 rare gear it won 3 of 3 at 0.75, in about 75 s. No person has played it yet. These runs are from before its blows were made much heavier, see `docs/BALANCE.md`.
 
 ## A boss for another map
 Extend `Boss` (`src/boss/boss.ts`: parts, warnings, timed blows, rings, health bar) and `Puppet` (`src/boss/puppet.ts`: moving parts, limbs that reach),
