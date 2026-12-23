@@ -1,6 +1,7 @@
 import { read, write } from '../game/save';
 import type { Stats } from '../game/stats';
 import { bonus, KINDS, MAX_TEMPER, meltValue, revive, SLOTS, slotOf, temperCost, type Item, type Slot } from './items';
+import { ORDERS, sorted, type Order } from './tidy';
 
 export const BAG = 18;
 
@@ -16,6 +17,8 @@ export class Gear {
   readonly fresh = new Set<string>();
   /** True once the gear screen has been opened, so the hint about it can stop. */
   known = false;
+  /** How the player likes the bag sorted. */
+  order: Order = 'best';
   private watchers: (() => void)[] = [];
 
   /** `keep` false plays without reading or changing what is stored. */
@@ -44,13 +47,20 @@ export class Gear {
     this.changed();
   }
 
-  /** Turns an item from the bag into embers. */
-  melt(item: Item) {
-    const at = this.bag.indexOf(item);
-    if (at < 0) return;
-    this.bag.splice(at, 1);
-    this.fresh.delete(item.id);
-    this.gain(meltValue(item));
+  /** Turns items from the bag into embers. */
+  melt(...items: Item[]) {
+    const gone = items.filter((i) => this.bag.includes(i));
+    if (!gone.length) return;
+    this.bag = this.bag.filter((i) => !gone.includes(i));
+    gone.forEach((i) => this.fresh.delete(i.id));
+    this.gain(gone.reduce((n, i) => n + meltValue(i), 0));
+  }
+
+  /** Puts the bag in the order chosen on the gear screen. */
+  sort(order = this.order) {
+    this.order = order;
+    this.bag = sorted(this, this.stats, order);
+    this.changed();
   }
 
   gain(embers: number) { this.embers += embers; this.changed(); }
@@ -80,8 +90,8 @@ export class Gear {
   }
 
   save() {
-    const { worn, bag, embers, sinceDrop, sinceRare, known } = this;
-    if (this.keep) write('gear', { version: 1, worn, bag, embers, sinceDrop, sinceRare, known });
+    const { worn, bag, embers, sinceDrop, sinceRare, known, order } = this;
+    if (this.keep) write('gear', { version: 1, worn, bag, embers, sinceDrop, sinceRare, known, order });
   }
 
   private load() {
@@ -90,5 +100,6 @@ export class Gear {
     for (const s of SLOTS) { const i = revive((o.worn as Record<string, unknown> | undefined)?.[s]); if (i && KINDS[i.kind].slot === s) this.worn[s] = i; }
     this.bag = (Array.isArray(o.bag) ? o.bag : []).map(revive).filter((i): i is Item => !!i).slice(0, BAG);
     this.embers = count(o.embers); this.sinceDrop = count(o.sinceDrop); this.sinceRare = count(o.sinceRare); this.known = o.known === true;
+    if (typeof o.order === 'string' && Object.hasOwn(ORDERS, o.order)) this.order = o.order as Order;
   }
 }

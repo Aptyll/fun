@@ -34,11 +34,13 @@ import { found } from './props/found';
 import { Fall } from './game/fall';
 import { onSetting, set, settings } from './game/settings';
 import { Hero } from './hero/hero';
+import { remember } from './hero/forms';
 import type { Move } from './hero/moves';
 import { buttons, keys } from './input/bindings';
 import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { Input } from './input/input';
+import { AbilityScreen } from './ui/abilities';
 import { Quests } from './quests/quests';
 import { ID as ROAD } from './quests/road';
 import { Caption, travelled } from './ui/caption';
@@ -111,7 +113,8 @@ function reflect({ mood }: MapDef) {
 const focus = new THREE.Vector3(), look = new THREE.Vector3(), kick = new THREE.Vector3(); // kick: small camera push from hits
 let zoom = 1;
 const PITCH = THREE.MathUtils.degToRad(47), DIST = 33;
-let pitch = PITCH; // only the test viewpoints lower the camera
+const CLOSE = THREE.MathUtils.degToRad(36); // lower while the gear screen is open, to see the hero and not the hood
+let pitch = PITCH;
 let intro: { view: View; share: number } | null = null; // the title's camera, and how much of it is mixed in
 function aim() {
   let d = DIST * zoom, tilt = pitch;
@@ -142,6 +145,9 @@ async function start() {
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
   const skills = new SkillRow(hero, [{ move: 'whirl' }, { move: 'leap' }, { move: 'wave' }], document.querySelector('#health')!);
+  if (!still && !previewFx) remember(hero.forms);
+  const abilities = new AbilityScreen(hero.forms);
+  fight.on('death', ({ target }) => { if (target.side === 'enemy' && !(target as { noLoot?: boolean }).noLoot) hero.forms.learn(target.health.max); });
   let home = spawn; // where the hero comes back after falling
   const fall = new Fall(fight, hero, () => {
     hero.place(home.x, home.z, home.heading);
@@ -169,6 +175,7 @@ async function start() {
   input.add(new Desktop(input, canvas, camera, fight.fighters));
   onScreens(() => { input.paused = busy(); });
   input.on('pause', back);
+  input.on('forms', () => abilities.toggle());
   const loot = setupLoot({ A, pipe, scene, glow: fx, camera, fight, combat, hero, input, keep }), { screen } = loot;
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero, loot.loot) : null;
   // attacks go where the device points; left alone, the hero picks what is in front. A dodge goes the way he is walking
@@ -201,12 +208,13 @@ async function start() {
   const follow = (dt: number) => {
     const k = 1 - Math.exp(-5.5 * dt), lean = boss.lean();
     // with the gear screen open the hero stands close, in the part of the picture it leaves free, facing the player
-    const near = screen.open ? 0.40 : zoomTo, aside = screen.open ? screen.cover * DIST * near * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect : 0;
+    const near = screen.open ? 0.34 : zoomTo, aside = screen.open ? screen.cover * DIST * near * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect : 0;
     if (screen.open && !hero.doing) hero.heading += Math.atan2(Math.sin(0.3 - hero.heading), Math.cos(0.3 - hero.heading)) * k;
     focus.x += (hero.pos.x + hero.vel.x * 0.18 + (screen.open ? aside : lean.x) - focus.x) * k;
     focus.z += (hero.pos.z + hero.vel.z * 0.18 + (screen.open ? 0 : lean.z) - focus.z) * k;
     focus.y = 0.8;
     zoom += (near - zoom) * k;
+    pitch += ((screen.open ? CLOSE : PITCH) - pitch) * k;
   };
   let ticked = 0, waited = 0; // seconds the fight stood still behind the gear screen, so that its own clock never jumps
   const tick = (t: number) => {
@@ -301,7 +309,7 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, loot, enemies, boss, preview, camera, sun, quality, U, tick, mixer, sounds, keys, buttons, settings, set,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, abilities, fall, input, quests, combat, warnings, fight, loot, enemies, boss, preview, camera, sun, quality, U, tick, mixer, sounds, keys, buttons, settings, set,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -354,6 +362,7 @@ async function start() {
   menuSounds();
   const action = new ActionSounds(hero, fight);
   const music = new Music();
+  music.visit(world.map.id); // before the first sound, so another map's music isn't fetched for nothing
   scoreBoss(music);
   soundBoss(() => boss.place);
   music.follow(fight);
@@ -367,7 +376,7 @@ async function start() {
   if (preview) hint.textContent = 'Plays by itself. Take over any time: click to walk or attack, 5 drops one of each rarity.';
   /** Runs once the player has control. Anything that greets a new game belongs here, not at load time. */
   const begin = () => {
-    onMenuKey(() => { if (!travelling) pauseMenu(input); });
+    onMenuKey(() => { if (!travelling) pauseMenu(input, () => abilities.open()); });
     setTimeout(() => { hint.style.opacity = '0'; }, 20000);
   };
   // `?map=`, `?play` and the effects preview go straight in
@@ -387,6 +396,7 @@ async function start() {
     const dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
     last = now;
     requestAnimationFrame(loop);
+    music.visit(world.map.id);
     ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') }, world.awake);
     if (travelling) { quality.pause(); return; }
     if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
