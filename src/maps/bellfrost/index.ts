@@ -3,7 +3,7 @@ import { buildCanyon } from '../../world/canyon';
 import { edgeDist, fbm2, pathDist, smooth, TELEPORTER } from '../../world/layout';
 import { dusty } from '../../world/paving';
 import { Tracks } from '../../world/tracks';
-import type { GroundPaint, Rect } from '../../world/terrain';
+import { GROUND_COLOR, type GroundPaint, type Rect } from '../../world/terrain';
 import type { MapDef } from '../map';
 import { buildLake, ICE_LOOK } from './ice';
 import { BELL, CABIN, CRAGS, LAMPS, LAYOUT, ROADS, SUN_POOLS } from './plan';
@@ -49,8 +49,18 @@ export const bellfrost: MapDef = {
     glimmer: { mote: rgb(0.75, 0.80, 1.0), shaft: rgb(1.0, 0.58, 0.34), lamp: rgb(1.0, 0.48, 0.15) },
   },
   skin: {
-    ground: ['snow.webp', 'snow_n.webp'], textures: ['ice.webp', 'needles.webp'],
+    groundFiles: ['snow.webp', 'snow_n.webp'], textures: ['ice.webp', 'needles.webp'],
     dress: {
+      ground: {
+        fragHead: TRACKED,
+        color: GROUND_COLOR + 'snowK = smoothstep(0.30, 0.55, diffuseColor.b); trod = texture2D(uTracks, (vWPos.xz - uTrackRect.xy)*uTrackRect.zw).r; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66,0.73,0.86), trod);',
+        // footprints dent the light: slope of the print map, turned into view space
+        surface: `{
+          vec2 tuv = (vWPos.xz - uTrackRect.xy)*uTrackRect.zw, e = uTrackRect.zw*0.07;
+          vec2 g = vec2(texture2D(uTracks, tuv + vec2(e.x,0.0)).r - texture2D(uTracks, tuv - vec2(e.x,0.0)).r, texture2D(uTracks, tuv + vec2(0.0,e.y)).r - texture2D(uTracks, tuv - vec2(0.0,e.y)).r);
+          normal = normalize(normal + (viewMatrix*vec4(g.x, 0.0, g.y, 0.0)).xyz*0.9);
+        }`,
+      },
       stone: { snow: 0.80, color: cool(0.55) }, cliffs: { snow: 0.78, color: cool(0.40) + 'diffuseColor.rgb *= 1.45;' }, machines: { snow: 0.62 }, trees: { snow: 0.7 },
       canyon: { snow: 0.70, color: `{
         vec2 q = vec2(vWPos.x + vWPos.z*0.8, vWPos.y*0.55 + (vWPos.z - vWPos.x)*0.5);
@@ -67,21 +77,11 @@ export const bellfrost: MapDef = {
     own: { frost: { ground: 0.5, rim: 0.4, snow: 0.74 }, ice: ICE_LOOK },
   },
   soilMean: 0.54,
-  soil: {
-    fragHead: TRACKED,
-    color: 'snowK = smoothstep(0.30, 0.55, diffuseColor.b); trod = texture2D(uTracks, (vWPos.xz - uTrackRect.xy)*uTrackRect.zw).r; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66,0.73,0.86), trod);',
-    // footprints dent the light: slope of the print map, turned into view space
-    surface: `{
-      vec2 tuv = (vWPos.xz - uTrackRect.xy)*uTrackRect.zw, e = uTrackRect.zw*0.07;
-      vec2 g = vec2(texture2D(uTracks, tuv + vec2(e.x,0.0)).r - texture2D(uTracks, tuv - vec2(e.x,0.0)).r, texture2D(uTracks, tuv + vec2(0.0,e.y)).r - texture2D(uTracks, tuv - vec2(0.0,e.y)).r);
-      normal = normalize(normal + (viewMatrix*vec4(g.x, 0.0, g.y, 0.0)).xyz*0.9);
-    }`,
-  },
   build(A) {
     tracks?.dispose();
     tracks = new Tracks(BOUNDS);
     return [buildLake(A), ...buildProps(A), buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [farPine(3, 0.6), farPine(8, 0.4), farPine(14, 0.75)] })];
   },
-  air: buildWeather,
+  air: (_, pipe) => buildWeather(pipe),
   live(_, hero) { tracks?.walk(hero); },
 };

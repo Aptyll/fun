@@ -27,7 +27,19 @@ function buildGroundMap([minX, minZ, sx, sz]: Rect, groundColor: GroundPaint) {
   U.uGroundRect.value.set(minX, minZ, 1 / sx, 1 / sz);
 }
 
-export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, soil: PatchOptions = {}): THREE.Group {
+/** Paints the ground texture's light and dark onto the map's broad colours. A map that replaces `color` can start with this. */
+export const GROUND_COLOR = /* glsl */ `{
+  vec3 t = diffuseColor.rgb;
+  vec3 t2 = texture2D(map, vMapUv*0.37 + 0.31).rgb;
+  float mx = max(t.r,max(t.g,t.b)), mn = min(t.r,min(t.g,t.b));
+  float leaf = smoothstep(0.35, 0.6, (mx-mn)/max(mx,0.01));
+  vec4 gm = texture2D(uGroundMap, (vWPos.xz - uGroundRect.xy)*uGroundRect.zw);
+  float lum = dot(t, vec3(0.333))/uSoilMean, lum2 = dot(t2, vec3(0.333))/uSoilMean;
+  vec3 c = gm.rgb * mix(lum, lum2, 0.35);
+  diffuseColor.rgb = mix(c, t*0.95, leaf);
+}`;
+
+export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, dress?: PatchOptions): THREE.Group {
   const root = new THREE.Group(), [minX, minZ, sx, sz] = bounds;
   buildGroundMap(bounds, paint);
   U.uGroundTex.value = A.ground;
@@ -52,18 +64,8 @@ export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, soil: 
   g.setIndex(idx);
   g.computeVertexNormals();
   const mat = patch(new THREE.MeshStandardMaterial({ map: A.ground, normalMap: A.groundN, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.95 }), {
-    ...soil,
-    color: /* glsl */ `{
-      vec3 t = diffuseColor.rgb;
-      vec3 t2 = texture2D(map, vMapUv*0.37 + 0.31).rgb;
-      float mx = max(t.r,max(t.g,t.b)), mn = min(t.r,min(t.g,t.b));
-      float leaf = smoothstep(0.35, 0.6, (mx-mn)/max(mx,0.01));
-      vec4 gm = texture2D(uGroundMap, (vWPos.xz - uGroundRect.xy)*uGroundRect.zw);
-      float lum = dot(t, vec3(0.333))/uSoilMean, lum2 = dot(t2, vec3(0.333))/uSoilMean;
-      vec3 c = gm.rgb * mix(lum, lum2, 0.35);
-      diffuseColor.rgb = mix(c, t*0.95, leaf);
-      ${soil.color ?? ''}
-    }`,
+    color: GROUND_COLOR,
+    ...dress,
   });
   const mesh = new THREE.Mesh(g, mat);
   mesh.receiveShadow = true;

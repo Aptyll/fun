@@ -12,7 +12,7 @@ npm run build    # type-check and build to dist/
 Every merge to `main` is built and published to https://aptyll.github.io/fun/ by `.github/workflows/pages.yml`, once GitHub Pages is
 switched on with "GitHub Actions" as its source. That page is public.
 
-Click or hold to walk, or use WASD. Scroll zooms. M turns the music off and on. F shows frame rate and resolution.
+Click or hold to walk, or use WASD. Scroll zooms. M turns all sound off and on. F shows frame rate and resolution.
 Temporary keys, until enemies, potions and combat controls exist: 1 attack (press again to chain three hits), 2 spin, Space dodge roll, 3 get hit, 4 fall and get up, H lose health, J heal.
 
 Stand on the glowing teleporter to travel to the next map. Add `?map=bellfrost` to the address to start there.
@@ -47,9 +47,12 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/game/stats.ts` | The hero's numbers: base values plus named bonuses from gear and upgrades |
 | `src/game/ground.ts` | Walking: standing height, and moving around props, bodies and the cliff edge |
 | `src/game/health.ts` | Hit points, for the hero and enemies |
+| `src/ui/screens.ts`, `theme.css` | Opening, closing and pausing for anything that covers the world, and its look. `docs/MENUS.md` has the markup |
+| `src/game/settings.ts` | What the player chose, such as picture quality, remembered in the browser |
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
-| `src/audio/music.ts` | Plays the score: starts on the first key or click, rests between pieces, remembers M |
+| `src/audio/mixer.ts` | The one way sound gets out: starts on the first key or click, a volume per group (music, ambience, effects, interface), M to mute |
+| `src/audio/music.ts` | Plays the score and rests between pieces |
 | `tools/music/` | The score itself, written as code, and the small orchestra that performs it into `public/music` |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
 | `tools/textures/` | Scripts that paint the ground and noise textures, and the leaf sprays tree crowns are built from |
@@ -66,10 +69,10 @@ Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps
 
 - `layout`: cliff outline, paths, plazas, teleporter, and `relief` to reshape the ground (lakes, drifts, dunes).
 - `mood`: sun, sky, mist, colour grade and lamp colours.
-- `skin.ground` swaps the ground textures (set `soilMean` to their average linear brightness), `skin.dress` adds options to the shared model kits
-  (for example `snow`), `skin.own` loads kits only this map uses, `skin.textures` loads its data textures.
-- `soil`: shader options for the ground. `build`: scenery. `air`: glow drawn after the mist. `live`: runs every frame.
-- `pools`: places without a sun pool are in deep shade. Add viewpoints for the map in `tools/shots.mjs`.
+- `skin.groundFiles` swaps the ground textures (set `soilMean` to their average linear brightness), `skin.dress` adds options to the shared model kits
+  (for example `snow`) and to the ground, `skin.own` loads kits only this map uses, `skin.textures` loads its data textures.
+- `build`: scenery. `air`: glow drawn after the mist. `live`: runs every frame.
+- `pools`: places without a sun pool are in deep shade. `fires`, `lanterns` and `glowPools` add warm or coloured light. Add viewpoints for the map in `tools/shots.mjs`.
 
 ## Music
 
@@ -87,4 +90,5 @@ python3 tools/music/check.py /tmp/stems /tmp/music amber_road  # balance, clashi
 Credits for the recorded instruments: piano from Salamander Grand Piano by Alexander Holm
 ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), strings, horn, winds and harp from VSCO 2 Community Edition by Versilian Studios
 (CC0), guitar and celesta from the MuseScore_General soundfont by S. Christian Collins, Frank Wen and others (MIT).
+Fonts: Alegreya and Fondamento, both SIL OFL (`public/fonts/OFL.txt`).
 The loading screen and `public/credits.html` carry these credits for players: update them when the instruments change.

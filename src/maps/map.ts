@@ -1,12 +1,11 @@
 import type * as THREE from 'three';
-import type { PatchOptions } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
 import type { SkyPlan } from '../sky/sky';
 import type { Assets, Skin } from '../world/assets';
 import type { Lamp } from '../world/dress';
 import type { Glimmer } from '../world/fx';
 import type { Layout } from '../world/layout';
-import type { SunPool } from '../world/light';
+import type { GlowPool, SunPool } from '../world/light';
 import type { GroundPaint, Rect } from '../world/terrain';
 
 /** Every colour and light level that gives a map its weather and time of day. */
@@ -57,7 +56,11 @@ export interface MapDef {
   /** Other warm lights: x, height above ground, z. */
   fires?: [number, number, number][];
   pools: SunPool[];
+  /** Coloured light on the ground without real lights: blossoms, crystals, embers. */
+  glowPools?: GlowPool[];
   ground: GroundPaint;
+  /** Average linear brightness of the ground texture, if the skin brings its own. */
+  soilMean?: number;
   mood: Mood;
   /** Direction the hero's bright edge light comes from. Best on the sun's side, a little behind. */
   edgeFrom?: [number, number, number];
@@ -69,12 +72,8 @@ export interface MapDef {
   skin?: Skin;
   /** Everything specific to the map. Runs after the ground and paving exist. */
   build(A: Assets): THREE.Object3D[];
-  /** Extra glowing things drawn after the mist, such as falling snow. */
-  air?(pipe: Pipeline, A: Assets): THREE.Object3D[];
+  /** Extra objects for the glow layer, drawn after the mist: water, falls, light. `pipe.soft` holds the finished world's depth and colour. */
+  air?(A: Assets, pipe: Pipeline): THREE.Object3D[];
   /** Called every frame with the hero's position. */
   live?(dt: number, hero: THREE.Vector3): void;
-  /** Average linear brightness of the ground texture, if the map brings its own. */
-  soilMean?: number;
-  /** Extra shader options for the ground. */
-  soil?: PatchOptions;
 }
