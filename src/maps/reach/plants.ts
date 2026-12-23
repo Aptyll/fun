@@ -80,7 +80,7 @@ export function buildPlants(A: Assets): THREE.Group {
 
   // cacti stand in small groups away from the road; agaves hug rocks and the road's edge
   const cactus: Record<string, Placement[]> = { cactus_tall: [], cactus_ball: [], cactus_pear: [] }, stand = (n: string, x: number, z: number, s: number) => { cactus[n].push({ m: place(x, heightAt(x, z), z, r() * 6.28, s) }); block(x, z, 0.45 * s); };
-  for (const [x, z] of [[-9.6, 9.6], [-6.8, 14.8], [2.6, 8.4], [-20, 13.6], [-31.4, 12.4], [-39, -6.2], [-33.4, -1.4], [-48, -16.6], [-40, -12], [-57, -1.6], [-27.4, -19.6], [-6.4, -15], [8.2, 0.6], [-51, -9.4]]) {
+  for (const [x, z] of [[-9.6, 9.6], [-6.8, 14.8], [2.6, 8.4], [-31.4, 12.4], [-39, -6.2], [-33.4, -1.4], [-48, -16.6], [-40, -12], [-57, -1.6], [-27.4, -19.6], [-6.4, -15], [8.2, 0.6], [-51, -9.4]]) {
     stand('cactus_tall', x, z, 0.8 + r() * 0.35);
     if (r() < 0.7) stand(r() < 0.5 ? 'cactus_ball' : 'cactus_pear', x + 1 + r() * 0.6, z + r() - 0.3, 0.9 + r() * 0.4);
     if (r() < 0.6) stand('cactus_ball', x - 0.9 - r() * 0.5, z + 0.3 + r() * 0.6, 0.7 + r() * 0.4);
