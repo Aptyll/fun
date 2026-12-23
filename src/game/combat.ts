@@ -48,6 +48,8 @@ export interface Blow {
   crit?: boolean;
   /** Way the blow travels. Left out: from attacker to target. */
   dir?: THREE.Vector3;
+  /** Middle of a blast. The target is pushed away from here instead of from the attacker. */
+  origin?: THREE.Vector3;
   /** Speed in m/s given to a target of weight 1. */
   push?: number;
   /** 1 is a light hit, 1.5 and up a heavy one, below 0.5 a burn or spark that does not pause the action. Sets the size of the effect and the pause. */
@@ -92,7 +94,7 @@ export class Combat {
   private hold = 0;
   private slow = 0;
 
-  constructor(private fx: CombatFx) {}
+  constructor(readonly fx: CombatFx) {}
 
   add(f: Fighter) { this.fighters.add(f); }
   remove(f: Fighter) { this.fighters.delete(f); }
@@ -120,7 +122,8 @@ export class Combat {
     blow = { ...blow };
     this.tell('before', { target, blow });
     const away = new THREE.Vector3();
-    if (blow.from) away.subVectors(target.pos, blow.from.pos).setY(0);
+    const source = blow.origin ?? blow.from?.pos;
+    if (source) away.subVectors(target.pos, source).setY(0);
     else if (blow.dir) away.copy(blow.dir).setY(0);
     if (away.lengthSq() < 1e-6) away.set(0, 0, 1);
     away.normalize();

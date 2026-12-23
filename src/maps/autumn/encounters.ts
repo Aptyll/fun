@@ -13,7 +13,7 @@ export const ENCOUNTERS: Encounter[] = [
     at: [PLAZA.x, PLAZA.z], wake: 7.5, level: 2, waves: [
       [{ kind: 'rustling', x: -36.4, z: -1.6 }, { kind: 'rustling', x: -31.2, z: 4.6 }, { kind: 'lampwright', x: -37.6, z: 0.8 }],
       [{ kind: 'scrapjaw', x: -39.4, z: 0.6 }, { kind: 'rustling', x: -28.2, z: 3.6 }, { kind: 'rustling', x: -30.6, z: -2.6 }],
-      [{ kind: 'scrapjaw', x: -33.6, z: -5.6, elite: true }, { kind: 'ruinbound', x: -39.6, z: 4.6 }, { kind: 'lampwright', x: -30.4, z: -4.4 }, { kind: 'rustling', x: -28.6, z: 1.6 }],
+      [{ kind: 'scrapjaw', x: -33.6, z: -5.6, elite: true, power: 'ringing' }, { kind: 'ruinbound', x: -39.6, z: 4.6 }, { kind: 'lampwright', x: -30.4, z: -4.4 }, { kind: 'rustling', x: -28.6, z: 1.6 }],
     ],
   },
 ];

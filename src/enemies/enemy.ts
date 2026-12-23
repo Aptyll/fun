@@ -13,6 +13,7 @@ import type { Gusts } from './gusts';
 import type { Hazards } from './hazards';
 import type { Shelter } from './shelter';
 import { Body, type Model } from './body';
+import { type Power, type PowerName, TINT, TOUGH } from './powers';
 
 /** What an enemy can see and use. One per game, handed to every enemy. */
 export interface Arena {
@@ -37,9 +38,11 @@ export interface Nature {
   radius: number; height: number; weight: number; scale: number;
   /** How quickly it takes up speed and how quickly it turns. */ nimble: number; turning: number;
   /** Share of the music's heat it brings. */ menace: number;
+  /** Any light blow breaks its balance, unless it is an elite. */ skittish?: true;
 }
 
-export interface Rank { level: number; elite: boolean }
+/** `power`: what an elite can do beyond its kind, see powers.ts. */
+export interface Rank { level: number; elite: boolean; power?: PowerName }
 
 const SHELTERED = 100; // armour: half of every blow gets through
 
@@ -75,6 +78,8 @@ export abstract class Enemy implements Fighter {
   sheltered = 0;
   /** It carries such a light itself, and stands in nobody's. */
   readonly keepsLight: boolean = false;
+  /** Set by whoever places it, when its rank names one. */
+  power: Power | null = null;
   readonly body: Body;
   /** Its sounds: src/audio/foes.ts says which state makes which. */
   protected readonly voice: FoeVoice;
@@ -93,20 +98,22 @@ export abstract class Enemy implements Fighter {
   private shove = new THREE.Vector3();
   private nook = { last: new THREE.Vector3(), idle: 0, detour: 0, side: 1, tries: 0 }; // see `unstick`
   private slant = new THREE.Vector3(); private slanting = new THREE.Vector3(); // tilt away from blows, and how fast it changes
+  private stun = 0; private firmly = 0; // seconds it stays off balance, and seconds until an elite can lose it again
   private delay = 0; // before it reacts to being roused, so a pack does not move as one
   /** Its body has fallen apart and faded. */
   gone = false;
 
   constructor(readonly nature: Nature, model: Model, protected arena: Arena, x: number, z: number, heading: number, rank: Rank) {
-    const s = nature.scale * (rank.elite ? 1.25 : 1), grow = rank.level - 1;
+    const s = nature.scale * (rank.power ? TOUGH.size : rank.elite ? 1.25 : 1), grow = rank.level - 1;
     this.kind = nature.kind; this.surface = nature.surface;
     this.level = rank.level; this.elite = rank.elite;
     this.radius = nature.radius * s; this.height = nature.height * s; this.weight = nature.weight * (rank.elite ? 2 : 1);
-    this.health = new Health(Math.round(nature.health * (1 + 0.18 * grow) * (rank.elite ? 2.4 : 1)));
-    this.damage = nature.damage * (1 + 0.1 * grow) * (rank.elite ? 1.15 : 1);
+    this.health = new Health(Math.round(nature.health * (1 + 0.18 * grow) * (rank.elite ? 2.4 : 1) + (rank.power ? TOUGH.health * (1 + 0.18 * grow) : 0)));
+    this.damage = nature.damage * (1 + 0.1 * grow) * (rank.power ? TOUGH.damage : rank.elite ? 1.15 : 1);
     this.body = new Body(model);
     this.body.root.scale.setScalar(s);
     this.voice = new FoeVoice(this);
+    if (rank.power) this.body.dye(TINT[rank.power]);
     this.pos.set(x, floorAt(x, z), z);
     this.home.copy(this.pos);
     this.heading = heading;
@@ -122,6 +129,19 @@ export abstract class Enemy implements Fighter {
   get asleep() { return this.state === 'asleep'; }
   /** It knows about the hero and means harm. */
   get hunting() { return !this.asleep && this.state !== 'return' && !this.health.dead; }
+  /** Off balance. */
+  get reeling() { return this.state === 'stagger' || this.state === 'reel'; }
+  /** Looking for its chance, so a power may take over for a moment. */
+  get idle() { return this.state === 'stalk'; }
+  /** Out of reach and sight, for example under the sand. */
+  get hidden() { return !this.arena.fight.fighters.has(this); }
+  /** How hard it hits. */
+  get might() { return this.damage; }
+  /** Loses its balance for so many seconds, whatever it was doing. */
+  reel(seconds: number) { if (this.health.dead || this.asleep || this.hidden) return; this.drop(); this.stun = seconds; this.go('stagger'); }
+  /** Stands still and gives itself to its power. */
+  channel(seconds: number) { this.go('channel'); this.trance = seconds; }
+  private trance = 0;
   /** Holds one of the few turns to attack. */
   abstract readonly attacking: boolean;
 
@@ -163,7 +183,16 @@ export abstract class Enemy implements Fighter {
     }
     if (this.asleep) this.delay = 1e-3;
     else if (this.state === 'return') this.go('stalk');
-    else if (!hit.lingering && this.stagger(hit)) { this.drop(); this.go('stagger'); }
+    else if (!hit.lingering && !this.steady(hit) && (this.state === 'channel' || this.stagger(hit))) { this.drop(); this.go('stagger'); }
+  }
+
+  /** Some flinch at every blow. One of them with a power keeps its feet: only a heavy blow breaks its balance, and not twice in a row. */
+  private steady(hit: Hit) {
+    if (this.stun > 0) return true; // it is off balance already
+    if (!this.power || !(this.nature.skittish || this.state === 'channel')) return false;
+    if (hit.power <= 1.4 || this.firmly > 0) return true;
+    this.firmly = 3;
+    return false;
   }
 
   /** What the last blow leaves behind: by default all of its parts, scattered. */
@@ -191,7 +220,10 @@ export abstract class Enemy implements Fighter {
     this.voice.update(dt);
     if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) this.go('wake'); }
     this.want.set(0, 0, 0); this.pace = 0; this.face = null;
+    this.firmly -= dt;
     if (this.state === 'return') this.walkHome(dt);
+    else if (this.stun > 0 && this.reeling) { this.stun -= dt; this.age = Math.min(this.age, 0.18); } // it sways until it finds its feet
+    else if (this.state === 'channel') { this.face = Math.atan2(this.toHero().x, this.toHero().z); if (this.age > this.trance) this.go('stalk'); }
     else if (!this.asleep) this.think(dt);
 
     // --- travel
