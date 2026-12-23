@@ -16,6 +16,7 @@ import type { Gusts } from './gusts';
 import type { Hazards } from './hazards';
 import type { Shelter } from './shelter';
 import { Body, type Model } from './body';
+import type { Life } from './lives';
 import { type Ending, ENDING } from './remains';
 import { type Power, type PowerName, TINT, TOUGH } from './powers';
 
@@ -88,6 +89,8 @@ export abstract class Enemy implements Fighter {
   /** It carries such a light itself, and stands in nobody's. */
   readonly keepsLight: boolean = false;
   slowed = 0;
+  /** What it does while it has not noticed anybody. Left out: it hides as part of the scenery. See lives.ts. */
+  life: Life | null = null;
   /** Set by whoever places it, when its rank names one. */
   power: Power | null = null;
   readonly body: Body;
@@ -161,6 +164,8 @@ export abstract class Enemy implements Fighter {
   get armour() { return this.sheltered > 0.5 ? SHELTERED : 0; }
 
   get asleep() { return this.state === 'asleep'; }
+  /** Asleep and in disguise, not about its own business. */
+  protected get hiding() { return this.asleep && !this.life; }
   /** It knows about the hero and means harm. */
   get hunting() { return !this.asleep && this.state !== 'return' && !this.health.dead; }
   /** Off balance. */
@@ -285,6 +290,7 @@ export abstract class Enemy implements Fighter {
     else if (this.stun > 0 && this.reeling) { this.stun -= dt; this.age = Math.min(this.age, 0.18); } // it sways until it finds its feet
     else if (this.state === 'channel') { this.face = Math.atan2(this.toHero().x, this.toHero().z); if (this.age > this.trance) this.go('stalk'); }
     else if (!this.asleep) this.think(dt);
+    else if (this.life) this.potter(dt);
 
     // --- travel
     const { nimble, turning } = this.nature;
@@ -306,7 +312,21 @@ export abstract class Enemy implements Fighter {
     root.rotation.set(0, this.heading, 0);
     this.rock(real);
     this.animate(dt);
+    if (this.life?.pose(dt, this, this.rolled)) this.plumb();
   }
+
+  /** Goes where its own business takes it. */
+  private potter(dt: number) {
+    const { to, pace, face } = this.life!.next(dt, this.arena.prey[0].pos), way = T.subVectors(to, this.pos).setY(0), d = way.length();
+    this.face = face;
+    if (d < 0.12) return;
+    this.face = Math.atan2(way.x, way.z);
+    this.travel(way.multiplyScalar(1 / d), Math.min(pace, d * 4));
+  }
+  /** It has drawn all of itself in, so there are no limbs to pose. */
+  protected get rolled() { return false; }
+  /** Runs after its life has moved its arms: whatever hangs from them hangs straight again. */
+  protected plumb() {}
 
   /** Every blow rocks the body for a moment, also one that breaks nothing. */
   private rock(dt: number) {

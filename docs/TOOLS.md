@@ -65,6 +65,7 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | `fx.mjs`, `abilities.mjs`, `legends.mjs` | Combat effects, ability forms (*built*) and the powers of gear (*built*), moment by moment |
 | `brawl.mjs` | *Built*. One staged fight on every map, with a number for how clearly enemy warnings stand out |
 | `kill.mjs` | How each enemy ends: later moments side by side, eight at once, or a film |
+| `lives.mjs` | What enemies do before they notice anybody: moments of each round side by side, at game size, close up, in plain black, or as they look up and wake |
 | `windups.mjs` | The pose before each blow: moments side by side, with the warnings, without them, or in plain black |
 | `fight.mjs`, `elites.mjs`, `boss.mjs` | A fight, an elite with a chosen power, each move of a boss |
 | `storm.mjs` | A storm of falling stars with a simple player in it, and how it went |

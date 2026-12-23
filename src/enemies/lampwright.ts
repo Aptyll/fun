@@ -164,7 +164,7 @@ export class Lampwright extends Enemy {
   dispose() { this.shine.out(); super.dispose(); }
 
   protected animate(dt: number) {
-    const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.3 + this.home.z, asleep = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
+    const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.3 + this.home.z, asleep = this.hiding, v = Math.hypot(this.vel.x, this.vel.z);
     const load = state === 'toss' ? ease(0, 0.24, age) : 0, flash = state === 'flash' ? ease(0, 0.24, age) * (1 - ease(FLASH - DROP, FLASH, age)) : 0, hit = state === 'stagger' ? 1 - ease(0.2, 0.6, age) : 0;
     const spent = state === 'spent' ? 1 - ease(SPENT * 0.6, SPENT, age) : 0, struck = state === 'flash' ? ease(FLASH - DROP, FLASH, age) : 0, wake = state === 'wake' ? Math.sin(Math.PI * Math.min(1, age / 0.95)) : 0;
     this.raise = damp(this.raise, flash, struck ? 50 : 20, dt); this.strike = damp(this.strike, struck + spent * 0.5, struck ? 45 : 9, dt);
@@ -199,6 +199,8 @@ export class Lampwright extends Enemy {
     this.set = true;
     this.hang(dt);
   }
+
+  protected override plumb() { this.hang(0); }
 
   /** Both lanterns hang from their hooks and lag behind whatever carries them. */
   private hang(dt: number) {
