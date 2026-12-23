@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const HIT = [0.02, 0.06, 0.14, 0.3];
 const SETS = {
-  metal: { surface: 'metal', times: HIT }, stone: { surface: 'stone', times: HIT }, flesh: { surface: 'flesh', times: HIT }, arcane: { surface: 'arcane', times: HIT },
+  metal: { surface: 'metal', times: HIT }, stone: { surface: 'stone', times: HIT }, leaf: { surface: 'leaf', times: HIT }, ember: { surface: 'ember', times: HIT }, arcane: { surface: 'arcane', times: HIT },
   heavy: { surface: 'metal', power: 2.2, times: HIT },
   drop: { drop: true, times: [0.15, 0.4, 0.56, 0.66, 0.85, 2.4], zoom: 0.62 },
   loot: { drop: true, times: [2.6], zoom: 0.55, wide: true },

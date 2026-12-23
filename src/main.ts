@@ -10,6 +10,7 @@ import { World } from './world/world';
 import { CombatFx } from './world/combatfx';
 import { FxPreview } from './dev/fxpreview';
 import { Music } from './audio/music';
+import { Combat } from './game/combat';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
@@ -106,12 +107,12 @@ async function start() {
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
   const enter = () => { light(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
-  const A = await loadAssets(world.map.skin), hero = new Hero(A, pipe), { spawn } = world.map;
+  const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);
   fx.add(hero.effects);
-  const combat = new CombatFx(pipe, fx), preview = previewFx ? new FxPreview(A, scene, combat, hero) : null;
+  const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero) : null;
 
   resize();
   addEventListener('resize', resize);
@@ -128,7 +129,7 @@ async function start() {
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
-    if (e.code === 'KeyH') hero.health.hit(8 + Math.random() * 14);
+    if (e.code === 'KeyH') fight.strike(hero, { from: null, damage: 8 + Math.random() * 14, kind: 'test' });
     if (e.code === 'KeyJ') hero.health.heal(25);
     if (e.code === 'Digit3') hero.act('hit');
     if (e.code === 'Digit4') hero.act('fall');
@@ -204,7 +205,7 @@ async function start() {
   if (still) {
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, combat, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, combat, fight, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -247,7 +248,7 @@ async function start() {
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false;
   const loop = (now: number) => {
-    const raw = (now - last) / 1000, dt = Math.min(0.05, raw);
+    const raw = (now - last) / 1000, dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
     last = now;
     requestAnimationFrame(loop);
     if (travelling) return;
