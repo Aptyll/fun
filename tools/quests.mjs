@@ -76,6 +76,11 @@ const PLAYS = {
     await go(6); await picture('9-home', 0.9);
     await load(); await go(0.5);
     ok('it is all still there next time', (await quest('bell')).step === 4 && (await stats()).armour === before + 10, await quest('bell'));
+    await walk([-20, 1.0], [ax - 0.6, az + 2.2]);
+    await press(); await go(0.3);
+    const first = await bubble(), hint = [first, ...await listen()];
+    ok('the bell-ringer tells of the sheep', hint.length === 2 && /sheep/.test(hint[0]) && /way on/.test(hint[1]), hint);
+    await press(); await press(); await go(0.3); await picture('10-sheep', 0.7);
   },
   async moonwater() {
     const at = (u, v) => [u * Math.cos(0.3) + v * Math.sin(0.3), -u * Math.sin(0.3) + v * Math.cos(0.3)];
