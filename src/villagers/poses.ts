@@ -104,6 +104,8 @@ export const WORKS = {
   clutch: { length: 1, keys: [{ t: 0, armL: 'heart', armR: 'heart', head: [0.18, 0, 0] }] },
   basket: { length: 1, keys: [{ t: 0, armL: [0.0, -0.44, 0.52], armR: [0.0, -0.44, 0.52], wristL: [-0.7, 0, 0], wristR: [-0.7, 0, 0], spine: [-0.06, 0, 0] }] },
   lantern: { length: 1, keys: [{ t: 0, armR: [0.16, -0.12, 0.66], wristR: [0.4, 0, 0] }], shake: [['armR', 1, 0.02, 0.6]] },
+  /** The same for somebody far too small for it: at arm's length over the head. */
+  overhead: { length: 1, keys: [{ t: 0, armL: [-0.10, 0.86, 0.22], armR: [-0.10, 0.86, 0.22], elbow: [0.3, 0.3], spine: [-0.06, 0, 0], head: [-0.16, 0, 0] }], shake: [['spine', 2, 0.03, 0.9]] },
   /** One end of a long rib or rope on the right shoulder; whoever has the other end walks in step. */
   shoulder: { length: 1, keys: [{ t: 0, armR: [0.10, 0.10, 0.30], elbow: [0, 0.5], spine: [0.06, 0, -0.05], head: [0, 0, 0.08] }] },
 } satisfies Record<string, Work>;

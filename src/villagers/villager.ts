@@ -23,6 +23,8 @@ export interface Manner {
   skirt?: boolean;
   /** How wide awake they look: 1 as usual. */
   awake?: number;
+  /** Brows higher or lower than they were modelled, in eye radii. */
+  brow?: number;
   /** Ears back, 0 to 1, when nothing is the matter, and how lively ears and tail are. */
   ears?: number; lively?: number;
   /** Where the hands are when they have nothing to do. */
@@ -111,7 +113,7 @@ export class Villager {
   private m: Required<Omit<Manner, 'hands'>> & Pick<Manner, 'hands'>;
 
   constructor(readonly def: VillagerLook, x: number, z: number, heading = 0) {
-    this.m = { walk: 1.25, run: 3.2, stride: 1, sway: 0.04, bounce: 1, lean: 0, stoop: 0, wide: 0, toes: 0, hip: 0.4, tug: 0, skirt: false, awake: 1, ears: 0, lively: 1, ...def.manner };
+    this.m = { walk: 1.25, run: 3.2, stride: 1, sway: 0.04, bounce: 1, lean: 0, stoop: 0, wide: 0, toes: 0, hip: 0.4, tug: 0, skirt: false, awake: 1, brow: 0, ears: 0, lively: 1, ...def.manner };
     this.heading = this.want = heading;
     // nobody breathes or blinks in step with anyone else
     let seed = 7;
@@ -426,7 +428,7 @@ export class Villager {
     if (t > this.blinkAt) { const k = (t - this.blinkAt) / 0.17; wink = max(wink, k < 0.4 ? k / 0.4 : 1 - (k - 0.4) / 0.6); }
     f.winkL = f.winkR = clamp(wink, 0, 1);
     f.lid = F.lid * m.awake; f.low = F.low * m.awake; f.droop = F.droop; f.tilt = F.tilt; f.smile = F.smile;
-    f.brow = F.brow + this.talk * 0.16 * max(0, drift(t * 1.7, 6));
+    f.brow = m.brow + F.brow + this.talk * 0.16 * max(0, drift(t * 1.7, 6));
     // syllables: quick, uneven, with short stops between phrases
     const say = max(0, sin(t * 17.3 + 2 * sin(t * 4.1))) * (0.55 + 0.45 * drift(t * 5.3, 2)) * (drift(t * 1.4, 8) > -0.52 ? 1 : 0);
     this.jaw = damp(this.jaw, say, 28, dt);
@@ -456,6 +458,14 @@ export class Villager {
       } else o.matrix.copy(this.root.matrixWorld).invert().multiply(b.joints[bone].bone.matrixWorld).multiply(off);
       o.matrixWorldNeedsUpdate = true;
     }
+  }
+
+  /** Where the end of something long rests on them, in the world: on the right shoulder, or in both hands held up. */
+  rest(out: THREE.Vector3) {
+    if (!this.body) return out.copy(this.pos).setY(this.pos.y + this.def.height * 0.7);
+    const { armR, handL, handR } = this.body.joints, palm = this.body.data.palm;
+    if (this.job === 'overhead') return out.setFromMatrixPosition(handL.bone.matrixWorld).add(here.setFromMatrixPosition(handR.bone.matrixWorld)).multiplyScalar(0.5).setY(out.y + palm * 1.1);
+    return this.at('armR', out, 0, palm * 1.15 + armR.at.y * 0.1, 0);
   }
 
   /** Where a carried thing is, in the body's own space. */
