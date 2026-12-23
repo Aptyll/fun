@@ -57,7 +57,7 @@ export interface Spot { kind: Kind; x: number; z: number; /** Stronger, with a p
 const APART = 0.42; // seconds between two blows, long enough to dodge one and see the next
 const ASIDE = 9; // metres from the hero at which someone else's fight does not concern them
 const FORGET = 21; // metres from the fight at which enemies give up the chase
-const CLOSE = 20; // metres from where the hero starts: these fights must stand before the game begins
+const CLOSE = 14; // metres from where the hero starts: these fights must stand before the game begins
 const REST = 240; // seconds until a beaten fight fills again, once the hero is far away
 const PACK = 4; // from so many enemies on, a fight may bring forth an elite that is not planned
 const CHANCE = { first: 0.3, again: 0.65 }; // of that, on the first visit and when the place has filled again

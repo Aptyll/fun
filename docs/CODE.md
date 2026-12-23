@@ -109,6 +109,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/scenes/` | Story scenes in the game's own world: the opening and the ending. `docs/SCENES.md` shows how to make one |
 | `src/village/` | A village that sleeps in blue dusk until its great lamp burns. `plan.ts` says what one is made of, `dawn.ts` how the light spreads, [VILLAGES.md](VILLAGES.md) the rest |
 | `src/villagers/` | The people of the villages: how they look, move, feel and spend their day. [VILLAGERS.md](VILLAGERS.md) |
+| `src/pet/` | Glim, the lantern owlet: body, behaviour, treats, growth. [PET.md](PET.md) |
 | `src/lore/`, `src/ui/book.ts` | Things to find and read, what people left behind, and the book that keeps it (key B). [LORE.md](LORE.md) says how to add one |
 | `src/talk/` | Conversations as they are written (`conversation.ts`) and the painted portraits beside them. [DIALOGUE.md](DIALOGUE.md) shows how to write one |
 

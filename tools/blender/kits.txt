@@ -41,6 +41,7 @@ wayfinder
 bows
 crooks
 sage
+holds
 nell
 foxes
 linden
