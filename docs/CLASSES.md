@@ -17,7 +17,7 @@ not have yet it borrows from the Emberblade, so it can be built and merged in sm
 ## Rules that hold for every class
 
 - **One ability for each role**, on the same keys: `around`, `arrive`, `ahead`, `guard`, `call`, and the dodge. Gear, sets and powers ask `roleOf(move)` and never
-  name a move, and their words use `called('around')`. That is why every power works for every class. Guard and call are learned on the way (`LEARNED` in `forms.ts`).
+  name a move, and their words use `called('around')`. That is why every power works for every class. Guard and call are learned on the way (`GIFTS` in `src/game/levels.ts`).
 - **Two forms for each ability**, which change its shape and not only its numbers.
 - **The skeleton of `tools/blender/hero.py`**, unchanged. Then all walking, rolling, falling and scene clips work, and so do cloaks, mail and belt charms.
 - **Seen from the game's camera**, 47 degrees up: tell-tale shape in the first glance, eyes visible from above, no copy of another class's outline.

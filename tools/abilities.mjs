@@ -1,14 +1,19 @@
-// Contact sheets of the ability forms and of the two learned abilities, saved to shots/ability-<form>.jpg: a few moments of each, among real enemies.
-// Usage: node tools/abilities.mjs [--class=wayfinder|sage] [--cell=480] [--zoom=0.42] [form | guard | star ...]   (needs playwright and a build; it serves dist/ itself unless given --url)
+// Contact sheets of every ability, plain and in each of its forms, saved to shots/ability-<form>.jpg: a few moments of each, among real enemies.
+// Usage: node tools/abilities.mjs [--class=wayfinder|sage] [--cell=480] [--zoom=0.42] [--steps=4] [--quiet] [whirl | sweep | guard ...]   (needs playwright and a build; it serves dist/ itself unless given --url)
 import { builtGame, flags, names, openBrowser, openGame, savePicture } from './lib/game.mjs';
+// --steps shows the ability as if that many steps had been taken (0 to 4), and --quiet keeps the enemies asleep, so no warnings lie over the picture.
 // `acts`: [second, move, metres away]. Everything points along the road, away from the camera's left.
 const SETS = {
+  whirl: { acts: [[0, 'whirl']], times: [0.08, 0.2, 0.32, 0.46] },
+  leap: { acts: [[0, 'leap', 3]], times: [0.4, 0.55, 0.7, 1.0] },
+  wave: { acts: [[0, 'wave']], times: [0.28, 0.4, 0.55, 0.72], ahead: 3.5, zoom: 0.6 },
+  roll: { acts: [[0, 'roll']], times: [0.12, 0.22, 0.34, 0.5] },
   sweep: { acts: [[0, 'whirl']], times: [0.08, 0.2, 0.32, 0.46] },
   unbroken: { acts: [[0, 'whirl']], times: [0.3, 0.6, 0.95, 1.3] },
   hearth: { acts: [[0, 'leap', 3]], times: [0.4, 0.55, 1.4, 3.2] },
   twice: { acts: [[0, 'leap', 3], [0.7, 'leap', 3]], times: [0.4, 0.55, 1.1, 1.28] },
   fan: { acts: [[0, 'wave']], times: [0.28, 0.4, 0.55, 0.72], ahead: 3.5, zoom: 0.6 },
-  homing: { acts: [[0, 'wave']], times: [0.45, 0.8, 1.0, 1.2], ahead: 3.5, zoom: 0.6 },
+  homing: { acts: [[0, 'wave']], times: [0.36, 0.55, 0.98, 1.2], ahead: 3.5, zoom: 0.6 },
   guard: { acts: [[0, 'guard']], times: [0.12, 0.34, 0.42, 0.55], struck: 0.38 },
   mend: { acts: [[0, 'guard']], times: [0.12, 0.34, 0.46, 0.62], struck: 0.38 },
   carry: { acts: [[0, 'guard']], times: [0.3, 0.8, 1.3, 1.8], struck: 1.25, walk: 1 },
@@ -58,13 +63,14 @@ const SHOWN = { sage: SAGE, wayfinder: WAYFINDER }[flags.class] ?? SETS, game = 
 const page = await openGame(browser, `still&map=autumn&class=${flags.class ?? 'emberblade'}`, { width: cell, height: cell, url: game?.url });
 let t = 30;
 for (const n of names.length ? names : Object.keys(SHOWN)) {
-  const data = await page.evaluate(({ id, S, cell, zoom, t0 }) => {
+  const data = await page.evaluate(({ id, S, cell, zoom, t0, steps, quiet }) => {
     const { hero, enemies, fight, combat, warnings, U, THREE } = fun, still = new THREE.Vector3(), H = -1.9, x = -9, z = 3;
     enemies.clear(); combat.clear();
     hero.forms.fill({ earned: 1e9 }); if (hero.forms.list.some((a) => a.forms.some((f) => f.id === id))) hero.forms.pick(id);
+    if (steps) hero.forms.lit = () => steps; else delete hero.forms.lit;
     hero.place(x, z, H);
     const foes = [[-2.6, 0.5], [-3.6, -1.2], [-1.2, 3.2], [2.6, -1.6], [-4.4, 1.6]].map(([dx, dz]) => S.far ? [dx - 3, dz + (dx > 0 ? 6 : -1)] : [dx, dz]).map(([dx, dz]) => enemies.spawn('rustling', x + dx, z + dz));
-    foes.forEach((f) => { f.health.max = f.health.current = 1e4; f.rouse(); });
+    foes.forEach((f) => { f.health.max = f.health.current = 1e4; if (!quiet || S.struck) f.rouse(); });
     const c = document.createElement('canvas'), g = c.getContext('2d'), acts = S.acts.map((a) => [...a]);
     const cols = S.times.length > 4 ? S.times.length / 2 : S.times.length;
     c.width = cols * cell; c.height = S.times.length > 4 ? cell * 2 : cell;
@@ -83,7 +89,7 @@ for (const n of names.length ? names : Object.keys(SHOWN)) {
     }
     hero.forms.fill(null);
     return c.toDataURL('image/jpeg', 0.92);
-  }, { id: n, S: SHOWN[n], cell, zoom: +(flags.zoom ?? 0.42), t0: (t += 10) });
+  }, { id: n, S: SHOWN[n], cell, zoom: +(flags.zoom ?? 0.42), t0: (t += 10), steps: +(flags.steps ?? 0), quiet: 'quiet' in flags });
   savePicture(`${out}/ability-${n}.jpg`, data);
   console.log(n);
 }

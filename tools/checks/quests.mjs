@@ -8,6 +8,7 @@ export default {
     const speak = () => { for (let i = 0; i < 12; i++) { input.press('interact', 'desktop'); input.release('interact'); if (!talk.with) return; } };
     if (world.map.id !== 'autumn') return 'This check needs to start on the first map';
     if (p.step !== 0 || p.found.length) return 'A new game does not start with the quest unasked';
+    await enemies.enter(world.map.encounters); // earlier checks move and beat them
     hero.place(-3.4, -0.4, 0);
     speak();
     if (p.step !== 1) return 'Barnaby did not give the quest';
