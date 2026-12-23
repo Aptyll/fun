@@ -33,7 +33,7 @@ void main(){
   high = mix(high, 0.22 + 0.25*lump, open);
   // the village's light rolls it back: it heaps up before the edge, then thins from the ground up, and the last of it is gold
   float in_ = uFront.z - length(p - uFront.xy) + (small - 0.5)*2.4, burn = min(uFront.w*2.2, 1.0);
-  float crest = exp(-pow((in_ + 2.2)/2.4, 2.0))*burn, gone = smoothstep(-0.4, 5.0, in_);
+  float heap = (in_ + 2.2)/2.4, crest = exp(-heap*heap)*burn, gone = smoothstep(-0.4, 5.0, in_);
   // here and there it is thinner, and the light falls through in long soft lanes
   vec2 from = p - uFront.xy; float lane = smoothstep(0.50, 0.66, textureLod(uNoise, normalize(from + 0.001)*0.21 + 0.4, 3.0).r)*burn*exp(-max(-in_, 0.0)*0.07);
   high = (high + crest*1.7*(1.0 - open*0.8))*(1.0 - 0.62*lane);
@@ -84,7 +84,7 @@ void main(){
         float slope = m.r - textureLod(tPlan, q + uSunSide*(uRoof > 10.0 ? 4.0 : 1.6)*uPlan.zw, 0.0).r; // falls away toward the light: a bright flank
         float lit = clamp(0.60 - deep*0.20 + slope*(uRoof > 10.0 ? 0.26 : 0.50), 0.0, 1.0);
         vec3 h = p - uHero; float own = exp(-dot(h.xz, h.xz)*0.015);
-        vec3 c = mix(uLow, uHigh, lit) + uGold*(m.b*(0.5 + 0.9*lit) + own*0.30*(0.35 + lit));
+        vec3 c = mix(uLow, uHigh, lit)*(1.0 - vec3(0.0, 0.30, 0.62)*min(m.b, 1.0)) + uGold*(m.b*(0.5 + 0.9*lit) + own*0.30*(0.35 + lit)); // lit gold it gives back little blue, or it would turn pink
         float a = 1.0 - exp(-some*step_*0.95*thin);
         light += c*a*left; left *= 1.0 - a;
         if (left < 0.02) break;
