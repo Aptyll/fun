@@ -63,6 +63,9 @@ export class Quests {
     this.sparks = undefined;
   }
 
+  /** Everyone who stands on this map. */
+  get folk() { return this.errands.flatMap((e) => e.folk); }
+
   /** Resolves once everyone on this map stands in the world. They come by themselves; tests wait for it. */
   async everyone() { await Promise.all(this.errands.flatMap((e) => [...e.folk, ...(e.parts ? [e.parts] : [])]).map((f) => f.arrive())); }
 

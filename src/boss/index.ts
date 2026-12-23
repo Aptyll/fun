@@ -77,6 +77,9 @@ export class BossFights {
     if (this.since > 8 || (this.since > 1 && far < 42)) void this.load();
   }
 
+  /** The post of this map's boss, whether it is here yet or not. */
+  get home() { return POSTS[this.map]?.home; }
+
   /** Where the boss stands, once it is here. */
   get place() { return this.now?.pos; }
 

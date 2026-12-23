@@ -35,6 +35,31 @@ The hero alone is about 67 k. Aim for 15 k triangles or fewer for an enemy that 
 - Large see-through sheets are the dearest effect there is. Prefer several small ones.
 - **Reflections:** `src/maps/moonwater/mirror.ts` is a true mirror for still water. It draws copies of only what stands close enough to show, and only on water pixels. It costs Moonwater up to about 0.5 M triangles and 85 draws, and is switched off on the low level (`pipe.lean`).
 
+## Memory on the graphics card
+
+Weak machines share a little memory between the processor and the graphics card, so what a map keeps there matters as much as what it draws.
+Measured on high at 1920 x 1080 with `npm run build && node tools/memory.mjs` (add `--tour` to travel through all maps in one visit):
+
+| | Before | Now |
+| --- | --- | --- |
+| One map, opened afresh | 911 to 996 MB | about 460 MB in Amber Cliffs |
+| After visiting all five | 1826 MB | 541 MB |
+
+About 240 to 320 MB of that is the frame itself: the picture, its edge smoothing, and the sun shadow maps.
+
+- **Model textures are compressed on the card** as they arrive (`src/world/squeeze.ts`), to a quarter of the size. The published files stay small .webp pictures, because
+  the formats a card reads directly would be about three times the download. Nothing needs to be done for a new model. `src/world/refine.ts` decides when.
+- Bumps keep x and y, and the shader works out z. **Shine keeps only green and blue** (roughness and metal). The `paving` kit is the exception: it keeps red (the height
+  of the stone) and green. If another kit's shader starts to read red from `roughnessMap`, add the kit to `RELIEF` in `refine.ts`.
+- Cards without these formats, and machines that draw with the processor, keep plain textures. `?squeeze` tries it anyway, which is how to check the look here.
+- **When the hero leaves a map**, textures the next one does not use leave the card (`letGo()`), and come back by themselves when something drawn needs them.
+  Textures made outside `openModel()` and `texture()` must be freed by whoever made them, in `dispose()`.
+
+## Building a map
+
+This happens in one go behind the loading screen, so it is a freeze: about 0.7 s on our machine, several times that on a weak one. Ask `pathDist()` and `edgeDist()`
+as often as needed; they are cheap. For dropping things onto rock use `pebbles()` from `src/world/probe.ts`, not a `Raycaster` on the whole model.
+
 ## Quality levels
 
 `src/render/governor.ts` holds the table. The player picks one in the settings, and `auto` is the default.
