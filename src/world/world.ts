@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SOURCES } from '../audio/ambience/sources';
 import type { MapDef } from '../maps/map';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
@@ -31,6 +32,7 @@ export class World {
     const mood = this.sky.live;
     useLayout(map.layout);
     CRACKS.length = 0;
+    SOURCES.length = 0;
     forgetGrass();
     this.shine();
     U.uNoise.value = A.noise;

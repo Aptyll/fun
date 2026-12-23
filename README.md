@@ -51,11 +51,13 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
 | `src/audio/mixer.ts` | The one way sound gets out: starts on the first key or click, a volume per group (music, ambience, effects, interface), M to mute |
+| `src/audio/ambience/` | Wind, water, machine hum and small far-off sounds, all computed while playing, so nothing to download. `beds.ts` says what each map sounds like, `voices.ts` what each machine does; `sounds(kind, x, z)` puts a voice anywhere |
 | `src/input/` | Named actions fed by any device: `input.ts` is what the game reads, `desktop.ts` and `touch.ts` report to it |
 | `src/audio/music.ts` | Plays the score and rests between pieces |
 | `tools/music/` | The score itself, written as code, and the small orchestra that performs it into `public/music` |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
 | `tools/textures/` | Scripts that paint the ground and noise textures, and the leaf sprays tree crowns are built from |
+| `tools/ambience.mjs` | Renders each map's ambience to a WAV and measures its loudness |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
 | `tools/arms.mjs` | Each item held, shouldered and lying under its loot beam |

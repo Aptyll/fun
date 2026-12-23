@@ -11,6 +11,7 @@ import type { FullMood } from './sky/blend';
 import { CombatFx } from './world/combatfx';
 import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
+import { Ambience } from './audio/ambience';
 import { mixer } from './audio/mixer';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
@@ -263,7 +264,9 @@ async function start() {
 
   mixer.listen();
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { hero, mixer, music, input } });
+  let ambience: Ambience | null = null;
+  mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
+  if (query.has('debug')) Object.assign(window, { fun: { hero, mixer, music, input, get ambience() { return ambience; }, travel: (id: string) => travel(MAPS[id]) } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false, drawn = 0;
@@ -271,6 +274,7 @@ async function start() {
     const raw = (now - last) / 1000, dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
     last = now;
     requestAnimationFrame(loop);
+    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling);
     if (travelling) return;
     if (paused()) { input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     t += dt;

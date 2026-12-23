@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sounds } from '../audio/ambience/sources';
 import type { Assets, Kit } from './assets';
 import { block, edgeDist, heightAt, OUTLINE, pathDist, rng, TELEPORTER } from './layout';
 import { instanced, place, type Placement } from './scatter';
@@ -78,6 +79,7 @@ export class Dresser {
 
   machine(n: string, x: number, z: number, ry: number, s = 1, dy = 0, rad = 1) {
     this.put(this.A.machines, n, place(x, heightAt(x, z) + dy, z, ry, s));
+    sounds(n, x, z);
     if (rad) block(x, z, rad);
   }
 
