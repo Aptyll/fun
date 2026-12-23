@@ -1,5 +1,6 @@
 import { around, type PropPlan } from '../../props/plan';
 import type { SunPool } from '../../world/light';
+import { SPRING_CHEST, SPRING_ICE } from './warmspring';
 
 /**
  * What there is to break and find in Bellfrost. Nothing stands by the cabin: that is somebody's home.
@@ -18,10 +19,12 @@ export const FINDS: PropPlan = {
     { id: 'lake', kind: 'chest', x: -2.0, z: 15.0, ry: 0.2, sealed: true, items: 3 },
     { id: 'bells', kind: 'coffer', x: -23.6, z: 12.4, ry: 0.5, sealed: true, best: 'magic' },
     { id: 'pines', kind: 'coffer', x: -27.0, z: -10.0, ry: 0.5, best: 'rare' },
+    SPRING_CHEST,
   ],
   puzzles: [
     { kind: 'lanterns', opens: 'lake', at: [[-10.4, 5.2], [0.4, 10.6], [10.6, 6.0]], seconds: 10 },
     { kind: 'bells', opens: 'bells', at: [[-15.8, 8.6, 0.3], [-25.6, 7.6, 0.2], [-10.8, 13.4, 2.9]] },
+    SPRING_ICE,
   ],
 };
 

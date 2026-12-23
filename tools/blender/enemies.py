@@ -41,6 +41,17 @@ RIG["scrapjaw"] = dict(
     shell_l=("body", (0.35, 0.10, 1.15)), shell_r=("body", (-0.35, 0.10, 1.15)), shell_b=("body", (0, 0.45, 1.15)), stack=("body", (-0.34, 0.20, 1.36)),
     **{k + n: v for n, *q in SCRAP_LEGS for k, v in dict(leg=("body", tuple(scrap_leg(*q)[0])), shin=("leg" + n, tuple(scrap_leg(*q)[1]))).items()})
 
+RIG["ruinbound"] = dict(
+    body=(None, (0, 0.04, 1.06)), chest=("body", (0, 0.10, 1.32)), head=("chest", (0.02, -0.22, 2.26)), heart=("chest", (0, -0.06, 1.86)),
+    slab_l=("chest", (0.88, 0.12, 1.98)), slab_r=("chest", (-0.88, 0.12, 1.98)), sapling=("chest", (0.42, 0.36, 2.22)), rubble=("body", (0, 0.20, 2.0)),
+    arm_l=("chest", (0.92, 0.05, 1.98)), hand_l=("arm_l", (1.18, -0.02, 1.13)), arm_r=("chest", (-0.96, 0.02, 2.14)), hand_r=("arm_r", (-1.24, -0.12, 1.36)),
+    **{k + n: v for n, s in (("_l", 1), ("_r", -1)) for k, v in dict(leg=("body", (s * 0.34, 0.03, 0.92)), shin=("leg" + n, (s * 0.42, -0.12, 0.50))).items()})
+RIG["lampwright"] = dict(
+    body=(None, (0, 0.04, 1.05)), coat=("body", (0, 0.03, 1.55)), cape=("body", (0, 0.02, 1.72)), scarf=("cape", (0.12, 0.14, 1.84)), head=("body", (0, -0.02, 1.88)),
+    arm_l=("body", (0.26, 0.02, 1.62)), hand_l=("arm_l", (0.52, 0.02, 1.34)), lamp=("hand_l", (1.02, -0.42, 2.36)),
+    arm_r=("body", (-0.26, 0.02, 1.62)), hand_r=("arm_r", (-0.50, -0.02, 1.36)), lantern=("hand_r", (-0.57, -0.47, 1.44)),
+    **{k + n: v for n, s in (("_l", 1), ("_r", -1)) for k, v in dict(leg=("body", (s * 0.14, 0.05, 0.62)), shin=("leg" + n, (s * 0.15, 0.0, 0.36))).items()})
+
 
 def on(bone, parts):
     """Marks parts as belonging to a bone."""
@@ -70,6 +81,11 @@ def mats():
           bump=0.35, ao_dist=0.35, cracks=0.85, scale=1.4, rough=0.88)
     paint("mossy", dark="#94898c", mid="#c6b8ac", light="#ece0cc", edge="#fff6e4", cavity="#56465a", top="#e0953c", wear=0.8,
           wear_r=0.04, bump=0.35, ao_dist=0.35, cracks=0.8, scale=1.4, rough=0.88)
+    if LITE:  # the game's sun bleaches pale stone, and the paving is grey: warm sandstone keeps its shape and stands apart
+        sand = dict(dark="#7e5a4a", mid="#b58a62", light="#d8b27e", edge="#f8dfb0", cavity="#442c3a", wear=0.9, wear_r=0.035, bump=0.4, ao_dist=0.4,
+                    cracks=0.9, scale=1.5, rough=0.9, strokes=0.5, pits=0.4, island=0.5)
+        paint("stone", **sand)
+        paint("mossy", **sand, top="#8d9a3a", crisp_top=True)
     paint("moss", dark="#6f8a34", mid="#a2ba4c", light="#d6e07c", edge="#f6f8b8", cavity="#3c4a28", wear=0.3, wear_r=0.01,
           bump=0.08, ao_dist=0.12, scale=2.5, rough=0.75)
     paint("vine", dark="#66703a", mid="#8e9650", light="#bcbf78", cavity="#3c3c28", wear=0.3, wear_r=0.01, bump=0.2, ao_dist=0.1, scale=4)
@@ -392,24 +408,38 @@ def scrapjaw():
 # ------------------------------------------------------------------ ruinbound
 
 def ruinbound():
-    p = []
+    p, at_bone = [], ["body"]
+
+    def to(bone):
+        """Everything added from here on belongs to this bone."""
+        for o in p:
+            if "bone" not in o:
+                o["bone"] = at_bone[0]
+        at_bone[0] = bone
 
     def st(size, seed, at, rot=(0, 0, 0), mat="stone", cuts=9, bevel=0.035):
-        ob = chisel(size, mat, seed, cuts, (0.76, 0.95), bevel)
+        ob = chisel(size, mat, seed, min(cuts, 6) if LITE else cuts, (0.76, 0.95), bevel)
         xf(ob, (0, 0, -size[2] / 2))
         p.append(xf(ob, at, rot))
     # magenta heart seen through the gaps
+    to("heart")
     p.append(ball((0, -0.06, 1.86), (0.30, 0.30, 0.42), "glow"))
+    to("body")
     p.append(tube([(0, 0, 1.55), (0.02, 0.0, 1.2), (0, 0, 1.0)], 0.12, "glow", 8))
     # torso: split chest slabs, wide shoulders, small waist
+    to("slab_r")
     st((0.78, 0.62, 0.74), 1, (-0.54, -0.10, 1.98), (0, -8, 6), "mossy")
+    to("slab_l")
     st((0.70, 0.62, 0.66), 2, (0.54, -0.08, 2.00), (0, 10, -8), "mossy")
+    to("chest")
     st((0.62, 0.52, 0.40), 3, (-0.26, -0.10, 1.50), (0, 6, 0))
     st((0.52, 0.50, 0.38), 4, (0.32, -0.08, 1.52), (0, -8, 4))
     st((1.25, 0.50, 0.85), 5, (0.0, 0.34, 1.98), (10, 0, 0), "mossy")
+    to("body")
     st((0.86, 0.60, 0.40), 6, (0.02, 0.02, 1.06), (0, 3, 0))
     st((0.40, 0.36, 0.34), 7, (0.0, -0.30, 1.02), (12, 0, 45))
     # head: a carved corbel, sunk between the shoulders
+    to("head")
     first = len(p)
     st((0.46, 0.46, 0.52), 8, (0.02, -0.42, 2.38), (10, 5, 4), "stone", 6)
     p.append(xf(box((0.30, 0.03, 0.10), "void", 0), (0.02, -0.645, 2.335), (10, 5, 4)))
@@ -421,19 +451,23 @@ def ruinbound():
     for ob in p[first:]:  # chin up, so the face reads from the game camera
         ob.data.transform(look)
     # left shoulder: a broken arch segment used as a pauldron
+    to("arm_l")
     for k in range(4):
         a = arc(0.42, 0.80, -0.32, 0.32, k * 33 + 2, k * 33 + 31, "mossy", 4, 0.03, 0.04)
         p.append(xf(a, (0.86, 0.10, 1.98), (90, 0, 0)))
     st((0.44, 0.44, 0.44), 10, (0.90, 0.05, 1.98), (0, 20, 0))
     st((0.40, 0.42, 0.62), 11, (1.12, -0.05, 1.47), (6, -14, 0))
+    to("hand_l")
     p.append(ball((1.18, -0.10, 1.13), 0.13, "glow"))
     st((0.54, 0.56, 0.66), 12, (1.25, -0.22, 0.86), (18, -6, 8))
     st((0.36, 0.42, 0.26), 13, (1.28, -0.36, 0.44), (24, 0, 0))
     for k in range(3):
         st((0.13, 0.17, 0.26), 20 + k, (1.14 + k * 0.145, -0.47, 0.24), (24, 0, 0), bevel=0.02, cuts=5)
     # right arm swings a fluted pillar drum on a chain-wrapped wrist
+    to("arm_r")
     st((0.62, 0.62, 0.52), 14, (-0.96, 0.02, 2.18), (0, -18, 10), "mossy")
     st((0.40, 0.42, 0.58), 15, (-1.18, -0.10, 1.68), (14, 14, 0))
+    to("hand_r")
     p.append(ball((-1.24, -0.18, 1.36), 0.14, "glow"))
     st((0.50, 0.52, 0.56), 16, (-1.26, -0.36, 1.14), (38, 6, 0))
     st((0.38, 0.40, 0.32), 17, (-1.26, -0.60, 0.88), (38, 0, 0))
@@ -450,39 +484,54 @@ def ruinbound():
     p.append(aim(arc(0.20, 0.245, 0, 0.02, 0, 360, "glow", 28, 0, 0), c0 + d * 1.972, d))
     p.append(aim(arc(0.17, 0.275, 0, 0.012, 0, 360, "void", 28, 0, 0), c0 + d * 1.972, d))
     # a flowering vine slung across the chest like a sash
+    to("chest")
     pts = [Vector(q) for q in ((-0.98, -0.20, 2.46), (-0.60, -0.50, 2.10), (-0.05, -0.56, 1.70), (0.42, -0.50, 1.38), (0.66, -0.20, 1.18))]
     p.append(tube(pts, [0.035, 0.045, 0.045, 0.04, 0.025], "vine", 8, wobble=0.3))
     vr = random.Random(8)
-    for k in range(34):
-        t = k / 34 * 4
+    leaves = 20 if LITE else 34
+    for k in range(leaves):
+        t = k / leaves * 4
         i = min(int(t), 3)
         o = pts[i].lerp(pts[i + 1], t - i)
         p.append(aim(leaf(vr.uniform(0.13, 0.19), 0.11, vr.choice(["moss", "moss", "leafB"]), 0.25), o, (vr.uniform(-1, 1), -0.75, vr.uniform(-0.9, 0.7)), vr.uniform(-40, 40)))
     # legs
     for s, fy, seed in ((-1, -0.22, 30), (1, 0.16, 40)):
+        if LITE:  # it walks: both knees forward, feet side by side
+            fy = -0.02
+        n = "_l" if s > 0 else "_r"
+        to("leg" + n)
         st((0.44, 0.48, 0.50), seed, (s * 0.38, fy * 0.5 + 0.02, 0.78), (-8 if fy < 0 else 8, s * -8, 0))
-        p.append(ball((s * 0.42, fy * 0.8, 0.50), 0.13, "glow"))
+        to("shin" + n)
+        p.append(ball((s * 0.42, -0.10 if LITE else fy * 0.8, 0.50), 0.13, "glow"))
         st((0.50, 0.54, 0.42), seed + 1, (s * 0.45, fy, 0.30), (0, 0, s * 8), "mossy")
         st((0.60, 0.74, 0.22), seed + 2, (s * 0.46, fy - 0.08, 0.10), (0, 0, s * 8), bevel=0.03)
     # loose rubble held in orbit
+    to("rubble")
     for k, (x, y, z, r) in enumerate(((-0.55, 0.2, 2.72, 0.17), (0.35, 0.35, 2.70, 0.13), (1.62, 0.2, 1.62, 0.12), (-1.62, 0.28, 1.7, 0.14), (0.05, 0.5, 2.92, 0.09))):
         st((r * 1.3, r, r * 1.1), 60 + k, (x, y, z), (k * 40, k * 25, k * 60), bevel=0.012, cuts=8)
     # an autumn sapling rooted in the back, so it carries the forest with it
+    to("sapling")
     rnd = random.Random(4)
     p.append(tube([(0.42, 0.36, 2.25), (0.50, 0.42, 2.55), (0.42, 0.40, 2.85), (0.52, 0.42, 3.05)], [0.07, 0.05, 0.035, 0.015], "bark", 8))
     p.append(tube([(0.47, 0.42, 2.6), (0.66, 0.42, 2.8), (0.74, 0.4, 2.98)], [0.035, 0.025, 0.01], "bark", 8))
     for c, r, n in (((0.46, 0.42, 3.02), 0.28, 60), ((0.76, 0.40, 2.95), 0.20, 36), ((0.30, 0.42, 2.82), 0.16, 26)):
-        for k in range(n):
+        for k in range(n * 2 // 3 if LITE else n):
             dd = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0.25, 0.8))).normalized()
-            L = rnd.uniform(0.13, 0.19)
+            L = rnd.uniform(0.13, 0.19) * (1.2 if LITE else 1)
             p.append(aim(leaf(L, L * 0.75, rnd.choice(["leafA", "leafB", "leafA", "leafC"]), 0.3), Vector(c) + dd * r * rnd.uniform(0.6, 0.95), dd + Vector((rnd.gauss(0, .5), rnd.gauss(0, .5), -0.35)), rnd.uniform(0, 360)))
+    to("")
     return p
 
 
 # ------------------------------------------------------------------ lampwright
 
 def lampwright():
-    p = []
+    p, few = [], 2 if LITE else 1
+
+    def mark(bone, first):
+        for o in p[first:]:
+            if "bone" not in o:
+                o["bone"] = bone
 
     # long work coat, neatly hemmed, over a round boiler of a body
     def coat(grow, z1, r1, gap):
@@ -492,29 +541,38 @@ def lampwright():
             r *= 1 + 0.045 * v * math.sin(a * 8)
             return (math.cos(a) * r, math.sin(a) * r * 0.88 + 0.10 * v * v, 1.66 + (z1 - 1.66) * v)
         return f
-    p.append(sheet(coat(0, 0.34, 0.47, 0.30), 72, 20, "cloak", 0.035))
-    p.append(sheet(lambda u, v: Vector(coat(0.012, 0.34, 0.47, 0.30)(u, 0.93 + 0.075 * v)), 72, 2, "scarf", 0.045))
+    p.append(sheet(coat(0, 0.34, 0.47, 0.30), 72 // few, 20 // few, "cloak", 0.035))
+    p.append(sheet(lambda u, v: Vector(coat(0.012, 0.34, 0.47, 0.30)(u, 0.93 + 0.075 * v)), 72 // few, 2, "scarf", 0.045))
+    mark("coat", 0)
     p.append(xf(lathe([(0.10, 0.45), (0.25, 0.55), (0.29, 0.85), (0.27, 1.2), (0.20, 1.5)], "iron", 20), (0, 0.04, 0)))
     for k in range(4):
         z = 1.40 - k * 0.17
         for s in (-1, 1):
             p.append(ball((s * (0.075 + 0.012 * k), -0.235 - 0.022 * k, z), (0.026, 0.016, 0.026), "brass", sides=10))
+            p[-1]["bone"] = "coat"
     for s in (-1, 1):  # sturdy boots
-        p.append(tube([(s * 0.14, 0.04, 0.62), (s * 0.15, 0.02, 0.34), (s * 0.155, 0.0, 0.14)], [0.085, 0.08, 0.10], "iron", 12))
+        n, first = "_l" if s > 0 else "_r", len(p)
+        p.append(tube([(s * 0.14, 0.05, 0.66), (s * 0.15, 0.0, 0.36)], [0.085, 0.082], "iron", 12 // few))
+        mark("leg" + n, first)
+        p.append(tube([(s * 0.15, 0.0, 0.40), (s * 0.155, 0.0, 0.14)], [0.08, 0.10], "iron", 12 // few))
         p.append(fuse([ball((s * 0.155, -0.02, 0.10), (0.115, 0.13, 0.10), "glove"), ball((s * 0.165, -0.15, 0.075), (0.11, 0.13, 0.078), "glove")], 0.02, 4))
         p.append(xf(box((0.23, 0.42, 0.045), "iron", 0.015), (s * 0.16, -0.08, 0.0)))
         p.append(xf(arc(0.095, 0.125, 0, 0.05, 0, 360, "brass", 16, 0.01, 0.01), (s * 0.153, 0.0, 0.24)))
+        mark("shin" + n, first)
+    first = len(p)
     # short shoulder cape with a scalloped edge
     def cape(u, v):
         a = TAU * u
         r = 0.10 + 0.34 * math.sin(min(1, v) * 1.42)
         return (math.cos(a) * r * 1.12, math.sin(a) * r * 0.84 + 0.02, 1.80 - 0.34 * v ** 1.8 - 0.03 * v * abs(math.sin(a * 6)))
-    p.append(sheet(cape, 96, 12, "cloak", 0.035))
-    p.append(sheet(lambda u, v: Vector(cape(u, 0.90 + 0.11 * v)) + Vector((0, 0, 0.004)), 96, 2, "scarf", 0.045))
+    p.append(sheet(cape, 96 // few, 12 // few, "cloak", 0.035))
+    p.append(sheet(lambda u, v: Vector(cape(u, 0.90 + 0.11 * v)) + Vector((0, 0, 0.004)), 96 // few, 2, "scarf", 0.045))
     # chunky knitted scarf, one end blowing back
-    p.append(tube([(0.19 * math.cos(a), 0.165 * math.sin(a) + 0.0, 1.83 + 0.02 * math.sin(a * 2)) for a in [TAU * k / 12 for k in range(13)]], 0.075, "scarf", 10, ridges=5, ridge=0.10, twist=0.5))
+    p.append(tube([(0.19 * math.cos(a), 0.165 * math.sin(a) + 0.0, 1.83 + 0.02 * math.sin(a * 2)) for a in [TAU * k / 12 for k in range(13)]], 0.075, "scarf", 10, ridges=5, ridge=0.10, twist=0.5, subdiv=4 // few))
     p.append(tube([(0.10, -0.17, 1.80), (0.15, -0.30, 1.66), (0.17, -0.31, 1.48), (0.18, -0.30, 1.30)], [0.055, 0.065, 0.07, 0.075], "scarf", 10, ridges=5, ridge=0.10))
+    mark("cape", first)
     p.append(tube([(0.12, 0.14, 1.84), (0.28, 0.36, 1.86), (0.40, 0.56, 1.76), (0.55, 0.74, 1.80)], [0.055, 0.065, 0.07, 0.075], "scarf", 10, ridges=5, ridge=0.10))
+    p[-1]["bone"] = "scarf"
 
     # head: a street lamp with round spectacles for eyes
     H = [lathe([(0.02, -0.04), (0.13, -0.03), (0.19, 0.02), (0.20, 0.06), (0.05, 0.07)], "brass", 8, 0.01),
@@ -537,15 +595,15 @@ def lampwright():
     M = Matrix.Translation((0, -0.04, 1.90)) @ Matrix.Diagonal((1.3, 1.3, 1.3, 1)) @ Matrix.Rotation(math.radians(-9), 4, "X") @ Matrix.Rotation(math.radians(-7), 4, "Y")
     for o in H:
         o.data.transform(M)
-    p += H
+    p += on("head", H)
 
-    def arm(a, b, c, grip):
+    def arm(n, a, b, c, grip):
         """Sleeve with a turned cuff and a big work glove closed round something at `grip`."""
         a, b, c, grip = Vector(a), Vector(b), Vector(c), Vector(grip)
         d = (c - b).normalized()
-        q = [tube([a, b, c], [0.105, 0.09, 0.115], "cloak", 14), tube([c - d * 0.07, c + d * 0.01], [0.128, 0.135], "scarf", 14), tube([c - d * 0.05, c + d * 0.07], 0.06, "glove", 10)]
+        q = [ball(b, 0.094, "cloak"), tube([b, c], [0.092, 0.115], "cloak", 14 // few), tube([c - d * 0.07, c + d * 0.01], [0.128, 0.135], "scarf", 14), tube([c - d * 0.05, c + d * 0.07], 0.06, "glove", 10)]
         q.append(fuse([ball(c + d * 0.11, 0.082, "glove"), ball(grip, (0.085, 0.085, 0.092), "glove"), ball(grip + Vector((0, -0.05, 0.06)), (0.05, 0.05, 0.045), "glove")], 0.018, 4))
-        return q
+        return on("arm" + n, [tube([a, b], [0.105, 0.09], "cloak", 14 // few)]) + on("hand" + n, q)
 
     def lantern(o, k=1.0):
         q = [lathe([(0.01, 0.0), (0.085, 0.0), (0.10, 0.03), (0.03, 0.05)], "iron", 8, 0.006), ball((0, 0, 0.12), (0.066, 0.066, 0.08), "glow", sides=14),
@@ -556,15 +614,17 @@ def lampwright():
             q.append(tube([(0.08 * math.cos(a), 0.08 * math.sin(a), 0.02), (0.1 * math.cos(a), 0.1 * math.sin(a), 0.21)], 0.009, "brass", 5))
         return [xf(x, o, scale=k) for x in q]
     # one hand holds a lantern out, the other a lamp post for a walking staff
-    p += arm((-0.26, 0.02, 1.62), (-0.50, -0.02, 1.36), (-0.56, -0.28, 1.42), (-0.57, -0.44, 1.46))
-    p += lantern((-0.57, -0.47, 0.98), 1.25)
+    p += arm("_r", (-0.26, 0.02, 1.62), (-0.50, -0.02, 1.36), (-0.56, -0.28, 1.42), (-0.57, -0.44, 1.46))
+    p += on("lantern", lantern((-0.57, -0.47, 0.98), 1.25))
     sx, sy = 0.58, -0.42
-    p += arm((0.26, 0.02, 1.62), (0.52, 0.02, 1.34), (0.56, -0.24, 1.26), (sx, sy, 1.26))
-    p.append(tube([(sx, sy, 0.03), (sx, sy, 1.2), (sx, sy, 2.10), (sx + 0.05, sy, 2.42), (sx + 0.24, sy, 2.56), (sx + 0.42, sy, 2.46), (sx + 0.44, sy, 2.36)], [0.036, 0.034, 0.032, 0.032, 0.030, 0.026, 0.02], "iron", 12, subdiv=6))
+    p += arm("_l", (0.26, 0.02, 1.62), (0.52, 0.02, 1.34), (0.56, -0.24, 1.26), (sx, sy, 1.26))
+    first = len(p)
+    p.append(tube([(sx, sy, 0.03), (sx, sy, 1.2), (sx, sy, 2.10), (sx + 0.05, sy, 2.42), (sx + 0.24, sy, 2.56), (sx + 0.42, sy, 2.46), (sx + 0.44, sy, 2.36)], [0.036, 0.034, 0.032, 0.032, 0.030, 0.026, 0.02], "iron", 12 // few, subdiv=6 // few))
     p.append(lathe([(0.02, 0), (0.075, 0.0), (0.08, 0.03), (0.05, 0.09), (0.04, 0.14)], "brass", 12, 0.006, loc=(sx, sy, 0)))
     for z in (0.55, 0.98, 1.58, 2.02):
         p.append(cyl(0.054, 0.06, "brass", 12, 0.01, loc=(sx, sy, z)))
-    p += lantern((sx + 0.44, sy, 1.99))
+    mark("hand_l", first)
+    p += on("lamp", lantern((sx + 0.44, sy, 1.99)))
     # tool belt: oil can, spare wick tins
     p.append(xf(arc(0.285, 0.325, 0, 0.06, 0, 360, "glove", 28, 0.01, 0.01), (0, 0.04, 1.10), (3, 4, 0), (1.0, 0.92, 1)))
     p.append(xf(box((0.10, 0.03, 0.085), "brass", 0.012), (0, -0.275, 1.09)))
@@ -598,7 +658,7 @@ def build_play(name):
     # limbs stand apart while baking so joints are not painted with each other's shadow; the rest shades itself in place
     out, x = [], 3.0
     for bone, obs in parts.items():
-        limb = bone.split("_")[0] in ("arm", "hand", "leg", "shin", "head", "mortar", "jaw")
+        limb = bone.split("_")[0] in ("arm", "hand", "leg", "shin", "head", "mortar", "jaw", "slab", "lantern", "lamp", "heart")
         out.append(group(bone, obs, (x if limb else 0, 0, 0)))
         x += 2.0 if limb else 0
         print(name, bone, sum(len(p.vertices) - 2 for p in out[-1].data.polygons), "tris", flush=True)
