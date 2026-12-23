@@ -9,14 +9,22 @@ export type Pads = Record<string, [number, number, number, number, number][]>;
 
 export interface Kit { geo: Record<string, THREE.BufferGeometry>; mat: THREE.MeshStandardMaterial }
 export interface Assets {
-  stone: Kit; paving: Kit; cliffs: Kit; canyon: Kit; trees: Kit; machines: Kit; hero: Kit;
+  stone: Kit; paving: Kit; cliffs: Kit; canyon: Kit; trees: Kit; machines: Kit; props: Kit; hero: Kit;
   /** Kits only the current map uses, by name. */
   own: Record<string, Kit>;
+  /** Data textures only the current map uses, by file name. */
+  tex: Record<string, THREE.Texture>;
   pads: Pads; rig: RigData; ground: THREE.Texture; groundN: THREE.Texture; noise: THREE.Texture; leaves: THREE.Texture;
 }
 
-/** How a map changes the shared kits: extra material options for each, and kits of its own. */
-export interface Skin { dress?: Partial<Record<Shared, PatchOptions>>; own?: Record<string, PatchOptions> }
+/**
+ * How a map changes the shared kits: extra material options for each and for the ground, kits of its own,
+ * its own ground texture and normal map (`groundFiles`), and other data textures (`textures`, read back from Assets.tex).
+ */
+export interface Skin {
+  dress?: Partial<Record<Shared | 'ground', PatchOptions>>; own?: Record<string, PatchOptions>;
+  groundFiles?: [string, string]; textures?: string[];
+}
 
 const base = import.meta.env.BASE_URL;
 
@@ -55,7 +63,7 @@ async function download(name: string): Promise<Kit> {
 }
 
 /** A kit with its own copy of the material, so each map can dress it differently. */
-async function kit(name: string, opts: PatchOptions, glow = 1): Promise<Kit> {
+export async function kit(name: string, opts: PatchOptions, glow = 1): Promise<Kit> {
   const { geo, mat } = await file(name), m = mat.clone();
   m.emissiveIntensity = glow;
   return { geo, mat: patch(m, opts) };
@@ -71,7 +79,7 @@ const CANYON_COLOR = `{
 }`;
 const DRESS = {
   stone: { ground: 0.55, rim: 0.35 }, paving: DUSTY, cliffs: { ground: 0.3, rim: 0.4 }, canyon: { rim: 0.22, open: true, color: CANYON_COLOR },
-  trees: { ground: 0.8, rim: 0.4, branch: true }, machines: { ground: 0.25, rim: 0.5 },
+  trees: { ground: 0.8, rim: 0.4, branch: true }, machines: { ground: 0.25, rim: 0.5 }, props: { ground: 0.16, rim: 0.5 },
 } satisfies Record<string, PatchOptions>;
 type Shared = keyof typeof DRESS;
 
@@ -95,11 +103,12 @@ let hero: Promise<Kit> | undefined; // the hero walks through every map, so thei
 
 export async function loadAssets(skin: Skin = {}): Promise<Assets> {
   const worn = (n: Shared, glow = 1) => kit(n, { ...DRESS[n], ...skin.dress?.[n] }, glow);
-  const own = Promise.all(Object.entries(skin.own ?? {}).map(async ([n, o]) => [n, await kit(n, o)] as const));
-  const [stone, paving, cliffs, canyon, trees, machines, heroKit, mine, pads, rig, ground, groundN, noise, leaves] = await Promise.all([
-    worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), worn('trees'), worn('machines', 1.25),
+  const own = Promise.all(Object.entries(skin.own ?? {}).map(async ([n, o]) => [n, await kit(n, o, 1.6)] as const));
+  const [stone, paving, cliffs, canyon, trees, machines, props, heroKit, mine, pads, rig, ground, groundN, noise, leaves, tex] = await Promise.all([
+    worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), worn('trees'), worn('machines', 1.25), worn('props', 1.6),
     (hero ??= kit('hero', { abyss: true, hero: true }, 4)), own,
-    json('trees.json'), json('hero.json'), texture('ground.webp', true), texture('ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
+    json('trees.json'), json('hero.json'), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
+    Promise.all((skin.textures ?? []).map(async (f) => [f, await texture(f, false)] as const)),
   ]);
-  return { stone, paving, cliffs, canyon, trees, machines, hero: heroKit, own: Object.fromEntries(mine), pads, rig, ground, groundN, noise, leaves };
+  return { stone, paving, cliffs, canyon, trees, machines, props, hero: heroKit, own: Object.fromEntries(mine), pads, rig, ground, groundN, noise, leaves, tex: Object.fromEntries(tex) };
 }

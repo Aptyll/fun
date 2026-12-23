@@ -1,6 +1,6 @@
 # Fun
 
-An isometric loot action RPG. Right now it is a visual foundation: one explorable autumn cliff ruin with a walking hero.
+An isometric loot action RPG. Right now it is a visual foundation: two explorable places, an autumn cliff ruin and a snowbound pass, with a walking hero.
 Combat, loot and upgrades come next.
 
 ```sh
@@ -12,11 +12,15 @@ npm run build    # type-check and build to dist/
 Every merge to `main` is built and published to https://aptyll.github.io/fun/ by `.github/workflows/pages.yml`, once GitHub Pages is
 switched on with "GitHub Actions" as its source. That page is public.
 
-Click or hold to walk, or use WASD. Scroll zooms. M turns the music off and on. F shows frame rate and resolution.
-Temporary keys, until enemies, potions and combat controls exist: 1 attack (press again to chain three hits), 2 spin, Space dodge roll, 3 get hit, 4 fall and get up, H lose health, J heal.
+Click or hold to walk, or use WASD. Scroll zooms. M turns all sound off and on. F shows frame rate and resolution.
+On a phone or tablet the left thumb walks and the right one has the buttons; hold attack to keep swinging.
+Right mouse button or 1 attacks toward the mouse; hold it to keep swinging. Space dodges. Q spins, E leaps and slams, R sends a wave of embers.
+Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
+
+Stand on the glowing teleporter to travel to the next map. Add `?map=bellfrost` to the address to start there.
 
 Add `?fx` to the address for the combat effects preview: practice targets that break and drop loot. It plays itself until you take over
-(1 attack, 2 spin, 5 drops one of each rarity). `node tools/fx.mjs` renders each effect moment by moment.
+(5 drops one of each rarity). `node tools/fx.mjs` renders each effect moment by moment.
 
 ## How it is put together
 
@@ -25,10 +29,14 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/render/pipeline.ts` | HDR frame: world, contact shading, layered mist, glow effects, bloom, colour grade |
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
 | `src/maps/` | One folder per map. `map.ts` says what a map consists of; `autumn/plan.ts` holds the outline, paths, sun pools, lamps and crags |
-| `src/world/world.ts` | Builds the current map and frees it on travel. Standing on the teleporter goes to the map's `leadsTo` |
+| `src/sky/` | Time of day: blends a map's moods in place. A map lists its hours in `sky`; `?time=<name>` holds one of them |
+| `src/world/world.ts` | Builds the current map and frees it on travel. Standing on the teleporter goes to the next map in `src/maps/index.ts` |
+| `src/world/tracks.ts` | Footprints pressed into snow (or sand) |
 | `src/world/layout.ts` | Ground questions for the current map: edge distance, path distance, height |
 | `src/world/dress.ts` | Shared prop placing: cliff skirt, teleporter terrace, walls, machinery |
 | `src/world/combatfx.ts` | Hits, sword trails and loot beams, with one colour table for item rarity. `src/dev/fxpreview.ts` shows how to call it |
+| `src/world/telegraph.ts` | Pink warnings on the ground before an enemy's blow: circle, fan, lane and travelling ring |
+| `src/props/` | Breakables, chests, and the bell and lantern puzzles. A map lists its own in `props` (see `plan.ts`; `src/maps/autumn/finds.ts` is an example). One draw call for all of them |
 | `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees, from the map's plan. Scenery only, no collision or shadows |
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
 | `src/world/*` | Terrain, foliage and effects shared by all maps |
@@ -42,18 +50,38 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/game/stats.ts` | The hero's numbers: base values plus named bonuses from gear and upgrades |
 | `src/game/ground.ts` | Walking: standing height, and moving around props, bodies and the cliff edge |
 | `src/game/health.ts` | Hit points, for the hero and enemies |
+| `src/game/fall.ts` | Zero health: the fall, and rising again at the way in |
+| `src/ui/skillrow.ts` | The three abilities beside the health bar, filling up as they become ready |
+| `src/items/art.ts` | Item art by kind and rarity, such as `greatsword-rare`: icon address, blade for the hero's hand, model lying on the ground |
+| `src/ui/screens.ts`, `theme.css` | Opening, closing and pausing for anything that covers the world, and its look. `docs/MENUS.md` has the markup |
+| `src/game/settings.ts` | What the player chose, such as picture quality, remembered in the browser |
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
-| `src/audio/music.ts` | Plays the score: starts on the first key or click, rests between pieces, remembers M |
+| `src/audio/mixer.ts` | The one way sound gets out: starts on the first key or click, a volume per group (music, ambience, effects, interface), M to mute |
+| `src/input/` | Named actions fed by any device: `input.ts` is what the game reads, `desktop.ts` and `touch.ts` report to it |
+| `src/audio/music.ts` | Plays the score and rests between pieces |
 | `tools/music/` | The score itself, written as code, and the small orchestra that performs it into `public/music` |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
 | `tools/textures/` | Scripts that paint the ground and noise textures, and the leaf sprays tree crowns are built from |
-| `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison |
+| `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison; `--map=bellfrost` for another map |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
+| `tools/arms.mjs` | Each item held, shouldered and lying under its loot beam |
 | `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |
 
 Rebuild models with Python 3.13 and `pip install bpy==5.3.1 scikit-image`, then `tools/blender/build_all.sh [kit ...]`.
+Item icons come from the same models: `python3 tools/blender/weapons.py --icons`.
 `node tools/serve.mjs` serves `dist/` under a strict content policy, matching hosted pages.
+
+## Adding a map
+
+Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps/index.ts`. `src/maps/map.ts` explains every field. The useful ones:
+
+- `layout`: cliff outline, paths, plazas, teleporter, and `relief` to reshape the ground (lakes, drifts, dunes).
+- `mood`: sun, sky, mist, colour grade and lamp colours.
+- `skin.groundFiles` swaps the ground textures (set `soilMean` to their average linear brightness), `skin.dress` adds options to the shared model kits
+  (for example `snow`) and to the ground, `skin.own` loads kits only this map uses, `skin.textures` loads its data textures.
+- `build`: scenery. `air`: glow drawn after the mist. `live`: runs every frame.
+- `pools`: places without a sun pool are in deep shade. `fires`, `lanterns` and `glowPools` add warm or coloured light. Add viewpoints for the map in `tools/shots.mjs`.
 
 ## Music
 
@@ -71,4 +99,5 @@ python3 tools/music/check.py /tmp/stems /tmp/music amber_road  # balance, clashi
 Credits for the recorded instruments: piano from Salamander Grand Piano by Alexander Holm
 ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), strings, horn, winds and harp from VSCO 2 Community Edition by Versilian Studios
 (CC0), guitar and celesta from the MuseScore_General soundfont by S. Christian Collins, Frank Wen and others (MIT).
+Fonts: Alegreya and Fondamento, both SIL OFL (`public/fonts/OFL.txt`).
 The loading screen and `public/credits.html` carry these credits for players: update them when the instruments change.
