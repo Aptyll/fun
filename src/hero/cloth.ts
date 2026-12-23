@@ -1,0 +1,138 @@
+import * as THREE from 'three';
+
+export interface Capsule { a: THREE.Vector3; b: THREE.Vector3; r: number }
+export interface ClothTuning {
+  /** Pull back toward the modelled shape, per second, at the top and at the hem. */
+  hold: [number, number];
+  /** Capsules this sheet rests against. */
+  solids: Capsule[];
+  wind: number;
+}
+
+const v = new THREE.Vector3();
+
+/**
+ * Small Verlet sheet. The rest grid follows one bone, the top row is sewn to it, and the rest
+ * swings under gravity, wind and its own momentum. The render mesh is a smooth surface through the grid.
+ */
+export class Cloth {
+  readonly mesh: THREE.Mesh;
+  private p: Float32Array; private prev: Float32Array; private goal: Float32Array;
+  private links: { a: number; b: number; len: number; k: number }[] = [];
+  private idx: Uint16Array; private w: Float32Array; private wu: Float32Array; private wv: Float32Array; private off: Float32Array;
+  private pos: THREE.BufferAttribute; private nor: THREE.BufferAttribute;
+  private fresh = true;
+
+  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly cols: number, readonly rows: number, private rest: number[],
+    origin: THREE.Vector3, private scale: number, private tune: ClothTuning) {
+    const n = cols * rows;
+    this.rest = rest.map((x, i) => x - origin.getComponent(i % 3)); // rest grid measured from its bone
+    this.p = new Float32Array(n * 3); this.prev = new Float32Array(n * 3); this.goal = new Float32Array(n * 3);
+    const link = (a: number, b: number, k: number) => {
+      const d = Math.hypot(rest[a * 3] - rest[b * 3], rest[a * 3 + 1] - rest[b * 3 + 1], rest[a * 3 + 2] - rest[b * 3 + 2]);
+      this.links.push({ a, b, len: d * scale, k });
+    };
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const c = j * cols + i;
+      if (i + 1 < cols) link(c, c + 1, 0.5);
+      if (j + 1 < rows) link(c, c + cols, 0.5);
+      if (i + 1 < cols && j + 1 < rows) { link(c, c + cols + 1, 0.3); link(c + 1, c + cols, 0.3); }
+      if (i + 2 < cols) link(c, c + 2, 0.12);
+      if (j + 2 < rows) link(c, c + 2 * cols, 0.12);
+    }
+    // --- bind each render vertex to the 4x4 grid points around it
+    const uvo = geo.getAttribute('_cloth'), N = uvo.count;
+    this.idx = new Uint16Array(N * 16); this.w = new Float32Array(N * 16); this.wu = new Float32Array(N * 16); this.wv = new Float32Array(N * 16); this.off = new Float32Array(N);
+    const curve = (x: number, count: number) => {
+      const f = Math.min(count - 1 - 1e-5, Math.max(0, x * (count - 1))), i = Math.floor(f), t = f - i, t2 = t * t, t3 = t2 * t;
+      const w = [-t3 + 2 * t2 - t, 3 * t3 - 5 * t2 + 2, -3 * t3 + 4 * t2 + t, t3 - t2].map((q) => q / 2);
+      const d = [-3 * t2 + 4 * t - 1, 9 * t2 - 10 * t, -9 * t2 + 8 * t + 1, 3 * t2 - 2 * t].map((q) => q / 2);
+      const at = [0, 1, 2, 3];
+      if (i === 0) { w[1] += 2 * w[0]; w[2] -= w[0]; w[0] = 0; d[1] += 2 * d[0]; d[2] -= d[0]; d[0] = 0; at[0] = 1; } // extend the edge in a straight line
+      if (i + 2 > count - 1) { w[2] += 2 * w[3]; w[1] -= w[3]; w[3] = 0; d[2] += 2 * d[3]; d[1] -= d[3]; d[3] = 0; at[3] = 2; }
+      return { id: at.map((k) => i - 1 + k), w, d };
+    };
+    for (let q = 0; q < N; q++) {
+      const U = curve(uvo.getX(q), cols), W = curve(uvo.getY(q), rows);
+      this.off[q] = uvo.getZ(q);
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        const o = q * 16 + j * 4 + i;
+        this.idx[o] = (W.id[j] * cols + U.id[i]) * 3;
+        this.w[o] = U.w[i] * W.w[j]; this.wu[o] = U.d[i] * W.w[j]; this.wv[o] = U.w[i] * W.d[j];
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setIndex(geo.index); g.setAttribute('uv', geo.getAttribute('uv'));
+    g.setAttribute('position', (this.pos = new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage)));
+    g.setAttribute('normal', (this.nor = new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage)));
+    this.mesh = new THREE.Mesh(g, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+  }
+
+  reset() { this.fresh = true; }
+
+  step(dt: number, t: number, bone: THREE.Matrix4, floor: number) {
+    const { p, prev, goal, rest, cols, rows, tune } = this, n = cols * rows, s = this.scale;
+    for (let i = 0; i < n; i++) { v.fromArray(rest, i * 3).applyMatrix4(bone).toArray(goal, i * 3); }
+    if (this.fresh) { p.set(goal); prev.set(goal); this.fresh = false; }
+    if (dt <= 0) return;
+    const drag = Math.exp(-3.6 * dt), g = 9.8 * dt * dt;
+    const gust = (0.5 + 0.5 * Math.sin(t * 0.9)) * (0.6 + 0.4 * Math.sin(t * 2.3 + 1)) * tune.wind * dt * dt;
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / cols), o = i * 3, f = row / (rows - 1);
+      if (row === 0) { for (let k = 0; k < 3; k++) { prev[o + k] = p[o + k]; p[o + k] = goal[o + k]; } continue; }
+      const hold = 1 - Math.exp(-(tune.hold[0] + (tune.hold[1] - tune.hold[0]) * Math.sqrt(f)) * dt);
+      const wave = Math.sin(t * 4.1 + (i % cols) * 0.9 - row * 0.6) * 0.5 + 0.8;
+      let dx = (p[o] - prev[o]) * drag - gust * wave * f, dy = (p[o + 1] - prev[o + 1]) * drag - g, dz = (p[o + 2] - prev[o + 2]) * drag + gust * 0.45 * wave * f;
+      const l = Math.hypot(dx, dy, dz), top = 16 * dt;
+      if (l > top) { dx *= top / l; dy *= top / l; dz *= top / l; }
+      prev[o] = p[o]; prev[o + 1] = p[o + 1]; prev[o + 2] = p[o + 2];
+      p[o] += dx + (goal[o] - p[o]) * hold; p[o + 1] += dy + (goal[o + 1] - p[o + 1]) * hold; p[o + 2] += dz + (goal[o + 2] - p[o + 2]) * hold;
+    }
+    for (let it = 0; it < 5; it++) {
+      for (const { a, b, len, k } of this.links) {
+        const A = a * 3, B = b * 3, x = p[B] - p[A], y = p[B + 1] - p[A + 1], z = p[B + 2] - p[A + 2], d = Math.hypot(x, y, z) || 1e-5;
+        const pa = a < cols ? 0 : 1, pb = b < cols ? 0 : 1;
+        if (!pa && !pb) continue;
+        const e = ((d - len) / d) * (k / 0.5) / (pa + pb);
+        p[A] += x * e * pa; p[A + 1] += y * e * pa; p[A + 2] += z * e * pa;
+        p[B] -= x * e * pb; p[B + 1] -= y * e * pb; p[B + 2] -= z * e * pb;
+      }
+      if (it % 2 === 0) this.collide(floor, s);
+    }
+  }
+
+  private collide(floor: number, s: number) {
+    const { p, cols, rows } = this;
+    for (const c of this.tune.solids) {
+      const ax = c.a.x, ay = c.a.y, az = c.a.z, bx = c.b.x - ax, by = c.b.y - ay, bz = c.b.z - az, bb = bx * bx + by * by + bz * bz || 1e-6, r = c.r * s;
+      for (let o = cols * 3; o < cols * rows * 3; o += 3) {
+        const x = p[o] - ax, y = p[o + 1] - ay, z = p[o + 2] - az, t = Math.min(1, Math.max(0, (x * bx + y * by + z * bz) / bb));
+        const nx = x - bx * t, ny = y - by * t, nz = z - bz * t, d2 = nx * nx + ny * ny + nz * nz;
+        if (d2 < r * r) { const d = Math.sqrt(d2) || 1e-4, k = (r - d) / d; p[o] += nx * k; p[o + 1] += ny * k; p[o + 2] += nz * k; }
+      }
+    }
+    for (let o = cols * 3 + 1; o < cols * rows * 3; o += 3) if (p[o] < floor + 0.03) p[o] = floor + 0.03;
+  }
+
+  /** Lays the render mesh over the simulated grid. */
+  skin() {
+    const { p, idx, w, wu, wv, off } = this, P = this.pos.array as Float32Array, Q = this.nor.array as Float32Array, s = this.scale;
+    for (let q = 0, o = 0; q < off.length; q++) {
+      let x = 0, y = 0, z = 0, ux = 0, uy = 0, uz = 0, vx = 0, vy = 0, vz = 0;
+      for (let k = 0; k < 16; k++, o++) {
+        const i = idx[o], a = p[i], b = p[i + 1], c = p[i + 2];
+        x += a * w[o]; y += b * w[o]; z += c * w[o];
+        ux += a * wu[o]; uy += b * wu[o]; uz += c * wu[o];
+        vx += a * wv[o]; vy += b * wv[o]; vz += c * wv[o];
+      }
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const l = Math.hypot(nx, ny, nz) || 1e-6; nx /= l; ny /= l; nz /= l;
+      const h = off[q] * s, sg = h < 0 ? -1 : 1, i = q * 3;
+      P[i] = x + nx * h; P[i + 1] = y + ny * h; P[i + 2] = z + nz * h;
+      Q[i] = nx * sg; Q[i + 1] = ny * sg; Q[i + 2] = nz * sg;
+    }
+    this.pos.needsUpdate = this.nor.needsUpdate = true;
+  }
+}

@@ -7,6 +7,8 @@ export const U = {
   uHero: { value: new THREE.Vector3(0, 0, 0) },
   uGroundMap: { value: null as THREE.Texture | null },
   uGroundRect: { value: new THREE.Vector4() }, // minX, minZ, 1/width, 1/depth
+  uSunMap: { value: null as THREE.Texture | null },
+  uSunRect: { value: new THREE.Vector4() }, // minX, minZ, 1/width, 1/depth
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uPathMap: { value: null as THREE.Texture | null }, // distance to paving in metres, same rectangle as uGroundMap
   uGroundTex: { value: null as THREE.Texture | null },
@@ -19,6 +21,14 @@ export interface PatchOptions {
   /** Light glowing through thin foliage. */
   translucent?: number;
   rim?: number;
+  /** Keeps a character readable: never fully in shade, with a bright edge on the side away from the camera. */
+  hero?: boolean;
+  /** Scenery out in the canyon, beyond the placed sun pools: lit by broad drifting cloud shade, dimmer the deeper it lies. */
+  open?: boolean;
+  /** GLSL value in 0..1 that decides which leaves go first when a crown thins in front of the hero. */
+  keep?: string;
+  /** Trunks and boughs: see-through where they would hide the hero. */
+  branch?: boolean;
   /** Extra GLSL run right after the base colour is known. */
   color?: string;
   /** Extra vertex declarations and body, run before wind. */
@@ -68,14 +78,16 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos; uniform float uTime; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
-        ${o.wind === 'leaf' ? 'varying float vKeep; uniform vec3 uHero;' : ''}
+        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero; float sunlit = 1.0;
+        ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${o.fragHead ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        ${o.wind === 'leaf' ? `{
-          // foliage between the camera and the hero thins out leaf by leaf
+        ${o.wind === 'leaf' || o.branch ? `{
+          // foliage between the camera and the hero thins out leaf by leaf, and boughs turn into a fine screen
           vec3 h = uHero + vec3(0.0,1.0,0.0), ax = normalize(cameraPosition - h), rel = vWPos - h;
           float along = dot(rel, ax), off = length(rel - ax*along);
-          if (vKeep < (1.0 - smoothstep(1.3, 2.9, off))*smoothstep(0.6, 1.8, along)*0.93) discard;
+          float cut = (1.0 - smoothstep(1.3, 2.9, off))*smoothstep(0.6, 1.8, along)*0.97;
+          if (cut > 0.0 && ${o.branch ? 'fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056,0.00583715)))) < cut*0.85' : `${o.keep ?? 'vKeep'} < cut`}) discard;
         }` : ''}
         ${o.color ?? ''}
         ${o.ground ? `{
@@ -89,13 +101,19 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         'getDirectionalLightInfo( directionalLight, directLight );',
         `getDirectionalLightInfo( directionalLight, directLight );
         {
-          // slow cloud and canopy shade gives the big painterly light pools
+          // placed pools of sun, followed up the light direction so crowns and ground agree; slow drift keeps the edges alive
           vec2 q = vWPos.xz - uSunDir.xz/uSunDir.y*vWPos.y;
-          float c1 = texture2D(uNoise, q*0.013 + vec2(uTime*0.0016, -uTime*0.0011)).b;
-          float c2 = texture2D(uNoise, q*0.055 + vec2(-uTime*0.0022, uTime*0.0013)).r;
-          float shade = smoothstep(0.30, 0.62, c1*0.72 + c2*0.28);
-          directLight.color *= mix(0.30, 1.12, shade);
+          float drift = texture2D(uNoise, q*0.055 + vec2(-uTime*0.0022, uTime*0.0013)).r - 0.5;
+          sunlit = ${o.open ? `mix(0.22, 0.80, smoothstep(0.32, 0.62, texture2D(uNoise, q*0.013 + vec2(uTime*0.0016, -uTime*0.0011)).b*0.75 + drift*0.3 + 0.12))*mix(0.55, 1.0, smoothstep(-55.0, -6.0, vWPos.y))`
+            : 'smoothstep(0.12, 0.80, texture2D(uSunMap, (q - uSunRect.xy)*uSunRect.zw).r + drift*0.45)'};
+          ${o.hero ? 'sunlit = max(sunlit, 0.62);' : `vec2 toHero = vWPos.xz - uHero.xz;
+          sunlit = max(sunlit, 0.42*exp(-dot(toHero, toHero)*0.16)); // the hero carries a little light into the shade`}
+          directLight.color *= mix(0.06, 1.25, sunlit)${o.hero ? '*1.3' : ''};
         }`))
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        // canopy that hides the sun hides part of the sky too
+        reflectedLight.indirectDiffuse *= mix(0.52, 1.0, sunlit);
+        reflectedLight.indirectSpecular *= mix(0.45, 1.0, sunlit);`)
       .replace('#include <opaque_fragment>', `
         ${o.translucent ? `{
           vec3 V = normalize(cameraPosition - vWPos);
@@ -106,6 +124,13 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
           vec3 wn = inverseTransformDirection(normal, viewMatrix);
           outgoingLight += (diffuseColor.rgb*0.7+0.12) * vec3(1.0,0.80,0.66) * fr * smoothstep(-0.3,0.8,wn.y) * ${o.rim.toFixed(2)};
+        }` : ''}
+        ${o.hero ? `{
+          // sun-side edge in warm light, a faint violet one opposite
+          float e = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+          vec3 wn = inverseTransformDirection(normal, viewMatrix);
+          float side = dot(wn, vec3(0.62, 0.42, -0.66));
+          outgoingLight += (diffuseColor.rgb*1.05+0.05) * (vec3(5.6,3.5,1.9)*pow(e, 2.6)*smoothstep(0.05,0.55,side) + vec3(0.55,0.60,1.35)*pow(e, 2.4)*smoothstep(0.1,0.8,-wn.x));
         }` : ''}
         #include <opaque_fragment>`);
   };
