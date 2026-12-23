@@ -8,7 +8,7 @@ import { Health } from '../game/health';
 import { GREAT_BELL } from '../maps/bellfrost/bell';
 import { print } from '../maps/bellfrost';
 import { BELL } from '../maps/bellfrost/plan';
-import { PropGlow } from '../props/glow';
+import { PropGlow, Shine } from '../props/glow';
 import { heightAt, type P2 } from '../world/layout';
 import { Echo } from './echo';
 import { Parts } from './parts';
@@ -20,7 +20,7 @@ enum Step { Unasked, Asked, Calling, Home, Done }
 const CRUST = 3; // blows until the ice is off
 const CARRY = 7.5; // seconds a ring is heard out in the snow
 const LIGHT = 5.5; // the hero's own light also leads anyone this close
-const GOLD = new THREE.Color(0.72, 0.38, 0.14), FROST = new THREE.Color(0.30, 0.52, 0.72);
+const FLAME = new THREE.Color(1.0, 0.5, 0.18), GOLD = new THREE.Color(0.72, 0.38, 0.14), FROST = new THREE.Color(0.30, 0.52, 0.72);
 
 // Ansel whispers, in very short sentences, and is sorry about the noise.
 const LINES = {
@@ -55,6 +55,9 @@ export function ringTheBell({ world, hero, fight, log, sparks, talk, pipe, fx, c
   const step = (s: Step) => { p.step = s; log.save(); }, reward = () => hero.stats.set('quest:bell', { add: { armour: 10 } });
   fx.add(glow.mesh, echo.group);
   world.solid.add(ansel.root);
+  // the cabin's window already lights this spot and the map has no lamp to spare, so his lantern shines without one
+  ansel.lamp.removeFromParent();
+  const halo = glow.add(Shine.Halo, ansel.pos, FLAME, 1.3), pool = glow.add(Shine.Pool, ansel.pos, FLAME, 2.8);
 
   // --- the crust of ice, in three pieces that come off one blow at a time
   const crust = [0, 1, 2].map((k) => { const g = Parts.group(swing); g.rotation.y = 0.5; parts.put(g, `bell_ice${k}`); return g; });
@@ -145,6 +148,9 @@ export function ringTheBell({ world, hero, fight, log, sparks, talk, pipe, fx, c
       ansel.flame += ((p.step === Step.Done ? 1 : 0) - ansel.flame) * (1 - Math.exp(-2.5 * dt));
       ansel.speaking = talk.with === ansel;
       ansel.update(dt, t, hero.pos);
+      if (ansel.here) ansel.lanternAt(halo.at);
+      halo.power = ansel.here ? ansel.flame * 0.9 : 0;
+      pool.at.set(halo.at.x, ansel.pos.y + 0.08, halo.at.z); pool.power = halo.power * 0.6;
 
       const fighting = fight.within('enemy', hero.pos, 9).some((f) => !(f as { asleep?: boolean }).asleep);
       const to = talk.with || fighting ? null : p.step === Step.Asked ? foot : p.step === Step.Home ? ansel.pos : null;

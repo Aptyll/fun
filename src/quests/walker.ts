@@ -34,7 +34,7 @@ export class Walker {
     this.hand = Parts.group(this.body, -0.32, TALL[shape] - 0.53, 0.43);
     this.phase = shape * 1.7 + tint.r * 9;
     parts.put(this.body, `walker${shape}`, { tint, ghost: this.solid });
-    parts.put(this.hand, 'walker_lamp', { ghost: this.solid });
+    parts.put(this.hand, 'walker_lamp', { ghost: this.solid, shadow: false });
     parts.put(this.hand, 'walker_glass', { lit: this.flame, ghost: this.solid });
     this.halo = glow.add(Shine.Halo, this.pos, FLAME, 0.9);
     this.pool = glow.add(Shine.Pool, this.pos, FLAME, 2.2);

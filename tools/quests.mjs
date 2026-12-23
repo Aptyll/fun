@@ -107,11 +107,11 @@ const PLAYS = {
   async reach() {
     await go(0.5);
     const [tx, tz] = await person();
-    await walk([-2.6, 3.2], [-8, 6.2], [-15, 6], [tx + 0.6, tz + 1.9]);
+    await walk([-2.6, 3.2], [-8, 6.2], [-13.6, 4.4], [tx + 0.6, tz + 1.9]);
     await press(); await go(0.3); await picture('1-asked', 0.9);
     const said = [await bubble(), ...await listen()];
     ok('the little captain asks', said.length === 3 && (await quest('ship')).step === 1, [said, await quest('ship')]);
-    await walk([-27.4, 4.4], [-33, 1.2]); await go(1); await picture('2-footprints', 0.8);
+    await walk([-20, 3.8], [-27.4, 4.4], [-33, 1.2]); await go(1); await picture('2-footprints', 0.8);
     await walk([-41.4, -3.6], [-44.6, -11.4], [-44, -13.2]); await go(0.2); await picture('3-fan', 0.8);
     ok('the fan offers itself', (await bubble()).includes('Lift the fan'), await bubble());
     await press(); await go(0.5);
@@ -133,7 +133,7 @@ const PLAYS = {
     ok('it costs most of the hero\'s flame, never all', left > 0 && left < full * 0.2, [left, full]);
     await go(1.9); await picture('9a-rising', 1.1); await go(1.8); await picture('9b-away', 1.4); await go(11.6); await picture('9c-home', 1.1);
     await go(8); await picture('9d-landed', 0.9);
-    await walk([tx + 0.6, tz + 1.9]);
+    await walk([-20, 4.6], [tx + 0.6, tz + 1.9]); await go(1); await picture('9e-together', 0.9);
     const before = (await stats()).moveSpeed, told = await listen();
     ok('the thanks and the reward', (await quest('ship')).step === 4 && (await stats()).moveSpeed > before, [told, await quest('ship')]);
     await load(); await go(0.5);

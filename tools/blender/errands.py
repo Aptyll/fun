@@ -306,12 +306,25 @@ PARTS = {
 }
 
 
+# Seen from 30 m away these keep their shape with fewer triangles, and Moonwater has few to spare.
+KEEP = {"sluice": 0.55, "sluice_gate": 0.5, "sluice_wheel": 0.4, "launch": 0.7, "fan": 0.6, "sail": 0.45, "walker0": 0.7, "walker1": 0.7, "walker2": 0.7}
+
+
+def thin(ob, keep):
+    import bpy
+    ob.modifiers.new("d", "DECIMATE").ratio = keep
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.modifier_apply(modifier="d")
+    return ob
+
+
 def build(at=None):
     reset()
     mats()
     out = []
     for i, (n, make) in enumerate(PARTS.items()):
-        out.append(group(n, make(), at[n] if at and n in at else (i * 4.4, 0, 0)))
+        ob = group(n, make(), at[n] if at and n in at else (i * 4.4, 0, 0))
+        out.append(thin(ob, KEEP[n]) if n in KEEP else ob)
     return out
 
 

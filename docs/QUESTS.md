@@ -50,10 +50,10 @@ One quest each, and each is a different kind of thing to do. All four end with t
 | Barnaby | Amber Cliffs | Old tortoise, pedlar | Unhurried, dry, always about the kettle |
 | Ansel | Bellfrost, by the cabin | Very large bear, the bell-ringer. Told to silence the bell, he obeyed and regrets it | Whispers. Very short sentences. Sorry about the noise |
 | Hester | Moonwater Gardens, by the lily pool | Heron, head gardener. Still lays the table for twelve | Exact numbers. Corrects herself. Never rounds |
-| Tamsin | Golden Reach, at the camp | Jerboa, last hand of the sky-ship, in her captain's coat | A rush of ship's words. "Captain says." "Log it" |
+| Tamsin | Golden Reach, by the awning at the ship | Jerboa, last hand of the sky-ship, in her captain's coat | A rush of ship's words. "Captain says." "Log it" |
 | Umber | Glasswood, by the spring | Old mole, glassblower. Taught Tallow and is still fond of him. Nearly blind | Asks more than she tells, trails off. Light is warm or cold, glass rings true or flat |
 
-Each has met Maren, always a little too late to keep her. Their lanterns are dark until a quest lights them through `flame`.
+Keep fights further off than anyone stands to talk, so saying hello never wakes one; `tools/checks/company.mjs` checks it. Each has met Maren, always a little too late to keep her. Their lanterns are dark until a quest lights them through `flame`.
 The later four share paint, eyes, clothes and lanterns from `tools/blender/folkparts.py`; `python ansel.py --preview=FILE --turn=25` shows one in seconds.
 
 ## Adding a quest

@@ -22,5 +22,5 @@ export const TAMSIN: FolkLook = {
   },
 };
 
-/** At the camp in the ship's lee: x, z, facing. */
-export const STAND: [number, number, number] = [-21, 3.4, 0.4];
+/** By the awning in the ship’s lee, out of earshot of the fights on either side: x, z, facing. */
+export const STAND: [number, number, number] = [-15.5, 0.2, 0.4];

@@ -43,12 +43,12 @@ const LINES = {
 const BOAT = { x: -25.4, z: 7.6, turn: 0.22 };
 /** What the launch is missing: where it lies, the footprints that lead there, and where it sits on the launch. */
 const MISSING: { name: string; model: string; route: P2[]; fit: [number, number, number]; carry: [up: number, side: number, tilt: number, turn: number]; lie: [number, number, number, number] }[] = [
-  { name: 'fan', model: 'fan', route: [[-26.4, 4.6], [-33, 1.2], [-41.4, -3.6], [-44.6, -11.4], [-44, -14.4]], fit: [-2.24, 1.02, 0], carry: [1.12, 0, 0, -Math.PI / 2], lie: [0.30, 0, 1.15, 0.6] },
-  { name: 'sail', model: 'sail', route: [[-27.6, 8.4], [-32.6, 8.6], [-34.6, 11.0]], fit: [0.12, 0.98, 0], carry: [0.55, 0.62, 0.45, 0], lie: [0.24, -1.25, 0, 0.5] },
+  { name: 'fan', model: 'fan', route: [[-16.4, 2.0], [-20, 3.8], [-26.4, 4.4], [-33, 1.2], [-41.4, -3.6], [-44.6, -11.4], [-44, -14.4]], fit: [-2.24, 1.02, 0], carry: [1.12, 0, 0, -Math.PI / 2], lie: [0.30, 0, 1.15, 0.6] },
+  { name: 'sail', model: 'sail', route: [[-15.8, 2.6], [-20, 5.2], [-28.4, 5.8], [-32.6, 8.6], [-34.6, 11.0]], fit: [0.12, 0.98, 0], carry: [0.55, 0.62, 0.45, 0], lie: [0.24, -1.25, 0, 0.5] },
 ];
 const SEATS: [number, number, number][] = [[-0.95, 0.38, 0], [-0.35, 0.38, 0.12], [0.72, 0.38, 0]];
 const LANDED: { by: P2; home: P2; tint: string; shape: 0 | 1 | 2 }[] = [
-  { by: [-23.8, 5.6], home: [-19.4, 5.6], tint: '#f0c8a8', shape: 0 }, { by: [-24.6, 5.8], home: [-22.8, 2.6], tint: '#ffd9a0', shape: 2 }, { by: [-23.2, 6.0], home: [-20.4, 6.6], tint: '#c9d2ee', shape: 1 },
+  { by: [-23.8, 5.6], home: [-18.0, 1.4], tint: '#f0c8a8', shape: 0 }, { by: [-24.6, 5.8], home: [-19.0, 0.4], tint: '#ffd9a0', shape: 2 }, { by: [-23.2, 6.0], home: [-17.2, 2.6], tint: '#c9d2ee', shape: 1 },
 ];
 
 /** The stranded crew: bring back what the launch is missing, then give it enough of your own flame for one more flight. */
@@ -61,11 +61,11 @@ export function oneMoreFlight({ world, hero, fight, log, sparks, talk, pipe, fx,
 
   const ground = heightAt(BOAT.x, BOAT.z), rest = new THREE.Vector3(BOAT.x, ground + REST, BOAT.z);
   const boat = Parts.group(world.solid, rest.x, rest.y, rest.z, BOAT.turn), blades = Parts.group(boat, ...MISSING[0].fit), canvas = Parts.group(boat, ...MISSING[1].fit), lamp = { value: 0 };
-  parts.put(Parts.group(world.solid, BOAT.x, ground, BOAT.z, BOAT.turn), 'trestle');
+  parts.put(Parts.group(world.solid, BOAT.x, ground, BOAT.z, BOAT.turn), 'trestle', { shadow: false });
   parts.put(boat, 'launch');
   parts.put(blades, 'fan'); parts.put(canvas, 'sail');
   const lantern = Parts.group(boat, 2.18, 1.66, 0);
-  parts.put(lantern, 'launch_lamp'); parts.put(lantern, 'launch_glass', { lit: lamp });
+  parts.put(lantern, 'launch_lamp', { shadow: false }); parts.put(lantern, 'launch_glass', { lit: lamp });
   const along = (d: number): P2 => [BOAT.x + Math.cos(BOAT.turn) * d, BOAT.z - Math.sin(BOAT.turn) * d];
   for (const d of [-1.6, -0.8, 0, 0.8, 1.6]) block(...along(d), 0.62);
   const bow = new THREE.Vector3(), halo = glow.add(Shine.Halo, rest, FLAME, 1.6), pool = glow.add(Shine.Pool, rest, FLAME, 3.4);
@@ -207,7 +207,7 @@ export function oneMoreFlight({ world, hero, fight, log, sparks, talk, pipe, fx,
             boat.position.copy(rest); boat.rotation.set(0, BOAT.turn, 0);
             combat.dust(rest, 'stone', 12);
             sounds.play('chest.shut', { at: rest, pitch: -5, gain: 3 });
-            saved.forEach((w, i) => { const { by, home } = LANDED[i]; w.stand(...by, w.heading, true); w.walk([home], face(home)); });
+            saved.forEach((w, i) => { const { by, home } = LANDED[i]; w.stand(...by, w.heading, true); w.walk([[-20, 4.2], home], face(home)); });
           }
         }
       }
