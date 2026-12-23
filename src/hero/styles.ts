@@ -90,7 +90,7 @@ const pierce = clip('pierce', flurry.keys[flurry.keys.length - 1].p, [
   [0.38, { trail: 0 }],
   [0.48, { hip: [0, -0.33, 0.14], grip: [-0.1, 1.36, 0.68] }],
   [0.8, { hip: [0, -0.13, -0.05], hipR: [0.02, -0.7, 0], spine: [0.02, -0.3, 0.03], head: [0.02, 0.62, 0], grip: [-0.3, 1.46, 0.16], blade: [0.42, 0.06, 0.9], free: [0.36, 1.12, 0.36], elbow: [0.25, 0.1], footL: [0, 0, 1.24, 0, 0.05], footR: [-0.05, 0, 0.62, 0.1, -0.9] }],
-], { free: 0.46, strikes: [0.25] });
+], { free: 0.4, strikes: [0.25] });
 
 const BLOWS = { reap, fell, nick, flick, flurry, pierce } satisfies Record<string, Clip>;
 export type StyleMove = keyof typeof BLOWS;
@@ -99,12 +99,12 @@ export const CLIPS = { ...MOVES, ...BLOWS };
 
 /** What each of these blows does, as in attacks.ts. Written for the speed and strength their blades add in src/loot/items.ts. */
 export const STYLE_ATTACKS: Record<StyleMove, Attack> = {
-  reap: { damage: 1.8, reach: 2.6, ahead: 0, arc: 2.1, push: 6, power: 1.5, across: 1, step: 1.2, pace: 0.4, firm: true },
-  fell: { damage: 3, reach: 2, ahead: 1.7, arc: Math.PI, push: 8, power: 2.1, step: 1, firm: true, closes: true, crack: 1.3 },
+  reap: { damage: 1.6, reach: 2.6, ahead: 0, arc: 2.1, push: 6, power: 1.5, across: 1, step: 1.2, pace: 0.5, firm: true },
+  fell: { damage: 2.65, reach: 2, ahead: 1.7, arc: Math.PI, push: 8, power: 2.1, step: 1, pace: 0.3, firm: true, closes: true, crack: 1.3 },
   nick: { damage: 0.85, reach: 2.3, ahead: 0, arc: 0.85, push: 1.5, power: 0.8, across: 1, step: 1.3, pace: 0.92 },
   flick: { damage: 0.85, reach: 2.3, ahead: 0, arc: 0.85, push: 1.5, power: 0.8, across: -1, step: 1.3, pace: 0.92 },
   flurry: { damage: 0.75, reach: 2.3, ahead: 0, arc: 0.95, push: 1.5, power: 0.8, across: 1, step: 1.3, pace: 0.92 },
-  pierce: { damage: 2.3, reach: 3.5, ahead: 0, arc: 0.14, push: 5, power: 1.5, range: 5, step: 1.6, closes: true },
+  pierce: { damage: 2.1, reach: 3.5, ahead: 0, arc: 0.14, push: 5, power: 1.5, range: 5, step: 1.6, pace: 0.6, closes: true },
 };
 
 export interface Style {
