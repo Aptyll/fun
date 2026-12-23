@@ -185,12 +185,15 @@ Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps
 
 ## Music
 
-Seven original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
+Twelve original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
 one, built on the same call upside down. *Sparks on the Road* is the fight theme: Amber Road's waltz at a gallop, in two layers that the game
 fades between as a fight grows. *The Gatewarden* is the boss: the upside-down call as something heavy and sad, in three parts, with an ending
 where both forms of the tune meet. *The Great Snuffer* is the last boss, a heavy waltz for a lamp on three legs: the call A, D, E, F, put out
 on its last note, with a second layer that fades as its lamps go out. Freed, it leaves that note unplayed for the next piece. *One Flame* is the ending, written second by second to its scene.
-*First Light* is Bellfrost's own theme, a slow carol on the same call. Maps are given their pieces in `WALKS` at the top of `src/audio/music.ts`, and a
+Each land has its own: *First Light* (Bellfrost, a slow carol), *The Moon in the Water* (Moonwater Gardens, a nocturne), *Sails over Sand* (Golden Reach,
+a walking guitar) and *Honey and Glass* (Glasswood, in five). A village is silent until its lamp is lit; then Hearthwick has *A Light in the Window*.
+*The Lamp Is Lit* belongs to the scene between the two, `music.scene('relight')`. When its film changes, change the seconds in `MOMENTS` at the top of
+`tools/music/the_lamp_is_lit.py` and build that piece again. Maps are given their pieces in `WALKS` at the top of `src/audio/music.ts`, and a
 map's theme downloads only on that map. Maps without one share Amber Road and Above the Mist.
 
 `src/audio/music.ts` moves between them. Fights start on the next beat of the exploration piece and leave at the end of a bar. The game calls
