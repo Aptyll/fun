@@ -15,6 +15,9 @@ One key is shown at a time (`path()` in `src/hero/forms.ts` says what it holds; 
 whole path fits a window 720 pixels high. The next step then opens right below, and the player stays on the key: several sparks in a row are one press each. A
 place without steps is left out. If a key has two abilities, both stand at the top and share the sparks below them.
 
+While the player only watches, the hero goes through the open step by himself: the ability as it is, then each choice, with its card lit thinly. So a level 2
+hero's first visit explains itself without a press.
+
 Nothing looks chosen before the player chose it: a choice that is only pointed at gets a thin line. Undo and Back never move.
 
 **Pressing.** Mouse: point to try, click to take; the second click of a double click is ignored, because the next step may have opened under it. Keys: left and

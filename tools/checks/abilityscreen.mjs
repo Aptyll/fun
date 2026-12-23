@@ -82,6 +82,13 @@ export default {
     key('Backspace'); key('Backspace');
     if (forms.mastery('whirl') || !forms.has('sweep')) return 'Undo did not go back one by one';
   }),
+  'a new player who only watches is shown each choice in turn, and none is taken': () => withAbilities(60, ({ forms, practice, root }) => {
+    const draw = fun.pipe.render, seen = [];
+    fun.pipe.render = () => {};
+    try { for (let i = 0; i < 60 * 16; i++) { practice.frame(1 / 60); const id = root.querySelector('.card.shown')?.dataset.choice ?? 'plain'; if (seen.at(-1) !== id) seen.push(id); } } finally { fun.pipe.render = draw; }
+    if (!`${seen}`.startsWith('plain,sweep,unbroken,plain')) return `He showed ${seen.join(', ')}`;
+    if (forms.lit('around') || forms.sparks !== 1) return 'Watching placed the spark';
+  }),
   'a double click makes one choice, not two': () => withAbilities(430000, ({ forms, root }) => {
     for (const detail of [1, 2]) root.querySelector('.card').dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
     if (forms.lit('around') !== 1) return `It lit ${forms.lit('around')} steps`;
