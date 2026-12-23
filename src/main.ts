@@ -30,11 +30,13 @@ import { type Find, Props } from './props/props';
 import { Fall } from './game/fall';
 import { onSetting } from './game/settings';
 import { Hero } from './hero/hero';
+import { remember } from './hero/forms';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { Touch } from './input/touch';
+import { AbilityScreen } from './ui/abilities';
 import { Caption } from './ui/caption';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
@@ -134,6 +136,9 @@ async function start() {
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
   const skills = new SkillRow(hero, [{ move: 'whirl', key: 'Q' }, { move: 'leap', key: 'E' }, { move: 'wave', key: 'R' }], document.querySelector('#health')!);
+  if (!still && !previewFx) remember(hero.forms);
+  const abilities = new AbilityScreen(hero.forms);
+  fight.on('death', ({ target }) => { if (target.side === 'enemy' && !(target as { noLoot?: boolean }).noLoot) hero.forms.learn(target.health.max); });
   let home = spawn; // where the hero comes back after falling
   const fall = new Fall(fight, hero, () => {
     hero.place(home.x, home.z, home.heading);
@@ -282,7 +287,7 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, enemies, boss, preview, camera, sun, quality, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, abilities, fall, input, combat, warnings, fight, enemies, boss, preview, camera, sun, quality, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -346,7 +351,7 @@ async function start() {
   if (preview) hint.textContent = 'Plays by itself. Take over any time: right click attacks, 5 drops one of each rarity, WASD or click to walk.';
   /** Runs once the player has control. Anything that greets a new game belongs here, not at load time. */
   const begin = () => {
-    onMenuKey(() => { if (!travelling) pauseMenu(input); });
+    onMenuKey(() => { if (!travelling) pauseMenu(input, () => abilities.open()); });
     setTimeout(() => { hint.style.opacity = '0'; }, 20000);
   };
   // `?map=`, `?play` and the effects preview go straight in

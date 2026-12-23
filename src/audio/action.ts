@@ -53,12 +53,12 @@ export class ActionSounds {
     fight.on('hit', (h) => this.blow(h));
   }
 
-  private blow({ target, at, power, fatal, crit, echo }: Hit) {
+  private blow({ target, at, power, fatal, crit, echo, lingering }: Hit) {
     if (target === this.hero) { sounds.play('hurt', { gain: power > 1.4 ? 2 : 0 }); return; }
     // a sweep through a crowd should sound wide, not five times as loud
     this.together = this.clock - this.lastBlow < 0.06 ? this.together + 1 : 0;
     this.lastBlow = this.clock;
-    const prop = target.side === 'prop', gain = (echo ? -6 : 0) - (prop ? 4 : 0) - Math.min(9, this.together * 3);
+    const prop = target.side === 'prop', gain = (lingering ? -14 : echo ? -6 : 0) - (prop ? 4 : 0) - Math.min(9, this.together * 3);
     sounds.play(`hit.${target.surface}`, { at, gain });
     if (crit) sounds.play('hit.crit', { at, gain });
     if (fatal && !prop) sounds.play(BREAKS[target.surface], { at, gain, delay: 0.03 });

@@ -51,6 +51,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |
 | `src/hero/gait.ts` | Walk, run, sidestep and backpedal, driven by real speed so planted feet stay put |
 | `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging tail of the hood |
+| `src/hero/forms.ts`, `formplay.ts`, `formfx.ts` | Ability forms: the two ways each ability can grow and when choices open; what they do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K) |
 | `src/hero/cloth.ts` | Cape, coat tails and tabard simulation |
 | `src/hero/effects.ts` | Slam burst, eye glow and the embers the hero sheds in a fight |
 | `src/game/combat.ts` | Who can be hurt (`Fighter`), landing blows (`strike`), and events for everyone who reacts: `before`, `hit`, `death`, `evade`, `act`, `swing`, `revive` |
@@ -85,6 +86,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/check.mjs` | The automatic check on every pull request: starts, walks, attacks, crosses every map, download size. Rules live in `tools/checks/` |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison; `--map=bellfrost` for another map |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
+| `tools/abilities.mjs` | Contact sheets of every ability form among enemies |
 | `tools/fight.mjs` | Plays and photographs fights with a scripted hero, or prints how they went |
 | `tools/boss.mjs`, `bossbot.mjs` | Contact sheets of each boss move, and a test player that fights it many times and prints how it went |
 | `tools/gamepad.mjs` | Checks controller support with a simulated controller |

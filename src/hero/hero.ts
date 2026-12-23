@@ -5,10 +5,12 @@ import type { Combat, Fighter, Hit } from '../game/combat';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
 import { HERO_BASE, Stats } from '../game/stats';
-import { AIRBORNE, ATTACKS, LEAP, TEMPO, WAIT } from './attacks';
+import { AIRBORNE, type Attack, ATTACKS, LEAP, TEMPO, WAIT } from './attacks';
 import { Cloth, type Capsule } from './cloth';
 import { EmberWave, Impact, SpiritFire } from './effects';
 import { SwordTrail } from '../world/combatfx';
+import { FormPlay } from './formplay';
+import { Forms } from './forms';
 import { ease, stepLegs, strideLength, swingArms } from './gait';
 import { COMBO, GUARD, MOVES, REST, TRAIL, type Move } from './moves';
 import { AT, mix, sample, SIZE, type Pose } from './pose';
@@ -29,6 +31,8 @@ export class Hero implements Fighter {
   readonly vel = new THREE.Vector3();
   readonly stats = new Stats({ ...HERO_BASE });
   readonly health = new Health(HERO_BASE.health);
+  /** The forms the player gave the abilities. */
+  readonly forms = new Forms();
   heading = 2.2;
   private shove = new THREE.Vector3(); // sliding from a blow
   readonly rig: Rig;
@@ -59,6 +63,7 @@ export class Hero implements Fighter {
   private clock = 0;
   private hurtAt = -99; private flinchAt = -99;
   private waves: EmberWave;
+  private play: FormPlay;
   private combo = 0;
   private comboUntil = 0;
   private out = REST.slice();
@@ -114,6 +119,12 @@ export class Hero implements Fighter {
     this.waves = new EmberWave(pipe);
     this.eyes = A.rig.eyes.map((e) => new THREE.Vector3(...e));
     this.effects.add(this.trail.mesh, this.impact.group, this.fire.group, this.waves.mesh);
+    this.play = new FormPlay(pipe, this, combat, this.forms, {
+      cut: (move, target, how) => this.cut(move, target, how),
+      hasten: (seconds) => { for (const m of ['whirl', 'leap', 'wave'] as const) if (this.again[m]) this.again[m] -= seconds; },
+    });
+    this.effects.add(this.play.group);
+    this.forms.watch((opened) => { if (opened) this.play.flare(); });
   }
 
   static floor(x: number, z: number) { return floorAt(x, z); }
@@ -123,6 +134,8 @@ export class Hero implements Fighter {
   get down() { return this.health.dead || this.move === 'fall'; }
   /** The move being played, or null while standing and walking. */
   get doing() { return this.move; }
+  /** How far into that move, in clip seconds. */
+  get moveAge() { return this.moveT; }
   /** 0 to 1 over a left and a right step. The left foot lands at 0, the right at a half. */
   get stride() { return this.phase; }
   get safe() { return (this.move === 'roll' && this.moveT < 0.42) || this.move === 'rise'; }
@@ -130,8 +143,11 @@ export class Hero implements Fighter {
   /** 0 just after use, up to 1 when the move can be used again. */
   ready(m: Move) {
     const wait = this.wait(m);
-    return wait ? Math.min(1, Math.max(0, 1 - ((this.again[m] ?? 0) - this.clock) / wait)) : 1;
+    return wait ? Math.min(1, Math.max(0, 1 - this.left(m) / wait)) : 1;
   }
+
+  /** Seconds until a move may start again; zero or less when it may. */
+  private left(m: Move) { return m === 'leap' && this.play.encore ? 0 : (this.again[m] ?? 0) - this.clock; }
 
   private wait(m: Move) { return m === 'roll' ? this.stats.now.dodgeWait : (WAIT[m] ?? 0) / Math.max(0.1, this.stats.now.haste); }
 
@@ -143,7 +159,7 @@ export class Hero implements Fighter {
     if (this.down) { if (m === 'rise') this.begin('rise'); return; }
     if (m === 'rise') return;
     if (m === 'hit' || m === 'fall') { this.begin(m); return; } // being struck interrupts anything
-    if (m !== 'attack' && (this.again[m] ?? 0) - this.clock > 0.25) return; // pressed far too early
+    if (m !== 'attack' && this.left(m) > 0.25) return; // pressed far too early
     if (m === 'attack' && this.queued && this.queued.move !== 'attack') return; // holding attack must not push out an ability
     this.queued = { move: m, aim, far };
   }
@@ -168,6 +184,7 @@ export class Hero implements Fighter {
     this.move = this.queued = this.aim = null;
     this.lunge = 0;
     this.waves.clear();
+    this.play.clear();
     this.again = {};
     this.hurtAt = this.flinchAt = -99;
     this.combo = this.phase = this.turn = this.alert = this.alertFor = 0;
@@ -203,6 +220,7 @@ export class Hero implements Fighter {
     }
     this.move = m; this.moveT = 0; this.traveled = 0; this.queued = null;
     this.again[m] = this.clock + this.wait(m);
+    this.play.begin(m);
     this.alertFor = m === 'roll' ? this.alertFor : 4.5;
     this.combat.tell('act', { hero: this, move: m });
     if (m === 'rise' && this.health.dead) { this.health.heal(this.health.max); this.again = {}; this.combat.tell('revive', this); }
@@ -230,16 +248,17 @@ export class Hero implements Fighter {
 
   /** Lands the blow of the current attack on everything it covers. */
   private land(move: Move) {
-    const A = ATTACKS[move], { now } = this.stats;
-    if (!A) return;
+    const { now } = this.stats;
+    if (!ATTACKS[move]) return;
+    const A = this.play.shape(move);
     const at = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(A.ahead).add(this.pos);
     this.combat.tell('swing', { hero: this, move, at, heading: this.heading });
-    if (move === 'wave') { this.waves.send(this.pos, this.heading, now.reach); return; }
-    for (const side of ['enemy', 'prop'] as const) for (const target of this.combat.within(side, at, A.reach * now.reach, this.heading, A.arc)) this.cut(move, target);
+    if (move === 'wave') { this.play.send(this.waves, now.reach); return; }
+    for (const side of ['enemy', 'prop'] as const) for (const target of this.combat.within(side, at, A.reach * now.reach, this.heading, A.arc)) this.cut(move, target, A);
   }
 
-  private cut(move: Move, target: Fighter) {
-    const A = ATTACKS[move]!, { now } = this.stats, crit = Math.random() < now.critChance, to = target.pos.clone().sub(this.pos).setY(0).normalize();
+  private cut(move: Move, target: Fighter, A: Attack) {
+    const { now } = this.stats, crit = Math.random() < now.critChance, to = target.pos.clone().sub(this.pos).setY(0).normalize();
     const dir = A.across ? new THREE.Vector3(to.z, 0, -to.x).multiplyScalar(A.across).addScaledVector(to, 0.55).setY(0.12) : to.setY(-0.5); // the way the edge travels
     this.combat.strike(target, { from: this, kind: move, crit, dir, damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power });
   }
@@ -253,15 +272,22 @@ export class Hero implements Fighter {
     if (this.clock - this.hurtAt > 6 && !this.down) this.health.heal(this.health.max * 0.04 * dt); // out of danger, he slowly mends
     let was = this.moveT; // strikes fall between this and the new time
     if (M) this.moveT += dt * (TEMPO[this.move!] ?? 1) * (ATTACKS[this.move!] ? this.stats.now.attackSpeed : 1);
+    const back = this.play.rewind(this.move, this.moveT);
+    if (back) { // round again: the pose is the same, one turn earlier
+      this.moveT -= back;
+      was = FormPlay.from - 1e-3;
+      this.traveled = sample(M!, this.moveT, this.b)[AT.travel];
+      this.last[AT.spin] -= Math.PI * 2;
+    }
 const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborne && this.move !== 'roll' && this.move !== 'rise'; // a dodge breaks off anything but a leap
     const open = !M || cut || this.moveT >= M.free;
-    if (Q && open && (Q.move === 'attack' || (this.again[Q.move] ?? 0) <= this.clock)) { this.begin(Q.move, Q.aim, Q.far); M = MOVES[this.move!]; was = 0; }
+    if (Q && open && (Q.move === 'attack' || this.left(Q.move) <= 0)) { this.begin(Q.move, Q.aim, Q.far); M = MOVES[this.move!]; was = 0; }
     else if (M && !M.hold && (this.moveT >= M.length || (this.moveT > M.free && want.lengthSq() > 0.1))) { this.comboUntil = t + 0.45; this.snapshot(M.layered ? 0.22 : 0.26); this.move = this.aim = M = null; }
     if (!M && !this.queued && t > this.comboUntil) this.combo = 0;
 
     // --- travel
     const rooted = M && !M.layered ? 0 : M ? 0.72 : 1;
-    const pace = SPEED * (this.move === 'whirl' ? 0.6 : rooted) * this.stats.now.moveSpeed;
+    const pace = SPEED * (this.move === 'whirl' ? this.play.pace : rooted) * this.stats.now.moveSpeed;
     this.vel.x = damp(this.vel.x, want.x * pace, rooted ? 11 : 16, dt);
     this.vel.z = damp(this.vel.z, want.z * pace, rooted ? 11 : 16, dt);
     this.slide((this.vel.x + this.shove.x) * dt, (this.vel.z + this.shove.z) * dt);
@@ -302,7 +328,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     if (M) {
       const p = sample(M, this.moveT, this.b);
       this.legs = damp(this.legs, M.layered && v > 0.7 ? 0 : 1, 14, dt);
-      const step = (p[AT.travel] - this.traveled) * SCALE * (M.layered ? this.legs : 1);
+      const step = (this.play.turning ? 0 : p[AT.travel] - this.traveled) * SCALE * (M.layered ? this.legs : 1);
       this.traveled = p[AT.travel];
       p[AT.footL + 2] -= this.traveled; p[AT.footR + 2] -= this.traveled;
       p[AT.travel] = 0;
@@ -320,7 +346,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
       if (M.impact && this.moveT >= M.impact && was < M.impact) {
         const at = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(1.75).add(this.pos);
         at.y = Hero.floor(at.x, at.z);
-        this.impact.fire(at, t);
+        this.impact.fire(at, t, this.move === 'leap' ? this.play.landed(at, t) : 1);
       }
     } else { this.legs = 1; out.set(base); }
 
@@ -338,6 +364,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     this.swing = Math.min(1, Math.max(0, trail));
     this.settle(dt, t, trail);
     this.sweep(dt, t);
+    this.play.update(dt, t);
     for (const s of M?.strikes ?? []) if (this.moveT >= s && was < s) {
       this.land(this.move!);
     }
@@ -357,9 +384,10 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
 
   /** Moves the waves of embers and burns what they cross. */
   private sweep(dt: number, t: number) {
-    for (const w of this.waves.update(dt)) {
+    const A = this.play.shape('wave');
+    for (const w of this.waves.update(dt, this.pos)) {
       this.fire.shed(4, 260, dt, t, w.at, 0.7, w.drift);
-      for (const side of ['enemy', 'prop'] as const) for (const f of this.combat.within(side, w.at, 1.15)) if (!w.met.has(f)) { w.met.add(f); this.cut('wave', f); }
+      for (const side of ['enemy', 'prop'] as const) for (const f of this.combat.within(side, w.at, 1.15)) if (!w.met.has(f)) { w.met.add(f); this.cut('wave', f, A); }
     }
   }
 

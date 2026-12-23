@@ -37,6 +37,8 @@ export interface Blow {
   kind: string;
   /** True when another blow caused this one, such as a spark jumping on. Effects that answer to blows must ignore echoes, or they never end. */
   echo?: boolean;
+  /** Fire and the like that keeps burning: it hurts, but the action does not pause for it and nobody flinches. */
+  lingering?: boolean;
   crit?: boolean;
   /** Way the blow travels. Left out: from attacker to target. */
   dir?: THREE.Vector3;
@@ -121,8 +123,7 @@ export class Combat {
       shove: away.multiplyScalar((blow.push ?? 0) / target.weight),
     };
     this.fx.impact(at, { dir: hit.dir, surface: target.surface, power, floor: target.pos.y });
-    if (target.side === 'prop') this.pause(0.015);
-    else this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.045);
+    if (!blow.lingering) this.pause(target.side === 'prop' ? 0.015 : hit.fatal || power > 1.4 ? 0.085 : 0.045);
     target.hurt?.(hit);
     this.tell('hit', hit);
     if (hit.fatal) this.tell('death', hit);
