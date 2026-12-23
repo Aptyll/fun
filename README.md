@@ -7,6 +7,7 @@ Combat, loot and upgrades come next.
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # type-check and build to dist/
+npm run check    # play the built game in a browser and report what is broken (needs playwright)
 ```
 
 Every merge to `main` is built and published to https://aptyll.github.io/fun/ by `.github/workflows/pages.yml`, once GitHub Pages is
@@ -63,6 +64,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/music/` | The score itself, written as code, and the small orchestra that performs it into `public/music` |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
 | `tools/textures/` | Scripts that paint the ground and noise textures, and the leaf sprays tree crowns are built from |
+| `tools/check.mjs` | The automatic check on every pull request: starts, walks, attacks, crosses every map, download size. Rules live in `tools/checks/` |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison; `--map=bellfrost` for another map |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
 | `tools/arms.mjs` | Each item held, shouldered and lying under its loot beam |
