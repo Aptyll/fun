@@ -48,7 +48,7 @@ The first word of its name says which, shown over its head for a few seconds whe
 
 - All numbers are in `POWER` and `TOUGH` at the top of `src/enemies/powers.ts`; which kinds get which powers is in `SUITS` there. Their light is in `src/enemies/elitefx.ts`.
 - Plan one with `elite: true` in a fight, and `power: 'ringing'` to choose it. Without a power named, one that suits the kind is picked at random.
-- By chance: a fight of three or more without a planned elite has one in its last wave 3 times in 10, and about 2 in 3 when a beaten place has filled again. `enemies.luck = () => 1` turns that off, as `?still` does.
+- By chance: a fight of level 2 or higher with three or more enemies and without a planned elite has one in its last wave 3 times in 10, and about 2 in 3 when a beaten place has filled again. `enemies.luck = () => 1` turns that off, as `?still` does.
 - An elite is not thrown by light blows. It always drops a rare item (12% of those are legendary), and 60% of the time a second, magic or better.
 - Powers ask for a turn like any attack, so their blows also land apart from everyone else's.
 - `node tools/elites.mjs rustling:ringing scrapjaw:drawing` photographs any pair. Rules: `tools/checks/elites.mjs`.

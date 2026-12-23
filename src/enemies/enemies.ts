@@ -103,8 +103,8 @@ export class Enemies {
 
   private fill(plan: Encounter, level: number): Fight {
     const again = level > (plan.level ?? 1), all = plan.waves.flat(), late = plan.waves.at(-1)!;
-    // where many fight, one of the last wave may be more than it seems
-    const risen = !all.some((s) => s.elite) && all.length >= PACK && this.luck() < (again ? CHANCE.again : CHANCE.first) ? late[Math.floor(this.luck() * late.length)] : null;
+    // where many fight, one of the last wave may be more than it seems; easy places stay easy the first time
+    const risen = !all.some((s) => s.elite) && all.length >= PACK && level > 1 && this.luck() < (again ? CHANCE.again : CHANCE.first) ? late[Math.floor(this.luck() * late.length)] : null;
     const rank = (s: Spot, w: Spot[]) => (s.elite || s === risen ? { level, elite: true, power: (!again && s.power) || pickPower(s.kind, w.length < 2, this.luck) } : { level, elite: false });
     const waves = plan.waves.map((w) => w.map((s) => this.spawn(s.kind, s.x, s.z, rank(s, w), s.noLoot)));
     return { plan, level, wave: 0, waves, on: false, since: 0, done: 0 };

@@ -57,7 +57,7 @@ export default {
       await enemies.enter(encounters);
       enemies.fights.forEach((f, i) => {
         const n = f.waves.flat().filter((e) => e.power).length, all = f.waves.flat().length, planned = f.plan.waves.flat().filter((s) => s.elite).length;
-        if (n !== (planned || (all >= 3 ? 1 : 0))) wrong.push(`Fight ${i} with ${all} enemies has ${n} elites`);
+        if (n !== (planned || (all >= 3 && f.level > 1 ? 1 : 0))) wrong.push(`Fight ${i} with ${all} enemies has ${n} elites`);
       });
     } finally { enemies.luck = luck; await enemies.enter(encounters); }
     return wrong.join('\n          ');

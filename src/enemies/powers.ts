@@ -96,7 +96,7 @@ class Ringing extends Power {
 
   protected act(dt: number) {
     const { me, arena } = this, { glow, radius, seconds } = POWER.ringing;
-    if (this.busy && !me.attacking && !me.reeling) this.due = 0.9; // breaking its balance in time stops the ring as well
+    if (this.busy && !me.attacking && !me.reeling) this.due = 2; // breaking its balance in time stops the ring as well
     this.busy = me.attacking;
     this.due -= dt;
     if (this.due > 0 && !this.drop && !me.hidden && arena.turn(me, [glow + Math.min(1, flat(me.pos, arena.hero.pos) / radius) * seconds], true)) {
