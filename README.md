@@ -29,7 +29,7 @@ Temporary keys for trying the hero's moves: 1 attack (press again to chain three
 | `tools/textures/` | Script that paints the ground and noise textures |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
-| `tools/film.mjs` | Films a scripted run through every move to an mp4 |
+| `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |
 
 Rebuild models with Python 3.13 and `pip install bpy==5.3.1 scikit-image`, then `tools/blender/build_all.sh [kit ...]`.
 `node tools/serve.mjs` serves `dist/` under a strict content policy, matching hosted pages.

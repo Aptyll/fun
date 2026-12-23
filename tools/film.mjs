@@ -1,15 +1,15 @@
-// Films a scripted run through every move to shots/film.mp4, frame by frame, so it is smooth on any machine.
-// Usage: node tools/film.mjs [--size=960x540] [--from=0] [--to=end] [--out=shots/film]   (needs playwright, ffmpeg and a running `npm run dev`)
+// Films a short scripted run, combo, spin and dodge to shots/film.mp4, frame by frame, so it is smooth on any machine.
+// Usage: node tools/film.mjs [--size=960x540] [--fps=30] [--from=0] [--to=end] [--out=shots/film]   (needs playwright, ffmpeg and a running `npm run dev`)
 import { createRequire } from 'node:module';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const [width, height] = (flags.size ?? '960x540').split('x').map(Number), out = flags.out ?? 'shots/film', FPS = 30;
+const [width, height] = (flags.size ?? '960x540').split('x').map(Number), out = flags.out ?? 'shots/film', FPS = +(flags.fps ?? 30);
 // [until second, direction x, direction z] and [second, move]
-const PATH = [[1.6, 0, 0], [2.9, 0.33, -0.05], [4.6, 1, -0.12], [5.4, 0, 0], [9.6, 0, 0], [10.7, -0.95, 0.3], [11.5, -0.95, 0.3], [12.6, -0.9, 0.35], [14.6, 0, 0], [19.4, 0, 0], [21, 0, 0]];
-const ACTS = [[5.5, 'attack'], [5.8, 'attack'], [6.2, 'attack'], [7.9, 'whirl'], [10.7, 'roll'], [11.7, 'attack'], [12.1, 'attack'], [13.9, 'hit'], [15.0, 'fall'], [17.2, 'rise']];
-const END = 19.6;
+const PATH = [[0.5, 0, 0], [1.9, 1, -0.15], [4.55, 0, 0], [5.0, -0.95, 0.3], [6.3, -0.95, 0.3], [99, 0, 0]];
+const ACTS = [[1.95, 'attack'], [2.2, 'attack'], [2.6, 'attack'], [3.5, 'whirl'], [5.05, 'roll'], [5.75, 'attack']];
+const END = 7;
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width, height } });
