@@ -30,6 +30,13 @@ export const U = {
   uAirlit: { value: new THREE.Color(1, 1, 1) },
   uEmber: { value: new THREE.Color(0, 0, 0) },
   uLantern: { value: new THREE.Color(0, 0, 0) },
+  uLit: { value: new THREE.Vector3(-999, 1, 1) }, // the lanterns' baked light: brightness west and east of a line, whose x comes first
+  uFlame: { value: new THREE.Vector4(0, 0, 0, 0.05) }, // one light that scenes move about: place, and how fast it fades with distance
+  uFlameCol: { value: new THREE.Color(0, 0, 0) },
+  uThin: { value: 1 }, // how wide a gap foliage opens in front of the hero; scenes with a low camera need less
+  uHush: { value: 1 }, // everything on a map that glows by itself: 1 as usual, 0 out
+  uKindle: { value: new THREE.Vector4(0, 0, 0, 0) }, // crystals catching light from a point: x, z, how far it has spread, strength
+  uLife: { value: 1 }, // the hero's own fire
   uWind: { value: new THREE.Vector2() }, // extra wind from the weather: strength 0 to 1, and how far it has blown
   uRain: { value: 0 },
   uWet: { value: 0 },
@@ -142,7 +149,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos; uniform float uTime, uWet; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
-        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam; uniform float uSoilMean; float sunlit = 1.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
+        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam, uLit, uFlameCol; uniform vec4 uFlame, uKindle; uniform float uSoilMean, uHush, uThin, uLife; float sunlit = 1.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
         ${lit ? 'uniform sampler2D uGlowMap;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${thins ? 'uniform vec4 uFoes[4];' : ''}
@@ -152,7 +159,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           // foliage between the camera and the hero thins out leaf by leaf, and boughs turn into a fine screen
           vec3 h = uHero + vec3(0.0,1.0,0.0), ax = normalize(cameraPosition - h), rel = vWPos - h;
           float along = dot(rel, ax), off = length(rel - ax*along);
-          float cut = (1.0 - smoothstep(1.3, 2.9, off))*smoothstep(0.6, 1.8, along)*0.97;
+          float cut = (1.0 - smoothstep(1.3, 2.9, off/uThin))*smoothstep(0.6, 1.8, along)*0.97;
           for (int i = 0; i < 4; i++) if (uFoes[i].w > 0.0) { // and, in a smaller circle, in front of enemies on the hunt
             rel = vWPos - uFoes[i].xyz; ax = normalize(cameraPosition - uFoes[i].xyz); along = dot(rel, ax);
             cut = max(cut, (1.0 - smoothstep(1.2, 2.4, length(rel - ax*along)))*smoothstep(0.6, 1.5, along)*0.97*uFoes[i].w);
@@ -175,6 +182,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           roughnessFactor = mix(roughnessFactor, 0.78, snowK);
           metalnessFactor *= 1.0 - snowK;
           totalEmissiveRadiance *= 1.0 - 0.95*snowK;` : ''}
+        ${o.abyss ? '{ float own = smoothstep(0.02, 0.2, max(totalEmissiveRadiance.r, totalEmissiveRadiance.g)); totalEmissiveRadiance *= uLife; diffuseColor.rgb *= mix(1.0, uLife, own*0.9); }' : ''}
         ${o.surface ?? ''}`)
       .replace('#include <lights_physical_fragment>', `${o.open || o.abyss ? '' : `if (uWet > 0.0) {
           // rain darkens what it soaks and leaves a sheen on what faces up${o.wind ? '' : ', with standing water in the low spots'}
@@ -206,12 +214,14 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         // canopy that hides the sun hides part of the sky too
         reflectedLight.indirectDiffuse *= mix(0.52, 1.0, sunlit);
         reflectedLight.indirectSpecular *= mix(0.45, 1.0, sunlit) * uEnvTint;
-        if (uEmber.r + uLantern.r > 0.0) {
+        if (uEmber.r + uLantern.r + uFlameCol.r > 0.0) {
           // after dark: the hero's own warmth, and the baked lanterns, both soft and without shadows
           vec3 near = uHero + vec3(0.0, 1.1, 0.0) - vWPos, wn = inverseTransformDirection(normal, viewMatrix);
           float facing = 0.45 + 0.55*max(0.0, dot(wn, normalize(near)));
-          vec3 warm = uEmber * exp(-dot(near, near)*0.055) * facing;
-          ${o.open ? '' : 'warm += uLantern * texture2D(uSunMap, (vWPos.xz - uSunRect.xy)*uSunRect.zw).g * (0.6 + 0.4*wn.y) * exp(-abs(vWPos.y - 1.0)*0.22);'}
+          vec3 warm = uEmber * uLife * exp(-dot(near, near)*0.055) * facing;
+          vec3 to = uFlame.xyz - vWPos; float far2 = dot(to, to);
+          warm += uFlameCol * (0.3 + 0.7*max(0.0, dot(wn, to/sqrt(far2 + 0.01)))) / (1.0 + far2*uFlame.w) * exp(-far2*uFlame.w*0.12);
+          ${o.open ? '' : 'warm += uLantern * texture2D(uSunMap, (vWPos.xz - uSunRect.xy)*uSunRect.zw).g * mix(uLit.y, uLit.z, smoothstep(uLit.x - 0.8, uLit.x + 0.8, vWPos.x)) * (0.6 + 0.4*wn.y) * exp(-abs(vWPos.y - 1.0)*0.22);'}
           reflectedLight.indirectDiffuse += diffuseColor.rgb * warm;
         }
         ${lit ? `{
@@ -219,7 +229,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           vec3 gn = inverseTransformDirection(normal, viewMatrix);
           vec3 pool = texture2D(uGlowMap, (vWPos.xz + gn.xz*0.9 - uSunRect.xy)*uSunRect.zw).rgb;
           float over = vWPos.y - (texture2D(uGroundMap, (vWPos.xz - uGroundRect.xy)*uGroundRect.zw).a*4.0 - 2.0);
-          reflectedLight.indirectDiffuse += material.diffuseColor * pool * (1.0 - smoothstep(0.4, 4.5, over)) * smoothstep(-6.0, -0.5, over);
+          reflectedLight.indirectDiffuse += material.diffuseColor * pool * uHush * (1.0 - smoothstep(0.4, 4.5, over)) * smoothstep(-6.0, -0.5, over);
         }` : ''}`)
       .replace('#include <opaque_fragment>', `
         ${o.late ?? ''}

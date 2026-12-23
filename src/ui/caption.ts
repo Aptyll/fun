@@ -1,4 +1,4 @@
-import { OPENING, PLACES } from '../story/lines';
+import { PLACES } from '../story/lines';
 import { busy } from './screens';
 
 const CSS = `
@@ -33,9 +33,8 @@ export class Caption {
     document.body.append(this.view);
   }
 
-  /** Call with the map's name when the hero arrives, including at the start. */
+  /** Call with the map's name when the hero arrives. */
   arrive(map: string) {
-    this.once('opening', OPENING);
     if (PLACES[map]) this.once(map, [PLACES[map]]);
   }
 

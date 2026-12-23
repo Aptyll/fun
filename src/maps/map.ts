@@ -88,6 +88,8 @@ export interface MapDef {
   sky?: SkyPlan;
   /** More standing lamps, lit through `lanternPower`. The map places the models itself. */
   lanterns?: Lamp[];
+  /** Set when the last of `lanterns` stands apart and burns by itself: everything east of this x is its light. */
+  lastLight?: number;
   /** Changes to the shared materials, such as settled snow, and any models only this map uses. */
   skin?: Skin;
   /** Birds, animals and butterflies. */
