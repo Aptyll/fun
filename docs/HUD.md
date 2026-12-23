@@ -9,7 +9,8 @@
 | After an enemy is hurt | A thin bar over that enemy, gone when it dies or recovers | Shows whether to press on or back off |
 | When loot drops | A light beam in the rarity colour, and its name on approach | Loot is the reward, so the world announces it |
 | At the start, and on first reaching a place | One short story line, low on the screen, once ever | Says why the journey matters without stopping play |
-| Once skills or potions exist | One small row beside the health bar | Only slots that are filled |
+| Always | Three small abilities beside the health bar, filling as they become ready | When to use one is a choice made every few seconds |
+| Only while playing by touch | A thumb stick where the thumb lands, attack, dodge and one button per bound skill; menus top right | Glass has no keys. Health moves to the top, because thumbs cover the bottom |
 
 **Left out:** health numbers, icons and labels, ornate frames, shaking, damage numbers, minimap, quest list, experience bar.
 Exact figures belong on the character screen, which opens on demand.

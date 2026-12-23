@@ -5,6 +5,7 @@ const CSS = `
 #caption { position: fixed; left: 50%; bottom: 13%; transform: translateX(-50%); width: min(620px, calc(100vw - 48px)); color: #f6e6d0; opacity: 0;
   font: italic 500 20px/1.45 Georgia, serif; letter-spacing: .02em; text-align: center; text-wrap: balance;
   text-shadow: 0 1px 3px #000, 0 2px 14px #000c; transition: opacity .8s; pointer-events: none; }
+[data-device=touch] #caption { bottom: auto; top: calc(13% + 44px); font-size: 17px; }
 `;
 const KEY = 'story-seen', FADE = 0.8;
 
