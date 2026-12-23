@@ -7,8 +7,8 @@ export const PEOPLE = {
   /** The lamplighter. Tall and stooped, long careful steps, a tail that hardly dares to move. */
   corin: { name: 'Corin', model: 'corin', height: 2.05, manner: { walk: 1.25, run: 3.6, sway: 0.03, bounce: 0.7, lean: 0.20, stoop: 0.16, hip: 0.5, stride: 1.08, ears: 0.25, lively: 0.5 } },
   /** His daughter. On her toes, leaning into whatever comes next. */
-  posy: { name: 'Posy', model: 'posy', height: 1.38, manner: { walk: 1.3, run: 3.3, sway: 0.08, bounce: 2.0, lean: 0.16, toes: 0.26, hip: 0.1, stride: 0.9, lively: 1.6, hands: { armL: [0.42, -0.80, -0.12], armR: [0.42, -0.80, -0.12] } } },
+  posy: { name: 'Posy', model: 'posy', height: 1.38, manner: { walk: 1.3, run: 3.3, sway: 0.08, bounce: 2.0, lean: 0.16, toes: 0.26, hip: 0.1, awake: 1.22, stride: 0.9, lively: 1.6, hands: { armL: [0.42, -0.80, -0.12], armR: [0.42, -0.80, -0.12] } } },
   /** The postman. Narrow, pulled to one side by his bag, ears half down. */
-  linden: { name: 'Linden', model: 'linden', height: 1.98, manner: { walk: 1.5, run: 5, sway: 0.03, bounce: 1.7, lean: 0.05, stoop: 0.08, hip: 0.8, tug: -0.12, stride: 1.12, ears: 0.55, lively: 1.2, hands: { armL: [0.42, -0.72, 0.20] } } },
+  linden: { name: 'Linden', model: 'linden', height: 1.98, manner: { walk: 1.5, run: 5, sway: 0.03, bounce: 1.7, lean: 0.05, stoop: 0.08, hip: 0.8, tug: -0.12, awake: 1.1, stride: 1.12, ears: 0.55, lively: 1.2, hands: { armL: [0.42, -0.72, 0.20] } } },
 } satisfies Record<string, VillagerLook>;
 export type Person = keyof typeof PEOPLE;

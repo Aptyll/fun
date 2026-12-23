@@ -41,6 +41,7 @@ export function openBody(model: string) {
       geo.setIndex(src.index);
       geo.boundingSphere = new THREE.Sphere(V(0, data.height * 0.5, 0), data.height * 0.75);
       for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) if (t) t.anisotropy = 8;
+      mat.side = THREE.FrontSide; // Blender says both, and the far side of every rim then shines through as white dots
       return { geo, mat: patch(mat, { hero: true }), data };
     })));
     p.catch(() => loads.delete(model));

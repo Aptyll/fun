@@ -59,17 +59,61 @@ export const GESTURES = {
 } satisfies Record<string, Move>;
 export type Gesture = keyof typeof GESTURES;
 
-/** Ways to be that last until told otherwise. */
-export type Stance = 'stand' | 'sit' | 'kneel' | 'kneelboth' | 'knead' | 'sweep' | 'warm' | 'read';
-export interface Habit extends Omit<Move, 'length' | 'keys'> { key: Omit<Key, 't'> }
-/** `sit` is on something a third of a leg high; Villager lowers or raises it. */
-export const STANCES: Record<Exclude<Stance, 'stand'>, Habit> = {
-  sit: { key: { hip: [0, -0.58, -0.10], hipR: [-0.06, 0, 0], spine: [0.14, 0, 0], footL: [0.10, 0, 0.62, -0.10], footR: [0.06, 0, 0.56, 0], knees: [0.12], armL: 'lap', armR: 'lap' } },
-  kneel: { key: { hip: [0, -0.50, 0.02], spine: [0.08, 0, 0], footL: [0.05, 0, 0.42, 0], footR: [0.02, 0.0, -0.58, 1.25], knees: [0.10] } },
+/** How the body is, until told otherwise. What the hands do meanwhile is a `Work`. */
+export type Stance = 'stand' | 'sit' | 'kneel' | 'kneelboth';
+export const STANCES: Record<Exclude<Stance, 'stand'>, Omit<Key, 't'>> = {
+  /** Villager puts the hips on the seat, whatever its height. */
+  sit: { hip: [0, -0.58, -0.10], hipR: [-0.06, 0, 0], spine: [0.14, 0, 0], footL: [0.10, 0, 0.62, -0.10], footR: [0.06, 0, 0.56, 0], knees: [0.12], armL: 'lap', armR: 'lap' },
+  kneel: { hip: [0, -0.50, 0.02], spine: [0.08, 0, 0], footL: [0.05, 0, 0.42, 0], footR: [0.02, 0, -0.58, 1.25], knees: [0.10] },
   /** On both knees, for whoever wears a long skirt. */
-  kneelboth: { key: { hip: [0, -0.52, -0.05], spine: [0.10, 0, 0], footL: [0, -0.02, -0.62, 1.4], footR: [0, -0.02, -0.62, 1.4], knees: [0.05], armL: 'lap', armR: 'lap' } },
-  knead: { key: { spine: [0.24, 0, 0], head: [0.18, 0, 0], armL: [-0.12, -0.52, 0.62], armR: [-0.12, -0.52, 0.62] }, shake: [['spine', 0, 0.07, 0.75], ['armL', 2, 0.08, 0.75], ['armR', 2, 0.08, 0.75], ['armL', 1, 0.05, 0.75], ['armR', 1, 0.05, 0.75]] },
-  sweep: { key: { spine: [0.16, 0, 0], head: [0.14, 0, 0], armL: [-0.20, -0.34, 0.56], armR: [-0.05, -0.62, 0.52] }, shake: [['spine', 1, 0.24, 0.6], ['armL', 0, 0.10, 0.6], ['armR', 0, 0.14, 0.6]] },
-  warm: { key: { spine: [0.12, 0, 0], head: [0.10, 0, 0], armL: [-0.06, -0.38, 0.72], armR: [-0.06, -0.38, 0.72], wristL: [0.5, 0, 0], wristR: [0.5, 0, 0] }, shake: [['wristL', 1, 0.14, 0.9], ['wristR', 1, 0.14, 0.9]] },
-  read: { key: { spine: [0.06, 0, 0], head: [0.30, 0, 0], armL: [-0.16, -0.24, 0.60], armR: [-0.16, -0.24, 0.60], wristL: [-0.7, 0, 0], wristR: [-0.7, 0, 0] }, shake: [['head', 1, 0.07, 0.35]] },
+  kneelboth: { hip: [0, -0.52, -0.05], spine: [0.10, 0, 0], footL: [0, -0.02, -0.62, 1.4], footR: [0, -0.02, -0.62, 1.4], knees: [0.05], armL: 'lap', armR: 'lap' },
 };
+
+/** What the hands do for as long as it takes: a job, or carrying something. It goes on over standing, sitting, kneeling and walking. */
+export interface Work {
+  /** Seconds of one round, over and over. */
+  length: number;
+  keys: Key[];
+  shake?: Move['shake'];
+  /** Share of a round at which it lands: the blow of a hammer, the pull of a needle. `Villager.onStrike` hears it. */
+  strike?: number;
+}
+const BEND: [number, number, number] = [-0.12, -0.52, 0.62];
+export const WORKS = {
+  knead: { length: 1.33, keys: [{ t: 0, spine: [0.24, 0, 0], head: [0.18, 0, 0], armL: BEND, armR: BEND }], shake: [['spine', 0, 0.07, 0.75], ['armL', 2, 0.08, 0.75], ['armR', 2, 0.08, 0.75], ['armL', 1, 0.05, 0.75], ['armR', 1, 0.05, 0.75]] },
+  sweep: { length: 1.67, keys: [{ t: 0, spine: [0.16, 0, 0], head: [0.14, 0, 0], armL: [-0.20, -0.34, 0.56], armR: [-0.05, -0.62, 0.52] }], shake: [['spine', 1, 0.24, 0.6], ['armL', 0, 0.10, 0.6], ['armR', 0, 0.14, 0.6]] },
+  warm: { length: 1, keys: [{ t: 0, spine: [0.12, 0, 0], head: [0.10, 0, 0], armL: [-0.06, -0.38, 0.72], armR: [-0.06, -0.38, 0.72], wristL: [0.5, 0, 0], wristR: [0.5, 0, 0] }], shake: [['wristL', 1, 0.14, 0.9], ['wristR', 1, 0.14, 0.9]] },
+  read: { length: 1, keys: [{ t: 0, head: [0.30, 0, 0], armL: [-0.16, -0.24, 0.60], armR: [-0.16, -0.24, 0.60], wristL: [-0.7, 0, 0], wristR: [-0.7, 0, 0] }], shake: [['head', 1, 0.07, 0.35]] },
+  stir: { length: 1.8, keys: [{ t: 0, spine: [0.14, 0, 0], head: [0.20, 0, 0], armR: [0.02, -0.20, 0.70] }, { t: 0.25, armR: [0.12, -0.22, 0.60] }, { t: 0.5, armR: [0.02, -0.22, 0.50] }, { t: 0.75, armR: [-0.08, -0.20, 0.60] }, { t: 1, spine: [0.14, 0, 0], head: [0.20, 0, 0], armR: [0.02, -0.20, 0.70] }] },
+  /** One heavy blow: up slowly, down at once, a rest on the metal. */
+  hammer: { length: 1.5, strike: 0.58, keys: [{ t: 0, spine: [0.20, -0.10, 0], head: [0.16, 0, 0], armR: [0.05, -0.42, 0.66], armL: [-0.05, -0.55, 0.55], wristR: [0, 0, 0] }, { t: 0.42, spine: [-0.04, -0.34, 0], head: [0.20, 0.2, 0], armR: [0.30, 0.52, 0.02], armL: [-0.05, -0.55, 0.55], wristR: [-0.9, 0, 0] }, { t: 0.58, spine: [0.34, 0.06, 0], head: [0.10, 0, 0], armR: [0.02, -0.52, 0.70], armL: [-0.05, -0.58, 0.55], wristR: [0.35, 0, 0] }, { t: 0.72, spine: [0.28, 0, 0], head: [0.14, 0, 0], armR: [0.04, -0.40, 0.68], armL: [-0.05, -0.55, 0.55], wristR: [0, 0, 0] }, { t: 1, spine: [0.20, -0.10, 0], head: [0.16, 0, 0], armR: [0.05, -0.42, 0.66], armL: [-0.05, -0.55, 0.55], wristR: [0, 0, 0] }] },
+  /** Beating rope flat with a paddle: light and quick. */
+  beat: { length: 0.8, strike: 0.5, keys: [{ t: 0, spine: [0.26, 0, 0], head: [0.16, 0, 0], armR: [0.02, -0.38, 0.66], armL: [-0.02, -0.60, 0.56], wristR: [0, 0, 0] }, { t: 0.32, spine: [0.16, -0.06, 0], armR: [0.10, 0.02, 0.62], wristR: [-0.8, 0, 0] }, { t: 0.5, spine: [0.30, 0.03, 0], armR: [0.0, -0.48, 0.70], wristR: [0.3, 0, 0] }, { t: 1, spine: [0.26, 0, 0], head: [0.16, 0, 0], armR: [0.02, -0.38, 0.66], armL: [-0.02, -0.60, 0.56], wristR: [0, 0, 0] }] },
+  /** Sewing a house with a needle as long as an arm: push it through with the whole body, then lean back and pull tight. */
+  sew: { length: 3.2, strike: 0.86, keys: [{ t: 0, spine: [0.10, 0, 0], head: [0.06, 0, 0], armR: [0.02, -0.12, 0.62], armL: [0.04, -0.10, 0.80] }, { t: 0.28, spine: [0.30, 0.12, 0], hip: [0, -0.04, 0.10], armR: [-0.02, -0.06, 0.96], armL: [0.04, -0.08, 0.84] }, { t: 0.46, spine: [0.16, 0, 0], hip: [0, -0.02, 0.04], armR: [0.0, -0.10, 0.80], armL: [0.02, -0.10, 0.86] }, { t: 0.86, spine: [-0.16, -0.22, 0], hip: [0, -0.07, -0.16], head: [-0.04, 0.16, 0], armR: [0.36, -0.10, 0.10], armL: [0.10, -0.12, 0.52] }, { t: 1, spine: [0.10, 0, 0], head: [0.06, 0, 0], hip: [0, 0, 0], armR: [0.02, -0.12, 0.62], armL: [0.04, -0.10, 0.80] }] },
+  /** Twisting rope between the palms, as everybody does of an evening. */
+  twist: { length: 1.1, keys: [{ t: 0, head: [0.20, 0, 0], armL: [-0.16, -0.46, 0.50], armR: [-0.16, -0.46, 0.56], wristL: [-0.3, 0, 0.5], wristR: [-0.3, 0, 0.5] }], shake: [['armL', 2, 0.06, 1.8], ['armR', 2, -0.06, 1.8]] },
+  /** A knotted cord held out between both hands, looked along, and moved on. */
+  measure: { length: 3.4, keys: [{ t: 0, armL: [0.10, -0.06, 0.62], armR: [0.10, -0.06, 0.62], head: [0.06, 0, 0] }, { t: 0.3, armL: [0.62, -0.04, 0.55], armR: [0.62, -0.04, 0.55], head: [0.02, 0.28, 0.10] }, { t: 0.7, armL: [0.62, -0.04, 0.55], armR: [0.62, -0.04, 0.55], head: [0.04, -0.28, -0.06] }, { t: 1, armL: [0.10, -0.06, 0.62], armR: [0.10, -0.06, 0.62], head: [0.06, 0, 0] }] },
+  // carrying
+  /** A toy, a loaf or a letter bag, clamped under the left arm. */
+  underarm: { length: 1, keys: [{ t: 0, armL: [0.10, -0.52, 0.34], elbow: [0.25, 0] }] },
+  /** Holding something out to somebody, with both hands. */
+  offer: { length: 1, keys: [{ t: 0, armL: [-0.12, -0.20, 0.86], armR: [-0.12, -0.20, 0.86], wristL: [-0.8, 0, 0], wristR: [-0.8, 0, 0], spine: [0.10, 0, 0], head: [-0.12, 0, 0] }] },
+  /** Something small held to the chest, as if it might be taken away again. */
+  clutch: { length: 1, keys: [{ t: 0, armL: 'heart', armR: 'heart', head: [0.18, 0, 0] }] },
+  basket: { length: 1, keys: [{ t: 0, armL: [0.0, -0.44, 0.52], armR: [0.0, -0.44, 0.52], wristL: [-0.7, 0, 0], wristR: [-0.7, 0, 0], spine: [-0.06, 0, 0] }] },
+  lantern: { length: 1, keys: [{ t: 0, armR: [0.16, -0.12, 0.66], wristR: [0.4, 0, 0] }], shake: [['armR', 1, 0.02, 0.6]] },
+  /** One end of a long rib or rope on the right shoulder; whoever has the other end walks in step. */
+  shoulder: { length: 1, keys: [{ t: 0, armR: [0.10, 0.10, 0.30], elbow: [0, 0.5], spine: [0.06, 0, -0.05], head: [0, 0, 0.08] }] },
+} satisfies Record<string, Work>;
+export type Job = keyof typeof WORKS;
+
+// A key only names what changes. Whatever it leaves out stays as it was in the key before (before the first comes the last), so nothing jumps.
+for (const { keys } of [...Object.values(GESTURES), ...Object.values(WORKS)] as { keys: Key[] }[]) {
+  const parts = new Set(keys.flatMap((k) => Object.keys(k))) as Set<Part>;
+  for (const part of parts) for (let i = 0; i < keys.length * 2; i++) {
+    const k = keys[i % keys.length] as Partial<Record<Part, unknown>>;
+    k[part] ??= (keys[(i + keys.length - 1) % keys.length] as Partial<Record<Part, unknown>>)[part];
+  }
+}

@@ -33,7 +33,7 @@ await page.evaluate(async ({ who, grey }) => {
     fun.frame(at.x, at.z, 0.5, clock);
   };
   const game = (x, z, zoom) => { own = false; fun.frame(x, z, zoom, clock); };
-  const only = (...ids) => { for (const [id, v] of Object.entries(cast)) { v.visible = ids.includes(id); v.place(hero.x, hero.z, 0); v.be('stand'); v.mood('plain'); v.speaking = false; v.lookAt(); } fun.hero.root && (fun.hero.root.visible = false); };
+  const only = (...ids) => { for (const [id, v] of Object.entries(cast)) { v.visible = ids.includes(id); v.place(hero.x, hero.z, 0); v.be('stand'); v.work(); v.mood('plain'); v.speaking = false; v.lookAt(); } fun.hero.root && (fun.hero.root.visible = false); };
   const mid = (v, k = 0.5) => new THREE.Vector3(v.pos.x, v.pos.y + v.body.data.height * k, v.pos.z);
   window.kit = { fun, THREE, Villager, PEOPLE, cast, run, open, snap, look, game, only, mid, hero, sheet: () => sheet.toDataURL('image/jpeg', 0.9) };
 }, { who: flags.who, grey: 'grey' in flags });
@@ -68,10 +68,10 @@ const make = {
     open(all.length, 6);
     all.forEach((g, i) => { const v = cast[ids[i % ids.length]]; only(ids[i % ids.length]); run(0.5); v.gesture(g); run(GESTURES[g].length * 0.45); look(mid(v), v.body.data.height * 3.3, 0.6, 0.18); snap(i, g); });
   },
-  poses: () => {
-    const { cast, open, snap, run, look, only, mid } = window.kit, all = ['stand', 'sit', 'kneel', 'knead', 'sweep', 'warm', 'read'], ids = Object.keys(cast);
-    open(all.length * ids.length, all.length);
-    ids.forEach((id, r) => all.forEach((s, c) => { only(id); cast[id].be(s); run(1.6); look(mid(cast[id], 0.45), cast[id].body.data.height * 3.3, 0.8, 0.15); snap(r * all.length + c, s); }));
+  poses: async () => {
+    const { cast, open, snap, run, look, only, mid } = window.kit, { WORKS } = await import('/src/villagers/poses.ts'), all = ['stand', 'sit', 'kneel', ...Object.keys(WORKS)], ids = Object.keys(cast);
+    open(all.length * ids.length, 7);
+    ids.forEach((id, r) => all.forEach((s, c) => { only(id); if (s in WORKS) cast[id].work(s); else cast[id].be(s, 0.46); run(1.9); look(mid(cast[id], 0.45), cast[id].body.data.height * 3.3, 0.8, 0.15); snap(r * all.length + c, s); }));
   },
   /** One walking and one running stride of each, from the side. */
   walk: () => {

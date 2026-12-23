@@ -112,7 +112,7 @@ class Villager:
             w = self.torso(p) if p.z > top else {"hips": 1.0}
             w = {b: v * (1 - k) for b, v in w.items()}
             for n, s in (("L", side), ("R", 1 - side)):
-                shin = 0.45 * smooth((low + 0.03 - p.z) / 0.12 + 0.3)
+                shin = (0.85 if full >= 0.8 else 0.45) * smooth((low + 0.03 - p.z) / 0.12 + 0.3)  # a long skirt hangs from the knees when its wearer sits
                 w["thigh" + n] = w.get("thigh" + n, 0) + k * s * (1 - shin)
                 w["shin" + n] = k * s * shin
             return w

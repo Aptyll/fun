@@ -3,7 +3,7 @@ import { damp, wrap } from '../game/ease';
 import { floorAt } from '../game/ground';
 import { Body, openBody } from './body';
 import { blank, type Feeling, type Mood, MOODS } from './moods';
-import { GESTURES, type Gesture, type Key, type Move, type Part, PARTS, type Place, type Pose, reset, rest, type Stance, STANCES } from './poses';
+import { GESTURES, type Gesture, type Key, type Move, type Part, PARTS, type Place, type Pose, reset, rest, type Stance, STANCES, type Job, type Work, WORKS } from './poses';
 
 /** How one villager carries themselves. Everything is optional: left out, they move like anybody. */
 export interface Manner {
@@ -21,6 +21,8 @@ export interface Manner {
   hip?: number; tug?: number;
   /** Wears a skirt to the ground, and so kneels on both knees. */
   skirt?: boolean;
+  /** How wide awake they look: 1 as usual. */
+  awake?: number;
   /** Ears back, 0 to 1, when nothing is the matter, and how lively ears and tail are. */
   ears?: number; lively?: number;
   /** Where the hands are when they have nothing to do. */
@@ -72,7 +74,13 @@ export class Villager {
   private want: number;
   private v = 0; private phase = 0; private stir = 0; private lastTurn = 0;
   // doing
+  private seat = 0.3; // metres: how high what they sit on is
   private stance: Stance = 'stand'; private wasStance: Stance = 'stand'; private settled = 1;
+  private job?: Job; private jobs: { name: Job; w: number; t: number }[] = [];
+  /** Where they look for a moment when a talk makes them sad: Nell turns to her fire. Left out, they look down and away. */
+  aside?: THREE.Vector3;
+  /** Hears each blow, stitch or pull of whatever they work at, at the moment it lands. */
+  onStrike?: () => void;
   private act?: Playing; private last?: Playing & { w: number };
   private feels: Feeling = { ...MOODS.plain };
   private face = blank();
@@ -88,7 +96,7 @@ export class Villager {
   private m: Required<Omit<Manner, 'hands'>> & Pick<Manner, 'hands'>;
 
   constructor(readonly def: VillagerLook, x: number, z: number, heading = 0) {
-    this.m = { walk: 1.25, run: 3.2, stride: 1, sway: 0.04, bounce: 1, lean: 0, stoop: 0, wide: 0, toes: 0, hip: 0.4, tug: 0, skirt: false, ears: 0, lively: 1, ...def.manner };
+    this.m = { walk: 1.25, run: 3.2, stride: 1, sway: 0.04, bounce: 1, lean: 0, stoop: 0, wide: 0, toes: 0, hip: 0.4, tug: 0, skirt: false, awake: 1, ears: 0, lively: 1, ...def.manner };
     this.heading = this.want = heading;
     // nobody breathes or blinks in step with anyone else
     let seed = 7;
@@ -142,7 +150,7 @@ export class Villager {
     this.running = run;
     const from = this.way[this.way.length - 2] ?? this.pos;
     this.want = heading ?? Math.atan2(x - from.x, z - from.z);
-    if (['sit', 'kneel', 'kneelboth'].includes(this.stance)) this.be('stand');
+    if (this.stance !== 'stand') this.be('stand');
     return this;
   }
   stop() { this.way = []; this.want = this.heading; }
@@ -172,8 +180,17 @@ export class Villager {
   /** What they are in the middle of, if anything. */
   get acting() { return this.act?.name; }
 
-  /** Sits, kneels, works, or stands again. */
-  be(stance: Stance) {
+  /** Keeps the hands at something, or carrying something, until told otherwise. Nothing: they are free again. */
+  work(job?: Job) {
+    if (job === this.job) return;
+    this.job = job;
+    if (job && !this.jobs.some((j) => j.name === job)) this.jobs.push({ name: job, w: 0, t: 0 });
+  }
+  get working() { return this.job; }
+
+  /** Sits, kneels, or stands again. `seat` is the height of what they sit on, in metres. */
+  be(stance: Stance, seat = 0.3) {
+    if (stance === 'sit') this.seat = seat;
     if (stance === 'kneel' && this.m.skirt) stance = 'kneelboth';
     if (stance === this.stance) return;
     this.wasStance = this.stance; this.stance = stance; this.settled = 0;
@@ -280,13 +297,12 @@ export class Villager {
     }
   }
 
-  private play(p: Pose, { move, t }: Playing, w: number) {
+  private play(p: Pose, { move, t }: { move: Pick<Move, 'length' | 'keys'>; t: number }, w: number) {
     const at = t / move.length, keys = move.keys;
     let i = 0;
     while (i < keys.length - 1 && keys[i + 1].t <= at) i++;
     const a = keys[i], b = keys[i + 1];
     this.lay(p, a, w, b, b ? soft((at - a.t) / (b.t - a.t)) : 0);
-    this.shiver(p, move.shake, t, w * w);
   }
   private shiver(p: Pose, shake: Move['shake'], t: number, w: number) { for (const [part, i, far, often] of shake ?? []) p[part][i] += sin(t * often * TAU) * far * w; }
 
@@ -306,21 +322,36 @@ export class Villager {
     p.armL[1] += 0.008 * breath; p.armR[1] += 0.008 * breath;
     if (m.hands) this.lay(p, m.hands, 1);
 
-    // ---- sitting, kneeling, working
+    // ---- sitting, kneeling
     this.settled = min(1, this.settled + dt / 0.55);
     const into = soft(this.settled);
-    if (this.wasStance !== 'stand' && into < 1) { const h = STANCES[this.wasStance]; this.lay(p, h.key, 1 - into); this.shiver(p, h.shake, t, 1 - into); }
-    if (this.stance !== 'stand') { const h = STANCES[this.stance]; this.lay(p, h.key, into); this.shiver(p, h.shake, t, into); }
+    if (this.wasStance !== 'stand' && into < 1) this.lay(p, STANCES[this.wasStance as Exclude<Stance, 'stand'>], 1 - into);
+    if (this.stance !== 'stand') this.lay(p, STANCES[this.stance], into);
+
+    const sat = this.stance === 'sit' ? into : this.wasStance === 'sit' ? 1 - into : 0;
+    if (sat > 0) this.settle(p, sat);
 
     this.walk(p, dt);
 
+    // ---- the hands at work, one job fading into the next
+    for (const j of this.jobs) {
+      const job: Work = WORKS[j.name], before = (j.t / job.length) % 1;
+      j.w = clamp(j.w + (j.name === this.job ? dt : -dt) / 0.4, 0, 1);
+      j.t += dt * (this.speaking && job.strike ? 0 : 1); // nobody hammers while they talk
+      const now = (j.t / job.length) % 1, w = soft(j.w);
+      if (job.strike && j.w > 0.9 && (before <= now ? before < job.strike && now >= job.strike : now >= job.strike || before < job.strike)) this.onStrike?.();
+      this.play(p, { move: job, t: now * job.length }, w);
+      this.shiver(p, job.shake, j.t, w * (this.speaking ? 0.2 : 1));
+    }
+    if (this.jobs.some((j) => j.w === 0 && j.name !== this.job)) this.jobs = this.jobs.filter((j) => j.w > 0 || j.name === this.job);
+
     // ---- talking with the hands
     this.talk = damp(this.talk, this.speaking ? 1 : 0, 6, dt);
-    const tk = this.talk * (this.act ? 0.3 : 1);
+    const tk = this.talk * (this.act ? 0.3 : 1), free = this.job ? 0 : 1;
     if (this.talk > 0.01) {
       const beat = drift(t * 2.6, 1), other = drift(t * 1.9, 5);
       p.head[0] += tk * beat * 0.09; p.head[2] += tk * other * 0.07; p.spine[1] += tk * other * 0.06;
-      if (this.stance === 'stand') {
+      if (this.stance === 'stand' && free) {
         const up = tk * soft(0.5 + drift(t * 0.8, 2) * 1.4);
         p.armR[0] = mix(p.armR[0], 0.10, up); p.armR[1] = mix(p.armR[1], -0.40 + beat * 0.12, up); p.armR[2] = mix(p.armR[2], 0.52 + other * 0.08, up);
         p.wristR[0] -= up * (0.55 + 0.3 * beat);
@@ -332,7 +363,7 @@ export class Villager {
 
     // ---- gestures, the last one fading under the new one
     if (this.last) { this.last.w -= dt / 0.22; if (this.last.w > 0) this.play(p, this.last, soft(this.last.w)); else this.last = undefined; }
-    if (this.act) this.play(p, this.act, this.weight(this.act));
+    if (this.act) { const w = this.weight(this.act); this.play(p, this.act, w); this.shiver(p, this.act.move.shake, this.act.t, w * w); }
 
     this.hug(p, dt);
     this.gaze(p, dt, hero);
@@ -344,7 +375,7 @@ export class Villager {
     if (t > this.blinkAt + 0.17) this.blinkAt = t + (drift(t * 5, 3) > 0.45 ? 0.12 : 2.2 + 1.6 * drift(t * 3, 1));
     if (t > this.blinkAt) { const k = (t - this.blinkAt) / 0.17; wink = max(wink, k < 0.4 ? k / 0.4 : 1 - (k - 0.4) / 0.6); }
     f.winkL = f.winkR = clamp(wink, 0, 1);
-    f.lid = F.lid; f.low = F.low; f.droop = F.droop; f.tilt = F.tilt; f.smile = F.smile;
+    f.lid = F.lid * m.awake; f.low = F.low * m.awake; f.droop = F.droop; f.tilt = F.tilt; f.smile = F.smile;
     f.brow = F.brow + this.talk * 0.16 * max(0, drift(t * 1.7, 6));
     // syllables: quick, uneven, with short stops between phrases
     const say = max(0, sin(t * 17.3 + 2 * sin(t * 4.1))) * (0.55 + 0.45 * drift(t * 5.3, 2)) * (drift(t * 1.4, 8) > -0.52 ? 1 : 0);
@@ -371,6 +402,17 @@ export class Villager {
       o.matrix.copy(this.root.matrixWorld).invert().multiply(b.joints[bone].bone.matrixWorld).multiply(off);
       o.matrixWorldNeedsUpdate = true;
     }
+  }
+
+  /** Hips on the seat, whatever its height; feet that don't reach the ground from there hang, and swing a little. */
+  private settle(p: Pose, w: number) {
+    const b = this.body!, L = b.leg, hips = b.joints.hips.rest.y, bottom = b.data.height * 0.055, over = Math.max(0, this.seat - b.shin * 1.05) / L;
+    p.hip[1] = mix(p.hip[1], (this.seat + bottom - hips) / L, w);
+    const loose = min(1, over * 6);
+    if (this.m.skirt) { p.footL[2] = mix(p.footL[2], 0.40, w); p.footR[2] = mix(p.footR[2], 0.36, w); }
+    p.footL[1] = mix(p.footL[1], over, w); p.footR[1] = mix(p.footR[1], over, w);
+    p.footL[2] += loose * w * 0.16 * sin(this.t * 3.1); p.footR[2] += loose * w * 0.16 * sin(this.t * 3.1 + 2.6);
+    p.footL[3] = mix(p.footL[3], 0.25 * loose, w); p.footR[3] = mix(p.footR[3], 0.25 * loose, w);
   }
 
   /** Legs, hips and swinging arms. A planted foot goes back exactly as fast as the body goes forward, so feet never slide. */
@@ -432,7 +474,8 @@ export class Villager {
   private gaze(p: Pose, dt: number, hero?: THREE.Vector3) {
     const t = this.t, aim = this.speaking && hero ? undefined : typeof this.target === 'function' ? this.target() : this.target;
     let yaw = 0, pitch = 0, keen = 3, on = false;
-    const see = aim ?? (hero && (this.stance === 'stand' || this.stance === 'sit' || this.speaking) ? spot.set(hero.x, hero.y + 1.45, hero.z) : undefined);
+    const away = this.speaking && this._mood === 'sad';
+    const see = (away && this.aside) || aim ?? (hero && (this.stance === 'stand' || this.stance === 'sit' || this.speaking) ? spot.set(hero.x, hero.y + 1.45, hero.z) : undefined);
     if (see) {
       this.at('head', here, 0, this.def.height * 0.12, 0);
       local.copy(see).sub(here);
@@ -444,6 +487,7 @@ export class Villager {
     if (!on) { yaw = 0.42 * drift(t * 0.33, 2); pitch = 0.05 + 0.05 * drift(t * 0.27, 6); keen = 1.8; }
     if (this.v > 0.4 && !aim) { yaw *= 0.4; pitch = 0.04; }
     if (this.held) { yaw = pitch = 0; on = false; }
+    if (away && !this.aside) { yaw = clamp(yaw + 0.55, -1, 1); pitch = 0.42; keen = 2.6; }
     // the head takes most of it and the eyes the rest; eyes get there first
     const hy = clamp(yaw * 0.8, -1.05, 1.05), hp = clamp(pitch * 0.75, -0.5, 0.5);
     this.headYaw = damp(this.headYaw, hy, keen, dt); this.headPitch = damp(this.headPitch, hp, keen, dt);

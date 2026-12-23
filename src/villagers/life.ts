@@ -1,5 +1,5 @@
 import type { Mood } from './moods';
-import type { Gesture, Stance } from './poses';
+import type { Gesture, Job, Stance } from './poses';
 import type { Villager } from './villager';
 
 /** One thing somebody does in their day, and where. A day is a short round of these, told by what the hands do instead of by words. */
@@ -8,6 +8,9 @@ export interface Chore {
   /** Seconds it takes, about. */
   long: number;
   be?: Stance;
+  work?: Job;
+  /** How high the seat is, in metres. */
+  seat?: number;
   /** Now and then while they are at it. */
   does?: Gesture[];
   mood?: Mood;
@@ -69,7 +72,7 @@ export class Life {
     if (!this.busy) return;
     this.busy = false;
     this.chore?.end?.();
-    this.who.be('stand'); this.who.mood('plain'); this.who.lookAt();
+    this.who.be('stand'); this.who.work(); this.who.mood('plain'); this.who.lookAt();
   }
 
   private begin(c: Chore) {
@@ -78,7 +81,8 @@ export class Life {
     this.left = c.long * (0.75 + 0.5 * this.roll());
     this.next = 2 + 3 * this.roll();
     who.turnTo(c.at.heading);
-    if (c.be) who.be(c.be);
+    if (c.be) who.be(c.be, c.seat);
+    who.work(c.work);
     if (c.mood) who.mood(c.mood);
     if (c.watch) { const { x, y, z } = c.watch; who.lookAt(who.pos.clone().set(x, y, z)); }
     c.start?.();
@@ -107,7 +111,7 @@ export class Life {
     if (this.held) {
       this.held = false;
       const c = this.chore;
-      if (this.busy && c) { who.turnTo(c.at.heading); if (c.be) who.be(c.be); } else this.i--;
+      if (this.busy && c) { who.turnTo(c.at.heading); if (c.be) who.be(c.be, c.seat); } else this.i--;
       if (!this.busy) this.go();
     }
     const d = hero ? near(hero, who.pos) : Infinity;
