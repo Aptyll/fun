@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Village } from '../../village/village';
 import type { Assets } from '../../world/assets';
 import { Dresser } from '../../world/dress';
+import type { Pieces } from '../../world/land';
 import { block, heightAt, pathDist, rng } from '../../world/layout';
 import { instanced, place } from '../../world/scatter';
 import { onSill, raise } from './holds';
@@ -25,7 +26,7 @@ function solid(s: Spot, x: number, z: number, w: number, d: number, r = 0.55) {
 interface Waking { doors: { m: THREE.Mesh; x: number; z: number; ry: number }[]; covers: { m: THREE.Mesh; x: number; z: number }[]; left: THREE.Object3D[]; wick: THREE.Mesh; feast: THREE.Mesh; hammer: THREE.Mesh }
 let waking: Waking | null = null;
 
-export function buildTown(A: Assets): THREE.Group {
+export function* buildTown(A: Assets): Pieces<THREE.Group> {
   const root = new THREE.Group(), { town, market, supper } = A.own, D = new Dresser(A, 77), r = rng(5);
   const single = (geo: THREE.BufferGeometry, mat: THREE.Material, m: THREE.Matrix4, cast = true) => { const o = new THREE.Mesh(geo, mat); o.applyMatrix4(m); o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
   waking = { doors: [], covers: [], left: [], wick: null!, feast: null!, hammer: new THREE.Mesh(market.geo.hammer, market.mat) };
@@ -33,6 +34,7 @@ export function buildTown(A: Assets): THREE.Group {
 
   // --- what belongs to everybody, then the homes
   for (const h of HOUSES) {
+    yield;
     const { geo, mat } = A.own[h.kit], m = stand(h);
     root.add(instanced(geo[h.model], mat, [{ m }]));
     if (geo[`${h.model}_rope`]) root.add(instanced(geo[`${h.model}_rope`], A.own.rope.mat, [{ m }]));
@@ -42,6 +44,7 @@ export function buildTown(A: Assets): THREE.Group {
     waking.doors.push({ m: single(geo[leaf], mat, place(hx, heightAt(h.x, h.z), hz, h.ry), false), x: hx, z: hz, ry: h.ry });
   }
   for (const h of HOLDS) {
+    yield;
     const { still, door } = raise(A, h);
     root.add(...still);
     if (door) { root.add(door.m); waking.doors.push(door); }
@@ -50,6 +53,7 @@ export function buildTown(A: Assets): THREE.Group {
   solid(smithy, 0, -1.2, 6.6, 2.4); for (const x of [-3.1, 0.1, 3.1]) block(...at(smithy, x, 1.95), 0.28);
   D.put(town, 'forge', stand(FORGE)); solid(FORGE, 0, 0, 2.4, 1.9); block(...at(FORGE, 1.95, 0), 0.5);
 
+  yield;
   // --- the market and what stands about
   const put = (n: string, s: Spot, y = 0) => D.put(market, n, stand(s, y));
   put('greatlamp', { x: 0, z: 0, ry: 0.26 }); block(0, 0, 2);
@@ -60,6 +64,7 @@ export function buildTown(A: Assets): THREE.Group {
   }
   for (const b of BENCHES) { put('bench', b); for (const x of [-0.6, 0, 0.6]) block(...at(b, x, -0.1), 0.35, true); }
   for (const t of TABLES) { put('table', t); block(t.x, t.z, 1.15, true); }
+  yield;
   // supper for forty, laid on the night the lamp went out
   const middle = place(0, heightAt(0, 0), 0), loaf = home('loaf');
   single(supper.geo.supper, supper.mat, middle); for (const [x, z] of SUPPER_BLOCKS) block(x, z, 0.42, true);
@@ -91,7 +96,9 @@ export function buildTown(A: Assets): THREE.Group {
 
   // --- the cliff the town stands on
   D.skirt((x, z) => pathDist(x, z) < 1.4);
+  yield;
   D.terrace();
+  yield;
   root.add(D.build([market, town]));
   return root;
 }

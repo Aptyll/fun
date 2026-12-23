@@ -17,20 +17,20 @@ function names(ours, base, theirs) {
   if (!all.some((l) => l.includes('import'))) all.sort((x, y) => x.trim().toLowerCase().localeCompare(y.trim().toLowerCase()));
   return all.map((l) => `${l}\n`).join('');
 }
-/** Both sides changed different items of the same list: the lines are cut at commas and bars, and merged again piece by piece. */
-function items(ours, base, theirs) {
+/** Both sides changed different items of the same list: the lines are cut at commas, bars and semicolons, and merged again piece by piece. */
+function items(ours, base, theirs) { // \u0001: the end of a line. \u0002: a line between two pieces, so that changes to neighbours don't touch
   if (/`|\/\*|\/\//.test(ours + base + theirs)) return null; // shaders and sentences are not lists
-  const cut = (text) => `${text.replaceAll('\n', '\u0001').split(/(?<=, |\| |\u0001)/).join('\n')}\n`, dir = mkdtempSync(join(tmpdir(), 'settle-'));
+  const cut = (text) => `${text.replaceAll('\n', '\u0001').split(/(?<=, |\| |; |\u0001)/).join('\n\u0002\n')}\n`, whole = (text) => lines(text).filter((l) => l !== '\u0002'), dir = mkdtempSync(join(tmpdir(), 'settle-'));
   try {
     const files = [ours, base, theirs].map((text, i) => { const f = join(dir, `${i}`); writeFileSync(f, cut(text)); return f; });
     let out;
     try { out = execFileSync('git', ['merge-file', '-p', '--diff3', ...files], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { out = `${e.stdout ?? ''}`; }
     let clash = !out;
     out = out.replace(HUNK, (_, o, b, t) => { // both added an item at the same place: ours first
-      if (b || [o, t].some((x) => lines(x).some((l) => !/(, |\| )$/.test(l)))) clash = true;
+      if (whole(b).length || [o, t].some((x) => whole(x).some((l) => !/(, |\| )$/.test(l)))) clash = true;
       return o + t;
     });
-    return clash || /^[<=>|]{7}/m.test(out) ? null : lines(out).join('').replaceAll('\u0001', '\n');
+    return clash || /^[<=>|]{7}/m.test(out) ? null : whole(out).join('').replaceAll('\u0001', '\n');
   } finally { rmSync(dir, { recursive: true }); }
 }
 

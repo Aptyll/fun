@@ -26,7 +26,7 @@ export class Lampwright extends Enemy {
   protected lasting = ['lantern', 'lamp', 'cape', 'scarf'];
   protected puffs = 3;
   private feet: Feet; private shine: Shine;
-  private spin: number; private reload: number; private scared = 0; private dark = 0; private firm = 0;
+  private spin: number; private reload: number; private scared = 0; private dark = 0; private calmFor = 0;
   private thrown = 0; private many = SPARKS; private friends = 0;
   // eased pose values
   private raise = 0; private strike = 0; private toss = 0; private lift = 0; private bow = 0; private bright = 0; private step = 0;
@@ -51,8 +51,8 @@ export class Lampwright extends Enemy {
   protected stagger(hit: Hit) {
     if (hit.power < 0.5) return false;
     this.dark = DARK;
-    if (this.firm > 0 && hit.power <= 1.4) return false; // stopped once, it gets its next move out
-    this.firm = 2.6;
+    if (this.calmFor > 0 && hit.power <= 1.4) return false; // stopped once, it gets its next move out
+    this.calmFor = 2.6;
     return true;
   }
 
@@ -60,7 +60,7 @@ export class Lampwright extends Enemy {
     const { hero, warnings, crowd, rnd } = this.arena, to = this.toHero(P), d = to.length(), size = this.body.root.scale.x;
     if (d > 1e-3) to.divideScalar(d);
     const facing = Math.atan2(to.x, to.z);
-    this.reload -= dt * DIFFICULTY.tempo; this.scared -= dt; this.firm -= dt; this.dark -= dt;
+    this.reload -= dt * DIFFICULTY.tempo; this.scared -= dt; this.calmFor -= dt; this.dark -= dt;
     this.face = facing;
     switch (this.state) {
       case 'wake':

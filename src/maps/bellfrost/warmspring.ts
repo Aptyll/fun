@@ -4,7 +4,8 @@ import type { Pipeline } from '../../render/pipeline';
 import type { Assets } from '../../world/assets';
 import { buildFalls } from '../../world/brook';
 import { Dresser, type Lamp } from '../../world/dress';
-import { Builder, canopy, col, grassMaterial, leafMaterial, type Palette, shuffle, tagged, tuft } from '../../world/foliage';
+import { Builder, col, crown, grassMaterial, leafMaterial, type Palette, shuffle, tagged, tuft } from '../../world/foliage';
+import { piece, type Pieces } from '../../world/land';
 import { block, edgeDist, fbm2, heightAt, type Ledge, LEDGES, noise2, rimDist, rng, smooth } from '../../world/layout';
 import type { SunPool } from '../../world/light';
 import { buildPoolWater, buildTerraces, nearestPool, type Pool, poolFloor } from '../../world/pools';
@@ -55,7 +56,7 @@ export const SPRING_SUN: SunPool[] = [[-9.2, 15.6, 2.2, 0.8], pool(-9, 26, 2.6, 
 /** Share of full health regained each second in the water. */
 export const springBalm = (x: number, z: number) => (inCove(x, z) && nearestPool(POOLS, x, z) < -0.1 ? 0.06 : 0);
 
-export function buildSpring(A: Assets): THREE.Object3D[] {
+export function* buildSpring(A: Assets): Pieces<THREE.Object3D[]> {
   const root = new THREE.Group(), D = new Dresser({ ...A, cliffs: A.own.bluffs }, 6120, A.own.caps), { r } = D, C = A.own.bluffs, F = A.own.frost, I = A.own.ice, K = A.own.refuge, y = heightAt;
   const near = (x: number, z: number) => nearestPool(POOLS, x, z);
   D.skirt((x, z) => near(x, z) < 1.4, (x, z) => rimDist(x, z) > -4.4 || (near(x, z) < 2.2 && z > 30) || (x < -6 && z < HEAD.z + RUN + 1), LEDGES[0].ring);
@@ -67,6 +68,7 @@ export function buildSpring(A: Assets): THREE.Object3D[] {
   D.put(K, 'stair', place(HEAD.x, 0.02, HEAD.z, 0));
   for (let z = 22; z < HEAD.z + RUN - 0.5; z += 0.35) block(-7.1, z, 0.4); // the parapet, where the shelf lies right beside the stair
 
+  yield;
   // the wall behind, broken into steps, with the icefall in its corner
   for (const [n, x, h, z, a, sx, sz] of [['cliff2', -4.4, -0.5, 18.6, 0.1, 0.8, 0.7], ['cliff0', -0.4, -0.1, 18.0, -0.05, 0.9, 0.7], ['cliff1', 4.6, -0.35, 17.9, 0.05, 0.95, 0.7], ['cliff2', 8.4, 0.1, 18.0, -0.12, 0.85, 0.75], ['cliff0', 14.8, -0.7, 20.6, -0.6, 0.9, 0.8]] as const) D.put(C, n, place(x, h, z, a, [sx, 1, sz]));
   D.put(I, 'icefall', place(ICEFALL.x, FLOOR - 0.1, ICEFALL.z - 1.2, -0.12, [0.72, 0.68, 0.75]));
@@ -80,26 +82,28 @@ export function buildSpring(A: Assets): THREE.Object3D[] {
   D.put(K, 'bench', place(-4.6, y(-4.6, 31.4), 31.4, 0.35)); for (const k of [-0.7, 0, 0.7]) block(-4.6 + k, 31.4 - k * 0.35, 0.4);
   for (const [x, z, s, a] of [[-2.9, 26.2, 0.9, 0.4], [-3.2, 27.3, 0.55, 2], [4.0, 22.2, 0.9, 1], [-1.4, 21.9, 1.2, 3], [8.2, 27.4, 0.75, 5], [6.3, 30.7, 0.55, 2.2], [-3.8, 32.0, 0.8, 4], [6.6, 23.2, 0.6, 1.4]]) { D.put(A.stone, D.pick('rock', 5), place(x, y(x, z) - 0.24 * s, z, a, s * 1.15), 0.9); block(x, z, 0.62 * s); }
 
-  root.add(D.build(), buildTerraces(POOLS), ...grow(A));
+  yield;
+  root.add(D.build(), yield* piece(() => buildTerraces(POOLS)), ...yield* grow(A));
   return [root];
 }
 
 const BRIGHT: Palette = { gap: col('#1a2a12'), deep: col('#3c6a20'), mid: col('#74a638'), top: col('#c2d86a'), accent: col('#e8e49a') };
 const EMBER: Palette = { gap: col('#30110f'), deep: col('#a42e12'), mid: col('#ec6218'), top: col('#ff9a3e'), accent: col('#ffc070') };
 
-function grow(A: Assets): THREE.Object3D[] {
+function* grow(A: Assets): Pieces<THREE.Object3D[]> {
   const out: THREE.Object3D[] = [], r = rng(6121), y = heightAt, near = (x: number, z: number) => nearestPool(POOLS, x, z), leaves = leafMaterial(A, { lit: 0.25 });
   // a rowan leaning over the water, and two small ones
   const rowans = [[-2.6, 23.6, 1.0, 0.6], [10.0, 31.0, 0.66, 3.4]].map(([x, z, s, a]): Placement => { block(x, z, 0.7 * s); return { m: place(x, y(x, z) - 0.1, z, a, s) }; });
-  out.push(instanced(A.trees.geo.treeB, A.trees.mat, rowans), instanced(canopy(A.pads.treeB, EMBER, 31, 40, 0.54), leaves, rowans));
+  out.push(instanced(A.trees.geo.treeB, A.trees.mat, rowans), instanced(yield* crown(A.pads.treeB, EMBER, 31, 40, 0.54), leaves, rowans));
   const pines: [number, number, number, number, number][] = [[7.4, -11.6, 32.0, 0.95, 1], [5.4, 13.6, 30.0, 0.85, 2.2], [2.7, -8.6, 32.6, 1, 0.4], [2.7, 14.3, 25.4, 0.95, 4], [2.7, 11.2, 31.6, 0.8, 5]], needles = needleMaterial(A), bark = barkMaterial(), heap = heapMaterial();
   for (const H of [7.4, 5.4, 2.7]) {
+    yield;
     const g = pine(H * 10, H, H * 0.36, Math.round(4 + H * 1.5), 0.08), at = pines.filter((p) => p[0] === H).map(([, x, z, s, a]): Placement => { block(x, z, 0.5 * s); return { m: place(x, y(x, z) - 0.1, z, a, s) }; });
     out.push(instanced(g.boughs, needles, at), instanced(g.heaps, heap, at, { cast: false }), instanced(trunk(H, H * 0.045), bark, at));
   }
   // green round the warm stone, straw where the snow begins
   const green: Placement[] = [], tall: Placement[] = [], straw: Placement[] = [], g1 = col('#6f9a34'), g2 = col('#a4bc4e'), g3 = col('#b09a5c'), frost = col('#c9d2df');
-  for (let x = -13; x < 15.5; x += 0.2) for (let z = 20.6; z < 33.4; z += 0.2) {
+  for (let x = -13; x < 15.5; x += 0.2, yield) for (let z = 20.6; z < 33.4; z += 0.2) {
     const wx = x + (r() - 0.5) * 0.24, wz = z + (r() - 0.5) * 0.24, q = r(), tone = r(), turn = r() * 6.28;
     if (!inCove(wx, wz) || edgeDist(wx, wz) < 0.3) continue;
     const d = near(wx, wz), n = fbm2(wx * 0.5, wz * 0.5, 511), lush = smooth(1.15, 1.5, d) * smooth(3.4, 1.9, d + (n - 0.5) * 2.4);
@@ -109,7 +113,7 @@ function grow(A: Assets): THREE.Object3D[] {
   }
   const grass = grassMaterial({ lit: 0.25 });
   for (const [g, list] of [[tuft(61, 9, 0.34, 0.045, 0.24), green], [tuft(62, 9, 0.62, 0.042, 0.2), tall], [tuft(63, 7, 0.5, 0.036, 0.16), straw]] as const) out.push(tagged(instanced(g, grass, shuffle(list, r), { cell: 12, cast: false })));
-  const bush = canopy([[0, 0.22, 0, 0.62, 0.46], [0.5, 0.12, 0.2, 0.46, 0.34], [-0.44, 0.14, 0.2, 0.44, 0.34]], BRIGHT, 65, 40, 0.42), red = canopy([[0, 0.24, 0, 0.5, 0.42], [-0.4, 0.14, 0.1, 0.4, 0.3]], EMBER, 66, 30, 0.4);
+  const bush = yield* crown([[0, 0.22, 0, 0.62, 0.46], [0.5, 0.12, 0.2, 0.46, 0.34], [-0.44, 0.14, 0.2, 0.44, 0.34]], BRIGHT, 65, 40, 0.42), red = yield* crown([[0, 0.24, 0, 0.5, 0.42], [-0.4, 0.14, 0.1, 0.4, 0.3]], EMBER, 66, 30, 0.4);
   const at = (list: number[][]) => list.map(([x, z, s]): Placement => ({ m: place(x, y(x, z) - 0.06, z, x * 5, s) }));
   out.push(instanced(bush, leaves, at([[-0.9, 25.6, 0.9], [4.3, 22.6, 1], [8.7, 26.4, 0.8], [-4.4, 29.0 + 1.6, 0.7], [6.0, 29.2, 0.95], [3.2, 21.6, 0.8]])), instanced(red, leaves, at([[-4.0, 25.2, 1], [8.9, 28.4, 0.9], [-1.0, 21.7, 0.9]])));
   // rowan leaves on the snow and in the water's edge
