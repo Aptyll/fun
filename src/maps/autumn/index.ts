@@ -14,6 +14,7 @@ import { buildLedge, LEDGE_FIGHT, LEDGE_FIRE, LEDGE_FOUND, LEDGE_POOLS, ledgeGro
 import { CRAGS, LAMPS, LANTERNS, LAST_LIGHT, LAYOUT, NORTH_ROAD, ROADS, SUN_POOLS } from './plan';
 import { buildProps } from './props';
 import { autumnSky } from './sky';
+import { buildTraces, TRACE_POOLS, TRACES } from './traces';
 import { WILDLIFE } from './wildlife';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
@@ -36,6 +37,9 @@ const BLEACHED = `{
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.225, 0.185)*(0.35 + 4.2*l), red*(0.50 + 0.30*top*smoothstep(0.35, 0.65, worn)));
 }`;
 
+/** The sun stands north of the road, so what faces the camera is in shade. Paint there is mixed lighter, or doors, letters and drawings would not be seen. */
+const FACED = 'diffuseColor.rgb *= 1.3 + 1.5*max(0.0, (vec4(normalize(vNormal), 0.0)*viewMatrix).z);';
+
 const mood: Mood = {
   sunDir: [0.62, 0.95, -0.12], sun: rgb(1.0, 0.72, 0.46), sunPower: 5.8,
   sky: rgb(0.44, 0.42, 0.80), bounce: rgb(0.50, 0.23, 0.16), skyPower: 0.72,
@@ -53,15 +57,15 @@ export const autumn: MapDef = {
   layout: LAYOUT, bounds: [-66, -30, 84, 70], sunRect: [-72, -58, 112, 100],
   spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 3.7, z: -2.2, heading: 4.9 },
   way: { x: -46, z: 3.5 }, roads: { bellfrost: NORTH_ROAD }, gate: YARD.gate,
-  lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS, ...LEDGE_POOLS], fires: [LEDGE_FIRE], ground, props: FINDS, encounters: [...ENCOUNTERS, LEDGE_FIGHT],
+  lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS, ...LEDGE_POOLS, ...TRACE_POOLS], fires: [LEDGE_FIRE], ground, props: FINDS, traces: TRACES, encounters: [...ENCOUNTERS, LEDGE_FIGHT],
   wildlife: WILDLIFE,
-  skin: { own: { refuge: { ground: 0.25, rim: 0.35, tall: true }, paving: { rim: 0.2 } }, dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR), machines: { ground: 0.25, rim: 0.6, lit: 0.3, color: BLEACHED } } },
+  skin: { own: { refuge: { ground: 0.25, rim: 0.35, tall: true }, traces: { ground: 0.2, rim: 0.4, tall: true, lit: 0.55, color: FACED }, paving: { rim: 0.2 } }, dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR), machines: { ground: 0.25, rim: 0.6, lit: 0.3, color: BLEACHED } } },
   mood, sky: autumnSky(mood), lanterns: LANTERNS, lastLight: LAST_LIGHT,
   hidden: [LEDGE_FOUND],
   build: (A) => [
     buildProps(A, [...LAMPS, ...LANTERNS]),
     buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')] }),
-    buildFoliage(A), buildFallingLeaves(), buildLedge(A),
+    buildFoliage(A), buildFallingLeaves(), buildLedge(A), buildTraces(A),
   ],
   air: (_, pipe) => ledgeWater(pipe),
 };
