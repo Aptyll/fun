@@ -24,6 +24,8 @@ import { mixer } from './audio/mixer';
 import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
+import { BossFights } from './boss';
+import { scoreBoss } from './boss/score';
 import { type Find, Props } from './props/props';
 import { Fall } from './game/fall';
 import { onSetting } from './game/settings';
@@ -31,8 +33,8 @@ import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
-import { type Action, Input } from './input/input';
-import { Touch } from './input/touch';
+import { Input } from './input/input';
+import { Quests } from './quests/quests';
 import { Caption } from './ui/caption';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
@@ -151,14 +153,14 @@ async function start() {
   let props = await furnish();
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings);
   if (!preview) await enemies.enter(world.map.encounters);
+  const boss = new BossFights({ A, scene, hero, fight, fx: combat, warnings, reward: (from, at, rarity) => lights.push(combat.loot(from, at, rarity)), opened: () => props?.unseal('gatewarden'), warm: () => pipe.warm(scene, fx, camera) });
+  if (!previewFx) boss.enter(world.map.id);
 
   // --- input: every device reports to `input`, and the game reads from it
   const input = new Input();
   const gamepad = new GamepadSource(input);
   gamepad.rumble.listen(fight);
   input.add(gamepad);
-  const slots: Partial<Record<Action, Move>> = { dodge: 'roll', skill1: 'whirl', skill2: 'leap', skill3: 'wave' };
-  input.add(new Touch(input, canvas, (a) => (slots[a] ? hero.ready(slots[a]) : 1)));
   input.add(new Desktop(input, canvas, camera));
   onScreens(() => { input.paused = busy(); });
   input.on('pause', back);
@@ -175,25 +177,24 @@ async function start() {
   input.on('skill2', () => strike('leap'));
   input.on('skill3', () => strike('wave'));
   skills.follow(input);
+  const quests = preview ? null : new Quests(pipe, fx, hero, fight, input, canvas, camera);
+  quests?.enter(world);
   canvas.addEventListener('pointerdown', () => { document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
     if (busy()) return; // keys belong to the open screen
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
-    if (e.code === 'KeyT') world.sky.nextHour(); // temporary, to try the light and weather
+    if (e.code === 'KeyU') world.sky.nextHour(); // temporary, to try the light and weather
     if (e.code === 'KeyY') world.sky.nextWeather();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
-  const comfortable = () => (input.device === 'touch' && innerHeight < 500 ? 0.75 : 1); // closer on a phone held sideways, where everything is small
-  let zoomTo = comfortable();
-  addEventListener('resize', () => { if (input.device === 'touch') zoomTo = comfortable(); });
-  zoom = zoomTo;
+  let zoomTo = 1;
 
   const follow = (dt: number) => {
-    const k = 1 - Math.exp(-5.5 * dt);
-    focus.x += (hero.pos.x + hero.vel.x * 0.18 - focus.x) * k;
-    focus.z += (hero.pos.z + hero.vel.z * 0.18 - focus.z) * k;
+    const k = 1 - Math.exp(-5.5 * dt), lean = boss.lean();
+    focus.x += (hero.pos.x + hero.vel.x * 0.18 + lean.x - focus.x) * k;
+    focus.z += (hero.pos.z + hero.vel.z * 0.18 + lean.z - focus.z) * k;
     focus.y = 0.8;
     zoom += (zoomTo - zoom) * k;
   };
@@ -202,6 +203,7 @@ async function start() {
     const dt = THREE.MathUtils.clamp(t - ticked, 0, 0.05);
     ticked = t;
     preview?.update(dt, t);
+    boss.update(dt, t);
     props?.update(dt, t, hero);
     gather();
     combat.update(dt, t);
@@ -209,9 +211,11 @@ async function start() {
     kick.copy(combat.kick);
     U.uTime.value = t;
     U.uHero.value.copy(hero.pos);
+    quests?.update(dt, t);
     world.update(dt, t, hero.pos);
     shine(world.sky.live);
     aim();
+    quests?.talk.update();
     quality.clock.start();
     pipe.render(scene, fx, camera, look);
     quality.clock.stop();
@@ -227,12 +231,15 @@ async function start() {
     lights = [];
     combat.clear();
     warnings.clear();
+    quests?.leave();
     enemies.clear();
     world.dispose();
     world = await World.load(next, pipe);
     enter();
     props = await furnish();
     await enemies.enter(next.encounters);
+    quests?.enter(world);
+    boss.enter(next.id);
     await pipe.warm(scene, fx, camera);
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     home = next.arrive;
@@ -276,7 +283,7 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, enemies, preview, camera, sun, quality, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, enemies, boss, preview, camera, sun, quality, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -328,11 +335,12 @@ async function start() {
   menuSounds();
   const action = new ActionSounds(hero, fight);
   const music = new Music();
+  scoreBoss(music);
   music.follow(fight);
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
   gamepad.onPress = () => mixer.wake();
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, combat, get props() { return props; }, mixer, music, sounds, action, input, get world() { return world; }, get map() { return world.map.id; } } });
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, combat, get props() { return props; }, mixer, music, sounds, action, input, quests, get world() { return world; }, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   const hint = document.querySelector<HTMLElement>('#hint')!;
@@ -368,7 +376,7 @@ async function start() {
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
-    enemies.update(dt, t);
+    if (!busy()) enemies.update(dt, t); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);
     music.update(dt);
     healthBar.update(dt, t);

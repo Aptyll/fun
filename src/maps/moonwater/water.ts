@@ -3,8 +3,9 @@ import { U } from '../../render/material';
 import type { Pipeline } from '../../render/pipeline';
 import type { Assets } from '../../world/assets';
 import { edgeDist, heightAt } from '../../world/layout';
+import { place } from '../../world/scatter';
 import { Mirror } from './mirror';
-import { at, BRINKS, CHANNEL, drained, FOUNTAIN, LOWER, POOLS, TURN, UPPER, waterLevel } from './plan';
+import { at, BRINKS, CHANNEL, CRAGS, drained, FOUNTAIN, LOWER, POOLS, SPRINGS, TURN, UPPER, waterLevel } from './plan';
 
 /** A fall of water: where it leaves the stone, which way it heads, how wide it is and where it lands. */
 export interface Fall { x: number; y: number; z: number; heading: number; w: number; to: number; throw: number }
@@ -133,8 +134,8 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
         // moonlight breaks into sparks where the surface is rough
         vec2 fine=(texture2D(uNoise,vP.xz*1.9+t*0.050).rg+texture2D(uNoise,vP.zx*2.7-t.yx*0.063).gr-1.0)*0.9+n*2.0;
         float spark=pow(max(0.0,dot(reflect(ray,normalize(vec3(fine.x,1.0,fine.y))),vec3(-0.180,0.680,-0.711))),220.0);
-        float path=exp(-pow(abs(dot(ray.xz,vec2(0.711,-0.180)))*3.2,2.0)); // they gather in a lane toward the moon
-        mirror+=vec3(0.9,1.15,1.35)*smoothstep(0.55,0.95,spark)*(0.03+0.97*path)*(1.0-0.8*held.a);
+        float path=exp(-pow(abs(dot(ray.xz,vec2(0.711,-0.180)))*9.0,2.0)); // they gather in a lane toward the moon
+        mirror+=vec3(0.9,1.15,1.35)*smoothstep(0.55,0.95,spark)*path*(1.0-0.8*held.a);
         float F=0.54+0.46*pow(1.0-max(0.0,dot(-ray,N)),3.0);
         F*=smoothstep(0.0,0.10,deep)*0.75+0.25;
         col=mix(col,mirror,F);
@@ -153,8 +154,23 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
   return o;
 }
 
+/** Springs on the crags across the drop: each spills from the edge its rock turns to the camera. */
+function springs(A: Assets): Fall[] {
+  const ray = new THREE.Raycaster(), out: Fall[] = [];
+  for (const [i, off, w] of SPRINGS) {
+    const c = CRAGS[i], rock = new THREE.Mesh(A.canyon.geo[c.k], new THREE.MeshBasicMaterial());
+    rock.matrixAutoUpdate = false;
+    rock.matrixWorld.copy(place(c.x, c.y, c.z, c.ry, c.s ?? 1));
+    const top = (z: number) => { ray.set(new THREE.Vector3(c.x + off, 40, c.z + z), new THREE.Vector3(0, -1, 0)); return ray.intersectObject(rock)[0]?.point; };
+    let edge: THREE.Vector3 | undefined;
+    for (let z = 0; z < 16; z += 0.4) { const p = top(z); if (!p || (edge && p.y < edge.y - 2.5)) break; edge = p; }
+    if (edge) out.push({ x: edge.x, y: edge.y + 0.1, z: edge.z - 0.6, heading: 0, w, to: edge.y - 44, throw: 2.6 });
+  }
+  return out;
+}
+
 /** Sheets of falling water: streaks stretched down a curved ribbon, breaking up as they drop. */
-export function buildFalls(pipe: Pipeline): THREE.Object3D[] {
+export function buildFalls(A: Assets, pipe: Pipeline): THREE.Object3D[] {
   const pos: number[] = [], q: number[] = [], idx: number[] = [], sink: number[] = [];
   const ribbon = (f: Fall, layer: number) => {
     const N = 22, H = f.y - f.to, fx = Math.sin(f.heading), fz = Math.cos(f.heading), base = pos.length / 3, w = f.w * (1 - layer * 0.12), out = f.throw * (1 + layer * 0.14);
@@ -170,6 +186,7 @@ export function buildFalls(pipe: Pipeline): THREE.Object3D[] {
     }
   };
   for (const f of FALLS) { ribbon(f, 0); ribbon(f, 1); }
+  for (const f of springs(A)) ribbon(f, 0);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('aFall', new THREE.Float32BufferAttribute(q, 4));

@@ -6,7 +6,8 @@ import { dusty } from '../../world/paving';
 import type { GroundPaint } from '../../world/terrain';
 import type { MapDef } from '../map';
 import { buildFireflies, buildHalos } from './air';
-import { at, CRAGS, LAMPS, LAYOUT, level, MOON_POOLS, ROADS, turning, uv } from './plan';
+import { FIND_POOLS, FINDS } from './finds';
+import { at, CRAGS, LAMPS, LAYOUT, level, ROADS, turning, uv } from './plan';
 import { buildPlants, garden } from './plants';
 import { buildProps, buildWheel } from './props';
 import { WILDLIFE } from './wildlife';
@@ -30,6 +31,16 @@ const COOL = (keep: number, r: number, g: number, b: number) =>
 /** Paving dusted with this garden's soil instead of fallen leaves. */
 const SILTED = dusty('vec3(1.05,1.0,0.95)');
 SILTED.color = COOL(0.35, 0.92, 1.03, 1.08) + SILTED.color!.replace(/float leaf = [^;]+;/, 'float leaf = 0.0;');
+/** Far rock: beds of darker stone, wet streaks down the faces, and moss that catches the moon on every shelf. */
+const OVERGROWN = /* glsl */ `{
+  float up = (vec4(normalize(vNormal), 0.0)*viewMatrix).y, side = vWPos.x*0.8 + vWPos.z*0.6;
+  float n1 = texture2D(uNoise, vWPos.xz*0.09).r, n2 = texture2D(uNoise, vWPos.xz*0.41 + vWPos.y*0.2).g;
+  float bed = texture2D(uNoise, vec2(side*0.012, vWPos.y*0.16)).r, streak = texture2D(uNoise, vec2(side*0.34, vWPos.y*0.022)).g;
+  float wall = 1.0 - smoothstep(0.25, 0.6, up);
+  diffuseColor.rgb *= mix(1.0, 0.55 + 0.85*smoothstep(0.35, 0.65, bed), wall)*mix(1.0, 0.62 + 0.62*smoothstep(0.3, 0.62, streak), wall)*1.18;
+  float moss = smoothstep(0.42, 0.72, up + (n2 - 0.5)*0.7 + (n1 - 0.5)*0.5);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.030,0.105,0.095), vec3(0.115,0.235,0.175), n2)*(0.7 + 0.8*n1), moss*0.85);
+}`;
 const LAWN = /* glsl */ `{
   // the shared ground picture is an autumn floor: keep its brushwork, drop its leaves
   vec3 t = diffuseColor.rgb, t2 = texture2D(map, vMapUv*0.37 + 0.31).rgb;
@@ -44,7 +55,7 @@ export const moonwater: MapDef = {
   id: 'moonwater', name: 'Moonwater Gardens', loading: 'Waiting for moonrise',
   layout: LAYOUT, bounds: [-66, -32, 86, 72], sunRect: [-70, -38, 94, 84],
   spawn: { x: sx, z: sz, heading: 2.2 }, arrive: { x: ax, z: az, heading: 4.9 },
-  lamps: LAMPS, pools: MOON_POOLS, ground, edgeFrom: [-0.62, 0.42, -0.66],
+  lamps: LAMPS, pools: FIND_POOLS, ground, props: FINDS, edgeFrom: [-0.62, 0.42, -0.66],
   get glowPools() { return garden().lights; },
   mood: {
     sunDir: [-0.60, 0.95, -0.22], sun: rgb(0.56, 0.76, 1.0), sunPower: 5.6,
@@ -60,7 +71,7 @@ export const moonwater: MapDef = {
   skin: {
     dress: {
       ground: { color: LAWN }, paving: SILTED, stone: { color: COOL(0.28, 0.84, 1.0, 1.06) },
-      cliffs: { color: COOL(0.25, 0.80, 1.0, 1.18) }, canyon: { color: `${COOL(0.22, 0.74, 0.98, 1.20)}\n${CANYON_COLOR}` }, trees: { color: COOL(0.5, 0.9, 0.95, 1.2) },
+      cliffs: { color: COOL(0.25, 0.80, 1.0, 1.18) }, canyon: { color: `${COOL(0.22, 0.74, 0.98, 1.20)}\n${CANYON_COLOR}\n${OVERGROWN}` }, trees: { color: COOL(0.5, 0.9, 0.95, 1.2) }, props: { color: COOL(0.75, 0.92, 1.0, 1.08) },
     },
     own: { garden: { ground: 0.4, rim: 0.4, branch: true }, waterworks: { rim: 0.45, branch: true } },
   },
@@ -70,5 +81,5 @@ export const moonwater: MapDef = {
     buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#12363c', '#1f5c58', '#4a9484'), tinyTree(8, 7, '#432a5c', '#80508c', '#c088bc'), tinyTree(14, 5, '#123040', '#24606a', '#5ea6a0')] }),
   ],
   live: (dt) => { wheel.rotation.x -= dt * 0.55 * turning.value; },
-  air: (A, pipe) => [buildWater(A, pipe, solid), ...buildFalls(pipe), buildHalos(pipe), buildFireflies(pipe)],
+  air: (A, pipe) => [buildWater(A, pipe, solid), ...buildFalls(A, pipe), buildHalos(pipe), buildFireflies(pipe)],
 };

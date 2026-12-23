@@ -140,6 +140,8 @@ export const CRAGS: CanyonPlan['crags'] = [
   { k: 'crag0', x: 26, y: -50, z: -88, ry: 0.4, s: 0.8, trees: 9, top: 'tower0', ts: 0.5, tr: 0.4 },
   { k: 'crag1', x: 50, y: -48, z: -92, ry: 0.3, trees: 12 }, { k: 'crag2', x: -64, y: -34, z: -52, ry: 0.3, s: 0.9, trees: 8, top: 'tower1', ts: 0.55, tr: 0.2 },
 ];
+/** Crags with a spring on top: which one, how far to the side of its middle, and how wide the fall is. */
+export const SPRINGS: [number, number, number][] = [[0, -1.5, 2.4], [1, 2, 3], [3, 0, 2.6], [4, 1, 2]];
 export const ROADS: CanyonPlan['roads'] = [
   { a: [28, -50.6, -83], b: [38.5, -48.6, -48] }, { a: [22, -51, -86], b: [-17, -40, -73], gap: [0.38, 0.58] }, { a: [28, -34.5, -33], b: [46, -38, -46], gap: [0.42, 0.7] },
 ];

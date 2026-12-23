@@ -68,6 +68,12 @@ export interface PatchOptions {
   fragHead?: string;
 }
 
+/** A separate copy of a patched material, for one thing whose glow or colour changes by itself. */
+export function twin<T extends THREE.Material>(m: T): T {
+  const k = m.clone();
+  k.onBeforeCompile = m.onBeforeCompile; k.customProgramCacheKey = m.customProgramCacheKey;
+  return k;
+}
 /** Snow or not, by how much a surface faces up, ragged at the border. Adds a thin shade under the edge so the cover looks thick. */
 const settle = (amount: number, far = false) => /* glsl */ `{
   float up = (vec4(normalize(vNormal), 0.0)*viewMatrix).y;

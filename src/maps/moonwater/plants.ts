@@ -6,6 +6,7 @@ import { block, edgeDist, fbm2, heightAt, noise2, pathDist, type P2, rng, smooth
 import type { GlowPool } from '../../world/light';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
+import { trodden } from './finds';
 import { at, type Bloom, built, CYAN, drained, GATE, LOWER, ROSE, pool, POOLS, RUNS, TURN, UPPER, URNS, uv, VIOLET, waterLevel } from './plan';
 
 const BLOSSOM: Palette = { gap: col('#1b1230'), deep: col('#54306e'), mid: col('#a765ad'), top: col('#e9aedb'), accent: col('#fff0fb') };
@@ -73,7 +74,7 @@ export function garden(): Garden {
   };
   for (let i = 0, n = 0; i < 6000 && n < 70; i++) {
     const u = -54 + r() * 64, v = -19 + r() * 39, [x, z] = at(u, v), p = pathDist(x, z);
-    if (edgeDist(x, z) < 0.9 || p < 0.5 || built(u, v)) continue;
+    if (edgeDist(x, z) < 0.9 || p < 0.5 || built(u, v) || trodden(x, z) > 0.1) continue;
     const w = wetAt(x, z), shore = w ? smooth(0.12, 0.0, Math.abs(w.deep + 0.02)) : 0, patch = smooth(0.5, 0.66, fbm2(x * 0.22, z * 0.22, 420));
     if (w && (w.p.built || w.deep > 0.06)) continue;
     if (POOLS.some((q) => q.built && u > q.u[0] - 0.8 && u < q.u[1] + 0.8 && v > q.v[0] - 0.8 && v < q.v[1] + 0.8) || RUNS.some((q) => q.a[1] === q.b[1] && Math.abs(v - q.a[1]) < 0.9)) continue;
@@ -266,7 +267,7 @@ export function buildPlants(A: Assets): THREE.Group {
   for (let i = 0; i < 9; i++) beams.push([-1.9 + (i % 3) * 1.9, 0, -1.6 + Math.floor(i / 3) * 1.6, 0.92 + r() * 0.25, 0.3]);
   const over = [{ m: place(px, top, pz, 0.3 + Math.PI / 2 - 0.12) }];
   root.add(instanced(canopy(beams, WISTERIA, 61, 44, 0.46), leafMat, over), instanced(strands(beams, WISTERIA, 62, 17, [0.5, 1.25], 0.13), leafMat, over));
-  for (const b of beams) for (let i = 0; i < 9; i++) crownStars.push({ m: over[0].m.clone().multiply(place(b[0] + (r() - 0.5) * 1.6, 0.32, b[2] + (r() - 0.5) * 1.6, r() * 6, 1.2 + r())), c: new THREE.Color(0.9, 0.85, 1.2) });
+  for (const b of beams) for (let i = 0; i < 9; i++) crownStars.push({ m: over[0].m.clone().multiply(place(b[0] + (r() - 0.5) * 1.6, 0.32, b[2] + (r() - 0.5) * 1.6, r() * 6, 0.5 + r() * 0.5)), c: new THREE.Color(0.9, 0.85, 1.2) });
   root.add(instanced(flat(star()), glowing(1.1), [...G.stars, ...crownStars], { cast: false }));
 
   // and one more, grown over the shoulder of the round gate
@@ -292,7 +293,7 @@ export function buildPlants(A: Assets): THREE.Group {
     const [x, z] = at(u + (r() - 0.5) * 0.3, v + (r() - 0.5) * 0.3), e = edgeDist(x, z);
     if (e < 0.25) continue;
     const w = wetAt(x, z), p = pathDist(x, z), n = fbm2(x * 0.35, z * 0.35, 61), v2 = fbm2(x * 0.2, z * 0.2, 71);
-    if (built(u, v)) continue;
+    if (built(u, v) || trodden(x, z) > 0.4) continue;
     const c = c1.clone().lerp(c2, smooth(0.45, 0.65, v2)).lerp(c3, smooth(0.5, 0.3, v2) * 0.8).lerp(c4, r() * 0.35).multiplyScalar(0.8 + r() * 0.35);
     if (w && w.deep > -0.02) {
       if (w.p.built || w.deep > 0.3 || p < 0.3) continue;
