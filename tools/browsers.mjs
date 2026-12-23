@@ -14,12 +14,13 @@ import { serve } from './serve.mjs';
 
 const env = process.env, [name = '', ...asked] = process.argv.slice(2);
 const scale = env.SCALE; // pretends the screen is this sharp, such as 1.5 or 2, in Chrome, Edge and Firefox
+// SOFTWARE_GL=1 is for machines without a graphics card where the browser would otherwise refuse 3D
 const software = env.SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [];
 const chromium = (key, binary) => ({ [key]: { args: [...software, ...(scale ? [`--force-device-scale-factor=${scale}`] : []), ...(env.HEADLESS ? ['--headless=new'] : []), ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])], ...(binary && { binary }) } });
 const BROWSERS = {
   chrome: { driver: 'chromedriver', dir: env.CHROMEWEBDRIVER, port: (p) => [`--port=${p}`], caps: { browserName: 'chrome', ...chromium('goog:chromeOptions', env.CHROME_BINARY) } },
   edge: { driver: 'msedgedriver', dir: env.EDGEWEBDRIVER, port: (p) => [`--port=${p}`], caps: { browserName: 'MicrosoftEdge', ...chromium('ms:edgeOptions', env.EDGE_BINARY) } },
-  firefox: { driver: 'geckodriver', dir: env.GECKOWEBDRIVER, port: (p) => ['--port', `${p}`], caps: { browserName: 'firefox', 'moz:firefoxOptions': { ...(scale && { prefs: { 'layout.css.devPixelsPerPx': scale } }), args: env.HEADLESS ? ['-headless'] : [], ...(env.FIREFOX_BINARY && { binary: env.FIREFOX_BINARY }) } } },
+  firefox: { driver: 'geckodriver', dir: env.GECKOWEBDRIVER, port: (p) => ['--port', `${p}`], caps: { browserName: 'firefox', 'moz:firefoxOptions': { prefs: { ...(scale && { 'layout.css.devPixelsPerPx': scale }), ...(env.SOFTWARE_GL && { 'webgl.force-enabled': true, 'webgl.angle.force-warp': true }) }, args: env.HEADLESS ? ['-headless'] : [], ...(env.FIREFOX_BINARY && { binary: env.FIREFOX_BINARY }) } } },
   safari: { driver: 'safaridriver', port: (p) => ['-p', `${p}`], caps: { browserName: 'safari' } },
   webkit: { driver: 'WebKitWebDriver', port: (p) => [`--port=${p}`], caps: { 'webkitgtk:browserOptions': { binary: env.WEBKIT_BINARY ?? '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser', args: ['--automation'] } } },
 };
