@@ -56,4 +56,4 @@ export const LEVELLER = { from: -13, ratio: 2.5, attack: 0.004, release: 0.16 };
 /** In a fight: ambience steps back this many dB, and returns after `calm` seconds without a blow. */
 export const FIGHT = { ambience: -4, calm: 4, blows: 5 };
 /** Warm before clear: Noah heard the first version as static and very sharp. Air loses all above `air` Hz, effects lose `sharpDown` dB above `sharp` Hz. */
-export const SOFT = { air: 1400, airDown: -8, sharp: 3000, sharpDown: -7 };
+export const SOFT = { air: 2200, airDown: 0, sharp: 3000, sharpDown: -7 };

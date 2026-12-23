@@ -137,8 +137,8 @@ export class Mixer {
   }
 
   private build() {
-    // 'interactive' leaves the sound card a hundredth of a second of supply, which runs dry and crackles when the game keeps the computer busy
-    const ctx = (this.ctx = new AudioContext({ latencyHint: 'balanced' }));
+    // seconds of sound kept ready. 'interactive' and 'balanced' both keep 0.01 in Chrome, which can run dry and crackle when the game keeps the computer busy
+    const ctx = (this.ctx = new AudioContext({ latencyHint: 0.025 }));
     this.master = new GainNode(ctx, { gain: 0 });
     // a safety limiter for crowded fights
     const [into, held] = leveller(ctx, CEILING, RATIO, 0.002, 0.12);

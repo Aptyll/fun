@@ -28,7 +28,7 @@ export interface Listener { x: number; z: number }
 
 /**
  * The air of each place: wind, water and far-off things under everything, with machines that speak up as the hero comes near.
- * All of it is computed while playing, so it costs no download and never repeats.
+ * Wind, rain and streams are recordings under a moving filter; the rest is computed while playing.
  */
 export class Ambience {
   private out: GainNode;
@@ -104,9 +104,7 @@ class Scene {
       if (this.over) return;
       this.layers.push(new Drift(ctx, this.out, l, b));
     }
-    const hiss = await texture(ctx, 'pink');
-    if (this.over) return;
-    this.portal = new Portal(ctx, this.out, hiss);
+    this.portal = new Portal(ctx, this.out);
     for (const v of voices) if (v.air) this.woven.set(v.air.of, await texture(ctx, v.air.of));
     for (let i = 0; i < TAKES; i++) for (const n of new Set<Grain>(['wings', ...bed.events.map((e) => e.play), ...voices.flatMap((v) => v.now?.play ?? [])])) {
       if (this.over) return;
@@ -249,34 +247,27 @@ class Portal {
   private g: GainNode;
   private f: BiquadFilterNode;
   private p: StereoPannerNode;
-  private air: GainNode;
   private oscs: OscillatorNode[];
-  private hiss: AudioBufferSourceNode;
-  constructor(ctx: BaseAudioContext, into: AudioNode, hiss: AudioBuffer) {
-    this.g = ctx.createGain(); this.f = ctx.createBiquadFilter(); this.p = panned(ctx, 0); this.air = ctx.createGain();
-    this.g.gain.value = 0; this.air.gain.value = 0;
+  constructor(ctx: BaseAudioContext, into: AudioNode) {
+    this.g = ctx.createGain(); this.f = ctx.createBiquadFilter(); this.p = panned(ctx, 0);
+    this.g.gain.value = 0;
     this.f.type = 'lowpass'; this.f.frequency.value = 400; this.f.Q.value = 0.8;
     this.f.connect(this.g).connect(this.p).connect(into);
-    this.oscs = ([[73.42, 0.45, 'triangle'], [110, 0.35, 'triangle'], [146.83, 0.35, 'sawtooth'], [147.2, 0.30, 'sawtooth'], [220.3, 0.20, 'triangle'], [293.9, 0.12, 'triangle'], [587.8, 0.05, 'sine']] as const).map(([hz, level, type]) => {
+    this.oscs = ([[73.42, 0.45, 'triangle'], [110, 0.35, 'triangle'], [146.83, 0.35, 'triangle'], [147.2, 0.30, 'triangle'], [220.3, 0.20, 'triangle'], [293.9, 0.12, 'triangle'], [587.8, 0.05, 'sine']] as const).map(([hz, level, type]) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = type; o.frequency.value = hz; g.gain.value = level;
       o.connect(g).connect(this.f);
       o.start();
       return o;
     });
-    const b = ctx.createBiquadFilter();
-    b.type = 'bandpass'; b.frequency.value = 2350; b.Q.value = 3;
-    this.hiss = loop(ctx, hiss);
-    this.hiss.connect(b).connect(this.air).connect(this.g);
   }
   update(now: number, t: number, at: Listener, charge: number, awake: number) {
     const { near, pan } = hear(at, TELEPORTER[0], TELEPORTER[1], 15), c = charge * charge;
     const ring = (t * 0.42 + charge * 2) % 1, pulse = Math.min(1, ring * 8) * (1 - ring) ** 1.4; // same beat as the rings drawn in fx.ts
     this.g.gain.setTargetAtTime(gainOf(-25 + c * 9) * near * (0.25 + 0.75 * awake) * (0.62 + 0.38 * pulse), now, 0.08);
-    this.f.frequency.setTargetAtTime(260 + 420 * near + 260 * pulse * near + 2600 * c, now, 0.1);
-    this.air.gain.setTargetAtTime(0.5 + 1.2 * pulse + 6 * c, now, 0.1);
+    this.f.frequency.setTargetAtTime(260 + 420 * near + 260 * pulse * near + 1200 * c, now, 0.1);
     this.p.pan.setTargetAtTime(pan, now, 0.1);
     for (const o of this.oscs) o.detune.setTargetAtTime(c * 700, now, 0.1); // up a fifth
   }
-  stop(at: number) { for (const o of this.oscs) o.stop(at); this.hiss.stop(at); }
+  stop(at: number) { for (const o of this.oscs) o.stop(at); }
 }

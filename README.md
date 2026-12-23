@@ -226,6 +226,10 @@ python3 tools/mix_report.py /tmp/mix             # needs numpy and scipy
 | Fights, overall | at most 5 louder than exploring |
 | Loudest moment against the 3 seconds before | at most +6 |
 | Limiter holding back more than 1 dB | under 2% of the time |
-| Each warning stands out, headphones and laptop | 45% on average, no single one under 25% |
+| Each warning stands out, headphones and laptop | better than 25%, without getting brighter |
 
-New music: exploring at -20 LUFS and fights at about -18 in the file, as `build.py` masters them. New ambience: 7 to 10 under the music.
+**Warm before clear.** The first version was heard as static and very sharp. Wind, rain and streams are recordings (`tools/sounds/air.py`), never computed
+noise. At most 16% of an effect may lie above 3 kHz, and 4% of the air of a map, which `npm run check` tests. If a sound does not stand out,
+give it a tone or a rhythm of its own or let others make room; never make it brighter. `SOFT` in `mix.ts` takes the edge off everything at the end.
+
+New music: exploring at -20 LUFS and fights at about -18 in the file, as `build.py` masters them. New ambience: 11 to 15 under the music.
