@@ -17,6 +17,7 @@ export function settingsScreen(input: Input) {
   const toggle = (name: string, on: () => boolean, change: (on: boolean) => void, event?: string) => choices.push({ name, options: ['Off', 'On'], at: () => +on(), pick: (i) => change(!!i), event });
   if (document.fullscreenEnabled) toggle('Full screen', () => !!document.fullscreenElement, (on) => { void (on ? document.documentElement.requestFullscreen() : document.fullscreenElement && document.exitFullscreen())?.catch(() => {}); }, 'fullscreenchange');
   if (navigator.getGamepads?.().some((g) => g)) toggle('Vibration', () => settings.vibration, (on) => set('vibration', on));
+  toggle('Quest guide', () => settings.tracker, (on) => set('tracker', on));
   rows.push(...choices.map(choiceRow));
   const p = panel('settings', 'Settings', `<div class="ui-rows">${rows.join('')}</div>`);
 

@@ -49,15 +49,17 @@ export default {
     const h = new Gear(stats);
     if (h.bag[0]?.id !== 'sun' || h.worn.cloak.extra.length !== 2 || h.worn.cloak.unknown?.extra) return `They did not come back: ${JSON.stringify([h.worn, h.bag])}`;
   }),
-  'leaving before anything happened stores no gear': keep(({ Gear, stats }) => {
-    const g = new Gear(stats);
-    let saved = 0;
-    g.save = () => { saved++; };
-    dispatchEvent(new Event('pagehide'));
-    if (saved) return 'A look at the title counts as a game begun, so the opening is never shown';
-    g.sinceDrop = 1;
-    dispatchEvent(new Event('pagehide'));
-    if (saved !== 1) return 'What changed quietly was lost on leaving';
+  'leaving stores nothing before a game has begun, and everything after': keep(({ Gear, stats, put, get }) => {
+    const g = new Gear(stats), leave = () => dispatchEvent(new Event('pagehide')), kept = () => Object.keys(localStorage).filter((k) => /fun\.save\./.test(k)).join();
+    leave();
+    if (kept()) return `A look at the title stored ${kept()}, so the next visit offers to continue and skips the opening`;
+    put('clock', { version: 0, seconds: 60, levels: {} });
+    leave();
+    if (kept() !== 'fun.save.clock') return `Time on the title counted as a game: ${kept()}`;
+    put('scenes', ['opening']);
+    g.sinceDrop = 3; // changes without being stored at once
+    leave();
+    if (get('gear')?.sinceDrop !== 3) return 'What changed quietly was lost on leaving';
   }),
   'a damaged save falls back to the one before it': keep(({ Gear, stats, put, item }) => {
     const g = new Gear(stats);
