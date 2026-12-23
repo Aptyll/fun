@@ -26,6 +26,8 @@ export interface Person {
   adventurer: boolean;
   /** Out of sight for now: no name, no voice. */
   gone?: boolean;
+  /** Not known by name yet: nothing over their head and no word about them until they are spoken to. */
+  nameless?: boolean;
   /** Known facts for their lines, such as { chests: 12, next: 'Bellfrost' }. */
   facts?: Facts;
   /** Shows an emote with the body. */
@@ -70,7 +72,7 @@ export class Social {
   private waiting: { at: number; run: () => void }[] = [];
   private asked: Person | null = null;
   private keep = false; private known = false;
-  private task = { at: new THREE.Vector3(), height: 1.9, label: () => this.asked?.name ?? '', run: () => { if (this.asked) this.greet(this.asked); } };
+  private task = { at: new THREE.Vector3(), height: 1.9, label: () => (this.asked?.nameless ? 'A traveller' : this.asked?.name ?? ''), run: () => { if (this.asked) this.greet(this.asked); } };
 
   /** Once, when the game starts. `keep`: remember that the lantern was explained. */
   begin(o: { hero: Hero; camera: THREE.Camera; view: HTMLElement; input: Input; talk?: Talk; keep: boolean }) {
@@ -145,8 +147,8 @@ export class Social {
 
   /** Opens someone's menu beside them. */
   greet(p: Person) {
-    this.met(p);
     this.attend(p, true);
+    this.met(p);
     choose('person', p.name, this.actions(p), this.beside(p), { gone: () => this.attend(p, false) });
   }
 
@@ -195,7 +197,7 @@ export class Social {
 
   /** The first time ever, the game says plainly who these people are. */
   private met(p: Person) {
-    if (this.known || !p.adventurer) return;
+    if (this.known || !p.adventurer || p.nameless) return;
     this.known = true;
     this.note(`${p.name} is one of the game's own adventurers. A small lantern by a name means the game plays them.`);
     if (this.keep) write('social', { version: 1, met: true });

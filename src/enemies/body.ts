@@ -86,7 +86,10 @@ function skin(model: Model, flash: { value: number }, tint: { value: THREE.Vecto
         float lum = dot(outgoingLight, vec3(0.30, 0.59, 0.11)), rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5);
         outgoingLight = mix(outgoingLight, uTint.rgb*(lum*1.9 + 0.03), uTint.a*0.78) + uTint.rgb*rim*uTint.a*0.5;
       }
-      outgoingLight = mix(outgoingLight, vec3(1.05, 0.72, 0.48), uFlash);
+      if (uFlash > 0.0) { // struck: lit up from within along its edges, while its own colours and shading stay, so it never turns into a pale ghost
+        float turned = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+        outgoingLight = mix(outgoingLight, outgoingLight*1.5 + vec3(0.16, 0.07, 0.025), uFlash) + vec3(1.5, 0.72, 0.26)*pow(turned, 1.8)*uFlash;
+      }
 #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `enemy${key.call(m)}`;

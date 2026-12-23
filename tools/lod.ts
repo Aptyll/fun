@@ -6,16 +6,18 @@ import { MeshoptSimplifier as S } from 'meshoptimizer/simplifier';
 
 /** Largest distance, in metres, each version may stray from the original. */
 const STRAY = [0.008, 0.02];
-/** Large files that load before play get only the second version, to spare the download. Close up they stay whole. */
-const ONCE = /^machines$/;
 /** A version has to save this share of the one before it to be worth its download. */
 const WORTH = 0.15;
 /** What moves is drawn one at a time and seen up close, so it stays whole. */
-const WHOLE = /^(enemies\/|folk\/|hero$|wayfinder$|sage$|weapons|wear|gatewarden|hearth|barnaby|hester|ansel|tamsin|umber)/;
-/** What moves and throws a shadow, which is drawn anew in every frame. It gets a stand-in for its shadow alone: see src/render/shade.ts. */
-const SHADED = /^(enemies\/|folk\/|hero$|wayfinder$|sage$|gatewarden|heron|bellwether|harbourmaster|snuffer|barnaby|hester|ansel|tamsin|umber)/;
+const WHOLE = /^(enemies\/|folk\/|wayfinder$|sage$|weapons|wear|gatewarden|hearth|barnaby|hester|ansel|tamsin|umber)/;
+/** What moves and throws a shadow, which is drawn anew in every frame. It gets a stand-in for its shadow alone: see src/render/shade.ts.
+ * The hero is not here, because the body below serves for his shadow too. */
+const SHADED = /^(enemies\/|folk\/|wayfinder$|sage$|gatewarden|heron|bellwether|harbourmaster|snuffer|barnaby|hester|ansel|tamsin|umber)/;
 /** How far a stand-in may stray, in metres: less than half a dot of the sun map at its sharpest, which is 1.3 cm wide. */
 const SHADE = 0.006;
+/** Bodies the adventurers of src/adventurers/ share with the hero. There can be several of them, always further from the camera's middle than the hero, so they get
+ * one version of about a third. Folds and seams come from the normal map there, so turned normals count for less than on stone. */
+const BODY = /^hero(\.|$)/, BODY_STRAY = [0.01];
 
 interface Doc {
   accessors: { bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string; sparse?: unknown }[];
@@ -28,6 +30,7 @@ export interface LighterRef { index: number; off: number }
 export async function withLighter(name: string, file: Buffer): Promise<Buffer> {
   const whole = WHOLE.test(name), shaded = SHADED.test(name);
   if (whole && !shaded) return file;
+  const body = BODY.test(name);
   await Promise.all([S.ready, M.ready]);
   const length = file.readUInt32LE(12), j = JSON.parse(file.toString('utf8', 20, 20 + length)) as Doc, bin = file.subarray(28 + length, 28 + length + file.readUInt32LE(20 + length));
   const chunks: Uint8Array[] = [bin, Buffer.alloc(-bin.length & 3)];
@@ -56,10 +59,10 @@ export async function withLighter(name: string, file: Buffer): Promise<Buffer> {
       return { index: j.accessors.push({ bufferView: j.bufferViews.length - 1, componentType: ia.componentType, count: order.length, type: 'SCALAR' }) - 1, off: Math.max(0.001, Number((error * scale).toFixed(4))) };
     };
     let last = index.length;
-    if (!whole) for (const stray of ONCE.test(name) ? STRAY.slice(1) : STRAY) {
+    if (!whole) for (const stray of body ? BODY_STRAY : STRAY) {
       // both weights are a share of the model's size. A normal turned by 1 counts like a surface moved by 30 cm, and a texture slid across its
       // whole width like 1 m. With less on the normals, bevels vanish and stone and metal catch the light differently.
-      const turn = 0.3 / scale, slide = 1 / scale, [out, error] = S.simplifyWithAttributes(index, pos, 3, look, 5, [turn, turn, turn, slide, slide], null, 0, stray / scale);
+      const turn = (body ? 0.05 : 0.3) / scale, slide = (body ? 0.6 : 1) / scale, [out, error] = S.simplifyWithAttributes(index, pos, 3, look, 5, [turn, turn, turn, slide, slide], null, 0, stray / scale);
       if (!out.length || out.length > last * (1 - WORTH)) continue;
       last = out.length;
       lighter.push(keep(out, error));
