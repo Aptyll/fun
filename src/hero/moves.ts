@@ -1,3 +1,4 @@
+import type { StyleMove } from './styles';
 import { AT, clip, pose, type Clip } from './pose';
 
 const TURN = Math.PI * 2;
@@ -129,6 +130,5 @@ const rise = clip('rise', fall.keys[fall.keys.length - 1].p, [
 ], { free: 1.15 });
 
 export const MOVES = { slash: slashRight, backslash: slashLeft, slam, whirl, leap, wave, roll, hit, fall, rise } satisfies Record<string, Clip>;
-export type Move = keyof typeof MOVES;
-/** Pressing attack repeatedly walks through these. */
-export const COMBO: Move[] = ['slash', 'backslash', 'slam'];
+/** These, and the blows only some blades have (styles.ts). */
+export type Move = keyof typeof MOVES | StyleMove;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
+import { closes } from '../hero/attacks';
 import type { Hero } from '../hero/hero';
 import type { CombatFx } from '../world/combatfx';
 import { Card, type LegendFx } from '../world/legendfx';
@@ -47,7 +48,7 @@ export class Legends {
       if ((move === 'whirl' || move === 'wave') && this.has.road) this.light();
     });
     fight.on('swing', ({ move, at }) => {
-      if (this.has.suns) this.flare(move === 'slam' || move === 'leap' ? at : null);
+      if (this.has.suns) this.flare(closes(move) || move === 'leap' ? at : null);
       if (this.has.bell) {
         if (this.quiet >= LEGEND.bell.hold) { this.rings.push({ at: hero.pos.clone(), age: 0, struck: new Set() }); sounds.play('puzzle.bell', { pitch: -12 }); fx.jolt(V(0, -1.6, 0)); }
         this.quiet = 0;
