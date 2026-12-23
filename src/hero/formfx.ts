@@ -5,14 +5,15 @@ import { painted } from '../world/fx';
 
 const TINT = { uTint: { value: new THREE.Vector3(1.0, 0.25, 0.03) } };
 
-/** What the ring around the hero does: a gust thrown outward, a wheel of fire, or a quick flare outward. */
-export type Swirl = 'gust' | 'wheel' | 'flare';
-const KIND: Record<Swirl, number> = { gust: 0, wheel: 1, flare: 2 };
+/** What the ring around the hero does: a gust thrown outward, a wheel of fire, a quick flare outward, or a band of light that runs down like a clock. */
+export type Swirl = 'gust' | 'wheel' | 'flare' | 'wait';
+const KIND: Record<Swirl, number> = { gust: 0, wheel: 1, flare: 2, wait: 3 };
 
 /** A disc of streaks on the ground around the hero, for abilities that reach all the way round. */
-export class SwirlRing {
+class SwirlRing {
   readonly mesh: THREE.Mesh;
   private age = { value: 9 }; private life = { value: 1 }; private kind = { value: 0 }; private radius = { value: 1 };
+  private tint = { value: new THREE.Color() };
 
   constructor(pipe: Pipeline) {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), painted(pipe,
@@ -29,25 +30,49 @@ export class SwirlRing {
           float w=a+uAge*3.6, n=texture2D(uNoise, vec2(w*2.0, r*0.9)).r, m=texture2D(uNoise, vec2(w*5.0+r*0.6, r*1.6-uAge*0.6)).g;
           float band=smoothstep(0.40,0.86,r), rim=exp(-pow((r-0.88)/0.05,2.0)), body=n*0.6+m*0.5+band*0.35;
           on=smoothstep(0.62,0.78,body)*smoothstep(0.38,0.5,r)*smoothstep(0.99,0.93,r); h=0.12+0.45*band*n+0.35*rim+(m-0.5)*0.4;
-        } else { float R=1.0-pow(1.0-k,3.0), n=texture2D(uNoise, vec2(a*4.0,0.7+r*0.1)).r, d=R*0.94-r, lip=smoothstep(0.0,0.02,d)*exp(-max(d,0.0)*(18.0+16.0*k)), ray=smoothstep(0.5,0.75,n)*step(0.0,d)*exp(-max(d,0.0)*3.5)*smoothstep(0.1,0.3,r);
-          on=clamp(lip+ray,0.0,1.0); h=0.30+0.5*lip+0.15*ray-0.2*k; show=(1.0-k)*smoothstep(1.0,0.6,k); }
+        } else if(uKind<2.5){ float R=1.0-pow(1.0-k,3.0), n=texture2D(uNoise, vec2(a*4.0,0.7+r*0.1)).r, d=R*0.94-r, lip=smoothstep(0.0,0.02,d)*exp(-max(d,0.0)*(18.0+16.0*k)), ray=smoothstep(0.5,0.75,n)*step(0.0,d)*exp(-max(d,0.0)*3.5)*smoothstep(0.1,0.3,r);
+          on=clamp(lip+ray,0.0,1.0); h=0.30+0.5*lip+0.15*ray-0.2*k; show=(1.0-k)*smoothstep(1.0,0.6,k);
+        } else { // what is left of the time is what is left of the band, and its end burns brightest
+          float w=fract(a+0.25), left=1.0-k, n=texture2D(uNoise, vec2(a*5.0+uTime*0.3, r*0.6)).r, band=smoothstep(0.17,0.05,abs(r-0.80)+(n-0.5)*0.10);
+          on=band*smoothstep(left+0.004,left-0.004,w); h=0.34+0.30*n+0.5*exp(-(left-w)*26.0); show=smoothstep(0.0,0.10,k); }
         h=mix(h,floor(h*7.0+0.5)/7.0,0.45);
-        gl_FragColor=vec4(burn(h,uTint),0.62)*on*show*softDepth(0.12); }`, { uAge: this.age, uLife: this.life, uKind: this.kind, uRadius: this.radius, ...TINT }));
+        gl_FragColor=vec4(burn(h,uTint),0.62)*on*show*softDepth(0.12); }`, { uAge: this.age, uLife: this.life, uKind: this.kind, uRadius: this.radius, uTint: this.tint }));
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
   }
 
-  start(what: Swirl, radius: number, seconds: number) { this.kind.value = KIND[what]; this.radius.value = radius; this.life.value = seconds; this.age.value = 0; }
-  /** Fades out within a moment, wherever it was. */
+  get idle() { return this.age.value >= this.life.value; }
+  is(what: Swirl) { return !this.idle && this.kind.value === KIND[what]; }
+  start(what: Swirl, radius: number, seconds: number, tint: THREE.Color) {
+    this.kind.value = KIND[what]; this.radius.value = radius; this.life.value = seconds; this.age.value = 0; this.tint.value.copy(tint);
+  }
   stop() { this.age.value = Math.max(this.age.value, this.life.value * 0.8); }
 
   update(dt: number, at: THREE.Vector3) {
     this.age.value += dt;
-    this.mesh.visible = this.age.value < this.life.value;
-    this.mesh.position.set(at.x, floorAt(at.x, at.z) + 0.16, at.z);
+    this.mesh.visible = !this.idle;
+    if (this.mesh.visible) this.mesh.position.set(at.x, floorAt(at.x, at.z) + 0.16, at.z);
   }
 
   clear() { this.age.value = 99; this.mesh.visible = false; }
+}
+
+/** A few of them, since a mastered ability shows both of its shapes at once. */
+export class Swirls {
+  readonly group = new THREE.Group();
+  private rings: SwirlRing[];
+  private next = 0;
+
+  constructor(pipe: Pipeline) { this.rings = [0, 1, 2].map(() => new SwirlRing(pipe)); this.group.add(...this.rings.map((r) => r.mesh)); }
+
+  start(what: Swirl, radius: number, seconds: number, tint: THREE.Color) {
+    const free = this.rings.find((r) => r.idle) ?? this.rings[this.next++ % this.rings.length];
+    free.start(what, radius, seconds, tint);
+  }
+  /** Those of this kind fade out within a moment, wherever they were. */
+  stop(what: Swirl) { for (const r of this.rings) if (r.is(what)) r.stop(); }
+  update(dt: number, at: THREE.Vector3) { for (const r of this.rings) r.update(dt, at); }
+  clear() { for (const r of this.rings) r.clear(); }
 }
 
 const PATCHES = 24, TONGUES = 320;
@@ -91,8 +116,8 @@ export class GroundFire {
   private rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   private put(a: THREE.InstancedBufferAttribute, i: number, x: number, y: number, z: number, w: number) { a.setXYZW(i, x, y, z, w); a.needsUpdate = true; }
 
-  /** Sets a patch of ground on fire for `life` seconds. */
-  light(x: number, z: number, radius: number, life: number, t: number) {
+  /** Sets a patch of ground on fire for `life` seconds. `tall` stretches its flames. */
+  light(x: number, z: number, radius: number, life: number, t: number, tall = 1) {
     const { rows } = this, p = this.nextPatch, n = Math.round(3 + radius * radius * 5);
     this.nextPatch = (p + 1) % PATCHES;
     this.put(rows.spot, p, x, floorAt(x, z) + 0.12, z, radius);
@@ -100,7 +125,7 @@ export class GroundFire {
     for (let k = 0; k < n; k++) {
       const i = this.nextTongue, a = this.rnd() * 6.283, d = radius * 0.95 * Math.sqrt(this.rnd()), tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d;
       this.nextTongue = (i + 1) % TONGUES;
-      this.put(rows.at, i, tx, floorAt(tx, tz) + 0.04, tz, (0.95 + 1.0 * this.rnd()) * (1.15 - (0.45 * d) / radius) * Math.min(1, 0.55 + radius * 0.3));
+      this.put(rows.at, i, tx, floorAt(tx, tz) + 0.04, tz, (0.95 + 1.0 * this.rnd()) * tall * (1.15 - (0.45 * d) / radius) * Math.min(1, 0.55 + radius * 0.3));
       this.put(rows.go, i, t + this.rnd() * 0.18, life * (0.72 + 0.28 * this.rnd()), this.rnd(), 0);
     }
     this.until = Math.max(this.until, t + life + 0.3);

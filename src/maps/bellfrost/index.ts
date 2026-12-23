@@ -16,6 +16,7 @@ import { buildWeather } from './weather';
 import { buildFarLights } from './gulf';
 import { frostSky } from './sky';
 import { WILDLIFE } from './wildlife';
+import { buildSpring, SPRING_FOUND, SPRING_SUN, springBalm, springGround, springWater } from './warmspring';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 const SNOW = rgb(0.52, 0.53, 0.62), SHADE = rgb(0.38, 0.44, 0.60), HOLLOW = rgb(0.17, 0.26, 0.54), TROD = rgb(0.34, 0.36, 0.43), SOIL = C('#6a5b58');
@@ -31,10 +32,10 @@ const ground: GroundPaint = (x, z, out) => {
   const pad = Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]);
   out.lerp(TROD, smooth(5.2, 3.2, pad + (b - 0.5) * 2) * 0.8);
   out.lerp(SOIL, smooth(0.9, 0.0, e) * 0.35);
-  return out;
+  return springGround(x, z, out);
 };
 
-const BOUNDS: Rect = [-44, -26, 90, 52];
+const BOUNDS: Rect = [-44, -26, 90, 62];
 const TRACKED = 'uniform sampler2D uTracks; uniform vec4 uTrackRect; float trod = 0.0;';
 /** Warm stone looks out of place under a blue sky; this cools it without greying it out. */
 const cool = (keep: number) => `diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3,0.5,0.2))), diffuseColor.rgb, ${keep.toFixed(2)})*vec3(0.80,0.88,1.05);`;
@@ -63,7 +64,7 @@ export const bellfrost: MapDef = {
   way: { x: 34.3, z: -4.4 }, roads: { back: SOUTH_ROAD },
   lamps: LAMPS, lanterns: LANTERNS, lampReach: [0.76, 1.95],
   fires: [[BELL[0] - 0.3, 2.5, BELL[1] + 2.5], [CABIN.x + 0.4, 1.5, CABIN.z + 3.5]],
-  pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, encounters: ENCOUNTERS, wildlife: WILDLIFE, edgeFrom: [-0.66, 0.42, -0.62],
+  pools: [...SUN_POOLS, ...FIND_POOLS, ...SPRING_SUN], hidden: [SPRING_FOUND], balm: springBalm, ground, props: FINDS, encounters: ENCOUNTERS, wildlife: WILDLIFE, edgeFrom: [-0.66, 0.42, -0.62],
   // bright behind the watchtower the hero first looks out to, dark in the far corner and at the foot of the pass
   mist: { relief: 1, banks: [[-66, -74, 19, 0.62], [-98, -114, 30, -0.45], [-76, -30, 24, -0.50]] },
   mood: DAWN, sky: frostSky(DAWN),
@@ -93,14 +94,14 @@ export const bellfrost: MapDef = {
         dust *= 1.0 - 0.65*trod; snowK = dust;
         diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.333))), diffuseColor.rgb, 0.35)*vec3(0.78,0.88,1.06);`, { fragHead: TRACKED, surface: ' ' }),
     },
-    own: { peaks: { ...CLIFF_LOOK, open: true }, bluffs: CLIFF_LOOK, caps: SNOW_LOOK, frost: { ground: 0.5, rim: 0.4, snow: 0.74, branch: true }, ice: ICE_LOOK },
+    own: { refuge: { ground: 0.3, rim: 0.35, snow: 0.62 }, peaks: { ...CLIFF_LOOK, open: true }, bluffs: CLIFF_LOOK, caps: SNOW_LOOK, frost: { ground: 0.5, rim: 0.4, snow: 0.74, branch: true }, ice: ICE_LOOK },
   },
   soilMean: 0.54,
   build(A) {
     tracks?.dispose();
     tracks = new Tracks(BOUNDS);
-    return [buildLake(A), ...buildProps(A), buildBell(A), buildCanyon(A, { rock: A.own.peaks, crags: CRAGS, roads: ROADS, trees: [farPine(3, 0.6), farPine(8, 0.4), farPine(14, 0.75)] })];
+    return [buildLake(A), ...buildProps(A), ...buildSpring(A), buildBell(A), buildCanyon(A, { rock: A.own.peaks, crags: CRAGS, roads: ROADS, trees: [farPine(3, 0.6), farPine(8, 0.4), farPine(14, 0.75)] })];
   },
-  air: (_, pipe) => [buildFarLights(pipe), ...buildWeather(pipe)],
+  air: (_, pipe) => [buildFarLights(pipe), ...springWater(pipe), ...buildWeather(pipe)],
   live(_, hero, sky) { tracks?.walk(hero); AURORA.value = sky.share('night'); },
 };

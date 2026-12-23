@@ -3,6 +3,7 @@ import { sounds } from '../audio/sounds';
 import { HESTER, STAND } from '../folk/hester';
 import { Folk } from '../folk/folk';
 import { at, drained, LOWER, TURN, turning } from '../maps/moonwater/plan';
+import { found } from '../props/found';
 import { block, heightAt } from '../world/layout';
 import { Echo } from './echo';
 import { Parts } from './parts';
@@ -40,6 +41,9 @@ const LINES = {
     ['I left the gates open all night. All three. I got up twice to check. Four times.'],
     ['The table is laid for twelve. Thirteen. I hadn’t counted you.'],
   ],
+  // the boss in the mill court (docs/HERON.md): nobody has to meet it
+  heron: ['The watering can used to walk every bed at five. Quarter past.', 'It’s in the mill court now, at the far west end, and it only drinks. Somebody told it to save every drop. It always does as it’s told.'],
+  poured: ['It’s pouring again! Every bed in the court has come up. I stopped counting. I have never stopped counting.'],
 };
 
 /** The three gates, lowest first, in garden axes. */
@@ -94,7 +98,7 @@ export function letItRun({ world, hero, fight, log, sparks, talk, pipe, fx }: He
         talk.say(hester, LINES.thanks, 'Every foe you beat gives you back 3 more health');
       } };
       if (p.step === Step.Unasked) return { lines: LINES.ask, then: () => step(Step.Asked) };
-      return { lines: p.step === Step.Asked ? LINES.going[Math.min(2, next())] : hester.next(LINES.after) };
+      return { lines: p.step === Step.Asked ? LINES.going[Math.min(2, next())] : hester.next([found.has('boss/heron') ? LINES.poured : LINES.heron, ...LINES.after]) };
     },
   });
 

@@ -10,8 +10,8 @@ within seconds and the world cannot show it.
   ability cost stays pale for a moment. Exact numbers appear when the mouse rests on it, and so do the words for everything else.
 - **Abilities**, in the order of their keys, the dodge apart at the end. Dark with a number: seconds until it is ready. Blue: not enough energy.
   "Level 3": what comes with that level. The plate shows the player's own key, or the button of the controller in use.
-- **Experience**, the golden bar, and the level in its middle. Every level brings a new ability or a choice of form, never only a number
-  (`LEVELS` in `src/hero/forms.ts`).
+- **Experience**, the golden bar, and the level in its middle. Every level adds health and damage, and the first ones also bring
+  an ability or a form (`GIFTS` in `src/game/levels.ts`, and `docs/LEVELS.md`). Resting the mouse on it shows the time played. At level 30 the bar is full and stays so.
 
 Energy lives in `src/hero/energy.ts`: what each ability costs, how fast it returns, and what a plain attack that lands brings back. The dodge is always free.
 The display shows the abilities of the class being played, and energy costs go by an ability's role, so both fit every class. The frame is modelled in `tools/blender/hud.py` and the ability pictures are
@@ -27,9 +27,12 @@ painted by `tools/textures/make_abilities.py`. Look at it with `node tools/hud.m
 | Until the player has done it once | One control: to walk, to attack when hunted, to dodge at a warning once attacking was taught (`src/ui/helpline.ts`) | Teaches at the moment it helps, and never again |
 | When loot drops | A light beam in the rarity colour, and its name on approach | Loot is the reward, so the world announces it |
 | At the start, and on first reaching a place | One short story line, low on the screen, once ever | Says why the journey matters without stopping play |
-| Near someone friendly | A speech bubble over their head, with their name | Talk happens in the world; nothing stops, and walking away ends it |
+| Near someone friendly | A bubble over their head with their name; a conversation opens a window in place of this display (`DIALOGUE.md`) | Remarks never stop the hero, and a story gets the whole attention |
+| When someone has something to say | A small flame over their head | Tells from afar whom it is worth walking to |
 | From learning an ability until its first use | One line above the display with its name and key | Teaches at the moment it helps, and never again |
 | While an ability form is waiting to be chosen | One line above the display with the key to press | A choice the player has earned and can make now |
+| Near other adventurers | Their name and level over their head, with a small lantern: the game plays them | Says who is who, and that nobody here is mistaken for a real person |
+| When someone speaks nearby | A bubble over their head, and the line at the lower left, at most five, each gone after nine seconds | Company is the point; what was missed can be read back by opening the chat |
 
 **The gear screen** (I) opens over the right side with the hero in view, so a new blade or cloak is seen at once. The fight waits meanwhile.
 It answers one question: is this better for me? One line says so, and below it are only the hero's numbers that would change, and the power gained or lost.

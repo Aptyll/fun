@@ -26,7 +26,7 @@ const load = async () => {
   });
 };
 const go = (...a) => page.evaluate((a) => window.go(...a), a);
-const bubble = () => page.evaluate(() => { const b = document.querySelector('#talk'); return b.classList.contains('on') ? b.textContent : ''; });
+const bubble = () => page.evaluate(() => { const b = document.querySelector('#talk'), w = document.querySelector('#converse:not([hidden])'); return w ? w.textContent : b.classList.contains('on') ? b.textContent : ''; });
 const state = () => page.evaluate(() => ({ ...window.fun.quests.log.of('road'), lit: window.fun.world.lit.map((l) => +l.value.toFixed(2)), flame: window.fun.world.flame.map((l) => +l.value.toFixed(2)), max: window.fun.hero.health.max }));
 const picture = async (n, zoom = 1) => { await go(0.7, undefined, undefined, { zoom, show: false }); await go(0.04, undefined, undefined, { zoom, show: true }); await page.waitForTimeout(250); await page.screenshot({ path: `${out}/quest-${n}.jpg`, quality: 92, type: 'jpeg' }); };
 /** Presses T until nobody speaks; returns what was said. */
