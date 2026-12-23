@@ -8,7 +8,7 @@ import { rng } from './layout';
 // and a system with nothing alive is hidden and costs nothing.
 
 export type Rarity = 'common' | 'magic' | 'rare' | 'legendary';
-export type Surface = 'metal' | 'stone' | 'flesh' | 'arcane';
+export type Surface = 'metal' | 'stone' | 'leaf' | 'ember' | 'arcane';
 
 /** One table for loot colours, so beams, name labels and icons always agree. `beam` is metres, 0 for none. */
 export const RARITY: Record<Rarity, { css: string; color: THREE.Color; beam: number; tier: number }> = {
@@ -22,7 +22,8 @@ interface SurfaceLook { hot: THREE.Color; sparks: number; chips: number; dust: n
 const SURFACE: Record<Surface, SurfaceLook> = {
   metal: { hot: new THREE.Color(1.0, 0.36, 0.07), sparks: 26, chips: 0, dust: 2, embers: 7, chip: new THREE.Color(0.1, 0.1, 0.1), smoke: new THREE.Color(0.20, 0.15, 0.15) },
   stone: { hot: new THREE.Color(1.0, 0.45, 0.16), sparks: 12, chips: 12, dust: 6, embers: 3, chip: new THREE.Color(0.22, 0.14, 0.12), smoke: new THREE.Color(0.44, 0.30, 0.25) },
-  flesh: { hot: new THREE.Color(1.0, 0.13, 0.05), sparks: 9, chips: 15, dust: 2, embers: 3, chip: new THREE.Color(0.42, 0.02, 0.03), smoke: new THREE.Color(0.22, 0.05, 0.05) },
+  leaf: { hot: new THREE.Color(1.0, 0.42, 0.10), sparks: 5, chips: 20, dust: 3, embers: 4, chip: new THREE.Color(0.55, 0.20, 0.05), smoke: new THREE.Color(0.40, 0.28, 0.17) },
+  ember: { hot: new THREE.Color(1.0, 0.30, 0.05), sparks: 14, chips: 0, dust: 2, embers: 16, chip: new THREE.Color(0.1, 0.1, 0.1), smoke: new THREE.Color(0.20, 0.13, 0.13) },
   arcane: { hot: new THREE.Color(0.46, 0.16, 1.0), sparks: 16, chips: 0, dust: 3, embers: 16, chip: new THREE.Color(0.1, 0.1, 0.1), smoke: new THREE.Color(0.17, 0.10, 0.27) },
 };
 
