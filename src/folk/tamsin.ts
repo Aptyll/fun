@@ -24,17 +24,3 @@ export const TAMSIN: FolkLook = {
 
 /** By the awning in the ship’s lee, out of earshot of the fights on either side: x, z, facing. */
 export const STAND: [number, number, number] = [-15.5, 0.2, 0.4];
-
-// She talks in a rush, in ship's words, and reports to a captain who is not there.
-export const LINES = {
-  hello: [
-    'Ahoy, small fire! Halt, state your name, mind the rope, welcome aboard!',
-    'Tamsin, ship’s hand, and captain too till the captain’s back. The coat’s on loan. Log it.',
-    'She’s only resting, the ship. Captain says a ship on sand is just a ship being patient.',
-  ],
-  chat: [
-    'Lamp sighted, day ninety, one Maren aboard for tea. Gone back into the haze by noon. Log it!',
-    'Captain says sleep when the watch is done. Nobody’s come to take the watch. So!',
-    'These ears hear a storm two days off. The left one does. The right one’s mostly for show.',
-  ],
-};
