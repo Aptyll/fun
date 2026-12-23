@@ -9,7 +9,7 @@ export type BossMoment =
   /** Beaten: pink turns to gold, it sets its gate down. */ | 'calm'
   /** The gate stands and it has said its last line. */ | 'end'
   /** The hero fell or left; it goes back to its post. */ | 'reset'
-  /** A move begins its warning (`move`). */ | 'warn'
+  /** A move begins its warning (`move`), or one more blow of it does. `at` when it will land away from the boss. */ | 'warn'
   /** One of the last fight's three lamps is 'lit' or goes 'out' (`move`, `at`). */ | 'lamp'
   /** A blow lands (`move`, `at`). Also 'step' for its footfalls and 'stone' for blocks landing. */ | 'blow';
 
