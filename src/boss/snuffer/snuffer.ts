@@ -203,6 +203,7 @@ export class Snuffer extends Boss<ClipName> {
     const { speed, beams, volleys } = PLAN[this.part], { hero } = this.s, step = beams === 3 ? 0.62 : (Math.PI * 2) / beams;
     const volley = (n: number, lead: number) => {
       const to = Math.atan2(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z) + (n % 2 ? step / 2 : 0), lanes: Telegraph[] = [];
+      if (n) this.tell('warn', 'glare');
       for (let i = 0; i < beams; i++) lanes.push(this.warn({ shape: 'lane', length: 11.5, width: 1.5 }, this.pos, lead, to + (i - (beams - 1) / 2) * step));
       this.after(lead, () => {
         if (this.state !== 'move') return;
@@ -223,6 +224,7 @@ export class Snuffer extends Boss<ClipName> {
       if (off > arena.r) to.set(arena.x + ((to.x - arena.x) / off) * arena.r, 0, arena.z + ((to.z - arena.z) / off) * arena.r);
       to.y = floorAt(to.x, to.z);
       const lead = 0.95, w = this.warn({ shape: 'circle', radius: 1.25 }, to, lead), top = this.body.point('turret', 0, 2.7, 0);
+      this.tell('warn', 'spark', to);
       fx.stream(top, top.clone().lerp(to, 0.25).setY(top.y + 2.4), PINK);
       this.after(lead - 0.35, () => { if (this.fighting) fx.stream(to.clone().setY(to.y + 6), to, PINK); });
       this.after(lead, () => {

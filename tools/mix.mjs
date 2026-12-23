@@ -18,6 +18,7 @@ const SCENES = {
   explore: { seconds: 50, from: 30, peaceful: true, start: [-3, 0.6], walk: [[-9, 3.2], [-11.6, 7.4], [-17, 5.2], [-20.2, 1.6], [-26, 5.4], [-24.6, 8.6], [-34, 2], [-26, 5.4], [-17, 5.2]], breaks: true },
   rain: { seconds: 60, from: 60, weather: 'rain,gust', start: [-24, 5], fight: true, walk: [[-34, 2]], unhurt: true },
   boss: { seconds: 90, from: 60, start: [-43, 7.6], fight: true, boss: true, unhurt: true, script: [[30, 'boss', 0.67], [55, 'boss', 0.34], [80, 'boss', 0.01]] },
+  snuffer: { seconds: 90, from: 60, map: 'glasswood', start: [-43, -1], fight: true, boss: true, unhurt: true, script: [[30, 'boss', 0.67], [60, 'boss', 0.33], [84, 'boss', 0.01]] },
   travel: { seconds: 40, from: 90, peaceful: true, start: [-1, -0.4], walk: [[3, -2], [8.2, -3.9]], next: [[12, 1], [16, 3]] },
   menus: { seconds: 24, from: 40, peaceful: true, start: [-12, 4.2], script: [[5, 'play', 'ui.open'], [6, 'play', 'ui.move'], [6.4, 'play', 'ui.move'], [6.8, 'play', 'ui.move'], [7.6, 'play', 'ui.select'], [9, 'play', 'ui.equip'], [10, 'play', 'ui.upgrade'], [12.5, 'play', 'ui.deny'], [14, 'play', 'ui.back'], [15, 'play', 'ui.close']], still: [5, 15] },
   snow: { seconds: 60, from: 60, map: 'bellfrost', fight: true, hunt: true, unhurt: true },
@@ -84,8 +85,8 @@ const record = async ([name, scene]) => {
     fun.pipe.render = () => {};
     if (scene.peaceful) enemies.clear();
     if (scene.weather) fun.world.sky.hold('day', scene.weather);
-    if (scene.boss) { enemies.clear(); await fun.boss.load(); music.gatewarden('near'); await music.tapes.the_gatewarden; }
     if (scene.map) { await fun.travel(scene.map); sounds.needAll(); await until(() => sounds.ready); }
+    if (scene.boss) { enemies.clear(); await fun.boss.load(); music.gatewarden('near'); await music.tapes.the_gatewarden; }
     /** Stands the hero a few steps from the nearest enemy still asleep. */
     const next = () => { const foe = enemies.all.filter((e) => e.asleep).sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0]; if (foe) { hero.place(foe.pos.x + 3.5, foe.pos.z + 1, -1.6); foe.rouse(); } for (const e of enemies.all) if (e.asleep || e === foe) e.health.max = e.health.current = 400; }; // long lived, so that every attack is heard
     let calm = 9;

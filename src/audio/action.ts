@@ -11,7 +11,7 @@ const SWINGS: Record<string, SoundName> = { slash: 'swing.light', backslash: 'sw
 const BREAKS: Record<Surface, SoundName> = { metal: 'break.metal', stone: 'break.stone', leaf: 'break.leaf', ember: 'break.wood', arcane: 'break.arcane', wood: 'break.wood', clay: 'break.pot', ice: 'break.stone', lily: 'break.leaf', petal: 'break.leaf' };
 /** Surfaces that borrow another one's recording, with their pitch in semitones. */
 const BORROWED: Partial<Record<Surface, [SoundName, number]>> = { ice: ['hit.stone', 6], lily: ['hit.leaf', -4], petal: ['hit.leaf', 3] };
-const SPARED = new Set(['gatewarden']); // beaten without breaking
+const SPARED = new Set(['gatewarden', 'snuffer']); // beaten without breaking
 const LANDING = 0.38; // seconds into a dodge when the feet are down again
 
 const CALL = [0, 5, 7]; // semitones from A to D and E: the call that opens Amber Road
