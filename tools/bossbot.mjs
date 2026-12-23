@@ -1,5 +1,5 @@
 // Plays the boss fight many times with a simple test player and reports how it went. Nothing is drawn, so a fight takes seconds.
-// Usage: node tools/bossbot.mjs [--fights=4] [--skill=0.7] [--map=glasswood] [--gear=6]   skill is the chance to dodge a warned blow, gear the level of a full set of rare items. Needs playwright and a running `npm run dev`.
+// Usage: node tools/bossbot.mjs [--fights=4] [--skill=0.7] [--map=glasswood] [--gear=6] [--rarity=rare]   skill is the chance to dodge a warned blow, gear the level of a full set of items. Needs playwright and a running `npm run dev`.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
@@ -10,12 +10,12 @@ page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${flags.map ?? 'autumn'}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
 for (let n = 0; n < +(flags.fights ?? 4); n++) {
-  const r = await page.evaluate(async ({ skill, first, far, near, gear }) => {
+  const r = await page.evaluate(async ({ skill, first, far, near, gear, rarity }) => {
     const f = window.fun, { boss, hero, fight, warnings, combat, U } = f, V = f.THREE.Vector3, dt = 1 / 60;
     if (!boss.now) await boss.load();
     const b = boss.now;
     if (first) {
-      if (gear) { const { makeItem, SLOTS } = await import('/src/loot/items.ts'); for (const s of SLOTS) f.loot.gear.take(makeItem(gear, 'rare', s, () => 0.5)); }
+      if (gear) { const { makeItem, SLOTS } = await import('/src/loot/items.ts'); for (const s of SLOTS) f.loot.gear.take(makeItem(gear, rarity, s, () => 0.5)); }
       window.log = { hits: {}, moves: {} };
       fight.on('hit', (h) => { if (h.target === hero && h.lost) (log.hits[h.kind] ??= []).push(Math.round(h.lost)); });
       const begin = b.begin.bind(b); b.begin = (m) => { log.moves[m] = (log.moves[m] ?? 0) + 1; begin(m); };
@@ -66,7 +66,7 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
     const left = Math.round(b.health.ratio * 100);
     hero.health.heal(1000); hero.act('rise');
     return { won, seconds, parts, bossLeft: `${left}%`, openTime: Math.round(openTime), hits: log.hits, moves: log.moves };
-  }, { skill: +(flags.skill ?? 0.7), gear: +(flags.gear ?? 0), ...(flags.map === 'glasswood' ? { far: [-30, 4], near: [-45, 1] } : { far: [-34, 6], near: [-44.5, 8] }), first: n === 0 });
+  }, { skill: +(flags.skill ?? 0.7), gear: +(flags.gear ?? 0), rarity: flags.rarity ?? 'rare', ...(flags.map === 'glasswood' ? { far: [-30, 4], near: [-45, 1] } : { far: [-34, 6], near: [-44.5, 8] }), first: n === 0 });
   console.log(JSON.stringify(r));
   if (r.won) { await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 }); n = -1; if ((flags.fights = (flags.fights ?? 4) - 1) <= 0) break; }
 }

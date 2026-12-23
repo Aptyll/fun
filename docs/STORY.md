@@ -62,4 +62,4 @@ the road: trimming the lamps.
 - `src/ui/caption.ts` shows them low on the screen without stopping play. The opening plays once, and so does each place's line, on the
   first visit. Add `?story` to the address to see them again.
 - A new map only needs its `name` in `PLACES`. A missing one shows nothing.
-- The ending lines are written but not connected, because Glasswood and its fight do not exist yet.
+- The ending lines are written but not connected yet. The fight before them exists: the Great Snuffer is the great lamp itself (`docs/SNUFFER.md`).

@@ -11,8 +11,8 @@ export const LINES = {
   calm: 'Let me see it. Let me see that it is safe.',
 };
 
-/** Two to three minutes for a hero without gear who lands half of what they could. */
-export const HEALTH = 3200;
+/** About two minutes for a hero in a full set of level 3 finds, which is what the road here gives. Without gear it is a long, hard fight. */
+export const HEALTH = 6400;
 /** Shares of health at which part 2 and part 3 begin. */
 export const PARTS = [0.68, 0.34];
 /** Damage it takes is multiplied by 100 / (100 + armour). `shut` counts while the lamps are out, `open` while its shutters are flung open. */
@@ -21,9 +21,9 @@ export const ARMOUR = { usual: 0, shut: 170, open: -33 };
 export const MERCY = { part: 30, lamp: 4 };
 
 /** Item level of what it drops. */
-export const REWARD = 10;
+export const REWARD = 6;
 
-export const DAMAGE = { snuff: 22, sweep: 18, glare: 15, spark: 11, draw: 20, wave: 10 };
+export const DAMAGE = { snuff: 30, sweep: 24, glare: 19, spark: 14, draw: 27, wave: 13 };
 export type MoveName = 'snuff' | 'sweep' | 'glare' | 'sparks' | 'draw' | 'hush';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */
