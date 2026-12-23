@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { patch } from '../render/material';
 
-const TOOLS = /* glsl */ `
+export const TOOLS = /* glsl */ `
 varying vec3 vFur;
 attribute vec3 aJoint; attribute vec2 aPivot, aShoulder; attribute vec4 iA, iB;
 void tip(inout vec3 p, inout vec3 n, vec2 at, float a){ // positive leans forward and down
