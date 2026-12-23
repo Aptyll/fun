@@ -81,7 +81,6 @@ export class Touches {
 
   /** An ability reached an enemy: it answers what is there, and then leaves its own. */
   private reach(f: Fighter, move: string) {
-    if ((f as Fighter & { asleep?: boolean }).asleep) return; // those in disguise are not given away
     const { chosen } = this, was = marks.get(f), plain = move === PLAIN;
     const follow = plain ? (this.hero.heart.brink ? FOLLOWS.find((o) => ANSWERS[o.id] === was?.id)?.id : undefined) : chosen.follow(move);
     const leaves = plain ? (this.ends && chosen.has('heart.finisher') ? this.latest : undefined) : chosen.touch(move);
@@ -151,7 +150,11 @@ export class Touches {
     const { hero, combat } = this, now = (this.time += dt);
     for (const f of this.caught.splice(0)) if (!f.health.dead) this.reach(f, 'guard');
     if (hero.doing === 'roll' && hero.moveAge < TOUCH.dodge.until && (this.chosen.touch('roll') || this.chosen.follow('roll'))) {
-      for (const f of combat.within('enemy', hero.pos, TOUCH.dodge.reach)) if (!this.passed.has(f)) { this.passed.add(f); this.reach(f, 'roll'); }
+      for (const f of combat.within('enemy', hero.pos, TOUCH.dodge.reach)) {
+        if (this.passed.has(f) || (f as Fighter & { asleep?: boolean }).asleep) continue; // brushing past does not give away those in disguise, a blow does
+        this.passed.add(f);
+        this.reach(f, 'roll');
+      }
     }
     for (const d of this.due.splice(0)) this.answer(d);
     for (const f of [...this.mine]) {

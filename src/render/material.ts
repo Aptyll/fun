@@ -192,7 +192,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
       .replace('#include <common>', `#include <common>
         bool reaches(vec3 to, float reach){ return reach <= 0.0 || dot(to, to) < reach*reach; }
         varying vec3 vWPos; uniform float uTime, uWet; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
-        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam, uLit, uFlameCol; uniform vec4 uFlame, uKindle; uniform float uSoilMean, uHush, uThin, uLife, uCover; float sunlit = 1.0, seen = 1.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
+        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam, uLit, uFlameCol; uniform vec4 uFlame, uKindle; uniform float uSoilMean, uHush, uThin, uLife, uCover; float sunlit = 1.0, seen = 1.0, opened = 0.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
         ${lit ? 'uniform sampler2D uGlowMap;' : ''}
         ${village ? 'uniform sampler2D uLampMap; uniform vec4 uLamp, uFront; uniform vec4 uLampRect; uniform vec3 uAsleepSun, uAsleepSky; uniform float uFade, uLull; float woke = 1.0, inside = 99.0;' : ''}
         ${village && o.hearth ? 'uniform vec4 uShut[4], uFirst;' : ''}
@@ -204,12 +204,13 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           // foliage between the camera and the hero thins out leaf by leaf, and boughs turn into a fine screen
           vec3 h = uHero + vec3(0.0,1.0,0.0), ax = normalize(cameraPosition - h), rel = vWPos - h;
           float along = dot(rel, ax), off = length(rel - ax*along);
-          float cut = (1.0 - smoothstep(1.3, 2.9, off/uThin))*smoothstep(0.6, 1.8, along)*0.97;
+          float cut = (1.0 - smoothstep(2.0, 2.9, off/uThin))*smoothstep(0.6, 1.8, along)*0.98;
           for (int i = 0; i < 4; i++) if (uFoes[i].w > 0.0) { // and, in a smaller circle, in front of enemies on the hunt
             rel = vWPos - uFoes[i].xyz; ax = normalize(cameraPosition - uFoes[i].xyz); along = dot(rel, ax);
-            cut = max(cut, (1.0 - smoothstep(1.2, 2.4, length(rel - ax*along)))*smoothstep(0.6, 1.5, along)*0.97*uFoes[i].w);
+            cut = max(cut, (1.0 - smoothstep(1.7, 2.4, length(rel - ax*along)))*smoothstep(0.6, 1.5, along)*0.98*uFoes[i].w);
           }
           ${o.tall ? 'if (cut > 0.0) cut *= smoothstep(1.1, 1.7, vWPos.y - (texture2D(uGroundMap, (vWPos.xz - uGroundRect.xy)*uGroundRect.zw).a*4.0 - 2.0));' : ''}
+          opened = cut;
           ${solid ? `if (cut > 0.0) {
             // with several samples per pixel some of them are left out, which reads as smooth glass; without, whole pixels go
             float grain = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056,0.00583715))));
@@ -326,6 +327,18 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
           vec3 wn = inverseTransformDirection(normal, viewMatrix);
           outgoingLight += (diffuseColor.rgb*0.7+0.12) * uRimTint ${village ? '* mix(uAsleepSky, vec3(1.0), woke) ' : ''}* fr * smoothstep(-0.3,0.8,wn.y) * ${o.rim.toFixed(2)};
+        }` : ''}
+        ${o.wind === 'leaf' ? `{
+          // the few leaves left over an opened view come from inside the crown: lifted to their own colour, or they look like black specks
+          #if NUM_DIR_LIGHTS > 0
+            vec3 day = min(vec3(1.0), directionalLights[0].color/4.2)${village ? '*mix(uAsleepSun, vec3(1.0), woke)' : ''}; // by moonlight they stay as dim as the rest
+            outgoingLight = max(outgoingLight, diffuseColor.rgb*day*(0.34/max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, 0.02)))*smoothstep(0.1, 0.6, opened));
+          #endif
+          // crowns between the camera and the hero fall into shade: they frame the picture and never outshine what happens behind them
+          vec2 back = cameraPosition.xz - uHero.xz, off = vWPos.xz - uHero.xz;
+          float near = smoothstep(3.0, 9.0, dot(off, back)/max(length(back), 0.01))*smoothstep(1.6, 3.4, vWPos.y - uHero.y)*smoothstep(5.0, 9.0, cameraPosition.y - uHero.y);
+          near *= smoothstep(0.02, 0.22, dot(outgoingLight, vec3(0.30, 0.59, 0.11))); // what is dim already stays as it is
+          outgoingLight *= mix(vec3(1.0), vec3(0.50, 0.46, 0.56), near);
         }` : ''}
         ${o.hero ? `{
           // his shaded side never sinks below a share of its own colour, so the cape stays red with the sun behind it; folds still show, and light is untouched

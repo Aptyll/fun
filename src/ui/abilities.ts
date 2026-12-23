@@ -30,6 +30,7 @@ export class AbilityScreen {
   private path: HTMLElement; private head: HTMLElement; private undo: HTMLButtonElement; private leave: HTMLButtonElement;
   private looked: string | undefined; // the choice being pointed at
   private own: string | undefined; // the choice he shows of his own accord, while nothing is pointed at
+  private newest?: Ability; // a second ability first seen on this visit, which keeps its spark until the screen closes
   private ready: string[] = []; // the steps that could be chosen at the last drawing, to see which have just opened
   private undoing: { place: Place; was: SavedForms }[] = [];
   private family: Family | null = null;
@@ -75,8 +76,9 @@ export class AbilityScreen {
   open() {
     const { forms, root } = this;
     this.undoing = [];
-    this.looked = undefined;
+    this.looked = this.newest = undefined;
     this.at = forms.offered?.role ?? this.places.find((p) => forms.waits(p)) ?? this.at; // straight to where there is something to do
+    this.meet();
     this.stage.enter();
     this.ready = this.choosable();
     this.draw();
@@ -84,7 +86,6 @@ export class AbilityScreen {
     open(root, { back: () => this.close() });
     this.tiles.get(this.at)!.focus({ preventScroll: true });
     this.play();
-    if (forms.offered?.role === this.at) forms.tried(forms.offered.move);
   }
 
   private close() { close(this.root); this.stage.leave(); }
@@ -150,11 +151,17 @@ export class AbilityScreen {
     if (place === this.at) { this.point(); return; }
     this.at = place;
     this.looked = undefined;
+    this.meet();
     this.ready = this.choosable();
     this.draw();
     this.play();
+  }
+  /** A second ability for this key counts as seen now, so the line during play stops asking. */
+  private meet() {
     const { offered } = this.forms;
-    if (offered?.role === place) this.forms.tried(offered.move);
+    if (offered?.role !== this.at) return;
+    this.newest = offered.move;
+    this.forms.tried(offered.move);
   }
 
   /** The hero tries on what is pointed at, and goes back to what is his when nothing is. */
@@ -273,6 +280,7 @@ export class AbilityScreen {
   private choice(id: string, name: string, on: boolean, does = '') {
     const b = el('button', does ? 'card' : 'chip', `<b>${name}</b>${does && `<span>${does}</span>`}`), second = id.startsWith(PUT) && this.forms.all.find((a) => a.move === id.slice(PUT.length)), picture = second ? this.icon(second) : UNPAINTED.test(id) ? '' : `choices/${id}`;
     if (picture) b.prepend(Object.assign(el('img'), { alt: '', src: art(picture) }));
+    if (second && second.move === this.newest && !on) b.append(el('i', 'spark')); // here is what the line during play spoke of
     b.dataset.choice = id;
     b.setAttribute('aria-pressed', `${on}`);
     b.addEventListener('focus', () => this.point(id));
