@@ -191,11 +191,26 @@ def dodge():
     return sparks(b, 10, 18, ((0.08, 0.3), (0.5, 0.7)), 0.08, (1, 0))
 
 
-ALL = dict(around=around, arrive=arrive, ahead=ahead, guard=guard, call=call, dodge=dodge)
+def watchfire():
+    """A fire bowl on three iron legs, the kind that stands at the road, and the circle it guards."""
+    b = ground(7, "#160c18", "#6e3420", (0.5, 0.42))
+    circle = draw(lambda d: (d.ellipse(pts([(0.06, 0.70), (0.94, 0.97)]), fill=255), d.ellipse(pts([(0.115, 0.728), (0.885, 0.942)]), fill=0)))
+    b = fire(b, circle, 71, lick=0.02, thick=0.03, k=0.8)
+    legs = [[(0.30, 0.50), (0.36, 0.50), (0.25, 0.90), (0.20, 0.90)], [(0.64, 0.50), (0.70, 0.50), (0.80, 0.90), (0.75, 0.90)], [(0.47, 0.60), (0.53, 0.60), (0.52, 0.95), (0.48, 0.95)]]
+    tongues = [(0.22, 0.52), (0.20, 0.38), (0.27, 0.27), (0.30, 0.37), (0.36, 0.30), (0.40, 0.17), (0.52, 0.03), (0.55, 0.17), (0.63, 0.29), (0.68, 0.22), (0.71, 0.34), (0.79, 0.30), (0.80, 0.42), (0.78, 0.52)]
+    b = fire(b, draw(lambda d: (d.polygon(pts(tongues), fill=255), d.ellipse(pts([(0.20, 0.44), (0.80, 0.58)]), fill=255))), 73, lick=0.04, thick=0.11, k=1.8)
+    bowl = [(0.17, 0.51), (0.83, 0.51), (0.83, 0.555), (0.77, 0.575), (0.70, 0.67), (0.58, 0.725), (0.42, 0.725), (0.30, 0.67), (0.23, 0.575), (0.17, 0.555)]
+    for shapes, dark, light in ((legs, "#3a2a34", "#a08088"), ([bowl], "#4a3038", "#e0a878")):
+        m = draw(lambda d: [d.polygon(pts(l), fill=255) for l in shapes])
+        b = over(over(b, rgb("#120a0c"), np.clip(nd.gaussian_filter(m, 7) * 1.5, 0, 1)), ramp(np.clip(1.75 - Y * 1.6, 0, 1), [(0, dark), (1, light)]), nd.gaussian_filter(m, 1))
+    return sparks(b, 12, 18, ((0.25, 0.25), (0.75, 0.15)), 0.09)
+
+
+ALL = dict(around=around, arrive=arrive, ahead=ahead, guard=guard, call=call, dodge=dodge, watchfire=watchfire)
 
 if __name__ == "__main__":
     os.makedirs(os.path.join(ROOT, "public", "hud"), exist_ok=True)
-    sheet = Image.new("RGB", (6 * 270, 340), (60, 46, 44))
+    sheet = Image.new("RGB", (len(ALL) * 270, 340), (60, 46, 44))
     for i, (name, f) in enumerate(ALL.items()):
         a = np.clip(f(), 0, 1)
         a *= (1 - 0.55 * np.clip(np.maximum(abs(X - 0.5), abs(Y - 0.5)) * 2 - 0.72, 0, 1) / 0.28)[..., None]  # darker towards the moulding

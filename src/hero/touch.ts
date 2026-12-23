@@ -4,6 +4,7 @@ import { roleOf } from '../classes/classes';
 import type { Combat, Fighter } from '../game/combat';
 import { hold, letGo } from '../game/slow';
 import { ANSWERS, trial, type Chosen, type FollowId, type TouchId } from './choices';
+import type { TouchKind } from '../world/touchfx';
 import type { Hero } from './hero';
 import type { Move } from './moves';
 
@@ -21,9 +22,6 @@ export const TOUCH = {
   /** How close a dodge must pass, and until when in its clip. */
   dodge: { reach: 0.9, until: 0.46 },
 };
-
-/** The drawing of all this belongs to the combat effects. `kind` is the part of the id after the dot. */
-interface TouchArt { touch(f: Fighter, kind: string | null, seconds?: number): void; followup(kind: string, x: number, z: number, reach: number, dx?: number, dz?: number): void }
 
 interface Mark { id: TouchId; by: Hero; move: string; since: number; until: number; next: number }
 /** One use of an ability: what it gives back it gives once, and nobody feels its follow-ups twice. */
@@ -64,10 +62,8 @@ export class Touches {
     combat.on('revive', () => this.clear());
   }
 
-  private get art() { return this.combat.fx as Partial<TouchArt>; }
-
   /** What `f` carries now, as the part of the id after the dot. */
-  on(f: Fighter) { return marks.get(f)?.id.slice(6); }
+  on(f: Fighter) { const m = marks.get(f); return m && art(m.id); }
 
   /** An ability reached an enemy: it answers what is there, and then leaves its own. */
   private reach(f: Fighter, move: string) {
@@ -94,7 +90,7 @@ export class Touches {
     marks.set(f, { id, by: this.hero, move, since: again ? was.since : this.time, until: this.time + TOUCH.seconds, next: again ? was.next : this.time + TOUCH.alight.every });
     this.mine.add(f);
     if (id === 'touch.held') hold(f, again ? this.time - was.since : 0);
-    this.art.touch?.(f, id.slice(6), TOUCH.seconds);
+    this.combat.fx.touch(f, art(id), TOUCH.seconds);
   }
 
   private lift(f: Fighter) {
@@ -103,7 +99,7 @@ export class Touches {
     if (was.id === 'touch.held') letGo(f);
     marks.delete(f);
     was.by.touches.mine.delete(f);
-    this.art.touch?.(f, null);
+    this.combat.fx.touch(f, null);
   }
 
   private strike(f: Fighter, kind: string, damage: number, power: number, push: number, origin: THREE.Vector3) {
@@ -114,7 +110,7 @@ export class Touches {
   private answer({ id, target, at, use }: Due) {
     const { hero, combat } = this, { burst, break: snap, quicken } = TOUCH, reach = hero.stats.now.reach;
     const near = (range: number) => combat.within('enemy', at, range).filter((f) => !use.felt.has(f) && !(f as Fighter & { asleep?: boolean }).asleep);
-    const show = (range: number, dx?: number, dz?: number) => { if (this.art.followup) this.art.followup(ANSWERS[id].slice(6), at.x, at.z, range, dx, dz); else combat.fx.nova(at.clone(), range); };
+    const show = (range: number, dx?: number, dz?: number) => combat.fx.followup(art(ANSWERS[id]), at.x, at.z, range, dx, dz);
     if (id === 'follow.burst') {
       show(burst.range * reach);
       for (const f of near(burst.range * reach)) { use.felt.add(f); this.strike(f, 'burst', burst.damage, 1.2, burst.push, at); }
@@ -155,3 +151,5 @@ export class Touches {
   clear() { for (const f of [...this.mine]) this.lift(f); this.due = []; this.caught = []; this.uses.clear(); this.passed.clear(); }
 }
 const UP = new THREE.Vector3(0, 1, 0);
+/** The part of an id after the dot, which is also what the effects call it. */
+const art = (id: TouchId) => id.slice(6) as TouchKind;
