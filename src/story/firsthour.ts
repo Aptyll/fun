@@ -132,12 +132,12 @@ export const NELL_AFTER: Conversation = {
   start: (m) => (!m.has('nell.oswin') ? 'count' : m.has('linden.why') && !asked(m) ? 'linden' : 'again'),
   parts: {
     count: {
-      say: ['Forty plates, thirty-nine home. The last one’s outside the gate, thinking I can’t see his ears.', { text: 'And nine loaves, and no Oswin. Two days, he said.', face: 'worried' }],
+      say: ['Most of them went straight to bed. Nine days on their feet. The rest are eating.', 'Except one. He’s outside the south gate, thinking I can’t see his ears.', { text: 'And nine loaves, and no Oswin. Two days, he said.', face: 'worried' }],
       replies: [{ text: 'I’ll bring him home.', to: 'bring', remember: 'nell.promise' }, { text: 'I’ll look for him.', to: 'look' }],
     },
     bring: { say: ['Don’t promise, love. Just look. Here. Take a bun.'], to: 'hare' },
     look: { say: ['Take a bun. Take two. One’s for him.'], to: 'hare' },
-    hare: { say: ['And if you pass the south gate, tell that hare his soup’s going cold.'], remember: 'nell.oswin' },
+    hare: { say: ['And if you pass that hare, tell him his soup’s going cold.'], remember: 'nell.oswin' },
     /** The one choice of the hour. Neither answer is better: they lead to two different kindnesses. */
     linden: {
       say: ['You’ve been out to Linden. Did he say why he won’t come in?'],
