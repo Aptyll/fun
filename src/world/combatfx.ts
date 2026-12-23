@@ -881,6 +881,13 @@ export class CombatFx {
 
   private light(p: THREE.Vector3, c: THREE.Color, power: number, life: number) {
     if (settings.calm) { power *= 0.35; life *= 1.8; } // a soft swell instead of a flash
+    // each light multiplies what is drawn, so quick blows on one spot would bleach it: a new one is weaker by what still burns there
+    let burning = 0;
+    for (let j = 0; j < SPLASHES; j++) {
+      const { aPos: at, aVel: v } = this.li, k = (this.time - at.getW(j)) / Math.abs(v.getW(j));
+      if (k >= 0 && k < 1) burning += Math.max(v.getX(j), v.getY(j), v.getZ(j)) * (1 - k) ** 1.6 * Math.max(0, 1 - Math.hypot(at.getX(j) - p.x, at.getZ(j) - p.z) / 4.4);
+    }
+    power /= 1 + burning * 0.8;
     const i = this.nextLight;
     this.nextLight = (i + 1) % SPLASHES;
     this.li.aPos.setXYZW(i, p.x, p.y, p.z, this.time);
