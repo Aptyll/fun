@@ -1,0 +1,89 @@
+import * as THREE from 'three';
+import type { Assets, Kit } from './assets';
+import { block, edgeDist, heightAt, OUTLINE, pathDist, rng, TELEPORTER } from './layout';
+import { instanced, place, type Placement } from './scatter';
+
+/** x, z, facing */
+export type Lamp = [number, number, number];
+export const lampHead = ([x, z, ry]: Lamp) => new THREE.Vector3(x + Math.cos(ry) * 0.76, heightAt(x, z) + 2.4, z - Math.sin(ry) * 0.76);
+
+/** Places hard props on a map: collects them by model, then draws each model in one go. */
+export class Dresser {
+  readonly r: () => number;
+  private bag = new Map<Kit, Record<string, Placement[]>>();
+
+  constructor(private A: Assets, seed: number) { this.r = rng(seed); }
+
+  put(k: Kit, name: string, m: THREE.Matrix4, tint = 1) {
+    if (!k.geo[name]) throw new Error(`missing model ${name}`);
+    let b = this.bag.get(k);
+    if (!b) this.bag.set(k, (b = {}));
+    (b[name] ??= []).push({ m, c: new THREE.Color(tint, tint, tint) });
+  }
+
+  pick(p: string, n: number) { return p + Math.floor(this.r() * n); }
+
+  /** Cliff faces all the way round the outline, each facing outward, with boulders and tumbled blocks on the lip. */
+  skirt() {
+    const { A } = this;
+    let carry = 0;
+    for (let i = 0; i < OUTLINE.length; i++) {
+      const a = OUTLINE[i], b = OUTLINE[(i + 1) % OUTLINE.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+      let t = carry;
+      for (; t < L; t += 3.5) {
+        const x = a[0] + (dx * t) / L, z = a[1] + (dz * t) / L;
+        let nx = dz / L, nz = -dx / L;
+        if (edgeDist(x + nx, z + nz) > 0) { nx = -nx; nz = -nz; }
+        const ry = Math.atan2(nx, nz) + (this.r() - 0.5) * 0.3, s = 0.95 + this.r() * 0.25;
+        this.put(A.cliffs, this.pick('cliff', 3), place(x - nx * 1.35, heightAt(x, z) - 0.05 - this.r() * 0.35, z - nz * 1.35, ry, [s, 1, s]), 0.86 + this.r() * 0.2);
+        // rim dressing: boulders and tumbled blocks right on the lip
+        if (Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]) > 5.6) {
+          if (this.r() < 0.55) this.put(A.stone, this.pick('rock', 5), place(x - nx * (0.4 + this.r()), heightAt(x, z) - 0.25, z - nz * (0.4 + this.r()), this.r() * 6.28, 0.8 + this.r() * 0.6), 0.95);
+          if (this.r() < 0.3) this.put(A.stone, this.pick('block', 5), place(x - nx * (0.7 + this.r()), heightAt(x, z) - 0.2, z - nz * (0.7 + this.r()), this.r() * 6.28, 0.8 + this.r() * 0.3, (this.r() - 0.5) * 0.4, (this.r() - 0.5) * 0.4), 0.95);
+        }
+      }
+      carry = t - L;
+    }
+  }
+
+  /** The teleporter on its terrace of stepped blocks that jut out over the drop. Returns the pad's height. */
+  terrace() {
+    const { A } = this;
+    const [tx, tz] = TELEPORTER, ty = heightAt(tx, tz) + 0.12;
+    this.put(A.machines, 'teleporter', place(tx, ty, tz, 0));
+    block(tx + 3.2, tz - 1.2, 1.2);
+    for (let i = 0; i < 46; i++) {
+      const a = -0.9 + (i / 46) * 4.1, q = 3.5 + (i % 3) * 0.85 + this.r() * 0.3, x = tx + Math.cos(a) * q, z = tz + Math.sin(a) * q * 0.96;
+      if (a > 2.0 && pathDist(x, z) > 0.2) continue;
+      this.put(A.stone, this.pick('block', 5), place(x, ty - 1.05 - (i % 3) * 0.32 - this.r() * 0.25, z, Math.round(this.r() * 3) * 1.57 + 0.3 + (this.r() - 0.5) * 0.12, 1 + this.r() * 0.15), 0.78 + this.r() * 0.2);
+    }
+    // a second, lower ledge under it
+    for (let i = 0; i < 20; i++) {
+      const a = -0.5 + (i / 20) * 2.0, q = 5.2 + this.r() * 0.9;
+      this.put(A.stone, this.pick('block', 5), place(tx + Math.cos(a) * q, ty - 2.4 - this.r() * 0.9, tz + Math.sin(a) * q, this.r() * 0.4 + 0.3, 1.25 + this.r() * 0.3), 0.75 + this.r() * 0.2);
+    }
+    return ty;
+  }
+
+  /** One stone model standing on the ground, with a round collision area. */
+  ruin(n: string, x: number, z: number, ry: number, s = 1, dy = -0.12, rad = 1.1) {
+    this.put(this.A.stone, n, place(x, heightAt(x, z) + dy, z, ry, s), 0.95);
+    if (rad) block(x, z, rad);
+  }
+
+  wall(n: string, x: number, z: number, ry: number, s = 1) {
+    this.ruin(n, x, z, ry, s, -0.15, 0);
+    for (let k = -2; k <= 2; k++) block(x + Math.cos(ry) * k * 1.05 * s, z - Math.sin(ry) * k * 1.05 * s, 0.75);
+  }
+
+  machine(n: string, x: number, z: number, ry: number, s = 1, dy = 0, rad = 1) {
+    this.put(this.A.machines, n, place(x, heightAt(x, z) + dy, z, ry, s));
+    if (rad) block(x, z, rad);
+  }
+
+  build(): THREE.Group {
+    const root = new THREE.Group();
+    for (const [k, b] of this.bag) for (const [n, list] of Object.entries(b)) root.add(instanced(k.geo[n], k.mat, list, { cell: 22 }));
+    return root;
+  }
+}

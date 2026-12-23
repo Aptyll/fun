@@ -21,6 +21,14 @@ export function arrived() {
   return new Promise((done) => setTimeout(done, 60));
 }
 
+/** Covers the screen again while the hero travels. The bar only counts models not downloaded before. */
+export function lower(message: string) {
+  for (const k of Object.keys(got)) delete got[k];
+  bar.style.transform = 'scaleX(0)';
+  words.textContent = message;
+  veil.classList.remove('gone');
+}
+
 export const lift = () => veil.classList.add('gone');
 export const remove = () => veil.remove();
 

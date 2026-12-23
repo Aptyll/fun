@@ -24,12 +24,14 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | --- | --- |
 | `src/render/pipeline.ts` | HDR frame: world, contact shading, layered mist, glow effects, bloom, colour grade |
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
-| `src/world/layout.ts` | The map as data: cliff outline, paths, heights |
-| `src/world/light.ts` | Where sun pools fall: edit the list to move or add light |
+| `src/maps/` | One folder per map. `map.ts` says what a map consists of; `autumn/plan.ts` holds the outline, paths, sun pools, lamps and crags |
+| `src/world/world.ts` | Builds the current map and frees it on travel. Standing on the teleporter goes to the map's `leadsTo` |
+| `src/world/layout.ts` | Ground questions for the current map: edge distance, path distance, height |
+| `src/world/dress.ts` | Shared prop placing: cliff skirt, teleporter terrace, walls, machinery |
 | `src/world/combatfx.ts` | Hits, sword trails and loot beams, with one colour table for item rarity. `src/dev/fxpreview.ts` shows how to call it |
-| `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees. Scenery only, no collision or shadows |
+| `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees, from the map's plan. Scenery only, no collision or shadows |
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
-| `src/world/*` | Terrain, foliage, props and effects built from that layout |
+| `src/world/*` | Terrain, foliage and effects shared by all maps |
 | `src/hero/hero.ts` | Movement, collision and which animation plays; `act()` starts a move, `blade()`, `swing` and `onStrike` feed combat |
 | `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |
 | `src/hero/gait.ts` | Walk, run, sidestep and backpedal, driven by real speed so planted feet stay put |

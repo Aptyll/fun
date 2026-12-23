@@ -10,12 +10,29 @@ export type Pads = Record<string, [number, number, number, number, number][]>;
 export interface Kit { geo: Record<string, THREE.BufferGeometry>; mat: THREE.MeshStandardMaterial }
 export interface Assets {
   stone: Kit; paving: Kit; cliffs: Kit; canyon: Kit; trees: Kit; machines: Kit; hero: Kit;
+  /** Kits only the current map uses, by name. */
+  own: Record<string, Kit>;
   pads: Pads; rig: RigData; ground: THREE.Texture; groundN: THREE.Texture; noise: THREE.Texture; leaves: THREE.Texture;
 }
 
+/** How a map changes the shared kits: extra material options for each, and kits of its own. */
+export interface Skin { dress?: Partial<Record<Shared, PatchOptions>>; own?: Record<string, PatchOptions> }
+
 const base = import.meta.env.BASE_URL;
 
-async function kit(name: string, opts: PatchOptions, tweak: (m: THREE.MeshStandardMaterial) => void = () => {}): Promise<Kit> {
+const files = new Map<string, Promise<Kit>>();
+const shared = new Set<THREE.BufferGeometry>();
+export const ownedByKits = (g: THREE.BufferGeometry) => shared.has(g);
+
+/** Downloads a model file once and keeps it, so going back to a map is quick. */
+function file(name: string): Promise<Kit> {
+  let p = files.get(name);
+  if (!p) files.set(name, (p = download(name)));
+  p.catch(() => files.delete(name)); // a dropped connection should not stick
+  return p;
+}
+
+async function download(name: string): Promise<Kit> {
   const loader = new GLTFLoader(), progress = track(name);
   // decode embedded textures through <img>: strict hosts forbid fetching blob: URLs
   loader.register((p) => {
@@ -28,44 +45,61 @@ async function kit(name: string, opts: PatchOptions, tweak: (m: THREE.MeshStanda
   g.scene.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       geo[o.name] = o.geometry;
+      shared.add(o.geometry);
       mat ??= o.material as THREE.MeshStandardMaterial;
     }
   });
   if (!mat) throw new Error(`${name}.glb has no mesh`);
   for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) if (t) t.anisotropy = 8;
-  tweak(mat);
-  return { geo, mat: patch(mat, opts) };
+  return { geo, mat };
 }
 
-export async function loadAssets(): Promise<Assets> {
-  const tl = new THREE.TextureLoader();
-  const tex = async (f: string, srgb: boolean) => {
-    const t = await tl.loadAsync(`${base}textures/${f}`);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.anisotropy = 8;
-    return t;
-  };
-  const json = async (f: string) => (await fetch(`${base}models/${f}`)).json();
-  const [stone, paving, cliffs, canyon, trees, machines, hero, pads, rig, ground, groundN, noise, leaves] = await Promise.all([
-    kit('stone', { ground: 0.55, rim: 0.35 }),
-    kit('paving', DUSTY),
-    kit('cliffs', { ground: 0.3, rim: 0.4 }),
-    kit('canyon', {
-      rim: 0.22, open: true,
-      // fine break-up for faces the bake is too coarse for, and less sun the deeper the rock goes
-      color: `{
-        vec2 q = vec2(vWPos.x + vWPos.z*0.8, vWPos.y*0.55 + (vWPos.z - vWPos.x)*0.5);
-        float d1 = texture2D(uNoise, q*0.11).r, d2 = texture2D(uNoise, q.yx*0.27).g, d3 = texture2D(uNoise, q*0.75).r;
-        diffuseColor.rgb *= 0.50 + 0.34*d1 + 0.30*d2 + 0.44*d3;
-        diffuseColor.rgb *= 1.0 - 0.45*smoothstep(0.06, 0.0, abs(d2 - 0.5))*smoothstep(0.45, 0.7, d1); // hairline cracks
-        diffuseColor.rgb *= mix(vec3(0.62,0.58,0.70), vec3(1.0), smoothstep(-48.0, -8.0, vWPos.y));
-      }`,
-    }),
-    kit('trees', { ground: 0.8, rim: 0.4, branch: true }),
-    kit('machines', { ground: 0.25, rim: 0.5 }, (m) => { m.emissiveIntensity = 1.25; }),
-    kit('hero', { abyss: true, hero: true }, (m) => { m.emissiveIntensity = 4; }),
-    json('trees.json'), json('hero.json'), tex('ground.webp', true), tex('ground_n.webp', false), tex('noise.png', false), tex('leaves.webp', false),
+/** A kit with its own copy of the material, so each map can dress it differently. */
+async function kit(name: string, opts: PatchOptions, glow = 1): Promise<Kit> {
+  const { geo, mat } = await file(name), m = mat.clone();
+  m.emissiveIntensity = glow;
+  return { geo, mat: patch(m, opts) };
+}
+
+/** Fine break-up for canyon faces the bake is too coarse for, and less sun the deeper the rock goes. */
+const CANYON_COLOR = `{
+  vec2 q = vec2(vWPos.x + vWPos.z*0.8, vWPos.y*0.55 + (vWPos.z - vWPos.x)*0.5);
+  float d1 = texture2D(uNoise, q*0.11).r, d2 = texture2D(uNoise, q.yx*0.27).g, d3 = texture2D(uNoise, q*0.75).r;
+  diffuseColor.rgb *= 0.50 + 0.34*d1 + 0.30*d2 + 0.44*d3;
+  diffuseColor.rgb *= 1.0 - 0.45*smoothstep(0.06, 0.0, abs(d2 - 0.5))*smoothstep(0.45, 0.7, d1); // hairline cracks
+  diffuseColor.rgb *= mix(vec3(0.62,0.58,0.70), vec3(1.0), smoothstep(-48.0, -8.0, vWPos.y));
+}`;
+const DRESS = {
+  stone: { ground: 0.55, rim: 0.35 }, paving: DUSTY, cliffs: { ground: 0.3, rim: 0.4 }, canyon: { rim: 0.22, open: true, color: CANYON_COLOR },
+  trees: { ground: 0.8, rim: 0.4, branch: true }, machines: { ground: 0.25, rim: 0.5 },
+} satisfies Record<string, PatchOptions>;
+type Shared = keyof typeof DRESS;
+
+const textures = new Map<string, Promise<THREE.Texture>>();
+function texture(f: string, srgb: boolean) {
+  let p = textures.get(f);
+  if (!p) {
+    textures.set(f, (p = new THREE.TextureLoader().loadAsync(`${base}textures/${f}`).then((t) => {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.anisotropy = 8;
+      return t;
+    })));
+    p.catch(() => textures.delete(f));
+  }
+  return p;
+}
+
+const json = async (f: string) => (await fetch(`${base}models/${f}`)).json();
+let hero: Promise<Kit> | undefined; // the hero walks through every map, so their material is made once
+
+export async function loadAssets(skin: Skin = {}): Promise<Assets> {
+  const worn = (n: Shared, glow = 1) => kit(n, { ...DRESS[n], ...skin.dress?.[n] }, glow);
+  const own = Promise.all(Object.entries(skin.own ?? {}).map(async ([n, o]) => [n, await kit(n, o)] as const));
+  const [stone, paving, cliffs, canyon, trees, machines, heroKit, mine, pads, rig, ground, groundN, noise, leaves] = await Promise.all([
+    worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), worn('trees'), worn('machines', 1.25),
+    (hero ??= kit('hero', { abyss: true, hero: true }, 4)), own,
+    json('trees.json'), json('hero.json'), texture('ground.webp', true), texture('ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
   ]);
-  return { stone, paving, cliffs, canyon, trees, machines, hero, pads, rig, ground, groundN, noise, leaves };
+  return { stone, paving, cliffs, canyon, trees, machines, hero: heroKit, own: Object.fromEntries(mine), pads, rig, ground, groundN, noise, leaves };
 }

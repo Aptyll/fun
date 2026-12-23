@@ -1,21 +1,19 @@
-// The map as pure data and functions: outline, paths, heights and densities.
+// The ground of the map being played: its outline, paths and heights. Each map supplies the data (see src/maps), and
+// everything that builds or walks the world asks here. useLayout() switches maps; every export below then follows.
 // World axes: +x is screen right, -z is screen up (away from the camera), y is height. 1 unit = 1 metre.
 
 export type P2 = [number, number];
 
-const OUTLINE_CTRL: P2[] = [
-  [-56, -20], [-44, -24], [-30, -23], [-18, -20], [-9, -17.5], [-2.5, -13.5], [2, -10], [7, -8.6], [11.6, -7.6], [13.6, -4],
-  [12.6, -0.5], [9.4, 2.4], [8.6, 6.5], [10.5, 11], [7.5, 16], [0, 19.5], [-10, 21], [-22, 20], [-32, 22], [-44, 23], [-55, 20], [-61, 9], [-60, -8],
-];
-
-export const TELEPORTER: P2 = [8.4, -3.9];
-export const PLAZA = { x: -34, z: 2, r: 7.5 };
-
-const PATHS: { pts: P2[]; w: number }[] = [
-  { w: 2.7, pts: [[-62, 11], [-50, 10], [-41, 6], [-34, 2], [-26, 5.4], [-17, 5.2], [-9, 3.2], [-2.5, 0.4], [3, -2], [8, -3.9]] },
-  { w: 1.9, pts: [[-34, 2], [-31, -6], [-24, -12], [-14, -13.5]] },
-  { w: 1.8, pts: [[-19, 5.2], [-17, 11], [-11, 15.5], [-2, 16]] },
-];
+export interface Layout {
+  /** Cliff edge as a closed ring of control points, smoothed. */
+  outline: P2[];
+  paths: { pts: P2[]; w: number }[];
+  /** Round paved areas. */
+  plazas: { x: number; z: number; r: number }[];
+  teleporter: P2;
+  /** Added to the gentle rolling ground every map has. `off` is 0 on paving and 1 away from it. */
+  relief?(x: number, z: number, off: number): number;
+}
 
 function catmull(c: P2[], closed: boolean, sub: number): P2[] {
   const n = c.length, out: P2[] = [];
@@ -32,8 +30,20 @@ function catmull(c: P2[], closed: boolean, sub: number): P2[] {
   return out;
 }
 
-export const OUTLINE = catmull(OUTLINE_CTRL, true, 6);
-const PATH_LINES = PATHS.map((p) => ({ w: p.w, pts: catmull(p.pts, false, 6) }));
+export let TELEPORTER: P2 = [0, 0];
+export let OUTLINE: P2[] = [];
+let PLAZAS: Layout['plazas'] = [];
+let PATH_LINES: Layout['paths'] = [];
+let relief: Layout['relief'];
+
+export function useLayout(l: Layout) {
+  TELEPORTER = l.teleporter;
+  OUTLINE = catmull(l.outline, true, 6);
+  PLAZAS = l.plazas;
+  PATH_LINES = l.paths.map((p) => ({ w: p.w, pts: catmull(p.pts, false, 6) }));
+  relief = l.relief;
+  BLOCKERS.length = 0;
+}
 
 function segDist(px: number, pz: number, a: P2, b: P2) {
   const dx = b[0] - a[0], dz = b[1] - a[1];
@@ -54,7 +64,8 @@ export function edgeDist(x: number, z: number): number {
 
 /** Signed distance to paving: negative on the path. */
 export function pathDist(x: number, z: number): number {
-  let d = Math.hypot(x - PLAZA.x, z - PLAZA.z) - PLAZA.r;
+  let d = Infinity;
+  for (const p of PLAZAS) d = Math.min(d, Math.hypot(x - p.x, z - p.z) - p.r);
   for (const p of PATH_LINES) for (let i = 1; i < p.pts.length; i++) d = Math.min(d, segDist(x, z, p.pts[i - 1], p.pts[i]) - p.w);
   return Math.min(d, Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]) - 4.3);
 }
@@ -84,7 +95,7 @@ export function fbm2(x: number, z: number, s = 0) {
 /** Gentle ground height. Paths stay nearly level so paving sits flush. */
 export function heightAt(x: number, z: number): number {
   const off = smooth(0.2, 4, pathDist(x, z));
-  return (fbm2(x * 0.12, z * 0.12, 7) - 0.5) * 1.3 * off + (noise2(x * 0.6, z * 0.6, 9) - 0.5) * 0.16 * off;
+  return (fbm2(x * 0.12, z * 0.12, 7) - 0.5) * 1.3 * off + (noise2(x * 0.6, z * 0.6, 9) - 0.5) * 0.16 * off + (relief?.(x, z, off) ?? 0);
 }
 
 /** Seeded generator so the world is identical on every load. */

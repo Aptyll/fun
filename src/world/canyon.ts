@@ -9,44 +9,17 @@ import { instanced, place, type Placement } from './scatter';
  * half size and sit 35 to 60 m down: the eye takes them for full size, so the canyon reads as far larger than it is.
  * None of it can be reached, casts shadows or blocks movement.
  */
-interface Crag { k: 'crag0' | 'crag1' | 'crag2' | 'needle'; x: number; y: number; z: number; ry: number; s?: number; trees?: number; top?: 'tower0' | 'tower1' | 'court'; ts?: number; tr?: number }
-
-const CRAGS: Crag[] = [
-  // near walls: sharp and sunlit, they frame the view and set the scale for what lies behind
-  { k: 'crag1', x: -3, y: -15, z: -48, ry: 0.15 },
-  { k: 'crag2', x: 33, y: -2, z: -11, ry: 0.5 },
-  { k: 'crag1', x: -39, y: -11, z: -49, ry: 2.7 },
-  { k: 'crag0', x: -78, y: -6, z: -22, ry: 0.5 },
-  // middle distance
-  { k: 'crag0', x: 24, y: -31, z: -19, ry: -0.35, s: 0.7, trees: 3, top: 'court', ts: 0.5, tr: -0.5 },
-  { k: 'crag1', x: 60, y: -24, z: -52, ry: -0.4, trees: 9 },
-  { k: 'needle', x: 12, y: -34, z: -52, ry: 1.0, s: 0.8, trees: 2 },
-  { k: 'crag0', x: -20, y: -36, z: -66, ry: 0.2, s: 0.8, trees: 7, top: 'court', ts: 0.48, tr: 0.35 },
-  { k: 'crag2', x: -62, y: -32, z: -58, ry: 0.3, s: 0.9, trees: 7, top: 'tower1', ts: 0.55, tr: 0.2 },
-  // far: silhouettes joined by the causeway
-  { k: 'crag0', x: 25, y: -48, z: -88, ry: 0.4, s: 0.8, trees: 9, top: 'tower0', ts: 0.5, tr: 0.4 },
-  { k: 'crag2', x: 38.5, y: -48, z: -56, ry: -0.2, s: 0.7, trees: 6, top: 'tower1', ts: 0.5, tr: 0.45 },
-  { k: 'crag1', x: 50, y: -46, z: -92, ry: 0.3, trees: 12 },
-  { k: 'crag2', x: -46, y: -47, z: -92, ry: -0.3, s: 0.8, trees: 7, top: 'tower0', ts: 0.5, tr: 0.1 },
-  { k: 'crag1', x: -84, y: -42, z: -94, ry: 0.2, trees: 12, top: 'court', ts: 0.5, tr: -0.2 },
-  { k: 'needle', x: -4, y: -46, z: -100, ry: 0.2, trees: 3 },
-  { k: 'crag0', x: 4, y: -62, z: -74, ry: 1.2, s: 0.8, trees: 6 },
-];
+export interface Crag { k: 'crag0' | 'crag1' | 'crag2' | 'needle'; x: number; y: number; z: number; ry: number; s?: number; trees?: number; top?: 'tower0' | 'tower1' | 'court'; ts?: number; tr?: number }
 
 /** Causeway runs: from, to, and how far along each end the road has fallen away (0 to 1). */
-const ROADS: { a: [number, number, number]; b: [number, number, number]; gap?: [number, number] }[] = [
-  { a: [27.5, -48.6, -83], b: [37, -48.6, -60] },
-  { a: [41, -49, -52.5], b: [50, -53, -36], gap: [0.45, 0.62] },
-  { a: [20, -49, -86], b: [-15, -38, -70], gap: [0.38, 0.58] },
-  { a: [-26, -37.5, -68], b: [-43, -47.5, -89] },
-  { a: [-51, -48, -91], b: [-76, -43.5, -93], gap: [0.5, 0.6] },
-  { a: [27, -32.5, -23], b: [44, -36, -36], gap: [0.42, 0.75] },
-];
+export interface Road { a: [number, number, number]; b: [number, number, number]; gap?: [number, number] }
+/** What stands in the drop. `trees` are three small tree shapes, shared out at random. */
+export interface CanyonPlan { crags: Crag[]; roads: Road[]; trees: THREE.BufferGeometry[] }
 
 const ROAD_SCALE = 0.5, MODULE = 12 * ROAD_SCALE;
 
 /** Small autumn tree that only has to hold up at 10 to 40 pixels tall. */
-function tinyTree(seed: number, lobes: number, deep: string, mid: string, top: string): THREE.BufferGeometry {
+export function tinyTree(seed: number, lobes: number, deep: string, mid: string, top: string): THREE.BufferGeometry {
   const r = rng(seed), p: number[] = [], n: number[] = [], c: number[] = [];
   const cd = new THREE.Color(deep), cm = new THREE.Color(mid), ct = new THREE.Color(top), q = new THREE.Color(), v = new THREE.Vector3(), d = new THREE.Vector3();
   const tri = (pts: THREE.Vector3[], nor: THREE.Vector3, col: THREE.Color) => pts.forEach((e) => { p.push(e.x, e.y, e.z); n.push(nor.x, nor.y, nor.z); c.push(col.r, col.g, col.b); });
@@ -80,7 +53,7 @@ function tinyTree(seed: number, lobes: number, deep: string, mid: string, top: s
   return g;
 }
 
-export function buildCanyon(A: Assets): THREE.Group {
+export function buildCanyon(A: Assets, plan: CanyonPlan): THREE.Group {
   const root = new THREE.Group(), r = rng(4242), K = A.canyon, bag: Record<string, Placement[]> = {};
   const put = (n: string, m: THREE.Matrix4, tint = 1) => { (bag[n] ??= []).push({ m, c: new THREE.Color(tint, tint, tint) }); };
   const trees: Placement[][] = [[], [], []];
@@ -94,7 +67,7 @@ export function buildCanyon(A: Assets): THREE.Group {
     const h = ray.intersectObject(m)[0];
     return h?.face && h.face.normal.y > 0.8 ? h.point : null;
   };
-  for (const c of CRAGS) {
+  for (const c of plan.crags) {
     const s = c.s ?? 1, m = place(c.x, c.y, c.z, c.ry, s);
     put(c.k, m, 0.9 + r() * 0.15);
     const box = K.geo[c.k].boundingBox ?? (K.geo[c.k].computeBoundingBox(), K.geo[c.k].boundingBox!);
@@ -111,7 +84,7 @@ export function buildCanyon(A: Assets): THREE.Group {
     }
   }
 
-  for (const { a, b, gap } of ROADS) {
+  for (const { a, b, gap } of plan.roads) {
     const A3 = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A3), L = Math.hypot(D.x, D.z), ry = Math.atan2(-D.z, D.x), n = Math.max(1, Math.round(L / MODULE)), sx = L / (n * MODULE);
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n, p = A3.clone().addScaledVector(D, t);
@@ -136,7 +109,6 @@ export function buildCanyon(A: Assets): THREE.Group {
 
   for (const [n, list] of Object.entries(bag)) root.add(instanced(K.geo[n], K.mat, list, { cell: 45, cast: false }));
   const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), { open: true });
-  [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')]
-    .forEach((g, i) => root.add(instanced(g, mat, trees[i], { cell: 60, cast: false })));
+  plan.trees.forEach((g, i) => root.add(instanced(g, mat, trees[i], { cell: 60, cast: false })));
   return root;
 }
