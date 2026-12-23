@@ -82,7 +82,7 @@ export function barnaby(freed: () => boolean): Conversation {
       ],
       replies: [go],
     },
-    task: { say: ['Would you? You’re the only fire for miles.'], quest: LAMP.id, yes: 'yes', no: 'no' },
+    task: { say: ['Would you? They’ll be ever so hungry.'], quest: LAMP.id, yes: 'yes', no: 'no' },
     yes: { say: () => [...(freed() ? [] : ['You’ll want the wick first. No wick, no lamp. The Gatewarden has it, at the end of the road.']), 'Nell will still be in there. Badger. Bakes. Tell her forty for supper, and that we’re sorry we’re late.'] },
     no: { say: ['No hurry. Well. Some hurry.'] },
   } };
@@ -125,7 +125,7 @@ export const NELL_AFTER: Conversation = {
     },
     bring: { say: ['Don’t promise, love. Just look. Here. Take a bun.'], remember: 'nell.oswin' },
     look: { say: ['Take a bun. Take two. One’s for him.'], remember: 'nell.oswin' },
-    again: { say: ['Out by the east gate, and up into the snow. Go on.'] },
+    again: { say: ['Out by the north gate, and up into the snow. Go on.'] },
   },
 };
 

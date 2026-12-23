@@ -71,7 +71,7 @@ Forty people of Hearthwick went up the cliffs to pick apples. Their light went o
 table. Every word people say until the lamp is lit is in `src/story/firsthour.ts`. Facts that must agree everywhere:
 
 - Tallow began at his own end of the road, so lands further on have been dark for longer, Moonwater for years.
-- He asked politely, and Corin gave him the light. Then Corin ran after him, through the east gate, and comes home from there, alone.
+- He asked politely, and Corin gave him the light. Then Corin ran after him, through the north gate, and comes home from there, alone.
 - The forty knocked all night, then went back into the mist on one rope. Barnaby held the end of it, and put it down to pick up his kettle.
 - Nell stayed to bake. She heard them knock all night, and could not move the gate. One long table stands in the square, laid for forty. On her sill are nine loaves, one a day, for Oswin, who is not one of the forty.
 - One toy: Posy's wooden duck. It waits for her father at the gate, the Gatewarden remembers it, and Posy brings it home.
