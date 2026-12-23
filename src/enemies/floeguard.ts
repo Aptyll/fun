@@ -44,7 +44,7 @@ export class Floeguard extends Enemy {
   /** True for a blow that travels along `way` into the shield. */
   private shielded(way: THREE.Vector3) { return !this.open && Math.abs(wrap(Math.atan2(-way.x, -way.z) - this.heading)) < COVER; }
 
-  guard(_: Blow, way: THREE.Vector3) { return this.open ? 1.25 : this.shielded(way) ? 0.08 : 1; }
+  lets(_: Blow, way: THREE.Vector3) { return this.open ? 1.25 : this.shielded(way) ? 0.08 : 1; }
 
   hurt(hit: Hit) {
     if (hit.turned && !hit.fatal && !this.asleep) {

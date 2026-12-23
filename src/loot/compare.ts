@@ -1,6 +1,7 @@
 import type { Stat, Stats, StatTable } from '../game/stats';
 import { bonus, MAX_TEMPER, slotOf, STATS, total, type Item, type Slot } from './items';
 import type { PowerId } from './powertable';
+import { setBonus, wholeSet, type SetId } from './sets';
 
 // Is this better for me? Answers in one word, and in the hero's own numbers. No page elements here.
 
@@ -13,6 +14,8 @@ export interface Comparison {
   changes: Change[];
   /** A power that would be gone. */
   lost?: PowerId;
+  /** A set that would no longer be whole. */
+  broken?: SetId;
 }
 type Worn = Partial<Record<Slot, Item>>;
 
@@ -35,16 +38,17 @@ function changes(stats: Stats, after: StatTable): Change[] {
 
 /** An item from the bag against what is worn in its place. */
 export function compare(item: Item, worn: Worn, stats: Stats): Comparison {
-  const slot = slotOf(item), old = worn[slot], after = stats.with({ [`gear.${slot}`]: bonus(item) }), gain = might(after) - might(stats.now);
-  const lost = old?.power && old.power !== item.power ? old.power : undefined, won = item.power && item.power !== old?.power ? item.power : undefined;
-  const step = gain > EVEN ? 1 : gain < -EVEN ? -1 : 0, power = lost && won ? 0 : won ? 1 : lost ? -1 : 0;
-  const verdict: Verdict = step * power < 0 || (!step && lost && won) ? 'trade' : step + power > 0 ? 'better' : step + power < 0 ? 'worse' : 'same';
+  const slot = slotOf(item), old = worn[slot], then = { ...worn, [slot]: item }, after = stats.with({ [`gear.${slot}`]: bonus(item), 'gear.sets': setBonus(then) }), gain = might(after) - might(stats.now);
+  const lost = old?.power && old.power !== item.power ? old.power : undefined, had = wholeSet(worn), has = wholeSet(then), broken = had !== has ? had : undefined, whole = had !== has ? has : undefined;
+  const won = whole ?? (item.power !== old?.power ? item.power : undefined), gone = broken ?? lost, a = whole ? 'completes a set' : 'adds a power', b = broken ? 'breaks up a set' : 'loses a power';
+  const step = gain > EVEN ? 1 : gain < -EVEN ? -1 : 0, power = gone && won ? 0 : won ? 1 : gone ? -1 : 0;
+  const verdict: Verdict = step * power < 0 || (!step && gone && won) ? 'trade' : step + power > 0 ? 'better' : step + power < 0 ? 'worse' : 'same';
   const how = step > 0 ? 'Stronger' : step < 0 ? 'Weaker' : 'About as strong';
-  const twist = lost && won ? ', with another power' : won ? (step < 0 ? ', but adds a power' : ', and adds a power') : lost ? (step < 0 ? ', and loses a power' : ', but loses a power') : '';
-  return { verdict, says: how + twist, gain, changes: changes(stats, after), lost };
+  const twist = gone && won ? (whole ? ', and completes a set' : broken ? ', but breaks up a set' : ', with another power') : won ? `, ${step < 0 ? 'but' : 'and'} ${a}` : gone ? `, ${step < 0 ? 'and' : 'but'} ${b}` : '';
+  return { verdict, says: how + twist, gain, changes: changes(stats, after), lost, broken };
 }
 
+/** What a worn item would change by becoming `after`. */
+export const remade = (after: Item, stats: Stats): Change[] => changes(stats, stats.with({ [`gear.${slotOf(after)}`]: bonus(after) }));
 /** What strengthening a worn item once would change. */
-export function strengthened(item: Item, stats: Stats): Change[] {
-  return item.temper >= MAX_TEMPER ? [] : changes(stats, stats.with({ [`gear.${slotOf(item)}`]: bonus({ ...item, temper: item.temper + 1 }) }));
-}
+export const strengthened = (item: Item, stats: Stats): Change[] => (item.temper >= MAX_TEMPER ? [] : remade({ ...item, temper: item.temper + 1 }, stats));

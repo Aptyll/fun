@@ -5,7 +5,7 @@ import { Feet, type Model } from './body';
 import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
 
 export const RUSTLING: Nature = {
-  kind: 'rustling', surface: 'leaf', health: 36, damage: 11, radius: 0.5, height: 0.95, weight: 0.65, scale: 1.05, nimble: 9, turning: 11, menace: 0.28,
+  kind: 'rustling', surface: 'leaf', health: 36, damage: 11, radius: 0.5, height: 0.95, weight: 0.65, scale: 1.05, nimble: 9, turning: 11, menace: 0.28, skittish: true,
 };
 
 const WAKE = 0.4, AIM = 0.36, COIL = 0.62, FLIGHT = 0.36, REST = 0.85; // seconds: shakes itself awake, follows the hero, holds still, in the air, off balance

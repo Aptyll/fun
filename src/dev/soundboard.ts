@@ -75,6 +75,7 @@ const KEY = 'fun.soundboard';
 const marked = new Set<string>((() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]; } catch { return []; } })());
 
 /** The first press also starts sound and fetches the bank, so wait for that. */
+sounds.held = false;
 sounds.needAll();
 async function when(run: () => void) {
   await mixer.start();
