@@ -36,7 +36,7 @@ function litter(): THREE.Group {
     const c = EMBER.deep.clone().lerp(near && t.yellow ? YELLOW.top : EMBER.top, r()).multiplyScalar(0.7 + r() * 0.4);
     out.push({ m: place(x, heightAt(x, z) + (p < 0 ? 0.10 : 0.05) + r() * 0.02, z, r() * 6.28, 0.13 + r() * 0.11, (r() - 0.5) * 0.6, (r() - 0.5) * 0.6), c });
   }
-  return instanced(b.geo(), mat, out, { cast: false });
+  return instanced(b.geo(), mat, out, { cast: false, order: 1 });
 }
 
 export function buildFoliage(A: Assets): THREE.Group {

@@ -89,6 +89,6 @@ export function buildPaving(K: Kit): THREE.Group {
       break;
     }
   }
-  for (const [n, l] of Object.entries(lists)) root.add(instanced(K.geo[n], K.mat, l, { cell: 30, cast: false }));
+  for (const [n, l] of Object.entries(lists)) root.add(instanced(K.geo[n], K.mat, l, { cell: 30, cast: false, order: 2 }));
   return root;
 }
