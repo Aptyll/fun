@@ -1,4 +1,5 @@
 import type { CanyonPlan } from '../../world/canyon';
+import { type Causeway, deck } from '../../world/causeway';
 import type { Lamp } from '../../world/dress';
 import { type Layout, type P2, smooth } from '../../world/layout';
 import { along, type SunPool } from '../../world/light';
@@ -16,8 +17,8 @@ export const SQUARE = { x: 0, z: 0, r: 7.5 };
 export const FIRE = { x: 4.7, z: 4.3 };
 /** Room for a caravan's wagon, 7 by 5 m, kept free of everything else. */
 export const WAGON = { x: -14.2, z: 3.4, heading: Math.PI / 2 };
-/** Where the road meets the cliff. `heading` points out of the town. */
-export const CROSSINGS = [{ to: 'autumn', x: 0, z: 31, heading: 0 }, { to: 'bellfrost', x: 9, z: -26.4, heading: Math.PI }];
+/** Bridges, where a road meets the cliff. `heading` points out of the town. The south one leads to the Gatewarden's gate, the north one to Bellfrost. */
+export const CROSSINGS = { autumn: { x: 0, z: 31, heading: 0 }, bellfrost: { x: 9, z: -26.4, heading: Math.PI } } satisfies Record<string, Causeway>;
 
 type V3 = [number, number, number];
 /** A house, standing on the middle of its floor. Everything but x and z is in its own metres: +z is its front. */
@@ -80,13 +81,13 @@ export function trodden(x: number, z: number): number {
 export const FORGE = { x: 16.1, z: 8.6, ry: -0.08 };
 /** Before the forge, so that whoever works at it faces the street. */
 export const ANVIL = { x: at(FORGE, 1.9, 2.0)[0], z: at(FORGE, 1.9, 2.0)[1], ry: FORGE.ry };
-export const WELL = { x: -5.6, z: 4.5, ry: 0.3 };
+export const WELL = { x: -7.6, z: 2.9, ry: 0.3 }; // clear of the beam that carries the foxes' sign, which bleached its roof at night
 export const BOARD = { x: -3.9, z: 19.2, ry: 0.12 };
 export const POSTBOX = { x: 3.3, z: 17.4, ry: -0.4 };
 /** Market stalls. Whoever sells stands behind the counter, at -z. */
 export const STALLS = [{ k: 0, x: -5.6, z: 23.4, ry: 0.28 }, { k: 1, x: 9.8, z: 5.4, ry: -0.16 }, { k: 2, x: 5.5, z: 23.2, ry: -0.2 }];
 /** Benches seat two and are looked at from the front, except those by the fire. */
-export const BENCHES = [{ x: -6.6, z: 19.6, ry: 0.3 }, { x: -7.9, z: 2.2, ry: 1.2 }, { x: -22, z: -4.8, ry: 0.1 }, { x: 25.4, z: 2.6, ry: -0.2 }];
+export const BENCHES = [{ x: -6.6, z: 19.6, ry: 0.3 }, { x: -9.9, z: 4.7, ry: 0.9 }, { x: -22, z: -4.8, ry: 0.1 }, { x: 25.4, z: 2.6, ry: -0.2 }];
 export const TABLES = [{ x: -10, z: -2.7, ry: 0.4 }];
 /** The long table laid for forty, bent round the great lamp from north to west so that everybody can see it. Angles in degrees from east over north, as in tools/blender/supper.py. */
 export const SUPPER = { from: 78, to: 172, benches: [5.13, 7.11], r: 6.12, seats: 20 };
@@ -120,7 +121,7 @@ export const LAYOUT: Layout = {
     { w: 1.7, pts: [[13, 2.2], [15.6, 7], [19.4, 11.4], [25, 11]] },
     ...HOLDS.map((h) => ({ w: 1.7, pts: [at(h, 0, -h.d / 2), at(h, 0, h.d / 2), at(h, 0, Math.hypot(h.x, h.z) - 6)] })),
   ],
-  relief,
+  relief, ledges: Object.values(CROSSINGS).map(deck),
 };
 
 /** Real lights: by the inn's porch, over the anvil and at the storehouse. */
@@ -173,7 +174,7 @@ const homes: Home[] = [
 ];
 /** Height of the flame in the great lamp. */
 export const FLAME = 5.55;
-export const VILLAGE: VillageDef = { lamp: [0, FLAME, 0], near: 3.4, first: 'loaf', homes, cues: { ...CUES, signs: [['loaf', 10.5], ['kettle', 12], ['foxes', 13.5], ['hare', 22], ['unfinished', 24]] } };
+export const VILLAGE: VillageDef = { lamp: [0, FLAME, 0], near: 3.4, first: 'loaf', homes, stands: { barnaby: [-2.9, 3.6, 0.4] }, cues: { ...CUES, signs: [['loaf', 10.5], ['kettle', 12], ['foxes', 13.5], ['hare', 22], ['unfinished', 24]] } };
 
 export const CRAGS: CanyonPlan['crags'] = [
   { k: 'crag1', x: -9, y: -16, z: -54, ry: 0.15 }, { k: 'crag2', x: 58, y: -8, z: -22, ry: 0.5 }, { k: 'crag1', x: -46, y: -12, z: -46, ry: 2.7 }, { k: 'crag0', x: -58, y: -9, z: -6, ry: 0.5 },

@@ -16,6 +16,7 @@ export const U = {
   uPathMap: { value: null as THREE.Texture | null }, // distance to paving in metres, same rectangle as uGroundMap
   uGroundTex: { value: null as THREE.Texture | null },
   uCharge: { value: 0 }, // teleporter gathering for a jump, 0 to 1
+  uRest: { value: 0 }, // how far the teleporter has dimmed itself, 0 to 1: it still works
   uThrough: { value: new THREE.Color() }, // set per map, see Mood in src/maps/map.ts
   uRimTint: { value: new THREE.Color() },
   uEdgeDir: { value: new THREE.Vector3() },
@@ -45,6 +46,7 @@ export const U = {
   uFront: { value: new THREE.Vector4(0, 0, 0, 0) }, // a village's light: the lamp's x and z, how far its light has come, and how brightly its edge burns. See src/village
   uAsleepSun: { value: new THREE.Color(1, 1, 1) }, // what is left of sun and sky where that light has not come yet
   uAsleepSky: { value: new THREE.Color(1, 1, 1) },
+  uEvening: { value: 0 }, // 0 to 1: how blue sun and sky are away from the lamp once it is lit, so that its light has something to be warm against
   uFade: { value: 0 }, // how much colour is lost there, 0 to 1
   uMurk: { value: 0 }, // mist lying there, see src/render/mist.ts
   uVeil: { value: 0 }, // thinner, lower mist over a whole map: in caves and on some nights
@@ -63,7 +65,7 @@ export const WITH = { village: false };
 /** What belongs to the land being shown, and is swapped as a whole when the hero crosses into another. The rest goes with the hero, the clock or the picture. */
 const LOCAL = [
   'uGroundMap', 'uGroundRect', 'uSunMap', 'uSunRect', 'uGlowMap', 'uSunDir', 'uPathMap', 'uGroundTex', 'uThrough', 'uRimTint', 'uEdgeDir', 'uSoilMean', 'uPad', 'uTracks', 'uTrackRect', 'uEnvTint',
-  'uEdge', 'uEdgeBack', 'uAirlit', 'uEmber', 'uLantern', 'uLit', 'uFlame', 'uFlameCol', 'uHush', 'uKindle', 'uWind', 'uRain', 'uWet', 'uGleam', 'uFog', 'uFront', 'uAsleepSun', 'uAsleepSky', 'uFade', 'uMurk', 'uLull', 'uVeil', 'uFirst', 'uShut', 'uLamp', 'uLampMap', 'uLampRect',
+  'uEdge', 'uEdgeBack', 'uAirlit', 'uEmber', 'uLantern', 'uLit', 'uFlame', 'uFlameCol', 'uHush', 'uRest', 'uKindle', 'uWind', 'uRain', 'uWet', 'uGleam', 'uFog', 'uFront', 'uAsleepSun', 'uAsleepSky', 'uFade', 'uMurk', 'uLull', 'uEvening', 'uVeil', 'uFirst', 'uShut', 'uLamp', 'uLampMap', 'uLampRect',
 ] as const satisfies (keyof typeof U)[];
 const START = LOCAL.map((k) => copy(U[k].value));
 function copy(v: unknown): unknown { return Array.isArray(v) ? v.map(copy) : v instanceof THREE.Vector2 || v instanceof THREE.Vector3 || v instanceof THREE.Vector4 || v instanceof THREE.Color ? v.clone() : v; }
@@ -83,6 +85,8 @@ export interface PatchOptions {
   lit?: number;
   /** Scenery out in the canyon, beyond the placed sun pools: lit by broad drifting cloud shade, dimmer the deeper it lies. */
   open?: boolean;
+  /** Close enough to a village to sleep and wake with it, although it is `open`. */
+  joined?: boolean;
   /** GLSL value in 0..1 that decides which leaves go first when a crown thins in front of the hero. */
   keep?: string;
   /** What glows are windows and lanterns of a village, so they are dark until its light reaches them. */
@@ -172,7 +176,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
   mat.userData.hides = crown ? 'crown' : o.wind || o.vertexBody || cut || o.sunk || mat.alphaTest > 0 || mat.transparent ? undefined : o.branch || o.tall ? 'far' : 'all';
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    const lit = U.uGlowMap.value !== null, village = WITH.village && !o.open, solid = o.branch || o.tall, thins = o.wind === 'leaf' || solid;
+    const lit = U.uGlowMap.value !== null, village = WITH.village && (!o.open || o.joined), solid = o.branch || o.tall, thins = o.wind === 'leaf' || solid;
     const wind = o.wind === 'leaf'
       ? `vec3 wo = windOffset(wp.xyz, aSway*0.16, aPhase); wp.xyz += wo; vKeep = aPhase/6.2832;`
       : o.wind === 'grass'
@@ -212,7 +216,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         varying vec3 vWPos; uniform float uTime, uWet; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
         uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam, uLit, uFlameCol; uniform vec4 uFlame, uKindle; uniform float uSoilMean, uHush, uThin, uLife, uCover; float sunlit = 1.0, seen = 1.0, opened = 0.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
         ${lit ? 'uniform sampler2D uGlowMap;' : ''}
-        ${village ? 'uniform sampler2D uLampMap; uniform vec4 uLamp, uFront; uniform vec4 uLampRect; uniform vec3 uAsleepSun, uAsleepSky; uniform float uFade, uLull; float woke = 1.0, inside = 99.0;' : ''}
+        ${village ? 'uniform sampler2D uLampMap; uniform vec4 uLamp, uFront; uniform vec4 uLampRect; uniform vec3 uAsleepSun, uAsleepSky; uniform float uFade, uLull, uEvening; float woke = 1.0, kept = 1.0, cool = 0.0, inside = 99.0;' : ''}
         ${village && o.hearth ? 'uniform vec4 uShut[4], uFirst;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${thins ? 'uniform vec4 uFoes[4];' : ''}
@@ -252,7 +256,9 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           // It touches the ground first and climbs from there: walls, windows, roofs and crowns, one after the other
           inside = uFront.z - length(vWPos.xz - uFront.xy) - (texture2D(uNoise, vWPos.xz*0.09).r - 0.5)*3.0 - clamp(vWPos.y, 0.0, 9.0)*0.6;
           woke = smoothstep(0.0, 2.8, inside);
-          ${o.hero ? '' : `diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15))*vec3(0.74, 1.0, 1.30), uFade*(1.0 - woke)*${(1 - (o.keeps ?? 0)).toFixed(2)});\n          diffuseColor.rgb *= 1.0 - 0.52*uLull*smoothstep(0.42, 0.68, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15)));`}
+          cool = uEvening*woke*smoothstep(5.0, 17.0, length(vWPos.xz - uLamp.xz) + (texture2D(uNoise, vWPos.xz*0.05).g - 0.5)*7.0);
+          kept = woke*(1.0 - 0.70*cool); // how much of sun and sky is the map's own
+          ${o.hero ? '' : `diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15))*vec3(0.74, 1.0, 1.30), uFade*(1.0 - woke)*${(1 - (o.keeps ?? 0)).toFixed(2)});\n${o.hearth || o.hero || (o.ground && !o.wind) ? '' : 'diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15))*vec3(0.70, 0.84, 1.50), 0.62*cool*(1.0 - smoothstep(0.35, 0.8, vWPos.y - (texture2D(uGroundMap, (vWPos.xz - uGroundRect.xy)*uGroundRect.zw).a*4.0 - 2.0))));'}\n          diffuseColor.rgb *= 1.0 - 0.52*uLull*smoothstep(0.42, 0.68, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15)));`}
         }` : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${o.snow || o.surface ? `
@@ -296,13 +302,13 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           sunlit = max(sunlit, 0.42*exp(-dot(toHero, toHero)*0.16)); // the hero carries a little light into the shade`}
           ${o.lit ? `sunlit = max(sunlit, ${o.lit.toFixed(2)});` : ''}
           directLight.color *= mix(0.06, 1.25, sunlit)${o.hero ? '*1.3' : ''};
-          ${village ? `directLight.color *= mix(uAsleepSun, vec3(1.0), ${o.hero ? 'max(woke, 0.4)' : 'woke'});` : ''}
+          ${village ? `directLight.color *= mix(uAsleepSun, vec3(1.0), ${o.hero ? 'max(woke, 0.4)' : 'kept'})${o.hero ? '' : '*(1.0 - 0.40*cool)'};` : ''}
         }`))
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         // canopy that hides the sun hides part of the sky too
         reflectedLight.indirectDiffuse *= mix(0.52, 1.0, sunlit);
         reflectedLight.indirectSpecular *= mix(0.45, 1.0, sunlit) * uEnvTint;
-        ${village ? `reflectedLight.indirectDiffuse *= mix(uAsleepSky, vec3(1.0), woke); reflectedLight.indirectSpecular *= mix(uAsleepSky, vec3(1.0), woke);` : ''}
+        ${village ? `reflectedLight.indirectDiffuse *= mix(uAsleepSky, vec3(1.0), kept)*(1.0 - 0.32*cool); reflectedLight.indirectSpecular *= mix(uAsleepSky, vec3(1.0), kept)*(1.0 - 0.32*cool);` : ''}
         if (uEmber.r + uLantern.r + uFlameCol.r > 0.0) {
           // after dark: the hero's own warmth, and the baked lanterns, both soft and without shadows
           vec3 near = uHero + vec3(0.0, 1.1, 0.0) - vWPos, wn = inverseTransformDirection(normal, viewMatrix);
@@ -320,7 +326,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           float above = met.a*16.0 - 4.0, free = mix(met.r, 1.0, smoothstep(above - 0.5, above + 0.5, vWPos.y));
           float ends = clamp(1.0 - pow(d/30.0, 4.0), 0.0, 1.0), facing = max(0.0, dot(wn, to/d)*0.88 + 0.12);
           float drawn = texture2D(uLampMap, (vWPos.xz - uLampRect.xy)*uLampRect.z).g*(1.0 - smoothstep(uLampRect.w + 1.6, uLampRect.w + 3.2, vWPos.y))*(0.3 + 0.7*max(0.0, wn.y));
-          reflectedLight.indirectDiffuse += diffuseColor.rgb*uLamp.w*(vec3(1.0, 0.52, 0.2)*92.0*free*facing*ends*ends/pow(d, 1.9) + vec3(1.0, 0.40, 0.09)*1.6*drawn*drawn*woke);
+          reflectedLight.indirectDiffuse += diffuseColor.rgb*uLamp.w*(vec3(1.0, 0.52, 0.2)*92.0*free*facing*ends*ends*(1.0 - 0.60*cool)/pow(d, 1.9) + vec3(1.0, 0.40, 0.09)*1.6*drawn*drawn*woke);
         }` : ''}
         ${lit ? `{
           // light pools: read a step along the normal, so the side facing a pool is the bright one

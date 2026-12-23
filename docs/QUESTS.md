@@ -18,6 +18,24 @@ lantern takes the flame and the hero gains 20 health for good. Clear `fun.quests
 
 No quest is ever needed to travel: every portal works from the start.
 
+## Hearthwick, the first village (ready, but not in the game yet)
+
+`src/quests/hearthwick.ts` takes the place of "Light the road" as soon as `hearthwick` stands in `ROUTE` (src/maps/index.ts). Until it opens for everybody, `?hearthwick` in the address puts it there.
+
+The hero wakes in the orchard east of the clearing (`src/maps/autumn/orchard.ts`, also only with `?hearthwick`). Nobody speaks there and nothing is written on screen:
+apples rolled down the lane and the last burning lamp lead on, and the teleporter dims itself until Barnaby has been met. The guiding light helps only after 40 seconds.
+Walk the whole path by script with `node tools/firsthour.mjs`. `quests.mark` says where the next goal lies, for a map of the land.
+
+1. Barnaby calls out once by the last burning lamp, tells of Hearthwick and its forty people, and sends the hero to the Gatewarden. After that the road is quiet.
+2. The Gatewarden, freed, gives back the lamp's wick. `found` already keeps that, so a boss freed early or in an old save counts.
+3. Nell, the one who stayed, explains it again for a hero who came by portal. The lamp itself says it has no wick.
+4. The hero lights the lamp. That is saved before anything is seen; the village's own light and scenes follow from it.
+5. Nell asks about her husband in Bellfrost, which is the reason to go on. Barnaby stands in the square from the next visit.
+
+The gain is the same 20 health as before, never twice. Road lamps are scenery: they burn once Hearthwick does, and those an old save had lit stay lit.
+The map says where people stand: `village.stands: { nell: [x, z, heading], barnaby: [...] }`. `src/folk/nell.ts` is a stand-in until her model is in.
+What quests leave the hero is in `src/quests/gains.ts` and is given at the start, whichever land is played.
+
 ## The later maps
 
 One quest each, and each is a different kind of thing to do. All four end with the giver's lantern lit and a lasting gain.

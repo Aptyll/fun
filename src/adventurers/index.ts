@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import type { Boss } from '../boss/boss';
 import type { Enemies } from '../enemies/enemies';
-import type { Combat } from '../game/combat';
+import type { Combat, Fighter } from '../game/combat';
 import { read, write } from '../game/save';
 import type { Hero } from '../hero/hero';
 import type { MapDef } from '../maps/map';
@@ -9,6 +10,7 @@ import type { setupParty } from '../party';
 import type { Pipeline } from '../render/pipeline';
 import type { Social } from '../social/social';
 import type { CombatFx } from '../world/combatfx';
+import type { Telegraphs } from '../world/telegraph';
 import { TELEPORTER } from '../world/layout';
 import { Adventurer, type Scene } from './adventurer';
 import { CAST } from './cast';
@@ -16,11 +18,12 @@ import { Figure } from './figure';
 import { loadParts } from './model';
 import { LANDS, type Land } from './places';
 import { Roads, type Spot } from './roads';
+import { RULES } from './rules';
 
 // The adventurers the game plays: who is about, who comes and goes, and who gets a body. How it all fits: docs/ADVENTURERS.md
 
 interface Parts {
-  pipe: Pipeline; scene: THREE.Scene; glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; enemies: Enemies; social: Social; together: ReturnType<typeof setupParty>;
+  pipe: Pipeline; scene: THREE.Scene; glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs; enemies: Enemies; boss: () => Boss | null; social: Social; together: ReturnType<typeof setupParty>;
   /** Whether the great lamp of a land's village burns. */ lit: (map: string) => boolean;
   /** The low quality level is on. */ low: () => boolean;
   keep: boolean;
@@ -54,6 +57,9 @@ export class Adventurers {
   private kept: Kept;
   private clock = 0; private saved = 0; private flicker = 0; private grew = 0;
   private lines: { who: Adventurer; at: number; text: string }[] = [];
+  private beside = new WeakMap<Fighter, Set<Adventurer>>(); // who has struck a foe together with the hero
+  private bounds!: MapDef['bounds']; private drawn = 0;
+  private quiet = 0; private looked = 0; // moment from which somebody may ask to come along, and when that was last thought about
   private away = new Map<string, number>(); // who has gone off, and when they may be back
 
   constructor(private p: Parts) {
@@ -61,7 +67,7 @@ export class Adventurers {
     this.kept = { version: STEPS.length, levels: {}, since: num(old?.since), told: num(old?.told) };
     const foes: Scene['foes'] = [], { hero, social, fight } = p;
     this.scene = {
-      fight, roads: null as never, foes, others: this.here, rnd: Math.random,
+      fight, roads: null as never, trails: null as never, redraw: () => { if (this.clock > this.drawn + 8) { this.drawn = this.clock; this.scene.trails = new Roads(this.bounds); } }, warnings: p.warnings, boss: null, foes, others: this.here, rnd: Math.random,
       hero: { pos: hero.pos, get down() { return hero.down; }, get level() { return hero.forms.level; } },
       tell: (who, topic) => { if (who.seen) social.tell(who, topic); }, emote: (who, e) => social.emote(who, e),
     };
@@ -76,6 +82,17 @@ export class Adventurers {
       tell: (who, what, { reason }: { reason?: Reason }) => { const a = this.find(who.id); if (a) social.tell(a, what, { reason }); },
       note: (text) => social.note(text),
     };
+    const free = (id: string) => !!this.find(id) && !party.has(id) && !party.thinks(id);
+    social.offer({ id: 'invite', label: 'Invite to party', when: (p) => free(p.id) && !p.nameless, run: (p) => party.invite(this.find(p.id)!.member) });
+    social.offer({ id: 'remove', label: 'Remove from party', when: (p) => party.has(p.id), run: (p) => party.dismiss(this.find(p.id)!.member) });
+    fight.on('hit', ({ target, from }) => {
+      if (target.side !== 'enemy' || !(from instanceof Adventurer)) return;
+      const who = this.beside.get(target) ?? new Set();
+      this.beside.set(target, who.add(from));
+    });
+    fight.on('death', ({ target, from }) => { // the hero had a hand in it, or was at least close by
+      if (target.side === 'enemy' && (from === hero || far(target.pos, hero.pos) < 9)) for (const a of this.beside.get(target) ?? []) a.shared++;
+    });
   }
 
   find(id: string) { return this.all.find((a) => a.id === id); }
@@ -83,15 +100,17 @@ export class Adventurers {
   /** The hero has come into a map. Call it while the map is still behind the veil: the bodies are made here. */
   async enter(map: MapDef, at: Spot = this.p.hero.pos) {
     this.leave();
-    const friends = this.all.filter((a) => a.leader), land = (this.land = LANDS[map.id] ?? (friends.length ? { places: [], ways: [], shun: [], before: null } : null));
+    const friends = this.all.filter((a) => a.leader || this.p.together.expects(a.id)), land = (this.land = LANDS[map.id] ?? (friends.length ? { places: [], ways: [], shun: [], before: null } : null));
     this.map = map.id;
     if (!land) return;
     const parts = await loadParts();
     while (this.figures.length < BODIES) { const f = new Figure(parts, this.p.pipe); this.figures.push(f); this.p.scene.add(f.root); this.p.glow.add(f.trail.mesh); }
     this.scene.roads = new Roads(map.bounds, land.shun);
+    this.bounds = map.bounds;
+    this.scene.trails = land.shun.length ? new Roads(map.bounds) : this.scene.roads;
     friends.forEach((a, i) => this.come(a, { x: at.x + Math.cos(i * 2.1) * 2, z: at.z + Math.sin(i * 2.1) * 2 }, i));
     if (land.before && !this.moved) { const a = this.find(land.before.id)!, { place } = land.before; a.bound = place; a.nameless = !this.kept.told; this.come(a, place, place.heading); }
-    if (!this.p.lit(this.map)) return;
+    if (!land.places.length || !this.p.lit(this.map)) return;
     // already about when the player gets here
     for (const [id, after] of COMING) if (this.kept.since > after) this.scatter(this.find(id)!, at);
     if (this.moved && land.before) this.scatter(this.find(land.before.id)!, at);
@@ -169,7 +188,8 @@ export class Adventurers {
   update(dt: number, t: number) {
     if (!this.land || dt <= 0) return;
     this.clock += dt;
-    const { hero, enemies, lit, low } = this.p, burning = lit(this.map);
+    const { hero, enemies, lit, low } = this.p, burning = this.land.places.length > 0 && lit(this.map), boss = this.p.boss();
+    this.scene.boss = boss?.fighting ? boss : null;
     (this.scene.foes as unknown[]).splice(0, Infinity, ...enemies.awake);
     if (burning) {
       this.kept.since += dt;
@@ -189,12 +209,25 @@ export class Adventurers {
     near.forEach((a, i) => { if (!a.seen && i < most && far(a.pos, hero.pos) < SIGHT) this.dress(a); });
     for (const a of near) { a.walker.cups = a.holds && !!a.bound; a.update(dt, t, far(a.pos, hero.pos) < CLOSE); }
 
+    this.offerCompany();
+
     if ((this.flicker -= dt) < 0) {
       this.flicker = 0.085;
       for (const a of this.here) if (a.holds && a.bound && a.walker.figure) this.p.fx.flame(a.walker.figure.palms(palm).setY(palm.y + 0.09), 0.3 + Math.random() * 0.07, 0.36, { color: hot });
     }
     if ((this.grew += dt) > 60) { this.grew = 0; this.practise(); }
     if ((this.saved += dt) > 20) { this.saved = 0; this.save(); }
+  }
+
+  /** Whoever has won a few fights beside the player may ask to come along, in a quiet moment. Seldom: a question nobody waits for is a nuisance. */
+  private offerCompany() {
+    const { hero, enemies, together: { party } } = this.p;
+    for (const a of this.here) a.asking = party.asking?.who === a.member;
+    if (this.clock < this.looked) return;
+    this.looked = this.clock + 1.5;
+    if (this.clock < this.quiet || party.full || party.asking || hero.down || this.scene.boss || enemies.awake.length) return;
+    const a = this.here.find((x) => x.shared >= RULES.fights && x.seen && !x.nameless && !x.down && !x.fighting && far(x.pos, hero.pos) < RULES.asking && !party.thinks(x.id) && x.willing);
+    if (a && party.ask(a.member)) { a.shared = 0; this.quiet = this.clock + RULES.between; }
   }
 
   /** They learn on the road as the player does, at their own pace, and are glad about it. */

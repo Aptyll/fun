@@ -1,5 +1,5 @@
 // First step of the travel map's painting: takes each place's landmark from the running game, with the ground position behind every pixel.
-// Usage: npm run dev, then node tools/atlas/render.mjs [place ...] and python3 tools/atlas/paint.py. Needs playwright.
+// Usage: npm run dev, then node tools/atlas/render.mjs [place ...] and python3 tools/atlas/paint.py [place ...]. Needs playwright. URL=http://localhost:5199/ for another port.
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -7,6 +7,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 // where to look, how far out, how steeply (degrees), and an hour when a map has several
 const VIEWS = {
   autumn: { x: 2, z: -2.5, zoom: 1.7, low: 43 },
+  hearthwick: { x: 0, z: -5.5, zoom: 2.15, low: 43, lit: true }, // as it is once its lamp burns; the map itself dims it until then
   bellfrost: { x: 22, z: -4.5, zoom: 1.6, low: 42 },
   moonwater: { x: -19, z: -1.5, zoom: 1.75, low: 44 },
   reach: { x: -17, z: -5, zoom: 1.75, low: 43 },
@@ -21,12 +22,13 @@ const wanted = process.argv.slice(2), browser = await chromium.launch({ args: ['
 await Promise.all(Object.entries(VIEWS).filter(([id]) => !wanted.length || wanted.includes(id)).map(async ([id, view]) => {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', (e) => console.log(id, e.message));
-  await page.goto(`http://localhost:5173/?still&map=${view.map ?? id}`);
+  await page.goto(`${process.env.URL ?? 'http://localhost:5173/'}?still&map=${view.map ?? id}`);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 300000 });
   const { colour, where } = await page.evaluate((view) => {
     const { THREE, pipe, camera, renderer, hero, enemies } = window.fun;
     hero.root.visible = !!view.map;
     enemies.clear?.();
+    if (view.lit) window.places.world.village?.settle();
     camera.far = 400;
     camera.updateProjectionMatrix();
     // the painting needs even light and focus from edge to edge

@@ -59,7 +59,7 @@ export class WayOn {
     }
   }
 
-  /** Call every frame. True once each time the hero has stood in it for a moment; `held` keeps the light gathered but asks nothing. `fight`: a boss is fighting, so it takes longer and a dodge does not set it off; it still lets a hero flee. `calm`, 0 to 1: how much a boss nearby should be looked at instead, so the light burns low but stays plain to see. */
+  /** Call every frame. True once each time the hero has stood in it for a moment; `held` keeps the light gathered but asks nothing. `fight`: a boss is fighting, so it takes longer and a dodge does not set it off; it still lets a hero flee. `calm`, 0 to 1, or up to 1.5 to all but put it out: how much a boss nearby should be looked at instead, so the light burns low but stays plain to see. */
   update(dt: number, hero: THREE.Vector3, up: boolean, held: boolean, fight = false, calm = 0) {
     const full = 1 - 0.6 * calm * (1 - this.charge);
     this.glow.value += THREE.MathUtils.clamp(full - this.glow.value, -dt / 1.6, dt / 1.6);

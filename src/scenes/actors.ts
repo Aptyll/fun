@@ -1,6 +1,7 @@
 import { type Object3D, Vector3 } from 'three';
 import type { Folk } from '../folk/folk';
 import { damp, wrap } from '../game/ease';
+import { blink } from '../hero/eyes';
 import type { Hero } from '../hero/hero';
 import { AT, type Pose } from '../hero/pose';
 import type { Subject } from './camera';
@@ -34,10 +35,14 @@ export interface Actor extends Subject {
 export const toward = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.atan2(b.x - a.x, b.z - a.z);
 
 const WALK = 0.34, NEAR = 0.12, STUCK = 0.7; // share of full speed, metres that count as there, seconds of getting nowhere
-const MOODS: Record<Mood, { life: number; head: number; spine: number }> = {
-  calm: { life: 1, head: 0, spine: 0 }, glad: { life: 1.3, head: -0.1, spine: -0.05 }, worried: { life: 0.75, head: 0.1, spine: 0.08 },
-  sad: { life: 0.5, head: 0.34, spine: 0.16 }, surprised: { life: 1.6, head: -0.12, spine: -0.12 },
+/** Glow, how far head and back lean forwards, and the eyes: how open, how level and round, and how far they look down. */
+interface Look { life: number; head: number; spine: number; lids: number; gentle: number; low: number }
+const MOODS: Record<Mood, Look> = {
+  calm: { life: 1, head: 0, spine: 0, lids: 0.9, gentle: 0.55, low: 0 }, glad: { life: 1.3, head: -0.1, spine: -0.05, lids: 0.78, gentle: 1, low: 0 },
+  worried: { life: 0.75, head: 0.1, spine: 0.08, lids: 0.86, gentle: 0.85, low: 0.12 }, sad: { life: 0.5, head: 0.34, spine: 0.16, lids: 0.64, gentle: 1, low: 0.75 },
+  surprised: { life: 1.6, head: -0.12, spine: -0.12, lids: 1, gentle: 1, low: 0 },
 };
+const REACH = 0.55; // radians the eyes turn before the head has to
 const V = new Vector3();
 const point = (at: Vector3 | Subject, out: Vector3) => ('isVector3' in at ? out.copy(at) : out.copy(at.pos).setY(at.pos.y + (at.eyes ?? at.height * 0.92)));
 
@@ -52,7 +57,10 @@ export class HeroActor implements Actor {
   private turn: number | null = null;
   private eye: Vector3 | Subject | null = null; private watch = 0; private yaw = 0; private tilt = 0;
   private now: Playing | null = null; private old: Playing | null = null; private fade = 0;
-  private feel: Mood | null = null; private life = 1; private droop = 0; private bend = 0;
+  private feel: Mood | null = null; private is: Look = { ...MOODS.calm, lids: 1, gentle: 0 };
+  /** Closes the eyes for as long as it is set, to a thin line of light. */
+  shut = false;
+  private aside: Vector3 | Subject | null = null; private clock = 0; private closed = 0; private look = { x: 0, y: 0 };
   private used = false;
 
   constructor(private hero: Hero) {}
@@ -71,6 +79,8 @@ export class HeroActor implements Actor {
   }
   face(heading: number) { this.begin(); this.turn = heading; }
   lookAt(at: Vector3 | Subject | null) { this.begin(); this.eye = at; }
+  /** Turns only the eyes, while the head stays where it is. Null looks where the head does. */
+  glance(at: Vector3 | Subject | null) { this.begin(); this.aside = at; }
   gesture(name: GestureName | null, o: { hold?: number } = {}) {
     this.begin();
     if (!name) { this.now?.release(); return 0; }
@@ -81,7 +91,7 @@ export class HeroActor implements Actor {
   mood(name: Mood) { this.begin(); this.feel = name; }
   place(x: number, z: number, heading: number) {
     this.hero.place(x, z, heading);
-    this.way = []; this.hero.ghost = false; this.turn = null; this.now = this.old = null; this.eye = null; this.watch = this.yaw = this.tilt = 0;
+    this.way = []; this.hero.ghost = false; this.turn = null; this.now = this.old = null; this.eye = this.aside = null; this.watch = this.yaw = this.tilt = 0;
     this.steer?.set(0, 0, 0);
   }
 
@@ -103,25 +113,44 @@ export class HeroActor implements Actor {
 
     this.watch = damp(this.watch, this.eye ? 1 : 0, 4, dt);
     if (this.eye) {
-      const to = point(this.eye, V).sub(hero.pos), flat = Math.hypot(to.x, to.z), side = wrap(Math.atan2(to.x, to.z) - hero.heading);
+      const [side, up] = this.angles(this.eye);
       this.yaw = damp(this.yaw, Math.min(1.25, Math.max(-1.25, side)), 5, dt);
-      this.tilt = damp(this.tilt, -Math.min(0.7, Math.max(-0.6, Math.atan2(to.y - this.eyes, Math.max(0.3, flat)))), 5, dt);
+      this.tilt = damp(this.tilt, -Math.min(0.7, Math.max(-0.6, up)), 5, dt);
     }
     this.now?.step(dt); this.old?.step(dt);
     if (this.now?.over) this.now = null;
     this.fade = damp(this.fade, 0, 9, dt);
-    if (this.feel) {
-      const m = MOODS[this.feel];
-      this.life = damp(this.life, m.life, 3, dt); this.droop = damp(this.droop, m.head, 3, dt); this.bend = damp(this.bend, m.spine, 3, dt);
-      hero.life = this.life;
-    }
+    const { is } = this, m = MOODS[this.feel ?? 'calm'];
+    for (const k of ['life', 'head', 'spine', 'lids', 'gentle', 'low'] as const) is[k] = damp(is[k], m[k], this.feel === 'surprised' ? 9 : 3, dt);
+    if (this.feel) hero.life = is.life;
+    this.see(dt);
+  }
+
+  /** How far to the hero's left and how far up something is. */
+  private angles(at: Vector3 | Subject): [number, number] {
+    const to = point(at, V).sub(this.hero.pos);
+    return [wrap(Math.atan2(to.x, to.z) - this.hero.heading), Math.atan2(to.y - this.eyes, Math.max(0.3, Math.hypot(to.x, to.z)))];
+  }
+
+  /** The eyes arrive before the head does, as with anybody who looks round. */
+  private see(dt: number) {
+    const { hero, is, look } = this, at = this.aside ?? this.eye;
+    let x = 0, y = 0;
+    if (at) { const [side, up] = this.angles(at); x = (side - this.yaw * this.watch) / REACH; y = (up + this.tilt * this.watch) / REACH; }
+    else if (this.feel === 'worried') x = Math.sin(this.clock * 1.3) > 0.2 ? 0.35 : -0.3; // cannot rest anywhere
+    look.x = damp(look.x, Math.min(1, Math.max(-1, x)), 16, dt); look.y = damp(look.y, Math.min(1, Math.max(-1, y)), 16, dt);
+    this.clock += dt;
+    this.closed = damp(this.closed, this.shut ? 1 : 0, 9, dt);
+    hero.lids = is.lids * blink(this.clock) * (1 - this.closed * 0.88);
+    hero.gentle = is.gentle;
+    hero.gaze.set(look.x, Math.max(-1, look.y - is.low));
   }
 
   private pose = (out: Pose) => {
     const w = this.watch, waist = this.yaw * 0.28;
     out[AT.head + 1] += (this.yaw - waist * 0.45 - out[AT.head + 1]) * w; out[AT.head] += (this.tilt - out[AT.head]) * w;
     out[AT.spine + 1] += waist * w;
-    out[AT.head] += this.droop; out[AT.spine] += this.bend;
+    out[AT.head] += this.is.head; out[AT.spine] += this.is.spine;
     if (this.old && !this.old.over && this.fade > 0.02) this.old.lay(out, this.fade);
     this.now?.lay(out);
   };
@@ -133,6 +162,7 @@ export class HeroActor implements Actor {
     if (this.hero.staged === this.pose) this.hero.staged = null;
     if (this.feel) this.hero.life = 1;
     this.feel = null;
+    this.hero.lids = 1; this.hero.gentle = 0; this.hero.gaze.set(0, 0);
   }
 }
 
