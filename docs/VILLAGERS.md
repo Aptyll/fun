@@ -61,7 +61,7 @@ them another day, `pause()` lends them to a scene, `settle()` puts them in the m
 - Linden is not at the table. He stands on the south bridge (`OUTSIDE`) until `folkOf(world).letLindenIn()`, then takes the fortieth plate (`HIS_PLACE`). On later visits `src/quests/people.ts` reads `linden.told` or `linden.kept` and he is at home from the start.
 - `node tools/hearthwick.mjs [--asleep | --evening]` photographs it and says who gets stuck. `SEAT` is the height of Nib's rope seat at the unfinished house.
 
-**What they cost.** One draw each and no lights. They cast the shadow of a plainer shape at most 6 mm off, 3,000 to 10,000 triangles (`src/render/shade.ts`). Beyond 14 metres from the hero they are posed every other frame, beyond 30 not at all.
+**What they cost.** One draw each and no lights. They cast the shadow of a plainer shape at most 1 cm off, 1,500 to 5,000 triangles (`src/render/shade.ts`). Beyond 14 metres from the hero they are posed every other frame, beyond 30 not at all.
 
 ## Making one
 

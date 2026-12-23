@@ -55,6 +55,29 @@ function* normals(pos: number[], idx: number[]): Pieces<THREE.BufferAttribute> {
   return n;
 }
 
+/** Metres along one side of a piece of ground. A view shows two to four of them. Smaller ones save few triangles more and cost draws, which Moonwater has none to spare. */
+const TILE = 40;
+/** Cuts the ground into pieces that are left out when they are off screen. They share their points, so nothing shows where they meet. */
+function tiles(g: THREE.BufferGeometry) {
+  const at = g.getAttribute('position'), index = g.index!, piles = new Map<string, number[]>();
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i), key = `${Math.floor(at.getX(a) / TILE)},${Math.floor(at.getZ(a) / TILE)}`;
+    let pile = piles.get(key);
+    if (!pile) piles.set(key, (pile = []));
+    pile.push(a, index.getX(i + 1), index.getX(i + 2));
+  }
+  const box = new THREE.Box3(), v = new THREE.Vector3();
+  return [...piles.values()].map((pile) => {
+    const part = new THREE.BufferGeometry();
+    part.attributes = g.attributes;
+    part.setIndex(pile);
+    box.makeEmpty();
+    for (const i of pile) box.expandByPoint(v.fromBufferAttribute(at, i));
+    part.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); // three would measure the whole ground
+    return part;
+  });
+}
+
 export function* buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, dress?: PatchOptions): Pieces<THREE.Group> {
   const root = new THREE.Group(), [minX, minZ, sx, sz] = bounds;
   yield* buildGroundMap(bounds, paint);
@@ -85,12 +108,14 @@ export function* buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, dress
     color: GROUND_COLOR,
     ...dress,
   });
-  const mesh = new THREE.Mesh(g, mat);
-  mesh.receiveShadow = true;
-  mesh.renderOrder = 3; // mostly hidden under everything else
-  root.add(mesh);
   const depth = firstOf(mat, true);
-  if (depth) root.add(asFirst(new THREE.Mesh(g, depth)));
+  for (const part of tiles(g)) {
+    const mesh = new THREE.Mesh(part, mat);
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 3; // mostly hidden under everything else
+    root.add(mesh);
+    if (depth) root.add(asFirst(new THREE.Mesh(part, depth)));
+  }
   root.add(yield* buildPaving(A.paving));
   return root;
 }
