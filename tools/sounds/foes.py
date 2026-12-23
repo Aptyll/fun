@@ -1,20 +1,27 @@
-"""The sound of every ordinary enemy. Each is made of one material, so it can be known with closed eyes:
+"""The sound of every ordinary enemy. Each has an instrument of its own, so it can be known with closed eyes:
 
-  Rustling    dry leaves and twigs         Nightbloom  plucked strings and petals
-  Scrapjaw    tin, lids and a hollow pipe  Prismsnail  a wet finger on glass
-  Drumlin     hand drums                   Geodling    knocking stones, crystal inside
-  Floeguard   creaking ice                 Dunedelver  sand and a shaker
-  Padcroak    bubbles and a wooden frog    Galewing    clockwork and canvas
-  Ruinbound   millstones and kettledrums   Lampwright  matches, lamp gas and a hand bell
+  Rustling    marimba and twigs            Nightbloom  harp and plucked strings
+  Scrapjaw    steel drum and tin lids      Prismsnail  a wet finger on glass
+  Drumlin     hand drums                   Geodling    knocking stones and a celesta
+  Floeguard   deep glass and creaking ice  Dunedelver  a double bass under the sand
+  Padcroak    bubbles and a wooden frog    Galewing    a music box and canvas wings
+  Ruinbound   timpani and wood blocks      Lampwright  felt piano and a low hand bell
 
-None of them has a voice. Footsteps are enemy.step.<name>, because the mix treats them apart (src/audio/mix.ts). A warning (warn.*) grows until the moment the blow lands: its length is that of the attack's warning in
-src/enemies, so change both together. src/audio/foes.ts says when each one plays.
+None of them has a voice. Noah on the first version: "it sounds like static and very sharp". It was made of leaves, sand and showers of clicks, so:
+the instrument carries the sound and noise only colours it, a warning is a few notes and a held tone, never a rattle, and `soft` keeps every take dark
+and its beginning round. Small enemies walk silently.
+
+Heavy footsteps are enemy.step.<name>, because the mix treats them apart (src/audio/mix.ts). A warning (warn.*) grows until the moment the blow lands: its
+length is that of the attack's warning in src/enemies, so change both together. src/audio/foes.ts says when each one plays.
 """
 import numpy as np
 
-from kit import SR, air, band, bell, bend, crackle, cut, fade, high, late, low, mix, room, skip, src, thump, tilt
+from kit import SR, air, band, bell, bend, cut, fade, high, late, low, mix, room, skip, src, thump
 from kit import swell as _swell
-from recipes import A4, A5, A6, B5, D5, D6, D7, E5, E6, FS5, FS6, sound
+from recipes import A4, A5, B5, D5, D6, E5, E6, FS5, FS6
+from recipes import sound as _sound
+
+A3, B3, D4, E4, FS4, G4, B4 = 57, 59, 62, 64, 66, 67, 71
 
 
 # ---------------------------------------------------------------- tools
@@ -59,587 +66,588 @@ def shiver(x, start, end, depth=.7):
     return x * (1 - depth * .5 * (1 + np.cos(2 * np.pi * turn)))
 
 
-def grow(x, seconds): return swell(cut(np.pad(x, (0, max(0, int(seconds * SR) - len(x)))), seconds), .93)
-
-
-# ---------------------------------------------------------------- Rustling: dry leaves and twigs, light and quick
-def leaves(k, seconds, pitch=0): return cut(bend(skip(src('step-leaves'), .04 + .07 * (k % 5)), pitch), seconds)
-def twig(k): return cut(bend(skip(src('step-twigs'), [.0, .38, .0, .38][k % 4]), [0, 3, 5, -2][k % 4]), .09)
-
-
-@sound('enemy.rustling.wake', 2, -24, spread=.08, most=2, gap=.08)
-def _(k): return mix(shiver(leaves(k, .5, 2), 16, 26), *[late(t, .8 * twig(i + k)) for i, t in enumerate((.02, .13, .2))])
-
-
-@sound('warn.rustling.leap', 2, -20, spread=.03, most=2)
-def _(k): return mix(quicken(.6, 15, lambda i, f: low(leaves(i + k, .09, 3 * f - 4), 9000)), quicken(.6, 7, lambda i, f: 1.1 * bend(twig(i + k), -5 + 4 * f)), .2 * grow(air(.62, 900, 3200, 201 + k), .62))
-
-
-@sound('enemy.rustling.leap', 2, -24, spread=.07, most=2)
-def _(k): return mix(.7 * bend(src(['swish-blade', 'swipe-cloth'][k]), 2), .7 * leaves(k + 2, .3, 4), .4 * air(.34, 900, 2600, 203 + k))
-
-
-@sound('enemy.rustling.land', 2, -24, spread=.08, most=2)
-def _(k): return mix(.8 * leaves(k, .22, -3), .3 * thump(190, 90, .06), .5 * twig(k + 1))
-
-
-@sound('enemy.rustling.hit', 3, -26, spread=.1, most=2, gap=.08)
-def _(k): return mix(twig(k), late(.035, .8 * twig(k + 1)), late(.02, .5 * leaves(k + 1, .16, 3)))
-
-
-@sound('enemy.rustling.end', 2, -23, spread=.06, most=2, gap=.08)
-def _(k):  # a last gust, then the leaves come down one by one
-    return mix(.7 * air(.5, 700, 2200, 205 + k), .8 * leaves(k, .6), late(.25, slow(.8, 11, lambda i, f: .6 * leaves(i + k, .06, -4 * f))))
-
-
-@sound('enemy.step.rustling', 3, -39, spread=.1, most=1, gap=.19)
-def _(k): return leaves(k + 1, .07, 3)
-
-
-# ---------------------------------------------------------------- Scrapjaw: tin and lids, with a pipe for a throat
-def tin(k, seconds=.3): return cut(bend(skip(src(['pot-clang', 'can-drop', 'bin-lid'][k % 3]), [.05, 0, .0][k % 3]), [2, -5, 3][k % 3]), seconds)
-
-
-@sound('enemy.scrapjaw.wake', 1, -22, spread=.04, most=2)
-def _(k):  # lids settle, then the boiler catches: chuff, chuff, chuff
-    chuff = lambda i: low(high(cut(bend(src('blow-puff'), -7 + i), .16), 200), 2600)
-    return room(mix(.8 * tin(2, .5), late(.17, .5 * tin(1)), *[late(.42 + .13 * i, (.6 + .2 * i) * chuff(i)) for i in range(4)], late(.8, .5 * tin(0, .3))), .1)
-
-
-@sound('warn.scrapjaw.bite', 2, -20, spread=.02, most=2)
-def _(k):  # a rusty hinge, cranked open tooth by tooth
-    tooth = lambda i, f: cut(bend(src('can-drop'), 1 + 7 * f), .05)
-    return mix(quicken(.6, 10, tooth, .75), .55 * grow(glide(skip(src('door-creak'), .2 + .1 * k), .62, -2, 6), .62))
-
-
-@sound('enemy.scrapjaw.bite', 2, -19, spread=.05, most=2)
-def _(k): return room(mix(tin(2, .4), .7 * cut(bend(skip(src('trap-snap'), .17), -4 - k), .3), .6 * tin(k, .25), .25 * thump(150, 60, .12)), .1)
-
-
-@sound('warn.scrapjaw.mortar', 2, -17, spread=.02, most=2)
-def _(k):  # a pipe filling up: the note climbs as the space runs out, and the lid starts to dance
-    n = int(.95 * SR)
-    t = np.linspace(0, 1, n)
-    turn = np.cumsum(260 * 2 ** (1.5 * t ** 1.4)) / SR
-    pipe = sum(np.sin(2 * np.pi * turn * h) / h ** .9 for h in (1, 3, 5, 7)) * (.75 + .25 * np.sin(2 * np.pi * 13 * t * (1 + t)))
-    lid = quicken(.92, 13, lambda i, f: cut(bend(src('pot_lid-set'), 4 + (i + k) % 3), .05), .55)
-    return mix(.6 * swell(pipe / 1.8, .96), .30 * swell(air(.95, 500, 1500, 211 + k), .96), .6 * lid)
-
-
-@sound('enemy.scrapjaw.fire', 2, -18, spread=.04, most=2, gap=.05)
-def _(k):  # thoonk
-    return room(mix(1.0 * bend(src('pop-mouth'), -10 - k), .7 * thump(260, 85, .13), .5 * low(high(cut(bend(src('blow-puff'), -4), .3), 250), 3000), .25 * tin(k, .2)), .16)
-
-
-@sound('enemy.scrapjaw.shell', 2, -21, spread=.06, most=3, gap=.06)
-def _(k):  # the shell bursts into mist: a wet pop and a long breath
-    return room(mix(.8 * bend(src('water-plop'), -3 + k), .6 * bend(src('pop-bubble'), -7), .5 * low(late(.03, air(.8, 1700, 500, 213 + k)), 4200), .4 * thump(170, 80, .09)), .1)
-
-
-@sound('enemy.scrapjaw.hit', 3, -26, spread=.06, most=2, gap=.08)
-def _(k): return mix(cut(tilt(tin(k), 3), .2), late(.05, .4 * tin(k + 1, .1)))
-
-
-@sound('enemy.scrapjaw.end', 1, -20, spread=.04, most=2, gap=.1)
-def _(k):  # everything falls off at once, and one lid spins to rest
-    spin = quicken(.75, 20, lambda i, f: (1.25 - f) * cut(bend(src('pot_lid-set'), 3 + 2 * f), .05), .62, 0)
-    return room(mix(tin(0, .7), late(.08, .8 * tin(2, .5)), late(.19, .7 * tin(1, .4)), late(.31, .6 * tin(0, .4)), late(.45, .8 * spin)), .12)
-
-
-@sound('enemy.step.scrapjaw', 3, -31, spread=.06, most=2, gap=.16)
-def _(k): return mix(.7 * low(tin(k, .16), 2600), .4 * thump(120, 65, .06))
-
-
-# ---------------------------------------------------------------- Ruinbound: millstones grinding, with a kettledrum in its chest
-def grind(seconds, start, end, seed):
-    """One millstone turning on another: a low rasp that catches once in every turn."""
+def grow(x, seconds):
+    """Grows until just before `seconds`. (Not with `cut`, which begins to fade halfway.)"""
     n = int(seconds * SR)
-    t = np.arange(n) / SR
-    rasp = low(high(np.random.default_rng(seed).normal(size=n), 90), 1500) * (.4 + .6 * np.repeat(np.random.default_rng(seed + 1).uniform(0, 1, int(seconds * 70) + 1), SR // 70 + 1)[:n])
-    turn = np.cumsum(np.linspace(start, end, n)) / SR
-    y = rasp * (.35 + .65 * np.abs(np.sin(np.pi * turn)) ** 1.5)
-    y[:480] *= np.linspace(0, 1, 480)
+    return swell(np.pad(x, (0, max(0, n - len(x))))[:n], .93)
+
+
+def loud(x):
+    """A-weighted energy of `x` and its frequencies: what the ear makes of it."""
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    a = 12194 ** 2 * f ** 4 / ((f ** 2 + 20.6 ** 2) * np.sqrt((f ** 2 + 107.7 ** 2) * (f ** 2 + 737.9 ** 2)) * (f ** 2 + 12194 ** 2))
+    return np.abs(np.fft.rfft(x) * a) ** 2, f
+
+
+def soft(x, most=.11, top=.015, onset=.005):
+    """Takes the edge off: nothing begins with a click, and only a small share of what is heard may lie above 3 kHz (`most`) and 6 kHz (`top`)."""
+    y = np.asarray(x, float).copy()
+    n = int(onset * SR)
+    y[:n] *= np.sin(np.linspace(0, np.pi / 2, n)) ** 2
+    hz = 7000
+    while hz > 700:
+        z = low(y, hz)
+        e, f = loud(z)
+        if e[f > 3000].sum() <= most * e.sum() and e[f > 6000].sum() <= top * e.sum():
+            return z
+        hz *= .88
+    return z
+
+
+def sound(name, takes=1, level=-20, **play):
+    """Like recipes.sound, but every take is softened."""
+    return lambda fn: _sound(name, takes, level, **play)(lambda k: soft(fn(k)))
+
+
+def tone(seconds, start, end, power=1.0, wave=(1, .32, .12, .05)):
+    """A round, held tone that slides between two MIDI notes, with a little life in it. It carries a warning from its first moment."""
+    n = int(seconds * SR)
+    t = np.linspace(0, 1, n)
+    note = start + (end - start) * t ** power + .12 * np.sin(2 * np.pi * 5.2 * t * seconds)
+    turn = np.cumsum(440 * 2 ** ((note - 69) / 12)) / SR
+    y = sum(a * np.sin(2 * np.pi * (h + 1) * turn) for h, a in enumerate(wave))
+    y[:1200] *= np.linspace(0, 1, 1200)
+    y[-1440:] *= fade(1440)
     return y / np.abs(y).max()
 
 
-def kettle(pitch=0, seconds=.6): return cut(high(bend(src('timpani-hit'), pitch), 55), seconds)
-def slab(k, pitch=0, seconds=.4): return cut(high(bend(src('break-rock'), pitch - k), 90), seconds)
+def steps(seconds, notes, inst, ring=.45, power=.75):
+    """A few notes of one instrument that come faster and louder until `seconds`: the figure a warning is known by."""
+    return quicken(seconds, len(notes), lambda i, f: bell(inst, notes[i], ring), power)
 
 
-@sound('enemy.ruinbound.wake', 1, -20, spread=.03, most=1)
-def _(k):  # a heap of stone stands up, block by block
-    return room(mix(.7 * swell(grind(1.3, 3, 7, 401), .6), *[late(t, g * slab(i % 3, -6 + 2 * i, .35)) for i, (t, g) in enumerate(((.1, .5), (.45, .6), (.75, .8), (1.05, 1)))], late(1.1, .8 * kettle(-3))), .16)
+def hush(seconds, start, end, seed): return low(air(seconds, start, end, seed), 1500)
 
 
-@sound('warn.ruinbound.slam', 1, -18, spread=.01, most=2)
-def _(k):  # stone hauled upward over a drum roll: slow at first, then all at once
-    return room(mix(.75 * swell(grind(1.25, 5, 17, 403), .96), quicken(1.23, 15, lambda i, f: .8 * kettle(-6 + 11 * f, .2), .6)), .08)
+# ---------------------------------------------------------------- Rustling: marimba and twigs, light and quick
+def twig(k): return low(cut(bend(skip(src('step-twigs'), [.0, .38][k % 2]), -3 + 2 * (k % 3)), .09), 3600)
+def leaves(k, seconds): return low(high(cut(bend(skip(src('step-leaves'), .04 + .07 * (k % 5)), -7), seconds), 200), 2000)
+def bar(note, seconds=.4): return bell('marimba', note, seconds)
 
 
-@sound('warn.ruinbound.sweep', 1, -18, spread=.01, most=2)
-def _(k):  # dragged round in one long scrape, without a drum
-    return mix(.9 * swell(bend(grind(1.4, 9, 26, 405), 7)[:int(.95 * SR)], .96), .5 * swell(air(.95, 200, 900, 406), .97))
+@sound('enemy.rustling.wake', 2, -25, spread=.03, most=2, gap=.08)
+def _(k): return mix(bar(A4), late(.11, .8 * bar((D5, E5)[k])), .4 * twig(k), .4 * leaves(k, .3))
 
 
-@sound('warn.ruinbound.ridge', 1, -18, spread=.01, most=2)
-def _(k):  # rubble shaken loose, and three calls of the drum
-    return room(mix(*[late(t, g * kettle(p, .4)) for t, g, p in ((0, .8, -5), (.42, .9, -2), (.8, 1, 2))], .8 * swell(crackle(1.15, 90, 400, 2200, 407)[:int(1.15 * SR)][::-1], .97)), .1)
+@sound('warn.rustling.leap', 2, -20, spread=.01, most=2)
+def _(k): return mix(steps(.6, (A4, D5, E5, A5), 'marimba', .35), .3 * grow(tone(.6, 57, 69), .6), .25 * grow(hush(.6, 350, 900, 201 + k), .6))
 
 
-@sound('enemy.ruinbound.slam', 2, -13.5, spread=.03, most=2)
-def _(k):  # the blow, then its chest falls open and the drum inside keeps ringing: strike now
-    return room(mix(.4 * thump(115, 38, .34), 1.3 * slab(k, -7, .8), .9 * kettle(-7 - k, .9), .4 * crackle(.9, 50, 400, 2600, 409 + k), late(.32, .5 * kettle(4, .5)), late(.62, .35 * kettle(4, .5))), .2)
+@sound('enemy.rustling.leap', 2, -26, spread=.05, most=2)
+def _(k): return mix(.6 * low(bend(src('swipe-cloth'), -4 - k), 1800), .5 * bar(D5 + 2 * k, .2), .3 * hush(.3, 400, 1000, 203 + k))
 
 
-@sound('enemy.ruinbound.sweep', 1, -18, spread=.04, most=2)
-def _(k): return mix(.9 * bend(skip(src('whoosh_big-thump'), .02), -2), .6 * cut(grind(.5, 14, 6, 411), .45))
+@sound('enemy.rustling.land', 2, -26, spread=.05, most=2)
+def _(k): return mix(.5 * thump(170, 90, .07), .5 * leaves(k, .2), .5 * bar(A3, .2))
 
 
-@sound('enemy.ruinbound.open', 1, -15, spread=.02, most=1)
-def _(k):  # knocked off balance: a tumble, and a drum that wobbles
-    return room(mix(slab(0, -4, .6), late(.14, .8 * slab(1, 0, .4)), late(.26, .6 * slab(2, 3, .3)), late(.1, .8 * glide(src('timpani-hit'), .9, 3, -5))), .16)
+@sound('enemy.rustling.hit', 3, -27, spread=.04, most=2, gap=.9)
+def _(k): return mix(bar((E5, D5, B4)[k], .2), .5 * twig(k))
 
 
-@sound('enemy.ruinbound.hit', 3, -24, spread=.05, most=2, gap=.08)
-def _(k): return mix(.8 * slab(k, -3 + 2 * k, .14), .5 * kettle(-2 + k, .14))
+@sound('enemy.rustling.end', 2, -23, spread=.02, most=2, gap=.1)
+def _(k):  # three notes down, like the last leaves
+    return room(mix(*[late(.13 * i, (1 - .2 * i) * bar(n, .5)) for i, n in enumerate(((A5, E5, D5, A4), (A5, FS5, D5, A4))[k])], .3 * hush(.7, 900, 350, 205 + k), .4 * twig(k)), .15)
 
 
-@sound('enemy.ruinbound.end', 1, -16, spread=.02, most=1, gap=.1)
-def _(k):  # it comes apart, and the last block rolls to a stop
-    return room(mix(*[late(.12 * i ** 1.15, (1 - .1 * i) * slab(i % 3, -7 + i, .5)) for i in range(7)], .8 * kettle(-9, 1.0), late(.5, .7 * slow(1.1, 9, lambda i, f: kettle(-1 - 5 * f, .12)))), .2)
+# ---------------------------------------------------------------- Scrapjaw: a steel drum with a tin lid
+def tin(k, seconds=.3): return low(cut(bend(skip(src(['pot-clang', 'can-drop', 'bin-lid'][k % 3]), [.05, 0, .0][k % 3]), [-3, -7, -3][k % 3]), seconds), 4000)
+def pan(note, seconds=.4): return bell('steel_drum', note, seconds)
 
 
-@sound('enemy.step.ruinbound', 3, -28, spread=.05, most=2, gap=.2)
-def _(k): return mix(.6 * low(slab(k, -8, .22), 1400), .7 * kettle(-9 + k, .18), .2 * cut(grind(.2, 6, 4, 413 + k), .18))
+@sound('enemy.scrapjaw.wake', 1, -23, spread=.02, most=2)
+def _(k):  # lids settle, then the boiler catches: chuff, chuff, chuff
+    chuff = lambda i: low(high(cut(bend(src('blow-puff'), -9 + i), .16), 150), 1200)
+    return room(mix(.7 * tin(2, .5), .5 * pan(D4), *[late(.32 + .15 * i, .6 * chuff(i)) for i in range(3)], late(.8, .6 * pan(A4))), .1)
 
 
-# ---------------------------------------------------------------- Lampwright: matches, lamp gas and a small hand bell
-def scratch(k, pitch=0, seconds=.16): return cut(bend(src(['match-strike', 'match-light'][k % 2]), pitch), seconds)
-def ting(note, seconds=.5): return bell('hand_bell', note, seconds)
+@sound('warn.scrapjaw.bite', 2, -20, spread=.01, most=2)
+def _(k):  # the jaw is cranked open: a creak under four rising notes
+    return mix(steps(.6, (D4, FS4, A4, D5), 'steel_drum', .3), .45 * grow(low(glide(skip(src('door-creak'), .2 + .1 * k), .62, -10, -3), 1500), .62), .3 * grow(tone(.6, 50, 62), .6))
 
 
-@sound('enemy.lampwright.wake', 1, -23, spread=.02, most=2)
-def _(k):  # tick, tick, and the gas catches
-    return room(mix(.8 * scratch(0, 2, .14), late(.24, .8 * scratch(0, 3, .14)), late(.48, .9 * cut(bend(src('gas_stove-ignite'), 1), .6)), late(.55, .4 * ting(D6, .7)), late(.68, .3 * ting(A6, .6))), .14)
+@sound('enemy.scrapjaw.bite', 2, -20, spread=.03, most=2)
+def _(k): return room(mix(.5 * tin(2, .35), .5 * low(cut(bend(src('cupboard-shut'), -3 - k), .25), 1800), .8 * pan(D4, .35), .25 * thump(150, 60, .12)), .1)
 
 
-@sound('warn.lampwright.toss', 1, -18, spread=.01, most=2)
-def _(k):  # a bell shaken faster and faster over a rising flame
-    return mix(quicken(.69, 9, lambda i, f: .7 * ting(int(A5 + 7 * f), .16), .72), .55 * swell(air(.7, 700, 3200, 421), .97), .4 * scratch(0, 4, .3))
+@sound('warn.scrapjaw.mortar', 2, -19, spread=.01, most=2)
+def _(k):  # a pipe filling up: the note climbs as the space runs out, and the lid begins to dance
+    return mix(.8 * grow(tone(.95, 52, 71, 1.4, (1, 0, .3, 0, .1)), .95), quicken(.92, 5, lambda i, f: .6 * tin(0, .15), .6))
 
 
-@sound('enemy.lampwright.toss', 3, -22, spread=.03, most=3, gap=.05)
-def _(k): return mix(.7 * cut(bend(src('fire-whoosh'), 7 + k), .3), .5 * ting([D6, E6, FS6][k], .3), .4 * scratch(1, 5, .1))
+@sound('enemy.scrapjaw.fire', 2, -20, spread=.03, most=2, gap=.05)
+def _(k):  # thoonk
+    return room(mix(low(bend(src('pop-mouth'), -10 - k), 2000), .6 * thump(240, 85, .13), .25 * pan(A3, .3)), .14)
 
 
-@sound('enemy.lampwright.spark', 3, -22, spread=.05, most=3, gap=.05)
-def _(k): return room(mix(.7 * scratch(1, 3 - k, .25), .5 * ting([A5, B5, D6][k], .35), .35 * thump(210, 100, .06), .4 * crackle(.35, 22, 2200, 7000, 423 + k)), .1)
+@sound('enemy.scrapjaw.shell', 2, -23, spread=.04, most=3, gap=.06)
+def _(k):  # the shell bursts into mist: a wet pop and a long breath
+    return room(mix(.8 * bend(src('water-plop'), -5 + k), .5 * bend(src('pop-bubble'), -9), .15 * late(.03, hush(.7, 900, 350, 213 + k)), .4 * pan((A4, FS4)[k], .3), .3 * thump(170, 80, .09)), .1)
 
 
-@sound('warn.lampwright.flash', 1, -18, spread=.01, most=2)
-def _(k):  # the gas is turned right up: a hiss that climbs to a whistle, no bell
-    n = int(.8 * SR)
-    turn = np.cumsum(420 * 2 ** (1.9 * np.linspace(0, 1, n) ** 1.6)) / SR
-    return mix(.85 * swell(high(air(.8, 900, 5200, 427), 500), .97), .32 * swell(np.sin(2 * np.pi * turn) + .3 * np.sin(6 * np.pi * turn), .97), .4 * cut(bend(src('gas_stove-ignite'), 4), .3))
+@sound('enemy.scrapjaw.hit', 3, -27, spread=.04, most=2, gap=.9)
+def _(k): return mix(.6 * tin(k, .2), .7 * pan((D5, A4, B4)[k], .25))
 
 
-@sound('enemy.lampwright.flash', 1, -17, spread=.03, most=2)
-def _(k): return room(mix(.9 * bend(src('fire-whoosh'), 1), .3 * thump(180, 70, .14), .5 * ting(D6, .8), late(.03, .4 * ting(A6, .7))), .2)
+@sound('enemy.scrapjaw.end', 1, -21, spread=.02, most=2, gap=.1)
+def _(k):  # everything falls off, piece by piece, and the last lid lies down
+    return room(mix(.6 * tin(0, .7), *[late(t, g * mix(.7 * tin(j, .4), .9 * pan(n))) for t, g, j, n in ((.12, .8, 2, A4), (.3, .7, 1, FS4), (.52, .6, 2, D4))]), .12)
 
 
-@sound('enemy.lampwright.dark', 2, -18, spread=.02, most=1)
-def _(k):  # its light goes out: a puff, and the bell drops. The others can be hurt now.
-    return room(mix(.9 * cut(high(src('blow-puff'), 200), .3), .6 * ting(A5, .4), late(.12, .6 * ting([D5, E5][k], .7)), .3 * cut(src('water-sizzle'), .4)), .14)
-
-
-@sound('enemy.lampwright.hit', 3, -25, spread=.05, most=2, gap=.08)
-def _(k): return mix(.5 * ting([B5, D6, A5][k], .18), .6 * cut(bend(src('tick-metal'), -3 + k), .06), .4 * canvas_(k))
-
-
-@sound('enemy.lampwright.end', 1, -20, spread=.02, most=2, gap=.1)
-def _(k):  # a lantern set down for good, and one last clear note
-    return room(mix(.8 * cut(high(src('blow-puff'), 200), .35), slow(.6, 7, lambda i, f: .5 * ting(int(A6 - 12 * f), .2)), late(.55, .6 * ting(D6, 1.1)), late(.1, .5 * canvas_(1))), .2)
-
-
-@sound('enemy.step.lampwright', 3, -34, spread=.06, most=2, gap=.16)
-def _(k): return mix(.6 * cut(bend(src('tap-knuckle'), -2 + k), .06), .25 * ting([D6, E6, D6][k], .08))
-
-
-def canvas_(k): return cut(bend(src('cloth-rustle'), 1 + k), .16)
+@sound('enemy.step.scrapjaw', 3, -34, spread=.05, most=2, gap=.6)
+def _(k): return mix(.6 * low(tin(k, .14), 1200), .4 * thump(120, 65, .06))
 
 
 # ---------------------------------------------------------------- Drumlin: a creature made of drums
 DRUMS = ['conga-open', 'bongo-low', 'bongo-high', 'darbuka-hit']
 
 
-def drum(i, pitch=0, seconds=.25): return cut(bend(high(src(DRUMS[i]), 90), pitch), seconds)
+def drum(i, pitch=0, seconds=.25): return low(cut(bend(high(src(DRUMS[i]), 80), pitch - 1), seconds), 4500)
 
 
-@sound('enemy.drumlin.wake', 1, -23, spread=.04, most=2)
-def _(k): return room(mix(*[late(t, g * drum(d, p, .35)) for t, d, p, g in ((0, 1, 0, .7), (.13, 1, 0, .5), (.26, 2, 0, .8), (.52, 3, 0, 1))]), .1)
+@sound('enemy.drumlin.wake', 1, -24, spread=.03, most=2)
+def _(k): return room(mix(*[late(t, g * drum(d, p, .35)) for t, d, p, g in ((0, 1, 0, .7), (.16, 1, 0, .5), (.32, 2, 0, .8))]), .1)
 
 
-@sound('warn.drumlin.roll', 1, -19, spread=.02, most=2)
-def _(k):  # a drum roll, climbing
-    return room(quicken(.84, 19, lambda i, f: drum(1 + i % 2, -3 + 7 * f, .12), .68), .08)
+@sound('warn.drumlin.roll', 1, -20, spread=.01, most=2)
+def _(k):  # a slow drum roll that gathers itself, over a hum
+    return room(mix(quicken(.84, 8, lambda i, f: drum(i % 2, -3 + 7 * f, .2), .72), .35 * grow(tone(.84, 45, 57), .84)), .08)
 
 
-@sound('enemy.drumlin.roll', 1, -21, spread=.03, most=2)
-def _(k):  # rolling over the ground: round and hollow, about nine turns a second
-    beat = mix(*[late(i / 18, (1 if i % 2 else .6) * drum(0 if i % 2 else 1, -4 + (i % 4), .12)) for i in range(18)])
-    return mix(beat, .35 * cut(low(skip(src('skateboard-roll'), 1.2), 1600), 1.05))
+@sound('enemy.drumlin.roll', 1, -23, spread=.02, most=2)
+def _(k):  # rolling over the ground: round and hollow
+    beat = mix(*[late(i / 9, (1 if i % 2 else .6) * drum(i % 2, -4 + (i % 4), .16)) for i in range(9)])
+    return mix(beat, .3 * cut(low(skip(src('skateboard-roll'), 1.2), 500), 1.05))
 
 
-@sound('enemy.drumlin.crash', 1, -17, spread=.04, most=2)
+@sound('enemy.drumlin.crash', 1, -19, spread=.03, most=2)
 def _(k):  # stopped short, then three dizzy taps
-    return room(mix(1.0 * cut(high(src('frame_drum-deep'), 70), .5), .6 * drum(3, -5), .2 * thump(130, 60, .14), *[late(.5 + .3 * i, (.5 - .1 * i) * glide(high(src('bongo-high'), 90), .3, 2 - 2 * i, -3 - 2 * i)) for i in range(3)]), .12)
+    return room(mix(1.0 * cut(high(src('frame_drum-deep'), 70), .5), .5 * drum(3, -5), *[late(.5 + .3 * i, (.5 - .1 * i) * low(glide(high(src('bongo-high'), 90), .3, -2 * i, -5 - 2 * i), 2000)) for i in range(3)]), .12)
 
 
-@sound('enemy.drumlin.hit', 3, -25, spread=.06, most=2, gap=.08)
-def _(k): return mix(drum([3, 2, 1][k], [-2, 2, 4][k], .18), late(.06, .4 * drum(2, 5, .1)))
+@sound('enemy.drumlin.hit', 3, -27, spread=.04, most=2, gap=.9)
+def _(k): return drum([3, 2, 1][k], [-3, 0, 2][k], .2)
 
 
-@sound('enemy.drumlin.end', 1, -20, spread=.04, most=2, gap=.1)
-def _(k):  # the whole set tumbles down the stairs
-    return room(mix(*[late(.09 * i ** 1.12, (1 - .07 * i) * drum(d, p, .3)) for i, (d, p) in enumerate(((3, 0), (2, 3), (2, 0), (1, 2), (1, -1), (0, 5), (0, 2), (0, -2)))]), .14)
+@sound('enemy.drumlin.end', 1, -21, spread=.03, most=2, gap=.1)
+def _(k):  # the set tumbles down the stairs
+    return room(mix(*[late(.13 * i ** 1.12, (1 - .1 * i) * drum(d, p, .3)) for i, (d, p) in enumerate(((2, 3), (2, 0), (1, 1), (0, 4), (0, 0)))]), .14)
 
 
-@sound('enemy.step.drumlin', 3, -36, spread=.08, most=2, gap=.2)
-def _(k): return drum(2, 4 + k, .06)
+# ---------------------------------------------------------------- Floeguard: a slow shelf of ice, deep glass that creaks
+def ice(k, seconds, pitch=0): return low(cut(bend(skip(src('ice-crack'), [.05, .3, .0][k % 3]), pitch - 10), seconds), 2600)
+def chime(note, seconds=1.0): return bell('vibraphone', note, seconds)
 
 
-# ---------------------------------------------------------------- Floeguard: a slow shelf of ice
-def ice(k, seconds, pitch=0): return cut(bend(skip(src('ice-crack'), [.05, .3, .0][k % 3]), pitch), seconds)
+def groan(seconds, start, end):
+    """Deep ice under load: a low glassy note."""
+    return glide(np.tile(held('wine_glass', 57, 1.6), 3), seconds, start, end)
 
 
-def groan(seconds, start, end, seed):
-    """Deep ice under load: a low glassy note that slips in small jerks."""
-    jerk = np.repeat(np.random.default_rng(seed).uniform(.55, 1, int(seconds * 24) + 1), SR // 24)[:int(seconds * SR)]
-    return glide(np.tile(held('wine_glass', 57, 1.6), 2), seconds, start, end) * low(jerk, 60)
+@sound('enemy.floeguard.wake', 1, -23, spread=.02, most=2)
+def _(k): return room(mix(.7 * swell(groan(.9, -9, -5), .5), .7 * ice(0, .4), late(.5, .5 * chime(A3))), .16)
 
 
-@sound('enemy.floeguard.wake', 1, -22, spread=.03, most=2)
-def _(k): return room(mix(.7 * swell(groan(.9, -9, -5, 221), .5), .7 * ice(0, .4, -5), late(.55, .6 * ice(1, .4, -3))), .16)
+@sound('warn.floeguard.smash', 1, -20, spread=.01, most=2)
+def _(k):  # a long, slow creak that rises, with three heavy cracks on the way
+    return room(mix(.8 * grow(groan(1.04, -8, 4), 1.04), quicken(1.0, 4, lambda i, f: .7 * mix(ice(i, .3, 3 * f), .6 * chime((D4, E4, A4, B4)[i], .4)), .8)), .08)
 
 
-@sound('warn.floeguard.smash', 1, -19, spread=.02, most=2)
-def _(k):  # a long, slow creak, with cracks running ahead of it
-    return room(mix(.8 * swell(groan(1.04, -8, 4, 222), .96), quicken(1.0, 9, lambda i, f: .7 * ice(i, .09, -4 + 6 * f), .6)), .08)
+@sound('warn.floeguard.shove', 1, -21, spread=.01, most=2)
+def _(k):  # the shield slides forward: short, low, two notes
+    return mix(.7 * grow(tone(.55, 50, 57, 1, (1, .5, .2)), .55), .5 * grow(groan(.55, 2, 7), .55), chime(D4, .4), late(.27, chime(A4, .3)))
 
 
-@sound('warn.floeguard.shove', 1, -20, spread=.02, most=2)
-def _(k):  # the shield scrapes forward
-    return mix(.9 * grow(band(glide(skip(src('ice_skate-glide'), 1.9), .55, 2, 9), 500, 7000), .55), .4 * swell(groan(.55, 4, 9, 223), .95))
+@sound('enemy.floeguard.smash', 1, -17, spread=.02, most=2)
+def _(k): return room(mix(.45 * thump(125, 45, .26), 1.0 * ice(0, .5), .5 * chime(D4 - 12, 1.0), .4 * chime(A3, .8)), .18)
 
 
-@sound('enemy.floeguard.smash', 1, -15, spread=.03, most=2)
-def _(k): return room(mix(.35 * thump(125, 42, .26), 1.3 * ice(0, .5, -6), .8 * ice(1, .5, -2), .6 * cut(high(src('break-glass'), 700), .5), .3 * crackle(.6, 30, 1800, 6000, 224)), .18)
+@sound('enemy.floeguard.shove', 1, -21, spread=.03, most=2)
+def _(k): return mix(.6 * low(bend(skip(src('whoosh_fast-heavy'), .045), -6), 1200), .5 * ice(1, .3), .3 * thump(150, 70, .1), .3 * chime(D4, .4))
 
 
-@sound('enemy.floeguard.shove', 1, -19, spread=.04, most=2)
-def _(k): return mix(.7 * bend(skip(src('whoosh_fast-heavy'), .045), -2), .7 * cut(high(bend(src('ice-cubes'), -4), 300), .3), .25 * thump(150, 70, .1))
+@sound('enemy.floeguard.block', 3, -22, spread=.02, most=2, gap=.08)
+def _(k):  # turned aside: a round chime that no other blow makes
+    return room(mix(chime((A4, B4, FS4)[k], .7), .5 * chime((D5, E5, B4)[k], .6), .4 * thump(260, 150, .05)), .16)
 
 
-@sound('enemy.floeguard.block', 3, -18, spread=.04, most=2, gap=.05)
-def _(k):  # turned aside: a hard bright ring that no other blow makes
-    return room(mix(.8 * bend(src('tick-glass'), [7, 9, 5][k]), .6 * bend(skip(src('glass-tap'), .1), [5, 3, 7][k]), .35 * cut(bend(src('ice-cubes'), 4), .2)), .2)
+@sound('enemy.floeguard.open', 1, -20, spread=.02, most=1)
+def _(k): return room(mix(ice(0, .6, 3), *[late(.09 * i, .6 * chime(n, .9)) for i, n in enumerate((A4, FS4, D4))], .4 * thump(180, 80, .1)), .16)
 
 
-@sound('enemy.floeguard.open', 1, -18, spread=.03, most=1)
-def _(k): return room(mix(.8 * cut(high(src('break-glass'), 500), .8), ice(0, .6), late(.2, .5 * bend(src('ice-cubes'), -3)), .5 * thump(180, 80, .1)), .16)
+@sound('enemy.floeguard.hit', 3, -26, spread=.04, most=2, gap=.9)
+def _(k): return mix(.9 * ice(k, .2, [3, 6, 1][k]), .4 * chime((D4, E4, B3)[k], .25))
 
 
-@sound('enemy.floeguard.hit', 3, -25, spread=.06, most=2, gap=.08)
-def _(k): return mix(ice(k, .16, [0, 3, -2][k]), .6 * cut(bend(src('ice-cubes'), k), .15))
+@sound('enemy.floeguard.end', 1, -21, spread=.02, most=2, gap=.1)
+def _(k): return room(mix(.8 * ice(0, .7), late(.25, .5 * ice(1, .5)), *[late(.16 * i, (.8 - .1 * i) * chime(n, 1.0)) for i, n in enumerate((D5, B4, A4, FS4, D4))]), .2)
 
 
-@sound('enemy.floeguard.end', 1, -20, spread=.03, most=2, gap=.1)
-def _(k): return room(mix(ice(0, .7, -4), .8 * cut(high(src('break-glass'), 400), .9), *[late(.18 + .14 * i, (.7 - .1 * i) * bend(src('ice-cubes'), -4 + 2 * i)) for i in range(5)]), .2)
-
-
-@sound('enemy.step.floeguard', 3, -30, spread=.05, most=2, gap=.16)
-def _(k): return mix(.8 * bend(src('step-snow'), -5 - k), .4 * ice(k, .1, -4), .4 * thump(110, 60, .07))
+@sound('enemy.step.floeguard', 3, -32, spread=.04, most=2, gap=.6)
+def _(k): return mix(.7 * low(bend(src('step-snow'), -9 - k), 900), .5 * thump(110, 60, .07))
 
 
 # ---------------------------------------------------------------- Padcroak: bubbles, and the ridged wooden frog of a percussion box
-def croak(seconds, start, end, rate=34):
-    """A stick drawn over a hollow wooden frog's back."""
+def croak(seconds, start, end, rate=20):
+    """A stick drawn slowly over a hollow wooden frog's back."""
     n = int(seconds * rate)
-    return mix(*[late(seconds * (i / n) ** .9, np.sin(np.pi * (i + 1) / (n + 1)) ** .5 * cut(bend(src('note-wood_block'), start + (end - start) * i / n), .05)) for i in range(n)])
+    return mix(*[late(seconds * (i / n) ** .9, np.sin(np.pi * (i + 1) / (n + 1)) ** .5 * low(cut(bend(src('note-wood_block'), start + (end - start) * i / n), .09), 3500)) for i in range(n)])
 
 
-def bubble(k, pitch=0): return bend(src(['drip-bloop', 'drip-bubble', 'drip-plink', 'water-drop'][k % 4]), pitch)
+def bubble(k, pitch=0): return bend(src(['drip-bloop', 'drip-bubble', 'drip-plink', 'water-drop'][k % 4]), pitch - 4)
 
 
-@sound('enemy.padcroak.wake', 2, -23, spread=.05, most=2)
-def _(k): return mix(.8 * croak(.16, -14, -10), late(.24, croak(.24, -13, -7)), late(.5, .6 * bubble(k)))
+@sound('enemy.padcroak.wake', 2, -24, spread=.04, most=2)
+def _(k): return mix(.8 * croak(.3, -20, -15), late(.36, .7 * bubble(k)))
 
 
-@sound('warn.padcroak.tongue', 1, -19, spread=.02, most=2)
+@sound('warn.padcroak.tongue', 1, -20, spread=.01, most=2)
 def _(k):  # the pouch fills: gulp after gulp, higher and faster
-    return mix(quicken(.94, 13, lambda i, f: bubble(i % 3, -7 + 15 * f), .66), .25 * grow(low(glide(src('straw-bubbles'), .95, -2, 8), 2500), .95))
+    return mix(quicken(.94, 7, lambda i, f: bubble(i % 2, -7 + 13 * f), .72), .4 * grow(tone(.95, 48, 64, 1.2, (1, .2)), .95))
 
 
-@sound('enemy.padcroak.tongue', 1, -21, spread=.05, most=2)
-def _(k): return mix(.8 * skip(bend(src('whip-swish'), 2), .08), .7 * glide(src('jump-spring'), .3, 3, 14), .4 * bubble(0, 5))
+@sound('enemy.padcroak.tongue', 1, -23, spread=.03, most=2)
+def _(k): return mix(.7 * tone(.26, 55, 74, 1, (1, .2)), .4 * low(src('swish-soft'), 1500), .4 * bubble(0, 5))
 
 
-@sound('enemy.padcroak.catch', 1, -18, spread=.03, most=1)
-def _(k): return mix(bend(src('pop-mouth'), -3), .7 * cut(src('step-mud'), .25), late(.07, .6 * bubble(0, -5)))
+@sound('enemy.padcroak.catch', 1, -20, spread=.02, most=1)
+def _(k): return mix(low(bend(src('pop-mouth'), -6), 2000), late(.07, .7 * bubble(0, -5)))
 
 
-@sound('enemy.padcroak.stuck', 1, -24, spread=.03, most=1)
+@sound('enemy.padcroak.stuck', 1, -25, spread=.02, most=1)
 def _(k):  # stretched out and embarrassed: a slack spring
-    return mix(*[late(.36 * i, (.9 - .2 * i) * glide(src('jump-spring'), .4, 2 - i, -3 - i)) for i in range(4)])
+    return mix(*[late(.36 * i, (.9 - .2 * i) * tone(.3, 62 - 2 * i, 54 - 2 * i, 1, (1, .3))) for i in range(4)])
 
 
-@sound('warn.padcroak.flop', 1, -19, spread=.02, most=2)
-def _(k): return mix(quicken(.7, 26, lambda i, f: cut(bend(src('note-wood_block'), -16 + 9 * f), .05), .8), .3 * grow(air(.72, 400, 1300, 231), .72))
+@sound('warn.padcroak.flop', 1, -20, spread=.01, most=2)
+def _(k): return mix(croak(.7, -24, -12, 13) * np.linspace(.5, 1.1, len(croak(.7, -24, -12, 13))), .45 * grow(tone(.71, 45, 60, 1, (1, .2)), .71))
 
 
-@sound('enemy.padcroak.flop', 1, -16, spread=.04, most=2)
-def _(k): return room(mix(.7 * high(src('splash-big'), 120), .8 * src('hit-slap'), .3 * thump(140, 52, .2), late(.16, .4 * bubble(0, -4))), .1)
+@sound('enemy.padcroak.flop', 1, -18, spread=.03, most=2)
+def _(k): return room(mix(.6 * low(high(bend(src('splash-big'), -6), 120), 1400), .5 * thump(150, 55, .2), late(.16, .5 * bubble(0, -4))), .1)
 
 
-@sound('enemy.padcroak.hit', 3, -25, spread=.07, most=2, gap=.08)
-def _(k): return mix(bubble(k, [-3, 2, -4][k]), .6 * cut(high(src('step-puddle'), 300), .12), .4 * croak(.07, -8, -5))
+@sound('enemy.padcroak.hit', 3, -26, spread=.05, most=2, gap=.9)
+def _(k): return mix(bubble(k, [-3, 2, -4][k]), .3 * croak(.1, -14, -12))
 
 
-@sound('enemy.padcroak.end', 1, -20, spread=.04, most=2, gap=.1)
-def _(k): return room(mix(.9 * src('splash-plunge'), .6 * high(src('splash-small'), 150), late(.3, slow(.8, 8, lambda i, f: .8 * bubble(i, 4 - 12 * f)))), .1)
+@sound('enemy.padcroak.end', 1, -21, spread=.03, most=2, gap=.1)
+def _(k): return room(mix(.5 * low(bend(src('splash-plunge'), -5), 1400), late(.15, slow(.9, 6, lambda i, f: .8 * bubble(i % 2, 4 - 12 * f)))), .1)
 
 
-@sound('enemy.step.padcroak', 3, -33, spread=.08, most=2, gap=.16)
-def _(k): return mix(.6 * cut(src('step-puddle'), .12), .7 * bubble(k, -6))
+@sound('enemy.step.padcroak', 3, -34, spread=.06, most=2, gap=.6)
+def _(k): return .7 * bubble(k, -7)
 
 
-# ---------------------------------------------------------------- Nightbloom: a small string box wrapped in petals
-def pluck(note, seconds=.4): return mix(.8 * bell('pizzicato', note, seconds), .4 * bell('harp', note, seconds))
-def petals(k, seconds=.2): return cut(high(bend(skip(src('cloth-rustle'), .1 + .12 * k), 2), 900), seconds)
+# ---------------------------------------------------------------- Nightbloom: a small harp wrapped in petals
+def pluck(note, seconds=.5): return mix(.5 * bell('pizzicato', note, seconds), .7 * bell('harp', note, seconds))
 
 
-@sound('enemy.nightbloom.wake', 1, -24, spread=.02, most=2)
-def _(k): return room(mix(*[late(.12 * i, pluck(n)) for i, n in enumerate((D5, B5, A5))], .4 * petals(0)), .2)
+@sound('enemy.nightbloom.wake', 1, -24, spread=.01, most=2)
+def _(k): return room(mix(*[late(.13 * i, pluck(n)) for i, n in enumerate((D5, B4, A4))]), .2)
 
 
-@sound('warn.nightbloom.open', 1, -20, spread=.01, most=2)
+@sound('warn.nightbloom.open', 1, -20, spread=.0, most=2)
 def _(k):  # petals part one after another up a hurried run
-    run = (D5, E5, FS5, A5, B5, D6, E6, FS6, A6, B5 + 12)
-    return room(mix(quicken(.83, 10, lambda i, f: pluck(run[i], .3), .72), quicken(.83, 6, lambda i, f: .4 * petals(i % 3, .12))), .1)
+    return room(mix(steps(.83, (A3, D4, FS4, A4, D5, FS5), 'harp', .6, .8), .3 * grow(tone(.83, 57, 62, 1, (1, .15)), .83)), .1)
 
 
-@sound('warn.nightbloom.ring', 1, -21, spread=.01, most=2)
-def _(k):  # sparks gather: two notes trembling against each other
-    return mix(quicken(.59, 13, lambda i, f: .8 * bell('music_box', (E6, FS6)[i % 2], .16), .85), .3 * grow(air(.6, 2500, 7000, 241), .6))
+@sound('warn.nightbloom.ring', 1, -22, spread=.0, most=2)
+def _(k):  # two notes swaying against each other, stronger and stronger
+    return mix(quicken(.59, 6, lambda i, f: bell('harp', (E5, FS5)[i % 2], .3), .9), .3 * grow(tone(.59, 64, 66, 1, (1, .1)), .59))
 
 
-@sound('enemy.nightbloom.ring', 2, -21, spread=.02, most=3)
-def _(k): return room(mix(.6 * air(.7, 1600, 600, 242 + k), .5 * bell('harp', (A4, D5)[k], .9), .35 * bell('music_box', (A5, D6)[k], .8)), .22)
+@sound('enemy.nightbloom.ring', 2, -22, spread=.01, most=3)
+def _(k): return room(mix(.3 * hush(.7, 900, 350, 242 + k), .8 * bell('harp', (A4, D5)[k], 1.0), .6 * bell('harp', (D4, A4)[k], 1.0)), .2)
 
 
-@sound('warn.nightbloom.snap', 1, -20, spread=.01, most=2)
-def _(k):  # the same run coming back down, tighter and tighter
-    run = (A6, FS6, E6, D6, B5, A5, FS5, E5, D5, B5 - 12, A4)
-    return mix(quicken(.83, 11, lambda i, f: bell('pizzicato', run[i], .2), .62), .4 * grow(shiver(petals(0, .5), 14, 14), .84))
+@sound('warn.nightbloom.snap', 1, -20, spread=.0, most=2)
+def _(k):  # the same run coming back down
+    return mix(steps(.83, (FS5, D5, A4, FS4, D4, A3), 'pizzicato', .4, .8), steps(.83, (FS5, D5, A4, FS4, D4, A3), 'harp', .4, .8), .35 * grow(tone(.83, 62, 50, 1, (1, .3)), .83))
 
 
-@sound('enemy.nightbloom.snap', 1, -18, spread=.03, most=2)
-def _(k): return room(mix(.7 * src('book-shut'), .6 * cut(bend(src('cloth-flag'), 3)[int(.2 * SR):], .3), .5 * bell('pizzicato', A4 - 12, .4), .4 * thump(170, 80, .09)), .1)
+@sound('enemy.nightbloom.snap', 1, -20, spread=.02, most=2)
+def _(k): return room(mix(.6 * low(src('book-shut'), 1500), .7 * bell('pizzicato', A3, .4), .5 * bell('harp', D4 - 12, .6), .3 * thump(170, 80, .09)), .1)
 
 
-@sound('enemy.nightbloom.shut', 3, -23, spread=.05, most=2, gap=.05)
-def _(k): return mix(.8 * low(bend(src('punch-body'), 2 + k), 1500), .6 * petals(k, .12), .3 * bell('pizzicato', D5 - 12, .12))
+@sound('enemy.nightbloom.shut', 3, -25, spread=.03, most=2, gap=.08)
+def _(k): return mix(.6 * low(bend(src('punch-body'), k), 900), .6 * bell('pizzicato', (D4, E4, B3)[k], .2))
 
 
-@sound('enemy.nightbloom.hit', 3, -25, spread=.03, most=2, gap=.08)
-def _(k): return mix(.8 * bell('pizzicato', (FS6, D6, B5)[k], .25), .6 * petals(k, .15))
+@sound('enemy.nightbloom.hit', 3, -26, spread=.02, most=2, gap=.9)
+def _(k): return bell('pizzicato', (FS5, D5, B4)[k], .3)
 
 
-@sound('enemy.nightbloom.end', 1, -21, spread=.02, most=2, gap=.1)
-def _(k): return room(mix(slow(.95, 9, lambda i, f: pluck((A6, FS6, D6, B5, A5, FS5, D5, A4, D5 - 12)[i], .7), 1.5), .5 * shiver(cut(high(bend(src('cloth-rustle'), -2), 700), .7), 18, 8)), .28)
+@sound('enemy.nightbloom.end', 1, -22, spread=.01, most=2, gap=.1)
+def _(k): return room(slow(1.0, 7, lambda i, f: pluck((FS5, D5, B4, A4, FS4, D4, A3)[i], .9), 1.4), .26)
 
 
 # ---------------------------------------------------------------- Prismsnail: a wet finger round the rim of a glass
-def rim(note, seconds): return held('wine_glass', note, seconds)
+def rim(note, seconds): return np.tile(held('wine_glass', note, 1.6), 3)[:int(seconds * SR)]
 
 
-@sound('enemy.prismsnail.wake', 1, -24, spread=.01, most=2)
-def _(k): return room(mix(.5 * swell(rim(D5, .9), .5), late(.3, .4 * swell(rim(A5, .7), .4)), .4 * src('glass-set')), .22)
+@sound('enemy.prismsnail.wake', 1, -25, spread=.01, most=2)
+def _(k): return room(mix(.6 * swell(rim(D4, .9), .5), late(.3, .5 * swell(rim(A4, .7), .4))), .2)
 
 
-@sound('warn.prismsnail.beam', 1, -20, spread=.01, most=2)
+@sound('warn.prismsnail.beam', 1, -20, spread=.0, most=2)
 def _(k):  # the rim sings higher and higher as it takes aim
-    return mix(.8 * swell(shiver(glide(np.tile(rim(D5, 1.8), 3), 1.24, -5, 12, 1.3), 7, 16, .5), .97), .3 * swell(glide(np.tile(rim(A5, 1.8), 3), 1.24, -5, 12, 1.3), .97), .5 * src('glass-tap'))
+    return mix(.8 * grow(glide(rim(A4, 3.5), 1.24, -9, 5, 1.3), 1.24), .4 * grow(glide(rim(A4, 3.5), 1.24, -14, 0, 1.3), 1.24))
 
 
-@sound('enemy.prismsnail.beam', 1, -21, spread=.01, most=1)
+@sound('enemy.prismsnail.beam', 1, -23, spread=.0, most=1)
 def _(k):  # held for as long as the light turns
-    chord = mix(.6 * rim(D6, 2.2), .5 * shiver(rim(A5, 2.2), 9, 9, .5), .25 * shiver(rim(FS6, 2.2), 5, 5, .8), .25 * air(2.4, 4200, 3000, 251)[:int(2.2 * SR)])
-    return mix(chord, .6 * cut(bell('crotales', D7, .5), .5))
+    y = mix(.7 * rim(D5, 2.2), .6 * rim(A4, 2.2), .35 * shiver(rim(FS5, 2.2), 3, 3, .6))
+    return y * np.minimum(1, 8 * np.linspace(1, 0, len(y)))
 
 
-@sound('warn.prismsnail.flash', 1, -20, spread=.01, most=2)
-def _(k): return mix(quicken(.83, 16, lambda i, f: .8 * bend(src('tock-glass'), 12 * f - 4), .72), .5 * swell(glide(np.tile(rim(A5, 1.4), 2), .84, 0, 7), .96))
+@sound('warn.prismsnail.flash', 1, -20, spread=.0, most=2)
+def _(k): return mix(steps(.83, (A4, B4, D5, E5, FS5), 'vibraphone', .3), .5 * grow(glide(rim(A4, 3), .84, -2, 5), .84))
 
 
-@sound('enemy.prismsnail.flash', 1, -17, spread=.02, most=2)
-def _(k): return room(mix(.6 * cut(high(src('break-glass'), 600), .7), *[late(.02 * i, .4 * bell('crotales', n, .7)) for i, n in enumerate((D7, A6, FS6))], .5 * thump(220, 90, .12), .4 * air(.4, 2500, 700, 252)), .24)
+@sound('enemy.prismsnail.flash', 1, -20, spread=.01, most=2)
+def _(k): return room(mix(*[late(.02 * i, .5 * bell('celesta', n, .9)) for i, n in enumerate((D5, FS5, A5))], .4 * thump(220, 90, .12), .4 * swell(rim(D5, .6), .2)), .22)
 
 
-@sound('enemy.prismsnail.tired', 1, -25, spread=.01, most=2)
-def _(k): return mix(.7 * glide(np.tile(rim(D5, 1.6), 2), 1.1, 5, -9) * np.linspace(1, .3, int(1.1 * SR)), late(.85, .5 * bubble(1, -3)))
+@sound('enemy.prismsnail.tired', 1, -26, spread=.01, most=2)
+def _(k): return .7 * glide(rim(D4, 4), 1.1, 5, -7) * np.linspace(1, .3, int(1.1 * SR))
 
 
-@sound('enemy.prismsnail.hit', 3, -26, spread=.03, most=2, gap=.08)
-def _(k): return mix(.8 * cut(bend(src('tick-glass'), [-5, -2, -7][k]), .35), .4 * bubble(k, 2))
+@sound('enemy.prismsnail.hit', 3, -26, spread=.02, most=2, gap=.9)
+def _(k): return mix(.8 * bell('celesta', (D5, E5, B4)[k], .3), .3 * thump(300, 180, .04))
 
 
-@sound('enemy.prismsnail.end', 1, -21, spread=.02, most=2, gap=.1)
-def _(k): return room(mix(.6 * cut(high(src('break-glass'), 500), .9), slow(.9, 9, lambda i, f: .7 * bend(src('tick-glass'), 6 - 12 * f)), .4 * glide(rim(D5, 1.4), .8, 0, -7)), .26)
+@sound('enemy.prismsnail.end', 1, -22, spread=.01, most=2, gap=.1)
+def _(k): return room(mix(slow(.9, 5, lambda i, f: .8 * bell('celesta', (A5, FS5, D5, B4, A4)[i], .8)), .5 * glide(rim(D4, 3), 1.0, 0, -7) * np.linspace(1, .2, int(1.0 * SR))), .24)
 
 
-# ---------------------------------------------------------------- Geodling: knocking stones, with crystal inside
-def stone(k, pitch=0, seconds=.14): return cut(bend(src(['land-concrete', 'step-stone', 'step-pebbles'][k % 3]), pitch), seconds)
-def crystal(note, seconds=.5): return mix(.6 * bell('celesta', note, seconds), .4 * bell('crotales', note + 12, seconds))
+# ---------------------------------------------------------------- Geodling: knocking stones, with a celesta inside
+def stone(k, pitch=0, seconds=.16): return low(cut(bend(src(['land-concrete', 'step-stone', 'step-pebbles'][k % 2]), pitch - 4), seconds), 3200)
+def crystal(note, seconds=.6): return bell('celesta', note, seconds)
 
 
-@sound('enemy.geodling.wake', 1, -22, spread=.04, most=2)
-def _(k): return room(mix(stone(0, -4), late(.16, stone(1, -2)), late(.29, stone(0, 0)), .5 * cut(high(src('break-rock'), 300), .3), late(.4, .25 * crystal(A5))), .12)
+@sound('enemy.geodling.wake', 1, -23, spread=.02, most=2)
+def _(k): return room(mix(stone(0, -4), late(.18, stone(1, -2)), late(.36, .5 * crystal(A4))), .12)
 
 
-@sound('warn.geodling.stomp', 1, -19, spread=.02, most=2)
-def _(k):  # tok, tok, tok-tok-toktok: two stones knocked together, with the light between them ringing louder
-    return room(mix(quicken(.79, 11, lambda i, f: stone(i % 2, -3 + 4 * f, .11), .68), quicken(.79, 5, lambda i, f: .5 * bell('celesta', (D5, A5)[i % 2] + 12, .3), .7)), .08)
+@sound('warn.geodling.stomp', 1, -20, spread=.01, most=2)
+def _(k):  # tok, tok, tok-tok: two stones knocked together, with the light between them ringing louder
+    return room(mix(quicken(.79, 5, lambda i, f: mix(stone(i % 2, -3 + 4 * f), .6 * crystal((D4, A4, D5, E5, A5)[i], .4)), .78), .35 * grow(tone(.79, 50, 57, 1, (1, .4)), .79)), .08)
 
 
-@sound('enemy.geodling.stomp', 2, -15, spread=.04, most=2)
-def _(k): return room(mix(.38 * thump(135, 46, .24), 2 * cut(high(bend(src('break-rock'), -k), 170), .6), .8 * stone(0, -6), .5 * crackle(.6, 34, 700, 3400, 261 + k)), .16)
+@sound('enemy.geodling.stomp', 2, -17, spread=.03, most=2)
+def _(k): return room(mix(.5 * thump(135, 48, .24), .8 * stone(0, -6 - k, .4), .4 * low(cut(high(bend(src('break-rock'), -7), 120), .5), 1000)), .16)
 
 
-@sound('enemy.geodling.split', 1, -17, spread=.03, most=2)
+@sound('enemy.geodling.split', 1, -19, spread=.02, most=2)
 def _(k):  # it opens like an egg, and the inside sings
-    return room(mix(2 * cut(high(bend(src('break-rock'), 3), 250), .5), .8 * stone(0, 3), *[late(.06 + .05 * i, .45 * crystal(n, .8)) for i, n in enumerate((D6, FS6, A6))], late(.35, .7 * stone(1, 2)), late(.44, .7 * stone(1, 4))), .22)
+    return room(mix(stone(0, 0, .3), .6 * stone(1, 3), *[late(.08 + .08 * i, .6 * crystal(n, 1.0)) for i, n in enumerate((D5, FS5, A5))]), .2)
 
 
-@sound('warn.geodling.lunge', 1, -17, spread=.03, most=2)
-def _(k): return mix(quicken(.54, 11, lambda i, f: stone(1, 4 + 5 * f, .06), .8), .3 * grow(crackle(.55, 40, 1500, 5000, 262)[::-1], .54))
+@sound('warn.geodling.lunge', 1, -20, spread=.02, most=2)
+def _(k): return mix(quicken(.54, 4, lambda i, f: mix(stone(1, 3 + 3 * f), .7 * crystal((A4, B4, D5, FS5)[i], .25)), .8), .3 * grow(tone(.54, 57, 66), .54))
 
 
-@sound('enemy.geodling.lunge', 2, -24, spread=.06, most=2)
-def _(k): return mix(.6 * bend(src('swish-soft'), -4 - k), .7 * cut(skip(src('step-gravel'), .02 * k), .2), .4 * stone(1, 2))
+@sound('enemy.geodling.lunge', 2, -26, spread=.04, most=2)
+def _(k): return mix(.4 * low(bend(src('swish-soft'), -6 - k), 1500), .6 * stone(1, 2), .4 * crystal((A4, FS4)[k], .3))
 
 
-@sound('enemy.geodling.seek', 1, -26, spread=.01, most=2, gap=.3)
-def _(k): return room(mix(*[late(.13 * i, .5 * crystal(n, .5)) for i, n in enumerate((A5, D6, A5, D6))]), .25)
+@sound('enemy.geodling.seek', 1, -27, spread=.0, most=2, gap=.3)
+def _(k): return room(mix(*[late(.15 * i, .6 * crystal(n, .5)) for i, n in enumerate((A4, D5, A4, D5))]), .22)
 
 
-@sound('enemy.geodling.close', 1, -17, spread=.02, most=1)
-def _(k): return room(mix(stone(0, 0), .8 * bend(src('hit-wood'), 5), .5 * thump(210, 90, .09), late(.03, .5 * crystal(D6, 1.0)), late(.03, .35 * crystal(A5, 1.0))), .2)
+@sound('enemy.geodling.close', 1, -20, spread=.01, most=1)
+def _(k): return room(mix(stone(0, 0), .3 * thump(210, 90, .09), late(.03, .6 * crystal(D5, 1.0)), late(.03, .5 * crystal(A4, 1.0))), .18)
 
 
-@sound('enemy.geodling.hit', 3, -25, spread=.05, most=2, gap=.08)
-def _(k): return mix(stone(k, [2, 4, 0][k], .1), .25 * bell('celesta', (D6, A5, FS5)[k], .2))
+@sound('enemy.geodling.hit', 3, -26, spread=.04, most=2, gap=.9)
+def _(k): return mix(.8 * stone(k, [2, 4, 0][k], .14), .55 * crystal((D5, A4, FS4)[k], .3))
 
 
-@sound('enemy.geodling.end', 1, -21, spread=.03, most=2, gap=.1)
-def _(k): return room(mix(slow(.7, 9, lambda i, f: stone(i, 3 - 6 * f, .12)), late(.05, .4 * crystal(A5, .8)), late(.15, .4 * crystal(D5, 1.0)), .5 * crackle(.6, 30, 900, 4000, 263)), .18)
+@sound('enemy.geodling.end', 1, -22, spread=.02, most=2, gap=.1)
+def _(k): return room(mix(slow(.7, 5, lambda i, f: stone(i, 1 - 6 * f)), *[late(.12 * i, .5 * crystal(n, .9)) for i, n in enumerate((A5, FS5, D5, A4))]), .18)
 
 
-@sound('enemy.step.geodling', 3, -33, spread=.07, most=2, gap=.2)
-def _(k): return stone(k, -2, .09)
+# ---------------------------------------------------------------- Dunedelver: a double bass under the sand
+def bass(note, seconds=.6): return low(bell('upright_bass', note, seconds), 3500)
+def sand(seconds, lo, hi, seed): return low(air(seconds, lo, hi, seed), 1100)
 
 
-# ---------------------------------------------------------------- Dunedelver: sand that runs, and the shaker inside it
-def sand(seconds, lo, hi, seed):
-    """Dry grains running: noise that is never quite even."""
-    r = np.random.default_rng(seed)
-    n = int(seconds * SR)
-    rough = np.abs(low(r.normal(size=n), 45))
-    return (lambda y: y / np.abs(y).max())(band(r.normal(size=n), lo, hi) * (.3 + rough / rough.max()))
+@sound('enemy.dunedelver.wake', 1, -24, spread=.02, most=2)
+def _(k): return mix(bass(38 + 7), late(.2, .8 * bass(50)), .35 * swell(sand(.7, 250, 600, 271), .4))
 
 
-def shake(k, pitch=0): return cut(bend(src(['shaker-tick', 'cabasa-hit'][k % 2]), pitch), .12)
-
-
-@sound('enemy.dunedelver.wake', 1, -23, spread=.04, most=2)
-def _(k): return mix(.8 * swell(sand(.8, 600, 4500, 271), .3), *[late(.1 + .1 * i, .6 * shake(i)) for i in range(4)], .3 * thump(110, 55, .2))
-
-
-@sound('enemy.dunedelver.tunnel', 4, -23, spread=.06, most=4, gap=.1, near=11)
+@sound('enemy.dunedelver.tunnel', 4, -26, spread=.04, most=4, gap=.5, near=11)
 def _(k):  # one stroke of digging; the game repeats it where the mound is
-    return mix(.9 * swell(sand(.42, 350, 2600, 272 + k), .4), .2 * thump(105, 60, .1), .3 * late(.1, shake(1, -7)))
+    return mix(.6 * swell(sand(.42, 260, 520, 272 + k), .4), .5 * thump(125, 75, .12), .4 * bass((45, 47, 45, 43)[k], .3))
 
 
-@sound('warn.dunedelver.burst', 1, -19, spread=.02, most=2)
-def _(k):  # the mound stops and trembles: a rattle straight up to the leap
-    return mix(quicken(.74, 22, lambda i, f: shake(i, -4 + 9 * f), .75), .5 * swell(sand(.75, 900, 6500, 277), .97), .35 * swell(shiver(thump(95, 80, .75)[:int(.75 * SR)], 14, 24), .97))
+@sound('warn.dunedelver.burst', 1, -19, spread=.01, most=2)
+def _(k):  # the mound stops and trembles: a bowed shiver straight up to the leap
+    return mix(.9 * grow(shiver(tone(.76, 45, 62, 1.5, (1, .6, .35, .2, .1)), 9, 13, .6), .76), quicken(.74, 4, lambda i, f: bass((45, 50, 52, 57)[i], .3), .8), .25 * grow(sand(.76, 260, 700, 277), .76))
 
 
-@sound('enemy.dunedelver.burst', 1, -16, spread=.03, most=2)
-def _(k): return mix(.32 * thump(140, 48, .24), .9 * cut(sand(.9, 300, 6000, 278), .7), .5 * bend(skip(src('whoosh_fast-heavy'), .045), -3), .5 * shake(1, -5))
+@sound('enemy.dunedelver.burst', 1, -18, spread=.02, most=2)
+def _(k): return mix(.45 * thump(140, 50, .24), .6 * sand(.7, 600, 280, 278), .6 * bass(50, .8), late(.02, .4 * bass(57, .7)))
 
 
-@sound('enemy.dunedelver.shake', 1, -25, spread=.03, most=2)
-def _(k): return mix(*[late(.13 * i, (1 - .07 * i) * mix(shake(i % 2, 2), .4 * sand(.1, 1800, 8000, 280 + i))) for i in range(10)])
+@sound('enemy.dunedelver.shake', 1, -27, spread=.02, most=2)
+def _(k): return mix(*[late(.26 * i, (1 - .12 * i) * mix(.5 * sand(.2, 350, 700, 280 + i), .5 * bell('pizzicato', (A3, B3)[i % 2], .2))) for i in range(5)])
 
 
-@sound('enemy.dunedelver.dive', 1, -22, spread=.04, most=2)
-def _(k): return mix(.9 * glide(sand(1.2, 500, 5000, 291), .5, 7, -12), .4 * late(.2, thump(150, 60, .12)))
+@sound('enemy.dunedelver.dive', 1, -24, spread=.03, most=2)
+def _(k): return mix(.6 * sand(.6, 700, 260, 291), .6 * tone(.45, 57, 43, 1, (1, .4, .2)), late(.25, .4 * thump(150, 60, .12)))
 
 
-@sound('enemy.dunedelver.hit', 3, -25, spread=.07, most=2, gap=.08)
-def _(k): return mix(shake(k, -2 + 2 * k), .6 * cut(sand(.2, 700, 5000, 292 + k), .15))
+@sound('enemy.dunedelver.hit', 3, -26, spread=.05, most=2, gap=.9)
+def _(k): return mix(bass((50, 52, 47)[k], .25), .4 * thump(200, 110, .05))
 
 
-@sound('enemy.dunedelver.end', 1, -21, spread=.03, most=2, gap=.1)
+@sound('enemy.dunedelver.end', 1, -22, spread=.02, most=2, gap=.1)
 def _(k):  # it runs out like an hourglass
-    y = sand(1.3, 700, 5500, 295)
-    return mix(.9 * y * fade(len(y), 1.2), slow(1.0, 10, lambda i, f: .8 * shake(i, 2 - 8 * f)), .3 * thump(130, 60, .14))
+    return mix(*[late(.2 * i, (1 - .15 * i) * bass(n, .8)) for i, n in enumerate((57, 54, 50, 45))], .4 * sand(1.2, 600, 250, 295))
 
 
-# ---------------------------------------------------------------- Galewing: a wound-up toy with canvas wings
-def cog(k, pitch=0): return cut(bend(src(['clock-tick', 'tick-metal', 'tick-switch'][k % 3]), pitch), .05)
-def canvas(pitch=0, seconds=.3): return cut(bend(skip(src('cloth-flag'), .23), pitch), seconds)
+# ---------------------------------------------------------------- Galewing: a wound-up music box with canvas wings
+def tine(note, seconds=.5): return bell('music_box', note, seconds)
+def canvas(pitch=0, seconds=.3): return low(cut(bend(skip(src('cloth-flag'), .23), pitch - 6), seconds), 2000)
 
 
-@sound('enemy.galewing.wake', 1, -23, spread=.03, most=2)
-def _(k): return mix(*[late(.07 * i, .7 * cog(i % 2, 3)) for i in range(7)], late(.5, canvas(2)), late(.72, .8 * canvas(4)))
+@sound('enemy.galewing.wake', 1, -24, spread=.01, most=2)
+def _(k): return mix(*[late(.12 * i, .7 * tine(n)) for i, n in enumerate((A4, D5, FS5))], late(.3, .6 * canvas(0)), late(.6, .6 * canvas(2)))
 
 
-@sound('warn.galewing.gust', 1, -17, spread=.01, most=2)
-def _(k):  # the key is wound: click by click, tighter and higher, while the canvas fills
-    return mix(quicken(.84, 20, lambda i, f: mix(cog(1, 7 * f - 3), .7 * bell('music_box', int(D6 + 12 * f), .06)), .7), .45 * swell(air(.85, 350, 1100, 301), .97), late(.02, .4 * canvas(0)))
+@sound('warn.galewing.gust', 1, -19, spread=.0, most=2)
+def _(k):  # the key is wound: note by note, tighter and higher, while the canvas fills
+    return mix(steps(.84, (D5, E5, FS5, A5, B5, D6), 'music_box', .3, .8), .4 * grow(tone(.84, 57, 66, 1, (1, .25)), .84), .3 * grow(hush(.84, 300, 700, 301), .84))
 
 
-@sound('enemy.galewing.gust', 1, -18, spread=.03, most=2)
-def _(k): return mix(.7 * canvas(-4, .5), .8 * air(.9, 1100, 350, 302), .6 * bend(skip(src('whoosh_big-gust'), .42), -1))
+@sound('enemy.galewing.gust', 1, -21, spread=.02, most=2)
+def _(k): return mix(.5 * canvas(-2, .5), .3 * hush(.9, 800, 300, 302), .6 * tone(.6, 57, 50, 1, (1, .3)) * np.linspace(1, 0, int(.6 * SR)))
 
 
-@sound('warn.galewing.swoop', 1, -16.5, spread=.01, most=2)
-def _(k):  # a falling whistle with fast wingbeats: it is coming down, not blowing
-    n = int(.9 * SR)
-    turn = np.cumsum(1500 * 2 ** (-1.5 * np.linspace(0, 1, n) ** 1.3)) / SR
-    pipe = np.sin(2 * np.pi * turn) + .2 * np.sin(4 * np.pi * turn)
-    return mix(.35 * swell(pipe, .96), .3 * swell(air(.92, 2600, 900, 303), .97), quicken(.88, 9, lambda i, f: .8 * canvas(3 + 3 * f, .1), .8))
+@sound('warn.galewing.swoop', 1, -19, spread=.0, most=2)
+def _(k):  # a falling whistle with slow wingbeats: it is coming down, not blowing
+    return mix(.7 * grow(tone(.9, 81, 64, 1.3, (1, .1)), .9), quicken(.88, 5, lambda i, f: .8 * canvas(3 * f, .2), .8))
 
 
-@sound('enemy.galewing.swoop', 1, -19, spread=.04, most=2)
-def _(k): return mix(.8 * bend(skip(src('whoosh_fast-heavy'), .045), 1), .7 * canvas(-2, .4), .5 * air(.55, 1500, 500, 304))
+@sound('enemy.galewing.swoop', 1, -21, spread=.03, most=2)
+def _(k): return mix(.8 * low(bend(skip(src('whoosh_fast-heavy'), .045), -4), 1200), .6 * canvas(-3, .4))
 
 
-@sound('enemy.galewing.down', 1, -21, spread=.01, most=2)
-def _(k):  # the spring runs out: every tick later and lower. This is the moment to strike.
-    return mix(slow(1.8, 19, lambda i, f: mix(cog(1, 5 - 12 * f), .6 * bell('music_box', int(A5 - 12 * f), .12)), 1.75), .4 * canvas(-5, .4))
+@sound('enemy.galewing.down', 1, -22, spread=.0, most=2)
+def _(k):  # the spring runs out: every note later and lower. This is the moment to strike.
+    return mix(slow(1.8, 9, lambda i, f: tine((D6, B5, A5, FS5, E5, D5, B4, A4, FS4)[i], .4), 1.6), .4 * canvas(-5, .4))
 
 
-@sound('enemy.galewing.hit', 3, -25, spread=.05, most=2, gap=.08)
-def _(k): return mix(.8 * cog(1, 2 * k), late(.03, .6 * cog(2, k)), .7 * canvas(5 + k, .12))
+@sound('enemy.galewing.hit', 3, -26, spread=.03, most=2, gap=.9)
+def _(k): return mix(.8 * tine((A5, FS5, E5)[k], .25), .6 * canvas(k, .15))
 
 
-@sound('enemy.galewing.end', 1, -20, spread=.02, most=2, gap=.1)
-def _(k):  # twang goes the mainspring, and cogs roll away
-    return room(mix(.6 * glide(src('jump-spring'), .6, 9, -4), .7 * canvas(-3, .5), late(.1, slow(.9, 14, lambda i, f: cog(i, 8 - 6 * f))), late(.12, .35 * bell('music_box', D6, .6))), .12)
+@sound('enemy.galewing.end', 1, -21, spread=.01, most=2, gap=.1)
+def _(k):  # the mainspring lets go, and the tune falls down the stairs
+    return room(mix(.4 * tone(.5, 69, 50, 1, (1, .3)) * np.linspace(1, 0, int(.5 * SR)), .6 * canvas(-3, .5), *[late(.12 + .14 * i, .7 * tine(n)) for i, n in enumerate((A5, FS5, D5, B4, A4))]), .12)
 
 
-@sound('enemy.step.galewing', 3, -32, spread=.06, most=2, gap=.12)
-def _(k): return low(canvas(-2 + k, .2), 3500)
+@sound('enemy.step.galewing', 3, -34, spread=.05, most=2, gap=.6)
+def _(k): return low(canvas(-2 + k, .2), 900)
+
+
+# ---------------------------------------------------------------- Ruinbound: a timpano in its chest, wood blocks and heavy stone, all slow and very low
+def kettle(pitch=0, seconds=.6): return cut(high(bend(src('timpani-hit'), pitch), 50), seconds)
+def slab(k, pitch=0, seconds=.4): return low(cut(high(bend(src('break-rock'), pitch - k), 70), seconds), 900)
+def block(pitch=0, seconds=.25): return low(cut(bend(src('note-wood_block'), pitch - 14), seconds), 1600)
+
+
+@sound('enemy.ruinbound.wake', 1, -21, spread=.02, most=1)
+def _(k):  # a heap of stone stands up, block by block, and the drum answers
+    return room(mix(*[late(t, mix(g * slab(i % 3, -8 + 2 * i, .4), .5 * g * block(2 * i))) for i, (t, g) in enumerate(((.05, .5), (.42, .65), (.78, .8)))], late(1.1, kettle(-5, .8))), .16)
+
+
+@sound('warn.ruinbound.slam', 1, -18, spread=.01, most=2)
+def _(k):  # a stone hauled up: five drum notes, each higher and sooner, over a tone that climbs
+    return room(mix(quicken(1.23, 5, lambda i, f: kettle((-7, -5, -2, 0, 5)[i], .35), .75), .45 * grow(tone(1.23, 38, 57, 1.3), 1.23)), .08)
+
+
+@sound('warn.ruinbound.sweep', 1, -18, spread=.01, most=2)
+def _(k):  # wood blocks and no drum: tok, tok, tok-tok
+    return mix(quicken(.93, 5, lambda i, f: block(2 * i, .2), .7), .5 * grow(tone(.94, 45, 52), .94), .25 * grow(hush(.94, 200, 700, 406), .94))
+
+
+@sound('warn.ruinbound.ridge', 1, -18, spread=.01, most=2)
+def _(k):  # three even calls of the drum, and the ground hums
+    return room(mix(*[late(t, g * kettle(p, .45)) for t, g, p in ((0, .8, -5), (.4, .9, -5), (.8, 1, 2))], .5 * grow(tone(1.14, 45, 45, 1, (1, .5, .3, .15)), 1.14)), .1)
+
+
+@sound('enemy.ruinbound.slam', 2, -15, spread=.02, most=2)
+def _(k):  # the blow, then its chest falls open and the drum inside rings on: strike now
+    return room(mix(.5 * thump(115, 38, .34), .8 * slab(k, -8, .7), .9 * kettle(-8 - k, 1.0), late(.4, .5 * kettle(4, .5)), late(.75, .4 * kettle(4, .6))), .2)
+
+
+@sound('enemy.ruinbound.sweep', 1, -20, spread=.03, most=2)
+def _(k): return mix(.8 * low(bend(skip(src('whoosh_big-thump'), .02), -5), 1200), .5 * block(-3, .3))
+
+
+@sound('enemy.ruinbound.open', 1, -17, spread=.02, most=1)
+def _(k):  # knocked off balance: a tumble, and a drum that sinks
+    return room(mix(.8 * slab(0, -6, .5), late(.2, .5 * block(3)), late(.38, .4 * block(-1)), late(.08, glide(src('timpani-hit'), .9, 3, -5))), .16)
+
+
+@sound('enemy.ruinbound.hit', 3, -26, spread=.03, most=2, gap=.9)
+def _(k): return mix(.6 * slab(k, -6 + 2 * k, .16), .8 * block((0, 3, -2)[k], .16))
+
+
+@sound('enemy.ruinbound.end', 1, -18, spread=.02, most=1, gap=.1)
+def _(k):  # it comes apart block by block, and the drum has the last word
+    return room(mix(*[late(.24 * i, (1 - .14 * i) * mix(slab(i % 3, -8 + i, .5), .5 * block(5 - 2 * i))) for i in range(5)], late(1.25, .9 * kettle(-10, 1.2))), .2)
+
+
+@sound('enemy.step.ruinbound', 3, -31, spread=.04, most=1, gap=.6)
+def _(k): return mix(.4 * slab(k, -10, .2), .8 * kettle(-12 + k, .2))
+
+
+# ---------------------------------------------------------------- Lampwright: a felted piano, a low hand bell, and breath on a flame
+def felt(note, seconds=.5): return bell('felt_piano', note, seconds)
+def handbell(note, seconds=.6): return low(bell('hand_bell', note, seconds), 2600)
+def breath(k=0, seconds=.3): return low(high(cut(bend(src('blow-puff'), -8 + k), seconds), 150), 1100)
+
+
+@sound('enemy.lampwright.wake', 1, -24, spread=.02, most=2)
+def _(k):  # the lamp is lit: a breath, two soft notes, and its bell
+    return room(mix(.6 * breath(2), late(.3, .8 * felt(D5)), late(.52, .8 * felt(A5 - 3)), late(.8, .6 * handbell(D5, .9))), .16)
+
+
+@sound('warn.lampwright.toss', 1, -19, spread=.01, most=2)
+def _(k):  # three sparks, so three pairs of notes going up
+    return mix(steps(.69, (D5, A4, E5, B4, A5, D5), 'felt_piano', .4, .85), .3 * grow(tone(.69, 57, 69), .69))
+
+
+@sound('enemy.lampwright.toss', 3, -25, spread=.02, most=3, gap=.05)
+def _(k): return mix(.7 * felt((D5, E5, FS5)[k], .35), .5 * breath(4 + k, .25))
+
+
+@sound('enemy.lampwright.spark', 3, -24, spread=.03, most=3, gap=.05)
+def _(k): return room(mix(.7 * felt((A4, B4, D5)[k], .4), .5 * thump(190, 95, .08), .3 * breath(k, .25)), .1)
+
+
+@sound('warn.lampwright.flash', 1, -18, spread=.01, most=2)
+def _(k):  # the flame is turned right up: one held tone that climbs fast, and the bell shaken under it
+    return mix(.8 * grow(tone(.79, 57, 76, 1.6), .79), quicken(.76, 4, lambda i, f: .6 * handbell(A4, .3), .8))
+
+
+@sound('enemy.lampwright.flash', 1, -19, spread=.02, most=2)
+def _(k): return room(mix(.7 * low(bend(src('fire-whoosh'), -5), 1500), .4 * thump(180, 70, .14), .6 * handbell(D5, .9), .5 * felt(A4, .8)), .2)
+
+
+@sound('enemy.lampwright.dark', 2, -20, spread=.02, most=1)
+def _(k):  # its light goes out: a puff, and two notes down. The others can be hurt now.
+    return room(mix(.7 * breath(3), .8 * felt(A4, .5), late(.2, .9 * felt((D4, E4)[k], .8))), .14)
+
+
+@sound('enemy.lampwright.hit', 3, -27, spread=.03, most=2, gap=.9)
+def _(k): return mix(.8 * felt((D5, B4, A4)[k], .25), .4 * thump(200, 120, .06))
+
+
+@sound('enemy.lampwright.end', 1, -21, spread=.02, most=2, gap=.1)
+def _(k):  # a lantern set down for good, and one last low bell
+    return room(mix(.5 * breath(1), *[late(.16 * i, (1 - .15 * i) * felt(n, .6)) for i, n in enumerate((A5 - 3, D5, A4))], late(.62, .7 * handbell(D5, 1.3))), .2)

@@ -38,6 +38,8 @@ const NEAR = 7, FAR = 32; // metres: half as loud at NEAR, silent from FAR
 const WIDE = 15; // metres to the side for the widest pan
 const MARK = 0.1; // seconds into the tape where its click sits
 const names = Object.keys(bank) as SoundName[];
+/** Enemies that stay silent until their sounds are remade soft, because Noah found the first ones sharp and like static (2026-12-23). */
+const SILENT = new Set<string>();
 const COMMON = ''; // the file with everything that is not an enemy's
 /** Which file a sound is in: its enemy's, as in warn.scrapjaw.bite or enemy.step.scrapjaw. */
 const home = (name: SoundName) => (name in foes ? name.split('.').find((part) => `./bank/foes/${part}.mp3` in TAPES)! : COMMON);
@@ -68,20 +70,17 @@ export class Sounds {
     await Promise.all([...this.wanted].map((w) => this.loading.get(w)));
   }
   /** Asks for an enemy's sounds. Safe to call often. */
-  need(foe: string) { if (!this.held && !this.wanted.has(foe) && `./bank/foes/${foe}.mp3` in TAPES) { this.wanted.add(foe); void this.load(); } }
-  /** Enemy and boss sounds from foes.json stay silent in the game until they are softened: Noah found the sound harsh (2026-12-23). The sound board plays them. */
-  held = true;
+  need(foe: string) { if (!SILENT.has(foe) && !this.wanted.has(foe) && `./bank/foes/${foe}.mp3` in TAPES) { this.wanted.add(foe); void this.load(); } }
 
   /** Asks for every enemy's sounds, for the sound board. */
   needAll() { for (const n of names) this.need(home(n)); }
 
   /** Returns a way to end it early, for a warning whose blow will not come. */
   play(name: SoundName, o: PlayOptions = {}): (() => void) | undefined {
-    if (this.held && home(name) !== COMMON) return;
     const { ctx } = mixer, s = bank[name] as Entry, tape = this.tapes.get(home(name));
     if (!ctx || !tape || mixer.muted || ctx.state !== 'running') return;
     const when = ctx.currentTime + Math.max(0, o.delay ?? 0), before = this.last.get(name), place = placeOf(name);
-    if (before && Math.abs(when - before.time) < Math.max(s.gap ?? 0.02, place.gap ?? 0)) return;
+    if (before && o.take === undefined && Math.abs(when - before.time) < Math.max(s.gap ?? 0.02, place.gap ?? 0)) return;
 
     const dx = o.at ? o.at.x - this.ear.x : 0, d = o.at ? Math.hypot(dx, o.at.z - this.ear.z) : 0;
     if (d >= FAR) return;
