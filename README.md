@@ -9,7 +9,7 @@ npm run dev      # http://localhost:5173
 npm run build    # type-check and build to dist/
 ```
 
-Click or hold to walk, or use WASD. Scroll zooms. F shows frame rate and resolution.
+Click or hold to walk, or use WASD. Scroll zooms. H takes a hit and J heals, until enemies do. F shows frame rate and resolution.
 
 ## How it is put together
 
@@ -20,6 +20,8 @@ Click or hold to walk, or use WASD. Scroll zooms. F shows frame rate and resolut
 | `src/world/layout.ts` | The map as data: cliff outline, paths, heights |
 | `src/world/*` | Terrain, foliage, props and effects built from that layout |
 | `src/game/hero.ts` | Movement, collision and code-driven animation |
+| `src/game/health.ts` | Hit points, for the hero and later for enemies |
+| `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
 | `tools/textures/` | Script that paints the ground and noise textures |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison |

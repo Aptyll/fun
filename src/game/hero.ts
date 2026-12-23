@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Assets } from '../world/assets';
+import { Health } from './health';
 import { BLOCKERS, edgeDist, heightAt, pathDist, TELEPORTER } from '../world/layout';
 
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -9,6 +10,7 @@ export class Hero {
   readonly root = new THREE.Group();
   readonly pos = new THREE.Vector3(-1.2, 0, 1.0);
   readonly vel = new THREE.Vector3();
+  readonly health = new Health(100);
   heading = 2.2;
   private j: Record<string, THREE.Mesh> = {};
   private stride = 0;
