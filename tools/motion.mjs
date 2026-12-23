@@ -12,6 +12,7 @@ const SCENES = {
   stop: { h: 0.9, go: [[0, 0.9], [1, null]], from: 0.95, to: 1.75 },
   stop2: { h: 0.9, go: [[0, 0.9], [1.17, null]], from: 1.12, to: 1.9 },
   corner: { h: 0, go: [[0, 0], [1, 1.57]], from: 0.95, to: 1.65 },
+  flow: { h: 0.9, go: [[0, 0.9], [1.0, 2.6]], acts: [[0.35, 'roll'], [1.3, 'attack'], [1.5, 'attack'], [1.8, 'attack']], from: 0.2, to: 2.9 },
   back: { h: 1.57, go: [[0, 1.57], [1, -1.57]], from: 0.95, to: 1.75 },
   circle: { h: 0, go: Array.from({ length: 60 }, (_, i) => [i * 0.05, i * 0.13]), from: 1, to: 2.4, every: 6 },
   steer: { h: 0.9, face: 0.9, go: [[0, 0.9], [0.8, 2.5], [1.5, 4.0], [2.2, null]], from: 0.7, to: 2.6, every: 6 },
