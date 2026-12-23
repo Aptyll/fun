@@ -9,17 +9,19 @@ Checked by `node tools/budget.mjs --map=<id>` (needs `npm run dev`), standing st
 
 | What | Limit | Amber Cliffs, heaviest view | Bellfrost, heaviest view |
 | --- | --- | --- | --- |
-| Triangles in a frame | 2.4 M | 2.2 M | 0.9 M |
-| Draw calls in a frame | 500 | 409 | 311 |
+| Triangles in a frame | 2.4 M | 2.2 M | 0.8 M |
+| Draw calls in a frame | 300 | 212 | 152 |
 | Real lamps (`PointLight`) on a map | 6 | 5 | 6 |
-| Moving things that cast shadows, near one view | 250 k triangles | 78 k | 78 k |
+| Moving things that cast shadows, near one view | 300 k triangles | 290 k | 78 k |
 
 The hero alone is about 59 k. Aim for 15 k triangles or fewer for an enemy that comes in groups, and 50 k for a boss.
 
 ## Rules that keep it cheap
 
-- **Place still scenery with `instanced()`.** Its shadow is drawn once and kept. Anything else that casts a shadow is redrawn into the sun map every frame.
+- **Place still scenery with `instanced()`.** Only the copies in view are drawn, and one model is one draw call however often it appears (`src/world/herd.ts`). Its shadow is drawn once and kept. Anything else that casts a shadow is redrawn into the sun map every frame.
   Changing the count, visibility or matrices of still scenery is noticed, but costs one full redraw, so do not do it every frame.
+- **Lighter models are made for you.** `tools/lod.ts` works out simpler versions of every scenery model, and medium and low draw them where the difference is under
+  0.6 of a pixel. High never does, so it looks exactly as modelled. For shapes built in code, attach your own with `lighten()`, as `tuft()` does.
 - **Lamps:** a lamp costs work only for pixels in its reach, so keep `distance` short. For more lights use `lanterns` in the map plan (baked, nearly free) or a glow sprite.
 - **Changing the number of lights** rebuilds every shader and freezes the picture. Keep a light in the scene and set its intensity to 0 instead.
 - **Give `instanced()` an `order`** when the thing lies flat under others: 1 grass and litter, 2 paving, 3 ground, 4 far below. What is hidden then costs almost nothing.
@@ -37,6 +39,7 @@ The hero alone is about 59 k. Aim for 15 k triangles or fewer for an enemy that 
 | Edge smoothing | 4 samples | 4 | 2 |
 | Sun shadow map | 4096 | 2048 | 2048 |
 | Grass | all | 75%, simpler blades | 50%, simpler blades |
+| Distant scenery models | whole | simpler | simpler |
 
 Auto starts at high with at most 5.2 M pixels. After about two seconds below 50 frames a second it steps down, sharpness first, never below 0.85 M pixels:
 Noah asked that the look never slips, and under that everything is a blur. Hitches while full textures arrive do not count. If no step helps, as when a
