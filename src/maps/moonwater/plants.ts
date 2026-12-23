@@ -6,7 +6,7 @@ import { block, edgeDist, fbm2, heightAt, noise2, pathDist, type P2, rng, smooth
 import type { GlowPool } from '../../world/light';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
-import { at, type Bloom, built, CYAN, LOWER, ROSE, pool, POOLS, RUNS, UPPER, URNS, uv, VIOLET, waterLevel } from './plan';
+import { at, type Bloom, built, CYAN, drained, GATE, LOWER, ROSE, pool, POOLS, RUNS, TURN, UPPER, URNS, uv, VIOLET, waterLevel } from './plan';
 
 const BLOSSOM: Palette = { gap: col('#1b1230'), deep: col('#54306e'), mid: col('#a765ad'), top: col('#e9aedb'), accent: col('#fff0fb') };
 const WILLOW: Palette = { gap: col('#06141a'), deep: col('#12424a'), mid: col('#2c7a74'), top: col('#79c4ae'), accent: col('#c6f2dc') };
@@ -23,7 +23,7 @@ export const TREES: Tree[] = [
   { k: 'treeC', u: -26.0, v: -6.8, s: 0.95, ry: 2.0 }, { k: 'treeA', u: -52.0, v: -5.0, s: 0.85, ry: 3.8, willow: true }, { k: 'treeC', u: -43.6, v: 6.6, s: 1.05, ry: 5.1 },
   // drowned lawn
   { k: 'treeA', u: -26.2, v: 11.4, s: 0.82, ry: 1.7, willow: true }, { k: 'treeB', u: -28.8, v: 17.4, s: 0.95, ry: 4.4 }, { k: 'treeA', u: -44.6, v: 15.6, s: 0.95, ry: 0.8 },
-  { k: 'treeB', u: -44.0, v: 11.6, s: 0.8, ry: 3.0, willow: true }, { k: 'treeC', u: -1.0, v: 15.6, s: 1.1, ry: 0.1 },
+  { k: 'treeB', u: -44.0, v: 11.6, s: 0.8, ry: 3.0, willow: true }, { k: 'treeC', u: 1.4, v: 16.2, s: 1.0, ry: 0.1 },
 ];
 
 const wetAt = (x: number, z: number) => {
@@ -90,7 +90,7 @@ export function garden(): Garden {
       if (r() > grow || run.gaps?.some(([p, q]) => u > p - 0.6 && u < q + 0.6) || run.spills?.some((s) => Math.abs(u - s) < 1.1)) continue;
       const [x, z] = at(u, run.a[1] + 0.47 + r() * 0.12), y = run.top - Math.pow(r(), 0.7) * 1.15 * grow;
       if (edgeDist(x, z) < 0.3) continue;
-      g.stars.push({ m: place(x, y + 0.1, z, 0.3 + (r() - 0.5) * 0.8, 0.8 + r() * 0.7, 1.1 + (r() - 0.5) * 0.8, 0), c: white });
+      g.stars.push({ m: place(x, y + 0.1, z, 0.3 + (r() - 0.5) * 0.8, 0.55 + r() * 0.6, 1.1 + (r() - 0.5) * 0.8, 0), c: white });
       if (r() < 0.10) { g.blooms.push({ x, y, z, size: 1.4, c: VIOLET }); g.lights.push(pool(x, z + 0.4, 2.2, VIOLET, 0.55)); }
     }
   }
@@ -209,6 +209,26 @@ const glowing = (power: number) => patch(new THREE.MeshStandardMaterial({ vertex
   color: `totalEmissiveRadiance += diffuseColor.rgb*diffuseColor.rgb * ${power.toFixed(2)} * smoothstep(0.30, 0.55, max(diffuseColor.r, diffuseColor.b)) * (0.85 + 0.15*sin(uTime*1.3 + vWPos.x*2.0 + vWPos.z*1.7));`,
 });
 
+/** Marks what lies too low or is too small to show in the water. */
+const flat = (g: THREE.BufferGeometry) => { g.userData.flat = true; return g; };
+/** Lets what floats on the drowned lawn sink with its water, until it settles on the bed. */
+const afloat = (m: THREE.MeshStandardMaterial) => {
+  const base = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.onBeforeCompile = (s, r) => {
+    base.call(m, s, r);
+    s.uniforms.uDrained = drained;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uDrained; uniform sampler2D uGroundMap; uniform vec4 uGroundRect;')
+      .replace('vWPos = wp.xyz;', `if (uDrained > 0.0) {
+          vec3 o = instanceMatrix[3].xyz;
+          float bed = texture2D(uGroundMap, (o.xz - uGroundRect.xy)*uGroundRect.zw).a*4.0 - 2.0;
+          if (o.y < -1.0) wp.y -= min(uDrained, max(0.0, o.y - bed - 0.03));
+        }
+        vWPos = wp.xyz;`);
+  };
+  m.customProgramCacheKey = () => `${key.call(m)}+afloat`;
+  return m;
+};
+
 // ---------------------------------------------------------------- planting
 
 export function buildPlants(A: Assets): THREE.Group {
@@ -226,20 +246,20 @@ export function buildPlants(A: Assets): THREE.Group {
       for (const m of group.children) { m.onBeforeShadow = () => crown.setDrawRange(0, crown.userData.shadowCount); m.onAfterShadow = () => crown.setDrawRange(0, Infinity); }
       root.add(group);
       if (willow) root.add(instanced(strands(pads, pal, 77, 27, [1.5, 3.3], 0.15, 0.75), leafMat, at2, { cell: 24 }));
-      else for (const p of at2) for (const [x, y, z, pr, ph] of pads) for (let i = 0; i < pr * 14; i++) {
+      else for (const p of at2) for (const [x, y, z, pr, ph] of pads) for (let i = 0; i < pr * 9; i++) {
         const a = r() * 6.28, q = Math.sqrt(r()) * pr * 0.95, h = Math.sqrt(Math.max(0, 1 - (q / pr) ** 2)) * ph;
-        crownStars.push({ m: p.m.clone().multiply(place(x + Math.cos(a) * q, y + h + 0.05, z + Math.sin(a) * q, r() * 6.28, 0.7 + r() * 0.5, Math.sin(a) * q / pr, -Math.cos(a) * q / pr)), c: new THREE.Color(1.1, 0.8, 1.0) });
+        crownStars.push({ m: p.m.clone().multiply(place(x + Math.cos(a) * q, y + h + 0.05, z + Math.sin(a) * q, r() * 6.28, 0.42 + r() * 0.36, Math.sin(a) * q / pr, -Math.cos(a) * q / pr)), c: new THREE.Color(1.1, 0.8, 1.0) });
       }
     }
     for (const t of mine) { const [x, z] = at(t.u, t.v); block(x, z, (k === 'treeA' ? 1.1 : k === 'treeB' ? 0.85 : 0.6) * t.s); }
   }
 
   // --- water plants
-  const padMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }), { rim: 0.5, vertexBody: '#ifdef USE_INSTANCING\n transformed.y += 0.012*sin(uTime*0.9 + instanceMatrix[3].x*1.3 + instanceMatrix[3].z*1.7);\n#endif' });
-  G.pads.forEach((l, i) => root.add(instanced(lily(i + 1), padMat, l, { cast: false })));
-  root.add(instanced(lotus(1, 1), glowing(1.5), G.lotus, { cast: false }), instanced(lotus(2, 0.12), glowing(1.0), G.bud, { cast: false }));
-  const lit = glowing(1.5);
-  root.add(instanced(moonbell(3), lit, G.bells, { cast: false }));
+  const padMat = afloat(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }), { rim: 0.5, vertexBody: '#ifdef USE_INSTANCING\n transformed.y += 0.012*sin(uTime*0.9 + instanceMatrix[3].x*1.3 + instanceMatrix[3].z*1.7);\n#endif' }));
+  G.pads.forEach((l, i) => root.add(instanced(flat(lily(i + 1)), padMat, l, { cast: false })));
+  root.add(instanced(lotus(1, 1), afloat(glowing(1.5)), G.lotus, { cast: false, cell: 40 }), instanced(lotus(2, 0.12), afloat(glowing(1.0)), G.bud, { cast: false, cell: 40 }));
+  const lit = glowing(0.8);
+  root.add(instanced(moonbell(3), lit, G.bells, { cast: false, cell: 24 }));
 
   // --- wisteria over the pergola, and stars along walls and crowns
   const [px, pz] = at(-11.2, -14.9), top = UPPER + 3.2, beams: Pad[] = [];
@@ -247,7 +267,14 @@ export function buildPlants(A: Assets): THREE.Group {
   const over = [{ m: place(px, top, pz, 0.3 + Math.PI / 2 - 0.12) }];
   root.add(instanced(canopy(beams, WISTERIA, 61, 44, 0.46), leafMat, over), instanced(strands(beams, WISTERIA, 62, 17, [0.5, 1.25], 0.13), leafMat, over));
   for (const b of beams) for (let i = 0; i < 9; i++) crownStars.push({ m: over[0].m.clone().multiply(place(b[0] + (r() - 0.5) * 1.6, 0.32, b[2] + (r() - 0.5) * 1.6, r() * 6, 1.2 + r())), c: new THREE.Color(0.9, 0.85, 1.2) });
-  root.add(instanced(star(), glowing(1.5), [...G.stars, ...crownStars], { cast: false }));
+  root.add(instanced(flat(star()), glowing(1.1), [...G.stars, ...crownStars], { cast: false }));
+
+  // and one more, grown over the shoulder of the round gate
+  const [gx, gz] = at(GATE.u, GATE.v), swag: Pad[] = [];
+  for (let i = 0; i < 6; i++) { const a = 0.95 + i * 0.36; swag.push([Math.cos(a) * 2.5, 1.72 + Math.sin(a) * 2.5, 0, 0.62 + r() * 0.3, 0.32]); }
+  swag.push([-3.0, 2.85, 0.1, 0.8, 0.34], [-3.9, 3.1, 0, 0.75, 0.4]);
+  const draped = [{ m: place(gx, UPPER, gz, TURN) }];
+  root.add(instanced(canopy(swag, WISTERIA, 63, 60, 0.4), leafMat, draped), instanced(strands(swag, WISTERIA, 64, 16, [0.4, 1.1], 0.12), leafMat, draped));
 
   // --- clipped hedges line the walk; round bushes mark the corners
   const box: Pad[] = [];
@@ -259,7 +286,7 @@ export function buildPlants(A: Assets): THREE.Group {
   root.add(instanced(canopy(box, HEDGE, 71, 150, 0.2), leafMat, hedges), instanced(canopy([[0, 0.55, 0, 0.68, 0.6]], HEDGE, 72, 150, 0.18), leafMat, balls));
 
   // --- grass and reeds
-  const geos = [tuft(1, 9, 0.42, 0.05, 0.24), tuft(2, 8, 0.66, 0.045, 0.2), tuft(3, 10, 0.26, 0.05, 0.28)], lists: Placement[][] = [[], [], []], tall: Placement[] = [];
+  const geos = [flat(tuft(1, 9, 0.42, 0.05, 0.24)), flat(tuft(2, 8, 0.66, 0.045, 0.2)), flat(tuft(3, 10, 0.26, 0.05, 0.28))], lists: Placement[][] = [[], [], []], tall: Placement[] = [];
   const c1 = col('#3c7f74'), c2 = col('#2a5f66'), c3 = col('#6fae8e'), c4 = col('#3a4a78');
   for (let u = -57; u < 15; u += 0.27) for (let v = -21; v < 21; v += 0.27) {
     const [x, z] = at(u + (r() - 0.5) * 0.3, v + (r() - 0.5) * 0.3), e = edgeDist(x, z);
@@ -277,9 +304,9 @@ export function buildPlants(A: Assets): THREE.Group {
     lists[k].push({ m: place(x, heightAt(x, z) - 0.03, z, r() * 6.28, 0.8 + r() * 0.55), c });
   }
   const sprig: Placement[] = CRACKS.filter(([x, z]) => (wetAt(x, z)?.deep ?? -1) < 0).map(([x, z, s]) => ({ m: place(x, heightAt(x, z), z, r() * 6.28, s), c: c2.clone().lerp(c3, r() * 0.7).multiplyScalar(0.8 + r() * 0.3) }));
-  root.add(tagged(instanced(tuft(4, 7, 0.22, 0.032, 0.09), grassMat, shuffle(sprig, r), { cell: 12, cast: false })));
-  geos.forEach((g, i) => root.add(tagged(instanced(g, grassMat, shuffle(lists[i], r), { cell: 12, cast: false }))));
-  root.add(tagged(instanced(reeds(9), grassMat, shuffle(tall, r), { cell: 12, cast: false })));
+  root.add(tagged(instanced(flat(tuft(4, 7, 0.22, 0.032, 0.09)), grassMat, shuffle(sprig, r), { cell: 20, cast: false })));
+  geos.forEach((g, i) => root.add(tagged(instanced(g, grassMat, shuffle(lists[i], r), { cell: 16, cast: false }))));
+  root.add(tagged(instanced(reeds(9), grassMat, shuffle(tall, r), { cell: 24, cast: false })));
 
   // --- fallen blossom, on stone, lawn and water alike
   const fallen: Placement[] = [], pb = new Builder(), from = TREES.filter((t) => !t.willow);
@@ -290,6 +317,6 @@ export function buildPlants(A: Assets): THREE.Group {
     const w = wetAt(x, z), floats = w && w.deep > 0.02, y = floats ? w.y + 0.012 : heightAt(x, z) + (pathDist(x, z) < 0 ? 0.10 : 0.05) + r() * 0.02, tip = floats ? 0 : 0.6;
     fallen.push({ m: place(x, y, z, r() * 6.28, 0.09 + r() * 0.08, (r() - 0.5) * tip, (r() - 0.5) * tip), c: BLOSSOM.mid.clone().lerp(BLOSSOM.accent, r()).multiplyScalar(0.8) });
   }
-  root.add(instanced(pb.geo(), petals, fallen, { cast: false }));
+  root.add(instanced(flat(pb.geo()), afloat(petals), fallen, { cast: false }));
   return root;
 }

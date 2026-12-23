@@ -30,6 +30,8 @@ const PLACES = {
     wade: { x: -8.4, z: -1.8, h: 0.9, run: 0.4, go: 0.3, zoom: 0.42 },
     west: { x: -44, z: 9.6, h: 1.4, zoom: 1.2 },
     aqueduct: { x: -21.6, z: -6.6, h: 0.5, zoom: 1.3 },
+    wheel: { x: -17.6, z: 5.4, h: 2.6, fx: -19, fz: 2.4, zoom: 0.85 },
+    gate: { x: -34.4, z: -0.6, h: 3.2, fx: -34.6, fz: -1, zoom: 0.95 },
   },
   glasswood: {
     key: { x: 3.4, z: 3.6, h: 4.4, fx: 3.0, fz: 2.0, zoom: 1.12 },

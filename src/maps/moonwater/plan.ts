@@ -47,6 +47,8 @@ export const POOLS: Pool[] = [
   { u: [-52, 2.6], v: [7.5, 21], y: LOWER, depth: 0.5 },
 ];
 export const waterLevel = (p: Pool) => p.y - SUNK;
+/** Metres the drowned lawn (the lowest water) has sunk, 0 to about 0.35. Set it at any time: the surface, its shore, its reflection, the lilies and the falls follow. */
+export const drained = { value: 0 };
 
 /** Where water leaves a terrace over the cliff edge. */
 export const BRINKS: { u: number; v: number; w: number }[] = [{ u: -19.4, v: 20.2, w: 3.8 }, { u: -5.4, v: 18.6, w: 3.0 }];
@@ -54,12 +56,16 @@ export const BRINKS: { u: number; v: number; w: number }[] = [{ u: -19.4, v: 20.
 export const CHANNEL = { u: -20, half: 0.42, v: [-52, -9.75] as P2, y: UPPER + 5.8 };
 
 export const BRIDGE = { u: -20, v: 0 };
+/** The great wheel in the canal, under the aqueduct's fall. `turning` runs from 0, still, to 1, full speed. */
+export const WHEEL = { u: -20, v: -5.2, axle: 2.6 }, turning = { value: 1 };
+/** The round gate at the head of the upper stairs. */
+export const GATE = { u: -34, v: -11.1 };
 export const URNS: P2[] = [[-40.4, -5.2], [-27.6, -5.2], [-40.4, 5.4], [2.6, -6.4], [-16.7, 2.9]];
 export const bridgeRise = (du: number) => 0.8 * (1 - Math.min(1, Math.abs(du) / 3.3) ** 2);
 
 /** True on stairs and the bridge, where nothing should grow. */
 export const built = (u: number, v: number) =>
-  (Math.abs(u - BRIDGE.u) < 3.7 && Math.abs(v - BRIDGE.v) < 2) || STAIRS.some((s) => Math.abs(u - s.u) < 2.5 && v > s.v - 0.9 && v < s.v + 2.7);
+  (Math.abs(u - BRIDGE.u) < 3.7 && Math.abs(v - BRIDGE.v) < 2) || (Math.abs(u - GATE.u) < 4.6 && Math.abs(v - GATE.v) < 0.8) || (Math.abs(Math.abs(u - WHEEL.u) - 2.7) < 1 && Math.abs(v - WHEEL.v) < 1.8) || STAIRS.some((s) => Math.abs(u - s.u) < 2.5 && v > s.v - 0.9 && v < s.v + 2.7);
 
 /** 0 on dry land, 1 at the full depth of a pool. */
 function dip(p: Pool, x: number, z: number, u: number, v: number, off: number): number {
