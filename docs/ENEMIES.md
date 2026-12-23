@@ -25,16 +25,23 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
 - **Readable:** an awake enemy has a thin light outline; a sleeping one has none, so its disguise holds. Every blow rocks the body, also one too light to interrupt it. The first of a group attacks as soon as it is awake.
 - **Leaving or falling:** those still standing walk home, mend and hide again. Beaten ones stay beaten. A cleared fight refills one level higher after 90 s with the hero far away.
 
+- **Prismsnail:** shows a line, then turns its beam toward the hero for two seconds and never back (an elite turns once more). Roll through it, run round
+  behind, or stand where rock stops it. Close up it gathers light and bursts in a circle. After either it droops for 1.7 s. Only one beam shines at a time.
+- **Geodling:** rears up and crushes a circle, then a ring runs out along the floor. Beaten, it cracks into two halves with a third of its health in all, which lunge along
+  a line. If both still stand after about 7 s they run to each other and close up at half health, but only once.
+
 ## Adding fights and enemies
 - Fights are data: `encounters` on a map, see `src/maps/autumn/encounters.ts`. Keep them out from under trees on the camera's side, where they are hard to see.
+- An enemy that appears mid-fight joins through `arena.join(enemy, beside)`; one that is replaced leaves through `vanish()`. What a body leaves behind is `crumble`.
+  Hide a part with `body.hide(name)`. Light that keeps hurting is in `src/enemies/beams.ts`.
 - A new enemy is a model at `public/models/enemies/<name>.glb`, a class like `src/enemies/rustling.ts` with `think` and `animate`, and a line in `KINDS` in `src/enemies/enemies.ts`.
 - The model is a node tree of rigid parts, each with its origin at the joint and unrotated at rest, facing -Y in Blender with its feet at 0. Limbs are named in pairs,
   `leg_x` with `shin_x` or `arm_x` with `hand_x`, slightly bent. `src/enemies/body.ts` merges the parts into one draw call and makes limbs, planted feet and falling apart from the names.
 - `node tools/fight.mjs --at=x,z` photographs a fight; with `--stats` it only plays it and prints who won and what hurt. 
 
 ## Enemies for the other maps
-Two for each map, each asking something different of the player. The models are finished and jointed; **how they fight below is a proposal**, and none of
-them is in play until someone writes its class. Colours are chosen against the ground they stand on: warm on snow, violet on sand.
+Two for each map, each asking something different of the player. The models are finished and jointed; **how they fight below is a proposal** until
+someone writes the class. In play so far: Prismsnail and Geodling. Colours are chosen against the ground they stand on: warm on snow, violet on sand.
 
 | Enemy | Map | Role | Attack idea | Opening |
 | --- | --- | --- | --- | --- |

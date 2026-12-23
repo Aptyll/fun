@@ -6,12 +6,13 @@ import type { Hero } from '../hero/hero';
 import type { CombatFx, Surface } from '../world/combatfx';
 import { BLOCKERS, edgeDist } from '../world/layout';
 import type { Telegraph, Telegraphs } from '../world/telegraph';
+import type { Beams } from './beams';
 import type { Hazards } from './hazards';
 import { Body, type Model } from './body';
 
 /** What an enemy can see and use. One per game, handed to every enemy. */
 export interface Arena {
-  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards;
+  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams;
   /** Every enemy still standing. */
   readonly crowd: readonly Enemy[];
   /**
@@ -19,6 +20,8 @@ export interface Arena {
    * `lands` says in how many seconds each blow will come down; `flies` that it comes even when the attacker is stopped, as a shell does.
    */
   turn(e: Enemy, lands?: readonly number[], flies?: boolean): boolean;
+  /** Brings in an enemy that appears in the middle of a fight. It belongs to the same wave as `beside`. */
+  join(e: Enemy, beside: Enemy): void;
   time: number;
   /** 0 to 1. */
   readonly rnd: () => number;
@@ -76,7 +79,7 @@ export abstract class Enemy implements Fighter {
   /** Bursts of its own material when it falls apart. */
   protected puffs = 1;
   private shove = new THREE.Vector3();
-  private lean = new THREE.Vector3(); private leaning = new THREE.Vector3(); // tilt away from blows, and how fast it changes
+  private slant = new THREE.Vector3(); private slanting = new THREE.Vector3(); // tilt away from blows, and how fast it changes
   private delay = 0; // before it reacts to being roused, so a pack does not move as one
   /** Its body has fallen apart and faded. */
   gone = false;
@@ -129,19 +132,27 @@ export abstract class Enemy implements Fighter {
   hurt(hit: Hit) {
     this.body.flash.value = 0.6;
     this.shove.add(hit.shove);
-    this.leaning.addScaledVector(hit.dir, 4.2 * Math.min(1.6, hit.power)).setY(0);
+    this.slanting.addScaledVector(hit.dir, 6.5 * Math.min(1.4, hit.power)).setY(0);
     if (hit.fatal) {
       this.drop();
       this.go('beaten');
       this.body.root.position.copy(this.pos);
-      this.body.burst(hit.shove, hit.power > 1.4 ? 1.35 : 1, this.arena.rnd, this.lasting);
-      for (let i = 0; i < this.puffs; i++) this.arena.fx.impact(T.copy(this.pos).setY(this.pos.y + this.height * (0.4 + i * 0.25)), { dir: new THREE.Vector3(hit.dir.x * 0.4, 1, hit.dir.z * 0.4), surface: this.surface, power: 1.4, floor: this.pos.y });
+      this.crumble(hit);
       return;
     }
     if (this.asleep) this.delay = 1e-3;
     else if (this.state === 'return') this.go('stalk');
     else if (this.stagger(hit)) { this.drop(); this.go('stagger'); }
   }
+
+  /** What the last blow leaves behind: by default all of its parts, scattered. */
+  protected crumble(hit: Hit) {
+    this.body.burst(hit.shove, hit.power > 1.4 ? 1.35 : 1, this.arena.rnd, this.lasting);
+    for (let i = 0; i < this.puffs; i++) this.arena.fx.impact(T.copy(this.pos).setY(this.pos.y + this.height * (0.4 + i * 0.25)), { dir: new THREE.Vector3(hit.dir.x * 0.4, 1, hit.dir.z * 0.4), surface: this.surface, power: 1.4, floor: this.pos.y });
+  }
+
+  /** Leaves at once and without a trace, because something else takes its place. Nobody counts it as beaten. */
+  protected vanish() { this.drop(); this.health.current = 0; this.body.root.visible = false; this.gone = true; }
 
   /** Strikes the hero if they still stand in the warned area. */
   protected blow(kind: string, push: number, power: number, share = 1) {
@@ -154,7 +165,7 @@ export abstract class Enemy implements Fighter {
     const { body } = this, { root } = body;
     body.flash.value = Math.max(0, body.flash.value - dt * 6);
     body.outlined = damp(body.outlined, this.hunting ? 1 : 0, 6, dt); // a sleeper keeps its disguise
-    if (this.health.dead) { this.gone = body.scatter(dt, floorAt); return; }
+    if (this.health.dead) { this.gone ||= body.scatter(dt, floorAt); return; }
     this.age += dt;
     if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) this.go('wake'); }
     this.want.set(0, 0, 0); this.pace = 0; this.face = null;
@@ -183,10 +194,10 @@ export abstract class Enemy implements Fighter {
 
   /** Every blow rocks the body for a moment, also one that breaks nothing. */
   private rock(dt: number) {
-    this.leaning.addScaledVector(this.lean, -190 * dt).multiplyScalar(Math.exp(-15 * dt));
-    this.lean.addScaledVector(this.leaning, dt).clampLength(0, 0.3);
-    const a = this.lean.length();
-    if (a > 1e-3) this.body.root.quaternion.premultiply(TILT.setFromAxisAngle(T.set(this.lean.z / a, 0, -this.lean.x / a), a));
+    this.slanting.addScaledVector(this.slant, -190 * dt).multiplyScalar(Math.exp(-15 * dt));
+    this.slant.addScaledVector(this.slanting, dt).clampLength(0, 0.3);
+    const a = this.slant.length();
+    if (a > 1e-3) this.body.root.quaternion.premultiply(TILT.setFromAxisAngle(T.set(this.slant.z / a, 0, -this.slant.x / a), a));
   }
 
   /** Heads along `dir`, bending around props that stand in the way. */

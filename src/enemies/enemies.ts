@@ -8,12 +8,15 @@ import type { Telegraphs } from '../world/telegraph';
 import { Bars } from './bars';
 import { loadModel, type Model } from './body';
 import type { Arena, Enemy, Rank } from './enemy';
+import { Beams } from './beams';
+import { Geodling } from './geodling';
 import { Hazards } from './hazards';
+import { Prismsnail } from './prismsnail';
 import { Rustling } from './rustling';
 import { Scrapjaw } from './scrapjaw';
 
 /** Every enemy the game knows. Its model is public/models/enemies/<name>.glb. */
-const KINDS = { rustling: Rustling, scrapjaw: Scrapjaw } satisfies Record<string, new (m: Model, a: Arena, x: number, z: number, heading: number, rank: Rank) => Enemy>;
+const KINDS = { rustling: Rustling, scrapjaw: Scrapjaw, prismsnail: Prismsnail, geodling: Geodling } satisfies Record<string, new (m: Model, a: Arena, x: number, z: number, heading: number, rank: Rank) => Enemy>;
 export type Kind = keyof typeof KINDS;
 
 /** One place where a fight happens. Everyone stands there from the start, disguised; each wave stirs when the one before is beaten. */
@@ -38,7 +41,7 @@ export class Enemies {
   private models: Partial<Record<Kind, Model>> = {};
   private all: Enemy[] = [];
   private standing: Enemy[] = [];
-  private hazards: Hazards; private bars: Bars;
+  private hazards: Hazards; private beams: Beams; private bars: Bars;
   private arena: Arena;
   private lastTurn = 0;
   private due: { by: Enemy; at: number; flies: boolean }[] = []; // blows on their way
@@ -48,11 +51,13 @@ export class Enemies {
   constructor(pipe: Pipeline, private scene: THREE.Object3D, glow: THREE.Object3D, private hero: Hero, fight: Combat, fx: CombatFx, warnings: Telegraphs) {
     const own = this;
     this.hazards = new Hazards(pipe, glow, fight, fx, warnings, hero);
+    this.beams = new Beams(pipe, glow);
     this.bars = new Bars(glow);
     this.arena = {
-      hero, fight, fx, warnings, hazards: this.hazards, rnd: rng(4711), time: 0,
+      hero, fight, fx, warnings, hazards: this.hazards, beams: this.beams, rnd: rng(4711), time: 0,
       get crowd() { return own.standing; },
       turn: (e, lands, flies) => this.turn(e, lands, flies),
+      join: (e, beside) => { this.add(e); this.fights.flatMap((f) => f.waves).find((w) => w.includes(beside))?.push(e); },
     };
     fight.on('revive', () => { this.hazards.clear(); for (const f of this.fights) this.rest(f); });
   }
@@ -74,7 +79,7 @@ export class Enemies {
     for (const e of this.all) e.dispose();
     this.due = []; this.all = []; this.standing = []; this.fights = [];
     this.hazards.clear();
-    this.heat = 0;
+    this.heat = 0; this.lastTurn = -1e9;
   }
 
   private fill(plan: Encounter, level: number): Fight {
@@ -86,10 +91,14 @@ export class Enemies {
   spawn(kind: Kind, x: number, z: number, rank: Rank = { level: 1, elite: false }, noLoot = false): Enemy {
     const e = new KINDS[kind](this.models[kind]!, this.arena, x, z, this.arena.rnd() * Math.PI * 2, rank);
     e.noLoot = noLoot;
+    this.add(e);
+    return e;
+  }
+
+  private add(e: Enemy) {
     this.all.push(e); this.standing.push(e);
     this.scene.add(e.body.root);
     this.arena.fight.add(e);
-    return e;
   }
 
   /** At most a few attack at once, and their blows land apart, so every warning can be read and dodged. */
@@ -146,6 +155,7 @@ export class Enemies {
     }
     if (this.standing.some((e) => e.health.dead)) this.standing = this.standing.filter((e) => !e.health.dead);
     this.hazards.update(t);
+    this.beams.update();
     this.bars.update(dt, this.standing);
     const near = this.standing.reduce((n, e) => n + (e.hunting ? e.nature.menace * (e.elite ? 2 : 1) : 0), 0);
     this.heat = this.hero.down ? 0 : Math.min(1, near);
