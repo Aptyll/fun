@@ -81,7 +81,8 @@ export default {
   },
   // The land ahead is built while the hero is still walking up to the bridge, see src/game/ahead.ts
   'the land behind a bridge is made ready on the way there, and that is the one walked into': async () => {
-    const { MAPS } = places, { ahead, portals, enemies, walker } = fun, here = () => places.world, { calm } = ahead.p, wrong = [];
+    const { MAPS } = places, { ahead, portals, enemies, walker } = fun, here = () => places.world, { calm, leads } = ahead.p, wrong = [];
+    ahead.p.leads = () => null; // the quest leads to the gate, which is another check
     const by = (from, to) => ({ here: MAPS[from], from: MAPS[from].roads[to], to: MAPS[to], onto: MAPS[to].roads[from] });
     const at = (c, d) => ({ x: c.x - Math.sin(c.heading) * d, z: c.z - Math.cos(c.heading) * d }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const road = MAPS.autumn.roads.bellfrost, step = (d) => ahead.update(MAPS.autumn, at(road, d), false);
@@ -127,8 +128,27 @@ export default {
       await portals.cross(by('bellfrost', 'autumn'));
       walker.stop();
       if (here() !== (await land)) wrong.push('A land begun but not finished was built a second time');
-    } finally { ahead.drop(); ahead.p.calm = calm; }
+    } finally { ahead.drop(); ahead.p.calm = calm; ahead.p.leads = leads; }
     return wrong.join('; ');
+  },
+  'on the way to the gate the land behind it is made ready first, and not the one across the bridge': async () => {
+    const { MAPS } = places, { ahead } = fun, { calm, leads } = ahead.p, begin = ahead.start, begun = [], yard = { x: -52, z: 9.2 }, bridge = MAPS.autumn.roads.bellfrost;
+    ahead.drop();
+    ahead.start = (to) => { begun.push(to.id); ahead.site = { to, off: new AbortController(), enough: new AbortController(), land: Promise.resolve(null), shown: Promise.resolve() }; };
+    const walk = (lead, open, ...to) => { ahead.drop(); begun.length = 0; ahead.p.leads = () => lead; ahead.update(MAPS.hearthwick, { x: 0, z: 0 }, false); ahead.update(MAPS.autumn, { x: 40, z: 40 }, open); for (const p of to) { ahead.update(MAPS.autumn, p, open); ahead.update(MAPS.autumn, p, open); } return begun.join(); };
+    try {
+      ahead.p.calm = () => true;
+      const near = { x: bridge.x, z: bridge.z + 5 }, between = { x: -40, z: -4 };
+      for (const [what, got, want] of [
+        ['to the shut gate, on the quest', walk('hearthwick', false, between, yard), 'hearthwick'],
+        ['to the open gate, on the quest', walk('hearthwick', true, between, yard), 'hearthwick'],
+        ['on the quest, but over the bridge', walk('hearthwick', true, between, near), 'hearthwick,bellfrost'],
+        ['with the lamp lit, to the bridge', walk('bellfrost', true, between, near), 'bellfrost'],
+        ['to a shut gate nobody has to go through', walk(null, false, yard), ''],
+        ['walking ashore', (ahead.drop(), begun.length = 0, ahead.p.leads = () => null, ahead.update(MAPS.autumn, { x: 40, z: 40 }, false), [43, 38, 33, 30, 25, 18, 10].forEach((z) => ahead.update(MAPS.hearthwick, { x: 0, z }, false)), begun.join()), ''],
+        ['and back again', (ahead.update(MAPS.hearthwick, { x: 0, z: 20 }, false), begun.join()), 'autumn'],
+      ]) if (got !== want) return `${what}: it made ready "${got}" instead of "${want}"`;
+    } finally { ahead.drop(); ahead.start = begin; ahead.p.calm = calm; ahead.p.leads = leads; }
   },
   'a land made ready ahead knows how many lamps its people carry': async () => {
     const { lampsCarried } = fun, home = places.world.map.id, wrong = [];

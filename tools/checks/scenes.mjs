@@ -39,6 +39,7 @@ const play = async (name, at) => {
   await new Promise((r) => setTimeout(r));
   if (!ended) return 'The scene never ended';
   if (at === undefined && jump > 0.3) return `The hero jumped ${jump.toFixed(1)} m in view`;
+  { const note = document.querySelector('#newability'), had = note.classList.contains('on'); note.classList.add('on'); const seen = getComputedStyle(note).opacity !== '0'; note.classList.toggle('on', had); if (seen) return 'A new ability covers the first look after the scene'; }
   if (fun.input.paused) return 'The controls stayed off';
   if (root.dataset.scene !== undefined) return 'The health bar stayed hidden';
   if (hero.staged || hero.life !== 1) return 'The hero kept a pose or the glow of the scene';

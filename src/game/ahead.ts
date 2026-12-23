@@ -4,12 +4,15 @@ import type { Pipeline } from '../render/pipeline';
 import { draw } from '../ui/mist';
 import { behindVeil, build, inPassing, Land, type Pace } from '../world/land';
 import { World } from '../world/world';
+import { deckAt } from '../world/causeway';
 import { beyond, type Crossing, crossings } from './crossing';
 
 /** Metres to a bridge or gate: where building begins, and where the hero is so far off again that it was for nothing. */
 const START = 34, DROP = 52;
 /** How much closer than before the hero must have come. Someone who has just walked ashore stands near the way back, but isn't going there. */
 const COMING = 6;
+/** So close to a bridge the hero means to cross it, wherever the quest leads. */
+const NEAR = 12;
 
 interface Site {
   to: MapDef;
@@ -33,25 +36,29 @@ export class Ahead {
   private map: MapDef | null = null;
   private ways: { way: Crossing; far: number }[] = [];
 
-  /** `calm` tells whether nothing is going on that a dropped frame would spoil, `lamps` how many people carry on a map. `begin` runs once for each land begun, `spoilt` after one was built in vain. */
-  constructor(private p: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; pipe: Pipeline; calm: () => boolean; lamps: (map: string) => number; begin: (to: MapDef) => void; spoilt: () => void }) {}
+  /** `calm` tells whether nothing is going on that a dropped frame would spoil, `leads` names the land the quest leads to next, `lamps` how many people carry on a map. `begin` runs once for each land begun, `spoilt` after one was built in vain. */
+  constructor(private p: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; pipe: Pipeline; calm: () => boolean; leads: () => string | null; lamps: (map: string) => number; begin: (to: MapDef) => void; spoilt: () => void }) {}
 
   /** The land that is being made ready, or is. */
   get next() { return this.site?.to ?? null; }
 
   /** Call every frame. `open` is whether this land's gate can be walked through. */
   update(map: MapDef, hero: { x: number; z: number }, open: boolean) {
-    const gate = beyond(map);
+    const gate = beyond(map), away = (c: { x: number; z: number }) => Math.hypot(hero.x - c.x, hero.z - c.z);
     if (map !== this.map) { this.map = map; this.ways = [...crossings(map), ...(gate ? [gate] : [])].map((way) => ({ way, far: 0 })); }
+    const lead = this.p.leads();
     let best: MapDef | null = null, least = START, held = Infinity;
     for (const w of this.ways) {
-      const { from, to } = w.way, d = Math.hypot(hero.x - from.x, hero.z - from.z);
-      w.far = Math.max(w.far, d);
-      if (from === map.gate && !open) continue;
+      const { from, to } = w.way, d = away(from), led = to.id === lead;
+      // out on the bridge the count starts over: whoever comes ashore over it walks past its end, and is not on the way back
+      const far = (w.far = from !== map.gate && deckAt(from, hero.x, hero.z).along > 0 ? d : Math.max(w.far, d));
       if (to === this.next) held = d;
-      if (d < least && d < w.far - COMING) { least = d; best = to; }
+      if (from === map.gate && !open && !led) continue; // behind a shut gate only what the hero is about to open it for
+      if (d >= START || d >= far - COMING) continue;
+      const rank = led ? Math.min(d, NEAR) : d; // first the bridge at the hero's feet, then where the quest leads, then what is nearest
+      if (rank < least) { least = rank; best = to; }
     }
-    if (this.site && (held > DROP || (best && best !== this.next && held > START))) this.drop();
+    if (this.site && (held > DROP || (best && best !== this.next && (held > START || least <= NEAR)))) this.drop();
     if (best && !this.site && this.p.calm()) this.start(best);
   }
 

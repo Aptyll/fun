@@ -8,6 +8,7 @@ import { Limelight, type Drama } from './sky/limelight';
 import { Quality } from './render/quality';
 import { SunShadow } from './render/shadow';
 import { openHouse, send } from './render/usher';
+import { leadsTo } from './quests/goals';
 import { after, depth, FIRST, MAPS, ROUTE } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets, prefetch, spare } from './world/assets';
@@ -321,6 +322,7 @@ async function start() {
   const ahead = new Ahead({
     renderer, scene, pipe,
     calm: () => !enemies.heat && !boss.now?.fighting && !boss.dread && !stage.on,
+    leads: () => leadsTo(world.map.id),
     lamps: lampsCarried,
     begin: (to) => void Enemies.fetch(to.encounters).catch(() => {}),
     spoilt: () => clear(),
