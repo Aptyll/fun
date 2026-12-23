@@ -15,10 +15,10 @@ export const ENCOUNTERS: Encounter[] = [
     ],
   },
   // side paths
-  { at: [-4, 15.6], wake: 8, waves: [[{ kind: 'scrapjaw', x: -0.4, z: 16 }]] },
+  { at: [-4, 15.6], wake: 8, waves: [[{ kind: 'scrapjaw', x: -0.4, z: 16, life: { does: 'scrap', way: -1.1 } }]] },
   {
     at: [-21.6, -13], wake: 7.5, level: 2, waves: [
-      [{ kind: 'rustling', x: -20.6, z: -10.8 }, { kind: 'rustling', x: -18.2, z: -14.6 }, { kind: 'rustling', x: -21.4, z: -14.8 }, { kind: 'lampwright', x: -17, z: -12.4 }],
+      [{ kind: 'rustling', x: -20.6, z: -10.8 }, { kind: 'rustling', x: -19.1, z: -14, life: { does: 'nest', way: -1.2 } }, { kind: 'rustling', x: -21.4, z: -14.8 }, { kind: 'lampwright', x: -17, z: -12.4, life: { does: 'watch', way: -1.2, to: [-20.45, -13.7, 1.8] } }],
       [{ kind: 'ruinbound', x: -26, z: -15.4 }, { kind: 'rustling', x: -23.4, z: -13.8 }, { kind: 'rustling', x: -24.4, z: -12.2 }],
     ],
   },

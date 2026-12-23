@@ -132,7 +132,7 @@ export class Scrapjaw extends Enemy {
   }
 
   protected animate(dt: number) {
-    const { body, state, age } = this, t = this.arena.time, seed = this.home.x + this.home.z * 1.3, hidden = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
+    const { body, state, age } = this, t = this.arena.time, seed = this.home.x + this.home.z * 1.3, hidden = this.hiding, v = Math.hypot(this.vel.x, this.vel.z);
     const load = state === 'load' ? ease(0, LOAD, age) : 0, brace = state === 'load' ? ease(0, 0.26, age) : 0, recoil = state === 'recoil' ? Math.exp(-age * 6) : 0;
     const drop = state === 'bite' ? ease(OPEN - DROP, OPEN, age) : 0, open = state === 'bite' ? ease(0, 0.2, age) * (0.92 + 0.08 * ease(0.2, OPEN, age)) * (1 - drop) : 0, snap = state === 'chewed' ? 1 - ease(AFTER * 0.6, AFTER, age) : 0, hit = state === 'stagger' ? 1 - ease(0.2, 0.75, age) : 0;
     this.sink = damp(this.sink, hidden ? 1 : brace * 1.35 + recoil * 0.5 + snap * 0.45 + hit * 0.35, hidden ? 3 : state === 'wake' ? 6 : 18, dt);

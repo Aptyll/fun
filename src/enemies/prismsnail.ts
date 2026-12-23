@@ -149,7 +149,7 @@ export class Prismsnail extends Enemy {
   override dispose() { this.beam.out(); super.dispose(); }
 
   protected animate(dt: number) {
-    const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.3 + this.home.z, hidden = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
+    const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.3 + this.home.z, hidden = this.hiding, v = Math.hypot(this.vel.x, this.vel.z);
     const charge = state === 'charge' ? ease(0, CHARGE, age) : 0, sweep = state === 'sweep' ? 1 : 0, gather = state === 'gather' ? ease(0, GATHER, age) : 0;
     const tired = state === 'tired' ? ease(0, 0.3, age) * (1 - ease(TIRED - 0.4, TIRED, age)) : 0, hit = state === 'stagger' ? 1 - ease(0.3, 0.9, age) : 0;
     this.tucked = damp(this.tucked, hidden ? 1 : gather * 0.75 + hit * 0.6, hidden ? 3 : 7, dt);
