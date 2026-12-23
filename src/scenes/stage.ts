@@ -53,6 +53,7 @@ export class Stage {
   private t = 0;
   private cue = 0;
   private leaving = false;
+  private began = 0; // by the clock on the wall, so a slow computer does not take longer to let the player skip
   private closing = false; // black is falling, and the scene follows
   private last = 0; // when a key was last heard, since a controller's Start button arrives twice
   private done: (() => void) | null = null;
@@ -87,6 +88,7 @@ export class Stage {
     this.now?.end(true);
     this.done?.();
     this.t = this.cue = 0;
+    this.began = performance.now();
     this.leaving = this.closing = false;
     this.now = script(this.set());
     this.curtain.raise();
@@ -97,7 +99,7 @@ export class Stage {
   /** Any key, click or button while a scene plays: the first one shows how to skip, the next one skips. */
   nudge() {
     const now = performance.now();
-    if (!this.now || this.leaving || this.t < (this.now.quiet ?? QUIET) || now - this.last < AGAIN) return;
+    if (!this.now || this.leaving || now - this.began < (this.now.quiet ?? QUIET) * 1000 || now - this.last < AGAIN) return;
     this.last = now;
     if (this.curtain.asking) this.leave(); else this.curtain.ask();
   }

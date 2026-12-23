@@ -71,9 +71,9 @@ async function playLive() {
     });
     await check('two key presses skip the opening', async () => {
       await until('No opening scene began', () => fun.stage.on && fun.input.paused, null, 20000);
-      await page.waitForTimeout(3000); // nothing skips in the first moment
-      for (let i = 0; i < 6 && await page.evaluate(() => fun.stage.on); i++) { await page.keyboard.press('Space'); await page.waitForTimeout(1500); }
-      await until('The opening went on after pressing Space again and again', () => !fun.stage.on && !fun.input.paused, null, 10000);
+      await page.waitForTimeout(1000); // nothing skips in the first moment
+      for (let i = 0; i < 12 && await page.evaluate(() => fun.stage.on); i++) { await page.keyboard.press('Space'); await page.waitForTimeout(1500); }
+      await until('The opening went on after pressing Space again and again', () => !fun.stage.on && !fun.input.paused, null, 20000);
     });
     await check('D walks the hero to the right', async () => {
       const x = await page.evaluate(() => fun.hero.pos.x);
