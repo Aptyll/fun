@@ -18,6 +18,7 @@ Click or hold to walk, or use WASD. Scroll zooms. H takes a hit and J heals, unt
 | `src/render/pipeline.ts` | HDR frame: world, contact shading, layered mist, glow effects, bloom, colour grade |
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
 | `src/world/layout.ts` | The map as data: cliff outline, paths, heights |
+| `src/world/light.ts` | Where sun pools fall: edit the list to move or add light |
 | `src/world/*` | Terrain, foliage, props and effects built from that layout |
 | `src/game/hero.ts` | Movement, collision and code-driven animation |
 | `src/game/health.ts` | Hit points, for the hero and later for enemies |

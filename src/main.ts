@@ -3,6 +3,7 @@ import { Pipeline } from './render/pipeline';
 import { U } from './render/material';
 import { loadAssets } from './world/assets';
 import { heightAt, TELEPORTER } from './world/layout';
+import { SUN_RECT, sunMap } from './world/light';
 import { buildTerrain } from './world/terrain';
 import { buildFoliage, thinGrass } from './world/foliage';
 import { buildProps, lampHead, LAMPS } from './world/props';
@@ -35,7 +36,7 @@ sun.shadow.normalBias = 0.05;
 sun.shadow.radius = 2.4;
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 });
 scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight(new THREE.Color(0.50, 0.44, 0.78), new THREE.Color(0.55, 0.24, 0.14), 0.95));
+scene.add(new THREE.HemisphereLight(new THREE.Color(0.44, 0.42, 0.80), new THREE.Color(0.50, 0.23, 0.16), 0.72));
 
 function environment() {
   // soft gradient studio so metal has something to reflect
@@ -81,8 +82,10 @@ function resize() {
 async function start() {
   const A = await loadAssets();
   U.uNoise.value = A.noise;
+  U.uSunMap.value = sunMap();
+  U.uSunRect.value.copy(SUN_RECT);
   scene.environment = environment();
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.42;
   scene.add(buildTerrain(A), buildProps(A), buildFoliage(A), buildFallingLeaves());
   const hero = new Hero(A);
   scene.add(hero.root);

@@ -7,7 +7,7 @@ All models and textures are original.
 
 ## Done
 - [x] World: cliff outline, paving, ruins, machinery, trees, grass, shrubs, fallen leaves
-- [x] Light: amber sun, violet fill, soft shadows, drifting shade, teleporter and lamp light
+- [x] Light: amber sun in hand-placed pools (`src/world/light.ts`), deep violet shade, soft shadows, bright hero edge, teleporter and lamp light
 - [x] Air: contact shading, layered mist, glow, sun shafts, colour grade
 - [x] Life: wind, falling leaves, teleporter energy, walking hero with cape
 - [x] Health bar, and rules for a minimal HUD in `docs/HUD.md`
