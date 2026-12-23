@@ -26,6 +26,8 @@ const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 
 /** What the brush holds: leaves from shade to light, a second kind of leaf, wood and stone, and cloth or metal that catches the eye. */
 let brush: { leaf: RGB[]; other: RGB[]; body: RGB; bright: RGB } = { leaf: [], other: [], body: [0, 0, 0], bright: [0, 0, 0] };
+/** Whether the great lamp of the land burns again. */
+let awake = false;
 /** Where the light stands, in pixels. */
 let light = { x: 0, y: 0 };
 
@@ -68,6 +70,7 @@ const maple: Shape = (g, x, y, s) => {
   const lean = between(-0.12, 0.12) * s;
   line(g, s * 0.055, [x, y + 4, x + lean * 0.2, y - s * 0.3, x + lean, y - s * 0.62]);
   line(g, s * 0.03, [x + lean * 0.4, y - s * 0.35, x + s * 0.12, y - s * 0.45, x + s * 0.24, y - s * 0.6]);
+  blob(g, x + lean, y - s * 0.68, s * 0.17); // the trunk always ends in leaves
   for (let i = 0; i < 9; i++) blob(g, x + lean + between(-0.33, 0.33) * s, y - s * between(0.58, 0.88), s * between(0.1, 0.19));
 };
 const fir: Shape = (g, x, y, s) => {
@@ -142,19 +145,36 @@ const crystal: Shape = (g, x, y, s) => {
   for (const [a, b] of [[-0.42, 0.62], [0.4, 0.6], [-0.2, 0.86], [0.2, 0.84]]) line(g, s * 0.035, [x - s * 0.03, y - s * 0.4, x + a * s * 0.4, y - s * 0.5, x + a * s, y - b * s]);
   for (let i = 0; i < 120; i++) { const a = between(0, 6.283), d = Math.sqrt(rnd()), cx = x + Math.cos(a) * d * s * 0.52, cy = y - s * 0.76 + Math.sin(a) * d * s * 0.25, r = s * between(0.035, 0.085), t = between(0, 3); g.fillStyle = css(mix(brush.leaf[0], brush.leaf[2], THREE.MathUtils.clamp(0.5 - Math.sin(a) * d * 0.5 + between(-0.3, 0.3), 0, 1))); poly(g, [0, 1, 2, 3, 4].flatMap((k) => [cx + Math.cos(t + k * 1.257) * r * (k % 2 ? 0.75 : 1.2), cy + Math.sin(t + k * 1.257) * r * (k % 2 ? 0.7 : 1)])); }
 };
-/** Hearthwick: round homes about the great lamp. */
+/** One home of Hearthwick: two unequal hands of rope that curve toward each other, the round board between them, and the way through left open. `d` is the side of the larger hand. */
+const hold = (g: G, x: number, y: number, s: number, d: 1 | -1) => {
+  const { body, bright } = brush, straw = mix(body, bright, 0.36), at = (side: number, h: number, p: [number, number]): [number, number] => [x + side * p[0] * s, y - p[1] * s * h];
+  const hand = (side: number, h: number) => {
+    // from the outer foot over the back to the tip, and from the tip down the hollow of the hand; ropes run between the two
+    const back: [number, number][] = [[1.04, -0.05], [1.3, 0.62], [0.86, 1.16], [0.2, 1.0]], palm: [number, number][] = [[0.3, -0.05], [0.42, 0.3], [0.44, 0.62], [0.24, 0.8]];
+    const curve = (k: number) => back.map((p, i) => at(side, h, [p[0] + (palm[i][0] - p[0]) * k, p[1] + (palm[i][1] - p[1]) * k])), [p, q] = [curve(0), curve(1)];
+    g.fillStyle = css(mix(body, straw, 0.35)); g.beginPath(); g.moveTo(...p[0]); g.bezierCurveTo(...p[1], ...p[2], ...p[3]); g.lineTo(...q[3]); g.bezierCurveTo(...q[2], ...q[1], ...q[0]); g.closePath(); g.fill();
+    for (let i = 0; i <= 6; i++) { const c = curve(i / 6.4 + 0.03); g.strokeStyle = css(mix(straw, body, i / 8)); g.lineWidth = s * 0.07; g.lineCap = 'round'; g.beginPath(); g.moveTo(...c[0]); g.bezierCurveTo(...c[1], ...c[2], ...c[3]); g.stroke(); }
+  };
+  line(g, s * 0.03, [x - d * s * 0.05, y, x - d * s * 0.05, y - s * 0.62]);
+  g.fillStyle = css(mix(body, bright, 0.7)); g.beginPath(); g.ellipse(x - d * s * 0.05, y - s * 0.66, s * 0.165, s * 0.185, 0, 0, 7); g.fill();
+  g.strokeStyle = css(body); g.lineWidth = s * 0.03; g.stroke();
+  hand(d, 1.0); hand(-d, 0.76);
+  g.fillStyle = g.strokeStyle = css(body);
+};
+/** Hearthwick: its homes stand about the great lamp, which burns once it has been lit again. */
 const village: Shape = (g, x, y, s) => {
-  for (const [d, k] of [[-1.5, 0.5], [-0.86, 0.68], [0.8, 0.62], [1.42, 0.5]]) {
-    const w = s * k * 0.62, h = s * k * 0.86, c = x + d * s;
-    g.beginPath(); g.moveTo(c - w, y + 6); g.bezierCurveTo(c - w * 1.08, y - h * 0.8, c - w * 0.42, y - h * 1.1, c + w * 0.1, y - h); g.bezierCurveTo(c + w * 0.7, y - h * 0.92, c + w * 1.04, y - h * 0.5, c + w, y + 6); g.fill();
-    line(g, s * 0.035, [c + w * 0.2, y - h * 0.9, c + w * 0.2, y - h * 1.35]);
-  }
+  hold(g, x - s * 1.2, y, s * 0.72, -1); hold(g, x + s * 1.02, y, s * 0.56, 1);
   cut(g, x, y, s, [-0.2, -0.05, -0.14, 0.05, -0.05, 0.1, -0.035, 0.7, 0.035, 0.7, 0.05, 0.1, 0.14, 0.05, 0.2, -0.05]);
   cut(g, x, y, s, [-0.08, 0.68, -0.13, 0.9, 0.13, 0.9, 0.08, 0.68]); cut(g, x, y, s, [-0.18, 0.89, 0, 1.06, 0.18, 0.89]);
+  if (!awake) return;
+  const glow = g.createRadialGradient(x, y - s * 0.8, 0, x, y - s * 0.8, s * 1.5);
+  for (const [k, a] of [[0, 0.9], [0.1, 0.5], [0.4, 0.16], [1, 0]]) glow.addColorStop(k, `rgb(255 190 92 / ${a})`);
+  g.fillStyle = glow; g.fillRect(x - s * 1.5, y - s * 2.3, s * 3, s * 3);
+  g.fillStyle = '#ffe3a0'; cut(g, x, y, s, [-0.055, 0.71, -0.095, 0.87, 0.095, 0.87, 0.055, 0.71]);
 };
 
 /** How a land is seen from afar. `far` is the line of its horizon: 0 to 1 over x, 0 to 1 up. */
-interface Land { mark: Shape; at: [x: number, size: number]; far: (x: number, row: number) => number; grow: Shape[]; crowd: number; near: Shape[]; light: [x: number, y: number, r: number]; disc?: number; drift: Drift; sky: [top: string, middle: string, low: string, glow: string]; leaf: string[]; other?: string[]; ground: [shade: string, light: string]; dark: string; bright: string }
+interface Land { mark: Shape; /** Half as wide as this many times its height, if it needs more room than most. */ wide?: number; at: [x: number, size: number]; far: (x: number, row: number) => number; grow: Shape[]; crowd: number; near: Shape[]; light: [x: number, y: number, r: number]; disc?: number; drift: Drift; sky: [top: string, middle: string, low: string, glow: string]; leaf: string[]; other?: string[]; ground: [shade: string, light: string]; dark: string; bright: string }
 export type Drift = 'leaf' | 'snow' | 'petal' | 'sand' | 'mote';
 
 const wave = (x: number, row: number) => Math.sin(x * 5 + row * 2.3) * 0.5 + Math.sin(x * 11.3 + row * 5.1) * 0.25 + Math.sin(x * 23 + row) * 0.1;
@@ -166,7 +186,7 @@ const hills = (x: number, row: number) => 0.35 + wave(x, row) * 0.4;
 
 export const VISTAS: Record<string, Land> = {
   autumn: { mark: arch, at: [0.66, 118], far: mesas, grow: [maple, maple, pillar], crowd: 11, near: [maple], light: [0.66, 0.5, 0.5], drift: 'leaf', sky: ['#33213f', '#8d4f68', '#e39a68', '#ffdca6'], leaf: ['#74281c', '#cf5a22', '#fbb045'], ground: ['#4b2b3a', '#d58a4c'], dark: '#22142a', bright: '#c9804a' },
-  hearthwick: { mark: village, at: [0.66, 104], far: hills, grow: [maple], crowd: 7, near: [maple], light: [0.66, 0.5, 0.46], drift: 'leaf', sky: ['#262447', '#655a94', '#d3a09a', '#ffdfae'], leaf: ['#64301f', '#b8602b', '#efab4c'], ground: ['#3b3354', '#b08a7c'], dark: '#1b1732', bright: '#e8b070' },
+  hearthwick: { mark: village, wide: 2.3, at: [0.665, 122], far: hills, grow: [maple], crowd: 7, near: [maple], light: [0.665, 0.5, 0.46], drift: 'leaf', sky: ['#262447', '#655a94', '#d3a09a', '#ffdfae'], leaf: ['#64301f', '#b8602b', '#efab4c'], ground: ['#3b3354', '#b08a7c'], dark: '#1b1732', bright: '#e8b070' },
   bellfrost: { mark: bell, at: [0.655, 132], far: peaks, grow: [fir], crowd: 24, near: [fir], light: [0.66, 0.46, 0.46], drift: 'snow', sky: ['#26346a', '#6a7fbd', '#e2b6c6', '#ffe9df'], leaf: ['#24405e', '#5c83a4', '#eef5ff'], ground: ['#5b6fa6', '#eef4ff'], dark: '#18224a', bright: '#c98a3c' },
   moonwater: { mark: bridge, at: [0.64, 92], far: hills, grow: [willow], crowd: 8, near: [willow], light: [0.64, 0.36, 0.5], disc: 0.105, drift: 'petal', sky: ['#0b1c36', '#22506f', '#7fb0c4', '#e4f2f6'], leaf: ['#123648', '#37808a', '#9adcc6'], other: ['#33306e', '#7a62b8', '#d3b4f0'], ground: ['#123546', '#63a3aa'], dark: '#0a182c', bright: '#e8d9a8' },
   reach: { mark: ship, at: [0.65, 150], far: dunes, grow: [], crowd: 0, near: [], light: [0.62, 0.5, 0.56], drift: 'sand', sky: ['#372c60', '#a5689a', '#f3b27a', '#ffe5ae'], leaf: ['#5a3a2a', '#a07038', '#e8b860'], ground: ['#91553c', '#f7cc84'], dark: '#2a1936', bright: '#4f9c98' },
@@ -175,16 +195,16 @@ export const VISTAS: Record<string, Land> = {
 export const land = (id: string) => VISTAS[id] ?? VISTAS.autumn;
 
 /** Paints the land called `id`. In the middle, low down, the ground stays dark and clear, for a small flame. */
-export function paint(id: string): HTMLCanvasElement {
-  seed = 7;
-  const L = land(id), [c, g] = sheet(W, H), [top, middle, low, lit] = L.sky.map(hex), [shade, sunny] = L.ground.map(hex), dark = hex(L.dark), leaf = L.leaf.map(hex), other = (L.other ?? L.leaf).map(hex), [lx, ly, lr] = L.light;
+export function paint(id: string, lit = false): HTMLCanvasElement {
+  seed = 7; awake = lit;
+  const L = land(id), [c, g] = sheet(W, H), [top, middle, low, shine] = L.sky.map(hex), [shade, sunny] = L.ground.map(hex), dark = hex(L.dark), leaf = L.leaf.map(hex), other = (L.other ?? L.leaf).map(hex), [lx, ly, lr] = L.light;
   light = { x: lx * W, y: ly * H };
 
   // the sky: dark above, where the name stands, and lightest behind the landmark
   const sky = g.createLinearGradient(0, 0, 0, H * 0.62);
   sky.addColorStop(0, css(top)); sky.addColorStop(0.55, css(middle)); sky.addColorStop(1, css(mix(middle, low, 0.8)));
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  const glow = (to: G, r: number, a: number, col = lit) => { const f = to.createRadialGradient(light.x, light.y, 0, light.x, light.y, r); f.addColorStop(0, css(col, a)); f.addColorStop(0.25, css(mix(col, low, 0.35), a * 0.62)); f.addColorStop(0.6, css(low, a * 0.2)); f.addColorStop(1, css(low, 0)); to.fillStyle = f; to.fillRect(0, 0, W, H); };
+  const glow = (to: G, r: number, a: number, col = shine) => { const f = to.createRadialGradient(light.x, light.y, 0, light.x, light.y, r); f.addColorStop(0, css(col, a)); f.addColorStop(0.25, css(mix(col, low, 0.35), a * 0.62)); f.addColorStop(0.6, css(low, a * 0.2)); f.addColorStop(1, css(low, 0)); to.fillStyle = f; to.fillRect(0, 0, W, H); };
   glow(g, lr * W, 0.95);
   /** A bank of cloud or mist across the picture. */
   const bank = (col: RGB, grain: number, a: number, y: number, h: number, from?: number, to?: number) => {
@@ -194,7 +214,7 @@ export function paint(id: string): HTMLCanvasElement {
     q.globalCompositeOperation = 'destination-in'; q.fillStyle = f; q.fillRect(0, 0, 320, 120);
     g.globalAlpha = a; g.drawImage(t, 0, y, W, h); g.globalAlpha = 1;
   };
-  bank(mix(middle, top, 0.5), 5, 0.55, -H * 0.1, H * 0.5); bank(mix(low, lit, 0.5), 4, 0.5, H * 0.08, H * 0.42, 0.5, 0.8); bank(mix(middle, low, 0.7), 7, 0.45, H * 0.2, H * 0.3, 0.46, 0.7);
+  bank(mix(middle, top, 0.5), 5, 0.55, -H * 0.1, H * 0.5); bank(mix(low, shine, 0.5), 4, 0.5, H * 0.08, H * 0.42, 0.5, 0.8); bank(mix(middle, low, 0.7), 7, 0.45, H * 0.2, H * 0.3, 0.46, 0.7);
   if (L.disc) { // a full moon
     const r = L.disc * H, { x, y } = light, f = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
     f.addColorStop(0, '#fffdf2'); f.addColorStop(0.75, '#e6eff4'); f.addColorStop(1, '#c4d8e6'); g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
@@ -223,11 +243,19 @@ export function paint(id: string): HTMLCanvasElement {
       const [mx, ms] = L.at, x = mx * W, y = Math.max(height(x - ms * 0.4), height(x + ms * 0.4), height(x)) + 5;
       q.fillStyle = css(body); q.beginPath(); q.moveTo(x - ms * 2.4, H); q.bezierCurveTo(x - ms * 1.7, y + ms * 0.2, x - ms, y, x, y); q.bezierCurveTo(x + ms, y, x + ms * 1.7, y + ms * 0.2, x + ms * 2.4, H); q.fill();
       const ink = brush, draw = (col: RGB, bright: RGB, dy: number) => { seed = 99; q.fillStyle = q.strokeStyle = css(col); brush = { ...ink, body: col, bright }; L.mark(q, x, y + dy, ms); };
-      draw(mix(sun, lit, 0.55), mix(sun, lit, 0.7), -2.5); draw(mix(ink.body, dark, 0.25), ink.bright, 0); brush = ink;
+      draw(mix(sun, shine, 0.55), mix(sun, shine, 0.7), -2.5); draw(mix(ink.body, dark, 0.25), ink.bright, 0); brush = ink;
+      // the ground in front covers its feet
+      if (L.drift === 'sand') { q.fillStyle = css(body); q.beginPath(); q.ellipse(x, y + ms * 0.2, ms * 1.7, ms * 0.17, 0, 0, 7); q.fill(); }
+      for (let i = 0; i < ms * (L.wide ?? 1.5); i++) {
+        const fx = x + between(-1, 1) * ms * (L.wide ?? (L.mark === crystal ? 0.7 : 1.75)), lift = y + ms * 0.04 + Math.max(0, Math.abs(fx - x) / ms - (L.wide ? 1.5 : 0.6)) ** 2 * ms * 0.12, tone = mix(body, sun, between(0.05, 0.75));
+        q.fillStyle = q.strokeStyle = css(tone);
+        if (L.drift === 'snow' || L.drift === 'sand') { q.beginPath(); q.ellipse(fx, lift + between(2, 10), between(8, 30), between(3, 8), 0, 0, 7); q.fill(); }
+        else line(q, between(1.2, 2.6), [fx, lift + 5, fx + between(-2, 2), lift - 2, fx + between(-4, 5), lift - between(3, 11)]);
+      }
     }
     q.fillStyle = q.strokeStyle = css(brush.body);
     if (row > 0 && L.grow.length) for (let i = 0; i < L.crowd * (row === 1 ? 1.4 : 1); i++) {
-      const x = rnd() * W, clear = Math.abs(x - L.at[0] * W) < L.at[1] * (row === 1 ? 0.75 : 1.5) || (row === 3 && Math.abs(x - W / 2) < 230);
+      const x = rnd() * W, clear = Math.abs(x - L.at[0] * W) < L.at[1] * (L.wide ?? (row === 1 ? 0.75 : 1.5)) || (row === 3 && Math.abs(x - W / 2) < 230);
       q.fillStyle = q.strokeStyle = css(brush.body);
       if (!clear) L.grow[i % L.grow.length](q, x, height(x) + 4, (26 + row * 26) * between(0.75, 1.3));
     }
@@ -236,7 +264,7 @@ export function paint(id: string): HTMLCanvasElement {
     glow(q, W * 0.3, 0.34 - row * 0.07);
     const foot = q.createLinearGradient(0, base - high * 0.4, 0, base + H * 0.16); foot.addColorStop(0, css(air, 0)); foot.addColorStop(1, css(mix(air, low, 0.5), 0.66 - row * 0.13)); q.fillStyle = foot; q.fillRect(0, 0, W, H);
     g.drawImage(s, 0, 0);
-    bank(mix(mix(middle, low, 0.7), lit, 0.18), 5 + row, 0.62 - row * 0.1, base - H * 0.06, H * 0.22, 0.4, 0.75);
+    bank(mix(mix(middle, low, 0.7), shine, 0.18), 5 + row, 0.62 - row * 0.1, base - H * 0.06, H * 0.22, 0.4, 0.75);
   }
 
   // a dark, clear place for a small flame, and the ground it stands over: the darkest row, framing both sides
@@ -247,7 +275,8 @@ export function paint(id: string): HTMLCanvasElement {
   for (let i = 0; i < 260; i++) { const x = rnd() * W, d = rnd() ** 2 * H * 0.1; g.strokeStyle = css(mix(front, shade, between(0.2, 0.6)), 0.3); line(g, between(2, 6), [x, edge(x) + d + 4, x + between(12, 46), edge(x + 30) + d + 4]); }
   brush = { leaf: leaf.map((v, i) => mix(v, dark, 0.8 - i * 0.12)), other: other.map((v, i) => mix(v, dark, 0.8 - i * 0.12)), body: front, bright: front };
   g.fillStyle = g.strokeStyle = css(front);
-  if (L.near.length) for (const [x, s] of [[0.02, 330], [0.115, 210], [0.905, 230], [0.99, 350]]) { g.fillStyle = g.strokeStyle = css(front); L.near[0](g, x * W, edge(x * W) + 8, s); }
+  seed = 41;
+  if (L.near.length) for (const [x, s] of [[0.02, 330], [0.115, 210], [0.93, 215], [0.99, 350]]) { g.fillStyle = g.strokeStyle = css(front); L.near[0](g, x * W, edge(x * W) + 8, s); }
   return c;
 }
 

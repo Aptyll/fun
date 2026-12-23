@@ -90,11 +90,11 @@ export function gather(host: HTMLElement, light: Light, at: Spot, ms: number) {
   return done(c.animate(calm() ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'scale(4.6)', opacity: 0, easing: 'cubic-bezier(.2, .3, .4, 1)' }, { transform: 'scale(1.6)', opacity: 0.95, offset: 0.5, easing: 'cubic-bezier(.4, 0, .4, 1)' }, { transform: 'scale(.36)', opacity: 1 }], { duration: ms, fill: 'both' }), ms).then(() => c);
 }
 
-/** The land ahead, with its air moving. */
-export function view(id: string): HTMLElement {
+/** The land ahead, with its air moving. `lit`: its great lamp burns again. */
+export function view(id: string, lit = false): HTMLElement {
   const root = document.createElement('div'), quiet = calm(), kind = land(id).drift;
   root.className = 'vista';
-  root.append(paint(id));
+  root.append(paint(id, lit));
   if (quiet) return root;
   const mist = clouds(480, 130, 5, 0.4, 0.95);
   const g = mist.getContext('2d')!, soft = g.createLinearGradient(0, 0, 0, 130);

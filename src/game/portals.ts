@@ -121,9 +121,9 @@ export class Portals {
     this.travelling = true;
     sign.style.opacity = '0';
     realm.caption.leave();
-    if (by) mist.turn(next.mood);
+    if (by) mist.turn(next.mood, next.name);
     try {
-      if (!by) await loading.lower(next, realm.eye.spot(realm.hero.pos)); // the portal's light closes first
+      if (!by) await loading.lower(next, realm.eye.spot(realm.hero.pos), !!realm.quests && journey.restored(realm.quests.log, next.id)); // the portal's light closes first
       await realm.travel(next, by && landing(by));
       if (by?.onto) realm.ashore(by.onto);
       journey.arrive(next.id, true);

@@ -12,9 +12,9 @@ fire.grow(0);
 let scene: HTMLElement | null = null, light: Light = mistOf('autumn');
 
 /** Puts the land ahead behind the words. */
-function show(map: MapDef) {
+function show(map: MapDef, lit = false) {
   scene?.remove();
-  scene = view(map.id);
+  scene = view(map.id, lit);
   name.textContent = map.name;
   words.textContent = map.loading;
   veil.prepend(scene);
@@ -45,12 +45,12 @@ export function arrived() {
 }
 
 /** Covers the screen again while the hero travels: the portal's light rises from `from` and fills it, and the land ahead comes out of the light. The fire only grows with models not downloaded before. */
-export async function lower(map: MapDef, from: Spot) {
+export async function lower(map: MapDef, from: Spot, lit = false) {
   for (const k of Object.keys(got)) delete got[k];
   fire.grow(0);
   light = PORTAL;
   veil.className = 'on the-way';
-  const sight = show(map), front = [sight, veil.querySelector<HTMLElement>('.tell')!], hidden = front.map((el) => el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }));
+  const sight = show(map, lit), front = [sight, veil.querySelector<HTMLElement>('.tell')!], hidden = front.map((el) => el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }));
   const flash = await flood(veil, light, from, 450);
   hidden.forEach((a) => a.cancel());
   for (const el of front) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 650, easing: 'ease-in-out', fill: 'backwards' });

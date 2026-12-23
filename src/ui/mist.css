@@ -4,3 +4,8 @@
 #mist.on i, #mist:not(.on) i { animation: mist 26s linear infinite; }
 #mist i + i { background-size: 1024px 420px; mix-blend-mode: normal; opacity: .7; animation: mist 15s linear infinite reverse !important; }
 @keyframes mist { to { transform: translate3d(-1024px, 0, 0); } }
+/* in the place and letters of the name on the way by portal, and of #sign once the hero is there */
+#mist h2 { position: absolute; left: 0; right: 0; top: 13%; margin: 0; color: #fff6e6; font: 400 34px/1.25 Fondamento, Georgia, serif; text-align: center; text-shadow: 0 1px 3px #3a2a48c0, 0 0 22px #4a3a5cb0; }
+[data-mist] #hud { transition: opacity .5s; }
+[data-mist='closed'] #hud { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #mist i { animation: none !important; } }

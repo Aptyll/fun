@@ -11,7 +11,10 @@ const browser = await openBrowser();
 
 /** Loads the game and puts the loading screen back on the page, where this script can move it. */
 async function game(map, more = '') {
-  const page = await openGame(browser, `still&map=${map}${more}`, { width, height, before: (p) => ('calm' in flags ? p.emulateMedia({ reducedMotion: 'reduce' }) : p.addInitScript(() => { window.keepVeil = Element.prototype.remove; Element.prototype.remove = function () { if (this.id === 'veil') { window.veil = this; this.style.display = 'none'; } else window.keepVeil.call(this); }; })) });
+  const page = await openGame(browser, `still&map=${map}${more}`, { width, height, before: async (p) => {
+    if ('calm' in flags) await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.addInitScript(() => { const { remove } = Element.prototype; Element.prototype.remove = function () { if (this.id === 'veil') { window.veil = this; this.style.display = 'none'; } else remove.call(this); }; });
+  } });
   await page.evaluate(async () => {
     const loading = await import('/src/ui/loading.ts'), mist = await import('/src/ui/mist.ts'), { fun, places } = window, seen = new Map(), later = [], wait = window.setTimeout.bind(window);
     let now = 0;
@@ -78,7 +81,7 @@ const WAYS = {
     await page.evaluate(() => { const { fun, film } = window, g = film.MAPS.autumn.gate; fun.shot({ x: g.x + Math.sin(g.heading) * 2.4, z: g.z + Math.cos(g.heading) * 2.4, h: g.heading + Math.PI, zoom: 1, t: 5 }); });
     await shoot('gate', page, 5.5, 1.9, [
       [0.6, () => { void window.film.mist.close(window.places.world.map.mood); }],
-      [1.35, () => window.film.mist.turn(window.film.MAPS.hearthwick.mood)],
+      [1.35, () => window.film.mist.turn(window.film.MAPS.hearthwick.mood, 'Hearthwick')],
       [1.6, async () => { await window.fun.travel('hearthwick'); const m = window.places.world.map; window.fun.shot({ ...m.arrive, h: m.arrive.heading, zoom: 1, t: 7 }); }],
       [2.6, () => window.film.mist.open()],
     ], (s) => s < 1.4 || s > 2.5);
