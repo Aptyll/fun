@@ -67,7 +67,7 @@ short-lived memory. Compare two versions on the same machine only. The built gam
 | Amber Cliffs, boss | 42 to 28 | 2264 to 168 | 903 to 326 |
 | Glasswood, boss | 32 to 27 | 2003 to 222 | 1303 to 343 |
 
-Part of the mean is that one freeze, so the steady gain is smaller: the median fell by 5 to 25%. What is left of the slowest frames is mostly pictures being unpacked.
+Part of the mean is that one freeze, so the steady gain is smaller: the median fell by 4 to 25% over two rounds of measuring. What is left of the slowest frames is mostly pictures being unpacked.
 
 ## Measuring on a real machine
 
