@@ -13,7 +13,7 @@ import { Body } from './body';
 import { Boss, damp, type Stage } from './boss';
 import { GOLD, type Joints, PINK, wrap } from './puppet';
 import { AT, blank, BLOW, CALM, type ClipName, CLIPS, GUARD, type Pose, RAM, REST, SLEEP } from './poses';
-import { ARMOUR, DAMAGE, HEALTH, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN, REWARD } from './tuning';
+import { ARMOUR, DAMAGE, HEALTH, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN, REWARD, WORN } from './tuning';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = Math.random;
 const { arena, home, gate } = PLACE;
@@ -44,6 +44,7 @@ export class Gatewarden extends Boss<ClipName> {
   private stones = new Map<string, { x: number; z: number; r: number }>();
   private look: [number, number] = [0, 0];
   private shake = 0; private steam = 0; private wary = false;
+  private worn = 0; // share of HEALTH it has lost for good
   private spot: { x: number; z: number; heading: number } | null = null;
   private gone = false;
 
@@ -371,13 +372,15 @@ export class Gatewarden extends Boss<ClipName> {
     this.s.opened(this.kind);
   }
 
-  /** The hero fell or walked off: it goes back to its post, whole again. */
+  /** The hero fell or walked off: it goes back to its post and mends, though each fall it caused leaves it a little worn. */
   leave() {
     if (!this.fighting) return;
     this.calmDown();
     this.act = null; this.ease(0.4);
     this.state = 'leave';
     this.bar.show(false);
+    if (this.s.hero.health.dead) this.worn = Math.min(WORN.most, this.worn + WORN.each);
+    this.health.resize(HEALTH * (1 - this.worn)); // its maximum shrinks, so the parts still begin at their shares of it
     this.health.heal(this.health.max);
     this.part = 0;
     for (const r of this.rocks) if (r.state !== 'free') this.shatter(r);
