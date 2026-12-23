@@ -17,16 +17,15 @@ export interface Voice {
 }
 
 const wave = (t: number, s: number) => 0.5 + 0.5 * Math.sin(t + s * 40);
-/** An old power cell: it holds, dips, and sometimes nearly gives out. */
+/** An old power cell: it holds, then slowly sinks and recovers. */
 const failing = (t: number, s: number) => {
   const dip = wave(t * 0.23, s) * wave(t * 0.61, s * 3) * 1.6;
-  return Math.max(0.12, 1 - dip * (0.7 + 0.3 * Math.sign(Math.sin(t * 19) + Math.sin(t * 31.7 + s))));
+  return Math.max(0.25, 1 - dip * 0.8);
 };
 
 const WRECK: Voice = {
-  range: 9, db: -27, dull: 420, life: failing,
-  tones: [[55, 0.5, 'sawtooth'], [110, 0.5, 'sawtooth'], [110.35, 0.4, 'sawtooth'], [220.4, 0.12, 'square']],
-  air: { of: 'grit', pass: 'bandpass', hz: 2400, q: 1.5, level: 0.10 },
+  range: 9, db: -31, dull: 420, life: failing,
+  tones: [[55, 0.5, 'triangle'], [110, 0.6, 'triangle'], [110.35, 0.5, 'triangle'], [220.4, 0.15, 'sine']],
   now: { play: 'metal', every: [15, 40], db: [-36, -29] },
 };
 
@@ -35,12 +34,10 @@ export const VOICES: Record<string, Voice> = {
   pod: {
     range: 6.5, db: -31, dull: 900, life: (t, s) => 0.45 + 0.55 * wave(t * 1.3, s) ** 2,
     tones: [[146.8, 0.7, 'sine'], [147.3, 0.5, 'sine'], [293.7, 0.3, 'triangle'], [440.5, 0.10, 'sine']],
-    now: { play: 'tick', every: [5, 16], db: [-40, -32] },
   },
   ring_post: {
     range: 6.5, db: -33, dull: 1200, life: (t, s) => 0.6 + 0.4 * wave(t * 0.5, s),
     tones: [[220, 0.6, 'triangle'], [220.6, 0.6, 'triangle'], [659.6, 0.08, 'sine']],
-    now: { play: 'tick', every: [8, 24], db: [-42, -35] },
   },
   /** The great bell, humming to itself in the wind. */
   bell: {
@@ -51,7 +48,6 @@ export const VOICES: Record<string, Voice> = {
   lamp: {
     range: 5, db: -32, dull: 2600, life: (t, s) => 0.65 + 0.2 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2) + 0.15 * wave(t * 3.7, s), // flickers with its light
     tones: [],
-    air: { of: 'brown', pass: 'bandpass', hz: 330, q: 0.6, level: 9 },
-    now: { play: 'crackle', every: [0.5, 3], db: [-46, -36] },
+    air: { of: 'brown', pass: 'lowpass', hz: 260, q: 0.6, level: 4 },
   },
 };

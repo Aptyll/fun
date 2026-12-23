@@ -364,6 +364,7 @@ async function start() {
         input,
         keys,
         loot,
+        Ambience,
         mixer,
         openLamp,
         pipe,
