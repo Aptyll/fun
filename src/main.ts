@@ -3,7 +3,8 @@ import { Pipeline } from './render/pipeline';
 import { U } from './render/material';
 import { after, FIRST, MAPS } from './maps';
 import type { MapDef } from './maps/map';
-import { loadAssets } from './world/assets';
+import { loadAssets, prefetch } from './world/assets';
+import { refine, survive } from './world/refine';
 import * as layout from './world/layout';
 import { TELEPORTER } from './world/layout';
 import { thinGrass } from './world/foliage';
@@ -50,6 +51,7 @@ const renderer = (() => {
     throw e;
   }
 })();
+survive(canvas);
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the grade pass encodes to sRGB itself
 renderer.shadowMap.enabled = true;
@@ -253,6 +255,7 @@ async function start() {
     home = next.arrive;
     input.reset(); armed = false;
     focus.set(hero.pos.x, 0.8, hero.pos.z);
+    if (!still) void prefetch(after(next).skin);
   };
   const jump = async () => {
     const next = after(world.map);
@@ -287,9 +290,10 @@ async function start() {
   };
 
   if (still) {
+    if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, enemies, boss, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, enemies, boss, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -394,8 +398,9 @@ async function start() {
       acc = frames = 0;
     }
   };
+  await Promise.all([scene, fx].map((s) => renderer.compileAsync(s, camera))); // every shader at once: drivers do that in parallel, but one by one if the first frame asks for them
   if (!preview) caption.arrive(world.map.name);
-  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); void refine().then(() => prefetch(after(world.map).skin)); });
 }
 
 start().catch((e) => {

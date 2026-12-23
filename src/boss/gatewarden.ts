@@ -6,6 +6,7 @@ import type { Hero } from '../hero/hero';
 import { BossBar } from '../ui/bossbar';
 import { type Assets, kit } from '../world/assets';
 import type { CombatFx, Rarity } from '../world/combatfx';
+import { url } from '../world/files';
 import { BLOCKERS, edgeDist } from '../world/layout';
 import type { Telegraph, Telegraphs, Warning } from '../world/telegraph';
 import { Body, GOLD, type Joints, PINK, wrap } from './body';
@@ -81,7 +82,7 @@ export class Gatewarden implements Fighter {
   static async arrive(stage: Stage) {
     const [k, j] = await Promise.all([
       kit('gatewarden', { hero: true, rim: 0.4, color: 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.3)); diffuseColor.rgb *= 1.0 - 0.9*texture2D(emissiveMap, vEmissiveMapUv).r;' }), // the lamp's own colour only, no white paint under it
-      fetch(`${import.meta.env.BASE_URL}models/gatewarden.json`).then((r) => r.json() as Promise<Joints>),
+      fetch(url('models/gatewarden.json')).then((r) => r.json() as Promise<Joints>),
     ]);
     return new Gatewarden(stage, new Body(k, j));
   }
