@@ -35,6 +35,7 @@ import { scoreBoss } from './boss/score';
 import { soundBoss } from './boss/sounds';
 import { type Find, Props } from './props/props';
 import { read, takeTurn, write } from './game/save';
+import { pagesFound } from './lore/found';
 import { found } from './props/found';
 import { Eye } from './game/eye';
 import { Fall } from './game/fall';
@@ -50,6 +51,7 @@ import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { AbilityScreen } from './ui/abilities';
+import { toggleBook } from './ui/book';
 import { Quests } from './quests/quests';
 import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
@@ -98,6 +100,7 @@ const eye = new Eye(camera, shadow);
 
 async function start() {
   if (keep) takeTurn(elsewhere); // before anything reads its progress
+  else pagesFound.forget();
   const fx = new THREE.Scene();
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
   const enter = () => { light.reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
@@ -162,6 +165,7 @@ async function start() {
   input.on('pause', back);
   tameWindow();
   input.on('forms', () => abilities.toggle());
+  input.on('book', toggleBook);
   const help = new HelpLine(input);
   fight.on('act', ({ hero: h, move }) => { if (h === hero && move === 'roll') help.did('dodge'); });
   fight.on('swing', () => help.did('attack'));
