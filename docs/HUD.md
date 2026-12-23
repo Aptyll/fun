@@ -13,6 +13,7 @@
 | At the start, and on first reaching a place | One short story line, low on the screen, once ever | Says why the journey matters without stopping play |
 | Near someone friendly | A speech bubble over their head, with their name | Talk happens in the world; nothing stops, and walking away ends it |
 | Always | Three small abilities beside the health bar, filling as they become ready | When to use one is a choice made every few seconds |
+| While an ability form is waiting to be chosen | One line above the health bar with the key to press | A choice the player has earned and can make now |
 
 **The gear screen** (I) opens over the right side with the hero in view, so a new blade or cloak is seen at once. The fight waits meanwhile.
 It answers one question: is this better for me? So it lists only the hero's numbers that would change, and the power gained or lost.
