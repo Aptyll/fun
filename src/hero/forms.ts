@@ -1,4 +1,5 @@
 import { read, write } from '../game/save';
+import type { ClassForm } from '../classes/moves';
 import type { Move } from './moves';
 
 /**
@@ -12,8 +13,8 @@ export interface AbilityInfo {
 }
 
 /** An ability that can grow. Each has two forms, and the player settles on one. */
-export type Ability = Extract<Move, 'whirl' | 'leap' | 'wave' | 'guard' | 'star' | 'roll'>;
-export type FormId = 'sweep' | 'unbroken' | 'hearth' | 'twice' | 'fan' | 'homing' | 'charge' | 'escape' | 'mend' | 'carry' | 'shower' | 'draw';
+export type Ability = Move;
+export type FormId = 'sweep' | 'unbroken' | 'hearth' | 'twice' | 'fan' | 'homing' | 'charge' | 'escape' | 'mend' | 'carry' | 'shower' | 'draw' | ClassForm;
 
 /** The Emberblade's. Other classes have theirs in src/classes. */
 export const ABILITIES: AbilityInfo[] = [

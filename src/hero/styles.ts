@@ -1,5 +1,7 @@
+import { CLASS_CLIPS } from '../classes/moves';
+import { SAGE_GUARD, SAGE_REST, SAGE_RUN } from '../classes/sage/moves';
 import type { Attack } from './attacks';
-import { GUARD, MOVES, REST } from './moves';
+import { GUARD, MOVES, REST, TRAIL } from './moves';
 import { clip, pose, type Clip, type Pose } from './pose';
 
 // How each kind of blade is fought with: its stance, its chain of blows, and what they do.
@@ -94,7 +96,7 @@ const pierce = clip('pierce', flurry.keys[flurry.keys.length - 1].p, [
 const BLOWS = { reap, fell, nick, flick, flurry, pierce } satisfies Record<string, Clip>;
 export type StyleMove = keyof typeof BLOWS;
 /** Every move there is, by name. */
-export const CLIPS = { ...MOVES, ...BLOWS };
+export const CLIPS = { ...MOVES, ...BLOWS, ...CLASS_CLIPS };
 
 /** What each of these blows does, as in attacks.ts. Written for the speed and strength their blades add in src/loot/items.ts. */
 export const STYLE_ATTACKS: Record<StyleMove, Attack> = {
@@ -109,14 +111,20 @@ export const STYLE_ATTACKS: Record<StyleMove, Attack> = {
 export interface Style {
   /** How he stands in a fight. */
   guard: Pose;
+  /** How he stands and runs in peace, when it isn't as with a blade. */
+  rest?: Pose; run?: Pose;
   /** Pressing attack repeatedly walks through these. */
   chain: (keyof typeof CLIPS)[];
 }
-export type StyleName = 'greatsword' | 'cleaver' | 'longblade';
+export type StyleName = 'greatsword' | 'cleaver' | 'longblade' | 'crook';
 export const STYLES: Record<StyleName, Style> = {
   greatsword: { guard: GUARD, chain: ['slash', 'backslash', 'slam'] },
   cleaver: { guard: HEFT, chain: ['reap', 'fell'] },
   longblade: { guard: WARD, chain: ['nick', 'flick', 'flurry', 'pierce'] },
+  crook: { guard: SAGE_GUARD, rest: SAGE_REST, run: SAGE_RUN, chain: ['mote', 'glint', 'gleam'] },
 };
-/** The style for a kind of blade. The ember sword he starts with, and any kind without a style of its own, are used like a greatsword. */
-export const styleFor = (kind?: string): Style => (kind && Object.hasOwn(STYLES, kind) ? STYLES[kind as StyleName] : STYLES.greatsword);
+/** The style for a kind of blade. `own` is the class's first one, for what it starts with and any kind without a style. */
+export const styleFor = (kind?: string, own: StyleName = 'greatsword') => {
+  const s: Style = STYLES[kind && Object.hasOwn(STYLES, kind) ? kind as StyleName : own];
+  return { ...s, rest: s.rest ?? REST, run: s.run ?? TRAIL };
+};
