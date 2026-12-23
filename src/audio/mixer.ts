@@ -1,8 +1,11 @@
 /**
  * Everything audible runs through here: one AudioContext, one volume per group, one mute.
  * Browsers keep sound off until the player does something, so the context starts on the first key, click or tap.
+ * How loud things are against each other, and who gives way to whom, is decided in mix.ts.
  * M mutes everything. A hidden tab goes quiet too. Both fade and then freeze the context, so sounds carry on from the same place.
  */
+import { FIGHT, LEVELLER, ROOM } from './mix';
+
 export type Group = 'music' | 'ambience' | 'effects' | 'interface';
 const GROUPS: Group[] = ['music', 'ambience', 'effects', 'interface'];
 const KEY = 'fun.sound', FADE = 0.25; // seconds
@@ -14,6 +17,12 @@ const recall = (): Saved => {
   try { return { ...fresh, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return fresh; }
 };
 const gain = (db: number) => 10 ** (db / 20);
+/** Browsers add make-up gain to a compressor. This takes it off again. */
+const leveller = (ctx: AudioContext, from: number, ratio: number, attack: number, release: number): [AudioNode, AudioNode] => {
+  const c = new DynamicsCompressorNode(ctx, { threshold: from, knee: 0, ratio, attack, release }), off = new GainNode(ctx, { gain: gain((from - from / ratio) * 0.6) });
+  c.connect(off);
+  return [c, off];
+};
 
 export class Mixer {
   /** Null until the player's first key, click or tap. */
@@ -21,6 +30,9 @@ export class Mixer {
   private saved = recall();
   private master!: GainNode;
   private outs = {} as Record<Group, { level: GainNode; dip: GainNode }>;
+  /** Turned down for a while by `clear` and `fight`: a gain, or for music only its middle. */
+  private room = {} as { effects: GainNode; ambience: GainNode; music: BiquadFilterNode };
+  private front!: GainNode;
   private waiting: ((ctx: AudioContext) => void)[] = [];
   private freezing = 0;
   private listening = false;
@@ -45,6 +57,8 @@ export class Mixer {
 
   /** Where a group's sounds connect. Only exists once `onReady` has run. */
   out(group: Group): GainNode { return this.outs[group].dip; }
+  /** Where an effect connects that nothing may push down. It still follows the effects volume. */
+  get ahead(): GainNode { return this.front; }
 
   get muted() { return this.saved.muted; }
   mute(muted: boolean) {
@@ -68,6 +82,22 @@ export class Mixer {
     g.cancelScheduledValues(t);
     g.setTargetAtTime(gain(-Math.abs(db)), t, 0.03);
     g.setTargetAtTime(1, t + seconds, 0.35);
+  }
+
+  /** Everything else makes room for `seconds`, for a warning that has to be heard. */
+  clear(seconds: number) {
+    this.yield(this.room.effects.gain, gain(ROOM.effects), 1, 0.03, seconds, 0.2);
+    this.yield(this.room.music.gain, ROOM.music, 0, 0.05, seconds, 0.3);
+  }
+
+  /** A blow fell: the air steps back until some seconds after the last one. `heat` is 0 to 1. */
+  fight(heat: number) { this.yield(this.room.ambience.gain, gain(FIGHT.ambience * heat), 1, 0.8, FIGHT.calm, 2); }
+
+  private yield(p: AudioParam, to: number, rest: number, down: number, seconds: number, up: number) {
+    const t = this.ctx!.currentTime;
+    p.cancelScheduledValues(t);
+    p.setTargetAtTime(to, t, down);
+    p.setTargetAtTime(rest, t + seconds, up);
   }
 
   private toggle() {
@@ -108,15 +138,25 @@ export class Mixer {
   private build() {
     const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' }));
     this.master = new GainNode(ctx, { gain: 0 });
-    // a safety limiter for crowded fights. Browsers add make-up gain to it, which is taken off again here.
-    const limiter = new DynamicsCompressorNode(ctx, { threshold: CEILING, knee: 0, ratio: RATIO, attack: 0.002, release: 0.12 });
-    const makeup = -(CEILING - CEILING / RATIO) * 0.6;
-    this.master.connect(limiter).connect(new GainNode(ctx, { gain: gain(-makeup) })).connect(ctx.destination);
+    // a safety limiter for crowded fights
+    const [into, held] = leveller(ctx, CEILING, RATIO, 0.002, 0.12);
+    this.master.connect(into);
+    held.connect(ctx.destination);
     for (const g of GROUPS) {
       const level = new GainNode(ctx, { gain: this.volume(g) ** 2 }), dip = new GainNode(ctx);
-      dip.connect(level).connect(this.master);
+      level.connect(this.master);
       this.outs[g] = { level, dip };
     }
+    const { music, ambience, effects, interface: screens } = this.outs;
+    this.room = { effects: new GainNode(ctx), ambience: new GainNode(ctx), music: new BiquadFilterNode(ctx, { type: 'peaking', frequency: ROOM.musicAt, Q: ROOM.musicWide, gain: 0 }) };
+    this.front = new GainNode(ctx);
+    const [crowd, together] = leveller(ctx, LEVELLER.from, LEVELLER.ratio, LEVELLER.attack, LEVELLER.release);
+    music.dip.connect(this.room.music).connect(music.level);
+    ambience.dip.connect(this.room.ambience).connect(ambience.level);
+    effects.dip.connect(crowd);
+    together.connect(this.room.effects).connect(effects.level);
+    this.front.connect(effects.level);
+    screens.dip.connect(screens.level);
     return ctx;
   }
 
