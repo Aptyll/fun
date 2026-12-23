@@ -17,7 +17,7 @@ const worker = async () => {
       enemies.clear(); combat.clear(); hero.forms.fill(null);
       hero.place(x, z, H);
       const ring = [[1.6, 0.7], [2.6, -1.1], [0.6, 2.5], [3.9, 1.5], [-1.9, 1.3]].map(([a, b], i) => enemies.spawn(kind(i), x + a, z + b, { level: 1, elite: false }, true));
-      ring.forEach((e, i) => { e.health.max = 1e4; e.health.current = i ? 1e4 : 1; e.rouse(0); Object.assign(e, { arena: { ...e.arena, turn: () => false } }); });
+      ring.forEach((e, i) => { e.health.max = 1e4; e.health.current = i ? 1e4 : 1; e.rouse(0); Object.assign(e, { arena: Object.create(e.arena, { turn: { value: () => false } }) }); });
       const acts = [[0.3, 'attack'], [0.75, 'attack'], [1.5, 'leap', 2.6], [2.9, 'wave'], [3.7, 'whirl']], see = [0.58, 0.66, 0.9, 2.02, 2.12, 2.5, 3.3, 3.45, 3.98];
       const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), clear = [];
       c.width = view.width * 3; c.height = view.height * 3;

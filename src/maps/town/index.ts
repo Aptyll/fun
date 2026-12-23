@@ -12,7 +12,7 @@ import { autumnSky } from '../autumn/sky';
 import { buildTown, wake } from './buildings';
 import { buildFoliage } from './foliage';
 import { WILDLIFE } from './wildlife';
-import { CRAGS, CROSSINGS, FIRE, HAUNTS, LAMP_REACH, LAMPS, LANTERNS, LAYOUT, ROADS, SUN_POOLS, trodden, VILLAGE } from './plan';
+import { CRAGS, CROSSINGS, FIRE, HAUNTS, LAMP_REACH, LAMPS, LANTERNS, LAYOUT, ROADS, ROOM_LIGHT, SUN_POOLS, trodden, VILLAGE } from './plan';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 const STRAW = C('#93793f'), MOSS = C('#7a6b3c'), SOIL = C('#5e4a40'), PATH = C('#7a685c'), EARTH = C('#4d382f'), GOLD = C('#ac8f55');
@@ -52,7 +52,7 @@ export const town: MapDef = {
   id: 'hearthwick', name: 'Hearthwick', loading: 'Following the road home',
   layout: LAYOUT, bounds: [-40, -34, 84, 72], sunRect: [-46, -54, 96, 112],
   spawn: { x: 0, z: 27, heading: Math.PI }, arrive: { x: 26, z: -1.2, heading: 4.7 }, way: { x: 2.8, z: -23.6 }, roads: CROSSINGS,
-  lamps: LAMPS, lanterns: LANTERNS, lampReach: LAMP_REACH, fires: [[FIRE.x, 0.7, FIRE.z]], pools: SUN_POOLS, ground,
+  lamps: LAMPS, lanterns: LANTERNS, lampReach: LAMP_REACH, fires: [[FIRE.x, 0.7, FIRE.z]], pools: SUN_POOLS, glowPools: ROOM_LIGHT, ground,
   mood, sky, edgeFrom: [0.66, 0.42, -0.62], village: VILLAGE, haunts: HAUNTS, wildlife: WILDLIFE,
   skin: {
     own: { hold_loaf: HOLD, hold_kettle: HOLD, hold_foxes: HOLD, hold_hare: HOLD, hold_chapel: HOLD, hold_smithy: HOLD, hold_keep: HOLD, hold_site: HOLD, rope: { ground: 0.1, rim: 0.35, tall: true, keeps: 0.4, calm: STRAW_ROPE }, town: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, market: { ground: 0.12, rim: 0.4, hearth: true }, supper: { ground: 0.1, rim: 0.4, hearth: true } },

@@ -50,7 +50,7 @@ for (const name of names.length ? names : Object.keys(SCENES)) {
     hero.place(x, z, 0.95);
     for (let n = 0; n <= (S.fill ?? 0); n++) hero.health.heal(1e9);
     const crowd = [[1.5, 0.9], [2.6, -0.3], [1.0, 2.6], [-1.8, 1.6]].map(([a, b], i) => enemies.spawn(i === 1 ? 'scrapjaw' : 'rustling', x + a, z + b, { level: 9, elite: false }, true));
-    crowd.forEach((e) => { e.rouse(0); if (S.calm) Object.assign(e, { arena: { ...e.arena, turn: () => false } }); });
+    crowd.forEach((e) => { e.rouse(0); if (S.calm) Object.assign(e, { arena: Object.create(e.arena, { turn: { value: () => false } }) }); });
     const todo = [...S.do], strip = document.createElement('canvas'), g = strip.getContext('2d');
     strip.width = view.width * S.see.length; strip.height = view.height;
     await new Promise((r) => setTimeout(r, 1500)); // the blade's model arrives
