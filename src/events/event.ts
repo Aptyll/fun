@@ -47,6 +47,8 @@ export interface WorldEvent {
   readonly length: number;
   /** Seconds that `update` keeps running after the outcome, for what stays behind. Another event may begin meanwhile. */
   readonly linger?: number;
+  /** Nothing is left to see: `end` comes now, before `linger` has run out. */
+  readonly over?: boolean;
   /** Ids of the maps it belongs to. Left out: all. */
   readonly maps?: readonly string[];
   /** Downloads what it needs. Awaited before `begin`. */

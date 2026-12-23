@@ -53,5 +53,7 @@ export interface VillageDef {
   first: string;
   people?: Homecomer[];
   asleep?: Partial<Asleep>;
+  /** The time of day over it while it sleeps, and from which time runs on once the lamp is lit: 'dusk' unless said otherwise. */
+  hour?: string;
   cues?: Cues;
 }

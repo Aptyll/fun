@@ -28,6 +28,8 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/sky/` | Time of day and weather: blends a map's moods in place. A map lists its hours and weather in `sky`; `?time=night&weather=rain,fog` holds them. Read `world.sky.weather` and `world.sky.share('night')` to follow along |
 | `src/world/world.ts` | Builds the current map and frees it on travel. The road runs in the order of `src/maps/index.ts` |
 | `src/world/tracks.ts` | Footprints pressed into snow (or sand) |
+| `src/world/closed.ts` | Which models are closed bodies, so that only their near side is drawn and their edges stay clean |
+| `src/sky/limelight.ts` | The land steps back around a fight or boss, and on the walk to a boss that still sleeps |
 | `src/world/layout.ts` | Ground questions for the current map: edge distance, path distance, height. A map's plan can hang `ledges` below its rim, each with its own outline and floor |
 | `src/world/brook.ts` | A small stream for a map without a water level: spring, bed, falls and spray |
 | `src/world/dress.ts` | Shared prop placing: cliff skirt, teleporter terrace, walls, machinery |
@@ -40,6 +42,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
 | `src/wildlife/` | Birds, animals, butterflies and fireflies. Each map lists its own; `docs/WILDLIFE.md` says how |
 | `src/world/*` | Terrain, foliage and effects shared by all maps |
+| `src/world/causeway.ts` | Bridges to walk from one land into the next: [CROSSINGS.md](CROSSINGS.md) |
 | `src/world/way.ts` | The second portal, at the far end of a map |
 
 ## The hero and the controls
@@ -105,6 +108,8 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/story/lines.ts` | The story lines players read; `docs/STORY.md` is the story guide. `src/ui/caption.ts` shows each once, `?story` replays them |
 | `src/scenes/` | Story scenes in the game's own world: the opening and the ending. `docs/SCENES.md` shows how to make one |
 | `src/village/` | A village that sleeps in blue dusk until its great lamp burns. `plan.ts` says what one is made of, `dawn.ts` how the light spreads, [VILLAGES.md](VILLAGES.md) the rest |
+| `src/villagers/` | The people of the villages: how they look, move, feel and spend their day. [VILLAGERS.md](VILLAGERS.md) |
+| `src/lore/`, `src/ui/book.ts` | Things to find and read, what people left behind, and the book that keeps it (key B). [LORE.md](LORE.md) says how to add one |
 | `src/talk/` | Conversations as they are written (`conversation.ts`) and the painted portraits beside them. [DIALOGUE.md](DIALOGUE.md) shows how to write one |
 
 ## A living world
@@ -113,6 +118,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | --- | --- |
 | `src/living/` | The living world: villages, traders, hunters and adventurers that look after themselves. Not connected to the game yet. `docs/LIVING_WORLD.md` has the rules and what thousands of worlds showed |
 | `src/party/` | Adventurers who travel with the player: asking, inviting, the frames on the left. [PARTY.md](PARTY.md) |
+| `src/adventurers/` | The game's own characters who travel the lands as players would. `cast.ts` says who they are, `rules.ts` how much they weigh in the game, [ADVENTURERS.md](ADVENTURERS.md) the rest |
 | `src/events/` | World events: when one happens, who hears of it, who helped. [EVENTS.md](EVENTS.md) |
 | `src/social/` | Names over heads, speech, the chat, emotes and the menu that opens on someone. [SOCIAL.md](SOCIAL.md) |
 

@@ -37,7 +37,9 @@ const mood: Mood = {
 };
 /** The cliffs' day, with every sun moved to the camera's side. */
 const sky = (() => {
-  const plan = autumnSky(mood);
+  const plan = autumnSky(mood), dusk = plan.day?.find((d) => d.name === 'dusk');
+  // the evening everybody comes home: the sun is almost gone, so shadows are blue-violet and what is warm comes from lamps and windows
+  if (dusk) dusk.mood = { ...dusk.mood, sun: rgb(1.0, 0.50, 0.34), sunPower: 1.7, sky: rgb(0.22, 0.31, 1.0), bounce: rgb(0.13, 0.12, 0.38), skyPower: 0.92, lightTint: rgb(1.02, 0.99, 0.98), lampPower: 42, lanternPower: 5.2, exposure: 0.62, haze: rgb(0.17, 0.12, 0.25), envTint: rgb(0.62, 0.62, 1.0) };
   return { ...plan, day: plan.day?.map((d) => ({ ...d, mood: d.mood === mood ? mood : { ...d.mood, sunDir: [d.mood.sunDir[0], d.mood.sunDir[1], Math.abs(d.mood.sunDir[2]) + 0.24] as Mood['sunDir'] } })) };
 })();
 

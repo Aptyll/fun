@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { casts, joinShade } from '../render/shade';
 import type { Kit } from '../world/assets';
 import { wrap } from '../game/ease';
 import { settings } from '../game/settings';
@@ -49,9 +50,11 @@ export class Puppet {
     const key = mat.customProgramCacheKey();
     mat.customProgramCacheKey = () => `${key}flash`;
     const bones = this.names.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; return b; });
-    this.mesh = new THREE.SkinnedMesh(mergeGeometries(parts), mat);
+    const whole = mergeGeometries(parts);
+    whole.userData.shade = joinShade(this.names.map((n) => kit.geo[n]));
+    this.mesh = new THREE.SkinnedMesh(whole, mat);
     this.mesh.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
-    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    casts(this.mesh).receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.mesh.boundingSphere = new THREE.Sphere(); // only sorts it; left out, three measures every bent point in the first frame
   }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { type Kit, kit } from '../world/assets';
 import { twin } from '../render/material';
+import { casts } from '../render/shade';
 import { prepare } from '../render/usher';
 import { damp, wrap } from '../game/ease';
 import { floorAt } from '../game/ground';
@@ -111,7 +112,7 @@ export class Folk {
     const { def } = this, glass = twin(mat), parts: Record<string, THREE.Mesh> = {};
     for (const [n, g] of Object.entries(geo)) {
       const m = (parts[n] = new THREE.Mesh(g, n === 'lantern' ? glass : mat));
-      m.castShadow = m.receiveShadow = true;
+      casts(m).receiveShadow = true;
       m.position.set(...(def.joints[n as keyof FolkLook['joints']] ?? def.more?.[n]?.at ?? [0, 0, 0]));
       m.rotation.order = n === 'arm' ? 'ZYX' : 'YXZ'; // the arm lifts first, then swings sideways
     }

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { openModel } from '../world/model';
-import { castPlain, shadeOf } from './shade';
 import { url } from '../world/files';
 import { patch } from '../render/material';
+import { casts, shadeOf } from '../render/shade';
 import type { Face } from './moods';
 import type { Pose } from './poses';
 
@@ -40,7 +40,7 @@ export function openBody(model: string) {
       geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(src.getAttribute('_joints').array), 4));
       geo.setAttribute('skinWeight', src.getAttribute('_weights'));
       geo.setIndex(src.index);
-      shadeOf(geo);
+      geo.userData.shade = shadeOf(src);
       geo.boundingSphere = new THREE.Sphere(V(0, data.height * 0.5, 0), data.height * 0.75);
       for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) if (t) t.anisotropy = 8;
       mat.side = THREE.FrontSide; // Blender says both, and the far side of every rim then shines through as white dots
@@ -86,8 +86,7 @@ export class Body {
     this.shin = J.footL.at.length();
     this.mesh = new THREE.SkinnedMesh(geo, mat);
     this.mesh.bind(new THREE.Skeleton(this.order.map((j) => j.bone), this.order.map((j) => new THREE.Matrix4().makeTranslation(-j.rest.x, -j.rest.y, -j.rest.z))), new THREE.Matrix4());
-    this.mesh.castShadow = this.mesh.receiveShadow = true;
-    castPlain(this.mesh);
+    casts(this.mesh).receiveShadow = true;
     this.mesh.boundingSphere = geo.boundingSphere; // three would measure every point of the skin otherwise
   }
 

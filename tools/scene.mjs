@@ -1,20 +1,15 @@
 // Plays a story scene step by step and saves pictures or a film of it, lines and frame included.
 // Usage: node tools/scene.mjs opening|ending|example|autumn/meet|autumn/free [--at=2,8,14.5] [--film=1] [--fps=24] [--from=0] [--to=end] [--size=1280x720] [--out=shots/scene] [--sheet=1] [--class=wayfinder]   (needs playwright, ffmpeg and a running `npm run dev`)
 // A boss's scenes are called by its map and their name in the boss's `scenes`.
-import { createRequire } from 'node:module';
 import { mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), name = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'opening';
+import { flags, names, openBrowser, openGame, size } from './lib/game.mjs';
+const [name = 'opening'] = names;
 const [map, act] = name.includes('/') ? name.split('/') : [name === 'ending' ? 'glasswood' : '', ''];
-const [width, height] = (flags.size ?? '1280x720').split('x').map(Number), out = `${flags.out ?? 'shots/scene'}/${name}`, FPS = +(flags.fps ?? 24), STEP = 1 / 48;
+const { width, height } = size('1280x720'), out = `${flags.out ?? 'shots/scene'}/${name}`, FPS = +(flags.fps ?? 24), STEP = 1 / 48;
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width, height } });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-page.on('console', (m) => { if (m.type() === 'error') console.log('[error]', m.text().slice(0, 1200)); });
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${map && `&map=${map}`}${flags.time ? `&time=${flags.time}` : ''}${flags.class ? `&class=${flags.class}` : ''}`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
+const browser = await openBrowser();
+const page = await openGame(browser, `still${map && `&map=${map}`}${flags.time ? `&time=${flags.time}` : ''}${flags.class ? `&class=${flags.class}` : ''}`, { width, height });
 await page.addStyleTag({ content: '#stage *, #stage { transition: none !important; } #hud { visibility: hidden; }' });
 const length = await page.evaluate(async ({ name, act }) => {
   const { fun } = window;
