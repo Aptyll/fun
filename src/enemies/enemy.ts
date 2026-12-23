@@ -161,7 +161,7 @@ export abstract class Enemy implements Fighter {
   /** Asked at every blow that did not break its balance: does it flinch all the same? */
   protected abstract stagger(hit: Hit): boolean;
 
-  get armour() { return this.sheltered > 0.5 ? SHELTERED : 0; }
+  get armour(): number { return this.sheltered > 0.5 ? SHELTERED : 0; }
 
   get asleep() { return this.state === 'asleep'; }
   /** Asleep and in disguise, not about its own business. */

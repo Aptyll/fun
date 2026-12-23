@@ -46,16 +46,17 @@ The Lampwright is a lamp-keeping machine that has lost its way. All four fight i
 - **How hard:** damage, pace and level by map are set for all of them in `src/game/difficulty.ts`, see `docs/BALANCE.md`. Each map starts two levels above the one before.
 - **On slopes:** a warning's paint follows the ground under it (`lieOf` in `src/world/telegraph.ts`), at most 0.4 m higher where the ground is broken, so it stays off bodies. Before that, a third of the warnings in the dunes had gaps. Still pick flat, open ground for a fight.
 - **Later waves** can't be struck while they sleep and an earlier wave still fights: a greatsword used to fell the next wave before it woke. Before the fight starts, striking any of them still wakes everyone.
-- **Leaving or falling:** those still standing walk home, mend and hide again. After a fall they mend only half of their wounds, so every try counts; if you run, they mend them all. Beaten ones stay beaten. Whoever is left of an earlier wave fights on in the next, and the fight is won when all have fallen. A cleared fight refills one level higher after four minutes with the hero far away (a fall starts the four minutes again, so the way back stays clear), up to two levels above where it began.
+- **A quiet moment:** `breath` on an encounter gives so many seconds before its last wave, which then waits until everyone else is beaten. The hero wins back a quarter of full health. Use it once per land, in its hardest fight.
+- **Leaving or falling:** those still standing walk home, mend and hide again. After a first fall they mend only half of their wounds, after a second a quarter, later none, so every try counts and nobody is stuck (`SCARS` in `enemies.ts`); if you run, they mend them all. Beaten ones stay beaten. Whoever is left of an earlier wave fights on in the next, and the fight is won when all have fallen. A cleared fight refills one level higher after four minutes with the hero far away (a fall starts the four minutes again, so the way back stays clear), up to two levels above where it began.
 
 - **Prismsnail:** shows a line, then turns its beam toward the hero for two seconds and never back (an elite turns once more). Roll through it, run round
   behind, or stand where rock stops it (after a second without a clear line it comes round). Close up it gathers light and bursts in a circle. After either it droops for 1.7 s. Only one beam shines at a time.
   The beam always comes first, and nothing can break that first one: a quick player used to win without ever seeing it.
 - **Geodling:** rears up and crushes a circle, then a ring runs out along the floor. Beaten, it cracks into two halves with a third of its health in all, which lunge along
   a line. If both still stand after about 7 s they run to each other and close up at half health, but only once.
-- **Dunedelver:** cannot be struck while it tunnels (it leaves the list of fighters), and only a moving mound and its scarf show where it is. The ground trembles for 0.78 s and
+- **Dunedelver:** under the sand only a moving mound and its scarf show where it is, and a blow does a fifth of its damage. Blows still shake its balance there, little while the mound runs, much while the ground trembles. When it breaks it is thrown out and lies open, so a player can wait for the burst or dare to stop it. The ground trembles for 0.78 s and
   stops following the hero after 0.3 s, then it bursts up and shakes off sand for 1.65 s, the moment to strike. An elite bursts three times first.
-- **Galewing:** opens with its swoop, then circles at 5 to 6 m. One or two gusts, which hurt little but push 2 m or more, then it swoops again along a line and lies with its spring run down for 2.1 s. Once its wings are tucked only a broken balance stops it.
+- **Galewing:** opens with its swoop, then circles at 5 to 6 m. One or two gusts, which hardly hurt but push 2 m or more, into whatever else is there, then it swoops again along a line and lies with its spring run down for 2.1 s. Once its wings are tucked only a broken balance stops it.
 - **Animals** leave only a shell or a scarf when beaten. Loose limbs looked grim.
 
 ## Elites

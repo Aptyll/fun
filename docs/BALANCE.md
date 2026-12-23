@@ -86,7 +86,7 @@ Average player, Golden Reach, falls on the whole way (`--party=N`, 8 to 10 runs 
 They used to deal about 3% of all damage each, because the hero's gear is not counted in their blows and they are often busy walking. Now it is 10 to 15%, so company helps a little and never plays the game for anyone.
 
 ### With beaten parts that stay beaten at every boss, 11:50 UTC
-20 runs each, whole maps. The Dunedelver now does 14 damage, was 17, because its bursts were what stopped weak players in Golden Reach. The Harbourmaster and the Bellwether move about 6% faster and rest a third less.
+20 runs each, whole maps. The Dunedelver did 14 damage then, was 17, because its bursts were what stopped weak players in Golden Reach. The Harbourmaster and the Bellwether move about 6% faster and rest a third less.
 
 | Average player | Falls (middle run) | At the boss |
 | --- | --- | --- |
@@ -98,7 +98,22 @@ Then the Harbourmaster's throw and haul went from 62 and 71 to 44 and 62: caught
 and still falls to it 0.26 times in a whole run (20 runs).
 
 A careful player: Golden Reach 0.1 (8 runs), no first try lost at the Bellwether (20) or the Harbourmaster (16). A weak player still falls 17 times in Golden Reach, 10 of them in the last ordinary fight, and gives up there.
-That fight's line-up is the next thing to change.
+That fight was then rebuilt, see below.
+
+### Golden Reach's fights rebuilt, 13:30 UTC
+Whole map with the Emberblade (`--mode=journey`), falls per fight. A weak player who has fallen more than 14 times in all gives up.
+
+| Player | Third | Fourth | Fifth, before the boss | Harbourmaster | All |
+| --- | --- | --- | --- | --- | --- |
+| Average before (20 runs) | 0.45 | 0.15 | 0.80 | 0.25 | 1.7 |
+| Average now (20 runs) | 0.10 | 0.30 | 0.55 | 0.15 | 1.1 |
+| Weak before (8 runs) | 5.1 | 5.3 | 10.0 | never reached | gave up |
+| Weak now (8 runs) | 2.5 | 4.3 | 6.5 | 8.3 | 18.1 |
+
+In another 12 runs 10 weak players beat the fifth fight; before, none of 8 did. Two thirds of their damage had come from the Dunedelver, which nobody could answer while it was under the sand.
+What changed: it can be thrown out, its burst does 20, the Galewing's gust hurts half as much, two Galewings never come together with a burrowing pack, the last fight has a quiet moment and lies
+further from the boss, and enemies keep more wounds with each fall in the same fight. Runs of the same numbers differ: another version close to this one gave the average player 1.3.
+Two Galewings at once stop weak players; one more Dunedelver does not. How well blows count under the sand (`GRIP`) moves the average player most: 1.4 gave 0.3 to 0.8 falls, none while the mound runs gave 2.7.
 
 ### Weapons, level 1 to 30
 Damage a second against one enemy that stands still, a common weapon, no other gear. A weapon's own damage and speed are `times` in `src/loot/items.ts`, so they

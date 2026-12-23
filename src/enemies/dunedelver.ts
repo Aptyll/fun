@@ -10,11 +10,13 @@ import { damp } from '../game/ease';
 import { type Arena, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const DUNEDELVER: Nature = {
-  kind: 'dunedelver', surface: 'stone', health: 78, damage: 14, radius: 0.6, height: 1.2, weight: 2, scale: 1.12, nimble: 8, turning: 7, menace: 0.36, balance: { size: 4, opens: 1.5 },
+  kind: 'dunedelver', surface: 'stone', health: 78, damage: 20, radius: 0.6, height: 1.2, weight: 2, scale: 1.12, nimble: 8, turning: 7, menace: 0.36, balance: { size: 4, opens: 1.5 },
 };
 
 const TREMBLE = 0.78, FOLLOW = 0.3, CIRCLE = 1.45; // the ground shakes, and follows the hero only at first
 const JUMP = 0.42, SHAKE = 1.65, DIVE = 0.45; // comes down, shakes off the sand (the moment to strike), goes under
+const SAND = 0.5, DEEP = 150, GRIP = { tunnel: 0.4, tremble: 1.1 }; // under the sand (armour DEEP) a blow does a fifth of its damage. It shakes its balance (times GRIP), little while the mound runs, much while the ground trembles
+const THROWN = 0.55; // seconds it is in the air then
 const LONGEST = 4.5; // seconds it stays under before it settles for a spot nearby
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), DUST = new THREE.Color(0.80, 0.52, 0.30);
 
@@ -44,13 +46,14 @@ function mound() {
 }
 
 /**
- * Goggled mole. Out of reach while it tunnels: only a moving mound gives it away. The ground trembles, then it bursts up. Step off
- * the spot, then strike while it shakes the sand out of its fur.
+ * Goggled mole. It tunnels as a moving mound, the ground trembles, then it bursts up. Step off the spot and strike while it shakes the sand out
+ * of its fur, or dare to strike the mound: when its balance breaks under there it is thrown out and lies
+ * helpless. It counts most while the ground trembles.
  */
 export class Dunedelver extends Enemy {
   protected lasting = ['scarf']; // it slips away under a cloud of sand and leaves its scarf
   private feet: Feet; private heap = mound();
-  private tries = 0; private trail = 0; private under = false;
+  private tries = 0; private trail = 0; private under = false; private thrown = 0;
   private sink = 0.62; private up = 0; private raise = 0; private bright = 0; private hill = 0.6; private tilt = 0;
 
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
@@ -67,13 +70,30 @@ export class Dunedelver extends Enemy {
 
   protected stagger() { return false; }
 
-  /** Nobody can strike, block or aim at it while it is under the sand. */
   protected override go(state: string) {
     super.go(state);
-    const under = state === 'tunnel' || state === 'tremble';
-    if (under === this.under) return;
-    this.under = under;
-    if (under) this.arena.fight.remove(this); else this.arena.fight.add(this);
+    this.under = state === 'tunnel' || state === 'tremble';
+    if (this.balance) this.balance.takes = state === 'tunnel' || state === 'tremble' ? GRIP[state] : 1;
+  }
+
+  /** Under the sand no power of its own or of others finds it. */
+  override get hidden() { return this.under; }
+  override get armour() { return super.armour + (this.under ? DEEP : 0); }
+  lets() { return this.under ? SAND : 1; }
+
+  /** Its balance broke. Under the sand that throws it out. */
+  protected override broken() {
+    if (!this.under) return;
+    this.thrown = THROWN;
+    this.under = false; // or it could not reel
+    this.spray();
+  }
+
+  /** Sand flies where it comes up. */
+  private spray() {
+    const { fx, rnd } = this.arena;
+    fx.billow(this.pos, 1.5, 14);
+    for (let i = 0; i < 12; i++) fx.puff(Q.copy(this.pos).setY(this.pos.y + 0.3), P.set((rnd() - 0.5) * 3, 3 + rnd() * 4, (rnd() - 0.5) * 3), 0.6 + rnd() * 0.4, 0.8, DUST);
   }
 
   protected think(dt: number) {
@@ -107,8 +127,7 @@ export class Dunedelver extends Enemy {
         if (this.age > TREMBLE) {
           this.go('burst');
           this.blow('burst', 7, 1.6);
-          fx.billow(this.pos, 1.5, 14);
-          for (let i = 0; i < 12; i++) fx.puff(Q.copy(this.pos).setY(this.pos.y + 0.3), P.set((rnd() - 0.5) * 3, 3 + rnd() * 4, (rnd() - 0.5) * 3), 0.6 + rnd() * 0.4, 0.8, DUST);
+          this.spray();
         }
         break;
       case 'burst':
@@ -144,10 +163,12 @@ export class Dunedelver extends Enemy {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x + this.home.z * 1.4, hidden = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
     const dive = state === 'dive' ? ease(0, DIVE, age) : 0, under = state === 'tunnel' || state === 'tremble', trembling = state === 'tremble' ? 1 : 0, burst = state === 'burst';
     const shake = state === 'shake' ? 1 - ease(SHAKE - 0.55, SHAKE - 0.15, age) : 0, hit = state === 'stagger' ? 1 - ease(0.2, 0.8, age) : 0, wake = state === 'wake' ? Math.sin(Math.PI * Math.min(1, age / 0.6)) : 0;
-    this.sink = damp(this.sink, hidden ? 0.62 : under ? 0.98 : dive ? dive * 0.98 : 0, burst ? 45 : hidden ? 4 : 20, dt);
-    this.up = burst ? Math.sin(Math.PI * Math.min(1, age / JUMP)) * 0.95 : damp(this.up, 0, 20, dt);
-    this.raise = damp(this.raise, burst || dive ? 1 : 0, burst ? 40 : 14, dt);
-    this.tilt = damp(this.tilt, burst ? -0.45 + (age / JUMP) * 0.7 : dive * 0.9 + hit * -0.3, 20, dt);
+    this.thrown = Math.max(0, this.thrown - dt);
+    const flung = this.thrown > 0 ? 1 - this.thrown / THROWN : 0;
+    this.sink = damp(this.sink, hidden ? 0.62 : under ? 0.98 : dive ? dive * 0.98 : 0, burst || flung ? 45 : hidden ? 4 : 20, dt);
+    this.up = flung ? Math.sin(Math.PI * flung) * 1.25 : burst ? Math.sin(Math.PI * Math.min(1, age / JUMP)) * 0.95 : damp(this.up, 0, 20, dt);
+    this.raise = damp(this.raise, burst || dive || flung ? 1 : 0, burst ? 40 : 14, dt);
+    this.tilt = damp(this.tilt, burst ? -0.45 + (age / JUMP) * 0.7 : flung ? -0.9 : dive * 0.9 + hit * -0.3, 20, dt);
     this.hill = damp(this.hill, hidden ? 0.7 : under ? 1 + trembling * 0.25 : dive * 0.8, burst ? 30 : 10, dt);
     this.bright = damp(this.bright, hidden ? 0.18 + 0.12 * Math.sin(t * 1.3 + seed) : 0.9 + (burst ? 1.6 : 0) + wake - shake * 0.2 - hit * 0.4, 14, dt);
     body.glow = this.bright;
@@ -158,7 +179,7 @@ export class Dunedelver extends Enemy {
     body.pose('jaw', (burst ? 0.4 : 0) + shake * 0.12 * (1 + Math.sin(t * 20)));
     body.pose('scarf', 0.15 + Math.sin(t * 6 + seed) * 0.12 + (under ? 0.75 : 0) + Math.min(0.3, v * 0.05), Math.sin(t * 4.2) * 0.2, 0, 0, under ? 0.16 : 0, 0);
     body.pose('tail_1', 0.2 + shake * 0.3 * Math.sin(t * 15), Math.sin(t * 5 + seed) * 0.4, 0);
-    if (s < 0.25 && !burst && !dive) this.feet.update(dt, this.vel, { time: 0.14, slack: 0.08 + v * 0.07, lift: 0.12 });
+    if (s < 0.25 && !burst && !dive && !flung) this.feet.update(dt, this.vel, { time: 0.14, slack: 0.08 + v * 0.07, lift: 0.12 });
     else {
       const paddle = under ? Math.sin(t * 14) * 0.4 : 0;
       for (const [n, side] of [['l', 1], ['r', -1]] as const) {

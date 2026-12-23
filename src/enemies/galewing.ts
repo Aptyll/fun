@@ -119,7 +119,7 @@ export class Galewing extends Enemy {
 
   private gust() {
     const { fx, rnd } = this.arena;
-    this.blow('gust', 21, 1, 0.4);
+    this.blow('gust', 21, 1, 0.2); // the harm is where it carries them
     this.arena.gusts.blow(this.pos, this.heading, WIND, OPEN);
     for (let i = 0; i < 16; i++) {
       const a = this.heading + (rnd() - 0.5) * 2 * OPEN, r = rnd() * WIND * 0.6, s = 9 + rnd() * 8, sx = Math.sin(a), sz = Math.cos(a);
