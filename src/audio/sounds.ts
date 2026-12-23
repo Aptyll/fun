@@ -1,11 +1,15 @@
-import bank from './bank/effects.json';
+import effects from './bank/effects.json';
 import tape from './bank/effects.mp3?url';
+import foes from './bank/foes.json';
 import { mixer, type Group } from './mixer';
 
 // Plays short sounds. `sounds.play('hit.metal', { at: enemy.pos })` is all most callers need; it never throws and never waits.
 // Before the player's first key or click, and while muted or still loading, it does nothing.
 // The sounds themselves are made by tools/sounds. The list is in effects.json, and sounds.html plays every one.
+// Each enemy has a file of its own (foes.json), fetched by `need` when a map brings that enemy.
 
+const bank = { ...effects, ...foes };
+const TAPES = import.meta.glob<string>('./bank/foes/*.mp3', { query: '?url', import: 'default', eager: true });
 export type SoundName = keyof typeof bank;
 interface Entry {
   /** [start, length, dB that brings it to its level] for each recording. One is picked at random, never the same twice in a row. */
@@ -24,6 +28,7 @@ export interface PlayOptions {
   /** Seconds from now. */ delay?: number;
   /** A certain recording instead of a random one. */ take?: number;
 }
+interface Tape { buffer: AudioBuffer; /** Silence some browsers leave in front of an mp3. */ lag: number }
 interface Voice { name: SoundName; src: AudioBufferSourceNode; amp: GainNode; level: number }
 
 const VOICES = 28; // at once, over all sounds
@@ -31,31 +36,42 @@ const NEAR = 7, FAR = 32; // metres: half as loud at NEAR, silent from FAR
 const WIDE = 15; // metres to the side for the widest pan
 const MARK = 0.1; // seconds into the tape where its click sits
 const names = Object.keys(bank) as SoundName[];
+const COMMON = ''; // the file with everything that is not an enemy's
+/** Which file a sound is in: its enemy's, as in warn.scrapjaw.bite. */
+const home = (name: SoundName) => (name in foes ? name.split('.')[1] : COMMON);
 
 export class Sounds {
   /** Where the player listens from: keep it on the hero. */
   readonly ear = { x: 0, z: 0 };
-  private buffer: AudioBuffer | null = null;
-  private lag = 0; // silence some browsers leave in front of an mp3
+  private tapes = new Map<string, Tape>();
+  private wanted = new Set([COMMON]);
   private voices: Voice[] = [];
   private last = new Map<SoundName, { time: number; take: number }>();
-  private loading: Promise<void> | null = null;
+  private loading = new Map<string, Promise<void>>();
 
   constructor() { mixer.onReady(() => void this.load()); }
 
   /** Every sound there is, with its number of recordings. */
   get list() { return names.map((name) => ({ name, takes: bank[name].takes.length })); }
   has(name: string | undefined): name is SoundName { return name !== undefined && Object.hasOwn(bank, name); }
-  get ready() { return this.buffer !== null; }
+  get ready() { return [...this.wanted].every((w) => this.tapes.has(w)); }
   /** How many are sounding now. */
   get busy() { return this.voices.length; }
 
   /** Fetches the sounds. Happens by itself on the first key or click, and cannot happen before. */
-  load() { return mixer.ctx ? (this.loading ??= this.fetch()) : Promise.resolve(); }
+  async load() {
+    if (!mixer.ctx) return;
+    await Promise.all([...this.wanted].map((w) => this.loading.get(w) ?? (this.loading.set(w, this.fetch(w)), this.loading.get(w))));
+  }
+  /** Asks for an enemy's sounds. Safe to call often. */
+  need(foe: string) { if (!this.wanted.has(foe) && `./bank/foes/${foe}.mp3` in TAPES) { this.wanted.add(foe); void this.load(); } }
+  /** Asks for every enemy's sounds, for the sound board. */
+  needAll() { for (const n of names) this.need(home(n)); }
 
-  play(name: SoundName, o: PlayOptions = {}) {
-    const { ctx } = mixer, s = bank[name] as Entry;
-    if (!ctx || !this.buffer || mixer.muted || ctx.state !== 'running') return;
+  /** Returns a way to end it early, for a warning whose blow will not come. */
+  play(name: SoundName, o: PlayOptions = {}): (() => void) | undefined {
+    const { ctx } = mixer, s = bank[name] as Entry, tape = this.tapes.get(home(name));
+    if (!ctx || !tape || mixer.muted || ctx.state !== 'running') return;
     const when = ctx.currentTime + Math.max(0, o.delay ?? 0), before = this.last.get(name);
     if (before && Math.abs(when - before.time) < (s.gap ?? 0.02)) return;
 
@@ -68,13 +84,14 @@ export class Sounds {
     this.last.set(name, { time: when, take });
 
     const rate = 2 ** ((o.pitch ?? 0) / 12) * (1 + (s.spread ?? 0) * (Math.random() * 2 - 1));
-    const src = new AudioBufferSourceNode(ctx, { buffer: this.buffer, playbackRate: rate }), amp = new GainNode(ctx, { gain: level });
+    const src = new AudioBufferSourceNode(ctx, { buffer: tape.buffer, playbackRate: rate }), amp = new GainNode(ctx, { gain: level });
     const pan = new StereoPannerNode(ctx, { pan: Math.max(-0.7, Math.min(0.7, dx / WIDE)) });
     src.connect(amp).connect(pan).connect(mixer.out(s.group ?? 'effects'));
     const v: Voice = { name, src, amp, level };
     this.voices.push(v);
     src.onended = () => { pan.disconnect(); this.voices = this.voices.filter((o) => o !== v); };
-    src.start(when, start + this.lag, length);
+    src.start(when, start + tape.lag, length);
+    return () => { if (this.voices.includes(v)) this.end(v, 0.04); };
   }
 
   /** Makes space for one more, by ending the oldest of its kind or the softest of all. False when the new one is the softest. */
@@ -88,26 +105,25 @@ export class Sounds {
     return true;
   }
 
-  private end(v: Voice) {
+  private end(v: Voice, fade = 0.008) {
     const t = mixer.ctx!.currentTime;
-    v.amp.gain.setTargetAtTime(0, t, 0.008);
-    v.src.stop(t + 0.04);
+    v.amp.gain.setTargetAtTime(0, t, fade);
+    v.src.stop(t + fade * 5);
     this.voices = this.voices.filter((o) => o !== v);
   }
 
-  private async fetch() {
+  private async fetch(which: string) {
     try {
-      const reply = await fetch(tape);
+      const reply = await fetch(which === COMMON ? tape : TAPES[`./bank/foes/${which}.mp3`]);
       if (!reply.ok) throw new Error(`HTTP ${reply.status}`);
       const buffer = await mixer.ctx!.decodeAudioData(await reply.arrayBuffer());
       const head = buffer.getChannelData(0).subarray(0, Math.floor(0.19 * buffer.sampleRate));
       let click = 0;
       head.forEach((v, i) => { if (Math.abs(v) > Math.abs(head[click])) click = i; });
-      this.lag = click / buffer.sampleRate - MARK;
-      this.buffer = buffer;
+      this.tapes.set(which, { buffer, lag: click / buffer.sampleRate - MARK });
     } catch (e) {
       console.warn('Sound effects could not load', e); // the game is fine without them
-      setTimeout(() => { this.loading = null; void this.load(); }, 20000);
+      setTimeout(() => { this.loading.delete(which); void this.load(); }, 20000);
     }
   }
 }
