@@ -1,7 +1,7 @@
 // Single sounds that happen now and then: a leaf on stone, a falling pebble, singing ice, a drip. Each is computed dry,
 // then given the echo of its place. Tuned ones use D, E, F sharp, A and B, which suit both pieces of music.
 
-export type Grain = 'skitter' | 'pebble' | 'metal' | 'wood' | 'tick' | 'crackle' | 'ice' | 'bell' | 'drip' | 'glass';
+export type Grain = 'skitter' | 'pebble' | 'metal' | 'wood' | 'tick' | 'crackle' | 'ice' | 'bell' | 'drip' | 'glass' | 'wings';
 export type Space = 'canyon' | 'cave' | 'open';
 
 const TAU = Math.PI * 2;
@@ -67,6 +67,14 @@ const MAKE: Record<Grain, { sec: number; wet: number; gen: (out: Float32Array, s
   bell: { sec: 9, wet: 0.7, gen(out, sr) {
     ring(out, sr, 0, [[73.42, 0.8, 2.6], [146.83, 1, 2.0], [146.5, 0.5, 2.2], [174.6, 0.18, 1.4], [220, 0.35, 1.2], [293.7, 0.5, 1.1], [392, 0.08, 0.6]]);
     for (let i = 0; i < sr * 0.5; i++) out[i] *= Math.sin((i / (sr * 0.5)) * Math.PI / 2) ** 2;
+  } },
+  /** One small bird leaving in a hurry: soft beats of air, quick and strong at first, then further off. */
+  wings: { sec: 1.6, wet: 0.15, gen(out, sr) {
+    for (let t = 0.01, gap = 1 / between(8.5, 10.5), k = 0; t < 1.45; t += gap * between(0.92, 1.08), gap *= 1.03, k++) {
+      const s = Math.round(t * sr), len = sr * between(0.05, 0.07), a = Math.exp(-t / 0.5) * (k % 2 ? 0.75 : 1), soft = 0.26 * Math.exp(-t / 1.2);
+      let low = 0, deep = 0;
+      for (let i = 0; i < len && s + i < out.length; i++) { low += (white() - low) * soft; deep += (low - deep) * 0.03; out[s + i] += (low - deep) * a * Math.sin((Math.PI * i) / len) ** 2; }
+    }
   } },
   drip: { sec: 0.5, wet: 1.5, gen(out, sr) {
     for (let c = Math.random() < 0.3 ? 2 : 1, at = 0; c > 0; c--, at += between(0.09, 0.2)) {
