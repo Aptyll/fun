@@ -1,11 +1,11 @@
-// Both bosses are heard before they strike. Runs before boss.mjs and leaves both unbeaten. See combat.mjs for how a check works.
+// Every boss is heard before it strikes. Runs before boss.mjs and leaves them unbeaten. See combat.mjs for how a check works.
 export default {
   'every move of a boss is warned of by a sound of its own, and every blow is heard': async () => {
     const { boss, hero, fight, sounds, THREE } = fun, still = new THREE.Vector3(), wrong = new Set(), play = sounds.play;
     let clock = 500, heard = [];
     sounds.play = function (name, o) { heard.push(name); return play.call(this, name, o); };
     try {
-      for (const [map, x, z, moves] of [['autumn', -49, 9, ['slam', 'sweep', 'toss', 'charge', 'stomp', 'waves']], ['glasswood', -47, 0, ['snuff', 'sweep', 'glare', 'sparks', 'draw', 'hush']]]) {
+      for (const [map, x, z, moves] of [['autumn', -49, 9, ['slam', 'sweep', 'toss', 'charge', 'stomp', 'waves']], ['glasswood', -47, 0, ['snuff', 'sweep', 'glare', 'sparks', 'draw', 'hush']], ['bellfrost', 1.6, -1, ['butt', 'pounce', 'kick', 'run', 'flock', 'storm']]]) {
         await fun.travel(map);
         await boss.load();
         const b = boss.now, tell = b.tell, voices = new Map(), warned = new Set();
@@ -27,12 +27,12 @@ export default {
         hero.place(x, z, -1.6);
         for (let part = 0; part < 3; part++) { // each move once in each part of the fight
           for (const m of moves) {
-            if (!run(15, () => b.state === 'ready')) { wrong.add(`${b.kind}: it was still in "${b.state}" before ${m}`); break; }
+            if (!run(22, () => b.state === 'ready')) { wrong.add(`${b.kind}: it was still in "${b.state}" before ${m}`); break; }
             hero.place(b.pos.x + Math.sin(b.heading) * 3.6, b.pos.z + Math.cos(b.heading) * 3.6, 0);
             b.begin(m);
             run(1 / 60, () => false);
           }
-          run(15, () => b.state === 'ready');
+          run(22, () => b.state === 'ready');
           if (part < 2) fight.strike(b, { from: hero, damage: 1e6, kind: 'test' }); // on to the next part, never past the last
         }
         delete b.tell;

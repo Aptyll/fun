@@ -30,6 +30,14 @@ const GROUPS: [string, string, Partial<Record<SoundName, string>>][] = [
     'warn.snuffer.draw': 'Warning: breathes everything in', 'boss.snuffer.draw': 'Lets go', 'warn.snuffer.hush': 'Warning: puts the lamps out', 'boss.snuffer.hush': 'Shutters lock', 'boss.snuffer.out': 'A lamp goes out', 'boss.snuffer.lit': 'You light a lamp, first to third',
     'boss.snuffer.dazzle': 'Dazzled, everything flies open', 'boss.snuffer.wave': 'Ring along the ground', 'boss.snuffer.phase': 'Next part of the fight', 'boss.snuffer.land': 'Stamps as it wakes', 'boss.snuffer.calm': 'Beaten and set free', 'boss.snuffer.set': 'Lays its hood down', 'boss.snuffer.rest': 'Goes back to its post',
   }],
+  ['The Bellwether', 'The lost bell-sheep of Bellfrost: fleece, packed snow, and a bell stopped with ice that rings clear once it is freed.', {
+    'boss.bellwether.wake': 'Wakes', 'boss.step.bellwether': 'Hoof', 'warn.bellwether.butt': 'Warning: head butt, the bell knocks higher and higher', 'boss.bellwether.butt': 'Head butt', 'warn.bellwether.pounce': 'Warning: leap, the bell swings up once',
+    'boss.bellwether.leap': 'Leaps', 'boss.bellwether.land': 'Lands', 'warn.bellwether.crack': 'Warning: ice about to break', 'boss.bellwether.crack': 'Ice breaks', 'warn.bellwether.kick': 'Warning: kicks behind it, three quick knocks',
+    'boss.bellwether.kick': 'Kick', 'warn.bellwether.run': 'Warning: run, a hoof paws the ice twice', 'boss.bellwether.run': 'Runs', 'boss.bellwether.skid': 'Skids to a stop', 'boss.bellwether.stuck': 'Falls through the ice: strike the bell',
+    'warn.bellwether.flock': 'Warning: snowballs, the fleece shakes', 'boss.bellwether.shake': 'Shakes out another row', 'boss.bellwether.roll': 'Snowballs roll', 'boss.bellwether.puff': 'A snowball bursts', 'warn.bellwether.storm': 'Warning: snowstorm',
+    'boss.bellwether.stamp': 'Stamps', 'boss.bellwether.chip': 'Ice comes off the bell', 'boss.bellwether.ring': 'The bell rings: strike now', 'boss.bellwether.phase': 'Next part of the fight', 'boss.bellwether.calm': 'Beaten and set free',
+    'boss.bellwether.chime': 'Its bell while it rests', 'boss.bellwether.rest': 'Goes back to its place',
+  }],
   ['Menus', 'Small, wooden and soft.', { 'ui.move': 'Move to a button', 'ui.select': 'Press', 'ui.back': 'Go back', 'ui.open': 'Open a screen', 'ui.close': 'Close a screen', 'ui.deny': 'Not possible', 'ui.equip': 'Put on an item', 'ui.upgrade': 'Upgrade' }],
 ];
 
@@ -58,6 +66,8 @@ const SCENES: Record<string, Cue[]> = {
   'Great Snuffer: its warnings and what follows': [[0, 'warn.snuffer.snuff'], [1.12, 'boss.snuffer.snuff'], [3, 'warn.snuffer.sweep'], [4, 'boss.snuffer.sweep'], [5.8, 'warn.snuffer.glare'], [6.95, 'boss.snuffer.glare'], [8.6, 'warn.snuffer.sparks'], ...[0, 0.2, 0.4, 0.6].flatMap((t): Cue[] => [[9.15 + t, 'warn.snuffer.spark'], [10.1 + t, 'boss.snuffer.spark']]), [12, 'warn.snuffer.draw'], [14.45, 'boss.snuffer.draw']],
   'Great Snuffer: lamps out, lit again, dazzled': [[0, 'warn.snuffer.hush'], [1.5, 'boss.snuffer.out'], [1.5, 'boss.snuffer.hush'], [3.4, 'boss.snuffer.lit'], [4.6, 'boss.snuffer.lit'], [5.8, 'boss.snuffer.lit'], [5.85, 'boss.snuffer.dazzle']],
   'Great Snuffer: beaten and set free': [[0, 'hit.metal'], [0, 'hit.heavy'], [0.05, 'boss.snuffer.calm'], [6, 'boss.snuffer.set']],
+  'Bellwether: its warnings and what follows': [[0, 'warn.bellwether.butt'], [1, 'boss.bellwether.butt'], [2.9, 'warn.bellwether.pounce'], [4.02, 'boss.bellwether.land'], [5.9, 'warn.bellwether.kick'], [6.62, 'boss.bellwether.kick'], [8.5, 'warn.bellwether.run'], [9.55, 'boss.bellwether.run'], [11.5, 'warn.bellwether.flock'], [13, 'boss.bellwether.roll'], [14.9, 'warn.bellwether.storm'], [15.95, 'boss.bellwether.stamp'], [17.9, 'warn.bellwether.crack'], [19.05, 'boss.bellwether.crack']],
+  'Bellwether: the bell is freed, then the sheep': [[0, 'boss.bellwether.chip'], [0.5, 'boss.bellwether.chip'], [1, 'boss.bellwether.ring'], [5, 'boss.bellwether.calm'], [7.6, 'boss.bellwether.chime']],
   'Spin through a crowd': [[0, 'swing.spin'], [0.09, 'hit.leaf'], [0.09, 'hit.metal'], [0.14, 'hit.stone'], [0.33, 'hit.leaf'], [0.33, 'hit.metal'], [0.33, 'hit.heavy'], [0.36, 'break.leaf'], [0.38, 'hit.stone'], [0.41, 'break.stone']],
 };
 

@@ -21,6 +21,8 @@ import { ARMOUR, BELL, DAMAGE, HEALTH, HOLE, KICK, LINES, MERCY, type MoveName, 
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = Math.random, clamp = THREE.MathUtils.clamp;
 const { arena, home } = PLACE, ICE = new THREE.Color(0.45, 0.80, 1.0), SNOW = new THREE.Color(0.80, 0.86, 1.0), NOWHERE = 1e5;
+/** Snow thrown up from the ice, in the shade of the pass. */
+const DRIFT = new THREE.Color(0.40, 0.46, 0.60);
 const FREED = 'boss/bellwether';
 
 type State = 'asleep' | 'wake' | 'ready' | 'move' | 'run' | 'shift' | 'leave' | 'calm';
@@ -40,7 +42,7 @@ export class Bellwether extends Boss<ClipName> {
   readonly health = new Health(HEALTH);
   heading = home.heading;
   state: State = 'asleep';
-  protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
+  protected readonly dust = DRIFT; protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
   protected bar = new BossBar(NAME, this.health, PARTS);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
   private ice = new LakeIce(HOLE.most, (SNOWBALL.side * 2 + 1) * 3, HOLE.radius);
@@ -65,7 +67,7 @@ export class Bellwether extends Boss<ClipName> {
     this.lantern = this.glow.add(Shine.Halo, V(), body.glow.tint, 1.5); this.warm = this.glow.add(Shine.Pool, V(), body.glow.tint, 4.6);
     this.chime = this.glow.add(Shine.Halo, V(), GOLD, 1.3); this.mark = this.glow.add(Shine.Seal, V(), GOLD, 0.85);
     this.pools = Array.from({ length: (SNOWBALL.side * 2 + 1) * 3 }, () => this.glow.add(Shine.Pool, V(), PINK, 1.35));
-    body.onStep = (at, fast) => { s.fx.billow(at, fast ? 0.9 : 0.5, fast ? 5 : 3); if (fast && this.near(at) < 9) s.fx.jolt(V(0, -0.5, 0)); this.tell('blow', 'step', at); };
+    body.onStep = (at, fast) => { s.fx.billow(at, fast ? 0.9 : 0.5, fast ? 5 : 3, DRIFT); if (fast && this.near(at) < 9) s.fx.jolt(V(0, -0.5, 0)); this.tell('blow', 'step', at); };
     this.pos.y = floorAt(this.pos.x, this.pos.z);
     BLOCKERS.push(...this.solid);
     body.plant(this.pos, this.heading);
@@ -157,7 +159,7 @@ export class Bellwether extends Boss<ClipName> {
         h.stage = h.warn.progress * 0.99;
         if (h.warn.progress < 1) return true;
         h.stage = 1;
-        fx.billow(h.at, HOLE.radius, 10);
+        fx.billow(h.at, HOLE.radius, 10, DRIFT);
         fx.impact(h.at.clone().setY(h.at.y + 0.2), { surface: 'arcane', tint: ICE, dir: V(0, 1, 0), power: 1.3, floor: h.at.y });
         fx.jolt(V(0, -1.2, 0)); this.tell('blow', 'crack', h.at);
         if (h.warn.covers(hero.pos, 0.15)) this.strike('crack', 7, 1.45);
@@ -202,7 +204,7 @@ export class Bellwether extends Boss<ClipName> {
     if (i < 0) return;
     this.balls.splice(i, 1); b.pool.power = 0;
     this.s.fight.remove(b.fighter);
-    this.s.fx.billow(b.at.clone().setY(b.at.y - 0.4), 1.0, 7);
+    this.s.fx.billow(b.at.clone().setY(b.at.y - 0.4), 1.0, 7, DRIFT);
     for (let k = 0; k < 3; k++) this.s.fx.puff(b.at.clone(), V((rnd() - 0.5) * 2.5, 1 + rnd(), (rnd() - 0.5) * 2.5), 0.7, 0.7, SNOW);
     this.tell('blow', 'puff', b.at);
   }
@@ -219,7 +221,7 @@ export class Bellwether extends Boss<ClipName> {
       if (!rolling) continue;
       b.at.x += b.vx * dt; b.at.z += b.vz * dt;
       b.turn.premultiply(new THREE.Quaternion().setFromAxisAngle(axis.set(b.vz, 0, -b.vx).normalize(), (Math.hypot(b.vx, b.vz) * dt) / radius));
-      if (rnd() < dt * 3) this.s.fx.billow(b.at.clone().setY(ground), 0.4, 2);
+      if (rnd() < dt * 3) this.s.fx.billow(b.at.clone().setY(ground), 0.4, 2, DRIFT);
       if (!b.row.hit && !hero.down && Math.hypot(b.at.x - hero.pos.x, b.at.z - hero.pos.z) < radius + 0.22) {
         const hit = this.s.fight.strike(hero, { from: b.fighter, kind: 'snowball', damage: DAMAGE.snowball, push: 6, power: 1.2 });
         if (hit) { b.row.hit = true; this.burst(b); }
@@ -268,7 +270,7 @@ export class Bellwether extends Boss<ClipName> {
           this.pos.x = start.x + (w.at.x - start.x) * k; this.pos.z = start.z + (w.at.z - start.z) * k; this.up = Math.sin(Math.PI * k) * 2.1;
         } else this.up = 0;
       },
-      cues: [[BLOW.leap, () => { start.copy(this.pos); this.s.fx.billow(this.pos, 1.8, 12); this.tell('blow', 'leap', this.pos); }], [BLOW.land, () => {
+      cues: [[BLOW.leap, () => { start.copy(this.pos); this.s.fx.billow(this.pos, 1.8, 12, DRIFT); this.tell('blow', 'leap', this.pos); }], [BLOW.land, () => {
         this.up = 0;
         this.body.plant(this.pos, this.heading);
         this.thud(this.pos, 2.6, 2); this.tell('blow', 'land', this.pos);
@@ -287,7 +289,7 @@ export class Bellwether extends Boss<ClipName> {
   private kick() {
     const speed = Math.min(1.1, PLAN[this.part].speed), w = this.warn({ shape: 'fan', radius: 4.3, arc: 0.95 }, this.pos, BLOW.kick / speed, this.heading + Math.PI);
     this.play('kick', { speed, cues: [[BLOW.kick, () => {
-      this.s.fx.billow(this.at(0, -2.8), 1.6, 12); this.s.fx.jolt(V(0.8, -0.8, 0)); this.tell('blow', 'kick', this.at(0, -2.6));
+      this.s.fx.billow(this.at(0, -2.8), 1.6, 12, DRIFT); this.s.fx.jolt(V(0.8, -0.8, 0)); this.tell('blow', 'kick', this.at(0, -2.6));
       if (w.covers(this.s.hero.pos, 0.2)) this.strike('kick', 12, 1.6);
     }]] });
   }
@@ -302,7 +304,7 @@ export class Bellwether extends Boss<ClipName> {
     this.lane = w; this.state = 'move';
     this.play('brace', {
       speed: pace, end: BLOW.brace, follow: () => { if (this.act!.t < 0.72) this.face(6.5); w.at.copy(this.pos); w.heading = this.heading; w.size.length = this.reachOut() + 1.2; },
-      then: () => { this.state = 'run'; this.struck = false; this.ran = this.reachOut(); this.act = null; this.ease(0.1); this.s.fx.billow(this.at(0, -1), 2, 16); this.tell('blow', 'run', this.pos); },
+      then: () => { this.state = 'run'; this.struck = false; this.ran = this.reachOut(); this.act = null; this.ease(0.1); this.s.fx.billow(this.at(0, -1), 2, 16, DRIFT); this.tell('blow', 'run', this.pos); },
     });
   }
 
@@ -311,7 +313,7 @@ export class Bellwether extends Boss<ClipName> {
     this.vel.set(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(PACE.run);
     this.pos.addScaledVector(this.vel, dt);
     this.ran -= PACE.run * dt;
-    if (rnd() < dt * 40) fx.billow(this.at((rnd() - 0.5) * 1.6, -1), 0.9, 3);
+    if (rnd() < dt * 40) fx.billow(this.at((rnd() - 0.5) * 1.6, -1), 0.9, 3, DRIFT);
     const nose = this.at(0, 1.2);
     if (!this.struck && Math.min(this.near(this.pos), this.near(nose)) < 1.75 && this.lane!.covers(hero.pos, 0.3)) { this.struck = true; this.strike('run', 13, 1.9); }
     const hole = this.holes.find((h) => h.stage >= 1 && h.stage < 1.68 && Math.hypot(h.at.x - nose.x, h.at.z - nose.z) < HOLE.radius);
@@ -319,11 +321,11 @@ export class Bellwether extends Boss<ClipName> {
       this.storm = false; this.runs = 0; this.vel.set(0, 0, 0); this.state = 'move'; this.shake = 1;
       this.thud(hole.at, 2.4, 2); this.tell('blow', 'stuck', hole.at);
       hole.stage = Math.min(hole.stage, 1.2);
-      this.play('stuck', { cues: [[3.7, () => { this.freeze(hole); this.s.fx.billow(hole.at, 1.6, 12); }]] }, 0.06);
+      this.play('stuck', { cues: [[3.7, () => { this.freeze(hole); this.s.fx.billow(hole.at, 1.6, 12, DRIFT); }]] }, 0.06);
     } else if (this.ran <= 0) {
-      this.state = 'move'; fx.billow(this.at(0, 1), 2.2, 18); this.tell('blow', 'skid', this.pos);
+      this.state = 'move'; fx.billow(this.at(0, 1), 2.2, 18, DRIFT); this.tell('blow', 'skid', this.pos);
       if (--this.runs > 0) {
-        if (this.storm) this.vanish(); else this.play('skid', { follow: () => this.face(6), then: () => this.brace() }, 0.08);
+        if (this.storm) this.vanish(); else this.play('skid', { cues: [[0.5, () => this.tell('warn', 'run')]], follow: () => this.face(6), then: () => this.brace() }, 0.08);
       } else { this.storm = false; this.play('pant', {}, 0.1); }
     }
   }
@@ -332,7 +334,7 @@ export class Bellwether extends Boss<ClipName> {
     const { rows } = PLAN[this.part], last = { gap: 9 };
     this.play('flock', {
       aim: 0.4, end: 0.9 + SNOWBALL.wait + (rows - 1) * SNOWBALL.every,
-      cues: Array.from({ length: rows }, (_, i): [number, () => void] => [BLOW.shake + i * SNOWBALL.every, () => { this.shake = 1.1; this.row(SNOWBALL.wait, last); this.tell('blow', 'shake', this.pos); this.s.fx.billow(this.pos, 2.4, 14); }]),
+      cues: Array.from({ length: rows }, (_, i): [number, () => void] => [BLOW.shake + i * SNOWBALL.every, () => { this.shake = 1.1; this.row(SNOWBALL.wait, last); this.tell('blow', 'shake', this.pos); this.s.fx.billow(this.pos, 2.4, 14, DRIFT); }]),
     });
   }
 
@@ -346,7 +348,7 @@ export class Bellwether extends Boss<ClipName> {
   }
 
   private vanish() {
-    this.s.fx.billow(this.pos, 2.6, 22);
+    this.s.fx.billow(this.pos, 2.6, 22, DRIFT);
     for (let i = 0; i < 6; i++) this.s.fx.puff(this.at((rnd() - 0.5) * 2, (rnd() - 0.5) * 3).setY(this.pos.y + 1 + rnd() * 2), V((rnd() - 0.5) * 2, 0.6, (rnd() - 0.5) * 2), 1, 1.6, SNOW);
     this.play('skid', { end: 0.95, cues: [[0.12, () => { this.hidden = true; }]], then: () => {
       // it comes from somewhere else each time, always from well out in the white
@@ -375,7 +377,7 @@ export class Bellwether extends Boss<ClipName> {
     this.state = 'wake';
     this.tell('start');
     this.after(1.4, () => { this.bar.show(true); this.bar.say(LINES.start, this.time, 4.4); });
-    this.play('wake', { cues: [[1.5, () => { this.s.fx.billow(this.pos, 2.4, 20); this.shake = 0.8; }]], then: () => { this.state = 'ready'; this.rest = 0.3; } });
+    this.play('wake', { cues: [[1.5, () => { this.s.fx.billow(this.pos, 2.4, 20, DRIFT); this.shake = 0.8; }]], then: () => { this.state = 'ready'; this.rest = 0.3; } });
   }
 
   /** The next part begins: a cluster of ice breaks off its back, and light that was caught in it escapes to the hero. */
@@ -400,7 +402,6 @@ export class Bellwether extends Boss<ClipName> {
     const at = this.body.point(`ice${k}`, 0, 0.4, 0), { fx } = this.s;
     this.body.shards[k] = 0; this.shake = 1;
     for (let i = 0; i < 5; i++) fx.impact(at.clone().add(V((rnd() - 0.5) * 0.9, rnd() * 0.5, (rnd() - 0.5) * 0.9)), { surface: 'arcane', tint: ICE, dir: V(rnd() - 0.5, 0.9, rnd() - 0.5), power: 1.3, floor: this.pos.y });
-    this.tell('blow', 'shed', at);
   }
 
   /** Freed: the last of the ice falls, its bell rings, and it lies down where it can see the road. */
