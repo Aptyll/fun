@@ -62,7 +62,7 @@ interface Fight { plan: Encounter; level: number; /** Its level on the first vis
 export class Enemies {
   private fights: Fight[] = [];
   private models: Partial<Record<Kind, Model>> = {};
-  private all: Enemy[] = [];
+  all: Enemy[] = [];
   private standing: Enemy[] = [];
   private hazards: Hazards; private beams: Beams; private gusts: Gusts; private bars: Bars;
   private light: EliteFx; private names: Names; private powers: Power[] = [];

@@ -106,6 +106,8 @@ export interface MapDef {
   encounters?: Encounter[];
   /** Side places worth finding. */
   hidden?: Hidden[];
+  /** Low mist that always lies here, 0 to 1, for caves: one sees eyes and glowing things before the creature. Elsewhere fog brings it. */
+  veil?: number;
   /** A village that sleeps until its great lamp burns. */
   village?: VillageDef;
   /** Everything specific to the map. Runs after the ground and paving exist. */

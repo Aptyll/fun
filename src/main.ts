@@ -209,6 +209,7 @@ async function start() {
     if (stage.on) { stage.update(dt, t); eye.intro = stage.view(); }
     world.update(dt, t, hero.pos);
     U.uEmber.value.multiplyScalar(hero.worn.light);
+    pipe.mist.update(dt, hero.pos, enemies.all, !!boss.now?.fighting);
     light.shine(world.sky.live);
     eye.aim();
     quests?.talk.update(dt);

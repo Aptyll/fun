@@ -45,7 +45,8 @@ export const U = {
   uAsleepSun: { value: new THREE.Color(1, 1, 1) }, // what is left of sun and sky where that light has not come yet
   uAsleepSky: { value: new THREE.Color(1, 1, 1) },
   uFade: { value: 0 }, // how much colour is lost there, 0 to 1
-  uMurk: { value: 0 }, // mist lying there
+  uMurk: { value: 0 }, // mist lying there, see src/render/mist.ts
+  uVeil: { value: 0 }, // thinner, lower mist over a whole map: in caves and on some nights
   uFirst: { value: new THREE.Vector4(0, 0, -1, 0) }, // the house whose windows light before the rest: x, z, radius, how brightly
   uShut: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, -1, 0)) }, // houses whose windows stay dark although the light has come: x, z, radius
   uCover: { value: 0 }, // 1 while edges are smoothed by several samples per pixel, which also lets things turn see-through without dots
