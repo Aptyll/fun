@@ -221,7 +221,7 @@ async function start() {
   const SKILLS = [['skill1', 'whirl'], ['skill2', 'leap'], ['skill3', 'wave'], ['skill4', 'guard'], ['skill5', 'star']] as const;
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move));
   skills.follow(input);
-  const quests = preview ? null : new Quests(pipe, fx, hero, fight, input, canvas, camera);
+  const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
   quests?.enter(world);
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
@@ -264,7 +264,7 @@ async function start() {
     U.uEmber.value.multiplyScalar(hero.worn.light);
     shine(world.sky.live);
     aim();
-    quests?.talk.update();
+    quests?.talk.update(dt);
     quality.clock.start();
     pipe.render(scene, fx, camera, look);
     quality.clock.stop();
