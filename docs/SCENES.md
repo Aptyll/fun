@@ -15,8 +15,8 @@ Short scenes played in the game's own world, with its own hero and light. No vid
 - Leaving Glasswood before the ending keeps it waiting: it starts when the hero comes near the great lamp.
 - After the ending the lamp stays lit, the four crystals stay and the glass stays warm, on later visits too.
 
-The opening brings its own models (`tools/blender/hearth.py`, `src/scenes/hearth.ts`): the laid table and a Hearthwick made to be seen
-from far away. They are fetched while the title is on screen and freed afterwards. The night and the morning use the same picture of the
+The opening brings its own models (`src/scenes/hearth.ts`): the laid table (`tools/blender/hearth.py`) and Hearthwick with its real homes, made to be seen
+from far away (`tools/blender/hamlet.py`; run it again when a home changes its shape). They are fetched while the title is on screen and freed afterwards. The night and the morning use the same picture of the
 table, so keep the two shots alike. The night is a memory: the hero wakes in the light the player then plays in.
 
 Three things keep the time of the homecoming: the seconds at the top of `homecoming.ts`, `CUES` in `src/maps/town/plan.ts` (what the village does) and

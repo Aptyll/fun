@@ -69,7 +69,7 @@ export const opening: Script = ({ world, hero, A, pipe, fx, scene, company }) =>
 
   return {
     length: 31, home: [BACK + 1.2, 30.9], steer,
-    lines: [{ t: 0.9, for: 4.3, text: OPENING[0] }, { t: 5.7, for: 4.7, text: OPENING[1] }, { t: TABLE_AGAIN + 0.4, for: 5.0, text: OPENING[2] }],
+    lines: [{ t: 0.7, for: 3.5, text: OPENING[0] }, { t: OTHERS[0], for: 2.6, text: OPENING[1] }, { t: GREAT + 0.5, for: 3.3, text: OPENING[2] }, { t: TABLE_AGAIN + 0.4, for: 5.0, text: OPENING[3] }],
     shots: [
       { t: 0, v: { x: -59.6, y: 1.1, z: 5.55, zoom: 0.232, pitch: 3.8, yaw: 86 } }, // nothing nearer than 4 m is drawn, so the view draws back and never in
       { t: 10.2, v: { x: -59.2, y: 1.12, z: 5.6, zoom: 0.238, pitch: 3.9, yaw: 87 } },
