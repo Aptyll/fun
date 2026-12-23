@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { sounds } from '../audio/sounds';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { patch } from '../render/material';
@@ -102,7 +101,6 @@ export class Dunedelver extends Enemy {
         if ((this.trail -= dt) < 0) { this.trail = 0.07; fx.puff(Q.copy(this.pos).setY(this.pos.y + 0.12), P.set(rnd() - 0.5, 0.6, rnd() - 0.5), 0.7, 0.75, DUST); }
         if (!hero.down && this.age > 0.7 / DIFFICULTY.tempo && (d < 0.9 || (this.age > LONGEST && d < 4)) && this.arena.turn(this, [TREMBLE])) {
           this.warning = warnings.start({ shape: 'circle', radius: CIRCLE * this.body.root.scale.x }, this.pos, 0, TREMBLE);
-          sounds.play('step.sand', { at: this.pos, pitch: -7, gain: 6 });
           this.go('tremble');
         }
         break;
@@ -115,7 +113,6 @@ export class Dunedelver extends Enemy {
           this.blow('burst', 7, 1.6);
           fx.billow(this.pos, 1.5, 14);
           for (let i = 0; i < 12; i++) fx.puff(Q.copy(this.pos).setY(this.pos.y + 0.3), P.set((rnd() - 0.5) * 3, 3 + rnd() * 4, (rnd() - 0.5) * 3), 0.6 + rnd() * 0.4, 0.8, DUST);
-          sounds.play('slam', { at: this.pos, pitch: -2 });
         }
         break;
       case 'burst':
@@ -138,7 +135,6 @@ export class Dunedelver extends Enemy {
   private dive() {
     this.go('dive');
     this.arena.fx.billow(this.pos, 0.9, 8);
-    sounds.play('step.sand', { at: this.pos, pitch: -3, gain: 4 });
   }
 
   protected override crumble(hit: Hit) {

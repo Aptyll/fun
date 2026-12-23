@@ -343,7 +343,7 @@ async function start() {
   bossEvents.addEventListener('end', (e) => { if (freedOf(world.map.id) === `boss/${(e as BossEvent).detail.boss}`) openGate(); });
   const portal = (dt: number) => {
     if (preview) return;
-    for (const w of ways) if (w.update(dt, hero.pos, !hero.down, busy())) consult();
+    for (const w of ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting)) consult();
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7 && !hero.down;
     if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
     if (on && world.charge === 0) loadAtlas();
@@ -353,6 +353,7 @@ async function start() {
     consult();
   };
 
+  soundBoss(() => boss.place);
   if (still) {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
@@ -452,7 +453,6 @@ async function start() {
   const music = new Music();
   music.visit(world.map.id); // before the first sound, so another map's music isn't fetched for nothing
   scoreBoss(music);
-  soundBoss(() => boss.place);
   music.follow(fight);
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });

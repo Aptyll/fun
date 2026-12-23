@@ -38,6 +38,9 @@ const PLACES: Record<string, Place> = {
   'chest.': { rank: 1, shy: 6 },
   'chest.shut': { rank: 1, shy: 6, gap: 1.2 }, // a sealed chest beside a fight is struck by every swing
   'enemy.': { rank: 1, most: 5 },
+  'enemy.step.': { rank: 0, most: 2, shy: 4 },
+  'enemy.prismsnail.beam': { rank: 3 }, // both last as long as the danger does
+  'enemy.dunedelver.tunnel': { rank: 3 },
   'step.': { rank: 0, trim: -4, most: 3, shy: 4 },
   'step.grass': { rank: 0, trim: -9, most: 3, shy: 4 },
   'hit.leaf': { rank: 2, trim: -5, most: 3, fight: true },

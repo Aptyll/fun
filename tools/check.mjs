@@ -208,24 +208,25 @@ const ready = (page, errors) => page.waitForFunction(() => document.documentElem
 
 /**
  * The rules of the game, one file per area in tools/checks/. Nothing is drawn, so these are quick.
- * A file that exports `query`, such as 'class=wayfinder', gets a page opened with it.
+ * Every file gets a game of its own, so what one leaves behind (gear, beaten enemies, finished quests) can't reach another. Two run side by side.
+ * A file that exports `query`, such as 'class=wayfinder', gets its game opened with it.
  */
 async function rules(share = '1/1') {
   const [mine, of] = share.split('/').map(Number), all = readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort(), files = all.filter((_, i) => i % of === mine - 1);
   must(files.length, `No rules in share ${share}`);
-  const areas = new Map(await Promise.all(all.map(async (f) => [f, await import(`./checks/${f}`)]))), queries = new Set(files.map((f) => areas.get(f).query ?? ''));
-  for (const query of queries) {
-    const { page, errors, close } = await open(`still${query && `&${query}`}`, { width: 64, height: 36 }), where = query && ` with ${query}`;
-    if (await check(`the rules page starts${where}`, () => ready(page, errors))) {
-      for (const { setup } of areas.values()) if (setup) await page.evaluate(setup); // helpers that several files use
-      for (const f of files.filter((f) => (areas.get(f).query ?? '') === query)) {
-        await page.evaluate(() => { fun.loot.leave(); fun.loot.gear.reset(); }); // finds from the file before would make the hero stronger by chance
-        for (const [name, run] of Object.entries(areas.get(f).default)) await check(`${f.slice(0, -4)}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
+  const setups = (await Promise.all(all.map((f) => import(`./checks/${f}`)))).flatMap((m) => m.setup ?? []); // helpers that several files use
+  const next = async () => {
+    for (let f; (f = files.shift());) {
+      const area = f.slice(0, -4), { default: list, query } = await import(`./checks/${f}`), { page, errors, close } = await open(query ? `still&${query}` : 'still', { width: 64, height: 36 });
+      if (await check(`${area}: the game starts`, () => ready(page, errors))) {
+        for (const setup of setups) await page.evaluate(setup);
+        for (const [name, run] of Object.entries(list)) await check(`${area}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
       }
+      await check(`${area}: no errors`, clean(errors));
+      await close();
     }
-    await check(`no errors in the rules${where}`, clean(errors));
-    await close();
-  }
+  };
+  await Promise.all([next(), next()]);
 }
 
 await check('size of the whole game', () => {
