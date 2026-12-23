@@ -16,9 +16,9 @@ export const ENCOUNTERS: Encounter[] = [
   { at: [-17.4, 10], wake: 5.4, level: 2, waves: [[{ kind: 'drumlin', x: -14.8, z: 9.2 }, { kind: 'drumlin', x: -15.6, z: 12.6 }]] },
   { at: [-0.6, 13], wake: 5.8, level: 2, waves: [[{ kind: 'floeguard', x: 0.6, z: 12.6 }, { kind: 'drumlin', x: 4.2, z: 12.4 }]] },
   // the terrace of the great bell, on its near side: the bell itself would hide whoever stands behind it
-  { at: [BELL[0] - 0.6, BELL[1] + 3.4], wake: 6, level: 2, waves: [
-    [{ kind: 'floeguard', x: 27, z: 0.2 }, { kind: 'drumlin', x: 23.4, z: 0.8 }],
-    [{ kind: 'drumlin', x: 31.6, z: -1.6 }, { kind: 'drumlin', x: 29.4, z: 1 }, { kind: 'drumlin', x: 23.4, z: -5.8 }],
-    [{ kind: 'floeguard', x: 31.8, z: -4, elite: true }, { kind: 'drumlin', x: 24.6, z: -2.4 }],
+  { at: [BELL[0] - 0.8, BELL[1] + 2.8], wake: 6.6, level: 2, waves: [
+    [{ kind: 'floeguard', x: 27.4, z: -0.9 }, { kind: 'drumlin', x: 25, z: 0 }],
+    [{ kind: 'drumlin', x: 31, z: -2 }, { kind: 'drumlin', x: 29.2, z: -0.7 }, { kind: 'drumlin', x: 22.2, z: -4.1 }],
+    [{ kind: 'floeguard', x: 29.2, z: -1.1, elite: true }, { kind: 'drumlin', x: 23.2, z: -2.2 }],
   ] },
 ];
