@@ -32,7 +32,7 @@ const record = async ([name, scene]) => {
   const page = await browser.newPage({ viewport: { width: 64, height: 40 }, acceptDownloads: true });
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 600)); });
   page.on('pageerror', (e) => { console.log('[pageerror]', e.stack); process.exitCode = 1; });
-  await page.goto('http://localhost:5198/?still&soft', { waitUntil: 'commit' });
+  await page.goto(`${server.resolvedUrls.local[0]}?still&soft`, { waitUntil: 'commit' });
   await page.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: 300000 });
   const got = page.waitForEvent('download', { timeout: 900000 });
   const log = await page.evaluate(async ({ scene, name, watch }) => {

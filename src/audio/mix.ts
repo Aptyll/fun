@@ -17,6 +17,7 @@ export interface Place {
 
 const PLACES: Record<string, Place> = {
   'warn.': { rank: 5, trim: 5, most: 2, front: true, clears: true, fight: true },
+  'warn.slam': { rank: 5, trim: 7, most: 2, front: true, clears: true, fight: true }, // a low growl, easily covered
   hurt: { rank: 4, trim: 3, front: true, fight: true },
   fall: { rank: 4, front: true },
   rise: { rank: 4, front: true },
@@ -46,7 +47,7 @@ const starts = Object.keys(PLACES).sort((a, b) => b.length - a.length);
 export const placeOf = (name: string): Place => PLACES[starts.find((s) => name.startsWith(s)) ?? ''] ?? OTHER;
 
 /** What a warning asks of the others for as long as it sounds. Music only gives up the middle, where warnings speak, so it does not seem to pump. */
-export const ROOM = { effects: -6, music: -5, musicAt: 650, musicWide: 0.5 };
+export const ROOM = { effects: -6, music: -3, musicAt: 650, musicWide: 0.5 };
 /** The leveller on effects: above `from` dB, every `ratio` dB more comes out as one. */
 export const LEVELLER = { from: -13, ratio: 2.5, attack: 0.004, release: 0.16 };
 /** In a fight: ambience steps back this many dB, and returns after `calm` seconds without a blow. */
