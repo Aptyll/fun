@@ -65,7 +65,7 @@ export class EmberGuard {
   /** Share of walking speed while guarding. */
   get pace() { return this.forms.has('carry') ? FORM.carry.pace : 0; }
 
-  begin() { this.extra = this.forms.has('carry') ? FORM.carry.seconds : 0; this.caught = 0; this.due = null; this.dress(); }
+  begin() { this.extra = this.forms.has('carry') ? FORM.carry.seconds : 0; this.caught = 0; this.due = null; this.dress(); sounds.play('guard.raise'); }
 
   /** The look of the shape he has: a tall fence, a low golden one that burns quietly, or flames that run around him. */
   private dress() {
@@ -93,8 +93,7 @@ export class EmberGuard {
     if (first && n >= 2) this.show.rings.raise(pos, { radius: [1.2, reach * 0.75], tall: 0.8 + 0.1 * n, tint: tone, life: 0.5 });
     if (first) this.show.crown('guard', pos, reach, tone);
     combat.fx.embers(pos.clone().setY(pos.y + 0.9), first ? 40 : 16, { spread: 0.9, speed: 2.4, size: 1.2, light: 1.7, color: tone });
-    sounds.play('hit.metal', { at: pos, pitch: -4, gain: 2 });
-    sounds.play('puzzle.lantern', { at: pos, pitch: first ? 5 : 9 });
+    sounds.play(first ? 'guard.catch' : 'guard.again');
     if (first) combat.linger(0.3); // a moment to see that it worked
     if (healed) { // the blow comes back to him as warmth
       hero.health.heal(hero.health.max * FORM.mend.share);

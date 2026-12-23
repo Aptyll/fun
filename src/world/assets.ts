@@ -92,8 +92,17 @@ export const CANYON_COLOR = `{
   diffuseColor.rgb *= 1.0 - 0.45*smoothstep(0.06, 0.0, abs(d2 - 0.5))*smoothstep(0.45, 0.7, d1); // hairline cracks
   diffuseColor.rgb *= mix(vec3(0.62,0.58,0.70), vec3(1.0), smoothstep(-48.0, -8.0, vWPos.y));
 }`;
+/** Turns the hero's slanted eyes level and rounds them, as far as `uEyes.w` says. */
+const GENTLE = /* glsl */ `{
+  vec3 eye = vec3(sign(transformed.x)*uEyes.x, uEyes.yz); vec2 q = transformed.xy - eye.xy;
+  if (uEyes.w > 0.0 && dot(q, q) < 0.0121 && transformed.z > eye.z - 0.08) {
+    float a = -0.62*uEyes.w*sign(transformed.x), c = cos(a), s = sin(a);
+    q = vec2(c*q.x - s*q.y, s*q.x + c*q.y)*vec2(1.0 - 0.14*uEyes.w, 1.0 + 0.38*uEyes.w);
+    transformed.xy = eye.xy + q;
+  }
+}`;
 const DRESS = {
-  stone: { ground: 0.55, rim: 0.35, tall: true }, paving: DUSTY, cliffs: { ground: 0.3, rim: 0.4 }, canyon: { rim: 0.22, open: true, color: CANYON_COLOR },
+  stone: { ground: 0.55, rim: 0.35, tall: true }, paving: DUSTY, cliffs: { ground: 0.3, rim: 0.4, sunk: true }, canyon: { rim: 0.22, open: true, color: CANYON_COLOR },
   trees: { ground: 0.8, rim: 0.4, branch: true }, machines: { ground: 0.25, rim: 0.5 }, props: { ground: 0.16, rim: 0.5 },
 } satisfies Record<string, PatchOptions>;
 type Shared = keyof typeof DRESS;
@@ -130,7 +139,7 @@ export async function loadAssets(skin: Skin = {}): Promise<Assets> {
   const own = Promise.all(Object.entries(skin.own ?? {}).map(async ([n, o]) => [n, await kit(n, o, 1.6)] as const));
   const [stone, paving, cliffs, canyon, trees, machines, props, heroKit, mine, pads, rig, ground, groundN, noise, leaves, , tex] = await Promise.all([
     worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), worn('trees'), worn('machines', 1.25), worn('props', 1.6),
-    (hero ??= kit(CLASS.model, { abyss: true, hero: true }, 4)), own,
+    (hero ??= kit(CLASS.model, { abyss: true, hero: true, vertexHead: 'uniform vec4 uEyes;', vertexBody: GENTLE }, 4)), own,
     json('trees.json'), json(`${CLASS.model}.json`), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
     texture('fx.webp', false).then(usePaint),
     Promise.all((skin.textures ?? []).map(async (f) => [f, await texture(f, false)] as const)),

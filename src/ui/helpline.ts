@@ -1,5 +1,6 @@
 import { settings } from '../game/settings';
 import type { Input } from '../input/input';
+import { Noted } from './noted';
 
 // One control at a time, when the player needs it and has not used it yet. Someone who knows the controls sees almost nothing.
 
@@ -10,30 +11,23 @@ const TEXT: Record<Way, Record<Lesson, string>> = {
   desktop: { walk: '<button-hint for="walkTo"></button-hint> or <button-hint for="move"></button-hint> to walk', attack: '<button-hint for="walkTo"></button-hint> an enemy to attack', dodge: '<button-hint for="dodge"></button-hint> to dodge' },
   gamepad: { walk: '<button-hint for="move"></button-hint> to walk', attack: '<button-hint for="attack"></button-hint> to attack', dodge: '<button-hint for="dodge"></button-hint> to dodge' },
 };
-const KEY = 'fun.learned', WAIT = 2, STAY = 4, SAID = 9; // seconds: before the first line, a line's shortest stay, and how long other news stays
+const WAIT = 2, STAY = 4, SAID = 9; // seconds: before the first line, a line's shortest stay, and how long other news stays
 
 /** The quiet line above the display. */
 export class HelpLine {
   private view = document.querySelector<HTMLElement>('#hint')!;
-  private learned = new Set<string>(); // per way to play: knowing the keys says nothing about a controller
+  private learned = new Noted('fun.learned'); // per way to play: knowing the keys says nothing about a controller
   private now: string | null = null;
   private left = 0;  // seconds the line stays at least
   private walked = 0;
   private wait = WAIT;
 
-  constructor(private input: Input) {
-    try { for (const id of JSON.parse(localStorage.getItem(KEY) ?? '[]')) this.learned.add(id); } catch { /* private window or damaged: teach again */ }
-  }
+  constructor(private input: Input) {}
 
   private get way(): Way { return this.input.device === 'desktop' && settings.moveWith === 'keyboard' ? 'keys' : this.input.device; }
 
   /** The player did it, so it need not be said again. */
-  did(what: Lesson) {
-    const id = `${this.way}.${what}`;
-    if (this.learned.has(id)) return;
-    this.learned.add(id);
-    try { localStorage.setItem(KEY, JSON.stringify([...this.learned])); } catch { /* lasts for this visit */ }
-  }
+  did(what: Lesson) { this.learned.add(`${this.way}.${what}`); }
 
   /** Shows something else for a moment, ahead of the lessons. */
   say(html: string) { this.show('news', html, SAID); }

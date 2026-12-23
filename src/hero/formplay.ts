@@ -102,15 +102,15 @@ export class FormPlay {
   }
   static readonly from = TURN.from;
 
-  /** The attack as its form makes it. */
+  /** The attack as its form makes it. With both forms, each does its part. */
   shape(move: Move): Attack {
-    const A = ATTACKS[move]!, { forms } = this;
-    if (move === 'whirl' && forms.has('sweep')) return { ...A, reach: A.reach * FORM.sweep.reach, damage: A.damage * FORM.sweep.damage, push: FORM.sweep.push, power: 1.5 };
-    if (move === 'whirl' && forms.has('unbroken')) return { ...A, damage: A.damage * FORM.unbroken.damage, push: 1 };
-    if (move === 'leap' && this.second) return { ...A, damage: A.damage * FORM.twice.second, power: 2.3 };
-    if (move === 'leap' && forms.has('twice')) return { ...A, damage: A.damage * FORM.twice.first };
-    if (move === 'wave' && forms.has('fan')) return { ...A, damage: A.damage * FORM.fan.damage };
-    if (move === 'wave' && forms.has('homing')) return { ...A, damage: A.damage * FORM.homing.damage };
+    const A = { ...ATTACKS[move]! }, { forms } = this;
+    if (move === 'whirl' && forms.has('sweep')) { A.reach *= FORM.sweep.reach; A.damage *= FORM.sweep.damage; A.push = FORM.sweep.push; A.power = 1.5; }
+    if (move === 'whirl' && forms.has('unbroken')) { A.damage *= FORM.unbroken.damage; A.push = 1; if (forms.has('sweep')) A.power = 1.25; } // thrown back at the first turn, they would be out of reach for the others
+    if (move === 'leap' && this.second) { A.damage *= FORM.twice.second; A.power = 2.3; }
+    else if (move === 'leap' && forms.has('twice')) A.damage *= FORM.twice.first;
+    if (move === 'wave' && forms.has('fan')) A.damage *= FORM.fan.damage;
+    if (move === 'wave' && forms.has('homing')) A.damage *= FORM.homing.damage;
     return A;
   }
 

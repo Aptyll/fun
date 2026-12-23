@@ -2,9 +2,9 @@
 
 /** The opening scene, src/scenes/opening.ts. */
 export const OPENING = [
-  'There was a road once, and a lamp for every bend.',
-  'Then the mist rose, and one by one the lamps went out.',
-  'All but one small ember.',
+  'Every village on this road had a great lamp, to bring its people home.',
+  'One by one they were put out. The last to go dark was Hearthwick, nine days ago.',
+  'Light the lamp again, and they can find their way home.',
 ];
 
 /** Shown the first time the hero reaches a place, by the map's `name`. */
