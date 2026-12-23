@@ -13,6 +13,8 @@ export interface Layout {
   teleporter: P2;
   /** Reshapes the gentle rolling ground every map has, whose height here is `h`: lakes, drifts, banks. Keep paving level. */
   relief?(x: number, z: number, h: number): number;
+  /** Height of ice over the hollows, which bears whoever walks there. */
+  ice?: number;
 }
 
 function catmull(c: P2[], closed: boolean, sub: number): P2[] {
@@ -35,9 +37,11 @@ export let OUTLINE: P2[] = [];
 let PLAZAS: Layout['plazas'] = [];
 let PATH_LINES: Layout['paths'] = [];
 let relief: Layout['relief'];
+/** Nobody stands lower than this. */
+export let SHEET = -Infinity;
 
 export function useLayout(l: Layout) {
-  TELEPORTER = l.teleporter;
+  TELEPORTER = l.teleporter; SHEET = l.ice ?? -Infinity;
   OUTLINE = catmull(l.outline, true, 6);
   PLAZAS = l.plazas;
   PATH_LINES = l.paths.map((p) => ({ w: p.w, pts: catmull(p.pts, false, 6) }));

@@ -1,10 +1,10 @@
-import { BLOCKERS, edgeDist, heightAt, pathDist, TELEPORTER } from '../world/layout';
+import { BLOCKERS, edgeDist, heightAt, pathDist, SHEET, TELEPORTER } from '../world/layout';
 
 /** Height to stand at, paving and the teleporter's steps included. */
 export function floorAt(x: number, z: number) {
   const d = Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]);
   if (d < 2.7) return heightAt(...TELEPORTER) + 0.12 + (d < 1.1 ? 0.38 : 0.5);
-  return heightAt(x, z) + (pathDist(x, z) < 0 ? 0.08 : 0.02);
+  return Math.max(SHEET, heightAt(x, z) + (pathDist(x, z) < 0 ? 0.08 : 0.02));
 }
 
 /** Moves a body over the ground: around props and `bodies`, and along the cliff edge instead of over it. */
