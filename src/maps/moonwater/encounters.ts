@@ -18,7 +18,7 @@ export const ENCOUNTERS: Encounter[] = [
   { at: at(-16, -13), wake: 5, level: 2, waves: [[foe('nightbloom', -14.4, -14), foe('padcroak', -10.4, -10.4)]] },
   // drowned lawn
   { at: at(-20, 13.6), wake: 5.8, level: 2, waves: [
-    [foe('padcroak', -17, 11), foe('padcroak', -21.4, 11)],
+    [foe('padcroak', -17.4, 12), foe('padcroak', -21.4, 11)],
     [foe('nightbloom', -25, 13.4), foe('padcroak', -18.6, 16)],
   ] },
   // west end
