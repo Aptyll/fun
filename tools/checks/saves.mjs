@@ -42,6 +42,16 @@ export default {
     const h = new Gear(stats);
     if (h.bag[0]?.id !== 'sun' || h.worn.cloak.extra.length !== 2 || h.worn.cloak.unknown?.extra) return `They did not come back: ${JSON.stringify([h.worn, h.bag])}`;
   }),
+  'leaving before anything happened stores no gear': keep(({ Gear, stats }) => {
+    const g = new Gear(stats);
+    let saved = 0;
+    g.save = () => { saved++; };
+    dispatchEvent(new Event('pagehide'));
+    if (saved) return 'A look at the title counts as a game begun, so the opening is never shown';
+    g.sinceDrop = 1;
+    dispatchEvent(new Event('pagehide'));
+    if (saved !== 1) return 'What changed quietly was lost on leaving';
+  }),
   'a damaged save falls back to the one before it': keep(({ Gear, stats, put, item }) => {
     const g = new Gear(stats);
     g.take(item('one')); g.take(item('two')); g.gain(5);

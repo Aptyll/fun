@@ -15,6 +15,9 @@ const SCENES = {
   back: { h: 1.57, go: [[0, 1.57], [1, -1.57]], from: 0.95, to: 1.75 },
   circle: { h: 0, go: Array.from({ length: 60 }, (_, i) => [i * 0.05, i * 0.13]), from: 1, to: 2.4, every: 6 },
   steer: { h: 0.9, face: 0.9, go: [[0, 0.9], [0.8, 2.5], [1.5, 4.0], [2.2, null]], from: 0.7, to: 2.6, every: 6 },
+  backstep: { h: 0.9, face: 0.9, go: [[0, 4.04]], acts: [[0.8, 'attack'], [1.0, 'attack'], [1.3, 'attack']], from: 0.6, to: 2.4, every: 4 },
+  sidestep: { h: 0.9, face: 0.9, go: [[0, 2.47]], acts: [[0.8, 'attack'], [1.0, 'attack'], [1.3, 'attack']], from: 0.6, to: 2.4, every: 4 },
+  aim: { h: 0.9, face: 3.5, go: [], from: 0, to: 0.8 },
   tap: { h: 0.9, go: [[0.2, 0.9], [0.35, null], [0.9, 2.5], [1.05, null]], from: 0.15, to: 1.6, every: 5 },
   combo: { h: 0.9, go: [], acts: [[0.2, 'attack'], [0.4, 'attack'], [0.7, 'attack']], from: 0.2, to: 2.2 },
   runcombo: { h: 0.9, go: [[0, 0.9]], acts: [[0.8, 'attack'], [1.0, 'attack'], [1.3, 'attack']], from: 0.75, to: 2.6 },
@@ -58,7 +61,7 @@ for (const name of names.length ? names : Object.keys(SCENES)) {
     for (let i = 0, k = 0; i * dt < S.to; i++) {
       const at = i * dt, t = 12 + at;
       while (go.length && at >= go[0][0] - 1e-6) { const d = go.shift()[1]; d === null ? want.set(0, 0, 0) : want.set(Math.sin(d), 0, Math.cos(d)); }
-      while (acts.length && at >= acts[0][0] - 1e-6) hero.act(acts.shift()[1]);
+      while (acts.length && at >= acts[0][0] - 1e-6) hero.act(acts.shift()[1], S.face);
       hero.update(dt, t, want, S.face);
       if (at >= S.from - 1e-6) {
         for (const n of ['L', 'R']) { // the ball of the foot: how far it moves while it stays on the ground
