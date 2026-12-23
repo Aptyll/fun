@@ -177,6 +177,7 @@ export class GearScreen {
       b.classList.toggle('has', !!i);
       b.classList.toggle('fresh', !!i && gear.fresh.has(i.id));
       b.tabIndex = i ? 0 : -1;
+      b.dataset.sound = typeof place === 'number' ? 'ui.equip' : i && gear.canTemper(i) ? 'ui.upgrade' : 'ui.deny';
       b.replaceChildren();
       b.style.setProperty('--c', i ? RARITY[i.rarity].css : null);
       if (!i) { b.setAttribute('aria-label', typeof place === 'number' ? 'Empty' : `${SLOT_NAME[place]}: empty`); continue; }
@@ -204,7 +205,7 @@ export class GearScreen {
     if (i.power) card.append(el('p', 'power', POWERS[i.power].text(powerScale(i))));
     if (i.power && i.rarity === 'legendary') card.append(el('p', 'lore', POWERS[i.power].lore));
 
-    const act = el('div', 'do'), button = (text: string, run: () => void, on = true) => { const b = el('button', '', text); b.type = 'button'; b.disabled = !on; b.onclick = run; act.append(b); };
+    const act = el('div', 'do'), button = (text: string, run: () => void, sound: string, on = true) => { const b = el('button', '', text); b.type = 'button'; b.dataset.sound = sound; b.disabled = !on; b.onclick = run; act.append(b); };
     if (typeof this.shown === 'number') {
       const slot = slotOf(i), old = gear.worn[slot], after = stats.with({ [`gear.${slot}`]: bonus(i) }), diff = el('ul', 'diff');
       for (const k of Object.keys(STATS) as Stat[]) {
@@ -217,13 +218,13 @@ export class GearScreen {
       if (old?.power && old.power !== i.power) diff.append(el('li', 'down', `Loses the power of ${nameOf(old)}`));
       if (diff.childElementCount) card.append(diff);
       const place = this.shown;
-      button('Wear', () => this.use(place));
-      button(this.sure === i ? 'Yes, melt it' : `Melt for ${meltValue(i)}`, () => this.melt(place));
+      button('Wear', () => this.use(place), 'ui.equip');
+      button(this.sure === i ? 'Yes, melt it' : `Melt for ${meltValue(i)}`, () => this.melt(place), 'loot.gold');
     } else {
       const full = i.temper >= MAX_TEMPER, place = this.shown;
       if (full) act.append('As strong as it can be');
       else {
-        button(`Strengthen for ${temperCost(i)} embers`, () => this.use(place), gear.canTemper(i));
+        button(`Strengthen for ${temperCost(i)} embers`, () => this.use(place), 'ui.upgrade', gear.canTemper(i));
         if (!gear.canTemper(i)) act.append('Melt gear from your bag to get embers');
       }
     }

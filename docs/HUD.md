@@ -12,6 +12,9 @@
 | Always | Three small abilities beside the health bar, filling as they become ready | When to use one is a choice made every few seconds |
 | Only while playing by touch | A thumb stick where the thumb lands, attack, dodge and one button per bound skill; menus top right | Glass has no keys. Health moves to the top, because thumbs cover the bottom |
 
+**The gear screen** (I) opens over the right side with the hero in view, so a new blade or cloak is seen at once. The fight waits meanwhile.
+It answers one question: is this better for me? So it lists only the hero's numbers that would change, and the power gained or lost.
+
 **Left out:** health numbers, icons and labels, ornate frames, shaking, damage numbers, minimap, quest list, experience bar.
 Exact figures belong on the character screen, which opens on demand.
 

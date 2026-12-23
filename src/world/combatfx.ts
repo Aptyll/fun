@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { U } from '../render/material';
+import { mixer } from '../audio/mixer';
+import { sounds } from '../audio/sounds';
 import type { Pipeline } from '../render/pipeline';
 import { rng } from './layout';
 
@@ -506,6 +508,7 @@ export class CombatFx {
       take: (to) => {
         if (d.taken < 1e9) return;
         d.taken = this.time;
+        sounds.play(`loot.take.${rarity}`, { at: d.at });
         const c = RARITY[rarity].color, n = 6 + RARITY[rarity].tier * 4, v = new THREE.Vector3(), p = new THREE.Vector3();
         for (let i = 0; i < n; i++) {
           p.copy(d.at).add(v.set(this.r() - 0.5, this.r() * 1.2, this.r() - 0.5));
@@ -516,6 +519,7 @@ export class CombatFx {
       },
     };
     this.drops.push(d);
+    sounds.play('loot.toss', { at: from });
     return d;
   }
 
@@ -549,6 +553,8 @@ export class CombatFx {
         }
       } else if (!d.burst) {
         d.burst = true;
+        sounds.play(`loot.land.${d.rarity}`, { at: d.at });
+        if (d.rarity === 'legendary') mixer.duck('music', 3, 1.6);
         this.sprite(Kind.GroundRing, TMP.copy(d.at).setY(d.at.y + 0.07), TMP2.set(0, 0, 0), 0.4 + tier * 0.1, c, 0.7 + tier * 0.55, d.at.y, 1);
         for (let i = 0; i < tier * 7; i++) {
           const a = this.r() * 6.283, s = 1.5 + this.r() * 2.5;
