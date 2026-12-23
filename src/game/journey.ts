@@ -18,4 +18,4 @@ export function arrive(id: string, keep = false) {
 export const ahead = (route: { id: string }[]) => route.find((m) => !reached.has(m.id))?.id;
 
 /** The main quest of a map is finished, so its lamp burns. */
-export const restored = (log: QuestLog & { restored?(id: string): boolean }, id: string) => log.restored?.(id) ?? (id === 'autumn' && log.of('road').step >= 2);
+export const restored = (log: QuestLog, id: string) => log.restored(id);

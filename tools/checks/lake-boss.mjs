@@ -10,11 +10,29 @@ export default {
     window.sheepRun = (seconds, until = () => false) => {
       for (let i = 0; i < seconds * 60; i++) {
         clock += 1 / 60;
-        hero.update(1 / 60, clock, still); fun.fall.update(1 / 60); fun.combat.update(1 / 60, clock); fun.warnings.update(clock); boss.update(1 / 60, clock);
+        hero.update(1 / 60, clock, window.sheepWant ?? still); fun.fall.update(1 / 60); fun.combat.update(1 / 60, clock); fun.warnings.update(clock); boss.update(1 / 60, clock);
         if (until()) return true;
       }
       return false;
     };
+    /** Walks from the west shore over the lake and around the great bell to the open way at the far end. */
+    window.sheepWalk = () => {
+      hero.place(-15, 1.8, 1.57);
+      for (const [x, z] of [[-10.2, 1.2], [0, 1.1], [10.4, 0.6], [15, -0.6], [20, -2.6], [22.4, -2.2], [25.5, -0.6], [28.5, -1], [31.8, -4.8], [34.3, -4.6]]) {
+        const there = sheepRun(8, () => {
+          const dx = x - hero.pos.x, dz = z - hero.pos.z, d = Math.hypot(dx, dz);
+          window.sheepWant = new THREE.Vector3(dx / d, 0, dz / d);
+          return d < 0.6;
+        });
+        if (!there) { window.sheepWant = undefined; return `The hero got stuck at ${hero.pos.x.toFixed(1)}, ${hero.pos.z.toFixed(1)} on the way to ${x}, ${z}`; }
+      }
+      window.sheepWant = undefined;
+    };
+    const { way } = places.world.map;
+    if (!way || Math.hypot(way.x - 34.3, way.z + 4.4) > 1) return 'The way on has moved: change the walk in this check';
+    const stuck = sheepWalk();
+    if (stuck) return stuck;
+    if (boss.now.state !== 'asleep') return `Walking past left it ${boss.now.state}`;
     for (let x = -10; x <= 10; x += 0.5) { hero.place(x, 1.1, 1.57); sheepRun(0.1); if (boss.now.state !== 'asleep') return `It was ${boss.now.state} with the hero on the road at ${x}`; }
     if (Math.abs(hero.pos.y - hero.constructor.floor(0, 1.1)) > 0.2 && hero.pos.x < 5) return 'The hero is not standing on the ice';
     hero.place(1.6, -1.6, 0);
@@ -80,6 +98,8 @@ export default {
     const b = boss.now;
     if (b?.state !== 'calm') return `Back on the map it was ${b?.state}`;
     if (b.pos.z > -3) return 'It lies on the road over the lake';
+    const stuck = sheepWalk();
+    if (stuck) return stuck;
     await fun.travel('autumn');
     hero.place(places.world.map.spawn.x, places.world.map.spawn.z, 0);
   },
