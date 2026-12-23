@@ -110,6 +110,7 @@ export default {
     hero.place(v.lamp.x + 1, v.lamp.z + 1, 0); press();
     if (!villages.villageLit('hearthwick')) return 'The lamp did not take the flame';
     if (v.lit) return 'It burned before it caught';
+    if (fun.events.g.quiet()) return 'World events still wait although the lamp is lit';
     if (quests.goal) return 'The guide talks over the lighting';
     wait(v.cues.end + 1);
     if (!v.awake) return 'The village did not wake';
