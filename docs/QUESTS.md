@@ -11,7 +11,7 @@ something in the world that stays changed.
 
 ## Light the road (Amber Cliffs)
 
-Barnaby, a pedlar tortoise, has just found his way out of the mist. The four road lamps are dark, so the people behind him cannot
+Barnaby, a pedlar tortoise, has just found his way out of the mist. The four road lamps burn low, so the people behind him cannot
 follow. The hero stands beside each lamp for a second and it catches, unless an enemy is within 7 metres. Once all four burn, the smaller
 lanterns off the road wake too. Back at Barnaby, his own
 lantern takes the flame and the hero gains 20 health for good. Clear `fun.quests` in the browser's local storage to start again.

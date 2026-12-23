@@ -30,4 +30,22 @@ export default {
     if (!seen) return 'It attacked, but enemies.heat stayed 0, so the music would not know';
     if (!foe.health.dead || enemies.heat) return 'A huge blow did not end the fight';
   },
+  'an enemy behind a wall keeps moving instead of standing there': () => {
+    if (places.world.map.id !== 'autumn') return;
+    const { hero, fight, enemies, warnings, THREE } = fun, still = new THREE.Vector3(), { spawn } = places.world.map, x = -14.8, z = -11.6; // a nook that once held a Rustling for good
+    let t = 200, stood = 0, worst = 0;
+    hero.place(x + 4.6, z + 4.6, 0);
+    const foe = enemies.spawn('rustling', x, z), last = foe.pos.clone();
+    foe.rouse();
+    for (let i = 0; i < 600; i++) {
+      t += 1 / 60; fun.U.uTime.value = t; warnings.update(t); hero.update(1 / 60, t, still); enemies.update(1 / 60, t);
+      hero.health.current = hero.health.max;
+      if (foe.state !== 'stalk' || foe.pos.distanceTo(last) > 0.15) { last.copy(foe.pos); stood = 0; } else stood += 1 / 60;
+      if (foe.pos.distanceTo(hero.pos) > 5.5) worst = Math.max(worst, stood);
+    }
+    fight.strike(foe, { from: null, damage: 1e6, kind: 'test' });
+    for (let i = 0; i < 200; i++) { t += 1 / 60; enemies.update(1 / 60, t); }
+    hero.place(spawn.x, spawn.z, spawn.heading);
+    if (worst > 2) return `A Rustling stood still for ${worst.toFixed(1)} s while hunting`;
+  },
 };
