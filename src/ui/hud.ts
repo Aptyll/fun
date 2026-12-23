@@ -163,18 +163,20 @@ export class Hud {
   }
 
   private show(p: Place) {
-    const { hero } = this, { move } = p.slot, known = hero.forms.knows(move), r = known ? hero.ready(move) : 0, left = hero.waits(move);
+    const { hero } = this, { move } = p.slot, known = hero.forms.knows(move), twice = known && hero.forms.uses(move) > 1, left = hero.waits(move), more = twice && left === 0; // one use is there while the other comes back
+    const r = !known ? 0 : more ? hero.regrows(move) : hero.ready(move);
     // a dodge comes back so soon that a number would only flicker
-    const said = known ? (r < 1 && move !== 'roll' ? `${Math.ceil(left)}` : '') : `locked${hero.forms.levelOf(move)}`;
+    const said = known ? (r < 1 && !more && move !== 'roll' ? `${Math.ceil(left)}` : '') : `locked${hero.forms.levelOf(move)}`;
     if (said !== p.said) {
       p.said = said;
       if (known) p.left.textContent = said; else p.left.innerHTML = `Level<b>${hero.forms.levelOf(move)}</b>`;
     }
     p.root.classList.toggle('locked', !known);
-    p.root.classList.toggle('cooling', known && r < 1);
+    p.root.classList.toggle('cooling', known && !more && r < 1);
+    p.root.classList.toggle('partly', more && r < 1);
     p.root.classList.toggle('dry', known && !hero.affords(move));
     p.root.classList.toggle('fresh', hero.forms.fresh === move);
-    const stock = known && hero.forms.uses(move) > 1 ? `${hero.stock(move)}` : '';
+    const stock = twice ? `${hero.stock(move)}` : '';
     if (p.stock.textContent !== stock) p.stock.textContent = stock;
     if (r !== p.ready) {
       if (known) p.shade.style.setProperty('--r', r.toFixed(3));

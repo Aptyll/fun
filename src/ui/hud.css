@@ -13,6 +13,7 @@
 #hud .place .glint { position: absolute; inset: 1px; border-radius: 7px; opacity: 0; background: radial-gradient(#fff3d0, #ffb84a88 60%, #ff8a2a22); }
 #hud .place.cooling img { filter: brightness(.62) saturate(.7); }
 #hud .place.cooling .shade { opacity: 1; }
+#hud .place.partly .shade { opacity: .55; }
 #hud .place.dry:not(.cooling) img { filter: grayscale(1) brightness(.5) sepia(1) hue-rotate(178deg) saturate(1.7); }
 #hud .place.locked img, #hud .place.locked .key { visibility: hidden; }
 #hud .place.locked .left { inset: 0; font: 500 13px/1.15 var(--text); color: #b59a83; text-align: center; }

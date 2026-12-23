@@ -230,6 +230,8 @@ export class Hero implements Fighter {
   hasten(seconds: number) { for (const { move: m } of this.forms.list) if (m !== 'roll' && this.again[m]) this.again[m] -= seconds; }
   /** Makes a move usable again at once. */
   renew(m: Move) { this.again[m] = Math.min(this.again[m] ?? 0, this.clock + this.wait(m) * (this.forms.uses(m) - 1)); }
+  /** 0 to 1 on the way to one more use, or 1 when it has them all. */
+  regrows(m: Move) { const wait = this.wait(m), left = (this.again[m] ?? 0) - this.clock; return wait && left > 0 ? 1 - ((left / wait) % 1 || 1) : 1; }
   /** How often a move can be used right now, one after the other. */
   stock(m: Move) { const n = this.forms.uses(m), wait = this.wait(m); return wait ? Math.max(0, Math.min(n, n + Math.floor((this.clock - (this.again[m] ?? 0)) / wait + 1e-6))) : n; }
 

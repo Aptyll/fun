@@ -206,9 +206,10 @@ export default {
     old.fill(saved);
     if (old.list[0].move !== 'whirl' || !old.has('sweep') || old.save().keys.around !== 'other' || old.save().picked.other !== 'x2') return 'A version that does not know it lost it';
   },
-  'a mastered ability can be used twice, then rests as long as ever': rule('sweep', ({ hero, run }) => {
+  'a mastered ability can be used twice, then rests as long as ever': rule('sweep', ({ hero, fight, run }) => {
     let n = 0;
-    const count = (seconds) => { n = 0; for (let i = 0; i < seconds * 5; i++) { hero.energy.fill(); const was = hero.stock('whirl'); hero.act('whirl'); run(0.2); if (hero.stock('whirl') < was) n++; } return n; };
+    fight.on('act', (a) => { if (a.move === 'whirl') n++; });
+    const count = (seconds) => { n = 0; for (let i = 0; i < seconds * 5; i++) { hero.energy.fill(); hero.act('whirl'); run(0.2); } return n; };
     hero.forms.preview('around', 'mastery.twice');
     run(9);
     if (hero.stock('whirl') !== 2) return `It began with ${hero.stock('whirl')} uses`;
