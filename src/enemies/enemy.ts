@@ -74,6 +74,7 @@ export function clearWay(a: { x: number; z: number }, b: { x: number; z: number 
 export abstract class Enemy implements Fighter {
   readonly side = 'enemy';
   readonly kind: string; readonly surface: Surface;
+  private whole = Infinity; // health it mends to on its way home
   readonly pos = new THREE.Vector3(); readonly home = new THREE.Vector3(); readonly vel = new THREE.Vector3();
   readonly radius: number; readonly height: number; readonly weight: number;
   readonly health: Health;
@@ -169,8 +170,8 @@ export abstract class Enemy implements Fighter {
   protected eager = false;
   /** Notices the hero, after `delay` seconds. */
   rouse(delay = 0, eager = false) { this.eager = eager; if (this.asleep && !this.delay) this.delay = delay + 1e-3; else if (this.state === 'return') this.go('stalk'); }
-  /** Loses interest: walks home, mends and hides again. */
-  calm() { if (this.hunting) { this.drop(); this.go('return'); } this.delay = 0; }
+  /** Loses interest: walks home, mends this share of its wounds and hides again. */
+  calm(mends = 1) { if (this.hunting) { this.drop(); this.go('return'); this.whole = this.health.current + (this.health.max - this.health.current) * mends; } this.delay = 0; }
 
   /** Something big and careless ran into it. */
   jar() {}
@@ -317,8 +318,9 @@ export abstract class Enemy implements Fighter {
 
   private walkHome(dt: number) {
     const to = T.subVectors(this.home, this.pos).setY(0), d = to.length();
-    this.health.heal(this.health.max * 0.3 * dt);
-    if (d < 0.4 || this.age > 14) { this.pos.x = this.home.x; this.pos.z = this.home.z; this.health.heal(1e9); this.vel.set(0, 0, 0); this.go('asleep'); return; }
+    const room = Math.max(0, this.whole - this.health.current);
+    this.health.heal(Math.min(room, this.health.max * 0.3 * dt));
+    if (d < 0.4 || this.age > 14) { this.pos.x = this.home.x; this.pos.z = this.home.z; this.health.heal(room); this.vel.set(0, 0, 0); this.go('asleep'); return; }
     this.face = Math.atan2(to.x, to.z);
     this.travel(to.multiplyScalar(1 / d), 3.2);
   }

@@ -58,6 +58,7 @@ const CLOSE = 20; // metres from where the hero starts: these fights must stand 
 const REST = 240; // seconds until a beaten fight fills again, once the hero is far away
 const PACK = 4; // from so many enemies on, a fight may bring forth an elite that is not planned
 const CHANCE = { first: 0.3, again: 0.65 }; // of that, on the first visit and when the place has filled again
+const SCARS = 0.5; // share of its wounds an enemy mends after the hero fell, so every try counts. It mends all of them when he runs
 const CLIMB = 2; // levels it can gain that way, so a long stay on one map does not run away
 
 interface Fight { plan: Encounter; level: number; /** Its level on the first visit. */ first: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number }
@@ -78,6 +79,7 @@ export class Enemies {
   private arena: Arena;
   private lastTurn = 0;
   private due: { by: Enemy; at: number; flies: boolean }[] = []; // blows on their way
+  private fell = false; // the hero is down, or being carried back
   /** 0 when nobody hunts the hero, towards 1 for a pack or a big enemy up close. */
   heat = 0;
   /** Told when the last wave of a fight is beaten. */
@@ -98,7 +100,12 @@ export class Enemies {
       turn: (e, lands, flies) => this.turn(e, lands, flies),
       join: (e, beside) => { this.add(e); this.fights.flatMap((f) => f.waves).find((w) => w.includes(beside))?.push(e); },
     };
-    fight.on('revive', () => { this.hazards.clear(); this.light.clear(); for (const f of this.fights) this.rest(f); });
+    fight.on('death', (h) => { if (h.target === hero) this.fell = true; });
+    fight.on('revive', () => {
+      this.hazards.clear(); this.light.clear();
+      for (const f of this.fights) { this.rest(f); f.done = this.arena.time; } // what was cleared stays clear on the way back
+      this.fell = false;
+    });
   }
 
   /** Downloads the models a map's fights need. */
@@ -195,7 +202,7 @@ export class Enemies {
   }
 
   /** The hero got away or fell: whoever still stands goes home. Beaten enemies stay beaten. */
-  private rest(f: Fight) { f.on = false; for (const e of f.waves.flat()) { this.stands(e, true); e.calm(); } }
+  private rest(f: Fight) { f.on = false; for (const e of f.waves.flat()) { this.stands(e, true); e.calm(this.fell ? SCARS : 1); } }
 
   /** Whether a sleeper can be struck. Those awake decide for themselves. */
   private stands(e: Enemy, yes: boolean) { if (e.asleep && !e.health.dead) yes ? this.arena.fight.fighters.add(e) : this.arena.fight.fighters.delete(e); }
