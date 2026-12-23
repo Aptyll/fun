@@ -104,7 +104,7 @@ export class Talk {
   }
 
   /** Whether the talk button has something to do here. */
-  get taken() { return !!(this.with || this.near() || this.task()); }
+  get taken() { return !!(this.with || this.near() || this.chore()); }
 
   add(s: Speaker) { this.people.push(s); }
 
