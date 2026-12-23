@@ -18,8 +18,8 @@ export interface Assets {
   pads: Pads; rig: RigData; ground: THREE.Texture; groundN: THREE.Texture; noise: THREE.Texture; leaves: THREE.Texture;
 }
 
-/** How a map changes the shared kits: extra material options for each, and kits of its own. */
-export interface Skin { dress?: Partial<Record<Shared, PatchOptions>>; own?: Record<string, PatchOptions> }
+/** How a map changes the shared kits: extra material options for each and for the ground, and kits of its own. */
+export interface Skin { dress?: Partial<Record<Shared | 'ground', PatchOptions>>; own?: Record<string, PatchOptions> }
 
 const files = new Map<string, Promise<Kit>>();
 const shared = new Set<THREE.BufferGeometry>();
@@ -79,7 +79,7 @@ function plain(g: THREE.BufferGeometry) {
 }
 
 /** A kit with its own copy of the material, so each map can dress it differently. */
-async function kit(name: string, opts: PatchOptions, glow = 1): Promise<Kit> {
+export async function kit(name: string, opts: PatchOptions, glow = 1): Promise<Kit> {
   const { geo, mat } = await file(name), m = mat.clone();
   m.emissiveIntensity = glow;
   return { geo, mat: patch(m, opts) };

@@ -1,4 +1,4 @@
-"""Lit renders of the enemy models for concept sheets.
+"""Lit renders of the baked enemies (run enemies.py first) for concept sheets.
 
 Usage: python concept.py OUTDIR view[,view] [enemy ...]    views: hero front side back, or lineup on its own
 Every view writes NAME_VIEW.png (transparent) and NAME_VIEW_glow.png (emission only, used for bloom).
@@ -6,12 +6,14 @@ Every view writes NAME_VIEW.png (transparent) and NAME_VIEW_glow.png (emission o
 import enemies
 from kit import *
 
+ART = os.path.join(ROOT, "art", "enemies")
+BAKED = []
 SIZE = {"rustling": 1.25, "scrapjaw": 2.0, "ruinbound": 3.25, "lampwright": 2.8}
 LIGHTS = {  # where the magenta light spills from: position, watts
     "rustling": [((0, -0.95, 0.62), 5)],
     "scrapjaw": [((0, -1.05, 0.95), 22), ((0, -0.45, 2.45), 14)],
     "ruinbound": [((0, -0.62, 1.80), 40), ((-1.24, -0.55, 1.36), 8), ((1.3, -0.5, 1.13), 8)],
-    "lampwright": [((-0.66, -0.80, 1.80), 16), ((0, -0.6, 2.05), 9), ((1.06, -0.75, 2.2), 10)],
+    "lampwright": [((-0.57, -0.75, 1.15), 14), ((0, -0.62, 2.2), 14), ((1.02, -0.72, 2.12), 12)],
 }
 
 
@@ -26,17 +28,30 @@ def route(mode):
             b = g.n("ShaderNodeBsdfPrincipled", {"Base Color": ns["R_color"].outputs[0], "Roughness": sp.outputs[1], "Metallic": sp.outputs[2]})
             t.links.new(ns["BAKE_DIFF"].inputs["Normal"].links[0].from_socket, b.inputs["Normal"])
             b.name = "LIT"
-            em = ns["R_emit"].outputs[0].default_value[:]
-            b.inputs["Emission Color"].default_value = em
-            b.inputs["Emission Strength"].default_value = mat["emit_power"] * 0.3 if max(em[:3]) > 0 else 0
-            if max(em[:3]) > 0:  # hot pale centre, saturated rim
-                face = g.n("ShaderNodeLayerWeight", {0: 0.35}).outputs["Facing"]
-                g.put(b.inputs["Emission Color"], g.mix(g.rng(face, 0.0, 0.42), (1.0, 0.42, 0.62, 1), em))
-                b.inputs["Base Color"].default_value = (0.2, 0.0, 0.05, 1)
-                t.links.remove(b.inputs["Base Color"].links[0])
-            e = g.n("ShaderNodeEmission", {"Color": em, "Strength": 1.0})
+            e = g.n("ShaderNodeEmission", {"Color": (0, 0, 0, 1)})
             e.name = "GLOW_ONLY"
         t.links.new(ns["LIT" if mode == "lit" else "GLOW_ONLY"].outputs[0], ns["OUT"].inputs[0])
+
+    for mat in BAKED:
+        t, ns = mat.node_tree, mat.node_tree.nodes
+        b = next(n for n in ns if n.type == "BSDF_PRINCIPLED")
+        out = next(n for n in ns if n.type == "OUTPUT_MATERIAL")
+        if "GLOW_ONLY" not in ns:
+            g = object.__new__(G)
+            g.t = t
+            src = b.inputs["Emission Color"].links
+            em = src[0].from_socket if src else g.n("ShaderNodeRGB").outputs[0]
+            if not src:
+                em.default_value = (0, 0, 0, 1)
+            # hot pale centre, saturated rim
+            rgb = g.n("ShaderNodeSeparateColor", {0: em}).outputs
+            on = g.m("MULTIPLY", g.rng(rgb[0], 0.2, 0.6), g.rng(rgb[1], 0.2, 0.05))  # pink only, not the hero's gold
+            face = g.rng(g.n("ShaderNodeLayerWeight", {0: 0.35}).outputs["Facing"], 0.42, 0.0)
+            g.put(b.inputs["Emission Color"], g.mix(g.m("MULTIPLY", on, face), em, (1.0, 0.42, 0.62, 1)))
+            b.inputs["Emission Strength"].default_value = 1.35
+            e = g.n("ShaderNodeEmission", {"Color": em})
+            e.name = "GLOW_ONLY"
+        t.links.new(b.outputs[0] if mode == "lit" else ns["GLOW_ONLY"].outputs[0], out.inputs[0])
 
 
 def light(kind, at, energy, color, size=0.05, look=(0, 0, 1)):
@@ -124,11 +139,11 @@ def world():
     g = G(w)
     nz = g.n("ShaderNodeSeparateXYZ", {0: g.n("ShaderNodeTexCoord").outputs["Generated"]}).outputs[2]
     col = g.mix(g.rng(nz, -0.35, 0.45), (0.30, 0.12, 0.09, 1), (0.40, 0.36, 0.66, 1))
-    g.put(g.n("ShaderNodeOutputWorld").inputs[0], g.n("ShaderNodeBackground", {0: col, 1: 0.48}).outputs[0])
+    g.put(g.n("ShaderNodeOutputWorld").inputs[0], g.n("ShaderNodeBackground", {0: col, 1: 0.85}).outputs[0])
 
 
 def key_rig(s=1.0):
-    light("SUN", (-5, -5.0, 7.5), 5.4, (1.0, 0.77, 0.52), 0.04)
+    light("SUN", (-5, -5.0, 7.5), 4.5, (1.0, 0.86, 0.68), 0.04)
     light("AREA", (4.2 * s, 4.0 * s, 3.4 * s), 480 * s * s, (0.55, 0.42, 1.0), 2.5 * s)
     light("AREA", (-4.0 * s, 3.4 * s, 1.6 * s), 120 * s * s, (1.0, 0.5, 0.28), 2.0 * s)
 
@@ -139,9 +154,10 @@ def spill(name, at=(0, 0, 0)):
 
 
 def one(name, view, out, spp=48, res=None):
-    enemies.build.__globals__["reset"]()
+    reset()
+    BAKED.clear()
     enemies.mats()
-    ob = group(name, enemies.ALL[name](), (0, 0, 0))
+    ob = enemy(name)
     h = SIZE[name]
     world()
     key_rig(max(1, h / 2))
@@ -162,35 +178,43 @@ def one(name, view, out, spp=48, res=None):
         render(f"{out}/{name}_{view}", res or (640, 640), spp // 2)
 
 
+def figure(path):
+    """Load a baked model as one object."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    parts = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+    for o in parts:
+        o.rotation_mode = "XYZ"
+        o.parent, o.matrix_basis = None, Matrix()  # baking spaces models apart; their geometry is already at the origin
+    ob = group("figure", parts)
+    for m in ob.data.materials:
+        if m not in BAKED:
+            BAKED.append(m)
+    return ob
+
+
+def enemy(name):
+    return figure(os.path.join(ART, f"enemy_{name}.glb"))
+
+
 def hero(at, turn):
-    """The current player model in a guard stance, for scale."""
-    import json
-    rig = json.load(open(os.path.join(OUT, "hero.json")))
-    bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, "hero.glb"))
-    pose = {"armR": (-10, 0, 24), "foreR": (-28, 0, 0), "armL": (6, 0, -14), "foreL": (-24, 0, 0), "sword": (142, -38, 0), "legL": (-10, 0, -6), "shinL": (8, 0, 0), "legR": (6, 0, 6), "head": (0, 0, 8)}
-    M = {None: Matrix.Translation(at) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ Matrix.Scale(1.06, 4)}
-    obs = []
-    for k, j in rig.items():
-        x, y, z = j["at"]
-        m = M[j["parent"]] @ Matrix.Translation((x, -z, y))
-        for ax, a in zip("XYZ", pose.get(k, (0, 0, 0))):
-            m = m @ Matrix.Rotation(math.radians(a), 4, ax)
-        M[k] = m
-        o = bpy.data.objects[k]
-        o.matrix_world = m
-        obs.append(o)
-    return obs
+    """The player as the game poses it, for scale. Run tools/pose.mjs first."""
+    ob = figure(os.path.join(ROOT, "shots", "hero-posed.glb"))
+    ob.location, ob.rotation_euler.z = at, math.radians(turn)
+    return [ob]
 
 
 def lineup(out, spp, res):
     reset()
+    BAKED.clear()
     enemies.mats()
     world()
-    light("SUN", (-5, -5.0, 7.5), 5.4, (1.0, 0.77, 0.52), 0.04)
+    light("SUN", (-5, -5.0, 7.5), 4.5, (1.0, 0.86, 0.68), 0.04)
     light("AREA", (5, 6, 6), 1500, (0.55, 0.42, 1.0), 6, look=(0, 0, 1))
     light("AREA", (-7, 5, 3), 500, (1.0, 0.5, 0.28), 4, look=(-2, 0, 1))
     for n, x, y, a in (("rustling", -4.75, -0.5, 24), ("lampwright", -2.55, 0.35, 12), ("scrapjaw", 1.95, -0.1, -8), ("ruinbound", 5.75, 0.55, -10)):
-        ob = group(n, enemies.ALL[n](), (x, y, 0))
+        ob = enemy(n)
+        ob.location = (x, y, 0)
         ob.rotation_euler.z = math.radians(a)
         r = Matrix.Rotation(math.radians(a), 4, "Z")
         for p, w in LIGHTS[n]:

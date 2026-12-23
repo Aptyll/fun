@@ -173,7 +173,7 @@ const LEVELS = 6;
 
 /** Opaque world in HDR with MSAA, then AO + mist, additive effects, bloom, and the grade. */
 export class Pipeline {
-  exposure = 0.60;
+  private mood?: Mood;
   aoEnabled = true;
   glows: { pos: THREE.Vector3; color: THREE.Color; power: number }[] = [];
   private world!: THREE.WebGLRenderTarget;
@@ -184,7 +184,8 @@ export class Pipeline {
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private qs = new THREE.Scene();
   private qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  readonly soft = { tDepth: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2() } };
+  /** What the glow layer may read: depth and colour of the solid world, before mist. */
+  readonly soft = { tDepth: { value: null as THREE.Texture | null }, tWorld: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2() } };
   private mAO; private mAir; private mDown; private mUp; private mGrade;
 
   constructor(private renderer: THREE.WebGLRenderer, private samples = 4) {
@@ -206,11 +207,12 @@ export class Pipeline {
     this.qs.add(this.quad);
   }
 
+  /** Keeps `m`'s colours by reference, so a mood that changes in place shows at once. */
   setMood(m: Mood) {
     const a = this.mAir.uniforms, g = this.mGrade.uniforms;
     a.uDeep.value = m.deep; a.uPale.value = m.pale; a.uWarm.value = m.warm; a.uHaze.value = m.haze;
     g.uShadowTint.value = m.shadowTint; g.uLightTint.value = m.lightTint;
-    this.exposure = m.exposure;
+    this.mood = m;
   }
 
   setSize(w: number, h: number) {
@@ -267,6 +269,7 @@ export class Pipeline {
     this.draw(this.mAir, this.air);
 
     this.soft.tDepth.value = depth;
+    this.soft.tWorld.value = this.world.texture;
     this.soft.uRes.value.set(w, h);
     this.soft.uNF.value.set(cam.near, cam.far);
     r.setRenderTarget(this.air);
@@ -289,7 +292,7 @@ export class Pipeline {
     const g = this.mGrade.uniforms;
     g.tColor.value = this.air.texture;
     g.tBloom.value = this.down[0].texture;
-    g.uExposure.value = this.exposure;
+    g.uExposure.value = this.mood?.exposure ?? 0.6;
     g.uAspect.value = w / h;
     g.uTexel.value.set(1 / w, 1 / h);
     this.draw(this.mGrade, null);
