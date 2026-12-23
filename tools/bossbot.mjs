@@ -9,6 +9,7 @@ page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${flags.map ?? 'autumn'}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
+let first = true;
 for (let n = 0; n < +(flags.fights ?? 4); n++) {
   const r = await page.evaluate(async ({ skill, first, far, near, gear, rarity }) => {
     const f = window.fun, { boss, hero, fight, warnings, combat, U } = f, V = f.THREE.Vector3, dt = 1 / 60;
@@ -66,8 +67,9 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
     const left = Math.round(b.health.ratio * 100);
     hero.health.heal(1000); hero.act('rise');
     return { won, seconds, parts, bossLeft: `${left}%`, openTime: Math.round(openTime), hits: log.hits, moves: log.moves };
-  }, { skill: +(flags.skill ?? 0.7), gear: +(flags.gear ?? 0), rarity: flags.rarity ?? 'rare', ...(flags.map === 'glasswood' ? { far: [-30, 4], near: [-45, 1] } : { far: [-34, 6], near: [-44.5, 8] }), first: n === 0 });
+  }, { skill: +(flags.skill ?? 0.7), gear: +(flags.gear ?? 0), rarity: flags.rarity ?? 'rare', ...(flags.map === 'glasswood' ? { far: [-30, 4], near: [-45, 1] } : { far: [-34, 6], near: [-44.5, 8] }), first });
+  first = r.won; // a win reloads the page, so the next fight sets everything up again
   console.log(JSON.stringify(r));
-  if (r.won) { await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 }); n = -1; if ((flags.fights = (flags.fights ?? 4) - 1) <= 0) break; }
+  if (r.won) { await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 }); }
 }
 await browser.close();
