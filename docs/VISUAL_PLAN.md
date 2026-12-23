@@ -11,7 +11,7 @@ All models and textures are original.
 - [x] Air: contact shading, layered mist, glow, sun shafts, colour grade
 - [x] Life: wind, falling leaves, teleporter energy, walking hero with cape
 - [x] Health bar, and rules for a minimal HUD in `docs/HUD.md`
-- [x] Hero: one bending body, layered armour, cloth cape and coat, full move set
+- [x] Hero: hooded ember spirit with a dark face, gold eyes and drifting embers; one bending body, layered armour, cloth cape and coat, full move set
 - [x] Trees: small painted leaves on spray cards, clumped crowns around an open middle, dark creases, visible boughs
 
 ## Next

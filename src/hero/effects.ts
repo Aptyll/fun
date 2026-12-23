@@ -43,3 +43,61 @@ export class Impact {
     this.group.visible = this.age.value >= 0 && this.age.value < 0.85;
   }
 }
+
+const EMBERS = 320;
+
+/** Embers shed by the hero, and the glow of the two eyes under the hood. Both burn brighter in a fight. */
+export class SpiritFire {
+  readonly group = new THREE.Group();
+  private at = new THREE.InstancedBufferAttribute(new Float32Array(EMBERS * 4).fill(-99), 4).setUsage(THREE.DynamicDrawUsage); // position, birth
+  private go = new THREE.InstancedBufferAttribute(new Float32Array(EMBERS * 4), 4).setUsage(THREE.DynamicDrawUsage); // velocity, life
+  private eyes = new THREE.InstancedBufferAttribute(new Float32Array(6), 3).setUsage(THREE.DynamicDrawUsage);
+  private heat = { value: 0 };
+  private next = 0;
+  private owed: number[] = [];
+  private seed = 1;
+
+  constructor(pipe: Pipeline) {
+    const q = new THREE.PlaneGeometry(1, 1), quads = (count: number, attrs: Record<string, THREE.InstancedBufferAttribute>) => {
+      const g = new THREE.InstancedBufferGeometry();
+      g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.instanceCount = count;
+      for (const [k, a] of Object.entries(attrs)) g.setAttribute(k, a);
+      return g;
+    };
+    const embers = new THREE.Mesh(quads(EMBERS, { aAt: this.at, aGo: this.go }), additive(pipe,
+      /* glsl */ `attribute vec4 aAt, aGo; uniform float uTime; varying float vK; varying vec2 vQ; void main(){ vQ=position.xy; float a=uTime-aAt.w, k=a/aGo.w; vK=k;
+        float h=fract(aAt.w*91.7+aGo.x*13.1); vec3 p=aAt.xyz+aGo.xyz*(1.0-exp(-a*1.8))/1.8+vec3(0.,0.42,0.)*a*a;
+        p+=vec3(sin(a*5.0+h*40.0),0.,cos(a*4.3+h*31.0))*0.09*a+vec3(-0.35,0.,0.15)*a*a*0.5;
+        float s=(k<0.0||k>1.0)?0.0:(0.048+0.080*h*h)*(1.0-k*k)*smoothstep(0.0,0.08,k);
+        vec4 v=viewMatrix*vec4(p,1.); v.xy+=position.xy*s*vec2(1.0,1.5); gl_Position=projectionMatrix*v; }`,
+      /* glsl */ `varying float vK; varying vec2 vQ; void main(){ float r=length(vQ)*2.0, d=exp(-r*r*9.0)*2.2+pow(max(0.,1.-r),2.0)*0.5;
+        gl_FragColor=vec4(mix(vec3(1.0,0.42,0.08),vec3(1.0,0.11,0.01),smoothstep(0.0,0.6,vK))*d*(1.0-vK*0.75)*2.4*softDepth(0.04),1.0); }`));
+    const glow = new THREE.Mesh(quads(2, { aAt: this.eyes }), additive(pipe,
+      /* glsl */ `attribute vec3 aAt; varying vec2 vQ; uniform float uHeat; void main(){ vQ=position.xy*2.0; vec4 v=viewMatrix*vec4(aAt,1.); v.xyz-=normalize(v.xyz)*0.05;
+        v.xy+=position.xy*(0.30+0.16*uHeat); gl_Position=projectionMatrix*v; }`,
+      /* glsl */ `varying vec2 vQ; uniform float uHeat; void main(){ float r=length(vQ); gl_FragColor=vec4(vec3(1.0,0.56,0.12)*(exp(-r*r*34.0)*0.7+pow(max(0.,1.-r),3.0)*0.10)*(0.6+uHeat*1.0)*softDepth(0.03),1.0); }`, { uHeat: this.heat }));
+    embers.frustumCulled = glow.frustumCulled = false;
+    this.group.add(embers, glow);
+  }
+
+  private rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
+
+  setEye(i: number, p: THREE.Vector3) { this.eyes.setXYZ(i, p.x, p.y, p.z); this.eyes.needsUpdate = true; }
+
+  /** Sheds `rate` embers a second from around `p`. `slot` keeps each source's fractions apart. */
+  shed(slot: number, rate: number, dt: number, t: number, p: THREE.Vector3, spread: number, drift: THREE.Vector3) {
+    let n = (this.owed[slot] ?? 0) + rate * dt;
+    for (; n >= 1; n--) {
+      const i = this.next, r = () => (this.rnd() - 0.5) * 2;
+      this.next = (i + 1) % EMBERS;
+      this.at.setXYZW(i, p.x + r() * spread, p.y + r() * spread, p.z + r() * spread, t - this.rnd() * dt);
+      this.go.setXYZW(i, drift.x + r() * 0.35, drift.y + 0.35 + this.rnd() * 0.55, drift.z + r() * 0.35, 0.7 + this.rnd() * 0.9);
+      this.at.needsUpdate = this.go.needsUpdate = true;
+    }
+    this.owed[slot] = n;
+  }
+
+  update(heat: number) { this.heat.value = heat; }
+
+  clear() { this.at.array.fill(-99); this.at.needsUpdate = true; this.owed = []; this.seed = 1; }
+}

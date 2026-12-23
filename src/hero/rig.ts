@@ -3,6 +3,7 @@ import { AT, read, type Pose } from './pose';
 
 export interface RigData {
   grip: number;
+  eyes: [number, number, number][];
   bones: { name: string; parent: string | null; at: [number, number, number] }[];
   cloth: Record<string, { bone: string; cols: number; rows: number; rest: number[] }>;
 }
@@ -39,7 +40,7 @@ export class Rig {
   /** Hero space to world space. */
   readonly world = new THREE.Matrix4();
   readonly worldQ = new THREE.Quaternion();
-  private hair: { p: THREE.Vector3; prev: THREE.Vector3; len: number }[] = [];
+  private tail: { p: THREE.Vector3; prev: THREE.Vector3; len: number }[] = [];
   private grip: number;
   private order: Joint[] = [];
 
@@ -179,17 +180,17 @@ export class Rig {
       for (const [n, y, z, r] of TOUCH) low = min(low, a1.set(0, y, z).applyQuaternion(J[n].q).add(J[n].pos).applyMatrix4(this.world).y - root.y - r * s);
       this.world.premultiply(m1.makeTranslation(0, -low, 0));
     }
-    for (let i = 0; i < 4; i++) { const h = J['hair' + i]; h.pos.copy(h.rest).sub(head.rest).applyQuaternion(head.q).add(head.pos); h.q.copy(head.q); }
+    for (let i = 0; i < 4; i++) { const h = J['tail' + i]; h.pos.copy(h.rest).sub(head.rest).applyQuaternion(head.q).add(head.pos); h.q.copy(head.q); }
   }
 
-  /** Swings the ponytail, then hands every bone to the renderer. */
+  /** Swings the hood's long point, then hands every bone to the renderer. */
   finish(dt: number, reset: boolean, ground: number) {
-    const J = this.joints, s = this.scale, H = this.hair;
+    const J = this.joints, s = this.scale, H = this.tail;
     const head = J.head, wq = qa.copy(this.worldQ).multiply(head.q);
-    const rest = [0, 1, 2, 3].map((i) => J['hair' + i].pos.clone().applyMatrix4(this.world));
-    rest.push(rest[3].clone().add(V(0, -0.17 * s, 0).applyQuaternion(wq)));
+    const rest = [0, 1, 2, 3].map((i) => J['tail' + i].pos.clone().applyMatrix4(this.world));
+    rest.push(rest[3].clone().add(V(0, -0.15 * s, 0).applyQuaternion(wq)));
     if (!H.length || reset) rest.forEach((r, i) => { H[i] = { p: r.clone(), prev: r.clone(), len: i ? r.distanceTo(rest[i - 1]) : 0 }; });
-    const skull = V(0, 0.2, 0.0).applyQuaternion(head.q).add(head.pos).applyMatrix4(this.world);
+    const skull = V(0, 0.17, 0.03).applyQuaternion(head.q).add(head.pos).applyMatrix4(this.world);
     const back = V(0, 0.16, -0.05).applyQuaternion(J.chest.q).add(J.chest.pos).applyMatrix4(this.world);
     H[0].p.copy(rest[0]);
     for (let i = 1; i < 5 && dt > 0; i++) {
@@ -198,7 +199,7 @@ export class Rig {
       h.p.add(vel);
       h.p.y -= 9 * dt * dt;
       h.p.lerp(rest[i], 1 - Math.exp(-(9 - i * 1.7) * dt));
-      for (const [c, r] of [[skull, 0.19 * s], [back, 0.21 * s]] as const) { const d = a2.copy(h.p).sub(c), l = d.length(); if (l < r) h.p.addScaledVector(d, (r - l) / max(l, 1e-4)); }
+      for (const [c, r] of [[skull, 0.21 * s], [back, 0.225 * s]] as const) { const d = a2.copy(h.p).sub(c), l = d.length(); if (l < r) h.p.addScaledVector(d, (r - l) / max(l, 1e-4)); }
       h.p.y = max(h.p.y, ground + 0.05);
       h.p.sub(H[i - 1].p).setLength(h.len).add(H[i - 1].p);
     }
@@ -206,7 +207,7 @@ export class Rig {
     for (let i = 0; i < 4; i++) {
       const from = a1.copy(rest[i + 1]).sub(rest[i]).normalize(), to = a2.copy(H[i + 1].p).sub(H[i].p).normalize();
       qb.setFromUnitVectors(from, to).multiply(wq);
-      J['hair' + i].bone.matrixWorld.compose(H[i].p, qb, a3.setScalar(s));
+      J['tail' + i].bone.matrixWorld.compose(H[i].p, qb, a3.setScalar(s));
     }
   }
 

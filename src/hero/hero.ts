@@ -4,7 +4,7 @@ import type { Pipeline } from '../render/pipeline';
 import { BLOCKERS, edgeDist, heightAt, pathDist, TELEPORTER } from '../world/layout';
 import { Health } from '../game/health';
 import { Cloth, type Capsule } from './cloth';
-import { Impact } from './effects';
+import { Impact, SpiritFire } from './effects';
 import { SwordTrail } from '../world/combatfx';
 import { ease, stepLegs, strideLength, swingArms } from './gait';
 import { COMBO, GUARD, MOVES, REST, TRAIL, type Move } from './moves';
@@ -36,6 +36,8 @@ export class Hero {
   private solids: Record<string, Capsule & { from: [string, number, number, number]; to: [string, number, number, number] }> = {};
   private trail: SwordTrail;
   private impact: Impact;
+  private fire: SpiritFire;
+  private eyes: THREE.Vector3[];
 
   private phase = 0;
   private turn = 0;
@@ -93,7 +95,9 @@ export class Hero {
     }
     this.trail = new SwordTrail(pipe);
     this.impact = new Impact(pipe);
-    this.effects.add(this.trail.mesh, this.impact.group);
+    this.fire = new SpiritFire(pipe);
+    this.eyes = A.rig.eyes.map((e) => new THREE.Vector3(...e));
+    this.effects.add(this.trail.mesh, this.impact.group, this.fire.group);
   }
 
   static floor(x: number, z: number) {
@@ -111,7 +115,7 @@ export class Hero {
     this.queued = m;
   }
 
-  /** Puts the hero somewhere new without cloth and hair streaking across the map. */
+  /** Puts the hero somewhere new without cloth and hood tail streaking across the map. */
   place(x: number, z: number, heading: number) {
     this.pos.set(x, Hero.floor(x, z), z);
     this.heading = heading;
@@ -122,6 +126,7 @@ export class Hero {
     this.legs = 1;
     this.fresh = true;
     this.impact.clear();
+    this.fire.clear();
   }
 
   private snapshot(seconds: number) {
@@ -252,7 +257,7 @@ export class Hero {
     p[AT.free + 1] += w * 0.008 * br; p[AT.free] += w * 0.012 * br; p[AT.free + 2] += w * 0.03 * sway;
   }
 
-  /** Solves the skeleton and lets cloth, hair and trail catch up. */
+  /** Solves the skeleton and lets cloth, hood tail and trail catch up. */
   private settle(dt: number, t: number, trail: number) {
     const { rig } = this, floor = this.pos.y;
     // a swing covers a wide arc in one frame, so the ribbon is traced through in-between poses
@@ -275,6 +280,7 @@ export class Hero {
     });
     this.trail.update(t);
     this.impact.update(t);
+    this.burn(dt, t);
     this.fresh = false;
   }
 
@@ -289,5 +295,17 @@ export class Hero {
     const m = this.sword.matrix.compose(this.rig.swordPos, this.rig.swordQ, new THREE.Vector3(1, 1, 1)).premultiply(this.rig.world);
     this.sword.matrixWorldNeedsUpdate = true;
     this.trail.add(t, new THREE.Vector3(0, 0.33, 0).applyMatrix4(m), new THREE.Vector3(0, 1.66, 0).applyMatrix4(m), strength);
+  }
+
+  /** A few sparks while calm; in a fight the hood, shoulders and blade shed embers. */
+  private burn(dt: number, t: number) {
+    const heat = Math.min(1, this.alert * 0.65 + this.swing * 0.6), p = new THREE.Vector3(), drift = this.vel.clone().multiplyScalar(0.25), hot = this.alert;
+    const { fire, rig } = this;
+    this.eyes.forEach((e, i) => fire.setEye(i, rig.point('head', p, e.x, e.y, e.z)));
+    fire.update(heat);
+    fire.shed(0, 4 + 44 * hot, dt, t, rig.point('head', p, 0, 0.2, 0.05), 0.17, drift);
+    fire.shed(1, 24 * hot, dt, t, rig.point('padL', p, 0.05, 0.12, 0), 0.13, drift);
+    fire.shed(2, 24 * hot, dt, t, rig.point('padR', p, -0.05, 0.12, 0), 0.13, drift);
+    fire.shed(3, 110 * this.swing, dt, t, p.set(0, 0.9 + 0.6 * Math.sin(t * 37), 0).applyMatrix4(this.sword.matrix), 0.12, drift);
   }
 }
