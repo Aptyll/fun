@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DRAFT, DRAFTS } from './draft';
 import { perLand } from '../world/land';
 
 /** Uniforms shared by every material in the world. */
@@ -57,6 +58,7 @@ export const U = {
   uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, // the great lamp's flame: place and strength. Worked out here and not by a real light, so that it can cast shadows
   uLampMap: { value: null as THREE.Texture | null }, // what its light meets on the way out: see village/lamplight.ts
   uLampRect: { value: new THREE.Vector4(0, 0, 1, 0) }, // minX, minZ, 1/width, and how high the ground lies at the lamp
+  uDrafts: DRAFTS, // strong moves that grass, leaves and water still feel, see draft.ts
   uQuakes: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, -999)) }, // heavy blows the paving still feels: x, z, how far, when. See src/world/quake.ts
   uCover: { value: 0 }, // 1 while edges are smoothed by several samples per pixel, which also lets things turn see-through without dots
 };
@@ -76,6 +78,8 @@ perLand(() => WITH.village, (v) => { WITH.village = v; }, () => false);
 
 export interface PatchOptions {
   wind?: 'leaf' | 'grass';
+  /** Small and lying loose, such as a fallen leaf: strong moves toss it about. */
+  loose?: boolean;
   /** Metres above ground over which props pick up ground colour, so they look settled in. */
   ground?: number;
   /** Light glowing through thin foliage. */
@@ -175,7 +179,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
   // solid as modelled, so its depth can be laid down first: see first.ts. 'far' means except where it opens up in front of the hero
   const cut = [o.color, o.surface, o.late].some((s) => s?.includes('discard'));
   const crown = o.wind === 'leaf' && mat.alphaTest > 0 && mat.map;
-  mat.userData.hides = crown ? 'crown' : o.wind || o.vertexBody || cut || o.sunk || mat.alphaTest > 0 || mat.transparent ? undefined : o.branch || o.tall ? 'far' : 'all';
+  mat.userData.hides = crown ? 'crown' : o.wind || o.loose || o.vertexBody || cut || o.sunk || mat.alphaTest > 0 || mat.transparent ? undefined : o.branch || o.tall ? 'far' : 'all';
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     const lit = U.uGlowMap.value !== null, village = WITH.village && (!o.open || o.joined), solid = o.branch || o.tall, thins = o.wind === 'leaf' || solid;
@@ -185,7 +189,8 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         ? `float bend = aSway*aSway; wp.xyz += windOffset(wp.xyz, bend*0.26, aPhase);
            vec2 away = wp.xz - uHero.xz; float hd = length(away);
            float push = (1.0 - smoothstep(0.25, 1.15, hd)) * aSway;
-           wp.xz += away/max(hd,0.05)*push*0.38; wp.y -= push*0.22;`
+           wp.xz += away/max(hd,0.05)*push*0.38; wp.y -= push*0.22;
+           wp.xyz += swept(wp.xz, aSway, fract(aPhase*0.7));`
         : '';
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
@@ -193,7 +198,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         ${o.wind ? 'attribute float aSway; attribute float aPhase;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${o.calm ? 'attribute vec2 uv1; varying float vCalm;' : ''}
-        ${WIND} ${o.vertexHead ?? ''}`)
+        ${WIND} ${o.wind === 'grass' ? DRAFT.grass : o.loose ? DRAFT.loose : ''} ${o.vertexHead ?? ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.calm ? 'vCalm = uv1.x;' : ''}${o.vertexBody ?? ''}`)
       .replace('#include <project_vertex>', `
         vec4 wp = vec4(transformed, 1.0);
@@ -205,9 +210,11 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         #endif
         wp = modelMatrix * wp;
         ${wind}
+        ${o.loose ? 'wp.xyz = tossed(wp.xyz, (modelMatrix*instanceMatrix*vec4(0.0, 0.0, 0.0, 1.0)).xyz);' : ''}
         vWPos = wp.xyz;
         vec4 mvPosition = viewMatrix * wp;
         gl_Position = projectionMatrix * mvPosition;`);
+    if (o.loose) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); // a leaf shows light on both sides while it turns over
     if (o.calm) sh.fragmentShader = sh.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>\n        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${o.calm.toArray().map((v) => v.toFixed(3)).join(', ')}), 0.5*vCalm);`)
       .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*(1.0 - 0.5*vCalm);'));

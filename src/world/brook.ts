@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DRAFT } from '../render/draft';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
 import type { Pieces } from './land';
@@ -14,10 +15,11 @@ export interface Fall { x: number; y: number; z: number; heading: number; w: num
  */
 export interface Brook { level: number; area: [x0: number, z0: number, x1: number, z1: number]; flow: P2[]; falls: Fall[]; /** The falling water thins out where the hero stands behind it. */ parts?: boolean; /** Colours foam, falls and glints, for light that is not the sun's. */ tint?: THREE.Color }
 
-export const waterUniforms = (pipe: Pipeline) => ({ ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, uSunMap: U.uSunMap, uSunRect: U.uSunRect, uGleam: U.uGleam, uAirlit: U.uAirlit });
+export const waterUniforms = (pipe: Pipeline) => ({ ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, uSunMap: U.uSunMap, uSunRect: U.uSunRect, uGleam: U.uGleam, uAirlit: U.uAirlit, uDrafts: U.uDrafts });
 export const WATER_HEAD = /* glsl */ `
 uniform sampler2D tDepth, tWorld, uNoise, uSunMap; uniform vec4 uSunRect; uniform vec2 uRes, uNF; uniform float uTime; uniform vec3 uGleam, uAirlit;
 float viewZ(float d){ return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x)); }
+${DRAFT.water}
 float day(vec3 p){ return smoothstep(0.1, 0.8, texture2D(uSunMap, (p.xz - uSunRect.xy)*uSunRect.zw).r); }`;
 export const over = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation } as const;
 
@@ -77,6 +79,7 @@ export function* buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flo
           foam+=smoothstep(0.38,0.75,texture2D(uNoise,d*0.8-normalize(d+1e-3)*uTime*0.3).g+0.55*exp(-r*r*1.5)-r*0.13); }
         vec2 hd=vP.xz-uHero.xz; float hr=length(hd);
         if (hr<2.4 && abs(uHero.y-vP.y)<0.7) n+=normalize(hd+1e-3)*sin(hr*13.0-uTime*9.0)*0.6*exp(-hr*2.0);
+        n+=ringed(vP.xz).xy*1.5;
         vec3 N=normalize(vec3(n.x*0.34,1.0,n.y*0.34));
         vec2 bent=suv+n*vec2(1.0,0.7)*0.010*smoothstep(0.0,0.2,vD.x);
         float bz=viewZ(texture2D(tDepth,bent).r); if (bz<mz-0.004) { bent=suv; bz=sz; }

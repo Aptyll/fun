@@ -244,7 +244,7 @@ const afloat = (m: THREE.MeshStandardMaterial) => {
 export const courtFlowers = () => ({ lotus: [lotus(1, 1), glowing(1.5)] as const, bell: [moonbell(3), glowing(0.8)] as const });
 
 export function* buildPlants(A: Assets): Pieces<THREE.Group> {
-  const root = new THREE.Group(), G = garden(), r = rng(515), leafMat = leafMaterial(A), grassMat = grassMaterial(), petals = petalMaterial();
+  const root = new THREE.Group(), G = garden(), r = rng(515), leafMat = leafMaterial(A), grassMat = grassMaterial();
   const crownStars: Placement[] = [];
 
   for (const k of ['treeA', 'treeB', 'treeC'] as const) {
@@ -338,6 +338,6 @@ export function* buildPlants(A: Assets): Pieces<THREE.Group> {
     const w = wetAt(x, z), floats = w && w.deep > 0.02, y = floats ? w.y + 0.012 : heightAt(x, z) + (pathDist(x, z) < 0 ? 0.10 : 0.05) + r() * 0.02, tip = floats ? 0 : 0.6;
     fallen.push({ m: place(x, y, z, r() * 6.28, 0.09 + r() * 0.08, (r() - 0.5) * tip, (r() - 0.5) * tip), c: BLOSSOM.mid.clone().lerp(BLOSSOM.accent, r()).multiplyScalar(0.8) });
   }
-  root.add(instanced(flat(pb.geo()), afloat(petals), fallen, { cast: false, cell: 36 }));
+  root.add(instanced(flat(pb.geo()), afloat(petalMaterial({ loose: true })), fallen, { cast: false, cell: 36 }));
   return root;
 }

@@ -47,3 +47,9 @@ The find comes first, its light second. All light stands behind it as seen by th
 - Legendary flies highest and longest, the ground around it darkens, it strikes home, and after a breath (`BREATH`) light opens behind it and calms to a low gold column.
 
 Flight time and height of each rank are in the `RARITY` table, which `loot.ts` reads too. Pictures: `node tools/treasure.mjs`.
+
+## The land answers
+
+A strong move (`power` 1.2 or more, all around) sends one short draft through what lies there: `draft(time, at, reach)` in `src/render/draft.ts`. Grass leans out and swings back twice, loose leaves hop outward, turn over and creep back within 12 seconds, still water gets one ring. Snow and sand puff in their own colour, but only where the move throws up no dust itself. Nothing glows, nothing rises above the knee. `quake` sends one too, so giants are felt the same way.
+
+A new map gets the grass and the water for free. Its fallen leaves need `loose: true` in `patch()`. Look at it with `node tools/land.mjs <map>`.

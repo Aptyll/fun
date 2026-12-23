@@ -226,7 +226,7 @@ export const softNormals = (m: THREE.MeshStandardMaterial, map = '', tint = '') 
   return m;
 };
 
-export const petalMaterial = () => softNormals(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }), { wind: 'leaf', translucent: 0.34 }));
+export const petalMaterial = (more: PatchOptions = {}) => softNormals(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }), { wind: 'leaf', translucent: 0.34, ...more }));
 
 // alpha is a distance field: coverage gives each tiny leaf an antialiased edge without sorting
 export const leafMaterial = (A: Assets, more: PatchOptions = {}) => softNormals(patch(new THREE.MeshStandardMaterial({ map: A.leaves, vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true }), {

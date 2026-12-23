@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { draft } from '../render/draft';
 import { U } from '../render/material';
 
 /** Seconds until the road lies flat again. */
@@ -9,6 +10,7 @@ let next = 0;
 export function shakeRoad(time: number, at: THREE.Vector3, reach: number) {
   U.uQuakes.value[next].set(at.x, at.z, reach, time);
   next = (next + 1) % U.uQuakes.value.length;
+  draft(time, at, reach * 1.6);
 }
 
 export const calmRoad = () => { for (const q of U.uQuakes.value) q.w = -999; };

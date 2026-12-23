@@ -34,6 +34,6 @@ export function* buildThorns(A: Assets): Pieces<THREE.Group> {
     if (edgeDist(x, z) < 0.3 || poolDepth(x, z) > -0.05 || Math.hypot(x - ARENA.x, z - ARENA.z) < ARENA.r) continue;
     petals.push({ m: place(x, heightAt(x, z) + (pathDist(x, z) < 0 ? 0.10 : 0.05), z, r() * 6.28, 0.09 + r() * 0.08, (r() - 0.5) * 0.6, (r() - 0.5) * 0.6), c: FLOWER.mid.clone().lerp(FLOWER.accent, r() * r()).multiplyScalar(0.75 + r() * 0.35) });
   }
-  root.add(instanced(b.geo(), patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })), petals, { cast: false, order: 1 }));
+  root.add(instanced(b.geo(), patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), { loose: true }), petals, { cast: false, order: 1 }));
   return root;
 }

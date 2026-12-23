@@ -6,6 +6,7 @@ import { sounds } from '../audio/sounds';
 import type { Pipeline } from '../render/pipeline';
 import { Marks } from './marks';
 import { CELLS, PAINT, PAINT_GLSL } from './paint';
+import { stillAir } from '../render/draft';
 import { calmRoad, LASTS, shakeRoad } from './quake';
 import { Scars } from './scars';
 import { rng } from './layout';
@@ -52,7 +53,7 @@ const SURFACE: Record<Surface, SurfaceLook> = {
 
 /** What a heavy blow throws up from the ground of each map: fallen leaves or petals, or lumps of snow and sand, and the dust between them. */
 interface Litter { leaf: THREE.Color | null; lump: THREE.Color; dust: THREE.Color }
-const LITTER: Record<string, Litter> = {
+export const LITTER: Record<string, Litter> = {
   autumn: { leaf: C(0.66, 0.17, 0.03), lump: C(0.36, 0.26, 0.24), dust: C(0.44, 0.29, 0.21) },
   bellfrost: { leaf: null, lump: C(0.82, 0.88, 1.0), dust: C(0.74, 0.82, 0.98) },
   moonwater: { leaf: C(0.52, 0.50, 0.42), lump: C(0.34, 0.36, 0.38), dust: C(0.30, 0.34, 0.36) },
@@ -881,7 +882,7 @@ export class CombatFx {
     this.sp.aVel.array.fill(0); this.sp.aVel.needsUpdate = true;
     this.trails.forEach((t) => t.clear());
     this.scars.clear();
-    calmRoad();
+    calmRoad(); stillAir();
     this.touches.clear();
     this.kick.set(0, 0, 0); this.kickVel.set(0, 0, 0);
   }

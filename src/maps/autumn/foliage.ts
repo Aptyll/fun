@@ -30,7 +30,7 @@ const TREES: TreeSpot[] = [
 function* litter(): Pieces<THREE.Group> {
   const b = new Builder();
   leaf(b, new THREE.Vector3(-0.5, 0, 0), new THREE.Vector3(1, 0, 0), UP, 1, 0.6, UP, new THREE.Color(1, 1, 1), 0, 0);
-  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
+  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), { loose: true });
   const r = rng(333), out: Placement[] = [];
   for (let i = 0; i < 25000; i++) {
     if (i % 250 === 0) yield;
