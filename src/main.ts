@@ -4,6 +4,7 @@ import { U } from './render/material';
 import { FIRST, MAPS } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets } from './world/assets';
+import * as layout from './world/layout';
 import { TELEPORTER } from './world/layout';
 import { thinGrass } from './world/foliage';
 import { World } from './world/world';
@@ -220,7 +221,7 @@ async function start() {
   if (still) {
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, combat, fight, preview, camera, sun, U, tick,
+        THREE, MAPS, layout, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, combat, fight, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -258,7 +259,7 @@ async function start() {
   }
 
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { hero, music } });
+  if (query.has('debug')) Object.assign(window, { fun: { hero, music, fight, MAPS, layout, get world() { return world; } } }); // tools/check.mjs plays the live game through this
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false;
