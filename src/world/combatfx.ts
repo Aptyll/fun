@@ -292,8 +292,9 @@ export class SwordTrail {
         float shape = smoothstep(0.0, 0.16, in_)*smoothstep(1.0, 0.985, v)*smoothstep(a*1.05-0.30, a*1.05, n1*0.6+n2*0.3+v*0.25);
         float edge = smoothstep(0.90, 0.955, v), h = 0.16 + 0.44*f*in_ + (n1*0.6+n2*0.4-0.5)*0.62*(1.0-edge) + edge*(0.42*f+0.12) - a*0.20 + exp(-a*10.0)*0.16;
         h = mix(h, floor(h*7.0+0.5)/7.0, 0.45); // steps of tone, as if laid down with a brush
+        h *= 0.80; // the sweep stays a step darker than what it hits: the blow is the bright moment, not the air before it
         float k = vD.z*shape*softDepth(0.12);
-        gl_FragColor = vec4(burn(h, mix(uTail, uEdge, f))*(0.75+0.35*edge), clamp(0.38+0.40*in_*f+0.3*edge, 0.0, 0.9)*mix(0.72,1.0,edge))*k;
+        gl_FragColor = vec4(burn(h, mix(uTail, uEdge, f))*(0.68+0.22*edge), clamp(0.32+0.38*in_*f+0.3*edge, 0.0, 0.85)*mix(0.72,1.0,edge))*k;
       }`);
     Object.assign(m.uniforms, { uEdge: { value: look.edge }, uTail: { value: look.tail }, uLife: { value: look.life }, uWide: { value: look.wide } });
     this.paint = m.uniforms;

@@ -101,9 +101,9 @@ function skin(model: Model, flash: { value: number }, tint: { value: THREE.Vecto
 const WIDE = 0.034; // metres
 const GOLD = new THREE.Color(2.0, 1.02, 0.16);
 
-/** A slightly larger, flat copy of the body drawn just behind it, so a thin line surrounds the whole creature. Works for single leaves too, which a line pushed along normals would tear. */
+/** A slightly larger, flat copy of the body drawn just behind it, so a thin line surrounds the whole creature. Dark rose: a pale line belongs to the hero alone, see src/hero/silhouette.ts. Works for single leaves too, which a line pushed along normals would tear. */
 function outline(strength: { value: number }, wide: { value: number }) {
-  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.62, 0.8), side: THREE.DoubleSide });
+  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.62, 0.1, 0.26), side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uAwake = strength; sh.uniforms.uWide = wide;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aOut; uniform float uAwake, uWide;')
@@ -196,7 +196,7 @@ export class Body {
   /** Gives it another colour and a stronger line, which show once it is awake. */
   dye(c: THREE.Color) {
     this.tint.value.set(c.r, c.g, c.b, 0); this.dyed = 1; this.wide.value = WIDE * 1.5;
-    this.lineIs.copy(c).lerp(new THREE.Color(1, 1, 1), 0.35);
+    this.lineIs.copy(c).multiplyScalar(Math.min(1, 0.4 / (0.3 * c.r + 0.6 * c.g + 0.1 * c.b))); // in its full colour, but never as bright as the hero's
   }
 
   /** Draws nothing but this part, at a fraction of the cost, for a disguise that shows no more. Null draws everything again. */
