@@ -3,6 +3,7 @@ import type { Encounter } from '../enemies/enemies';
 import type { Pipeline } from '../render/pipeline';
 import type { SkyPlan } from '../sky/sky';
 import type { Assets, Skin } from '../world/assets';
+import type { PropPlan } from '../props/plan';
 import type { Lamp } from '../world/dress';
 import type { Glimmer } from '../world/fx';
 import type { Layout } from '../world/layout';
@@ -60,6 +61,8 @@ export interface MapDef {
   /** Coloured light on the ground without real lights: blossoms, crystals, embers. */
   glowPools?: GlowPool[];
   ground: GroundPaint;
+  /** Things to break, open and solve. */
+  props?: PropPlan;
   /** Average linear brightness of the ground texture, if the skin brings its own. */
   soilMean?: number;
   mood: Mood;

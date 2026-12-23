@@ -9,12 +9,28 @@ export interface Attack {
   push: number; power: number;
   /** Which way the edge sweeps past the target: 1 or -1. Left out for blows from above. */
   across?: 1 | -1;
+  /** Furthest enemy it turns toward (4 unless given), or false to keep facing the same way. */
+  range?: number; turns?: false;
+  /** Metres it may step in to reach that enemy. */
+  step?: number;
 }
 
 /** What each attacking move does to whatever it reaches. When it lands is in moves.ts. */
 export const ATTACKS: Partial<Record<Move, Attack>> = {
-  slash: { damage: 1, reach: 2.4, ahead: 0, arc: 1.25, push: 3, power: 1, across: 1 },
-  backslash: { damage: 1.1, reach: 2.4, ahead: 0, arc: 1.25, push: 3.5, power: 1.1, across: -1 },
-  slam: { damage: 2, reach: 1.7, ahead: 1.6, arc: Math.PI, push: 7, power: 1.7 },
-  whirl: { damage: 1.1, reach: 2.7, ahead: 0, arc: Math.PI, push: 4, power: 1.25, across: 1 },
+  slash: { damage: 1, reach: 2.4, ahead: 0, arc: 1.25, push: 3, power: 1, across: 1, step: 1.3 },
+  backslash: { damage: 1.1, reach: 2.4, ahead: 0, arc: 1.25, push: 3.5, power: 1.1, across: -1, step: 1.3 },
+  slam: { damage: 2, reach: 1.7, ahead: 1.6, arc: Math.PI, push: 7, power: 1.7, step: 0.8 },
+  whirl: { damage: 1.3, reach: 2.8, ahead: 0, arc: Math.PI, push: 4, power: 1.25, across: 1, turns: false },
+  leap: { damage: 2.6, reach: 2.4, ahead: 1.2, arc: Math.PI, push: 9, power: 1.9, range: 7 },
+  wave: { damage: 1.6, reach: 1.1, ahead: 0, arc: Math.PI, push: 5, power: 1.3, range: 9 },
 };
+
+/** Seconds before an ability can be used again. The dodge has its own number in the stats. */
+export const WAIT: Partial<Record<Move, number>> = { whirl: 4, wave: 5, leap: 7 };
+
+/** How fast each move plays compared with its keyframes. Quick wind-ups make a press feel answered. */
+export const TEMPO: Partial<Record<Move, number>> = { slash: 1.35, backslash: 1.35, slam: 1.25, whirl: 1.2, wave: 1.2, leap: 1.1, roll: 1.1 };
+
+/** Part of the leap spent off the ground, in clip seconds, and the shortest and longest leap in metres. `own` is what the keyframes travel. */
+export const AIRBORNE: [number, number] = [0.15, 0.52];
+export const LEAP = { min: 1.6, max: 6.5, own: 1.12 };
