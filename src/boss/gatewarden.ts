@@ -33,6 +33,9 @@ interface Act { name: ClipName; t: number; speed: number; end: number; cues: [nu
   /** Keeps turning towards the hero until this moment of the clip. */ aim: number; follow?: () => void; then?: () => void }
 interface Rock { mesh: THREE.Mesh; to: THREE.Vector3; from: THREE.Vector3; t: number; time: number; warn?: Telegraph; state: 'free' | 'held' | 'air' | 'down'; keep: boolean; block: { x: number; z: number; r: number } }
 
+/** Seconds the ground glows before a ring leaves it. */
+const GLOW = 0.5;
+
 /** Beaten once, it keeps the gate open for good: saved with the other finds. */
 const FREED = 'boss/gatewarden';
 
@@ -159,7 +162,7 @@ export class Gatewarden implements Fighter {
       cues: [[BLOW.slam, () => {
         this.thud(w.at, 2.4, 1.9); this.tell('blow', 'slam', w.at);
         if (w.covers(this.s.hero.pos, 0.2)) this.strike('slam', 9, 1.8);
-        if (this.part === 2) this.after(0.6, () => { if (this.fighting) this.ripple(w.at, 6.5, 1.15); });
+        if (this.part === 2) this.ripple(0.6, w.at, 6.5, 1.15);
       }]],
     });
   }
@@ -213,15 +216,23 @@ export class Gatewarden implements Fighter {
       cues: [[BLOW.stomp, () => {
         this.thud(this.at(-1.2, 1.9), 2, 1.6); this.thud(this.at(1.2, 1.9), 2, 1.6); this.tell('blow', 'stomp', this.pos);
         if (w.covers(this.s.hero.pos, 0.2)) this.strike('stomp', 10, 1.6);
-        if (rings) for (const wait of [0.65, 1.95, 3.25]) this.after(wait, () => { if (this.fighting) this.ripple(this.pos, 11.5, 1.9); });
+        if (rings) for (const wait of [0.65, 1.95, 3.25]) this.ripple(wait, this.pos, 11.5, 1.9);
       }]],
     });
   }
 
-  /** A band of light that runs along the ground. Roll through it. */
-  private ripple(at: THREE.Vector3, radius: number, seconds: number) {
-    this.waves.push({ warn: this.warn({ shape: 'wave', radius, width: 0.85 }, at, seconds), done: false });
-    this.tell('blow', 'wave', at);
+  /** A band of light that runs along the ground, `wait` seconds from now. Roll through it. The ground glows where it will start, or it would surprise a hero in sword range. */
+  private ripple(wait: number, from: THREE.Vector3, radius: number, seconds: number) {
+    this.after(wait - GLOW, () => {
+      if (!this.fighting) return;
+      const at = from.clone(); // the ring keeps to the place that glowed, even if the machine walks on
+      this.warn({ shape: 'circle', radius: 1.7 }, at, GLOW);
+      this.after(GLOW, () => {
+        if (!this.fighting) return;
+        this.waves.push({ warn: this.warn({ shape: 'wave', radius, width: 0.85 }, at, seconds), done: false });
+        this.tell('blow', 'wave', at);
+      });
+    });
   }
 
   private charge() {
