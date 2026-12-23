@@ -332,7 +332,7 @@ export class Snuffer extends Boss<ClipName> {
       this.s.fight.remove(this);
       this.state = 'calm'; this.act = null; this.walking = false; this.cold = 1; this.fade = 1;
       this.pos.set(rested.x, floorAt(rested.x, rested.z), rested.z); this.heading = rested.heading;
-      this.pose.set(OPEN_LAMP);
+      this.pose.set(OPEN_LAMP); this.body.glow.tint.copy(GOLD);
       for (const l of this.lamps) { l.lit = true; l.level = 1; }
       this.body.flame = light;
       this.body.plant(this.pos, this.heading);
