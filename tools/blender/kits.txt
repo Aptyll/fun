@@ -17,6 +17,7 @@ frost
 ice
 glasswood
 gatewarden
+hill
 snuffer
 heron
 millstone

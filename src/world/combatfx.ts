@@ -536,32 +536,36 @@ export class CombatFx {
     }
   }
 
-  /** A heavy blow meets the ground: it cracks and glows, fire bursts from the middle, and what lies around is thrown outward. `size` 1 covers about two metres. */
-  slam(at: THREE.Vector3, size = 1, c = SURFACE.ember.hot) {
+  /** A heavy blow meets the ground: it cracks and glows, fire bursts from the middle, and what lies around is thrown outward. `size` 1 covers about two metres. `cold`: stone on earth, without fire and light. */
+  slam(at: THREE.Vector3, size = 1, c = SURFACE.ember.hot, cold = false) {
     const { r, litter: L } = this, v = new THREE.Vector3(), p = new THREE.Vector3(), none = new THREE.Vector3(), floor = at.y;
     const out = (a: number, d: number, up = 0.1) => p.set(at.x + Math.cos(a) * d, floor + up, at.z + Math.sin(a) * d);
-    this.scars.add(this.time, at, 2.3 * size, c, r(), 1, 5);
+    this.scars.add(this.time, at, 2.3 * size, c, r(), cold ? 0 : 1, 5);
     for (let i = 0; i < 11; i++) { // a ring of dust rolls away
       const a = ((i + r()) / 11) * 6.283, go = (4.6 + r() * 2.2) * size;
       this.sprite(Kind.Puff, out(a, 0.7 * size, 0.25), v.set(Math.cos(a) * go, 0.5 + r() * 0.7, Math.sin(a) * go), 0.75 + r() * 0.5, L.dust, (1.2 + r() * 0.7) * size, floor, 3.6);
     }
-    this.sprite(Kind.GroundRing, out(0, 0, 0.08), none, 0.5, c, 2.5 * size, floor, 1);
-    for (let i = 0; i < 7; i++) { // tongues of fire leap from the cracks, the tallest in the middle
+    if (!cold) this.sprite(Kind.GroundRing, out(0, 0, 0.08), none, 0.5, c, 2.5 * size, floor, 1);
+    for (let i = 0; i < (cold ? 0 : 7); i++) { // tongues of fire leap from the cracks, the tallest in the middle
       const a = i * 2.4 + r(), d = i ? (0.45 + 0.75 * r()) * size : 0;
       this.sprite(Kind.Flame, out(a, d, 0.02), v.set(Math.cos(a) * 1.6, 0, Math.sin(a) * 1.6), 0.45 + r() * 0.35, c, (i ? 1.0 + r() * 0.6 : 2.1) * size, floor, 3);
     }
-    for (let i = 0; i < 4; i++) { const a = i * 1.7 + r(); this.sprite(Kind.Fire, out(a, i ? 0.55 * size : 0, 0.45), v.set(Math.cos(a) * 1.2, 1.4 + r(), Math.sin(a) * 1.2), 0.5 + r() * 0.2, c, (i ? 1.4 + r() * 0.4 : 2.0) * size, floor, 3); }
+    for (let i = 0; i < (cold ? 0 : 4); i++) { const a = i * 1.7 + r(); this.sprite(Kind.Fire, out(a, i ? 0.55 * size : 0, 0.45), v.set(Math.cos(a) * 1.2, 1.4 + r(), Math.sin(a) * 1.2), 0.5 + r() * 0.2, c, (i ? 1.4 + r() * 0.4 : 2.0) * size, floor, 3); }
     for (let i = 0; i < 26 * size; i++) {
       const a = r() * 6.283, go = 2 + r() * 5.5;
       v.set(Math.cos(a) * go, 3 + r() * 4.5, Math.sin(a) * go);
       if (L.leaf && i % 3) this.sprite(Kind.Leaf, out(a, (0.4 + r()) * size), v, 1.7 + r() * 1.4, L.leaf, 0.16 + r() * 0.11, floor, 2.6);
       else this.sprite(Kind.Chip, out(a, 0.5 * size), v, 0.8 + r() * 0.6, L.lump, 0.09 + r() * r() * 0.24, floor, 1.2);
     }
+    if (cold) return;
     for (let i = 0; i < 24; i++) { const a = r() * 6.283, go = 2 + r() * 6; this.sprite(Kind.Spark, out(a, 0.2, 0.2), v.set(Math.cos(a) * go, 3 + r() * 6, Math.sin(a) * go), 0.35 + r() * 0.45, c, 0.05 + r() * 0.03, floor, 1.6); }
     const glare = this.share();
     if (glare > 0.3 && !settings.calm) this.sprite(Kind.Flash, out(0, 0, 0.35), none, 0.17, c, 2.6 * size * Math.sqrt(glare), floor, 1);
     this.light(out(0, 0, 0.6), c, 2.0 * glare, 0.5);
   }
+
+  /** One leaf that comes loose at `at` and drifts down to `floor`, in the colour of the map. */
+  leaf(at: THREE.Vector3, floor: number) { const { r } = this; this.sprite(Kind.Leaf, at, TMP.set(r() * 1.6 - 1.4, 0.4 + r() * 0.8, r() * 1.4 - 0.4), 2.2 + r() * 1.6, this.litter.leaf ?? this.litter.lump, 0.17 + r() * 0.09, floor, 2.4); }
 
   /** One tongue of painted fire standing at `at`. `drift` carries it along. */
   flame(at: THREE.Vector3, size: number, life: number, o: { drift?: THREE.Vector3; color?: THREE.Color } = {}) {

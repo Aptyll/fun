@@ -182,5 +182,16 @@
   "boss.snuffer.set": {"takes": [[39.2114, 1.456, -6.9]], "most": 1, "near": 22},
   "boss.snuffer.rest": {"takes": [[40.7277, 1.742, -10.0]], "most": 1, "near": 22},
   "boss.snuffer.lit": {"takes": [[42.5299, 0.786, -2.7], [43.3764, 0.581, -0.3], [44.0171, 0.495, -1.7]], "spread": 0.01, "most": 3, "near": 22},
-  "boss.snuffer.out": {"takes": [[44.5718, 0.388, -11.4]], "spread": 0.06, "most": 3, "gap": 0.02, "near": 22}
+  "boss.snuffer.out": {"takes": [[44.5718, 0.388, -11.4]], "spread": 0.06, "most": 3, "gap": 0.02, "near": 22},
+  "warn.hill.stomp": {"takes": [[0.2, 1.244, -10.8], [1.5044, 1.245, -10.6]], "spread": 0.02, "most": 1, "near": 22},
+  "warn.hill.sweep": {"takes": [[2.8093, 1.346, -10.2]], "most": 1, "near": 22},
+  "warn.hill.shake": {"takes": [[4.2149, 1.44, -9.6]], "most": 1, "near": 22},
+  "boss.step.hill": {"takes": [[5.715, 0.729, -12.3], [6.5041, 0.73, -13.0], [7.2941, 0.73, -12.5], [8.0843, 0.731, -12.1]], "spread": 0.05, "most": 2, "gap": 0.25, "near": 26},
+  "boss.hill.stomp": {"takes": [[8.875, 0.996, -2.0], [9.9306, 0.994, -1.9], [10.985, 0.993, -2.0]], "spread": 0.03, "most": 1, "near": 22},
+  "boss.hill.sweep": {"takes": [[12.0375, 0.902, -4.8], [12.9999, 0.906, -3.9]], "spread": 0.03, "most": 1, "near": 22},
+  "boss.hill.boulder": {"takes": [[13.9657, 0.783, -7.6], [14.8091, 0.783, -8.1], [15.6518, 0.78, -8.6]], "spread": 0.05, "most": 3, "gap": 0.05, "near": 22},
+  "boss.hill.crystal": {"takes": [[16.4915, 1.639, -5.1], [18.1908, 1.735, -5.6]], "spread": 0.0, "most": 2, "near": 22},
+  "boss.hill.kneel": {"takes": [[19.9854, 1.685, -3.7]], "most": 1, "near": 22},
+  "boss.hill.freed": {"takes": [[21.7301, 6.063, -6.9]], "most": 1, "near": 22},
+  "boss.hill.rise": {"takes": [[27.8527, 2.265, -12.1]], "most": 1, "near": 22}
 }
