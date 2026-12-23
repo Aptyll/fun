@@ -44,6 +44,7 @@ export default {
     hero.place(plan.x + 5, plan.z + 0.5, 0);
     run(9);
     if (!seen.has('beam')) wrong = `Nine seconds in front of it brought ${[...seen].join(', ') || 'nothing'}, but no beam`;
+    else if ([...seen][0] !== 'beam') wrong = `It opened with ${[...seen][0]} instead of its beam`;
     const wall = { x: snail.pos.x + (hero.pos.x - snail.pos.x) / 2, z: snail.pos.z + (hero.pos.z - snail.pos.z) / 2, r: 1.3 };
     places.layout.BLOCKERS.push(wall);
     seen.clear();
