@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { campfire } from '../../world/campfire';
 import { buildCanyon, tinyTree } from '../../world/canyon';
 import { CANYON_COLOR } from '../../world/assets';
 import { edgeDist, fbm2, pathDist, smooth } from '../../world/layout';
@@ -39,7 +40,6 @@ const sky = (() => {
   return { ...plan, day: plan.day?.map((d) => ({ ...d, mood: d.mood === mood ? mood : { ...d.mood, sunDir: [d.mood.sunDir[0], d.mood.sunDir[1], Math.abs(d.mood.sunDir[2]) + 0.24] as Mood['sunDir'] } })) };
 })();
 
-let clock = 0;
 /** Hearthwick: the first village, dark until its great lamp burns, and from then on the place everybody comes back to. */
 export const town: MapDef = {
   id: 'hearthwick', name: 'Hearthwick', loading: 'Following the road home',
@@ -56,5 +56,6 @@ export const town: MapDef = {
     buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')] }),
     buildFoliage(A), buildFallingLeaves(),
   ],
-  live(dt, _hero, _sky, village) { wake(village, (clock += dt)); },
+  air: (_A, pipe) => [campfire(pipe, FIRE.x, FIRE.z, { tall: 1.4, wide: 0.38 })],
+  live(_dt, _hero, _sky, village) { wake(village); },
 };
