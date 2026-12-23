@@ -26,8 +26,8 @@ const STAND = { x: 0.35, z: 3.1 }, WATCH = { x: -1.0, z: 5.3 }, ASIDE = { x: -3.
 const STOP = { x: 0.9, z: 7.9 }, GATE = { x: 7.6, z: -12 }, HALT = { x: 5.4, z: -5.6 };
 /** Where Nell stands once they come: near enough to see, and out of their way. */
 const NEIGHBOUR = { x: 5.0, z: 7.85 };
-/** Who sits down at the long table, and at which of its twenty places. There is always one free among them: somebody is still missing. */
-const TABLED: [Neighbour, number][] = [['hale', 3], ['orla', 5], ['thistle', 9], ['pim', 12], ['linden', 13], ['moss', 15]];
+/** Who sits down at the long table, and at which of its twenty places. Place 13 stays free: Linden waits on the south bridge until somebody comes for him. */
+const TABLED: [Neighbour, number][] = [['hale', 3], ['orla', 5], ['thistle', 9], ['pim', 12], ['moss', 15]];
 
 /** The people on the rope: each a lantern in the dark, some metres behind the one before. */
 const LINE = 13, GAP = 1.55, PACE = 1.15;
@@ -81,7 +81,6 @@ export const homecoming: Script = ({ world, hero, pipe, fx, scene, company }) =>
     [HOLD + 0.8, () => { const near = Villager.closeness(corin, posy), d = Math.hypot(posy.pos.x - corin.pos.x, posy.pos.z - corin.pos.z); posy.walkTo(corin.pos.x + ((posy.pos.x - corin.pos.x) / d) * near, corin.pos.z + ((posy.pos.z - corin.pos.z) / d) * near, { run: true }); }],
     [HOLD + 1.35, () => { corin.work(); corin.embrace(posy); }],
     [NELL - 0.5, () => { nell.turnTo(Math.atan2(-nell.pos.x, 24)); nell.lookAt(road); }],
-    
   ];
   marks.sort((a, b) => a[0] - b[0]);
   for (const v of cast) void v.arrive();

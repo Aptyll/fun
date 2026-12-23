@@ -17,7 +17,7 @@ export interface Signs { mesh: THREE.Object3D | null; /** Only these homes show 
  * Every home's own sign, thrown by the lamp onto the mist behind it, and the beam that carries it there, from the lamp and through the open way of the house.
  * A sign stands upright and faces the camera, so it can be read at a glance. It is light on mist and no picture: brightest where the beam
  * comes in, torn at the edges, with the mist drifting through. Where it would fall between its house and the camera there is no mist behind it,
- * only the house, so there it lies on the ground, like light on a road. One draw call for all of it.
+ * only the house, so there it lies on the ground, like light on a road. A scene that looks from another side sees all of them upright. One draw call for all of it.
  */
 export function buildSigns(pipe: Pipeline, lamp: THREE.Vector3, homes: readonly Home[], times: readonly [string, number][] = []): Signs {
   const marked = homes.filter((h) => h.mark), n = marked.length;
@@ -36,7 +36,7 @@ export function buildSigns(pipe: Pipeline, lamp: THREE.Vector3, homes: readonly 
   g.setAttribute('aOn', shown);
   const tSigns = { value: drawn(marked, rows) };
   const mesh = roaming(g, painted(pipe, /* glsl */ `attribute vec4 aAt, aOwn, aFrom; attribute float aOn; attribute vec2 aOpens; attribute vec3 aGround; uniform float uNow, uDay; uniform vec4 uFront; uniform vec3 uHero; varying vec2 vQ, vIn; varying vec4 vK; varying float vA, vPale, vLow, vLies;
-    void main(){ vPale=aOpens.y; vLies=aGround.x; vLow=smoothstep(0.60,0.15,viewMatrix[1][2]); // 1 for a camera that looks along the ground
+    void main(){ vPale=aOpens.y; vLies=aGround.x*step(0.7,viewMatrix[0][0]); vLow=smoothstep(0.60,0.15,viewMatrix[1][2]); // 1 for a camera that looks along the ground
       vQ=position.xy; vK=aOwn;
       float come=uFront.z-distance(aAt.xz,uFront.xy);
       vA=aOn*aFrom.w*(1.0-uDay)*(aOpens.x<${NEVER}.0?smoothstep(0.0,1.6,uNow-aOpens.x):smoothstep(0.5,7.0,come))*mix(0.35,1.0,smoothstep(1.5,5.0,distance(aAt.xz,uHero.xz)));
