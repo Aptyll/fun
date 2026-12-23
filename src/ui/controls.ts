@@ -4,6 +4,7 @@ import { buttonName, drawButton, familyInUse, nameOf } from '../input/hints';
 import type { Action, Input } from '../input/input';
 import { BTN } from '../input/pad';
 import { type Choice, choiceRow, wire } from './choices';
+import { item } from './dom';
 import { panel } from './panel';
 
 /** One line of the screen: places that can be changed, or fixed text. */
@@ -11,13 +12,13 @@ interface Line<U> { name: string; places?: [U, number][]; text?: string; /** Lef
 
 const WHAT: Record<KeyUse, string> = {
   up: 'Walk up', left: 'Walk left', down: 'Walk down', right: 'Walk right', walkTo: 'Walk or attack', attack: 'Attack', dodge: 'Dodge',
-  skill1: 'Ability 1', skill2: 'Ability 2', skill3: 'Ability 3', skill4: 'Ability 4', skill5: 'Ability 5', interact: 'Talk', inventory: 'Gear', map: 'Map', forms: 'Ability forms', chat: 'Chat', emotes: 'Emotes', pet: 'Owlet', stand: 'Stand still', mute: 'Sound off', pause: 'Pause',
+  skill1: 'Ability 1', skill2: 'Ability 2', skill3: 'Ability 3', skill4: 'Ability 4', skill5: 'Ability 5', interact: 'Talk', welcome: 'Welcome to party', decline: 'Not now', inventory: 'Gear', map: 'Map', forms: 'Ability forms', chat: 'Chat', emotes: 'Emotes', pet: 'Owlet', stand: 'Stand still', mute: 'Sound off', pause: 'Pause',
 };
 const keyLines = (mouse: boolean): Line<KeyUse>[] => [
   { name: 'Walk', places: [['up', 0], ['left', 0], ['down', 0], ['right', 0]] },
   ...(mouse ? [{ name: 'Walk or attack', places: [['walkTo', 0]] }, { name: 'Stand still', places: [['stand', 0]] }, { name: 'Attack', places: [['attack', 0]] }] : [{ name: 'Attack', places: [['walkTo', 0], ['attack', 0]] }]) as Line<KeyUse>[],
   { name: 'Dodge', places: [['dodge', 0]] }, { name: 'Abilities', places: [['skill1', 0], ['skill2', 0], ['skill3', 0], ['skill4', 0], ['skill5', 0]] },
-  { name: 'Talk', places: [['interact', 0]], needs: 'interact' }, { name: 'Gear', places: [['inventory', 0]], needs: 'inventory' }, { name: 'Map', places: [['map', 0]], needs: 'map' }, { name: 'Ability forms', places: [['forms', 0]], needs: 'forms' }, { name: 'Chat', places: [['chat', 0]], needs: 'chat' }, { name: 'Emotes', places: [['emotes', 0]], needs: 'emotes' }, { name: 'Owlet', places: [['pet', 0]], needs: 'pet' }, { name: 'Sound off', places: [['mute', 0]] },
+  { name: 'Talk', places: [['interact', 0]], needs: 'interact' }, { name: 'Join requests', places: [['welcome', 0], ['decline', 0]], needs: 'welcome' }, { name: 'Gear', places: [['inventory', 0]], needs: 'inventory' }, { name: 'Map', places: [['map', 0]], needs: 'map' }, { name: 'Ability forms', places: [['forms', 0]], needs: 'forms' }, { name: 'Chat', places: [['chat', 0]], needs: 'chat' }, { name: 'Emotes', places: [['emotes', 0]], needs: 'emotes' }, { name: 'Owlet', places: [['pet', 0]], needs: 'pet' }, { name: 'Sound off', places: [['mute', 0]] },
   { name: 'Zoom', text: 'Scroll' }, { name: 'Pause', text: 'Esc' },
 ];
 const BUTTONS: Line<Action>[] = [
@@ -92,10 +93,7 @@ export function controlsScreen(input: Input) {
     if (b) draw();
   }
 
-  const reset = document.createElement('button');
-  reset.className = 'ui-item';
-  reset.textContent = 'Reset controls';
-  reset.onclick = () => { stop(); if (pad) { buttons.reset(); set('swapSticks', false); } else { keys.reset(); set('moveWith', 'keyboard'); } draw(); note.textContent = 'Everything is back to how it was at first.'; back.focus(); };
+  const reset = item('Reset controls', () => { stop(); if (pad) { buttons.reset(); set('swapSticks', false); } else { keys.reset(); set('moveWith', 'keyboard'); } draw(); note.textContent = 'Everything is back to how it was at first.'; back.focus(); });
   back.before(reset);
   draw();
   calm();

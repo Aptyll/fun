@@ -10,6 +10,9 @@ export const FALL: P2 = [1.6, -10.2];
 /** Height of the lake's surface. */
 export const ICE = -0.42;
 
+/** Where the boss fights on the lake (src/boss/bellwether). Other fights and props stay off it. */
+export const FIGHT_ICE = { x: 0.6, z: 0.4, r: 7.4 };
+
 /** Metres to the shore: negative on the lake. */
 export const lakeDist = (x: number, z: number) => {
   const a = Math.atan2(z / 0.78, x), r = Math.hypot(x, z / 0.78);
@@ -37,6 +40,7 @@ export const LAYOUT: Layout = {
     { w: 1.0, pts: [[-19, 1.6], [-17.2, -2.4], [-14.6, -6.2]] },
     { w: 1.2, pts: [[-20, 1.6], [-19.4, 7], [-13, 11.4], [-3, 13], [6, 12.4], [13, 9], [16.4, 3.6], [17, -1.2]] },
   ],
+  ice: { y: ICE, over: (x, z) => lakeDist(x, z) < 3 }, // as far as the shore slopes down to it
   relief(x, z, h) {
     const wind = fbm2(x * 0.22 + 40, z * 0.5 + 40, 201);
     h += Math.min(1, Math.abs(h) * 3) * (wind - 0.45) * 0.7; // long dunes; paving sits at zero and stays flat

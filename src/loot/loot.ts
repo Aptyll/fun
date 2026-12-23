@@ -68,7 +68,7 @@ export class Loot {
       }
       if (t.elite) { this.drop(t.pos, { level: level + 1, best: 'magic', from }); return; }
       // luck builds with every foe that leaves nothing, so a dry spell always ends
-      const chance = this.empty ? 1 : chanceOf(t.health.max) + gear.sinceDrop * 0.045; // and the very first foe always leaves something
+      const chance = this.empty ? 1 : chanceOf(t.health.worth) + gear.sinceDrop * 0.045; // and the very first foe always leaves something
       gear.sinceDrop++;
       this.drop(t.pos, { level, chance, from });
     });

@@ -3,16 +3,32 @@ import { ARENA } from '../../maps/reach/plan';
 
 export const NAME = 'The Harbourmaster';
 
-/** It lost one ship to the sky and swore that no other would ever leave. */
+/** It moored the sky-ships. When the mist came, the people of Sailrest fled in one of them, the wind took it, and the rope broke. Since then it lets nothing leave. */
 export const LINES = {
+  /** The first meeting, src/boss/story/harbour.ts. */
+  meet: {
+    roll: 'Evening roll. Every ship moored. Every ship but one.',
+    who: 'You there! Did you see her? Is she coming back?',
+    lost: 'The whole village was aboard. I held the rope, and the rope broke.',
+    now: 'So nothing leaves any more. Not a ship. Not you.',
+  },
+  under: 'It lost one ship',
   start: 'No ship leaves this harbour!',
+  again: ['Back to the dock with you!', 'I said moored!', 'Stay where I can see you!'],
+  /** The first time its chain catches on a post. */
+  caught: 'It holds! Why did it not hold that night?',
+  /** The hero falls. */
+  fell: ['There. Safe on the ground.', 'Better down here than up there.', 'I will not lose another one.'],
   phase2: 'The wind took one. It will not take another!',
   phase3: 'Stay moored. Stay safe!',
   calm: 'All this time, I was the one holding her down.',
-  end: 'Cast off, little ember. Go safely.',
+  /** Tallow left the wick of the village lamp with it. */
+  wick: 'This is the wick of their lamp. Light it, so they can find the harbour.',
+  end: 'Cast off, traveller. Go safely.',
 };
 
-export const HEALTH = 6000;
+/** About a minute and a half in the gear and levels the road here gives. */
+export const HEALTH = 9500;
 /** Shares of health at which part 2 and part 3 begin. */
 export const PARTS = [0.68, 0.34];
 /** Damage it takes is multiplied by 100 / (100 + armour). `caught` counts while its chain is stuck on a mooring post. */
@@ -20,9 +36,9 @@ export const ARMOUR = { usual: 15, caught: -35 };
 /** Health handed back to the hero as each part ends. */
 export const MERCY = 30;
 /** Item level of what it drops. */
-export const REWARD = 5;
+export const REWARD = 9;
 
-export const DAMAGE = { cast: 37, haul: 43, whirl: 37, reel: 33, pinch: 31, stamp: 28, gale: 45, devil: 17 };
+export const DAMAGE = { cast: 41, haul: 47, whirl: 41, reel: 37, pinch: 36, stamp: 32, gale: 50, devil: 14 };
 export type MoveName = 'cast' | 'whirl' | 'pinch' | 'stamp' | 'gale' | 'devils';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */

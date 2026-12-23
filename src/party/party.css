@@ -1,0 +1,39 @@
+/* Party members down the left side, and the card of someone who asks to come along. Numbers in pixels are those of L in frames.ts and of MEMBER in tools/blender/party.py. */
+#party { position: fixed; left: 22px; top: 7vh; transform-origin: 0 0; pointer-events: none; color: var(--ink); font: 600 15px/1 var(--text); -webkit-user-select: none; user-select: none; transition: opacity .4s; }
+#party .member { position: relative; width: 112px; height: 124px; margin-bottom: 6px; filter: drop-shadow(0 2px 4px #0009); animation: party-in .45s ease-out; }
+#party .member > * { position: absolute; }
+#party .face { left: 24px; top: 10px; width: 64px; height: 64px; border-radius: 50%; background: #2a1c28; transition: filter .3s; }
+#party .frame { left: 0; top: 0; width: 112px; height: 104px; }
+#party .level { left: 44px; top: 65px; width: 24px; height: 22px; display: grid; place-content: center; font-size: 14px; font-variant-numeric: lining-nums; color: var(--gold); text-shadow: 0 1px 2px #000; }
+#party .bar { left: 12px; top: 90px; width: 88px; height: 8px; overflow: hidden; }
+#party .bar i { position: absolute; inset: 0; transform-origin: 0 50%; background: #ffd9a0; }
+#party .bar i + i { background: linear-gradient(#ff7a62, #e2293a 40%, #8d1122); }
+#party .name { left: -20px; right: -20px; top: 107px; text-align: center; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 6px #000c, 0 0 2px #000; }
+#party .down .face { filter: grayscale(1) brightness(.55); }
+#party .down .name { color: var(--gold); }
+#party .down .bar i { background: none; }
+#party .down .bar i + i { background: linear-gradient(#fff0b8, #f0b63e 45%, #a8661c); }
+#party .away .face { filter: brightness(.6) saturate(.6); }
+#party .off { left: 82px; top: 2px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: #1b1320f0; box-shadow: 0 0 0 1px #f0c87870; color: var(--ink); font: 600 17px/24px var(--text); cursor: pointer; visibility: hidden; }
+#party .rests .off { visibility: visible; pointer-events: auto; }
+#party .off:hover { background: linear-gradient(#f0c878, #b8713a); color: #24141a; }
+#party .off span { position: absolute; left: 32px; top: 2px; padding: 0 9px; border-radius: 3px; background: #1b1320f0; color: var(--ink); font-size: 15px; white-space: nowrap; opacity: 0; pointer-events: none; }
+#party .off:hover span { opacity: 1; }
+@keyframes party-in { from { opacity: 0; transform: translateX(-24px); } }
+
+#asks { position: fixed; right: 26px; top: 24vh; zoom: var(--text-size, 1); box-sizing: border-box; width: 268px; padding: 13px 16px 12px; background: #1b1320e8; box-shadow: 0 0 0 1px #f0c8782e, 0 8px 30px #0009; color: var(--ink); font: 500 18px/1.3 var(--text);
+  opacity: 0; visibility: hidden; transform: translateX(14px); transition: opacity .2s, transform .2s, visibility .2s; -webkit-user-select: none; user-select: none; }
+#asks.on { opacity: 1; visibility: visible; transform: none; }
+#asks img { float: left; width: 52px; height: 52px; margin: 2px 12px 0 0; border-radius: 50%; box-shadow: 0 0 0 2px #b8813f; }
+#asks b { display: block; font: 400 23px/1.1 var(--display); color: var(--gold); }
+#asks .about { color: var(--ink-soft); font-size: 15px; }
+#asks p { clear: both; margin: 0; padding: 9px 0 8px; }
+#asks .row { display: flex; gap: 8px; }
+#asks button { flex: 1; min-height: 34px; padding: 3px 8px; border: 0; background: #f6e6d01f; color: var(--ink); font: 500 17px/1.2 var(--text); cursor: pointer; }
+#asks button:hover { background: linear-gradient(#f0c878, #b8713a); color: #24141a; }
+#asks kbd { margin-left: 5px; font: 600 14px/1 var(--text); color: var(--gold); }
+#asks button:hover kbd { color: inherit; }
+#asks .time { height: 2px; margin-top: 10px; background: var(--gold); transform-origin: 0 50%; opacity: .7; }
+
+[data-title] :is(#party, #asks), body:has(:is(#gear, #pet):not([hidden])) #asks { opacity: 0 !important; visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #party .member { animation: none; } #asks { transition: none; } }

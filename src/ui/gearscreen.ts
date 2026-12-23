@@ -14,6 +14,7 @@ import { piecesOf, SETS, type SetId } from '../loot/sets';
 import { ORDERS, precious, spare } from '../loot/tidy';
 import { sounds } from '../audio/sounds';
 import { Bench } from './bench';
+import { addStyle, el } from './dom';
 import css from './gearscreen.css?inline';
 import { busy, close, isOpen, open } from './screens';
 
@@ -29,12 +30,6 @@ const TRY_ON = 90;  // ms an item is looked at before the hero puts it on, so sw
 const SETTLE = 400; // ms before the button that melts several takes a press: it stands where "Clear out" was
 
 type Place = Slot | number;
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text) e.textContent = text;
-  return e;
-}
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`;
 
 export class GearScreen {
@@ -52,9 +47,7 @@ export class GearScreen {
   onOpen?: () => void;
 
   constructor(private gear: Gear, private stats: Stats, private look: Look) {
-    const style = el('style');
-    style.textContent = css;
-    document.head.append(style);
+    addStyle(css);
     const { root } = this, head = el('header'), shut = el('button', 'shut', '×'), worn = el('div', 'worn'), bag = el('div', 'bag'), tools = el('div', 'tools');
     root.id = 'gear'; root.dataset.screen = 'inventory'; root.hidden = true;
     root.setAttribute('aria-label', 'Gear');

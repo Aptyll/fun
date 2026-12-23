@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { changing, copies, roaming } from '../world/cards';
 import { additive } from '../world/fx';
 import type { Pipeline } from '../render/pipeline';
 
@@ -11,19 +12,13 @@ const ROOM = 48;
 export class PropGlow {
   readonly mesh: THREE.Mesh;
   private lights: Light[] = [];
-  private geo = new THREE.InstancedBufferGeometry();
-  private at = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
-  private col = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
-  private to = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 3), 3).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+  private at = changing(ROOM);
+  private col = changing(ROOM);
+  private to = changing(ROOM, 3);
+  private geo = copies(new THREE.PlaneGeometry(2, 2), { aAt: this.at, aCol: this.col, aTo: this.to });
 
   constructor(pipe: Pipeline) {
-    const q = new THREE.PlaneGeometry(2, 2);
-    this.geo.index = q.index;
-    this.geo.setAttribute('position', q.getAttribute('position'));
-    this.geo.setAttribute('aAt', this.at);
-    this.geo.setAttribute('aCol', this.col);
-    this.geo.setAttribute('aTo', this.to);
-    this.mesh = new THREE.Mesh(this.geo, additive(pipe, /* glsl */ `
+    this.mesh = roaming(this.geo, additive(pipe, /* glsl */ `
       attribute vec4 aAt, aCol; attribute vec3 aTo; varying vec2 vUv; varying vec3 vC; flat varying int vK; varying float vSeed;
       void main(){
         vK = int(aCol.w + 0.5); vUv = position.xy; vC = aCol.rgb; float s = aAt.w; vSeed = fract(aAt.x*0.37 + aAt.z*0.71);
@@ -59,7 +54,6 @@ export class PropGlow {
         }
         gl_FragColor = vec4(vC*v*softDepth(vK >= ${Shine.Seal} ? 0.10 : 0.3), 1.0);
       }`));
-    this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
   }
 
