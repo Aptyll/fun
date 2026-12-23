@@ -1,4 +1,4 @@
-"""What the villagers carry: Posy's duck, the lantern everybody has on the rope, a basket of apples. Usage: things.py [--preview=out.png] [--draft]
+"""What the villagers carry: Posy's duck, the lantern everybody has on the rope, a basket of apples. And Nell's board with her dough, which lies on a crate by her fire. Usage: things.py [--preview=out.png] [--draft]
 
 Each stands at its own origin the way it is held: the duck by its belly, the lantern by its ring, the basket by its rim.
 The duck is a third larger than a real toy: it has to be seen from the game's camera.
@@ -21,6 +21,8 @@ def mats():
     paint("brass", dark="#7a5424", mid="#b48438", light="#e6ba64", edge="#fff0b0", cavity="#3a2418", metal=0.7, rough=0.42, wear=0.6, wear_r=0.010)
     paint("apple", dark="#8a2a20", mid="#bc4630", light="#e07c4c", edge="#ffc094", cavity="#401418", wear=0.2, wear_r=0.01, bump=0.05, rough=0.45)
     paint("green", dark="#5a7030", mid="#86a048", light="#b6c878", edge="#e4f0b0", cavity="#2a3420", rough=0.5)
+    paint("dough", dark="#c8ac84", mid="#ead6b0", light="#f8ecd0", edge="#fffaea", cavity="#a07c54", wear=0.2, wear_r=0.012, ao_dist=0.05, bump=0.05, rough=0.7)
+    paint("flour", dark="#d8cdb8", mid="#efe7d6", light="#fbf6ea", edge="#ffffff", cavity="#b8a888", wear=0.1, wear_r=0.01, bump=0.12, rough=0.95)
     paint("glow", dark="#e08a28", mid="#ffb44a", light="#ffdc90", edge="#fff4cc", emit="#ffa63c")
 
 
@@ -84,6 +86,30 @@ def needle():
             tube([(0.018, 0.135, 0), (0.05, 0.20, -0.05), (0.03, 0.25, -0.16), (0.05, 0.24, -0.27)], 0.0095, "straw", 6)]
 
 
+def board():
+    """Her maple board, floured, with two loaves already shaped, their tops cut with the village's three strokes. The underside of its planks is the origin; -y is where she stands."""
+    rnd = random.Random(9)
+    p = [box((0.241, 0.46, 0.034), "wood", 0.005, 2, loc=(x, 0, 0.0)) for x in (-0.24, 0.0, 0.24)]
+    p += [box((0.76, 0.050, 0.020), "wood", 0.006, 2, loc=(0, y, -0.012)) for y in (-0.15, 0.15)]
+    for x, y, a, b in ((-0.13, -0.05, 0.20, 0.15), (-0.29, 0.06, 0.06, 0.08), (0.10, -0.15, 0.09, 0.05), (0.03, 0.13, 0.08, 0.05)):  # flour lies where the hands have been
+        rim = [rnd.uniform(0.82, 1.12) for _ in range(20)]
+        d = lathe([(0.0, 0.0050), (0.80, 0.0040), (1.0, 0.0)], "flour", 20)
+        for v in d.data.vertices:
+            k = rim[int((math.atan2(v.co.y, v.co.x) % math.tau) / math.tau * 20) % 20]
+            v.co.x *= a * k; v.co.y *= b * k
+        p.append(xf(d, (x, y, 0.0345)))
+    for y in (0.095, -0.095):
+        p.append(ball((0.255, y, 0.060), (0.078, 0.070, 0.050), "dough", sides=18))
+        p += [tube([(0.255 + dx, y - 0.035, 0.099), (0.255 + dx * 1.1, y, 0.1085), (0.255 + dx, y + 0.035, 0.099)], 0.0045, "flour", 5) for dx in (-0.026, 0.0, 0.026)]
+    return p
+
+
+def dough():
+    """The lump under her fists: flat where they land, thick at its rim. It has its own origin, so the game can press it down."""
+    lump = melt([ball((0, 0, 0.040), (0.150, 0.115, 0.050), "dough"), ball((-0.085, 0.030, 0.050), (0.065, 0.060, 0.050), "dough"), ball((0.080, 0.035, 0.048), (0.070, 0.055, 0.048), "dough"), ball((0.0, 0.070, 0.058), (0.090, 0.045, 0.048), "dough")], 0.0085, 4, 0.5)
+    return [lump]
+
+
 def thin(ob, keep):
     ob.modifiers.new("d", "DECIMATE").ratio = keep
     bpy.context.view_layer.objects.active = ob
@@ -95,11 +121,11 @@ if __name__ == "__main__":
     draft, prev = args()
     reset()
     mats()
-    out = [group("duck", duck(), (0, 0, 0)), group("lantern", lantern(), (0.55, 0, 0)), group("lantern_lit", flame(), (0.55, 0, 0)), group("basket", basket(), (1.15, 0, 0)), group("rib", rib(), (1.7, 0, 0)), group("needle", needle(), (2.1, 0, 0))]
-    for ob, keep in zip(out, (0.45, 0.40, 1, 0.30, 0.6, 0.6)):  # small in the picture, and forty people may carry them
+    out = [group("duck", duck(), (0, 0, 0)), group("lantern", lantern(), (0.55, 0, 0)), group("lantern_lit", flame(), (0.55, 0, 0)), group("basket", basket(), (1.15, 0, 0)), group("rib", rib(), (1.7, 0, 0)), group("needle", needle(), (2.1, 0, 0)), group("board", board(), (2.7, 0, 0)), group("dough", dough(), (3.4, 0, 0))]
+    for ob, keep in zip(out, (0.45, 0.40, 1, 0.30, 0.6, 0.6, 0.6, 0.5)):  # small in the picture, and forty people may carry them
         thin(ob, keep)
     if prev:
         out[0].location.x = 0.05
-        preview("things", out, prev, cam=(-0.35, -2.0, 0.75), look=(0.58, 0, -0.06), fov=36, res=(1200, 640), spp=16)
+        preview("things", out, prev, cam=(2.75, -1.6, 1.1), look=(3.0, 0, 0.0), fov=40, res=(1200, 640), spp=16)
     else:
         bake("things", out, 512, spp=10, emissive=True, draft=draft)

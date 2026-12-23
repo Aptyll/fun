@@ -41,4 +41,30 @@ export default {
     for (let t = 0; t < 25; t += step) quests.update(step, 10 + t);
     return folk.lives.nell.working ? '' : 'She never went back to her day';
   }),
+  'before the lamp Nell kneads until somebody speaks to her, and a knock makes her listen': there(async (world, folk) => {
+    const { quests, hero } = fun, { nell } = folk.people, step = 1 / 20;
+    await nell.arrive();
+    hero.place(0, 24, 0);
+    let blows = 0, t = 0;
+    nell.onStrike = () => blows++;
+    const run = (s) => { const from = blows; for (let i = 0; i < s / step; i++) quests.update(step, (t += step)); return blows - from; };
+    run(2);
+    const minutes = run(150);
+    if (minutes < 100) return `Only ${minutes} blows in 150 s: she left her dough`;
+    folk.listen(4);
+    run(0.5);
+    const hush = run(3), after = run(8);
+    return hush ? `${hush} blows while she listens` : after < 3 ? 'She never went on' : '';
+  }),
+  'Linden stays on the bridge until Nell knows, then sits down at the plate laid for him': there((world, folk) => {
+    const { quests, hero } = fun, { linden } = folk.people, step = 1 / 20;
+    let t = 0;
+    const run = (s, until = () => false) => { for (let i = 0; i < s / step && !until(); i++) { t += step; world.village.at(t); quests.update(step, t); } };
+    hero.place(20, 20, 0);
+    run(240);
+    if (!linden.visible || linden.pos.z < 26) return `Four minutes after the lamp he is at ${linden.pos.x.toFixed(1)}, ${linden.pos.z.toFixed(1)}`;
+    folk.letLindenIn();
+    run(60, () => linden.being === 'sit');
+    return linden.being === 'sit' && Math.hypot(linden.pos.x, linden.pos.z) < 8 ? '' : `He never sat down: ${linden.pos.x.toFixed(1)}, ${linden.pos.z.toFixed(1)}`;
+  }),
 };

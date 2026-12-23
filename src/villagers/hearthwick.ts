@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { at, BENCHES, FIRE, FORGE, home, house, KEEPERS, LANTERNS, LOGS, POSTBOX, STALLS, SUPPER } from '../maps/town/plan';
+import { at, BENCHES, FIRE, FORGE, home, house, KEEPERS, LANTERNS, LOGS, POSTBOX, STALLS, SUPPER, TROUGH } from '../maps/town/plan';
 import { hammer } from '../maps/town/buildings';
 import type { Village } from '../village/village';
 import { stepOf } from '../village/walk';
@@ -38,6 +38,16 @@ const DRUM = site(7.76, 1.18, 6.84, 0.36), BOX = site(6.3, 4.26, 5.28, 3.72), RI
 const SEAT: number = 2.3, SLING = 0.3, HIGH = SEAT ? SEAT - SLING : 0, UP_THERE: Partial<Chore> = SEAT ? { be: 'sit', seat: SLING } : {};
 const loaf = home('loaf'), kettle = home('kettle'), foxes = home('foxes'), hare = home('hare'), keep = house('keep');
 
+/** The fortieth plate. It stays empty until somebody brings Linden in. */
+const HIS_PLACE = place(1, 13);
+/** Before that he stands on the south bridge with his back to its wall and his ears over it, and never gets further than a few steps. */
+const BRIDGE = { x: -1.95, z: 31.5, heading: 1.5 }, HEARS = { x: 1, y: 1.6, z: 4 };
+const OUTSIDE: Chore[] = [
+  { at: BRIDGE, long: 26, watch: HEARS, mood: 'listening' },
+  { at: { x: -1.2, z: 27.2, heading: Math.PI }, long: 4, watch: HEARS, mood: 'listening' },
+  { at: BRIDGE, long: 34, mood: 'sad', does: ['shake', 'sigh'] },
+];
+
 /** Those who come home when the lamp burns, and what they do from then on. */
 type Hands = Pick<Chore, 'start' | 'end'>;
 const AWAKE: Record<Neighbour, (carry: (what: Thing, how: Carry) => Hands, hammers: Hands) => Chore[]> = {
@@ -60,6 +70,7 @@ const AWAKE: Record<Neighbour, (carry: (what: Thing, how: Carry) => Hands, hamme
     { at: by(STALLS[1], 0.7, 1.6), long: 12, does: ['think', 'point', 'up'] },
   ],
   linden: () => [
+    { at: HIS_PLACE, long: 40, be: 'sit', seat: BENCH, mood: 'glad', does: ['nod', 'sigh'] },
     { at: by(POSTBOX, 0, 0.9), long: 16, work: 'read', does: ['shrug'] },
     { at: by(loaf, -0.5, 4.6), long: 6, does: ['give', 'bow'] },
     { at: by(kettle, 0.2, 5.2), long: 6, does: ['give', 'nod'] },
@@ -109,8 +120,10 @@ const AWAKE: Record<Neighbour, (carry: (what: Thing, how: Carry) => Hands, hamme
     { at: log(2), long: 26, be: 'sit', seat: LOG, work: 'warm', does: ['shake', 'sigh'] },
   ],
 };
-/** While the village sleeps there is only Nell, her small fire, and the places she goes to look. */
+/** While the village sleeps there is only Nell, her small fire, and the places she goes to look. Until somebody has spoken to her she never leaves her dough: it is what a stranger hears in the mist. */
+const KNEADS: Chore = { at: by(TROUGH, 0, -0.52, 0), long: 44, work: 'knead', mood: 'sad' };
 const ASLEEP: Chore[] = [
+  KNEADS,
   { at: log(0), long: 34, be: 'sit', seat: LOG, work: 'warm', mood: 'worried', does: ['sigh'] },
   { at: facing(1.4, 7.8, SOUTH), long: 11, watch: SOUTH, mood: 'worried', does: ['heart', 'up'] },
   { at: log(0), long: 22, be: 'sit', seat: LOG, work: 'twist', mood: 'sad' },
@@ -121,7 +134,7 @@ const ASLEEP: Chore[] = [
  * then a father and his daughter, then the others, and the one who counts heads stays a while alone. */
 const SUPPER_ENDS: [Neighbour, Spot, number, number][] = [
   ['moss', place(1, 15), 66, 0], ['corin', place(1, 7), 70.5, 5], ['posy', place(1, 8), 71.2, 1],
-  ['hale', place(1, 3), 76, 0], ['orla', place(1, 5), 77.4, 0], ['nell', place(0, 6), 79, 1], ['pim', place(1, 12), 80.5, 0], ['linden', place(1, 13), 83, 4], ['thistle', place(1, 9), 104, 1],
+  ['hale', place(1, 3), 76, 0], ['orla', place(1, 5), 77.4, 0], ['nell', place(0, 6), 79, 1], ['pim', place(1, 12), 80.5, 0], ['thistle', place(1, 9), 104, 1],
 ];
 /** Those who come up the south road later, each with a lantern: from which second, and how far to the side of the road's middle. */
 const LATER: [Neighbour, number, number, number][] = [['wenna', 56, 0.5, 1.15], ['bean', 57.6, -0.5, 1.15], ['nib', 60, 0.2, 1.5]];
@@ -146,19 +159,22 @@ export class HearthwickFolk {
   private t = -1;
   private due: (() => boolean)[] = [];
   private seen = new Set<Neighbour>();
+  private spoken = false;
+  private lindenIn = false;
+  private board?: { all: THREE.Group; dough: THREE.Object3D; flat: number };
 
   constructor(private village: Village | null) {
     const p = { x: 0, z: 0 };
     const ways = this.ways = findWays((x, z) => { p.x = x; p.z = z; glide(p, 0, 0, BODY); return Math.hypot(p.x - x, p.z - z) < 0.02; });
     for (const id of Object.keys(AWAKE) as Neighbour[]) {
-      const chores = this.day(id), first = id === 'nell' ? ASLEEP[0] : chores[0];
+      const chores = this.day(id), first = id === 'nell' ? KNEADS : chores[0];
       const who = (this.people[id] = new Villager(PEOPLE[id], first.at.x, first.at.z, first.at.heading));
       if (id === 'nib') { who.lift = HIGH; who.place(PERCH.x, PERCH.z, PERCH.heading); }
       who.visible = id === 'nell';
       this.root.add(who.root);
       who.lend = (on) => { if (on) this.cast(id); else this.back(id); };
-      this.lives[id] = new Life(who, id === 'nell' ? ASLEEP : chores, ways);
-      if (id === 'nell') { void who.arrive(); this.lives.nell.settle(0); who.aside = new THREE.Vector3(FIRE.x, 0.5, FIRE.z); }
+      this.lives[id] = new Life(who, id === 'nell' ? [KNEADS] : id === 'linden' ? OUTSIDE : chores, ways);
+      if (id === 'nell') { void who.arrive(); this.lives.nell.settle(0); who.aside = new THREE.Vector3(FIRE.x, 0.5, FIRE.z); if (!village?.awake) { who.hushed = true; this.lay(); } }
     }
     if (!village || village.awake) this.settle();
     // their models come while the lamp catches, so nobody is late for the walk home
@@ -178,6 +194,28 @@ export class HearthwickFolk {
     };
   }
 
+  /** Her board and her dough on the crate, until the village wakes and she has a kitchen again. */
+  private lay() {
+    void Promise.all([thing('board'), thing('dough')]).then(([board, dough]) => {
+      const all = new THREE.Group();
+      dough.position.set(-0.09, 0.036, 0.10);
+      all.add(board, dough);
+      all.position.set(TROUGH.x, floorAt(TROUGH.x, TROUGH.z) + TROUGH.h + 0.012, TROUGH.z); all.rotation.y = TROUGH.ry + Math.PI;
+      this.board = { all, dough, flat: 0 };
+      if (this.t < 0 && !this.home) this.root.add(all);
+    });
+  }
+  /** What a knock or a step close by does: her fists stop, she looks up towards the hero, and goes on after so many seconds. Only while the village is dark. */
+  listen(seconds: number) { if (this.t < 0 && !this.home) this.lives.nell.listen(seconds); }
+
+  /** Nell knows about Linden now: he comes in from the bridge, sits down at the plate that was laid for him, and from then on has days like everybody else. `before` the player looks he is simply at home. */
+  letLindenIn(before = false) {
+    if (this.lindenIn) return;
+    this.lindenIn = true;
+    this.lives.linden.change(this.day('linden'));
+    if (before && this.home) this.lives.linden.settle();
+  }
+
   /** Everybody at home and in the middle of something. */
   private settle() {
     this.home = true;
@@ -193,6 +231,15 @@ export class HearthwickFolk {
   /** The rest of the evening: people get up from the table one after another, and the last ones come along the road. */
   private evening(t: number) {
     this.t = t;
+    this.board?.all.removeFromParent(); this.people.nell.hushed = false;
+    // he came up the road behind all the others, and stopped at the bridge
+    this.due.push(() => {
+      if (this.lent.has('linden')) return this.t > 600;
+      const who = this.people.linden;
+      who.be('stand'); who.visible = true; void who.arrive();
+      this.lives.linden.settle(0); this.lives.linden.resume(0);
+      return true;
+    });
     for (const [id, seat, at, chore] of SUPPER_ENDS) {
       const who = this.people[id], life = this.lives[id];
       if (id === 'nell') life.change(this.day('nell'));
@@ -259,8 +306,23 @@ export class HearthwickFolk {
       this.lives[id].update(dt, hero);
       this.people[id].update(dt, hero);
     }
+    if (this.t < 0 && !this.home) this.alone(dt);
     this.giveWay(dt);
   }
+  /** Nell by her fire, before anybody has come home. */
+  private alone(dt: number) {
+    const { nell } = this.people, life = this.lives.nell;
+    if (!this.lent.has('nell')) {
+      if (nell.speaking) { this.spoken = true; nell.hushed = false; }
+      else if (this.spoken && life.chore === KNEADS) { this.spoken = false; life.change([...ASLEEP]); } // once she has somebody to hope with, she goes and looks
+    }
+    const b = this.board;
+    if (!b) return;
+    if (nell.struck) b.flat = 1;
+    b.flat *= Math.exp(-dt * 2.2);
+    b.dough.scale.set(1 + 0.10 * b.flat, 1 - 0.34 * b.flat, 1 + 0.10 * b.flat);
+  }
+
   /** Whoever walks steps a little to their right when somebody is in their way, so people pass each other instead of through each other. */
   private giveWay(dt: number) {
     const all = Object.entries(this.people) as [Neighbour, Villager][];

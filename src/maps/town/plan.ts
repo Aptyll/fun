@@ -95,6 +95,8 @@ export const SUPPER = { from: 78, to: 172, benches: [5.13, 7.11], r: 6.12, seats
 const round = (r: number, a: number): P2 => [r * Math.cos((a * Math.PI) / 180), -r * Math.sin((a * Math.PI) / 180)];
 /** Every metre or so along the table and its benches, to keep the hero out. */
 export const SUPPER_BLOCKS: P2[] = [...SUPPER.benches, SUPPER.r].flatMap((r) => { const n = Math.ceil((r * (SUPPER.to - SUPPER.from) * Math.PI) / 180 / 0.75); return Array.from({ length: n + 1 }, (_, i) => round(r, SUPPER.from + 1.5 + ((SUPPER.to - SUPPER.from - 3) * i) / n)); });
+/** The crate beside that fire on which Nell kneads: `ry` points from her to the flames, so they light her face. `h` is its height. */
+export const TROUGH = { x: 4.12, z: 2.55, ry: 0.31, h: 0.47 };
 export const LOGS = [0.35, 2.5, 4.5].map((a) => ({ x: FIRE.x + Math.sin(a) * 1.75, z: FIRE.z + Math.cos(a) * 1.75, ry: a }));
 
 /** Level ground under every house, and the rise the chapel stands on. */
