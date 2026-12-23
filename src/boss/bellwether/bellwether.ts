@@ -462,7 +462,7 @@ export class Bellwether extends Boss<ClipName> {
   /** Between moves it trots round the hero, now one way, now the other. */
   private think(dt: number) {
     const { hero } = this.s, d = this.near(this.pos), P = PLAN[this.part], to = Math.atan2(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z), off = wrap(to - this.heading);
-    this.rest -= dt * DIFFICULTY.bossTempo; this.sinceStorm += dt;
+    this.rest -= dt * DIFFICULTY.bossTempo;
     this.behind = d < 3.4 && Math.abs(off) > 1.9 ? this.behind + dt : Math.max(0, this.behind - dt);
     if (hero.down) { this.walk(dt, null, 0); return; }
     // a point a little further round the circle; near the shore it turns back
@@ -523,6 +523,7 @@ export class Bellwether extends Boss<ClipName> {
       }
     }
     if (this.fighting) {
+      this.sinceStorm += dt; // its other moves count too, or a second storm never comes
       this.away = Math.hypot(hero.pos.x - arena.x, hero.pos.z - arena.z) > PLACE.leash || hero.health.dead ? this.away + dt : 0;
       if (this.away > 1.2) this.leave();
     }
