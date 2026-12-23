@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch, type PatchOptions } from '../render/material';
 import type { RigData } from '../hero/rig';
 import { DUSTY } from './paving';
+import { track } from '../ui/loading';
 
 export type Pads = Record<string, [number, number, number, number, number][]>;
 
@@ -15,13 +16,13 @@ export interface Assets {
 const base = import.meta.env.BASE_URL;
 
 async function kit(name: string, opts: PatchOptions, tweak: (m: THREE.MeshStandardMaterial) => void = () => {}): Promise<Kit> {
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader(), progress = track(name);
   // decode embedded textures through <img>: strict hosts forbid fetching blob: URLs
   loader.register((p) => {
     p.textureLoader = new THREE.TextureLoader(p.options.manager);
     return { name: 'image-element-textures' };
   });
-  const g = await loader.loadAsync(`${base}models/${name}.glb`);
+  const g = await loader.loadAsync(`${base}models/${name}.glb`, (e) => progress(e.loaded));
   const geo: Kit['geo'] = {};
   let mat: THREE.MeshStandardMaterial | undefined;
   g.scene.traverse((o) => {
