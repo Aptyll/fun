@@ -11,7 +11,7 @@ export const FINDS: PropPlan = {
   dry: (x, z) => Math.hypot(x - ELDER.x, z - ELDER.z) > 6.4,
   clutter: [
     [6.6, 1.2, 1.5, 'crate barrel jar'], [8.6, 9.4, 1.4, 'jar bowl'], [0.6, 7.0, 1.5, 'barrel jar'], [-22.4, 7.0, 1.5, 'crate barrel'], [-17.6, 13.6, 1.7, 'stack jar bowl'],
-    [-1.4, 17.0, 1.5, 'crate jar'], [10.4, -2.0, 1.5, 'barrel bowl'], [3.4, -13.6, 1.8, 'stack barrel jar'], [-12.2, -18.2, 1.6, 'crate jar jar'], [-18.4, -15.0, 1.7, 'barrel crate'],
+    [-1.4, 17.0, 1.5, 'crate jar'], [10.4, -2.0, 1.5, 'barrel bowl'], [3.4, -13.6, 1.8, 'stack barrel jar'], [-12.3, -16.6, 1.6, 'crate jar jar'], [-18.4, -15.0, 1.7, 'barrel crate'],
     [-30.4, 6.9, 1.3, 'jar jar'], [-37.6, 7.0, 1.5, 'crate bowl'], [-42.0, -12.0, 1.7, 'barrel jar'], [-52.0, -12.6, 1.7, 'stack jar'], [-58.0, -7.0, 1.7, 'crate barrel'],
     [-46.4, 13.6, 1.7, 'crate jar bowl'], [-55.4, 9.6, 1.6, 'barrel jar'], [-48.6, 3.8, 1.4, 'jar bowl'],
   ],
