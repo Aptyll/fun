@@ -11,9 +11,11 @@ import { CombatFx } from './world/combatfx';
 import { FxPreview } from './dev/fxpreview';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
+import { Fall } from './game/fall';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { HealthBar } from './ui/healthbar';
+import { SkillRow } from './ui/skillrow';
 import * as loading from './ui/loading';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -109,6 +111,14 @@ async function start() {
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);
+  const skills = new SkillRow(hero, [{ move: 'whirl', key: 'Q' }, { move: 'leap', key: 'E' }, { move: 'wave', key: 'R' }], document.querySelector('#health')!);
+  let home = spawn; // where the hero comes back after falling
+  const fall = new Fall(fight, hero, () => {
+    hero.place(home.x, home.z, home.heading);
+    hero.lie();
+    goal = null; armed = false;
+    focus.set(hero.pos.x, 0.8, hero.pos.z);
+  });
   fx.add(hero.effects);
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero) : null;
 
@@ -117,23 +127,29 @@ async function start() {
 
   // --- input
   const keys = new Set<string>(), ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), mouse = new THREE.Vector2();
-  let held = false, goal: THREE.Vector3 | null = null;
+  let held = false, swinging = false, aimed = false, goal: THREE.Vector3 | null = null;
   const pick = () => { ray.setFromCamera(mouse, camera); goal = ray.ray.intersectPlane(ground, new THREE.Vector3()); };
   const point = (e: PointerEvent) => mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
-  canvas.addEventListener('pointerdown', (e) => { point(e); held = true; pick(); canvas.setPointerCapture(e.pointerId); document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; });
-  canvas.addEventListener('pointermove', point);
-  addEventListener('pointerup', () => { held = false; });
-  addEventListener('blur', () => { keys.clear(); held = false; });
+  canvas.addEventListener('pointerdown', (e) => { point(e); aimed = true; if (e.button === 2) swinging = true; else { held = true; pick(); } canvas.setPointerCapture(e.pointerId); document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; });
+  canvas.addEventListener('pointermove', (e) => { point(e); aimed = e.pointerType === 'mouse'; swinging &&= (e.buttons & 2) !== 0; held &&= (e.buttons & 5) !== 0; }); // a second mouse button arrives as a move
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('pointerup', () => { held = swinging = false; });
+  addEventListener('blur', () => { keys.clear(); held = swinging = false; });
   const fps = document.querySelector<HTMLElement>('#fps')!;
-  // temporary keys until enemies, potions and combat controls exist: moves on 1 to 4 and Space, H loses health, J heals
-  const TRY: Record<string, Move | 'attack'> = { Digit1: 'attack', Digit2: 'whirl', Digit3: 'hit', Digit4: 'fall', Space: 'roll' };
+  // --- fighting: attacks go toward the mouse, a dodge goes the way the hero is walking
+  const MOVE_KEYS: Record<string, Move> = { KeyQ: 'whirl', KeyE: 'leap', KeyR: 'wave', Space: 'roll' }, spot = new THREE.Vector3();
+  const strike = (m: Move | 'attack') => {
+    if (!aimed || m === 'roll') { hero.act(m); return; }
+    ray.setFromCamera(mouse, camera);
+    if (!ray.ray.intersectPlane(ground, spot)) return;
+    const x = spot.x - hero.pos.x, z = spot.z - hero.pos.z;
+    hero.act(m, Math.atan2(x, z), Math.hypot(x, z));
+  };
   addEventListener('keydown', (e) => {
     keys.add(e.code);
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
-    if (e.code === 'KeyH') fight.strike(hero, { from: null, damage: 8 + Math.random() * 14, kind: 'test' });
-    if (e.code === 'KeyJ') hero.health.heal(25);
-    if (TRY[e.code]) { e.preventDefault(); hero.act(TRY[e.code]); }
+    if (MOVE_KEYS[e.code]) { e.preventDefault(); strike(MOVE_KEYS[e.code]); }
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
@@ -183,7 +199,8 @@ async function start() {
     world = await World.load(next, pipe);
     enter();
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
-    goal = null; held = false; armed = false;
+    home = next.arrive;
+    goal = null; held = swinging = false; armed = false;
     focus.set(hero.pos.x, 0.8, hero.pos.z);
   };
   const jump = async () => {
@@ -209,7 +226,7 @@ async function start() {
   };
   const portal = (dt: number) => {
     if (preview || world.map.leadsTo === world.map.id) return;
-    const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7;
+    const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7 && !hero.down;
     if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
     if (on && world.charge === 0) { sign.textContent = `To ${MAPS[world.map.leadsTo].name}`; sign.style.opacity = '1'; }
     if (!on && armed && world.charge > 0) sign.style.opacity = '0';
@@ -220,7 +237,7 @@ async function start() {
   if (still) {
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, combat, fight, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, skills, fall, combat, fight, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -258,19 +275,23 @@ async function start() {
   }
 
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { hero, music } });
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, music } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false;
   const loop = (now: number) => {
-    const raw = (now - last) / 1000, dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
+    const raw = (now - last) / 1000;
+    fall.update(Math.min(0.05, raw));
+    const dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
     last = now;
     requestAnimationFrame(loop);
     if (travelling) return;
     t += dt;
+    if (swinging || keys.has('Digit1')) strike('attack');
     portal(dt);
     hero.update(dt, t, preview?.steer(steer()) ?? steer());
     healthBar.update(dt, t);
+    skills.update(dt);
     follow(dt);
     tick(t);
     acc += raw; frames++;
@@ -288,7 +309,7 @@ async function start() {
   };
   requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); });
   const hint = document.querySelector<HTMLElement>('#hint')!;
-  if (preview) hint.textContent = 'Plays by itself. Take over any time: 1 attack, 2 spin, 5 drop one of each rarity, WASD or click to walk.';
+  if (preview) hint.textContent = 'Plays by itself. Take over any time: right click attacks, 5 drops one of each rarity, WASD or click to walk.';
   setTimeout(() => { hint.style.opacity = '0'; }, 20000);
 }
 

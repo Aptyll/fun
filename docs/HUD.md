@@ -8,7 +8,7 @@
 | Below 30% health | Red screen edges | The player watches the hero, not the bar |
 | After an enemy is hurt | A thin bar over that enemy, gone when it dies or recovers | Shows whether to press on or back off |
 | When loot drops | A light beam in the rarity colour, and its name on approach | Loot is the reward, so the world announces it |
-| Once skills or potions exist | One small row beside the health bar | Only slots that are filled |
+| Always | Three small abilities beside the health bar, filling as they become ready | When to use one is a choice made every few seconds |
 
 **Left out:** health numbers, icons and labels, ornate frames, shaking, damage numbers, minimap, quest list, experience bar.
 Exact figures belong on the character screen, which opens on demand.
