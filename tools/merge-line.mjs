@@ -31,8 +31,13 @@ function sendBack({ n }, why) {
 }
 const again = (inputs) => { say(`next round: ${JSON.stringify(inputs)}`); run('gh', ['api', `repos/${REPO}/actions/workflows/merge.yml/dispatches`, '-f', 'ref=main', ...Object.entries(inputs).flatMap(([k, v]) => ['-f', `inputs[${k}]=${v}`])]); };
 
+/** Type errors of what is checked out, or '' for none. Takes a second, where finding them by halving a group takes rounds. */
+function typeErrors() {
+  if (!works('diff', '--quiet', 'origin/main', 'HEAD', '--', 'package-lock.json')) return ''; // other packages than the ones installed here: leave it to the check
+  try { run('node_modules/.bin/tsc', ['--noEmit']); return ''; } catch (e) { return `${e.stdout ?? ''}`.trim() || String(e); }
+}
 function plan() {
-  const all = waiting(), suspects = all.filter((p) => p.suspect), taken = [];
+  const all = waiting(), suspects = all.filter((p) => p.suspect), taken = [], typed = !typeErrors();
   const most = suspects.length ? Math.ceil(suspects.length / 2) : MOST; // after a failure: half of that group, and nobody else
   for (const p of suspects.length ? suspects : all) {
     if (taken.length === most) break;
@@ -40,7 +45,18 @@ function plan() {
     if (works('merge-base', '--is-ancestor', p.sha, 'origin/main')) continue;
     // GitHub does not let a workflow push changes to workflows
     if (git('diff', '--name-only', `origin/main...${p.sha}`, '--', '.github/workflows')) { sendBack(p, 'It changes `.github/workflows`, which the merge line is not allowed to do. Merge this one directly.'); continue; }
-    if (works('merge', '--no-ff', '-q', '-m', `Merge pull request #${p.n} from ${REPO.split('/')[0]}/${p.branch}`, '-m', p.title, p.sha)) { taken.push(p); continue; }
+    const join = () => works('merge', '--no-ff', '-q', '-m', `Merge pull request #${p.n} from ${REPO.split('/')[0]}/${p.branch}`, '-m', p.title, p.sha);
+    const before = git('rev-parse', 'HEAD');
+    if (join()) {
+      const wrong = typed && typeErrors();
+      if (!wrong) { taken.push(p); continue; }
+      git('checkout', '-q', '--detach', 'origin/main');
+      const alone = join() ? typeErrors() : ''; // is it main it does not fit, or one ahead of it?
+      git('checkout', '-q', '--force', '--detach', before);
+      if (alone) sendBack(p, `Together with the newest \`main\` it does not build:\n\n\`\`\`\n${alone.slice(0, 3000)}\n\`\`\``);
+      else say(`#${p.n} waits a round: it does not build with one ahead of it\n${wrong}`);
+      continue;
+    }
     const files = git('diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean);
     git('merge', '--abort');
     if (taken.length && works('merge-tree', '--write-tree', 'origin/main', p.sha)) say(`#${p.n} waits a round: it clashes with one ahead of it in ${files.join(', ')}`);
@@ -49,7 +65,7 @@ function plan() {
   say(taken.length ? `testing together: ${taken.map((p) => `#${p.n}`).join(', ')}` : 'nobody is waiting');
   if (!taken.length) return;
   git('push', '-q', '--force', 'origin', 'HEAD:refs/heads/merge-line');
-  appendFileSync(process.env.GITHUB_OUTPUT, `sha=${git('rev-parse', 'HEAD')}\nprs=${JSON.stringify(taken.map(({ n }) => ({ n })))}\n`);
+  appendFileSync(process.env.GITHUB_OUTPUT, `sha=${git('rev-parse', 'HEAD')}\nprs=${JSON.stringify(taken.map(({ n, sha, branch }) => ({ n, sha, branch })))}\n`);
 }
 
 function land() {
@@ -66,6 +82,10 @@ function land() {
       checked = false;
     }
     say(`merged ${names}`);
+    for (const { n, sha, branch } of prs) { // pushed while the round ran: GitHub shows the pull request as merged, but these commits are not in it
+      const now = git('ls-remote', 'origin', `refs/heads/${branch}`).split('\t')[0];
+      if (now && now !== sha) api(`issues/${n}/comments`, '-f', `body=Merged as it was at ${sha.slice(0, 7)}. Commits pushed after that are **not** in \`main\`: open a new pull request for them.`);
+    }
     api('actions/workflows/pages.yml/dispatches', '-f', 'ref=main', '-f', `inputs[checked]=${checked}`); // a push by a workflow starts nothing by itself
   } else if (RESULT === 'cancelled') return again({});
   else if (prs.length > 1) { // the fault is in this group, so the others are cleared
