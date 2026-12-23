@@ -3,13 +3,10 @@ import { sounds } from '../audio/sounds';
 import { floorAt, glide } from '../game/ground';
 import { BLOWS, KNOCK } from '../hero/gestures';
 import { social } from '../social/social';
-import { CALLS } from '../story/firsthour';
+import { CALLS, KNOCKED } from '../story/firsthour';
 import type { Villager } from '../villagers/villager';
 import type { Here } from './quests';
 import { villageLit } from './villages';
-
-/** Remembered for good: the hero knocked at a door in the dark village. */
-export const KNOCKED = 'hearthwick.knocked';
 
 const HEARS = 13; // metres from Nell at which she hears steps, and stops
 const STILL = 2, BREATH = 3; // seconds she listens after a knock, and before she calls out
