@@ -13,6 +13,7 @@ export const PRISMSNAIL: Nature = {
 
 const CHARGE = 1.25, LOCK = 0.8, REACH = 12, WIDE = 0.8; // the line is shown for CHARGE seconds and holds still after LOCK
 const LEAD = 0.55, SPIN = 0.85, SWEEP = 2.2; // starts this far beside the hero, then turns this fast, for this long
+const REACHES = LEAD / SPIN + 0.2; // about when the turning light gets to someone who stands still
 const GATHER = 0.85, BURST = 2.8; // flash that clears the space around it
 const TIRED = 1.7;
 const P = new THREE.Vector3(), Q = new THREE.Vector3();
@@ -63,12 +64,12 @@ export class Prismsnail extends Enemy {
         this.face = facing;
         this.travel(Q.copy(to).multiplyScalar(d < 4.5 ? -1 : d > 8 ? 1 : 0), 1.25);
         if (hero.down) break;
-        if (d < BURST && this.flashIn < 0 && this.arena.turn(this)) {
+        if (d < BURST && this.flashIn < 0 && this.arena.turn(this, [GATHER])) {
           this.warning = warnings.start({ shape: 'circle', radius: BURST }, this.pos, 0, GATHER);
           sounds.play('hit.arcane', { at: this.pos, pitch: 5, gain: -4 });
           this.go('gather');
         } else if (d < REACH - 1.5 && this.reload < 0 && lightReach(this.pos.x, this.pos.z, facing, d) >= d - 0.5
-          && !crowd.some((o) => o !== this && o instanceof Prismsnail && o.shining) && this.arena.turn(this)) { // one beam at a time, or there is no way out
+          && !crowd.some((o) => o !== this && o instanceof Prismsnail && o.shining) && this.arena.turn(this, [CHARGE + REACHES], true)) { // one beam at a time, or there is no way out
           this.way = this.arena.rnd() < 0.5 ? -1 : 1;
           this.left = this.elite ? 2 : 1;
           this.point(facing - this.way * LEAD);

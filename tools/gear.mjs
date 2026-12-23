@@ -14,6 +14,9 @@ const VIEWS = {
   worn: ['hover:.worn .slot'],
   worse: ['hover:.bag .slot.has >> nth=-1'],
   good: ['hover:.bag .slot.better'],
+  set: ['hover:.worn .slot >> nth=1'],
+  piece: ['hover:.bag .slot:has(i:text("❖"))'],
+  rework: ['right:.worn .slot >> nth=1', 'hover:.bench button >> nth=2'],
   clear: ['click:.tools button >> nth=1'],
 };
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -26,12 +29,13 @@ await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`, { timeout: 600
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
 for (const n of names.length ? names : Object.keys(VIEWS)) {
   await page.evaluate(async () => {
-    const { hero, loot, pipe } = fun, { gear, screen } = loot, { makeItem } = await import('/src/loot/items.ts');
+    const { hero, loot, pipe } = fun, { gear, screen } = loot, { makeItem, makePiece } = await import('/src/loot/items.ts');
     let seed = 7;
     const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; // the same finds every time
     if (screen.open) screen.toggle(false);
     gear.reset();
-    for (const s of ['blade', 'cloak', 'mail', 'keepsake']) gear.take(makeItem(3, s === 'mail' ? 'magic' : 'rare', s, r));
+    for (const s of ['blade', 'cloak', 'mail', 'keepsake']) gear.take(s === 'cloak' || s === 'keepsake' ? makePiece('round', s, 3, r) : makeItem(3, s === 'mail' ? 'magic' : 'rare', s, r));
+    gear.take(makePiece('round', 'blade', 4, r));
     gear.fresh.clear();
     const kinds = ['common', 'magic', 'common', 'rare', 'magic', 'common', 'magic', 'legendary', 'common', 'rare', 'common', 'magic', 'legendary', 'common'];
     kinds.forEach((k, i) => { gear.take(makeItem(2 + (i % 4), k, undefined, r)); if (i < 11) gear.fresh.clear(); });
@@ -48,7 +52,7 @@ for (const n of names.length ? names : Object.keys(VIEWS)) {
   });
   for (const act of VIEWS[n]) {
     const [how, what] = [act.slice(0, act.indexOf(':')), act.slice(act.indexOf(':') + 1)];
-    if (how === 'click') await page.locator(what).first().click(); else if (how === 'hover') await page.locator(what).first().hover(); else await page.keyboard.press(what);
+    if (how === 'click') await page.locator(what).first().click(); else if (how === 'right') await page.locator(what).first().click({ button: 'right' }); else if (how === 'hover') await page.locator(what).first().hover(); else await page.keyboard.press(what);
   }
   await page.waitForTimeout(300);
   await page.evaluate(() => fun.tick((window.__t += 1 / 60)));

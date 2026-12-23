@@ -18,7 +18,8 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
 ## How they fight
 - **Asleep:** everyone in a fight stands there from the start, a Rustling as a shrub and a Scrapjaw as a wreck. Coming close or striking one wakes its wave.
 - **Rustling:** circles just out of reach, then crouches with its leaves bristling and leaps where the circle is painted. It stops following the hero
-  0.6 s before it lands, which is the moment to step aside, and is off balance for 0.85 s after. Any hit interrupts it while it circles; once it crouches to leap, only a heavy one does. Some leaps aim ahead of a running hero.
+  0.6 s before it lands, which is the moment to step aside, and is off balance for 0.85 s after. Any hit interrupts it while it circles; once it crouches to leap, only a heavy one does. Against a hero who keeps running, about half of a pack stops following and runs to where they are heading, and some leaps
+  aim there too, curves included (`watch` and `ahead`). Changing direction or dodging makes that guess wrong.
 - **Scrapjaw:** walks backwards to keep its distance and lobs a shell that leaves mist for three seconds. Below half health, or as an elite, it fires three.
   Close up it bites in a fan, then its jaw is stuck for a second. Only heavy blows (the slam) stagger it.
 - **Turns:** one attacks at a time, two once three are awake, three with six, and blows land at least 0.42 s apart, shells in the air included, so every warning can be read (`turn` in `src/enemies/enemies.ts`; pass it the seconds until each blow lands).
@@ -33,6 +34,25 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
   stops following the hero after 0.3 s, then it bursts up and shakes off sand for 1.65 s, the moment to strike. An elite bursts three times first.
 - **Galewing:** circles at 5 to 6 m. One or two gusts, which hurt little but push 2 m or more, then it swoops along a line and lies with its spring run down for 2.1 s.
 - **Animals** leave only a shell or a scarf when beaten. Loose limbs looked grim.
+
+## Elites
+An elite is a bigger, tougher version of any enemy with one **power**. The power adds a rule to the fight, and the enemy itself fights as always.
+The first word of its name says which, shown over its head for a few seconds when it first turns on the hero; its colour says it from then on.
+
+| Power | Colour | What it does | What to do |
+| --- | --- | --- | --- |
+| Ringing | Ice blue, a hoop around it | After each of its attacks a ring runs out along the ground | Roll through the ring, or break its balance before the attack lands |
+| Smouldering | Crimson | The ground burns for four seconds where it has walked, and glows for half a second first | Don't let it draw a circle around you |
+| Brimming | Rose, a bubble that swells | Bursts at three quarters, half and a quarter of its health, and once more after it falls | Stop hitting and back away; don't rush for the loot |
+| Tethered | Violet | A burning line ties it to a companion and reaches two metres past both | Fight from the side. Beat the companion: the line snaps back, takes 15% of its health and dazes it for two seconds |
+| Drawing | Green, rings running inward | Pulls the hero in for 1.55 s, then crushes a circle around it | Walk against it, or roll out. A heavy blow breaks it off |
+
+- All numbers are in `POWER` and `TOUGH` at the top of `src/enemies/powers.ts`; which kinds get which powers is in `SUITS` there. Their light is in `src/enemies/elitefx.ts`.
+- Plan one with `elite: true` in a fight, and `power: 'ringing'` to choose it. Without a power named, one that suits the kind is picked at random.
+- By chance: a fight of level 2 or higher with three or more enemies and without a planned elite has one in its last wave 3 times in 10, and about 2 in 3 when a beaten place has filled again. `enemies.luck = () => 1` turns that off, as `?still` does.
+- An elite is not thrown by light blows. It always drops a rare item (12% of those are legendary), and 60% of the time a second, magic or better.
+- Powers ask for a turn like any attack, so their blows also land apart from everyone else's.
+- `node tools/elites.mjs rustling:ringing scrapjaw:drawing` photographs any pair. Rules: `tools/checks/elites.mjs`.
 
 ## Adding fights and enemies
 - Fights are data: `encounters` on a map, see `src/maps/autumn/encounters.ts`. Keep them out from under trees on the camera's side, where they are hard to see.

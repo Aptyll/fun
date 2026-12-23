@@ -25,17 +25,3 @@ export const HESTER: FolkLook = {
 
 /** On the paving by the lily pool, clear of the willow: x, z, facing. */
 export const STAND: [number, number, number] = [...at(-12.2, -1.6), 0.45];
-
-// She is exact, corrects herself, and has never rounded a number in her life.
-export const LINES = {
-  hello: [
-    'Mind the third stone, it wobbles. Fourth stone. No. Third.',
-    'Hester, head gardener. One hundred and twelve beds, of which ninety-one are now ponds.',
-    'I lay the table for twelve every evening. It was twelve when the road was open, and I see no reason to round down.',
-  ],
-  chat: [
-    'A lady with a lamp stopped for soup. Maren. One bowl, two thank-yous, and she washed the spoon.',
-    'Lilies: four hundred and six. Wait. One has just opened. Four hundred and seven.',
-    'I have kept every drop, you know. All of it. It seemed the careful thing to do.',
-  ],
-};

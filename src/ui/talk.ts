@@ -14,6 +14,20 @@ export interface Speaker {
   begin(): { lines: string[]; then?: () => void };
 }
 
+/** Something the hero can do by hand, such as turning a wheel. It shows its label up close and answers to the same key as talking. */
+export interface Task {
+  at: THREE.Vector3;
+  /** Metres above `at` for the label. */
+  height: number;
+  reach?: number;
+  /** What it does, as a short order: "Turn the wheel". Empty while there is nothing to do. */
+  label(): string;
+  run(): void;
+}
+
+/** Whoever a line can come from. */
+export interface Voice { pos: THREE.Vector3; def: { name: string; height: number } }
+
 const REACH = 2.7, LEAVE = 4.6; // metres: close enough to talk, and far enough to have walked away
 
 const CSS = `
@@ -26,6 +40,7 @@ const CSS = `
 #talk kbd { float: right; margin: 5px -5px -3px 12px; padding: 0 6px; min-width: 10px; text-align: center; border-radius: 5px; font: 700 .7em/1.45 var(--text); color: var(--night); background: var(--gold); text-shadow: none; }
 #talk em kbd { margin-top: 1px; }
 #talk.brief { display: flex; align-items: center; gap: 10px; padding: 5px 9px 6px 13px; } #talk.brief kbd { float: none; margin: 0; }
+#talk.call { pointer-events: none; }
 #talk.far { padding: 0 11px 7px; font-size: calc(24px * var(--text-size, 1)); line-height: 20px; letter-spacing: 2px; color: var(--gold); }
 `;
 
@@ -34,6 +49,8 @@ export class Talk {
   /** Who is speaking now. */
   with: Folk | null = null;
   private people: Speaker[] = [];
+  private tasks: Task[] = [];
+  private shout: { who: Voice; line: string; left: number } | null = null;
   private box = document.createElement('div');
   private lines: string[] = [];
   private then?: () => void;
@@ -61,7 +78,13 @@ export class Talk {
 
   add(s: Speaker) { this.people.push(s); }
 
-  clear() { this.people = []; this.wanted = null; this.stop(); this.show('', ''); }
+  /** Adds something to do by hand. */
+  offer(t: Task) { this.tasks.push(t); }
+
+  /** One line called out from any distance. It needs no answer and goes by itself; a conversation comes first. */
+  call(who: Voice, line: string, seconds = 1.6 + line.length * 0.055) { this.shout = { who, line, left: seconds }; }
+
+  clear() { this.people = []; this.tasks = []; this.shout = null; this.wanted = null; this.stop(); this.show('', ''); }
 
   /** Makes someone speak right away. `note` is a last line in gold, for what the hero gained. */
   say(who: Folk, lines: string[], note = '', then?: () => void) {
@@ -74,6 +97,11 @@ export class Talk {
 
   private near() { return this.people.filter((s) => s.who.here && this.far(s.who) < REACH + s.who.def.radius).sort((a, b) => this.far(a.who) - this.far(b.who))[0]; }
 
+  private task() {
+    const p = this.hero.pos, d = (t: Task) => Math.hypot(t.at.x - p.x, t.at.z - p.z);
+    return this.hero.down ? undefined : this.tasks.filter((t) => d(t) < (t.reach ?? 1.9) && t.label()).sort((a, b) => d(a) - d(b))[0];
+  }
+
   /** Next line, or the start of a talk. `box`: the bubble itself was pressed, which also works from afar. */
   private press(box = false) {
     if (this.with) {
@@ -84,8 +112,8 @@ export class Talk {
       then?.();
       return;
     }
-    const s = this.near() ?? null;
-    if (s) this.start(s); else if (box) this.wanted = this.people.find((p) => p.who.here && p.news()) ?? null;
+    const s = this.near() ?? null, task = this.task();
+    if (task) task.run(); else if (s) this.start(s); else if (box) this.wanted = this.people.find((p) => p.who.here && p.news()) ?? null;
   }
 
   private start(s: Speaker) {
@@ -113,21 +141,23 @@ export class Talk {
   }
 
   /** After the camera has moved. */
-  update() {
+  update(dt = 0) {
     if (this.with && (this.far(this.with) > LEAVE || this.hero.down)) this.stop();
-    const near = this.near();
+    const near = this.near(), task = this.with ? undefined : this.task();
+    if (this.shout && (this.shout.left -= dt) <= 0) this.shout = null;
     if (this.wanted && near === this.wanted && !this.with) { this.input.reset(); this.start(near); }
     if (this.wanted && this.input.move.lengthSq() === 0 && !near) this.wanted = null; // stopped short: they changed their mind
-    const who = this.with ?? near?.who ?? this.people.find((s) => s.who.here && s.news())?.who;
+    const who: Voice | undefined = this.with ?? (task ? { pos: task.at, def: { name: task.label(), height: task.height } } : undefined) ?? this.shout?.who ?? near?.who ?? this.people.find((s) => s.who.here && s.news())?.who;
     if (!who || this.input.paused) { this.show('', ''); return; }
     const { key } = this;
     if (this.with) this.show(`<b>${who.def.name}</b>${this.lines[0]}${this.note && this.lines.length === 1 ? `<em>${key}${this.note}</em>` : key}`, '');
-    else if (near) this.show(`<b>${who.def.name}</b>${key}`, 'brief');
+    else if (!task && this.shout) this.show(`<b>${who.def.name}</b>${this.shout.line}`, 'call');
+    else if (near || task) this.show(`<b>${who.def.name}</b>${key}`, 'brief');
     else this.show('…', 'far');
     // sits above the head, and stays on screen while someone is speaking
-    const { w, h } = this.size, p = this.project(who.pos, who.def.height + (this.with || near ? 0.75 : 0.95)), W = this.view.clientWidth, H = this.view.clientHeight;
-    if (!this.with && (p.x < 0 || p.x > W || p.y < 0 || p.y > H)) { this.show('', ''); return; }
-    const side = this.project(this.hero.pos, 1).x - p.x, lean = !this.with ? 0.5 : side > 0 ? 0.86 : 0.14; // speech leans away from the hero, so it does not cover them
+    const { w, h } = this.size, p = this.project(who.pos, who.def.height + (this.with || this.shout || near || task ? 0.75 : 0.95)), W = this.view.clientWidth, H = this.view.clientHeight;
+    if (!this.with && !this.shout && (p.x < 0 || p.x > W || p.y < 0 || p.y > H)) { this.show('', ''); return; }
+    const side = this.project(this.hero.pos, 1).x - p.x, lean = !this.with && (task || !this.shout) ? 0.5 : side > 0 ? 0.86 : 0.14; // speech leans away from the hero, so it does not cover them
     const x = THREE.MathUtils.clamp(p.x - w * lean, 10, W - w - 10), y = THREE.MathUtils.clamp(p.y - h - 8, 10, H - h - 80);
     this.box.style.setProperty('--tail', `${THREE.MathUtils.clamp(p.x - x, 22, w - 22).toFixed(1)}px`);
     this.box.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;

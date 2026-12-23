@@ -93,7 +93,7 @@ export function buildFungi(A: Assets): THREE.Group {
   }
   for (const [n, l] of Object.entries(bag)) root.add(instanced(K.geo[n], K.mat, l, { cast: n.startsWith('giant') }));
   const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide }), {
-    color: 'totalEmissiveRadiance += diffuseColor.rgb*(0.75 + 0.35*sin(uTime*0.9 + vWPos.x*1.3 + vWPos.z*1.9)); diffuseColor.rgb *= 0.8;',
+    color: 'totalEmissiveRadiance += uHush*diffuseColor.rgb*(0.75 + 0.35*sin(uTime*0.9 + vWPos.x*1.3 + vWPos.z*1.9)); diffuseColor.rgb *= 0.8;',
   });
   root.add(tagged(instanced(buttons(), mat, shuffle(small, r), { cell: 14, cast: false })));
   return root;
