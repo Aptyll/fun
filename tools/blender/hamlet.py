@@ -25,10 +25,10 @@ def keep(who):
     kit.MATS.clear()
 
 
-def coarse(path, out, rad, tint, phase=0.0, sides=6, spread=112, tips=(False, False), free=0, rope=holdkit.rope):
+def coarse(path, out, rad, tint, phase=0.0, sides=6, spread=112, tips=(False, False), free=0, worn=None, calm=None, rope=holdkit.rope):
     """The same rope from a quarter of the rings and four sides."""
     pick = sorted({*range(0, len(path), 4), len(path) - 1})
-    return rope([path[i] for i in pick], [out[i] for i in pick], [rad[i] * 1.04 for i in pick], lambda u, i: tint(u, pick[i]), phase, 4, spread, tips, free // 4)
+    return rope([path[i] for i in pick], [out[i] for i in pick], [rad[i] * 1.04 for i in pick], lambda u, i: tint(u, pick[i]), phase, 4, spread, tips, free // 4, worn)
 
 
 def straw():
