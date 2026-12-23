@@ -8,6 +8,7 @@ import type { GroundPaint } from '../../world/terrain';
 import type { PatchOptions } from '../../render/material';
 import type { MapDef } from '../map';
 import { buildFireflies, buildHalos } from './air';
+import { ENCOUNTERS } from './encounters';
 import { buildCragPlants } from './crags';
 import { along } from '../../world/light';
 import { FIND_POOLS, FINDS } from './finds';
@@ -69,7 +70,7 @@ export const moonwater: MapDef = {
   layout: LAYOUT, bounds: [-66, -32, 86, 72], sunRect: [-70, -38, 94, 84],
   spawn: { x: sx, z: sz, heading: 2.2 }, arrive: { x: ax, z: az, heading: 4.9 },
   way: { x: wx, z: wz },
-  lamps: LAMPS, pools: [...FIND_POOLS, ...along(LAYOUT.paths.map((p) => p.pts), 2.8, 0.34)], ground, props: FINDS, edgeFrom: [-0.62, 0.42, -0.66],
+  lamps: LAMPS, pools: [...FIND_POOLS, ...along(LAYOUT.paths.map((p) => p.pts), 2.8, 0.34)], ground, props: FINDS, encounters: ENCOUNTERS, edgeFrom: [-0.62, 0.42, -0.66],
   get glowPools() { return [...garden().lights, ...SKYLIGHT]; },
   mood: {
     sunDir: [-0.60, 0.95, -0.22], sun: rgb(0.56, 0.76, 1.0), sunPower: 5.6,

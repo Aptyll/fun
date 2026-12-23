@@ -59,12 +59,12 @@ export class WayOn {
     }
   }
 
-  /** Call every frame. True once each time the hero has stood in it for a moment; `held` keeps the light gathered but asks nothing. */
-  update(dt: number, hero: THREE.Vector3, up: boolean, held: boolean) {
+  /** Call every frame. True once each time the hero has stood in it for a moment; `held` keeps the light gathered but asks nothing. `fight`: a boss is fighting, so it takes longer and a dodge does not set it off; it still lets a hero flee. */
+  update(dt: number, hero: THREE.Vector3, up: boolean, held: boolean, fight = false) {
     this.glow.value = THREE.MathUtils.clamp(this.glow.value + dt / 1.6, 0, 1);
     const d = Math.hypot(hero.x - this.at.x, hero.z - this.at.z);
     if (d > 3) this.ready = true;
-    this.charge = THREE.MathUtils.clamp(this.charge + (this.ready && up && d < 1.3 ? dt / 0.9 : -dt * 2), 0, 1);
+    this.charge = THREE.MathUtils.clamp(this.charge + (this.ready && up && d < 1.3 ? dt / (fight ? 2.5 : 0.9) : -dt * 2), 0, 1);
     this.flare.value = this.charge;
     if (this.charge < 1 || held) return false;
     this.ready = false; // whoever stays has to step away before it asks again

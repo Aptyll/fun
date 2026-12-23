@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { FoeVoice } from '../audio/foes';
 import { DIFFICULTY, fierceness, toughness } from '../game/difficulty';
 import type { Combat, Fighter, Hit } from '../game/combat';
+import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
 import { settings } from '../game/settings';
@@ -43,16 +45,16 @@ export interface Nature {
 /** `power`: what an elite can do beyond its kind, see powers.ts. */
 export interface Rank { level: number; elite: boolean; power?: PowerName }
 
-export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
-export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+export { damp, wrap };
 export const ease = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
 const T = new THREE.Vector3(), TILT = new THREE.Quaternion();
 
-/** True when a body of `radius` can go straight from a to b: no props in the way and solid ground at the end. */
-export function clearWay(a: { x: number; z: number }, b: { x: number; z: number }, radius: number) {
+/** True when a body of `radius` can go straight from a to b: no props in the way and solid ground at the end. `over` ignores what is low enough to reach across. */
+export function clearWay(a: { x: number; z: number }, b: { x: number; z: number }, radius: number, over = false) {
   const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
   if (edgeDist(b.x, b.z) < radius + 0.6) return false;
   return BLOCKERS.every((o) => {
+    if (over && o.low) return true;
     const k = THREE.MathUtils.clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / l2, 0, 1);
     return Math.hypot(a.x + dx * k - o.x, a.z + dz * k - o.z) > o.r + radius;
   });
@@ -75,6 +77,8 @@ export abstract class Enemy implements Fighter {
   /** Set by whoever places it, when its rank names one. */
   power: Power | null = null;
   readonly body: Body;
+  /** Its sounds: src/audio/foes.ts says which state makes which. */
+  protected readonly voice: FoeVoice;
   heading = 0;
   protected state = 'asleep';
   /** Seconds in the current state. */
@@ -102,6 +106,7 @@ export abstract class Enemy implements Fighter {
     this.damage = nature.damage * DIFFICULTY.harm * fierceness(rank.level) * (rank.power ? TOUGH.damage : rank.elite ? 1.15 : 1);
     this.body = new Body(model);
     this.body.root.scale.setScalar(s);
+    this.voice = new FoeVoice(this);
     if (rank.power) this.body.dye(TINT[rank.power]);
     this.pos.set(x, floorAt(x, z), z);
     this.home.copy(this.pos);
@@ -139,7 +144,10 @@ export abstract class Enemy implements Fighter {
   /** Loses interest: walks home, mends and hides again. */
   calm() { if (this.hunting) { this.drop(); this.go('return'); } this.delay = 0; }
 
-  protected go(state: string) { this.state = state; this.age = 0; }
+  /** Something big and careless ran into it. */
+  jar() {}
+
+  protected go(state: string) { this.state = state; this.age = 0; this.voice.turn(state); }
   /** Takes back a warning whose blow will not come. */
   protected drop() { this.warning?.cancel(); this.warning = null; }
 
@@ -154,6 +162,7 @@ export abstract class Enemy implements Fighter {
 
   hurt(hit: Hit) {
     this.body.flash.value = settings.calm ? 0.25 : 0.6;
+    this.voice.hurt(hit);
     this.shove.add(hit.shove);
     this.slanting.addScaledVector(hit.dir, 6.5 * Math.min(1.4, hit.power)).setY(0);
     if (hit.fatal) {
@@ -184,7 +193,7 @@ export abstract class Enemy implements Fighter {
   }
 
   /** Leaves at once and without a trace, because something else takes its place. Nobody counts it as beaten. */
-  protected vanish() { this.drop(); this.health.current = 0; this.body.root.visible = false; this.gone = true; }
+  protected vanish() { this.drop(); this.voice.hush(); this.health.current = 0; this.body.root.visible = false; this.gone = true; }
 
   /** Strikes the hero if they still stand in the warned area. */
   protected blow(kind: string, push: number, power: number, share = 1) {
@@ -199,6 +208,7 @@ export abstract class Enemy implements Fighter {
     body.outlined = damp(body.outlined, this.hunting ? 1 : 0, 6, dt); // a sleeper keeps its disguise
     if (this.health.dead) { this.gone ||= body.scatter(dt, floorAt); return; }
     this.age += dt;
+    this.voice.update(dt);
     if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) { this.arena.fight.add(this); this.go('wake'); } }
     this.want.set(0, 0, 0); this.pace = 0; this.face = null;
     this.firmly -= dt;
@@ -281,5 +291,5 @@ export abstract class Enemy implements Fighter {
     this.travel(to.multiplyScalar(1 / d), 3.2);
   }
 
-  dispose() { this.drop(); this.arena.fight.remove(this); this.body.dispose(); }
+  dispose() { this.drop(); this.voice.hush(); this.arena.fight.remove(this); this.body.dispose(); }
 }

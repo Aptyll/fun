@@ -1,13 +1,10 @@
 // Saves the hero, posed as the game shows it, to shots/hero-posed.glb for concept renders.
 // Usage: node tools/pose.mjs   (needs playwright and a running `npm run dev`)
-import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
+import { openBrowser, openGame } from './lib/game.mjs';
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
-await page.goto('http://localhost:5173/?still');
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
+const browser = await openBrowser();
+const page = await openGame(browser, 'still', { width: 320, height: 180 });
 const data = await page.evaluate(async () => {
   const { GLTFExporter } = await import('/node_modules/three/examples/jsm/exporters/GLTFExporter.js');
   const { THREE, hero } = window.fun, dt = 1 / 60, still = new THREE.Vector3();

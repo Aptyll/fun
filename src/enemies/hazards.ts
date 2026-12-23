@@ -70,7 +70,7 @@ export class Hazards {
 
   private land(s: Shell) {
     const { fight, hero } = this;
-    sounds.play('hit.arcane', { at: s.to, pitch: -4 });
+    sounds.play('enemy.scrapjaw.shell', { at: s.to });
     this.fx.impact(s.to.clone().setY(s.to.y + 0.3), { dir: new THREE.Vector3(0, 1, 0), surface: 'arcane', power: 1.3, floor: s.to.y });
     const dir = hero.pos.clone().sub(s.to).setY(0);
     if (s.warning.covers(hero.pos, hero.radius * 0.5)) fight.strike(hero, { from: null, dir: dir.lengthSq() > 0.01 ? dir : undefined, damage: s.damage, kind: 'mortar', push: 4, power: 1.2 });
