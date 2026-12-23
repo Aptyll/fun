@@ -6,7 +6,7 @@ import { heightAt, rng, TELEPORTER } from './layout';
 import type { SunPool } from './light';
 
 const HEAD = /* glsl */ `
-uniform sampler2D tDepth; uniform vec2 uRes, uNF; uniform float uTime, uCharge, uAwake; uniform sampler2D uNoise;
+uniform sampler2D tDepth; uniform vec2 uRes, uNF; uniform float uTime, uCharge; uniform sampler2D uNoise;
 float viewZ(float d){ float n=uNF.x,f=uNF.y; return n*f/(f-d*(f-n)); }
 /** 0 when hidden by the world, easing to 1 so sprites never cut hard into geometry. */
 float softDepth(float fade){
@@ -16,7 +16,7 @@ float softDepth(float fade){
 
 export function additive(pipe: Pipeline, vert: string, frag: string, extra: Record<string, THREE.IUniform> = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, uCharge: U.uCharge, uAwake: U.uAwake, ...extra },
+    uniforms: { ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, uCharge: U.uCharge, ...extra },
     vertexShader: vert, fragmentShader: HEAD + frag,
     transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
@@ -61,7 +61,7 @@ export function buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly 
         float fall = pow(1.0-vUv.y, 2.2) * smoothstep(0.0,0.02,vUv.y);
         float base = exp(-vUv.y*16.0)*0.9;
         vec3 c = mix(vec3(0.30,0.34,1.0), vec3(0.36,0.75,1.0), pow(1.0-vUv.y,3.0));
-        gl_FragColor = vec4(c*(streak*fall*(0.7+0.3*fine) + base)*uK*0.62*uAwake*(1.0+uCharge*uCharge*7.0)*softDepth(0.25), 1.0);
+        gl_FragColor = vec4(c*(streak*fall*(0.7+0.3*fine) + base)*uK*0.62*(1.0+uCharge*uCharge*7.0)*softDepth(0.25), 1.0);
       }`, { uK: { value: k }, uSp: { value: sp } }), tx, ty + 0.3, tz);
   }
 
@@ -74,16 +74,16 @@ export function buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly 
       vec2 p=(vUv-0.5)*6.4; float r=length(p), a=atan(p.y,p.x);
       float v = ring(r,1.98,0.03)*arcs(a,3.0,0.72,0.05) + ring(r,1.84,0.02) *0.5+ ring(r,1.50,0.05)*arcs(a,6.0,0.55,-0.08)
               + smoothstep(0.06,0.0,abs(r-1.68))*arcs(a,60.0,0.35,0.012)*0.8 + ring(r,1.2,0.02) + ring(r,0.93,0.05)*arcs(a,4.0,0.8,0.14);
-      float wave = fract(uTime*0.42 + uCharge*2.0); v += ring(r, 0.4+wave*1.7, 0.10)*(1.0-wave)*0.9*uAwake;
+      float wave = fract(uTime*0.42 + uCharge*2.0); v += ring(r, 0.4+wave*1.7, 0.10)*(1.0-wave)*0.9;
       float core = exp(-r*r*9.0)*0.8 + exp(-r*r*1.2)*0.20;
       vec3 c = vec3(0.30,0.55,1.0)*v*1.15 + mix(vec3(0.22,0.42,1.0), vec3(0.62,0.92,1.0), exp(-r*2.0))*core*0.8;
-      gl_FragColor = vec4(c*(0.92+0.08*sin(uTime*3.1))*(1.0+uCharge*uCharge*4.0)*uAwake*softDepth(0.12)*smoothstep(3.2,2.4,r), 1.0);
+      gl_FragColor = vec4(c*(0.92+0.08*sin(uTime*3.1))*(1.0+uCharge*uCharge*4.0)*softDepth(0.12)*smoothstep(3.2,2.4,r), 1.0);
     }`);
   add(disc, sigil, tx, ty + 0.58, tz);
   add(disc, additive(pipe, UVV, /* glsl */ `varying vec2 vUv; varying vec3 vP;
     void main(){ vec2 p=(vUv-0.5)*6.4; float r=length(p), a=atan(p.y,p.x);
       float v = smoothstep(0.022,0.0,abs(r-1.5))*step(fract(a/6.28318*5.0-uTime*0.06),0.6) + smoothstep(0.012,0.0,abs(r-1.62))*0.6;
-      gl_FragColor = vec4(vec3(0.34,0.48,1.0)*v*1.3*uAwake*softDepth(0.1),1.0); }`), tx, ty + 1.45, tz);
+      gl_FragColor = vec4(vec3(0.34,0.48,1.0)*v*1.3*softDepth(0.1),1.0); }`), tx, ty + 1.45, tz);
 
   // square motes climbing the beam
   const N = 90, q = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1);
@@ -94,7 +94,7 @@ export function buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly 
     void main(){ vUv=uv; float t=fract(aR.x + uTime*(0.05+aR.y*0.10)); float a=aR.z*6.283+uTime*0.25*(aR.y-0.3); float rad=0.6+aR.w*1.7;
       vec3 c=(modelMatrix*vec4(cos(a)*rad, t*5.4, sin(a)*rad, 1.)).xyz; vA=smoothstep(0.,.1,t)*(1.-t)*(0.6+0.4*sin(uTime*6.0+aR.z*40.0));
       vec4 v=viewMatrix*vec4(c,1.); float s=0.035+0.10*aR.w*aR.w*aR.x; v.xy+=position.xy*s*vec2(1.0,1.0+step(0.8,aR.y)*5.0); gl_Position=projectionMatrix*v; }`,
-  /* glsl */ `varying vec2 vUv; varying float vA; void main(){ gl_FragColor=vec4(vec3(0.55,0.80,1.0)*vA*3.4*uAwake*softDepth(0.1),1.0); }`), tx, ty + 0.4, tz);
+  /* glsl */ `varying vec2 vUv; varying float vA; void main(){ gl_FragColor=vec4(vec3(0.55,0.80,1.0)*vA*3.4*softDepth(0.1),1.0); }`), tx, ty + 0.4, tz);
 
   // lamp halos
   for (const [i, p] of fires.entries()) {
