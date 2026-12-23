@@ -29,6 +29,8 @@ export interface PatchOptions {
   keep?: string;
   /** Trunks and boughs: see-through where they would hide the hero. */
   branch?: boolean;
+  /** Pure black paint stays pure black: no sky, rim or highlight gives away its shape. */
+  abyss?: boolean;
   /** Extra GLSL run right after the base colour is known. */
   color?: string;
   /** Extra vertex declarations and body, run before wind. */
@@ -132,6 +134,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           float side = dot(wn, vec3(0.62, 0.42, -0.66));
           outgoingLight += (diffuseColor.rgb*1.05+0.05) * (vec3(5.6,3.5,1.9)*pow(e, 2.6)*smoothstep(0.05,0.55,side) + vec3(0.55,0.60,1.35)*pow(e, 2.4)*smoothstep(0.1,0.8,-wn.x));
         }` : ''}
+        ${o.abyss ? 'outgoingLight = mix(totalEmissiveRadiance, outgoingLight, smoothstep(0.002, 0.012, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));' : ''}
         #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => JSON.stringify(o);

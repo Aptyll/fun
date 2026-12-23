@@ -30,8 +30,9 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/hero/hero.ts` | Movement, collision and which animation plays; `act()` starts a move, `blade()`, `swing` and `onStrike` feed combat |
 | `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |
 | `src/hero/gait.ts` | Walk, run, sidestep and backpedal, driven by real speed so planted feet stay put |
-| `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging ponytail |
+| `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging tail of the hood |
 | `src/hero/cloth.ts` | Cape, coat tails and tabard simulation |
+| `src/hero/effects.ts` | Slam burst, eye glow and the embers the hero sheds in a fight |
 | `src/game/health.ts` | Hit points, for the hero and later for enemies |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
