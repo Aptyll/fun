@@ -68,7 +68,7 @@ const AWAKE: Record<Neighbour, (carry: (what: Thing, how: Carry) => Hands, hamme
   ],
   orla: (_, hammers) => [
     { at: { ...KEEPERS.smith }, long: 34, work: 'hammer', does: ['wipe'], ...hammers },
-    { at: by(FORGE, 0, 1.7), long: 12, work: 'warm' },
+    { at: by(FORGE, -0.5, 1.7), long: 12, work: 'warm' },
     { at: { ...KEEPERS.smith }, long: 26, work: 'hammer', does: ['hips'], ...hammers },
     { at: bench(3, 1), long: 18, be: 'sit', seat: BENCH, work: 'twist' },
   ],
@@ -124,10 +124,11 @@ const SUPPER_ENDS: [Neighbour, Spot, number, number][] = [
   ['hale', place(1, 3), 76, 0], ['orla', place(1, 5), 77.4, 0], ['nell', place(0, 6), 79, 1], ['pim', place(1, 12), 80.5, 0], ['linden', place(1, 13), 83, 4], ['thistle', place(1, 9), 104, 1],
 ];
 /** Those who come up the south road later, each with a lantern: from which second, and how far to the side of the road's middle. */
-const LATER: [Neighbour, number, number, number][] = [['wenna', 56, 0.5, 1.15], ['bean', 56.6, -0.5, 1.15], ['nib', 60, 0.2, 1.5]];
+const LATER: [Neighbour, number, number, number][] = [['wenna', 56, 0.5, 1.15], ['bean', 57.6, -0.5, 1.15], ['nib', 60, 0.2, 1.5]];
 const SCENE_ENDS = 63;
 
 const FIST = new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -0.13, 0.02);
+const PASS = 0.85; // metres between two people below which one gives way
 const BODY = 0.3; // metres: how much room a walking villager takes
 
 /**
@@ -256,6 +257,21 @@ export class HearthwickFolk {
       if (!this.people[id].visible || this.lent.has(id)) continue; // whoever borrows somebody moves them too
       this.lives[id].update(dt, hero);
       this.people[id].update(dt, hero);
+    }
+    this.giveWay(dt);
+  }
+  /** Whoever walks steps a little to their right when somebody is in their way, so people pass each other instead of through each other. */
+  private giveWay(dt: number) {
+    const all = Object.entries(this.people) as [Neighbour, Villager][];
+    for (const [id, a] of all) {
+      if (a.arrived || !a.visible || this.lent.has(id)) continue;
+      for (const [, b] of all) {
+        const x = b.pos.x - a.pos.x, z = b.pos.z - a.pos.z, d = Math.hypot(x, z);
+        if (a === b || !b.visible || d > PASS || (x * Math.sin(a.heading) + z * Math.cos(a.heading) < -0.1 && d > PASS / 2)) continue;
+        const go = (1 - d / PASS) * 1.1 * dt;
+        a.pos.x -= Math.cos(a.heading) * go; a.pos.z += Math.sin(a.heading) * go;
+        glide(a.pos, 0, 0, 0.12);
+      }
     }
   }
 
