@@ -25,6 +25,7 @@ export const LEARNED: Record<number, { role: string; second?: true }> = {
 
 /** Share of health and damage each level after the first adds. */
 export const EACH = 0.02;
+
 /** No single enemy counts for more than this on the first walk, so an elite or a boss is worth a good part of a level and not several. */
 const MOST = { enemy: 600, boss: 1500 };
 /** Experience for beating someone with this much health. `times`: how much more health everyone has here than on the first walk. */

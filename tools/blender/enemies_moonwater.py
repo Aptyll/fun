@@ -159,14 +159,5 @@ def nightbloom():
     return f
 
 
-def _with(fn):
-    def go():
-        mats()
-        return fn()
-    return go
-
-
-ALL = {"padcroak": _with(padcroak), "nightbloom": _with(nightbloom)}
-
 if __name__ == "__main__":
-    main(ALL)
+    main({"padcroak": padcroak, "nightbloom": nightbloom}, mats)

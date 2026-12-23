@@ -62,8 +62,8 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/hero/body.ts` | Weight and footing: leaning into every change of speed, feet that hold the ground, and smooth joins between moves |
 | `src/hero/gait.ts` | Walk, run, sidestep and backpedal, driven by real speed so planted feet stay put |
 | `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging tail of the hood |
-| `src/hero/emberguard.ts`, `fallingstar.ts`, `callings.ts` | The two abilities learned on the way (`LEARNED` in `forms.ts` says when): what they do and how they look, and their clips |
-| `src/hero/forms.ts`, `formplay.ts`, `formfx.ts` | Ability forms: the two ways each ability can grow and when choices open; what they do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K, or the right stick pressed in) |
+| `src/hero/emberguard.ts`, `fallingstar.ts`, `callings.ts` | The two abilities learned on the way (`LEARNED` in `src/game/levels.ts` says when): what they do and how they look, and their clips |
+| `src/hero/forms.ts`, `paths.ts`, `formplay.ts`, `formfx.ts` | How abilities grow (`docs/ABILITIES.md`): the rules of sparks and steps; the steps all abilities share; what the shapes do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K, or the right stick pressed in) |
 | `src/hero/cloth.ts` | Cape, coat tails and tabard simulation. Pleats and ornaments finer than its grid come from the model and keep their own shading |
 | `src/hero/effects.ts` | Slam burst, eye glow and the embers the hero sheds in a fight |
 | `src/hero/cloth.ts` | Cape, coat tails and tabard simulation |
@@ -91,7 +91,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/enemies/enemies.ts` | Places a map's fights, wakes enemies in waves and shares out turns to attack. `docs/ENEMIES.md` says how each one fights |
 | `src/enemies/enemy.ts`, `body.ts` | What all enemies share: senses, walking, reactions; joints, planted feet and falling apart |
 | `src/enemies/hazards.ts` | Lobbed shells and lingering mist |
-| `src/boss/` | The Gatewarden, first boss, and in `snuffer/` the last one. Each has a `tuning.ts` with its numbers, lines and place; `events.ts` is what others can listen to. `docs/BOSS.md` and `docs/SNUFFER.md` describe the fights |
+| `src/boss/` | The Gatewarden, first boss, in `harbour/` the Harbourmaster of Golden Reach, and in `snuffer/` the last one. Each has a `tuning.ts` with its numbers, lines and place; `events.ts` is what others can listen to. `docs/BOSS.md`, `docs/HARBOURMASTER.md` and `docs/SNUFFER.md` describe the fights |
 | `src/ui/bossbar.ts` | The boss's name, health and spoken lines, on screen only during its fight |
 | `src/game/health.ts` | Hit points, for the hero and enemies |
 | `src/game/fall.ts` | Zero health: the fall, and rising again at the way in |
@@ -119,6 +119,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `tools/textures/` | Scripts that paint the ground and noise textures, and the leaf sprays tree crowns are built from |
 | `tools/ambience.mjs` | Renders each map's ambience to a WAV and measures its loudness |
 | `tools/check.mjs` | The automatic check on every pull request: starts, walks, attacks, crosses every map, download size. Rules live in `tools/checks/` |
+| `tools/keep-old.mjs` | Run when publishing: keeps the code of versions replaced in the last 12 hours, so an update does not break a game in progress |
 | `tools/atlas/` | Paints the travel map from the running game: `node tools/atlas/render.mjs [place]` with the dev server up, then `python3 tools/atlas/paint.py`. Run it again when a place changes much |
 | `tools/look.mjs` | Guards the look: compares fixed views of all maps with the accepted pictures in `docs/look/` and fails if one got darker, greyer, softer or lost a light. Run it before merging anything visible; `--accept` keeps a new look that is better |
 | `tools/merge-line.mjs` | Merges pull requests labelled `merge`, several tested together. Runs on GitHub, see `.github/workflows/merge.yml` |
@@ -211,12 +212,14 @@ sounds.play('break.wood', { at: crate.pos });   // also gain (dB), pitch (semito
 ```
 
 Blows between fighters, swings, footsteps, loot and screens already have theirs. A map says what its ground sounds like with `footing`, such as
-`{ open: 'snow', path: 'stone' }`. To change or add a sound, edit `tools/sounds/recipes.py`, then:
+`{ open: 'snow', path: 'stone' }`. An enemy's
+sounds follow its states: `src/audio/foes.ts` lists them, and each enemy's file loads only with a map that has it. To change or add a sound, edit `tools/sounds/recipes.py`, or
+`tools/sounds/foes.py` for an enemy (`snuffer.py` for the last boss), then:
 
 ```sh
 pip install numpy scipy                # and ffmpeg
 tools/sounds/fetch_samples.sh          # recordings, kept outside the repository
-python3 tools/sounds/build.py          # writes src/audio/bank/effects.mp3 and effects.json
+python3 tools/sounds/build.py          # writes src/audio/bank; add `foes` or `effects` to do only half
 ```
 
 Keep them warm: `build.py` rounds off any sound with more than 16% of what the ear hears above 3 kHz, and showers of tiny clicks or raw noise read as static.
@@ -230,7 +233,7 @@ The licence and full credits ship in `public/sounds/CREDITS.txt`: keep them.
 For a new sound, a good name is enough:
 
 - `warn.` says a blow is coming. It is never pushed down, and everything else makes room while it sounds. Use it for nothing else, or it stops meaning anything.
-- `enemy.` is what enemies do besides: steps, effort, idle sounds. At most five at once, and the first to give way in a crowd.
+- `enemy.` is what enemies do besides: waking, attacking, being hit, falling apart. At most five at once. Their footsteps are `enemy.step.`: at most two, and the first to give way in a crowd.
 - `boss.`, `hit.`, `break.`, `loot.`, `step.` and `ui.` are the families that exist today. Give a new sound the level its neighbours have in `recipes.py`.
 
 To check a change, record real stretches of play and measure them. Nothing is drawn, so all six scenes take about a minute:

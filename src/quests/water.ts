@@ -35,7 +35,11 @@ const LINES = {
     'Maren said someone would come. She ate two pears, no, three, and left her supper for whoever was next.',
   ],
   thanks: ['That supper is yours. It has been kept warm. Well. It has been kept.'],
-  after: ['Forty-three. Another one has come up. I shall need a longer list.'],
+  after: [
+    ['Forty-three. Another one has come up. I shall need a longer list.'],
+    ['I left the gates open all night. All three. I got up twice to check. Four times.'],
+    ['The table is laid for twelve. Thirteen. I hadn’t counted you.'],
+  ],
 };
 
 /** The three gates, lowest first, in garden axes. */
@@ -90,7 +94,7 @@ export function letItRun({ world, hero, fight, log, sparks, talk, pipe, fx }: He
         talk.say(hester, LINES.thanks, 'Every foe you beat gives you back 3 more health');
       } };
       if (p.step === Step.Unasked) return { lines: LINES.ask, then: () => step(Step.Asked) };
-      return { lines: p.step === Step.Asked ? LINES.going[Math.min(2, next())] : LINES.after };
+      return { lines: p.step === Step.Asked ? LINES.going[Math.min(2, next())] : hester.next(LINES.after) };
     },
   });
 

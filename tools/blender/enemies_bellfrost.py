@@ -224,14 +224,5 @@ def floeguard():
     return f
 
 
-def _with(fn):
-    def go():
-        mats()
-        return fn()
-    return go
-
-
-ALL = {"drumlin": _with(drumlin), "floeguard": _with(floeguard)}
-
 if __name__ == "__main__":
-    main(ALL)
+    main({"drumlin": drumlin, "floeguard": floeguard}, mats)

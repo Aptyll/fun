@@ -1,6 +1,7 @@
 import './theme';
 import css from './hud.css?inline'; // as text, because a strict host allows no style files
 import { onSetting, settings } from '../game/settings';
+import { played } from '../game/clock';
 import type { AbilityInfo, Role } from '../hero/forms';
 import type { Hero } from '../hero/hero';
 import type { Move } from '../hero/moves';
@@ -224,7 +225,10 @@ export class Hud {
     const { hero } = this, { health, energy, forms } = hero;
     if (i === 100) return `<b>Health</b><span>${Math.ceil(health.current)} of ${Math.round(health.max)}</span>`;
     if (i === 101) return `<b>Energy</b>Pays for abilities. Landing attacks brings it back faster.<br><span>${Math.floor(energy.current)} of ${energy.max}</span>`;
-    if (i === 102) { const x = forms.experience; return `<b>Level ${forms.level}</b>${x ? `Each level adds health and damage, and brings a spark or a new ability.<br><span>${Math.floor(x.have)} of ${x.need} experience</span>` : 'The highest there is.'}`; }
+    if (i === 102) {
+      const x = forms.experience, time = played();
+      return `<b>Level ${forms.level}</b>${x ? `Each level adds health and damage, and brings a spark or a new ability.<br><span>${x.have} of ${x.need} experience</span>` : 'The highest there is.'}${time ? `<br><span>Played ${time}</span>` : ''}`;
+    }
     const { slot } = this.places[i], taken = forms.list.find((a) => a.move === slot.move)?.forms.filter((f) => forms.has(f.id)) ?? [], cost = energy.cost(slot.move), wait = hero.lasts(slot.move);
     return `<b>${taken.length === 1 ? taken[0].name : slot.name}</b>${[slot.does, ...taken.map((f) => f.does)].join(' ')}<br><span>${forms.knows(slot.move) ? `${cost ? `${cost} energy` : 'No energy'}, ready after ${wait.toFixed(wait < 10 ? 1 : 0).replace('.0', '')} s` : `Comes at level ${forms.levelOf(slot.move)}`}</span>`;
   }

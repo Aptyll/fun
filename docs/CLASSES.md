@@ -16,10 +16,11 @@ not have yet it borrows from the Emberblade, so it can be built and merged in sm
 
 ## Rules that hold for every class
 
-- **One ability for each role**, on the same keys: `around`, `arrive`, `ahead`, `guard`, `call`, and the dodge. Gear, sets and powers ask `roleOf(move)` and never
-  name a move, and their words use `called('around')`. That is why every power works for every class. Guard and call are learned on the way (`GIFTS` in `src/game/levels.ts`).
-- **Two forms for each ability**, which change its shape and not only its numbers. **Both must work together:** from level 13 on a hero can have the second one
-  as well, and at level 30 has all of them. Neither may replace the other, and neither may make the other pointless. Try every pair.
+- **One or two abilities for each role**, on the same keys: `around`, `arrive`, `ahead`, `guard`, `call`, and the dodge. Gear, sets and powers ask `roleOf(move)` and
+  never name a move, and their words use `called('around')`. That is why every power works for every class. Guard and call are learned on the way, and so are the
+  second abilities, which the player can put on a key instead of the first (`LEARNED` in `src/game/levels.ts`).
+- **Two shapes for each ability**, which change how it moves and not only its numbers. **Both must work together**, because mastery can join them: ask
+  `forms.has(id)` for each on its own. The other steps of a path are shared by all classes, see `ABILITIES.md`.
 - **The skeleton of `tools/blender/hero.py`**, unchanged. Then all walking, rolling, falling and scene clips work, and so do cloaks, mail and belt charms.
 - **Seen from the game's camera**, 47 degrees up: tell-tale shape in the first glance, eyes visible from above, no copy of another class's outline.
 - **Progress is separate.** Each hero has their own gear, quests, abilities and places. Never change a class's id, or that progress is lost.

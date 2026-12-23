@@ -1,4 +1,4 @@
-// Contact sheet of the boss, moment by moment. Usage: node tools/boss.mjs OUT.jpg [move|wake|burst|dazzle|calm|walk] [--part=0] [--times=.2,.6,1] [--zoom=.7] [--size=640x400] [--low=47] [--map=glasswood]
+// Contact sheet of the boss, moment by moment. Usage: node tools/boss.mjs OUT.jpg [move|wake|burst|dazzle|calm|walk|snag] [--part=0] [--times=.2,.6,1] [--zoom=.7] [--size=640x400] [--low=47] [--map=glasswood] [--time=night]
 // Needs playwright and a running `npm run dev`. Time runs in small fixed steps, and only the frames asked for are drawn.
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${flags.map ?? 'autumn'}`);
+await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${flags.map ?? 'autumn'}${flags.time ? `&time=${flags.time}` : ''}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
 const data = await page.evaluate(async ({ move, part, times, zoom, w, h, hx, hz }) => {
   const f = window.fun, { boss, hero } = f;
@@ -27,6 +27,7 @@ const data = await page.evaluate(async ({ move, part, times, zoom, w, h, hx, hz 
     else if (move === 'burst') { b.health.current = 1; b.shift(); }
     else if (move === 'dazzle') { b.lamps.forEach((l) => { l.lit = true; }); b.dazzle(); }
     else if (move === 'calm') { b.health.current = 0; b.soften(); }
+    else if (move === 'snag') { const p = b.posts.standing[0].at, d = Math.hypot(p.x - b.pos.x, p.z - b.pos.z); hero.place(p.x + (p.x - b.pos.x) / d * 1.3, p.z + (p.z - b.pos.z) / d * 1.3, 0); b.heading = Math.atan2(p.x - b.pos.x, p.z - b.pos.z); b.begin('cast'); }
     else if (move !== 'walk') { b.rest = 9; tick(50); b.begin(move); }
   }
   const cols = Math.min(times.length, 3), sheet = document.createElement('canvas'); sheet.width = w * cols; sheet.height = h * Math.ceil(times.length / cols);
@@ -37,6 +38,6 @@ const data = await page.evaluate(async ({ move, part, times, zoom, w, h, hx, hz 
     g.drawImage(document.querySelector('#view'), (i % cols) * w, Math.floor(i / cols) * h, w, h);
   }
   return sheet.toDataURL('image/jpeg', 0.9);
-}, { move, part: +(flags.part ?? 0), times: (flags.times ?? '0.3,0.8,1.05,1.12,1.5,2.2').split(',').map(Number), zoom: +(flags.zoom ?? 0.7), w: width, h: height, hx: +(flags.hx ?? (flags.map === 'glasswood' ? -48.4 : -49.5)), hz: +(flags.hz ?? (flags.map === 'glasswood' ? 0.6 : 9)) });
+}, { move, part: +(flags.part ?? 0), times: (flags.times ?? '0.3,0.8,1.05,1.12,1.5,2.2').split(',').map(Number), zoom: +(flags.zoom ?? 0.7), w: width, h: height, hx: +(flags.hx ?? { glasswood: -48.4, reach: -67.4 }[flags.map] ?? -49.5), hz: +(flags.hz ?? { glasswood: 0.6, reach: -0.6 }[flags.map] ?? 9) });
 writeFileSync(out, Buffer.from(data.split(',')[1], 'base64'));
 await browser.close();
