@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
 import type { Pipeline } from '../render/pipeline';
-import type { Combat, Fighter, Hit } from '../game/combat';
+import type { Combat, Fighter, Hit, Prey } from '../game/combat';
+import { gather } from '../enemies/prey';
 import type { Surface } from '../world/combatfx';
 import { damp, wrap } from '../game/ease';
 import { floorAt } from '../game/ground';
@@ -29,7 +30,7 @@ export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Object3D; /** E
 export interface Ring { x: number; z: number; r: number }
 
 export interface Act<C extends string> { name: C; t: number; speed: number; end: number; cues: [number, () => void][];
-  /** Keeps turning towards the hero until this moment of the clip. */ aim: number; follow?: () => void; then?: () => void }
+  /** Keeps turning towards its target until this moment of the clip. */ aim: number; follow?: () => void; then?: () => void }
 
 /** Seconds the ground glows before a ring leaves it. */
 const GLOW = 0.5;
@@ -68,9 +69,13 @@ export abstract class Boss<C extends string = string> implements Fighter {
   protected travelled = 0;
   protected vel = V();
   protected live: Telegraph[] = [];
-  protected waves: { warn: Telegraph; done: boolean }[] = [];
+  protected waves: { warn: Telegraph; hit: Set<Prey> }[] = [];
   protected later: { t: number; run: () => void }[] = [];
   protected time = 0;
+  private aimed: Prey | null = null; // a companion its next move goes for, or nobody but the hero
+  private chosen = false;            // it has made up its mind about that
+  private since = 0;                 // moves for the hero since the last one for somebody else
+  private readonly around: Prey[] = [];
 
   constructor(protected s: Stage) {}
 
@@ -88,8 +93,31 @@ export abstract class Boss<C extends string = string> implements Fighter {
     return Math.min(damage, Math.max(1, most) * (100 + this.armour) / 100);
   }
 
-  /** Metres from the hero to a point. */
-  protected near(p: { x: number; z: number }) { return Math.hypot(p.x - this.s.hero.pos.x, p.z - this.s.hero.pos.z); }
+  /** Metres from someone to a point, from the hero if nobody is named. */
+  protected near(p: { x: number; z: number }, who: Prey = this.s.hero) { return Math.hypot(p.x - who.pos.x, p.z - who.pos.z); }
+
+  /** Whom it is after. */
+  protected get foe(): Prey { return this.aimed && !this.aimed.down && !this.aimed.health.dead ? this.aimed : this.s.hero; }
+
+  /** Everyone who can be hurt now, the hero first. */
+  protected get prey(): readonly Prey[] { return gather(this.s.hero, this.s.fight, this.around); }
+
+  /** Everyone a warned blow reaches as it lands. */
+  protected under(w: Telegraph, grow = 0) { return this.prey.filter((p) => w.covers(p.pos, grow)); }
+
+  /**
+   * Whom the next move is for: once per move, asked while it closes in. The fight is the hero's, so a companion gets at most every third move,
+   * and an adventurer who only happens to be there gets none, though blows hurt them all the same.
+   */
+  protected quarry(): Prey {
+    if (this.chosen) return this.foe;
+    this.chosen = true;
+    const friends = this.prey.filter((p) => p.company && Math.hypot(p.pos.x - this.ring.x, p.pos.z - this.ring.z) < this.ring.r + 1);
+    this.aimed = friends.length && this.since >= 2 && Math.random() < 0.6 ? friends.reduce((a, b) => (this.near(this.pos, b) < this.near(this.pos, a) ? b : a)) : null;
+    return this.foe;
+  }
+  /** A move for `foe` begins. The next one may be for somebody else. */
+  protected spent() { this.since = this.foe === this.s.hero ? this.since + 1 : 0; this.chosen = false; }
   protected tell(what: BossMoment, move?: string, at?: THREE.Vector3) { tellBoss(what, { boss: this.kind, phase: this.part + 1, move, at }); }
 
   protected ease(seconds: number) { this.from.set(this.pose); this.fade = 0; this.fadeFor = seconds; }
@@ -103,7 +131,7 @@ export abstract class Boss<C extends string = string> implements Fighter {
   /** Moves the current act on by a frame and writes its pose into `want`. Returns the act if it just ended. */
   protected advance(dt: number, a: Act<C>) {
     const { want, travelAt } = this;
-    if (a.t < a.aim) this.turn(dt, this.s.hero.pos, 2.6);
+    if (a.t < a.aim) this.turn(dt, this.foe.pos, 2.6);
     a.t += dt * a.speed;
     sample(this.clips[a.name], a.t, want);
     const step = want[travelAt] - this.travelled;
@@ -138,9 +166,9 @@ export abstract class Boss<C extends string = string> implements Fighter {
     return w;
   }
 
-  protected blow(kind: string, damage: number, push: number, power: number) {
-    const { hero, fight } = this.s, most = (DIFFICULTY.most * hero.health.max * (100 + (hero.armour ?? 0))) / 100;
-    return fight.strike(hero, { from: this, kind, damage: Math.min(most, damage * DIFFICULTY.bossHarm * this.harm), push, power });
+  protected blow(kind: string, damage: number, push: number, power: number, who: Prey = this.s.hero) {
+    const most = (DIFFICULTY.most * who.health.max * (100 + (who.armour ?? 0))) / 100;
+    return this.s.fight.strike(who, { from: this, kind, damage: Math.min(most, damage * DIFFICULTY.bossHarm * this.harm), push, power });
   }
 
   /** Colour of what it kicks up, where that is not stone dust. */
@@ -162,7 +190,7 @@ export abstract class Boss<C extends string = string> implements Fighter {
       this.warn({ shape: 'circle', radius: 1.7 }, at, GLOW);
       this.after(GLOW, () => {
         if (!this.fighting) return;
-        this.waves.push({ warn: this.warn({ shape: 'wave', radius, width: 0.85 }, at, seconds), done: false });
+        this.waves.push({ warn: this.warn({ shape: 'wave', radius, width: 0.85 }, at, seconds), hit: new Set() });
         this.tell('blow', 'wave', at);
       });
     });
@@ -171,7 +199,7 @@ export abstract class Boss<C extends string = string> implements Fighter {
   /** Lets running rings hit, and forgets warnings that are over. */
   protected spread(damage: number) {
     this.waves = this.waves.filter((w) => {
-      if (!w.done && w.warn.covers(this.s.hero.pos, 0.15)) { w.done = true; this.blow('wave', damage, 5, 1.45); }
+      for (const p of this.under(w.warn, 0.15)) if (!w.hit.has(p)) { w.hit.add(p); this.blow('wave', damage, 5, 1.45, p); }
       return w.warn.progress < 1;
     });
     if (this.live.length) this.live = this.live.filter((w) => w.progress < 1);
@@ -203,6 +231,7 @@ export abstract class Boss<C extends string = string> implements Fighter {
     this.waiting = null;
     for (const w of this.live) w.cancel();
     this.live = []; this.waves = []; this.later = [];
+    this.aimed = null; this.chosen = false;
   }
 
   protected turn(dt: number, to: { x: number; z: number }, rate: number) {

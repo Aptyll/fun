@@ -16,7 +16,8 @@ import { ramp, swell } from './track';
 /** The great lamp of Glasswood once the fight is over: where its wick is, and how brightly it burns, 0 to 1. */
 export interface GreatLamp { wick: THREE.Vector3; setLight(k: number): void; /** The small lamps around it. */ setRound?(k: number): void }
 
-const LAMP = { x: -50, z: -3 }, FROM = { x: -41.2, z: 2.2 }, HERE = { x: -45.8, z: 0.4 };
+export const LAMP = { x: -50, z: -3 };
+const FROM = { x: -41.2, z: 2.2 }, HERE = { x: -45.8, z: 0.4 };
 const FACING = -1.45; // toward the lamp, and a little toward the camera
 // seconds: kneels, holds the flame out, lets it go, the lamp takes it, the eyes are dark, the first far light, all glass shines, the eyes open
 const KNEEL = 7, HOLD = 11.0, GO = 14.0, LIT = 17.0, DARK = 21.0, FIRST = 28, ALL = 37, WAKE = 44;
