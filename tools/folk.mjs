@@ -36,7 +36,7 @@ if (frames) {
   const film = async (kind, every) => { for (let i = 0; i < frames; i++) { await page.evaluate(([s, z]) => window.close(s, z), [every, 0.26]); await shot(`${map}-${kind}-${i}`); } };
   await page.evaluate(() => { window.fun.quests.talk.clear(); window.stand(4.4, 2.6); });
   await go(3); await film('wave', 0.17);
-  await page.evaluate(() => { window.fun.quests.errands[0].folk[0].flame = 1; window.fun.quests.log.of(`met:${window.who.def.model}`).step = 1; window.who.cheer(9); });
+  await page.evaluate(() => { const all = window.fun.quests.log.all; for (const [id, done] of Object.entries({ bell: 4, water: 3, ship: 4, glass: 3 })) if (all[id]) all[id].step = done;  window.who.cheer(9); });
   await go(1); await film('cheer', 0.13);
   await go(9); await film('idle', 1.7);
 }
