@@ -31,7 +31,7 @@ export default {
     hero.health.current = hero.health.max;
     return wrong;
   },
-  'a Prismsnail sweeps its beam onto a hero who stands still, and rock stops it': async () => {
+  'a Prismsnail sweeps its beam onto a hero who stands still, and rock stops it until it comes round': async () => {
     const { hero, fight, enemies, warnings, travel, THREE, U } = fun, still = new THREE.Vector3(), start = places.world.map.id;
     await travel('glasswood');
     const plan = places.world.map.encounters.find((e) => e.waves[0].length === 1 && e.waves[0][0].kind === 'prismsnail').waves[0][0], snail = enemies.all.find((e) => e.kind === 'prismsnail' && Math.hypot(e.pos.x - plan.x, e.pos.z - plan.z) < 1);
@@ -51,6 +51,7 @@ export default {
     snail.warning?.cancel(); snail.go('tired');
     run(6);
     if (!wrong && seen.has('beam')) wrong = 'The beam went through rock';
+    if (!wrong) { run(20); if (!seen.has('beam')) wrong = 'It never came round the rock to try again'; }
     await travel(start);
     hero.health.current = hero.health.max;
     return wrong;
