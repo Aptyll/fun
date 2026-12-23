@@ -172,13 +172,13 @@ export class StarStorm implements WorldEvent {
     if (near < s.r + hero.radius * 0.5) fight.strike(hero, { from: null, origin: s.at, kind: 'falling star', damage: hero.health.max * (s.great ? STORM.harmGreat : STORM.harm), push: s.great ? 9 : 5, power: s.great ? 1.8 : 1.2 });
     for (const f of fight.within('enemy', s.at, s.r)) if (f.weight < Infinity) fight.strike(f, { from: null, origin: s.at, kind: 'falling star', damage: f.health.max * STORM.harmFoe, push: 5, power: 1.2 });
     if (near < 24) {
-      fx.billow(s.at, s.r * 1.3, s.great ? 16 : 5);
+      fx.billow(s.at, s.r * 1.3, s.great ? 9 : 5);
       fx.embers(V.copy(s.at).setY(s.at.y + 0.25), s.great ? 60 : 14, { spread: s.r * 0.35, speed: s.great ? 4 : 2.6, color: SILVER, light: 0, size: 0.9 });
       fx.jolt(V.set(0, -(s.great ? 1.8 : 0.45) * (1 - near / 24), 0));
       sounds.play('break.arcane', { at: s.at, pitch: s.great ? -8 : 3 + this.rnd() * 4, gain: s.great ? 2 : -7 });
       if (s.great) sounds.play('slam', { at: s.at, pitch: -6, gain: 2 });
     }
-    this.flare(s.at, s.great ? 1.6 : 0.8 * Math.max(0, 1 - near / 20));
+    this.flare(s.at, s.great ? 0.9 : 0.8 * Math.max(0, 1 - near / 20));
     for (let i = 0, n = s.great ? 9 : 1; i < n; i++) {
       const a = i * 2.4 + this.rnd(), d = i ? 1.1 + 0.33 * i : 0, x = s.x + Math.sin(a) * d, z = s.z + Math.cos(a) * d;
       if (this.stands(x, z)) this.pieces.push({ at: new THREE.Vector3(x, floorAt(x, z), z), size: s.great && !i ? 1.7 : 0.85 + 0.35 * this.rnd(), left: 1, seed: this.rnd(), born: this.t, taken: -1 });

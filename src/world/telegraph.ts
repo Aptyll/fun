@@ -105,7 +105,7 @@ void main(){
   float line = in_*smoothstep(0.10 + px, 0.05, d), glow = exp(-max(d, 0.0)*3.2)*in_, halo = exp(-max(-d, 0.0)*9.0)*(1.0-in_);
   float rim = (1.0-in_)*smoothstep(-0.12, -0.03, d); // dark, so warnings that overlap keep their own outlines
   float fill = in_*smoothstep(-px, px, e), lip = in_*exp(-abs(e)*7.0)*step(0.02, k);
-  float solid = kind == 0 ? 1.0 - 0.72*vSize.w*(1.0 - smoothstep(0.80, 1.0, k)*0.5) : 1.0; fill *= solid; glow *= mix(1.0, solid, 0.5);
+  float solid = kind == 0 ? 1.0 - vSize.w*mix(0.80, 0.62, smoothstep(0.80, 1.0, k)) : 1.0; fill *= solid; glow *= mix(1.0, solid, 0.5);
   float urge = smoothstep(0.72, 1.0, k), blow = step(vTime.y, uTime)*(1.0-after);
   vec3 col; float a;
   if (kind == 3) {

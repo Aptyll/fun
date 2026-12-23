@@ -15,6 +15,7 @@ export interface Parts extends Pick<Ctx, 'pipe' | 'scene' | 'glow' | 'warnings' 
   world(): World;
   /** Everyone who stands on the map. */ folk(): Iterable<{ pos: { x: number; z: number } }>;
   /** Drops a find that comes down from `from`. */ gift(at: THREE.Vector3, from: THREE.Vector3, best: Rarity): void;
+  /** While true nothing begins by itself: the first hour (see quiet.ts). */ quiet?(): boolean;
   /** Id of an event to begin as soon as there is room, from `?event=`. */ asked?: string | null;
 }
 
@@ -149,7 +150,7 @@ export class WorldEvents {
       live.event.update(dt);
       if (boss && !live.event.outcome) { if (live.event.fade) live.event.fade(); else this.close('passed'); }
       if (this.live) { const { outcome } = live.event; if (outcome || live.age > live.event.length) this.close(outcome ?? 'passed'); }
-    } else if (free && !boss && !this.coming && !g.hero.down && (this.wait -= dt) <= 0) {
+    } else if (free && !boss && (g.asked || !g.quiet?.()) && !this.coming && !g.hero.down && (this.wait -= dt) <= 0) {
       if (this.begin(g.asked ?? undefined)) g.asked = null; else this.wait = g.asked ? 2 : SOON;
     }
     const { now } = this;

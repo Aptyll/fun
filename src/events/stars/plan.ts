@@ -23,7 +23,7 @@ export const STORM = {
   /** What one piece gives: embers, and a share of full health. */
   embers: 2, mends: 0.03,
   /** Pieces that make the parting gift magic, rare, or legendary. */
-  gifts: { magic: 5, rare: 14, legendary: 30 },
+  gifts: { magic: 5, rare: 18, legendary: 45 },
 };
 
 /** Ways stars come at the hero. Each gives landing places around (0, 0) and seconds after the first. */
