@@ -65,7 +65,7 @@ export class Moonflowers {
         }
       }
       const breath = 0.5 + 0.5 * Math.sin(t * 1.3 + n * 2);
-      f.halo.power = 0.2 + 0.1 * breath + f.open * 0.16; f.pool.power = 0.16 + f.open * 0.5;
+      f.halo.power = 0.2 + 0.1 * breath + f.open * 0.32; f.pool.power = 0.16 + f.open * 0.5;
       const shown = f.shown + (f.open - f.shown) * (f.shown < 0 ? 1 : 1 - Math.exp(-9 * dt));
       if (Math.abs(shown - f.shown) > 0.0005) { f.shown = shown; this.pose(f); }
     });

@@ -165,10 +165,10 @@ def chest(r):
         a = k * 180 / n
         lid.append(arc(R - 0.05, R + r.uniform(-0.004, 0.006), -w / 2 + 0.02, w / 2 - 0.02, a + 0.7, a + 180 / n - 0.7, "chestwood", 2, 0, 0.008))
     for x, wide in ((-w / 2 + 0.05, 0.13), (-0.33, 0.11), (0.33, 0.11), (w / 2 - 0.05, 0.13)):
-        lid.append(arc(R - 0.02, R + 0.022, x - wide / 2, x + wide / 2, 0, 180, "brass", 10, 0, 0.008))
+        lid.append(arc(R - 0.02, R + 0.022, x - wide / 2, x + wide / 2, 0, 180, "brass", 7, 0, 0.008))
     for s in (-1, 1):  # end boards
         x = s * (w / 2 - 0.07)
-        lid.append(arc(0.0001, R - 0.03, x - 0.02, x + 0.02, 0, 180, "wood", 10, 0, 0))
+        lid.append(arc(0.0001, R - 0.03, x - 0.02, x + 0.02, 0, 180, "wood", 7, 0, 0))
     lid = [xf(xf(o, rot=(0, 90, 0)), rot=(90, 0, 0)) for o in lid]
     for o in lid:
         xf(o, scale=(1, 1, 0.66))
@@ -232,7 +232,7 @@ def signal():
     return p + wick, [lathe([(0.03, 0.96), (0.13, 1.02), (0.14, 1.1), (0.08, 1.22), (0.015, 1.31)], "flame", 8)]
 
 
-def blade(length, wide, curl, mat, cup=0.18, rows=6):
+def blade(length, wide, curl, mat, cup=0.18, rows=4):
     """A leaf or petal standing on its root at the origin, its face toward -Y, curling outward toward the tip."""
     bm, grid = bmesh.new(), []
     for i in range(rows + 1):
@@ -250,13 +250,13 @@ def blade(length, wide, curl, mat, cup=0.18, rows=6):
         for k in range(4):
             q = (a[k], a[k + 1], c[k + 1], c[k])
             bm.faces.new(q if up else q[::-1])
-    return finish(bm, mat)
+    return kit._finish(bm, "part", mat, 0, 1)
 
 
 def moonflower():
     """Stem and leaves with a glowing heart, and one petal that the game sets round it twice. The flower sits 0.62 up."""
-    stem = [tube([(0.05, 0.03, -0.05), (-0.03, 0.02, 0.25), (0, 0, 0.6)], [0.05, 0.04, 0.045], "frond", 7, subdiv=3),
-            lathe([(0.03, 0.54), (0.10, 0.58), (0.12, 0.63), (0.07, 0.67)], "frond", 10), lathe([(0.075, 0.64), (0.085, 0.70), (0.05, 0.78), (0.01, 0.80)], "blue", 10)]
+    stem = [tube([(0.05, 0.03, -0.05), (-0.03, 0.02, 0.25), (0, 0, 0.6)], [0.05, 0.04, 0.045], "frond", 6, subdiv=2),
+            lathe([(0.03, 0.54), (0.10, 0.58), (0.12, 0.63), (0.07, 0.67)], "frond", 8), lathe([(0.075, 0.64), (0.085, 0.70), (0.05, 0.78), (0.01, 0.80)], "blue", 8)]
     for k in range(7):
         big = 0.62 if k % 2 else 0.48
         stem.append(xf(xf(blade(big, 0.15, 0.34, "frond"), rot=(38 + 10 * (k % 3), 0, 0)), (0, 0, 0.02), (0, 0, k * 360 / 7 + 8)))
@@ -265,11 +265,11 @@ def moonflower():
 
 def prism_stand():
     """A turning socket with a cut crystal. Its brass sight points along -Y, where the light leaves."""
-    foot = [cyl(0.36, 0.12, "iron", 10, 0.03, 1), cyl(0.27, 0.16, "red", 10, 0.025, 1, loc=(0, 0, 0.12)), cyl(0.2, 0.3, "iron", 10, 0.02, 1, loc=(0, 0, 0.28)), cyl(0.27, 0.07, "brass", 12, 0.015, 1, loc=(0, 0, 0.56))]
+    foot = [cyl(0.36, 0.12, "iron", 8, 0.03, 1), cyl(0.27, 0.16, "red", 8, 0.025, 1, loc=(0, 0, 0.12)), cyl(0.2, 0.3, "iron", 8, 0, 1, loc=(0, 0, 0.28)), cyl(0.27, 0.07, "brass", 10, 0.015, 1, loc=(0, 0, 0.56))]
     gem = [lathe([(0.03, 0.66), (0.24, 0.98), (0.25, 1.3), (0.14, 1.66), (0.01, 1.86)], "glass", 6), cyl(0.2, 0.09, "red", 10, 0.02, 1, loc=(0, 0, 0.63))]
     for s in (-1, 1):  # two arms carry a ring that the beam passes through
-        gem.append(tube([(s * 0.15, 0, 0.68), (s * 0.33, -0.05, 0.84), (s * 0.33, -0.16, 1.1), (s * 0.2, -0.40, 1.2)], [0.04, 0.034, 0.03, 0.026], "brass", 6, subdiv=3))
-    gem.append(xf(arc(0.15, 0.215, -0.04, 0.04, 0, 360, "brass", 16, 0.008, 0), (0, -0.42, 1.22), (90, 0, 0)))
+        gem.append(tube([(s * 0.15, 0, 0.68), (s * 0.33, -0.05, 0.84), (s * 0.33, -0.16, 1.1), (s * 0.2, -0.40, 1.2)], [0.04, 0.034, 0.03, 0.026], "brass", 5, subdiv=2))
+    gem.append(xf(arc(0.15, 0.215, -0.04, 0.04, 0, 360, "brass", 12, 0, 0), (0, -0.42, 1.22), (90, 0, 0)))
     gem.append(xf(prism([(-0.09, 0), (0.09, 0), (0, 0.17)], 0.05, "red", 0.01, 1), (0, -0.42, 1.43)))
     return foot, gem
 
