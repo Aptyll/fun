@@ -174,23 +174,23 @@ async function play() {
     await until('Clicking the ground did not move the hero', (x) => fun.hero.pos.x < x - 0.3, x);
     await idle();
   });
-  await check('the right button attacks and opens no browser menu', async () => {
+  await check('the right button strikes and opens no browser menu', async () => {
     await mouse(move(w * 0.7, h * 0.5), press(2), lift(2));
-    await until('No attack began', () => fun.hero.doing === 'slash');
-    must(await run(() => !fun.input.isHeld('attack')), 'The game still thinks the button is down');
+    await until('Nothing began', () => fun.hero.doing);
+    must(await run(() => !['attack', 'skill1', 'skill2', 'skill3'].some((a) => fun.input.isHeld(a))), 'The game still thinks the button is down');
     must(await run(() => window.__menus === 0), "The browser's own menu opened over the game");
     await until('The attack never ended', () => !fun.hero.doing, null, 40);
   });
   /** Back to the start: a dodge or two leads onto the teleporter beside it, and its journey would swallow the next keys. */
   const home = () => run(() => { const { spawn } = places.world.map; fun.hero.place(spawn.x, spawn.z, spawn.heading); });
-  await check('Space dodges, Q spins', async () => {
+  await check('Space dodges, F attacks', async () => {
     await home();
     await key.press('space');
     await until('No dodge', () => fun.hero.doing === 'roll');
     await until('The dodge never ended', () => !fun.hero.doing, null, 40);
-    await key.press('q');
-    await until('No spin', () => fun.hero.doing === 'whirl');
-    await until('The spin never ended', () => !fun.hero.doing, null, 40);
+    await key.press('f');
+    await until('No attack', () => fun.hero.doing === 'slash');
+    await until('The swing never ended', () => !fun.hero.doing, null, 40);
   });
   await check('keys are let go when the window loses focus', async () => {
     await home();
