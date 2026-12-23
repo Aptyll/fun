@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { Pipeline } from '../render/pipeline';
+import type { SkyPlan } from '../sky/sky';
 import type { Assets, Skin } from '../world/assets';
 import type { Lamp } from '../world/dress';
 import type { Glimmer } from '../world/fx';
@@ -22,6 +23,19 @@ export interface Mood {
   through: THREE.Color; rim: THREE.Color;
   lamp: THREE.Color; lampPower: number;
   glimmer: Glimmer;
+  // The rest may be left out; src/sky/blend.ts holds the values used then.
+  /** Multiplies reflections. The env colours are baked once per map from `mood`, so a time of day recolours them here. */
+  envTint?: THREE.Color;
+  /** Edge light that keeps characters readable: on the sun's side, and the faint one opposite. */
+  edge?: THREE.Color; edgeBack?: THREE.Color;
+  /** Light on things drawn without shading, such as falling leaves and rain. */
+  airlit?: THREE.Color;
+  /** Warm light the hero casts around them, for the dark. */
+  ember?: THREE.Color;
+  /** Brightness of the map's `lanterns`, which are baked and so cost the same however many there are. */
+  lanternPower?: number;
+  /** Ground fog, when the weather brings it. */
+  fog?: THREE.Color;
 }
 
 /** One place in the game. Add it to src/maps/index.ts and point a neighbour's `leadsTo` at it. */
@@ -44,6 +58,10 @@ export interface MapDef {
   glowPools?: GlowPool[];
   ground: GroundPaint;
   mood: Mood;
+  /** How the light changes over time. Left out, the map keeps `mood` for good. */
+  sky?: SkyPlan;
+  /** More standing lamps, lit through `lanternPower`. The map places the models itself. */
+  lanterns?: Lamp[];
   /** Changes to the shared materials, such as settled snow, and any models only this map uses. */
   skin?: Skin;
   /** Everything specific to the map. Runs after the ground and paving exist. */
