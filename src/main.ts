@@ -207,6 +207,7 @@ async function start() {
   fight.on('act', ({ hero: h, move }) => { if (h === hero && move === 'roll') help.did('dodge'); });
   fight.on('swing', () => help.did('attack'));
   const loot = setupLoot({ A, pipe, scene, glow: fx, camera, fight, combat, hero, input, help, keep }), { screen } = loot;
+  loot.loot.here = world.map.id;
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero, loot.loot) : null;
   // attacks go where the device points; left alone, the hero picks what is in front. A dodge goes the way he is walking
   const strike = (m: Move | 'attack') => {
@@ -283,6 +284,7 @@ async function start() {
     enemies.clear();
     world.dispose();
     world = await World.load(next, pipe);
+    loot.loot.here = next.id;
     enter();
     props = await furnish();
     await enemies.enter(next.encounters);

@@ -140,7 +140,7 @@ export class Hero implements Fighter {
     this.effects.add(this.trail.mesh, this.impact.group, this.fire.group, this.waves.mesh, this.worn.halo);
     this.play = new FormPlay(pipe, this, combat, this.forms, {
       cut: (move, target, how) => this.cut(move, target, how),
-      hasten: (seconds) => { for (const m of ['whirl', 'leap', 'wave'] as const) if (this.again[m]) this.again[m] -= seconds; },
+      hasten: (seconds) => this.hasten(seconds),
     });
     this.effects.add(this.play.group);
     this.forms.watch((opened) => { if (opened) this.play.flare(); });
@@ -167,6 +167,9 @@ export class Hero implements Fighter {
     const wait = this.wait(m);
     return wait ? Math.min(1, Math.max(0, 1 - this.left(m) / wait)) : 1;
   }
+
+  /** Brings every ability back this much sooner. */
+  hasten(seconds: number) { for (const m of Object.keys(WAIT) as Move[]) if (this.again[m]) this.again[m] -= seconds; }
 
   /** Seconds until a move may start again; zero or less when it may. */
   private left(m: Move) { return m === 'leap' && this.play.encore ? 0 : (this.again[m] ?? 0) - this.clock; }

@@ -6,7 +6,7 @@ import { BTN } from '../input/pad';
 import { RARITY } from '../world/combatfx';
 import { compare, strengthened, type Change } from '../loot/compare';
 import { BAG, type Gear } from '../loot/gear';
-import { KINDS, lines, MAX_TEMPER, meltValue, nameOf, powerScale, SLOTS, slotOf, STATS, temperCost, written, type Item, type Slot } from '../loot/items';
+import { aboutOf, lines, MAX_TEMPER, meltValue, nameOf, powerScale, SLOTS, slotOf, STATS, temperCost, written, type Item, type Slot } from '../loot/items';
 import type { Look } from '../loot/look';
 import { POWERS } from '../loot/powertable';
 import { ORDERS, precious, spare } from '../loot/tidy';
@@ -251,11 +251,11 @@ export class GearScreen {
     card.replaceChildren();
     if (!i) { card.append(el('p', 'kind', 'Beaten foes drop gear. Walk over it to pick it up.')); this.legend(); return; }
     card.style.setProperty('--c', RARITY[i.rarity].css);
-    card.append(el('h3', '', nameOf(i)), el('p', 'kind', `${RARITY_NAME[i.rarity]}, level ${i.level}. ${KINDS[i.kind].about}`));
+    card.append(el('h3', '', nameOf(i)), el('p', 'kind', `${RARITY_NAME[i.rarity]}, level ${i.level}. ${aboutOf(i)}`));
     const power = () => {
       if (!i.power) return;
       card.append(el('p', 'power', POWERS[i.power].text(powerScale(i))));
-      if (i.rarity === 'legendary') card.append(el('p', 'lore', POWERS[i.power].lore));
+      if (i.rarity === 'legendary') card.append(el('p', 'lore', POWERS[i.power].lore ?? ''));
     };
     if (typeof this.shown === 'number') {
       const c = compare(i, gear.worn, stats), old = gear.worn[slotOf(i)];
