@@ -7,7 +7,7 @@ export type Pads = Record<string, [number, number, number, number, number][]>;
 
 export interface Kit { geo: Record<string, THREE.BufferGeometry>; mat: THREE.MeshStandardMaterial }
 export interface Assets {
-  stone: Kit; cliffs: Kit; trees: Kit; machines: Kit; hero: Kit;
+  stone: Kit; cliffs: Kit; canyon: Kit; trees: Kit; machines: Kit; hero: Kit;
   pads: Pads; rig: RigData; ground: THREE.Texture; groundN: THREE.Texture; noise: THREE.Texture;
 }
 
@@ -45,13 +45,24 @@ export async function loadAssets(): Promise<Assets> {
     return t;
   };
   const json = async (f: string) => (await fetch(`${base}models/${f}`)).json();
-  const [stone, cliffs, trees, machines, hero, pads, rig, ground, groundN, noise] = await Promise.all([
+  const [stone, cliffs, canyon, trees, machines, hero, pads, rig, ground, groundN, noise] = await Promise.all([
     kit('stone', { ground: 0.55, rim: 0.35 }),
     kit('cliffs', { ground: 0.3, rim: 0.4 }),
+    kit('canyon', {
+      rim: 0.22,
+      // fine break-up for faces the bake is too coarse for, and less sun the deeper the rock goes
+      color: `{
+        vec2 q = vec2(vWPos.x + vWPos.z*0.8, vWPos.y*0.55 + (vWPos.z - vWPos.x)*0.5);
+        float d1 = texture2D(uNoise, q*0.11).r, d2 = texture2D(uNoise, q.yx*0.27).g, d3 = texture2D(uNoise, q*0.75).r;
+        diffuseColor.rgb *= 0.50 + 0.34*d1 + 0.30*d2 + 0.44*d3;
+        diffuseColor.rgb *= 1.0 - 0.45*smoothstep(0.06, 0.0, abs(d2 - 0.5))*smoothstep(0.45, 0.7, d1); // hairline cracks
+        diffuseColor.rgb *= mix(vec3(0.62,0.58,0.70), vec3(1.0), smoothstep(-48.0, -8.0, vWPos.y));
+      }`,
+    }),
     kit('trees', { ground: 0.8, rim: 0.4 }),
     kit('machines', { ground: 0.25, rim: 0.5 }, (m) => { m.emissiveIntensity = 1.25; }),
     kit('hero', { hero: true }, (m) => { m.emissiveIntensity = 4; }),
     json('trees.json'), json('hero.json'), tex('ground.webp', true), tex('ground_n.webp', false), tex('noise.png', false),
   ]);
-  return { stone, cliffs, trees, machines, hero, pads, rig, ground, groundN, noise };
+  return { stone, cliffs, canyon, trees, machines, hero, pads, rig, ground, groundN, noise };
 }

@@ -18,4 +18,5 @@ All models and textures are original.
 - [x] Colour separation between ground, stone and foliage
 - [x] Canyon walls and misty trees across the drop
 - [x] Hit effects, sword trail and loot beams by rarity (`?fx` previews them on practice targets)
+- [x] Canyon scale: full-size crags near the rim, half-size ruins, causeways and trees 35 to 60 m down, mist that thickens with depth
 - [ ] Enemies in the same style, using those effects; item models under the beams

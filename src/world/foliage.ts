@@ -149,9 +149,7 @@ export const TREES: TreeSpot[] = [
   { k: 'treeA', x: -30, z: 14.6, s: 1.05, ry: 2.6 }, { k: 'treeB', x: -39, z: 14, s: 1.0, ry: 5.6 }, { k: 'treeB', x: -25.4, z: -5.4, s: 0.9, ry: 1.3 },
   { k: 'treeA', x: -40.5, z: -9.2, s: 1.1, ry: 0.3 }, { k: 'treeB', x: -49, z: -10, s: 1.0, ry: 2.2, yellow: true }, { k: 'treeA', x: -51.4, z: 2, s: 0.9, ry: 4.1 },
   { k: 'treeC', x: -45, z: 0.4, s: 1.2, ry: 0.7 }, { k: 'treeB', x: -50, z: 16.2, s: 1.1, ry: 3.7 }, { k: 'treeC', x: -34, z: -13.4, s: 1.2, ry: 1.9 },
-  // out in the mist, on top of the far canyon walls
-  { k: 'treeB', x: 27.5, z: -9, y: -9, s: 1.1, ry: 1 }, { k: 'treeA', x: 14, z: -27, y: -12, s: 0.95, ry: 2 }, { k: 'treeC', x: 20.6, z: -26, y: -13, s: 1.3, ry: 3, yellow: true },
-  { k: 'treeB', x: 5.5, z: -26, y: -11, s: 0.95, ry: 4, yellow: true }, { k: 'treeC', x: 24, z: -2.6, y: -4.2, s: 1.4, ry: 5 },
+  // along the rims
   { k: 'treeB', x: -20, z: -16.4, s: 0.9, ry: 1.1 }, { k: 'treeC', x: -7.2, z: 17.8, s: 1.2, ry: 0 }, { k: 'treeB', x: -16, z: 17.6, s: 0.95, ry: 2.9 },
 ];
 

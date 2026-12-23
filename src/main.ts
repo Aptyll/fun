@@ -6,6 +6,7 @@ import { heightAt, TELEPORTER } from './world/layout';
 import { SUN_RECT, sunMap } from './world/light';
 import { buildTerrain } from './world/terrain';
 import { buildFoliage, thinGrass } from './world/foliage';
+import { buildCanyon } from './world/canyon';
 import { buildProps, lampHead, LAMPS } from './world/props';
 import { buildFallingLeaves, buildFx } from './world/fx';
 import { CombatFx } from './world/combatfx';
@@ -26,7 +27,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(27, 1, 4, 140);
+scene.background = new THREE.Color(0.42, 0.34, 0.42); // mist tone, so edges against the open drop blend without a dark outline
+const camera = new THREE.PerspectiveCamera(27, 1, 4, 240);
 const pipe = new Pipeline(renderer, 4);
 
 // --- light rig: low amber sun, violet sky fill, rust bounce from the ground
@@ -92,7 +94,7 @@ async function start() {
   U.uSunRect.value.copy(SUN_RECT);
   scene.environment = environment();
   scene.environmentIntensity = 0.42;
-  scene.add(buildTerrain(A), buildProps(A), buildFoliage(A), buildFallingLeaves());
+  scene.add(buildTerrain(A), buildProps(A), buildCanyon(A), buildFoliage(A), buildFallingLeaves());
   const hero = new Hero(A, pipe);
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);

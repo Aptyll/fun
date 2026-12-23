@@ -24,6 +24,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/world/layout.ts` | The map as data: cliff outline, paths, heights |
 | `src/world/light.ts` | Where sun pools fall: edit the list to move or add light |
 | `src/world/combatfx.ts` | Hits, sword trails and loot beams, with one colour table for item rarity. `src/dev/fxpreview.ts` shows how to call it |
+| `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees. Scenery only, no collision or shadows |
 | `src/world/*` | Terrain, foliage, props and effects built from that layout |
 | `src/hero/hero.ts` | Movement, collision and which animation plays; `act()` starts a move, `blade()`, `swing` and `onStrike` feed combat |
 | `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |

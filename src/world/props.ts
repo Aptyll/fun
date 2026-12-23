@@ -6,7 +6,7 @@ import { instanced, place, type Placement } from './scatter';
 export const LAMPS: [number, number, number][] = [[-9.6, 6.6, 0.5], [-21.6, 2.4, 2.6], [-29.2, 9.6, 0.9], [-39.4, -3.6, 4.0]];
 export const lampHead = ([x, z, ry]: [number, number, number]) => new THREE.Vector3(x + Math.cos(ry) * 0.76, heightAt(x, z) + 2.4, z - Math.sin(ry) * 0.76);
 
-/** Everything hard: cliffs, ruins, machinery and the drowned structures in the mist. */
+/** Everything hard: the plateau rim, ruins and machinery. */
 export function buildProps(A: Assets): THREE.Group {
   const root = new THREE.Group(), r = rng(1234);
   const bag = new Map<Kit, Record<string, Placement[]>>();
@@ -101,36 +101,8 @@ export function buildProps(A: Assets): THREE.Group {
   mach('wreck', -44.6, -6.0, -0.4, 1.3, -0.3, 2.1); mach('ring_post', -37, 11.4, 2.2, 1.2, -0.05, 0.7); mach('ring_post', -28.4, -13.2, 1.2, 1.1, -0.05, 0.7);
   for (const l of LAMPS) mach('lamp', l[0], l[1], l[2], 1.05, -0.05, 0.45);
 
-  // --- spires, sunken bridges and ruins seen through the mist
-  const far: [string, number, number, number, number][] = [
-    ['spire0', 21.5, 7, 3.2, 1.05], ['spire1', 27, 1.5, -5, 1.2], ['spire1', 24, -21, -9, 1.3], ['spire0', 8, -24, -6, 1.2], ['spire1', 38, -14, -11, 1.5],
-    ['spire0', 17, 18, -7, 1.2], ['spire1', -6, -30, 0, 1.4], ['spire0', -20, -33, 3, 1.4], ['spire1', -38, -36, 1, 1.5], ['spire0', 20, 28, -6, 1.2], ['spire0', 32, -36, -10, 1.6],
-  ];
-  far.forEach(([n, x, z, y, s], i) => put(C, n, place(x, y, z, i * 2.1, s), 0.85));
-  // canyon walls across the drop: big faces turned toward the ruin, fading into the mist
-  const canyon: [number, number, number, number, number][] = [
-    [22.5, 3.5, -0.6, -1.35, 1.25], [23.5, -1.5, -4.2, -1.5, 1.35], [27, -8, -9, -1.2, 1.6], [31, -6, -10, -1.3, 1.6], [29, -15, -12, -0.9, 1.6],
-    [21, -25, -13, -0.45, 1.6], [13.5, -26, -12, -0.1, 1.7], [5, -25, -11, 0.05, 1.6], [-2, -25, -7, 0.2, 1.6], [21, 9.5, -3, -1.6, 1.4], [19, 15.5, -6, -1.9, 1.5],
-  ];
-  canyon.forEach(([x, z, y, ry, s], i) => put(C, `cliff${i % 3}`, place(x, y, z, ry, s), 0.9));
   // a raised shoulder behind the wall gives the clearing a backdrop
   put(C, 'cliff1', place(-1.2, 2.6, -13.6, 0.35, [0.8, 0.9, 0.9])); put(C, 'cliff0', place(-5.4, 3.8, -15.8, 0.1, [0.9, 0.9, 0.9])); put(C, 'cliff2', place(2.2, 0.9, -11.8, 0.5, [0.65, 0.8, 0.7]));
-
-  const bridge = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number) => {
-    const L = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0);
-    for (let t = 0; t < L; t += 1.5) {
-      if (r() < 0.14) continue;
-      const k = t / L, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k, y = y0 + (y1 - y0) * k;
-      for (const o of [-1.1, 0, 1.1]) put(S, pick('block', 5), place(x - Math.sin(ry) * o, y + (o ? 0.5 : 0) + r() * 0.35, z - Math.cos(ry) * o, ry + (r() - 0.5) * 0.2, 1.25), 0.9);
-    }
-  };
-  bridge(16, -34, 34, -16, -17, -23);
-  bridge(17, 6, 38, -8, -21, -18);
-  bridge(26, -20, 38, -30, -19, -17);
-  for (let i = 0; i < 26; i++) {
-    const a = r() * 6.28, q = 2 + r() * 4;
-    put(S, r() < 0.3 ? 'pillar_broken' : pick('block', 5), place(21 + Math.cos(a) * q, -16 - r() * 2, 9 + Math.sin(a) * q, r() * 6.28, 1.3 + r() * 0.8), 0.9);
-  }
 
   for (const [k, b] of bag) for (const [n, list] of Object.entries(b)) root.add(instanced(k.geo[n], k.mat, list, { cell: 22 }));
   return root;

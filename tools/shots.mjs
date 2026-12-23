@@ -18,6 +18,8 @@ const SHOTS = {
   run3: { x: -7, z: 2, h: 1.2, run: 0.896, zoom: 0.2 },
   run4: { x: -7, z: 2, h: 1.2, run: 0.988, zoom: 0.2 },
   run5: { x: -7, z: 2, h: 1.2, run: 1.080, zoom: 0.2 },
+  rim: { x: -10, z: -15.5, h: 2.9, zoom: 1.0 },
+  east: { x: 11, z: -1.5, h: 1.2, zoom: 1.3 },
   south: { x: -3, z: 16, h: 0.4, zoom: 1.1 },
 };
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
