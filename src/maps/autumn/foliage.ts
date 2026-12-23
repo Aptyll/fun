@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { patch } from '../../render/material';
 import type { Assets } from '../../world/assets';
-import { Builder, canopy, col, EMBER, flower, grassMaterial, leaf, leafMaterial, petalMaterial, shuffle, tagged, tuft, UP, YELLOW } from '../../world/foliage';
+import { Builder, canopy, col, crowns, EMBER, flower, grassMaterial, leaf, leafMaterial, petalMaterial, shuffle, tagged, tuft, UP, YELLOW } from '../../world/foliage';
 import { block, rimDist as edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { trodden } from './finds';
 import { instanced, place, type Placement } from '../../world/scatter';
 
 export interface TreeSpot { k: 'treeA' | 'treeB' | 'treeC'; x: number; z: number; s: number; ry: number; y?: number; yellow?: boolean }
-export const TREES: TreeSpot[] = [
+const TREES: TreeSpot[] = [
   // framing trees around the teleporter clearing
   { k: 'treeA', x: -5.8, z: -5.6, s: 1.0, ry: 0.4 },
   { k: 'treeB', x: -0.6, z: 9.6, s: 0.9, ry: 2.2 }, { k: 'treeA', x: 5.2, z: 12.2, s: 0.86, ry: 1.2 }, { k: 'treeB', x: -7.5, z: 12.4, s: 0.95, ry: 4.4 },
@@ -54,12 +54,7 @@ export function buildFoliage(A: Assets): THREE.Group {
     for (const y of [false, true]) {
       const list = spots.filter((t) => !!t.yellow === y).map(at);
       if (!list.length) continue;
-      const crown = canopy(A.pads[k], y ? YELLOW : EMBER, 11, 40, 0.62), group = instanced(crown, leafMat, list, { cell: 24 });
-      for (const m of group.children) {
-        m.onBeforeShadow = () => crown.setDrawRange(0, crown.userData.shadowCount);
-        m.onAfterShadow = () => crown.setDrawRange(0, Infinity);
-      }
-      root.add(group);
+      root.add(crowns(canopy(A.pads[k], y ? YELLOW : EMBER, 11, 40, 0.62), leafMat, list));
     }
     for (const t of spots) block(t.x, t.z, (k === 'treeA' ? 1.15 : k === 'treeB' ? 0.85 : 0.6) * t.s);
   }

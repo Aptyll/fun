@@ -37,7 +37,11 @@ const LINES = {
     'They say a woman found them. Maren. She told them to sit close and wait for a bell. There was no bell. She said there would be.',
   ],
   thanks: ['I’m going to ring it every night now. Sorry. No. I’m not sorry.'],
-  after: ['They’re warm now. Listen to them. So noisy. It’s nice.', 'Go on, little ember. If you get lost, I’ll ring.'],
+  after: [
+    ['They’re warm now. Listen to them. So noisy. It’s nice.', 'Go on, little ember. If you get lost, I’ll ring.'],
+    ['I rang it. Myself. Just once. Then once more.'],
+    ['I made soup. Four bowls. I never needed four bowls before.'],
+  ],
 };
 
 /** Where each of the lost comes from, the way they take to the bell, and where they end up by the cabin. */
@@ -113,7 +117,7 @@ export function ringTheBell({ world, hero, fight, log, sparks, talk, pipe, fx, c
         talk.say(ansel, LINES.thanks, 'Blows hurt you less: armour grows by 10');
       } };
       if (p.step === Step.Unasked) return { lines: LINES.ask, then: () => step(Step.Asked) };
-      return { lines: p.step === Step.Asked ? LINES.asked : p.step === Step.Calling ? LINES.calling : LINES.after };
+      return { lines: p.step === Step.Asked ? LINES.asked : p.step === Step.Calling ? LINES.calling : ansel.next(LINES.after) };
     },
   });
 

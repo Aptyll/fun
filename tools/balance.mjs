@@ -8,12 +8,9 @@
 //   --damage and --health are bonuses as gear would give them (0.2 is +20%).
 // With gear in the game, drops and upgrades are the start of the next fight's strength: hits x and lasts x compare damage and staying power with a hero without gear.
 // The players are guesses (PLAYERS below), not measurements of people. Compare runs with each other rather than trusting one number.
-import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { serve } from './serve.mjs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
+import { builtGame, flags, openBrowser, openGame } from './lib/game.mjs';
 
 /**
  * notice: share of warned blows they respond to. react: seconds until they do, and its spread. lead: how long before the blow they dodge, and its spread.
@@ -31,18 +28,15 @@ const PLAYERS = {
   strong: { notice: 0.92, react: [0.3, 0.06], lead: [0.28, 0.06], busy: 0.95, aim: 0.08, skills: 0.9, rest: 0.6, tempers: true },
 };
 
-const mode = flags.mode ?? 'fights', runs = +(flags.runs ?? 60), names = (flags.skill ?? 'weak,average,careful').split(','), map = flags.map ?? 'autumn';
+const mode = flags.mode ?? 'fights', runs = +(flags.runs ?? 60), skills = (flags.skill ?? 'weak,average,careful').split(','), map = flags.map ?? 'autumn';
 const bonus = { damage: +(flags.damage ?? 0), health: +(flags.health ?? 0) };
 
 const change = flags.try && (await import(pathToFileURL(flags.try))).default.toString();
 
-const server = await serve(0, () => {});
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const game = await builtGame();
+const browser = await openBrowser();
 const open = async () => {
-  const page = await (await browser.newContext({ viewport: { width: 64, height: 36 } })).newPage();
-  page.on('pageerror', (e) => console.error('[pageerror]', e.stack));
-  await page.goto(`http://127.0.0.1:${server.address().port}/?still&soft&map=${map}`);
-  await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 180000 });
+  const page = await openGame(browser, `still&soft&map=${map}`, { width: 64, height: 36, url: game.url });
   if (change) await page.evaluate((c) => { window.change = (0, eval)(`(${c})`); window.change(places.world.map.encounters); }, change);
   await page.evaluate((set) => Object.assign(fun.difficulty, set), Object.fromEntries((flags.set ?? '').split(',').filter(Boolean).map((v) => v.split(':')).map(([k, v]) => [k, +v])));
   await page.evaluate(install);
@@ -239,7 +233,8 @@ function install() {
       const s = sum(hero.stats.now);
       rec.hit = s.hit / BASE.hit; rec.last = s.last / BASE.last;
       if (single) { // begin where the road enters the fight
-        const way = (you.walk(plan.at), null), path = route(plan.at), at = last ? GUARD.from : path.findLast((p) => Math.hypot(p[0] - plan.at[0], p[1] - plan.at[1]) > plan.wake + 1) ?? path[0];
+        you.walk(plan.at);
+        const path = route(plan.at), at = last ? GUARD.from : path.findLast((p) => Math.hypot(p[0] - plan.at[0], p[1] - plan.at[1]) > plan.wake + 1) ?? path[0];
         hero.place(at[0], at[1], Math.atan2(plan.at[0] - at[0], plan.at[1] - at[1]));
       }
       rec.start = null;
@@ -280,7 +275,7 @@ function install() {
 const pages = await Promise.all(Array.from({ length: +(flags.pages ?? 4) }, open)), jobs = [];
 const ids = await (async () => { const n = await pages[0].evaluate(() => window.count); return flags.only ? flags.only.split(',').map(Number) : [...Array(n).keys()]; })();
 
-for (const who of names) for (let r = 0; r < runs; r++) {
+for (const who of skills) for (let r = 0; r < runs; r++) {
   if (mode === 'fights') for (const i of ids) jobs.push({ who, order: [i], single: true, packed: 'packed' in flags });
   else jobs.push({ who, order: mode === 'road' ? [0, 1, 4, 6] : ids, single: false, packed: true });
 }
@@ -291,12 +286,12 @@ await Promise.all(pages.map(async (page) => {
     results.push({ who: j.who, ...r });
   }
 }));
-await browser.close(); server.close();
+await browser.close(); game.close();
 if (flags.json) writeFileSync(flags.json, JSON.stringify(results));
 
 const mean = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length), pct = (v) => `${Math.round(v * 100)}%`, col = (v, n = 9) => String(v).padStart(n);
 const NAMES = { autumn: ['1 lone Rustling', '2 road pack', '3 south Scrapjaw', '4 north path', '5 plaza', '6 ledge below', '7 Gatewarden'], glasswood: ['1 Geodling', '2 Prismsnail', '3 south path', '4 last stand', '5 Great Snuffer'] }[map] ?? [];
-for (const who of names) {
+for (const who of skills) {
   const mine = results.filter((r) => r.who === who);
   console.log(`\n${who}, ${mode}, ${runs} runs${bonus.damage || bonus.health ? `, +${pct(bonus.damage)} damage +${pct(bonus.health)} health` : ''}`);
   console.log(['fight           ', col('falls'), col('seconds'), col('lost'), col('lowest'), col('dodged'), ...(results[0].fights[0].found ? [col('drops'), col('upgrades'), col('hits x'), col('lasts x')] : []), '  where the damage comes from'].join(''));
