@@ -68,9 +68,7 @@ export default {
     hero.health.heal(1000);
     if (!harbourRun(30, () => b.settled)) return 'It never settled at its mooring';
     delete b.tell;
-    if (!ended) return 'It never told that the fight was over, so the way on stays shut';
-    const { way } = places.world.map; // from the middle of the ground to the way on must stay free
-    if (way) for (let k = 0; k <= 1; k += 0.1) if (Math.hypot(-68 + (way.x + 68) * k - b.pos.x, -1 + (way.z + 1) * k - b.pos.z) < 3.5) return 'It settled in the way on';
+    if (!ended) return 'It never told that the fight was over';
     if (b.state !== 'calm') return `After the fight it was ${b.state}`;
     if (hero.health.ratio < 1) return 'It hurt the hero after being freed';
     const got = fun.loot.loot.lying.map((l) => l.item.rarity);

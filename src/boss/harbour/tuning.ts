@@ -38,7 +38,7 @@ export const CAUGHT = 4.6;
 export const PLACE = {
   arena: { x: ARENA.x, z: ARENA.z, r: ARENA.r - 0.5 },
   home: { x: ARENA.x - 4.6, z: ARENA.z - 0.4, heading: 1.2 },
-  /** Where it settles once it is freed: under the north rim, clear of the pier in the west where the way on opens. */
+  /** Where it settles once it is freed: under the north rim, facing the camera, clear of the old pier in the west. */
   rested: { x: ARENA.x, z: ARENA.z - 6.6, heading: 0.15 },
   /** Mooring posts, on the diagonals. */
   posts: [0, 1, 2, 3].map((k) => ({ x: ARENA.x + Math.SQRT1_2 * 5.6 * (k % 2 ? -1 : 1), z: ARENA.z + Math.SQRT1_2 * 5.6 * (k < 2 ? -1 : 1) })),
