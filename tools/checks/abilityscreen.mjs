@@ -89,6 +89,17 @@ export default {
     if (!`${seen}`.startsWith('plain,sweep,unbroken,plain')) return `He showed ${seen.join(', ')}`;
     if (forms.lit('around') || forms.sparks !== 1) return 'Watching placed the spark';
   }),
+  'an ability nobody uses does not hide the sparks that come after it': () => {
+    const { forms } = fun.hero, note = document.getElementById('newability');
+    try {
+      forms.fill({ earned: 160 });
+      if (!note.textContent.includes('Ember guard')) return `At level 3 it said "${note.textContent}"`;
+      forms.fill({ earned: 360 });
+      if (!note.textContent.includes('2 sparks')) return `At level 4 it said "${note.textContent}"`;
+      forms.take('around', 'sweep'); forms.take('ahead', 'fan');
+      if (!note.textContent.includes('Ember guard')) return `With every spark placed it said "${note.textContent}"`;
+    } finally { forms.fill(null); }
+  },
   'a double click makes one choice, not two': () => withAbilities(430000, ({ forms, root }) => {
     for (const detail of [1, 2]) root.querySelector('.card').dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
     if (forms.lit('around') !== 1) return `It lit ${forms.lit('around')} steps`;

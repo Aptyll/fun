@@ -6,11 +6,20 @@ import { setBonus } from './sets';
 import { ORDERS, sorted, type Order } from './tidy';
 
 export const BAG = 18;
+/** Room for gear kept in town. */
+export const STORE = 48;
+
+/** What a trader has out, and foes beaten since it was put there. New goods come when the hero has been busy or has found better things. */
+export interface Stock { items: Item[]; beaten: number; reach: number }
 
 /** What the hero wears and carries, kept in this browser between visits. Changes reach the hero's stats at once. */
 export class Gear {
   worn: Partial<Record<Slot, Item>> = {};
   bag: Item[] = [];
+  /** Left with the storekeeper. */
+  stored: Item[] = [];
+  /** The trader's goods. Kept, so that coming back does not change them. */
+  stock: Stock | null = null;
   /** Dropped or promised, and not picked up yet. Stored too, so closing the game never costs a find. */
   ground: Item[] = [];
   /** Items this version does not know or has no room for. Kept for a visit that does. */
@@ -76,6 +85,39 @@ export class Gear {
     this.gain(gone.reduce((n, i) => n + meltValue(i), 0));
   }
 
+  /** Leaves items from the bag in town, as many as there is room for. Tells how many. */
+  stow(...items: Item[]) {
+    const go = items.filter((i) => this.bag.includes(i)).slice(0, STORE - this.stored.length);
+    if (!go.length) return 0;
+    this.bag = this.bag.filter((i) => !go.includes(i));
+    this.stored.push(...go);
+    go.forEach((i) => this.fresh.delete(i.id));
+    this.changed();
+    return go.length;
+  }
+
+  /** Takes a kept item back into the bag. */
+  fetch(item: Item) {
+    if (!this.stored.includes(item) || this.bag.length >= BAG) return false;
+    this.stored = this.stored.filter((i) => i !== item);
+    this.bag.push(item);
+    this.changed();
+    return true;
+  }
+
+  /** Pays for an item and puts it in the bag. `from` is the list it leaves, in the same breath, so no moment has it twice. */
+  buy(item: Item, price: number, from: Item[]) {
+    const at = from.indexOf(item);
+    if (at < 0 || this.embers < price || this.bag.length >= BAG) return false;
+    from.splice(at, 1);
+    this.embers -= price;
+    this.reach = Math.max(this.reach, item.level);
+    this.bag.push(item);
+    this.fresh.add(item.id);
+    this.changed();
+    return true;
+  }
+
   /** Puts the bag in the order chosen on the gear screen. */
   sort(order = this.order) {
     this.order = order;
@@ -106,7 +148,7 @@ export class Gear {
 
   /** Back to nothing, for a new game. */
   reset() {
-    this.worn = {}; this.bag = []; this.ground = []; this.aside = []; this.embers = this.sinceDrop = this.sinceRare = 0; this.reach = 1; this.known = false;
+    this.worn = {}; this.bag = []; this.stored = []; this.stock = null; this.ground = []; this.aside = []; this.embers = this.sinceDrop = this.sinceRare = 0; this.reach = 1; this.known = false;
     for (const s of SLOTS) this.steps[s] = 0;
     this.fresh.clear();
     this.changed();
@@ -114,7 +156,7 @@ export class Gear {
 
   /** Applies and stores the current state. Call after changing the public fields directly. */
   changed(store = true) {
-    for (const i of [...Object.values(this.worn), ...this.bag]) i.temper = this.steps[slotOf(i)];
+    for (const i of [...Object.values(this.worn), ...this.bag, ...this.stored, ...(this.stock?.items ?? [])]) i.temper = this.steps[slotOf(i)];
     for (const s of SLOTS) { const i = this.worn[s]; this.stats.set(`gear.${s}`, i && bonus(i)); }
     this.stats.set('gear.sets', setBonus(this.worn));
     if (store) this.save();
@@ -122,8 +164,8 @@ export class Gear {
   }
 
   save() {
-    const { worn, bag, ground, aside, embers, steps, reach, sinceDrop, sinceRare, known, order } = this;
-    if (this.keep) write('gear', { version: 1, worn, bag, ground, aside, embers, steps, reach, sinceDrop, sinceRare, known, order });
+    const { worn, bag, stored, stock, ground, aside, embers, steps, reach, sinceDrop, sinceRare, known, order } = this;
+    if (this.keep) write('gear', { version: 1, worn, bag, stored, stock, ground, aside, embers, steps, reach, sinceDrop, sinceRare, known, order });
   }
 
   private load() {
@@ -143,9 +185,12 @@ export class Gear {
     const stow = (i: Item | null) => { if (i) (this.bag.length < BAG ? this.bag : this.aside).push(i); };
     list(o.bag).forEach((x) => stow(known(x)));
     loose.forEach(stow);
+    list(o.stored).forEach((x) => { const i = known(x); if (i) (this.stored.length < STORE ? this.stored : this.aside).push(i); });
     list(o.aside).forEach((x) => stow(known(x)));
     this.ground = list(o.ground).map(known).filter((i): i is Item => !!i);
-    this.embers = count(o.embers); this.reach = Math.max(1, count(o.reach), ...[...Object.values(this.worn), ...this.bag].map((i) => i.level)); // not stored before there was crafting
+    const stock = o.stock as Partial<Stock> | null | undefined;
+    if (stock && typeof stock === 'object') this.stock = { items: list(stock.items).map(revive).filter((i): i is Item => !!i && !ids.has(i.id)), beaten: count(stock.beaten), reach: count(stock.reach) };
+    this.embers = count(o.embers); this.reach = Math.max(1, count(o.reach), ...[...Object.values(this.worn), ...this.bag, ...this.stored].map((i) => i.level)); // not stored before there was crafting
     const steps = o.steps as Record<string, unknown> | undefined;
     if (steps && typeof steps === 'object') for (const s of SLOTS) this.steps[s] = Math.min(MAX_TEMPER, count(steps[s]));
     else { // from when each item had steps of its own: the worn ones pass to their place, and embers spent on the rest come back

@@ -33,6 +33,7 @@ const SETS = {
   mote: still([[0, 'attack']], [0.08, 0.13, 0.17, 0.22, 0.4]),
   glint: still([[0, 'attack'], [0.1, 'attack']], [0.3, 0.36, 0.4, 0.45, 0.6]),
   gleam: still([[0, 'attack'], [0.1, 'attack'], [0.3, 'attack']], [0.6, 0.68, 0.74, 0.8, 0.9]),
+  toss: still([[0, 'attack']], [0.1, 0.18, 0.26, 0.32, 0.42, 0.6]), // with --blade=lamppost-...
   flare: still([[0, 'flare']], [0.12, 0.2, 0.25, 0.32, 0.55]),
   lightstep: still([[0, 'lightstep']], [0.08, 0.14, 0.22, 0.32, 0.5]),
   beam: still([[0, 'beam']], [0.12, 0.24, 0.45, 0.7, 0.9]),
