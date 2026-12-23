@@ -130,7 +130,7 @@ async function start() {
   canvas.addEventListener('webglcontextrestored', () => light.reflect(world.map)); // baked on the graphics card, so it goes when the card is taken away
   const beginning = still ? undefined : world.map.spawn; // pictures and tests want every enemy at once
   void Enemies.fetch(beginning ? Enemies.close(world.map.encounters, beginning) : world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
-  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
+  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, ROUTE, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
@@ -228,7 +228,7 @@ async function start() {
   const SKILLS = hero.forms.list.flatMap((a, i) => (a.role === 'dodge' ? [] : [[`skill${i + 1}` as Action, () => hero.forms.list[i].move] as const])); // a key can change its ability
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move()));
   hud.follow(input);
-  const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
+  const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera, { forge: () => screen.toggle(true), market: (name) => loot.counter.market(name), store: () => loot.counter.store(), gain: (n) => loot.gear.gain(n) });
   world.village?.recall();
   if (quests) quests.talk.danger = () => enemies.heat > 0 || !!boss.now?.fighting;
   quests?.enter(world);
