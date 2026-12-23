@@ -28,6 +28,8 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 
 ## How it is put together
 
+This list is moving. Please add new rows to [docs/CODE.md](docs/CODE.md), and new scripts to [docs/TOOLS.md](docs/TOOLS.md), not here.
+
 | Where | What |
 | --- | --- |
 | `src/render/pipeline.ts` | HDR frame: world, contact shading, layered mist, glow effects, bloom, colour grade |
@@ -115,6 +117,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
 | `src/ui/hud.ts`, `orb.ts` | Health, energy, abilities and experience along the bottom; `docs/HUD.md` says what belongs on screen |
 | `src/hero/energy.ts` | What abilities cost, and how energy comes back |
+| `src/lore/`, `src/ui/book.ts` | Things to find and read, what people left behind, and the book that keeps it (key B). `docs/LORE.md` says how to add one |
 | `src/story/lines.ts` | The story lines players read; `docs/STORY.md` is the story guide. `src/ui/caption.ts` shows each once, `?story` replays them |
 | `src/scenes/` | Story scenes in the game's own world: the opening and the ending. `docs/SCENES.md` shows how to make one |
 | `src/living/` | The living world: villages, traders, hunters and adventurers that look after themselves. Not connected to the game yet. `docs/LIVING_WORLD.md` has the rules and what thousands of worlds showed |
@@ -134,6 +137,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `tools/atlas/` | Paints the travel map from the running game: `node tools/atlas/render.mjs [place]` with the dev server up, then `python3 tools/atlas/paint.py`. Run it again when a place changes much |
 | `tools/look.mjs` | Guards the look: compares fixed views of all maps with the accepted pictures in `docs/look/` and fails if one got darker, greyer, softer or lost a light. Run it before merging anything visible; `--accept` keeps a new look that is better |
 | `tools/merge-line.mjs` | Merges pull requests labelled `merge`, several tested together. Runs on GitHub, see `.github/workflows/merge.yml` |
+| `tools/settle.mjs` | Settles clashes where both sides only added imports or items to the same list. In the middle of a merge: `node tools/settle.mjs` |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison; `--map=bellfrost` for another map |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world, `--wear=cloak-rare,mail-rare` puts gear on |
 | `tools/blender/classes.py`, `portraits.py` | Shapes of the other classes, and the pictures on the choice screen |
