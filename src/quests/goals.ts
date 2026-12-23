@@ -1,5 +1,8 @@
 import { found } from '../props/found';
+import { STEPS } from '../story/firsthour';
+import { AT_GATE, hasHearthwick, hasWick, HEARD, HEARTHWICK, Tale } from './hearthwick';
 import type { Progress, QuestLog } from './log';
+import { villageLit } from './villages';
 
 /** The next step of the main quest: what to do, and who it is for. */
 export interface Goal { aim: string; why: string }
@@ -41,8 +44,23 @@ const GOALS: Record<string, [id: string, next: (p: Progress) => Goal | null]> = 
   }],
 };
 
+/** The road to Hearthwick and the village itself share one story, so either may be reached first. */
+const HOMEWARD: Record<string, (p: Progress) => Goal> = {
+  autumn({ step, found: seen }) {
+    if (villageLit(HEARTHWICK)) return step >= Tale.Onward ? STEPS.oswin : goal('Go back to Hearthwick', 'Its people are home, but Nell is still looking at the road.');
+    if (hasWick()) return goal('Go through the gate to Hearthwick', 'You carry the wick, the cord its great lamp burns on.');
+    return seen.includes(AT_GATE) ? STEPS.gate : STEPS.west;
+  },
+  [HEARTHWICK]({ step, found: heard }) {
+    if (villageLit(HEARTHWICK)) return step >= Tale.Onward ? STEPS.oswin : goal('Talk to Nell', 'She is still looking at the road.');
+    if (hasWick()) return STEPS.light;
+    return heard.includes(HEARD) ? STEPS.wick : goal('Go to the small fire', 'Someone is still here.');
+  },
+};
+
 /** What the player should do next in a land, or null when nothing is left. */
 export function goalOf(map: string, log: QuestLog): Goal | null {
+  if (HOMEWARD[map] && (map === HEARTHWICK || hasHearthwick())) return HOMEWARD[map](log.peek(HEARTHWICK));
   const g = GOALS[map];
   return g ? g[1](log.peek(g[0])) : null;
 }

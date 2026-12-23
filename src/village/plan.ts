@@ -36,6 +36,8 @@ export interface VillageDef {
   /** Which of the homes lights first. */
   first: string;
   people?: Homecomer[];
+  /** Where someone with something to say stands, by name: x, z, heading. */
+  stands?: Record<string, [x: number, z: number, heading: number]>;
   asleep?: Partial<Asleep>;
   cues?: Cues;
 }

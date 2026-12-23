@@ -8,6 +8,34 @@ const fresh = (run) => `(async () => {
   try { return await (${run})(fun); } finally { log.all = was; log.save(); }
 })()`;
 
+/** Runs a check with Hearthwick on the road, as it is with `?hearthwick`. The hero comes back to where they were. */
+const withVillage = (run) => fresh(`async (fun) => {
+  const { MAPS, ROUTE } = places, { hero, quests, input } = fun, from = places.world.map.id, was = [...ROUTE];
+  if (!ROUTE.includes(MAPS.hearthwick)) ROUTE.splice(1, 0, MAPS.hearthwick);
+  const go = async (map) => { await fun.travel(map); await quests.everyone(); fun.enemies.clear(); };
+  const press = () => { input.press('interact', 'desktop'); input.release('interact'); };
+  // talks to someone, giving these answers in order where they are offered, and otherwise the last one; says what was heard
+  const speak = (who, ...answers) => {
+    const f = quests.folk.find((f) => f.def.name === who), said = [], { talk } = quests;
+    if (!f) return who + ' is not here';
+    hero.place(f.pos.x + 1, f.pos.z + 1.4, 0); press();
+    for (let i = 0; i < 40 && talk.with; i++) {
+      said.push(talk.lines[0]);
+      if (!talk.chat) { press(); continue; }
+      const { choices } = talk.chat;
+      (choices.find((c) => c.text === answers[0] && answers.shift()) ?? choices[choices.length - 1]).pick();
+      talk.settle();
+    }
+    return talk.with ? who + ' never stops talking' : said.join(' ');
+  };
+  let t = 100;
+  const wait = (s) => { for (let i = 0; i < s * 30; i++) { places.world.village?.update(1 / 30, t); quests.update(1 / 30, (t += 1 / 30)); } };
+  const had = quests.talk.memory.all; quests.talk.memory.all = new Set();
+  fun.found.fill([]);
+  try { return await (${run})({ ...fun, go, speak, press, wait, free: () => fun.found.add('boss/gatewarden'), p: () => quests.log.of('hearthwick') }); }
+  finally { quests.talk.memory.all = had; fun.found.fill([]); ROUTE.splice(0, ROUTE.length, ...was); await fun.travel(from); }
+}`);
+
 export default {
   'every step of every land says what to do and why': fresh(({ quests }) => {
     const was = quests.map, seen = new Set();
@@ -61,4 +89,66 @@ export default {
     if (!q.done || gains !== 1) return `Done: ${q.done}, given ${gains} times`;
     if (!make().done || gains !== 2) return 'The next visit forgets it';
   }),
+
+  'Hearthwick, in the order of the road: Barnaby, the Gatewarden, the lamp, Nell': withVillage(async ({ go, speak, press, wait, free, p, quests, hero, villages }) => {
+    const aims = [], note = () => aims.push(quests.goal?.aim), health = hero.health.max;
+    await go('autumn'); note();
+    if (!speak('Barnaby', 'What happened here?', 'How did you get out?', 'I’ll light the lamp.', 'Accept').includes('shut') || p().step !== 1) return 'Barnaby did not give the task';
+    hero.place(-44, 6, 0); wait(0.1); note();
+    if (!speak('Barnaby').includes('West')) return 'Barnaby does not say where to go';
+    free(); note();
+    if (!speak('Barnaby').includes('gate open')) return 'Barnaby does not notice the open gate';
+    await go('hearthwick'); note();
+    const v = places.world.village;
+    hero.place(v.lamp.x + 1, v.lamp.z + 1, 0); press();
+    if (!villages.villageLit('hearthwick')) return 'The lamp did not take the flame';
+    if (v.lit) return 'It burned before it caught';
+    if (quests.goal) return 'The guide talks over the lighting';
+    wait(v.cues.end + 1);
+    if (!v.awake) return 'The village did not wake';
+    if (hero.health.max !== health + 20) return `Health went from ${health} to ${hero.health.max}`;
+    note();
+    if (!speak('Nell', 'I’ll look for him.').includes('Oswin')) return 'Nell did not speak of Oswin';
+    wait(0.1);
+    if (p().step !== 2) return 'Nell did not ask about Oswin';
+    note();
+    if (new Set(aims).size !== 6 || aims.some((a) => !a)) return `The guide said: ${aims.join(' / ')}`;
+    if (!quests.log.restored('hearthwick') || !quests.log.restored('autumn')) return 'The travel map shows it dark';
+    await go('hearthwick');
+    if (!places.world.village.awake) return 'It is dark again on the next visit';
+    if (!quests.folk.some((f) => f.def.name === 'Barnaby')) return 'Barnaby never came home';
+    await go('autumn');
+    if (quests.folk.length) return 'Barnaby is in two places';
+  }),
+
+  'Hearthwick first, by portal: the lamp says what is missing, and nothing is lost': withVillage(async ({ go, speak, press, wait, free, p, quests, hero, villages }) => {
+    await go('hearthwick');
+    const v = places.world.village, atLamp = () => { hero.place(v.lamp.x + 1, v.lamp.z + 1, 0); press(); };
+    atLamp();
+    if (villages.villageLit('hearthwick')) return 'It burns without its wick';
+    if (!quests.talk.shout?.line.includes('wick')) return 'Nobody says why it does not burn';
+    quests.talk.update(0);
+    if (!document.querySelector('#talk').textContent.includes('wick, love')) return 'The words about the wick are hidden behind the label of the lamp';
+    wait(5);
+    if (!speak('Nell', 'What happened here?', 'I’ve come to light the lamp.', 'Accept').includes('Gatewarden') || p().step !== 1) return 'Nell does not say who has the wick';
+    wait(0.1);
+    if (!quests.goal.why.includes('Amber Cliffs')) return `The guide says "${quests.goal.aim}"`;
+    free();
+    atLamp();
+    if (!villages.villageLit('hearthwick')) return 'It did not burn with the wick';
+    await go('hearthwick');
+    if (!places.world.village.awake) return 'Leaving during the lighting lost it';
+    if (!quests.goal.aim.includes('Nell')) return 'After leaving, nobody sends the hero to Nell';
+  }),
+
+  'an old save that lit the road and freed the Gatewarden still gets to light Hearthwick': withVillage(async ({ go, speak, free, quests, hero, villages }) => {
+    Object.assign(quests.log.of('road'), { step: 2, found: [0, 1, 2, 3] });
+    free();
+    await go('autumn');
+    if (places.world.flame.slice(0, 4).some((f) => f.value < 1)) return 'The lamps they lit went out';
+    if (!speak('Barnaby', 'I’ll light the lamp.', 'Accept').includes('That was never you')) return 'Barnaby does not know that the gate is open';
+    if (villages.villageLit('hearthwick') || !quests.goal.aim.includes('Hearthwick')) return 'It is not sent to the village';
+  }),
+
+  'without the village the Amber Cliffs keep their first quest': fresh(({ quests }) => (quests.goal.aim.includes('Barnaby') && !places.ROUTE.includes(places.MAPS.hearthwick) ? undefined : 'It changed already')),
 };

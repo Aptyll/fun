@@ -117,7 +117,7 @@ async function start() {
   canvas.addEventListener('webglcontextrestored', () => light.reflect(world.map)); // baked on the graphics card, so it goes when the card is taken away
   const beginning = still ? undefined : world.map.spawn; // pictures and tests want every enemy at once
   void Enemies.fetch(beginning ? Enemies.close(world.map.encounters, beginning) : world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
-  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
+  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, ROUTE, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
@@ -249,7 +249,7 @@ async function start() {
   const sign = document.querySelector<HTMLElement>('#sign')!;
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let armed = true, travelling = false; // armed: the hero has been off the pad since the last jump
-  const travel = async (next: MapDef) => {
+  const travel = async (next: MapDef, to = next.arrive) => {
     await Promise.all([loadAssets(next.skin), Enemies.fetch(next.encounters)]); // download before letting go of the old map, so a lost connection leaves it standing
     loot.leave();
     events.leave();
@@ -271,8 +271,8 @@ async function start() {
     spare(next.skin);
     if (!still) await hurry(Promise.race([refine(), wait(2500)])); // sharpen what this map brought while the veil is down
     await pipe.warm(scene, fx, camera);
-    hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
-    home = next.arrive;
+    hero.place(to.x, to.z, to.heading);
+    home = to;
     input.reset(); armed = false;
     eye.jump(hero.pos.x, hero.pos.z);
     if (!still) void prefetch(after(next).skin);
@@ -282,13 +282,13 @@ async function start() {
   loot.loot.here = world.map.id;
   journey.arrive(world.map.id);
   for (const m of ROUTE) if (visited(m.name)) journey.arrive(m.id); // places seen before the game kept this list
-  const jump = async (next: MapDef) => {
+  const jump = async (next: MapDef, to?: MapDef['arrive']) => {
     travelling = true;
     sign.style.opacity = '0';
     loading.lower(next.loading);
     try {
       await wait(450); // the veil closes first
-      await travel(next);
+      await travel(next, to);
       journey.arrive(next.id, true);
       sign.textContent = walk.now > 1 ? `${next.name}, walk ${walk.now}` : next.name;
       caption.arrive(next.name);
@@ -321,7 +321,7 @@ async function start() {
   bossEvents.addEventListener('end', (e) => { if (freedOf(world.map.id) === `boss/${(e as BossEvent).detail.boss}`) openGate(); });
   const portal = (dt: number) => {
     if (preview) return;
-    for (const w of ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting)) consult();
+    for (const w of ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting)) { const next = after(world.map); if (next.village) void jump(next, next.spawn); else consult(); } // a road that ends at a village's gate goes on inside it
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7 && !hero.down;
     if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
     if (on && world.charge === 0) loadAtlas();
