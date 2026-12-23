@@ -76,6 +76,18 @@ Average player, Golden Reach, falls on the whole way (`--party=N`, 8 to 10 runs 
 
 They used to deal about 3% of all damage each, because the hero's gear is not counted in their blows and they are often busy walking. Now it is 10 to 15%, so company helps a little and never plays the game for anyone.
 
+### With beaten parts that stay beaten at every boss, 11:50 UTC
+20 runs each, whole maps. The Dunedelver now does 14 damage, was 17, because its bursts were what stopped weak players in Golden Reach. The Harbourmaster and the Bellwether move about 6% faster and rest a third less.
+
+| Average player | Falls (middle run) | At the boss |
+| --- | --- | --- |
+| Bellfrost, before the faster Bellwether | 2.4 (2) | 1 of 5 first tries lost, with it faster |
+| Golden Reach | 2.6 (3) | 0.25 |
+| Glasswood | 2.5 (2) | 1.6 |
+
+A careful player: Golden Reach 0.1 (8 runs), no first try lost at the Bellwether (20) or the Harbourmaster (16). A weak player still falls 17 times in Golden Reach, 10 of them in the last ordinary fight, and gives up there.
+That fight's line-up is the next thing to change.
+
 ### Weapons, level 1 to 30
 Damage a second against one enemy that stands still, a common weapon, no other gear. A weapon's own damage and speed are `times` in `src/loot/items.ts`, so they
 multiply everything else. As `more` they were added to the level bonus and slow weapons fell behind: the cleaver from 94% of the greatsword to 85%.
