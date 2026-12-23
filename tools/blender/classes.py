@@ -236,7 +236,6 @@ def lantern_head():
     lat = lambda prof, mat, sides=8, **k: lathe(prof, mat, sides, loc=tuple(o), **k)
     p.append(lat([(0.05, -0.10), (0.105, -0.085), (0.140, -0.045), (0.160, -0.025), (0.160, 0.0), (0.135, 0.015)], "gold", bevel=0.004))
     p.append(lat([(0.128, 0.010), (0.150, 0.12), (0.150, 0.20), (0.128, 0.285)], "void"))
-    p.append(lat([(0.001, 0.016), (0.1385, 0.016), (0.1435, 0.040)], "core"))  # the fire's bed, seen as a bright line under the eyes
     for i in range(1, 7):  # ribs of the glass, none across the face
         a = math.radians(51.43 * i)
         q = [Vector((math.sin(a) * r, -math.cos(a) * r, z)) + o for r, z in ((0.140, 0.005), (0.162, 0.12), (0.162, 0.20), (0.140, 0.290))]
@@ -252,7 +251,8 @@ def lantern_head():
     p.append(lat([(0.128, 0.285), (0.150, 0.300), (0.150, 0.330), (0.120, 0.360)], "gold", 24))
     p.append(lat([(0.062, 0.500), (0.068, 0.520), (0.044, 0.545), (0.030, 0.575), (0.001, 0.590)], "gold", 16))
     p.append(tube([o + Vector((0.058 * math.sin(TAU * i / 20), 0, 0.635 + 0.058 * math.cos(TAU * i / 20))) for i in range(21)], [0.0115] * 21, "gold", 7, subdiv=1, cap=False))
-    p += eyes(o + Vector((0, -0.158, 0.135)), 0.060, 1.2, 4)
+    dot = [(0.027 * math.sin(TAU * i / 14), 0.037 * math.cos(TAU * i / 14)) for i in range(14)]  # round and friendly, as in sage.py
+    p += [xf(prism([(s * x, z) for x, z in dot][::s], 0.012, "eye", 0.002), loc=o + Vector((s * 0.058, -0.160, 0.142)), rot=(-6, s * 8, 0)) for s in (1, -1)]
     lean = Matrix.Translation(o) @ Matrix.Rotation(math.radians(-13), 4, "X") @ Matrix.Translation(-o)  # looks up a little
     for q in p[1:]:
         q.data.transform(lean)

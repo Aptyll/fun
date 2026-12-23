@@ -57,6 +57,11 @@ export default {
         if (visit(c) === !!c.spot.sealed) say(`chest "${c.spot.id}" ${c.spot.sealed ? 'opened through its seal' : 'did not open'}`);
       }
       for (const p of P.puzzles) {
+        if (p.body?.kind === 'ice') { // a chest frozen in ice: ordinary blows must free it
+          for (let n = 0; n < 12 && p.chest.sealed; n++) hit(p.chest.pos, 1.7);
+          if (!visit(p.chest)) say(`breaking the ice does not open "${p.chest.spot.id}"`);
+          continue;
+        }
         const what = p.bells ? 'bells' : p.lamps ? 'lanterns' : MAPS[id].props.puzzles.find((q) => q.opens === p.chest.spot.id).kind;
         const parts = p.bells ?? p.lamps ?? p.parts;
         for (const o of parts) if (!near(o.pos.x, o.pos.z, 1.3)) say(`part of the ${what} at ${o.pos.x.toFixed(1)}, ${o.pos.z.toFixed(1)} is out of reach`);

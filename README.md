@@ -35,6 +35,10 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/render/shadow.ts` | Sun shadows: still scenery is drawn once and kept, moving things every frame |
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
 | `src/maps/` | One folder per map. `map.ts` says what a map consists of; `autumn/plan.ts` holds the outline, paths, sun pools, lamps and crags |
+| `src/maps/bellfrost/warmspring.ts` | The Warm Spring, Bellfrost's hidden cove: steaming mineral pools that heal (`balm` in a map's definition) and a chest frozen in ice |
+| `src/maps/moonwater/shelf.ts`, `shelfplan.ts` | The Gate Behind the Water, Moonwater's hidden shelf: a moon gate and a chest behind a waterfall that parts round the hero (`parts` in world/brook.ts) |
+| `src/world/pools.ts` | Mineral pools for any map: ground, rims, water and steam from a list of basins |
+| `src/props/frozen.ts` | A chest in a block of ice that blows crack open; `kind: 'ice'` in a map's puzzles |
 | `src/maps/autumn/ledge.ts` | Summer's Ledge, a hidden garden 6 m below the south rim: outline, stair, planting, spring, its fight and the chest that fight unseals. Pieces come from `tools/blender/refuge.py`. `hidden` in a map's definition gives such a place its line of story; `tools/checks/hidden.mjs` walks to it |
 | `src/maps/bellfrost/` | Bellfrost. `plan.ts` holds the outline, lanterns, far crags and the lit road below; `sky.ts` its day, with northern lights in the ice at night. Its cliffs and the snow lying on every stone, roof and rail are models from `tools/blender/peaks.py`; run `peaks.py caps` again after changing the stone, frost or machines kit |
 | `src/maps/moonwater/` | Moonwater Gardens. `plan.ts` holds terraces, pools and stairs on the garden's own axes; `water.ts` draws the mirror water and falls, and can be reused with other pools |
@@ -49,6 +53,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/props/` | Breakables, chests, and the bell and lantern puzzles. A map lists its own in `props` (see `plan.ts`; `src/maps/autumn/finds.ts` is an example). One draw call for all of them |
 | `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees, from the map's plan. Scenery only, no collision or shadows |
 | `src/game/flight.ts` | Everything that flies and strikes: arrows, bolts of light. Swept collision, piercing, homing, scenery in the way. Knows nothing about looks |
+| `src/classes/wayfinder/` | The archer: stances and moves (`moves.ts`), abilities and their numbers (`abilities.ts`), what flies and strikes (`craft.ts`), string and arrows (`bow.ts`), leaves. |
 | `src/world/ribbons.ts` | Streaks of light behind things that fly, all in one draw call |
 | `src/world/rock.ts` | Layered sandstone drawn over the baked cliffs. Used by the Amber Cliffs through `skin.dress`; another map can opt in with `bedded(1.4)` |
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
@@ -62,8 +67,9 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/hero/body.ts` | Weight and footing: leaning into every change of speed, feet that hold the ground, and smooth joins between moves |
 | `src/hero/gait.ts` | Walk, run, sidestep and backpedal, driven by real speed so planted feet stay put |
 | `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging tail of the hood |
-| `src/hero/emberguard.ts`, `fallingstar.ts`, `callings.ts` | The two abilities learned on the way (`LEARNED` in `forms.ts` says when): what they do and how they look, and their clips |
-| `src/hero/forms.ts`, `formplay.ts`, `formfx.ts` | Ability forms: the two ways each ability can grow and when choices open; what they do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K, or the right stick pressed in) |
+| `src/hero/emberguard.ts`, `fallingstar.ts`, `callings.ts` | The two abilities learned on the way (`GIFTS` in `src/game/levels.ts` says when): what they do and how they look, and their clips |
+| `src/hero/forms.ts`, `formplay.ts`, `formfx.ts` | Ability forms: the two ways each ability can grow and when choices open; what they do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K, or the right stick pressed in), see `docs/ABILITY_SCREEN.md` |
+| `src/practice/` | The yard where the hero shows an ability on straw targets while that screen is open |
 | `src/hero/cloth.ts` | Cape, coat tails and tabard simulation. Pleats and ornaments finer than its grid come from the model and keep their own shading |
 | `src/hero/effects.ts` | Slam burst, eye glow and the embers the hero sheds in a fight |
 | `src/hero/cloth.ts` | Cape, coat tails and tabard simulation |
@@ -95,15 +101,16 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/ui/bossbar.ts` | The boss's name, health and spoken lines, on screen only during its fight |
 | `src/game/health.ts` | Hit points, for the hero and enemies |
 | `src/game/fall.ts` | Zero health: the fall, and rising again at the way in |
-| `src/ui/skillrow.ts` | The abilities the hero has learned, beside the health bar, filling up as they become ready |
 | `src/items/art.ts` | Item art by kind and rarity, such as `greatsword-rare`: icon address, blade for the hero's hand, model lying on the ground |
 | `src/ui/screens.ts`, `theme.css` | Opening, closing and pausing for anything that covers the world, and its look. `docs/MENUS.md` has the markup |
+| `src/game/levels.ts`, `src/game/walk.ts`, `src/enemies/roam.ts` | Levels 1 to 30, walking the road again with tougher enemies, and the packs that roam then: `docs/LEVELS.md` |
 | `src/ui/atlas.ts`, `src/game/journey.ts` | The travel map a teleporter opens, and which places have been reached |
 | `src/world/way.ts` | The second portal, at the far end of a map |
 | `src/ui/title.ts`, `pause.ts`, `options.ts`, `credits.ts` | The title over the living world, the pause menu, settings and credits. The name is in `src/game/name.ts`; `?play` skips the title |
 | `src/game/settings.ts` | What the player chose, such as picture quality, remembered in the browser |
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
-| `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
+| `src/ui/hud.ts`, `orb.ts` | Health, energy, abilities and experience along the bottom; `docs/HUD.md` says what belongs on screen |
+| `src/hero/energy.ts` | What abilities cost, and how energy comes back |
 | `src/story/lines.ts` | The story lines players read; `docs/STORY.md` is the story guide. `src/ui/caption.ts` shows each once, `?story` replays them |
 | `src/scenes/` | Story scenes in the game's own world: the opening and the ending. `docs/SCENES.md` shows how to make one |
 | `src/input/gamepad.ts` | Controllers: sticks and buttons (`pad.ts`), moving through screens marked `data-screen` (`padmenu.ts`), vibration (`rumble.ts`), and `<button-hint for="attack">` labels plus the button layout (`hints.ts`) |
@@ -127,6 +134,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `tools/blender/classes.py`, `portraits.py` | Shapes of the other classes, and the pictures on the choice screen |
 | `tools/worn.mjs` | Every rarity of worn gear from the game camera |
 | `tools/abilities.mjs` | Contact sheets of every ability form among enemies |
+| `tools/hud.mjs` | The on-screen display in several states and window sizes |
 | `tools/quest.mjs` | Plays the first quest from start to finish, checks each step and takes pictures |
 | `tools/quests.mjs` | Plays the quests of the four later maps on foot, checks every step and takes pictures |
 | `tools/folk.mjs` | Photographs a friendly character on its map: talking, waving, celebrating, at rest |
@@ -135,6 +143,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `tools/balance.mjs` | Imagined players, from weak to careful to strong, play a map many times and it prints how hard each fight was. Targets are in `docs/BALANCE.md` |
 | `tools/boss.mjs`, `bossbot.mjs` | Contact sheets of each boss move, and a test player that fights it many times and prints how it went |
 | `tools/gamepad.mjs` | Checks controller support with a simulated controller |
+| `tools/practice.mjs` | The ability screen, and every ability as the hero shows it there |
 | `tools/gear.mjs` | The gear screen with a full bag, in several states and sizes |
 | `tools/legends.mjs` | Every power of a legendary or regional item at work, in a row of pictures |
 | `tools/arms.mjs` | Each item held, shouldered and lying under its loot beam |
@@ -149,7 +158,8 @@ Each map's own items come from `tools/blender/finds.py [map ...]`, one kit for e
 ## Download size
 
 Commit plain `.glb` files from Blender. `npm run build` packs everything in `public/models` by itself (`tools/pack.ts`): shapes are compressed, and
-each large texture is split into a small copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play.
+each large texture is split into a small copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play, compressed on the
+graphics card to save memory (see docs/PERFORMANCE.md).
 The build prints the totals. `npm run dev` skips all of this and loads the plain files.
 
 - Load models with `kit()` from `src/world/assets.ts`, or `openModel()` from `src/world/model.ts` for anything with its own structure. Published models are packed,
@@ -173,16 +183,17 @@ Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps
 
 ## Music
 
-Six original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
+Seven original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
 one, built on the same call upside down. *Sparks on the Road* is the fight theme: Amber Road's waltz at a gallop, in two layers that the game
 fades between as a fight grows. *The Gatewarden* is the boss: the upside-down call as something heavy and sad, in three parts, with an ending
-where both forms of the tune meet. *One Flame* is the ending, written second by second to its scene.
+where both forms of the tune meet. *The Great Snuffer* is the last boss, a heavy waltz for a lamp on three legs: the call A, D, E, F, put out
+on its last note, with a second layer that fades as its lamps go out. Freed, it leaves that note unplayed for the next piece. *One Flame* is the ending, written second by second to its scene.
 *First Light* is Bellfrost's own theme, a slow carol on the same call. Maps are given their pieces in `WALKS` at the top of `src/audio/music.ts`, and a
 map's theme downloads only on that map. Maps without one share Amber Road and Above the Mist.
 
 `src/audio/music.ts` moves between them. Fights start on the next beat of the exploration piece and leave at the end of a bar. The game calls
 `music.fight(heat)` every frame while the hero is hunted (blows count by themselves), `music.won()` when the last enemy falls, and
-`music.gatewarden(step)` for the boss. Staged scenes call `music.scene(name)`, and `music.scene(null)` when cut short. `src/audio/score.json` holds the beat and cue times and is written by `build.py`.
+`music.bossFight(who, step)` for a boss; one without a piece in `BOSSES` borrows the Gatewarden's. Staged scenes call `music.scene(name)`, and `music.scene(null)` when cut short. `src/audio/score.json` holds the beat and cue times and is written by `build.py`.
 
 To change a piece, edit its file in `tools/music/`, then:
 
@@ -237,8 +248,9 @@ For a new sound, a good name is enough:
 To check a change, record real stretches of play and measure them. Nothing is drawn, so all six scenes take about a minute:
 
 ```sh
-node tools/mix.mjs --out=/tmp/mix                # or one scene: explore, rain, boss, travel, menus, loot. --watch=warn.,hurt picks sounds to follow
-python3 tools/mix_report.py /tmp/mix             # needs numpy and scipy
+node tools/mix.mjs --out=/tmp/mix                # or one scene: explore, rain, boss, harbour, heron, snuffer, snow, water, desert, crystal, travel, menus, loot. --watch=warn.,hurt picks sounds to follow
+python3 tools/mix_report.py /tmp/mix             # says TOO SHARP past the limits below. Needs numpy and scipy
+python3 tools/mix_report.py public/music/*.mp3   # the same limits for finished recordings, and where each is sharpest
 ```
 
 | What | Aim |

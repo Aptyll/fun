@@ -5,6 +5,7 @@
   Drumlin     hand drums                   Geodling    knocking stones and a celesta
   Floeguard   deep glass and creaking ice  Dunedelver  a double bass under the sand
   Padcroak    bubbles and a wooden frog    Galewing    a music box and canvas wings
+  Ruinbound   timpani and wood blocks      Lampwright  felt piano and a low hand bell
 
 None of them has a voice. Noah on the first version: "it sounds like static and very sharp". It was made of leaves, sand and showers of clicks, so:
 the instrument carries the sound and noise only colours it, a warning is a few notes and a held tone, never a rattle, and `soft` keeps every take dark
@@ -550,3 +551,103 @@ def _(k):  # the mainspring lets go, and the tune falls down the stairs
 
 @sound('enemy.step.galewing', 3, -34, spread=.05, most=2, gap=.6)
 def _(k): return low(canvas(-2 + k, .2), 900)
+
+
+# ---------------------------------------------------------------- Ruinbound: a timpano in its chest, wood blocks and heavy stone, all slow and very low
+def kettle(pitch=0, seconds=.6): return cut(high(bend(src('timpani-hit'), pitch), 50), seconds)
+def slab(k, pitch=0, seconds=.4): return low(cut(high(bend(src('break-rock'), pitch - k), 70), seconds), 900)
+def block(pitch=0, seconds=.25): return low(cut(bend(src('note-wood_block'), pitch - 14), seconds), 1600)
+
+
+@sound('enemy.ruinbound.wake', 1, -21, spread=.02, most=1)
+def _(k):  # a heap of stone stands up, block by block, and the drum answers
+    return room(mix(*[late(t, mix(g * slab(i % 3, -8 + 2 * i, .4), .5 * g * block(2 * i))) for i, (t, g) in enumerate(((.05, .5), (.42, .65), (.78, .8)))], late(1.1, kettle(-5, .8))), .16)
+
+
+@sound('warn.ruinbound.slam', 1, -18, spread=.01, most=2)
+def _(k):  # a stone hauled up: five drum notes, each higher and sooner, over a tone that climbs
+    return room(mix(quicken(1.23, 5, lambda i, f: kettle((-7, -5, -2, 0, 5)[i], .35), .75), .45 * grow(tone(1.23, 38, 57, 1.3), 1.23)), .08)
+
+
+@sound('warn.ruinbound.sweep', 1, -18, spread=.01, most=2)
+def _(k):  # wood blocks and no drum: tok, tok, tok-tok
+    return mix(quicken(.93, 5, lambda i, f: block(2 * i, .2), .7), .5 * grow(tone(.94, 45, 52), .94), .25 * grow(hush(.94, 200, 700, 406), .94))
+
+
+@sound('warn.ruinbound.ridge', 1, -18, spread=.01, most=2)
+def _(k):  # three even calls of the drum, and the ground hums
+    return room(mix(*[late(t, g * kettle(p, .45)) for t, g, p in ((0, .8, -5), (.4, .9, -5), (.8, 1, 2))], .5 * grow(tone(1.14, 45, 45, 1, (1, .5, .3, .15)), 1.14)), .1)
+
+
+@sound('enemy.ruinbound.slam', 2, -15, spread=.02, most=2)
+def _(k):  # the blow, then its chest falls open and the drum inside rings on: strike now
+    return room(mix(.5 * thump(115, 38, .34), .8 * slab(k, -8, .7), .9 * kettle(-8 - k, 1.0), late(.4, .5 * kettle(4, .5)), late(.75, .4 * kettle(4, .6))), .2)
+
+
+@sound('enemy.ruinbound.sweep', 1, -20, spread=.03, most=2)
+def _(k): return mix(.8 * low(bend(skip(src('whoosh_big-thump'), .02), -5), 1200), .5 * block(-3, .3))
+
+
+@sound('enemy.ruinbound.open', 1, -17, spread=.02, most=1)
+def _(k):  # knocked off balance: a tumble, and a drum that sinks
+    return room(mix(.8 * slab(0, -6, .5), late(.2, .5 * block(3)), late(.38, .4 * block(-1)), late(.08, glide(src('timpani-hit'), .9, 3, -5))), .16)
+
+
+@sound('enemy.ruinbound.hit', 3, -26, spread=.03, most=2, gap=.9)
+def _(k): return mix(.6 * slab(k, -6 + 2 * k, .16), .8 * block((0, 3, -2)[k], .16))
+
+
+@sound('enemy.ruinbound.end', 1, -18, spread=.02, most=1, gap=.1)
+def _(k):  # it comes apart block by block, and the drum has the last word
+    return room(mix(*[late(.24 * i, (1 - .14 * i) * mix(slab(i % 3, -8 + i, .5), .5 * block(5 - 2 * i))) for i in range(5)], late(1.25, .9 * kettle(-10, 1.2))), .2)
+
+
+@sound('enemy.step.ruinbound', 3, -31, spread=.04, most=1, gap=.6)
+def _(k): return mix(.4 * slab(k, -10, .2), .8 * kettle(-12 + k, .2))
+
+
+# ---------------------------------------------------------------- Lampwright: a felted piano, a low hand bell, and breath on a flame
+def felt(note, seconds=.5): return bell('felt_piano', note, seconds)
+def handbell(note, seconds=.6): return low(bell('hand_bell', note, seconds), 2600)
+def breath(k=0, seconds=.3): return low(high(cut(bend(src('blow-puff'), -8 + k), seconds), 150), 1100)
+
+
+@sound('enemy.lampwright.wake', 1, -24, spread=.02, most=2)
+def _(k):  # the lamp is lit: a breath, two soft notes, and its bell
+    return room(mix(.6 * breath(2), late(.3, .8 * felt(D5)), late(.52, .8 * felt(A5 - 3)), late(.8, .6 * handbell(D5, .9))), .16)
+
+
+@sound('warn.lampwright.toss', 1, -19, spread=.01, most=2)
+def _(k):  # three sparks, so three pairs of notes going up
+    return mix(steps(.69, (D5, A4, E5, B4, A5, D5), 'felt_piano', .4, .85), .3 * grow(tone(.69, 57, 69), .69))
+
+
+@sound('enemy.lampwright.toss', 3, -25, spread=.02, most=3, gap=.05)
+def _(k): return mix(.7 * felt((D5, E5, FS5)[k], .35), .5 * breath(4 + k, .25))
+
+
+@sound('enemy.lampwright.spark', 3, -24, spread=.03, most=3, gap=.05)
+def _(k): return room(mix(.7 * felt((A4, B4, D5)[k], .4), .5 * thump(190, 95, .08), .3 * breath(k, .25)), .1)
+
+
+@sound('warn.lampwright.flash', 1, -18, spread=.01, most=2)
+def _(k):  # the flame is turned right up: one held tone that climbs fast, and the bell shaken under it
+    return mix(.8 * grow(tone(.79, 57, 76, 1.6), .79), quicken(.76, 4, lambda i, f: .6 * handbell(A4, .3), .8))
+
+
+@sound('enemy.lampwright.flash', 1, -19, spread=.02, most=2)
+def _(k): return room(mix(.7 * low(bend(src('fire-whoosh'), -5), 1500), .4 * thump(180, 70, .14), .6 * handbell(D5, .9), .5 * felt(A4, .8)), .2)
+
+
+@sound('enemy.lampwright.dark', 2, -20, spread=.02, most=1)
+def _(k):  # its light goes out: a puff, and two notes down. The others can be hurt now.
+    return room(mix(.7 * breath(3), .8 * felt(A4, .5), late(.2, .9 * felt((D4, E4)[k], .8))), .14)
+
+
+@sound('enemy.lampwright.hit', 3, -27, spread=.03, most=2, gap=.9)
+def _(k): return mix(.8 * felt((D5, B4, A4)[k], .25), .4 * thump(200, 120, .06))
+
+
+@sound('enemy.lampwright.end', 1, -21, spread=.02, most=2, gap=.1)
+def _(k):  # a lantern set down for good, and one last low bell
+    return room(mix(.5 * breath(1), *[late(.16 * i, (1 - .15 * i) * felt(n, .6)) for i, n in enumerate((A5 - 3, D5, A4))], late(.62, .7 * handbell(D5, 1.3))), .2)

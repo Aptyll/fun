@@ -1,7 +1,8 @@
 """Measures the recordings made by tools/mix.mjs: loudness of each group, sudden jumps, crowding, and how well the watched sounds (warnings) are heard.
-Usage: python3 tools/mix_report.py DIR [scene ...]      (needs numpy, scipy)"""
+Usage: python3 tools/mix_report.py DIR [scene ...]   or, for finished recordings:   python3 tools/mix_report.py public/music/*.mp3      (needs numpy, scipy, ffmpeg)"""
 import json
 import os
+import subprocess
 import sys
 
 import numpy as np
@@ -56,18 +57,36 @@ def heard(w, rest):
     return float((W > R * 10 ** -.2)[strong].mean()) if strong.any() else 0.0
 
 
+def soft(x):
+    """How sharp and how much like static it is: shares of what the ear hears (A-weighted) above 3 and 6 kHz, and noisiness (0 a pure tone, 1 white noise)."""
+    f, p = signal.welch(x.mean(1), SR, nperseg=4096)
+    q = f ** 2
+    a = p * (12194 ** 2 * q ** 2 / ((q + 20.6 ** 2) * np.sqrt((q + 107.7 ** 2) * (q + 737.9 ** 2)) * (q + 12194 ** 2))) ** 2 + 1e-30
+    k = (f > 200) & (f < 10000)
+    sharp, hiss, noisy = a[f > 3000].sum() / a.sum(), a[f > 6000].sum() / a.sum(), np.exp(np.log(p[k] + 1e-20).mean()) / (p[k].mean() + 1e-20)
+    return f'{100 * sharp:10.1f}% {100 * hiss:11.2f}% {noisy:10.3f}' + ('   TOO SHARP' if sharp > .16 or hiss > .03 or noisy > .15 else '')
+
+
+def tapes(files):
+    """The softness of finished recordings, such as the music, and of their sharpest five seconds."""
+    for f in files:
+        x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ar', str(SR), '-ac', '2', '-f', 'f32le', '-'], capture_output=True, check=True).stdout, 'f4').reshape(-1, 2)
+        parts = [x[i:i + 5 * SR] for i in range(0, max(1, len(x) - 5 * SR), 5 * SR // 2)]
+        loud = max((p ** 2).mean() for p in parts)
+        worst = max((p for p in enumerate(parts) if (p[1] ** 2).mean() > loud / 100), key=lambda p: float(soft(p[1]).split('%')[0]))
+        print(f'{os.path.basename(f):32}{soft(x)}\n{f"   sharpest, from {worst[0] * 2.5:.0f} s":32}{soft(worst[1])}')
+
+
 def main(d, only):
-    for name in ['explore', 'rain', 'boss', 'travel', 'menus', 'loot', 'snow', 'water', 'desert', 'crystal', 'snuffer', 'elites']:
-        if not os.path.exists(f'{d}/{name}.f32') or only and name not in only:
-            continue
+    for name in only or sorted(f[:-4] for f in os.listdir(d) if f.endswith('.f32')):
         x = np.fromfile(f'{d}/{name}.f32', 'f4').reshape(-1, 12)
         log = json.load(open(f'{d}/{name}.json'))
         S = {g: x[:, 2 * i:2 * i + 2] for i, g in enumerate(GROUPS)}
         P = {g: power(s) for g, s in S.items()}
-        print(f'\n== {name}, {len(x) / SR:.0f} s\n{"":10} overall  loudest moment   peak')
+        print(f'\n== {name}, {len(x) / SR:.0f} s\n{"":10} overall  loudest moment   peak   above 3 kHz  above 6 kHz  noisiness')
         for g in GROUPS:
             if P[g].max() > 1e-9:
-                print(f'{g:10} {overall(P[g]):6.1f}  {-.691 + db(over(P[g], 4).max()):8.1f}   {20 * np.log10(np.abs(S[g]).max() + 1e-9):13.1f}')
+                print(f'{g:10} {overall(P[g]):6.1f}  {-.691 + db(over(P[g], 4).max()):8.1f}   {20 * np.log10(np.abs(S[g]).max() + 1e-9):13.1f}  {soft(S[g])}')
         dry = sum(S[g] for g in GROUPS[1:5])
         n = len(x) // HOP
         held = db((dry[:n * HOP] ** 2).reshape(n, -1).mean(1)) - db((S['mix'][:n * HOP] ** 2).reshape(n, -1).mean(1))
@@ -118,4 +137,7 @@ def main(d, only):
         print(f'laptop speakers: {overall(power(small["mix"])) - overall(P["mix"]):+.1f} dB overall. Headphones: left minus right {db((l ** 2).mean()) - db((r ** 2).mean()):+.1f} dB, both sides alike {np.corrcoef(l, r)[0, 1]:.2f}')
 
 
-main(sys.argv[1], sys.argv[2:])
+if sys.argv[1].endswith(('.mp3', '.wav', '.ogg')):
+    tapes(sys.argv[1:])
+else:
+    main(sys.argv[1], sys.argv[2:])

@@ -18,6 +18,8 @@ ice
 glasswood
 gatewarden
 snuffer
+heron
+millstone
 harbourmaster
 peaks
 barnaby
@@ -28,3 +30,6 @@ umber
 finds
 refuge
 errands
+wayfinder
+bows
+sage

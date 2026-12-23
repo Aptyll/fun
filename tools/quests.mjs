@@ -42,7 +42,7 @@ const follow = (word) => page.evaluate((word) => {
   return false;
 }, word);
 const spot = () => page.evaluate(() => { const { x, z } = window.fun.hero.pos; return [+x.toFixed(1), +z.toFixed(1)]; });
-const bubble = () => page.evaluate(() => { const b = document.querySelector('#talk'); return b.classList.contains('on') ? b.textContent : ''; });
+const bubble = () => page.evaluate(() => { const b = document.querySelector('#talk'), w = document.querySelector('#converse:not([hidden])'); return w ? w.textContent : b.classList.contains('on') ? b.textContent : ''; });
 const quest = (id) => page.evaluate((id) => ({ ...window.fun.quests.log.of(id) }), id);
 const stats = () => page.evaluate(() => ({ ...window.fun.hero.stats.now, now: window.fun.hero.health.current }));
 const picture = async (n, zoom = 1, wait = 0.04) => { if (flags.pictures && !flags.pictures.split(',').includes(n)) return; await go(wait, undefined, undefined, { zoom, show: true }); await page.waitForTimeout(250); await page.screenshot({ path: `${out}/quest-${map}-${n}.jpg`, quality: 92, type: 'jpeg' }); };
