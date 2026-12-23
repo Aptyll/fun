@@ -85,12 +85,12 @@ export class Floeguard extends Enemy {
         const reach = (AHEAD + WIDE * 0.5) * size, near = d < reach;
         this.travel(near ? Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * 0.35) : Q.copy(to), d > 9 ? 3.2 : 1.7);
         if (hero.down) { this.wait = 1; break; }
-        if (this.bored >= PATIENCE && d < 3.2 * size && off < 0.8 && this.arena.turn(this)) {
+        if (this.bored >= PATIENCE && d < 3.2 * size && off < 0.8 && this.arena.turn(this, [SHOVE])) {
           this.bored = 0;
           this.warning = warnings.start({ shape: 'fan', radius: 3 * size, arc: 0.85 }, this.pos, this.heading, SHOVE);
           this.go('shove');
           sounds.play('step.stone', { at: this.pos, pitch: -6, gain: 4 });
-        } else if (near && off < 0.7 && this.wait < 0 && this.arena.turn(this)) {
+        } else if (near && off < 0.7 && this.wait < 0 && this.arena.turn(this, [LIFT])) {
           this.warning = warnings.start({ shape: 'circle', radius: WIDE * size }, this.landing(), 0, LIFT);
           this.go('swing');
           sounds.play('chest.creak', { at: this.pos, pitch: -7 });

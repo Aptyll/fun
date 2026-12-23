@@ -48,7 +48,7 @@ export class Padcroak extends Enemy {
     switch (this.state) {
       case 'wake':
         this.face = facing;
-        if (this.age > 0.6) { this.go('stalk'); this.pause = rnd() * 0.3; }
+        if (this.age > 0.6) { this.go('stalk'); this.pause = rnd() * 0.3; if (this.eager) this.wait = 0; }
         break;
       case 'stalk': {
         this.face = facing;
@@ -62,9 +62,9 @@ export class Padcroak extends Enemy {
         }
         this.pause -= dt;
         if (hero.down) { this.wait = 1; break; }
-        if (d < 2.6 && this.flopWait < 0 && this.arena.turn(this)) { this.squat(); break; }
+        if (d < 2.6 && this.flopWait < 0 && this.arena.turn(this, [SQUAT + FLIGHT])) { this.squat(); break; }
         if (d > 3 && d < LONG - 0.6 && this.wait < 0) {
-          if (Math.abs(hero.pos.y - this.pos.y) < 0.7 && clearWay(this.pos, hero.pos, 0.2) && this.arena.turn(this)) {
+          if (Math.abs(hero.pos.y - this.pos.y) < 0.7 && clearWay(this.pos, hero.pos, 0.2) && this.arena.turn(this, [SWELL])) {
             this.go('swell');
             this.warning = warnings.start({ shape: 'lane', length: LONG, width: 1.05 }, this.pos, facing, SWELL);
             sounds.play('chest.creak', { at: this.pos, pitch: -9 });

@@ -47,6 +47,8 @@ export const POOLS: Pool[] = [
   { u: [-52, 2.6], v: [7.5, 21], y: LOWER, depth: 0.5 },
 ];
 export const waterLevel = (p: Pool) => p.y - SUNK;
+/** Metres the drowned lawn (the lowest water) has sunk, 0 to about 0.35. Set it at any time: the surface, its shore, its reflection, the lilies and the falls follow. */
+export const drained = { value: 0 };
 
 /** Where water leaves a terrace over the cliff edge. */
 export const BRINKS: { u: number; v: number; w: number }[] = [{ u: -19.4, v: 20.2, w: 3.8 }, { u: -5.4, v: 18.6, w: 3.0 }];
@@ -54,12 +56,16 @@ export const BRINKS: { u: number; v: number; w: number }[] = [{ u: -19.4, v: 20.
 export const CHANNEL = { u: -20, half: 0.42, v: [-52, -9.75] as P2, y: UPPER + 5.8 };
 
 export const BRIDGE = { u: -20, v: 0 };
+/** The great wheel in the canal, under the aqueduct's fall. `turning` runs from 0, still, to 1, full speed. */
+export const WHEEL = { u: -20, v: -5.2, axle: 2.6 }, turning = { value: 1 };
+/** The round gate at the head of the upper stairs. */
+export const GATE = { u: -34, v: -11.1 };
 export const URNS: P2[] = [[-40.4, -5.2], [-27.6, -5.2], [-40.4, 5.4], [2.6, -6.4], [-16.7, 2.9]];
 export const bridgeRise = (du: number) => 0.8 * (1 - Math.min(1, Math.abs(du) / 3.3) ** 2);
 
 /** True on stairs and the bridge, where nothing should grow. */
 export const built = (u: number, v: number) =>
-  (Math.abs(u - BRIDGE.u) < 3.7 && Math.abs(v - BRIDGE.v) < 2) || STAIRS.some((s) => Math.abs(u - s.u) < 2.5 && v > s.v - 0.9 && v < s.v + 2.7);
+  (Math.abs(u - BRIDGE.u) < 3.7 && Math.abs(v - BRIDGE.v) < 2) || (Math.abs(u - GATE.u) < 4.6 && Math.abs(v - GATE.v) < 0.8) || (Math.abs(Math.abs(u - WHEEL.u) - 2.7) < 1 && Math.abs(v - WHEEL.v) < 1.8) || STAIRS.some((s) => Math.abs(u - s.u) < 2.5 && v > s.v - 0.9 && v < s.v + 2.7);
 
 /** 0 on dry land, 1 at the full depth of a pool. */
 function dip(p: Pool, x: number, z: number, u: number, v: number, off: number): number {
@@ -120,7 +126,7 @@ const sun = (u: number, v: number, r: number, k: number): SunPool => { const [x,
 /** Moonlight between the crowns, placed so it leads along the water. */
 export const MOON_POOLS: SunPool[] = [
   sun(-1.5, 0, 4.6, 0.95), sun(-9, -4.6, 5.2, 1), sun(-13, 1, 3.4, 0.7), sun(6, -4, 3, 0.7), sun(-2.4, 5, 3.4, 0.75), sun(-9, -11, 4, 0.8),
-  sun(-20, -2.4, 4.6, 0.95), sun(-20.4, -13, 4.4, 0.9), sun(-26, 1, 3, 0.7), sun(-34, 0, 7.4, 1), sun(-33.5, -13.4, 4.4, 0.85), sun(-45, -5, 5, 0.9),
+  sun(-20, -2.4, 4.6, 0.95), sun(-19.6, -6.2, 4.2, 0.95), sun(-34, -10.6, 3.6, 0.9), sun(-41.5, -14, 3.4, 0.75), sun(-20.4, -13, 4.4, 0.9), sun(-26, 1, 3, 0.7), sun(-34, 0, 7.4, 1), sun(-33.5, -13.4, 4.4, 0.85), sun(-45, -5, 5, 0.9),
   sun(-47, 2, 4.6, 0.85), sun(-9.6, 12, 4.6, 0.9), sun(-20, 13.4, 5.4, 1), sun(-31, 15, 4.8, 0.85), sun(-38, 11.4, 4.4, 0.85), sun(-2, 13, 4.4, 0.8), sun(-45, 14, 4.4, 0.8),
 ];
 
@@ -134,6 +140,8 @@ export const CRAGS: CanyonPlan['crags'] = [
   { k: 'crag0', x: 26, y: -50, z: -88, ry: 0.4, s: 0.8, trees: 9, top: 'tower0', ts: 0.5, tr: 0.4 },
   { k: 'crag1', x: 50, y: -48, z: -92, ry: 0.3, trees: 12 }, { k: 'crag2', x: -64, y: -34, z: -52, ry: 0.3, s: 0.9, trees: 8, top: 'tower1', ts: 0.55, tr: 0.2 },
 ];
+/** Crags with a spring on top: which one, how far to the side of its middle, and how wide the fall is. */
+export const SPRINGS: [number, number, number][] = [[0, -1.5, 2.4], [1, 2, 3], [3, 0, 2.6], [4, 1, 2]];
 export const ROADS: CanyonPlan['roads'] = [
   { a: [28, -50.6, -83], b: [38.5, -48.6, -48] }, { a: [22, -51, -86], b: [-17, -40, -73], gap: [0.38, 0.58] }, { a: [28, -34.5, -33], b: [46, -38, -46], gap: [0.42, 0.7] },
 ];
