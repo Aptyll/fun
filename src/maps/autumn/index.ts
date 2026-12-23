@@ -10,7 +10,7 @@ import { FIND_POOLS, FINDS } from './finds';
 import { buildFoliage } from './foliage';
 import { buildFallingLeaves } from './leaves';
 import { buildLedge, LEDGE_FIGHT, LEDGE_FIRE, LEDGE_FOUND, LEDGE_POOLS, ledgeGround, ledgeWater, onLedge } from './ledge';
-import { CRAGS, LAMPS, LANTERNS, LAYOUT, ROADS, SUN_POOLS } from './plan';
+import { CRAGS, LAMPS, LANTERNS, LAST_LIGHT, LAYOUT, ROADS, SUN_POOLS } from './plan';
 import { buildProps } from './props';
 import { autumnSky } from './sky';
 import { WILDLIFE } from './wildlife';
@@ -54,7 +54,7 @@ export const autumn: MapDef = {
   lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS, ...LEDGE_POOLS], fires: [LEDGE_FIRE], ground, props: FINDS, encounters: [...ENCOUNTERS, LEDGE_FIGHT],
   wildlife: WILDLIFE,
   skin: { own: { refuge: { ground: 0.25, rim: 0.35, tall: true }, paving: { rim: 0.2 } }, dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR), machines: { ground: 0.25, rim: 0.6, lit: 0.3, color: BLEACHED } } },
-  mood, sky: autumnSky(mood), lanterns: LANTERNS,
+  mood, sky: autumnSky(mood), lanterns: LANTERNS, lastLight: LAST_LIGHT,
   hidden: [LEDGE_FOUND],
   build: (A) => [
     buildProps(A, [...LAMPS, ...LANTERNS]),
