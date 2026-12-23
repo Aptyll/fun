@@ -37,6 +37,7 @@ export default {
     const plan = places.world.map.encounters.find((e) => e.waves[0].length === 1 && e.waves[0][0].kind === 'prismsnail').waves[0][0], snail = enemies.all.find((e) => e.kind === 'prismsnail' && Math.hypot(e.pos.x - plan.x, e.pos.z - plan.z) < 1);
     const seen = new Set(), run = (seconds) => { for (let i = 0; i < seconds * 60; i++) { t += 1 / 60; U.uTime.value = t; warnings.update(t); hero.update(1 / 60, t, still); hero.health.current = hero.health.max; enemies.update(1 / 60, t); } };
     let t = 400, wrong;
+    hero.stats.set('check', { add: { armour: 900 } }); // one blow here fells a hero without gear
     fight.on('hit', (h) => { if (h.target === hero && h.from === snail) seen.add(h.kind); });
     for (const e of [...enemies.all]) if (e !== snail) fight.strike(e, { from: null, damage: 1e6, kind: 'test' });
     run(3);
@@ -52,6 +53,7 @@ export default {
     run(6);
     if (!wrong && seen.has('beam')) wrong = 'The beam went through rock';
     if (!wrong) { run(20); if (!seen.has('beam')) wrong = 'It never came round the rock to try again'; }
+    hero.stats.set('check');
     await travel(start);
     hero.health.current = hero.health.max;
     return wrong;

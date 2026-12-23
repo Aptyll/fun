@@ -96,7 +96,7 @@ function install() {
 
   function player(P) {
     const seen = new WeakMap(), want = new THREE.Vector3(), aside = new THREE.Vector3();
-    let busy = true, until = 0, mark = null, noticed = 0, wayOut = -1, way = null, goal = null, near = 0, stuck = 0;
+    let busy = true, until = 0, mark = null, noticed = 0, wayOut = -1, way = null, goal = null, near = 0, stuck = 0, loose = 0, turn = 0;
     return {
       /** One frame of a fight: sets where to walk and presses buttons. */
       fight(foes, dt, home) {
@@ -182,7 +182,8 @@ function install() {
       walk(to) {
         if (goal !== to || !way) { goal = to; way = [...route(to), to]; near = 0; stuck = t; }
         while (near < way.length - 1 && Math.hypot(way[near][0] - hero.pos.x, way[near][1] - hero.pos.z) < 0.6) { near++; stuck = t; }
-        if (t - stuck > 2.5) way = null;
+        if (t - stuck > 2.5) { way = null; loose = t + 0.7; turn = Math.random() * 6.2832; }
+        if (t < loose) return want.set(Math.sin(turn), 0, Math.cos(turn)); // caught on a corner: a few steps anywhere else, as a person would
         const p = way?.[near] ?? to;
         return want.set(p[0] - hero.pos.x, 0, p[1] - hero.pos.z).normalize();
       },

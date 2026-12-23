@@ -30,7 +30,7 @@ export const LINES = {
 };
 
 /** About two minutes for a careful hero in the gear the four maps before give (level 5 to 9). Without that gear it is close to hopeless. */
-export const HEALTH = 10500;
+export const HEALTH = 12000;
 /** Shares of health at which part 2 and part 3 begin. */
 export const PARTS = [0.68, 0.34];
 /** Damage it takes is multiplied by 100 / (100 + armour). `shut` counts while the lamps are out, `open` while its shutters are flung open. */
@@ -42,7 +42,7 @@ export const MERCY = { part: 30, lamp: 4 };
 export const REWARD = 12;
 
 /** Before `bossHarm` in src/game/difficulty.ts. High, because the gear found on the way here makes the hero about three times as tough. */
-export const DAMAGE = { snuff: 102, sweep: 82, glare: 64, spark: 46, draw: 94, wave: 34 };
+export const DAMAGE = { snuff: 138, sweep: 110, glare: 86, spark: 58, draw: 122, wave: 42 };
 export type MoveName = 'snuff' | 'sweep' | 'glare' | 'sparks' | 'draw' | 'hush';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */
