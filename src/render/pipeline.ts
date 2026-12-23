@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Mood } from '../maps/map';
+import type { MistPlan, Mood } from '../maps/map';
 import { U } from './material';
 
 const FS_VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -50,12 +50,15 @@ const AIR = /* glsl */ `
 varying vec2 vUv; ${RECON}
 uniform sampler2D tColor, tAO, uNoise; uniform float uTime; uniform vec3 uCam; uniform vec2 uAOTexel; uniform vec3 uFocus;
 uniform vec4 uGlow[4]; uniform vec3 uGlowCol[4]; uniform float uAOOn;
-uniform vec3 uDeep, uPale, uWarm, uHaze, uFogCol; uniform float uFog; uniform vec2 uWind; uniform sampler2D uSunMap; uniform vec4 uSunRect;
+uniform vec3 uDeep, uPale, uWarm, uHaze, uFogCol; uniform float uRelief; uniform vec2 uSunSide; uniform vec4 uBanks[3]; uniform float uFog; uniform vec2 uWind; uniform sampler2D uSunMap; uniform vec4 uSunRect;
 float inscatter(vec3 ro, vec3 rd, vec3 c, float t){ // light scattered along the view ray from a point
   vec3 q = ro - c; float b = dot(rd,q), h = 1.0/sqrt(max(dot(q,q)-b*b, 0.25));
   return h*(atan((t+b)*h) - atan(b*h));
 }
 float blur(vec2 a, vec2 b){ return 0.5*log2(max(max(dot(a,a), dot(b,b)), 1e-12)*float(textureSize(uNoise, 0).x*textureSize(uNoise, 0).x)); } // mip level for a texture laid at one tile per metre
+float billow(vec2 p, float lod){ // height of a soft sea of cloud. Read blurred: crisp noise looks like foam on water
+  return textureLod(uNoise, p*0.0075 + vec2(uTime*0.0009, 0.0), max(lod - 7.0, 0.0) + 3.2).b*0.62 + textureLod(uNoise, p*vec2(0.012, 0.019) - vec2(uTime*0.0014, 0.0), max(lod - 6.0, 0.0) + 3.6).r*0.38;
+}
 float depthHaze(float y, float dy){ float below = max(0.0, -1.2 - y); return 1.0 - exp(-below*(0.006 + 0.00021*below)/max(-dy, 0.1)); }
 void main(){
   vec3 col = texture2D(tColor, vUv).rgb;
@@ -104,6 +107,14 @@ void main(){
     float mid = textureLod(uNoise, sea*0.0095 + vec2(-uTime*0.0022, uTime*0.0012), far + log2(0.0095) + 3.0).r;
     vec3 air = mix(deep, pale, smoothstep(0.22, 0.85, big*0.85 + mid*0.25));
     air = mix(air, warm, 0.35*smoothstep(0.55, 0.95, mid)*smoothstep(0.3,0.8,big));
+    if (uRelief > 0.0) {
+      // broad banks of light and dark the map has placed, and on open mist soft crests lit from the sun's side
+      float h0 = billow(sea, far), toSun = h0 - billow(sea + uSunSide*9.0, far), bank = 0.0, open = f*f*f;
+      for (int i=0;i<3;i++) { vec2 q = (sea - uBanks[i].xy)/max(uBanks[i].z, 1.0); bank += uBanks[i].w*exp(-dot(q,q)); }
+      float tone = clamp(0.31 + bank + ((h0 - 0.5)*1.5 + toSun*1.6)*mix(0.35, 1.0, open), 0.0, 1.2);
+      vec3 cloud = mix(deep, pale, tone) + warm*max(0.0, bank)*0.22 + warm*smoothstep(0.0, 0.16, toSun)*0.16*open;
+      air = mix(air, cloud, uRelief);
+    }
     col = mix(col, air, f);
     // drifting sheets at several depths, each only in front of what is already there
     for (int i=0;i<5;i++){
@@ -214,7 +225,7 @@ export class Pipeline {
       ...recon(), tColor: { value: null }, tAO: { value: null }, uNoise: U.uNoise, uTime: U.uTime, uCam: { value: new THREE.Vector3() }, uAOOn: { value: 1 },
       uAOTexel: { value: new THREE.Vector2() }, uFocus: { value: new THREE.Vector3() },
       uDeep: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uWarm: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() },
-      uFogCol: { value: new THREE.Color() }, uFog: U.uFog, uWind: U.uWind, uSunMap: U.uSunMap, uSunRect: U.uSunRect,
+      uFogCol: { value: new THREE.Color() }, uRelief: { value: 0 }, uSunSide: { value: new THREE.Vector2() }, uBanks: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uFog: U.uFog, uWind: U.uWind, uSunMap: U.uSunMap, uSunRect: U.uSunRect,
       uGlow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uGlowCol: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
     });
     this.mDown = pass(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
@@ -225,6 +236,13 @@ export class Pipeline {
       uShadowTint: { value: new THREE.Color() }, uLightTint: { value: new THREE.Color() } });
     this.quad.frustumCulled = false;
     this.qs.add(this.quad);
+  }
+
+  /** Shapes the mist for a map. Without a plan it is plain drifting haze. */
+  setMist(p?: MistPlan) {
+    const a = this.mAir.uniforms;
+    a.uRelief.value = p?.relief ?? 0;
+    a.uBanks.value.forEach((v: THREE.Vector4, i: number) => v.set(...(p?.banks?.[i] ?? [0, 0, 1, 0])));
   }
 
   /** Keeps `m`'s colours by reference, so a mood that changes in place shows at once. */
@@ -295,6 +313,7 @@ export class Pipeline {
     a.uAOTexel.value.set(1 / this.ao.width, 1 / this.ao.height);
     a.uCam.value.copy(cam.position);
     a.uFocus.value.copy(focus);
+    if (this.mood) a.uSunSide.value.set(this.mood.sunDir[0], this.mood.sunDir[2]).normalize();
     for (let i = 0; i < 4; i++) {
       const g = this.glows[i];
       a.uGlow.value[i].set(g?.pos.x ?? 0, g?.pos.y ?? 0, g?.pos.z ?? 0, g?.power ?? 0);
