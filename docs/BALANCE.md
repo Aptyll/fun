@@ -66,6 +66,15 @@ Straight along the road (`--mode=road`), so with the least gear and hero level 4
 So it is hard but fair: watching it is enough. Weak players do better after the side paths, which bring gear and levels. A weak archer fell 6 times in the plaza, mostly to Scrapjaw shells;
 they do three quarters of its bite (`SHELL`) and come less often at someone far off (`FAR`). Now it is 3 to 4 times.
 
+**Again with the new start** (13:20 UTC: Hearthwick open, one Rustling alone comes first), main road only, 16 average and 8 to 10 weak runs. Falls at the Gatewarden, and in brackets how many full bars of health it took:
+
+| Player | Emberblade | Wayfinder | Lantern Sage |
+| --- | --- | --- | --- |
+| Average | 0.7 (1.8) | 0.1 (1.3) | 0.6 (2.1) |
+| Weak | 4.0 (6.4) | 8.0 (11.3) | 4.6 (7.1) |
+
+A careful Emberblade never fell in 10 runs. With the side paths the average player falls 0.4 to 0.8 times on the whole map, as before, so no number changed. The Wayfinder is the easiest class here for an average player and the hardest for a weak one.
+
 ### Parties
 Average player, Golden Reach, falls on the whole way (`--party=N`, 8 to 10 runs each).
 
