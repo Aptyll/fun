@@ -288,7 +288,7 @@ export class Snuffer extends Boss<ClipName> {
 
   /** Beaten. The Glare goes out and the machine walks to the middle of the grotto to be a lamp again. But there is no light left in it. */
   private soften() {
-    const { fx, reward } = this.s;
+    const { fx, owe } = this.s;
     light = 0;
     this.calmDown();
     this.state = 'calm'; this.shut = false;
@@ -300,10 +300,11 @@ export class Snuffer extends Boss<ClipName> {
     this.play('soften', { then: () => { this.walking = true; } }, 0.1);
     this.after(1.2, () => this.bar.say(LINES.calm, this.time, 3.4));
     const drops: Rarity[] = ['legendary', 'legendary', 'rare', 'rare', 'magic', 'magic', 'common'];
-    drops.forEach((rarity, i) => this.after(1.6 + i * 0.16, () => {
+    const throws = owe(drops, REWARD); // stored together with the victory, so closing the game now costs neither and gives neither twice
+    found.add(FREED);
+    drops.forEach((_, i) => this.after(1.6 + i * 0.16, () => {
       const a = 0.05 + i * 0.16, d = 6.2 + (i % 2) * 1.4, at = V(arena.x + Math.cos(a) * d, 0, arena.z + Math.sin(a) * d); // on the way out, so the lamp has the middle to itself
-      if (i === 0) found.add(FREED); // not before the rewards are out
-      reward(this.body.point('turret', 0, 1.2, 0.8), at.setY(floorAt(at.x, at.z) + 0.05), rarity, REWARD);
+      throws[i](this.body.point('turret', 0, 1.2, 0.8), at.setY(floorAt(at.x, at.z) + 0.05));
     }));
   }
 

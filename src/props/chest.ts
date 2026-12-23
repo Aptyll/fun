@@ -17,7 +17,7 @@ export const UNBREAKABLE = 1e9;
 const SHAPE = { chest: { h: 0.56, back: 0.45, side: 0.40, wide: 0.50, glow: 0.7 }, coffer: { h: 0.62, back: 0.475, side: 0.46, wide: 0.52, glow: 0.8 } };
 const RATTLE = 0.42, OPEN = 1.95;
 
-export interface Reward { from: THREE.Vector3; to: THREE.Vector3; best: ChestSpot['best']; first: boolean }
+export interface Reward { from: THREE.Vector3; to: THREE.Vector3; best: ChestSpot['best']; /** For the first one: how many there will be. */ of?: number }
 
 /** Opens when the hero steps up to it or strikes it: it shivers, the lid flies up, light pours out, and the finds are thrown clear. */
 export class Chest {
@@ -94,7 +94,7 @@ export class Chest {
     while (this.given < items && t > 0.12 + this.given * 0.16) {
       const a = this.spot.ry + (this.given - (items - 1) / 2) * 0.75, far = 1.75 + (this.given % 2) * 0.25, k = this.given++;
       const to = new THREE.Vector3(this.pos.x + Math.sin(a) * far, 0, this.pos.z + Math.cos(a) * far);
-      this.give({ from: this.mouth, to: to.setY(floorAt(to.x, to.z)), best: k === 0 ? this.spot.best : undefined, first: k === 0 });
+      this.give({ from: this.mouth, to: to.setY(floorAt(to.x, to.z)), best: k === 0 ? this.spot.best : undefined, of: k === 0 ? items : undefined });
     }
     if (t < 6) this.pose(t);
     if (t < 0) { this.halo.power = 0.25 + (this.since / RATTLE) * 0.6; return; }
