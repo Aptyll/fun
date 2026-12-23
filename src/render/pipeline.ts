@@ -218,7 +218,7 @@ export class Pipeline {
   readonly soft = { tDepth: { value: null as THREE.Texture | null }, tWorld: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2() } };
   private mAO; private mAir; private mDown; private mUp; private mGrade; private mCover;
 
-  constructor(private renderer: THREE.WebGLRenderer, private samples = 4) {
+  constructor(readonly renderer: THREE.WebGLRenderer, private samples = 4) {
     const recon = () => ({ tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() } });
     this.mAO = pass(AO, { ...recon(), uScale: { value: 1 } });
     this.mAir = pass(AIR, {

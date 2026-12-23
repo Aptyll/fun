@@ -75,8 +75,8 @@ export class World {
     this.glow = buildFx(pipe, [...heads, ...lanterns.map((l) => lampHead(l, reach)), ...fires], map.pools, mood.glimmer, this.lit, this.burn);
     this.glow.add((this.rain = buildRain(pipe)));
     if (map.air) this.glow.add(...map.air(A, pipe));
-    this.village = map.village ? new Village(map.id, map.village, pipe, this.sky) : null;
-    if (this.village) { this.solid.add(this.village.light); this.glow.add(this.village.glow); }
+    this.village = map.village ? new Village(map.id, map.village, pipe, this.sky, this.solid) : null;
+    if (this.village) this.glow.add(this.village.glow);
     this.wildlife = new Wildlife(map.wildlife, pipe);
     this.solid.add(this.wildlife.solid);
     this.glow.add(this.wildlife.glow);
