@@ -13,7 +13,7 @@ Checked by `node tools/budget.mjs --map=<id>` (needs `npm run dev`), standing st
 | Draw calls in a frame | 300 | 200 | 228 |
 | Depth laid down first (see below), not counted above | 0.6 M triangles | 0.4 M | 0.55 M |
 | Real lamps (`PointLight`) on a map | 6 | 7 | 6 |
-| Moving things that cast shadows, near one view | 300 k triangles | 224 k | 262 k |
+| Moving things that cast shadows, near one view | 300 k triangles | 275 k | 262 k |
 
 The hero alone is about 67 k. Aim for 15 k triangles or fewer for an enemy that comes in groups, and 50 k for a boss.
 
@@ -64,8 +64,16 @@ About 240 to 320 MB of that is the frame itself: the picture, its edge smoothing
 
 ## Building a map
 
-This happens in one go behind the loading screen, so it is a freeze: about 0.7 s on our machine, several times that on a weak one. Ask `pathDist()` and `edgeDist()`
-as often as needed; they are cheap. For dropping things onto rock use `pebbles()` from `src/world/probe.ts`, not a `Raycaster` on the whole model.
+A map is built in about a thousand short pieces, most of them under 1 ms on our machine and the longest about 20 to 30 ms. The builders are generators: `yield` means "you may stop
+here". Write new ones the same way, with a `yield` in every loop over ground and before every big model, or use `piece()` for a short one. Behind the loading screen
+the pieces run 30 ms at a time, so the screen keeps moving.
+
+`World.prepare(map, pipe)` builds a map while another is played, using only what is left of each frame. `arrive()` then makes it the land everything asks about, at once. `rehearse(renderer, scene)` in between draws all of it
+once into a picture of one pixel, so shaders, textures and shapes are on the card before anyone looks: arriving then builds at most 4 shaders instead of about 38. What
+each land has its own copy of (ground, blockers, sounds, light values, grass) is declared with `perLand()` where the variable lives, see `src/world/land.ts`. If a builder writes to
+anything else that outlives it, declare that too, or the land being played will change. A listener that a land leaves behind goes through `inThisLand()`. `tools/checks/lands.mjs` compares both ways of building and watches the played land.
+
+Ask `pathDist()` and `edgeDist()` as often as needed; they are cheap. For dropping things onto rock use `pebbles()` from `src/world/probe.ts`, not a `Raycaster` on the whole model.
 
 ## Quality levels
 

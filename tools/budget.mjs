@@ -8,7 +8,8 @@ const LIMIT = { triangles: 2.4e6, calls: 300, first: 0.6e6, moving: 300e3, lamps
 const browser = await openBrowser();
 const page = await openGame(browser, `still${flags.map ? `&map=${flags.map}` : ''}`, { width: 64, height: 36 });
 const rows = await page.evaluate(async () => {
-  await window.fun.quests.everyone(); window.fun.quests.update(0.03, 1); // characters and quest models come a moment after play starts, and they count too
+  window.fun.world.village?.settle(); // lit and full of people, which is when it costs most
+  await window.fun.quests.everyone(); window.fun.quests.update(0.03, 1); await window.fun.quests.everyone(); // characters and quest models come a moment after play starts, and they count too
   const { world, scene, quality, shot } = window.fun, { map } = world, out = [];
   let lamps = 0;
   scene.traverseVisible((o) => { if (o.isPointLight || o.isSpotLight) lamps++; });

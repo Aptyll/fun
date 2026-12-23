@@ -43,6 +43,19 @@ A weak player, who answers one warning in three and never learns, falls about 19
 about once in the pillar plaza. That is the price of a difficult game; lower `harm`, `bossHarm` or the Gatewarden's `DAMAGE` if real beginners give up there.
 The Thirsty Heron is measured by its own test player, this tool's player does not climb out of its flood.
 
+### With balance that breaks, 2026-12-23, 08:15 UTC
+Amber Cliffs again, after bosses and big enemies could be broken open (`docs/BALANCE-BREAK.md`), groups grew, wounds stayed after a fall, and the hero had the new abilities.
+Falls on the whole way, Gatewarden included:
+
+| Player | Way | `main` before | Now |
+| --- | --- | --- | --- |
+| Average | with side paths | 1.1 (20 runs) | 0.5 (20 runs) |
+| Average | road only | 2.7 (6 runs) | 0.9 (20 runs) |
+
+The Gatewarden's `DAMAGE` went up by about 30% for this; with the numbers before, the average player hardly ever fell to it. Its heaviest blow takes 61 of the 100 health of a hero without gear.
+A weak player falls about once in the plaza and most often to the Gatewarden. The other four bosses can be broken too; of those only the Great Snuffer was compared (8 fights each: 7 lost before, 6 after).
+Runs of eight are too few: the same numbers gave 0.3 falls once and 1.1 the next time. Use 20 or more.
+
 ### With levels and later walks, same day
 Average player, falls per map. Two runs each unless noted, so these only show that no walk is hopeless or trivial. The hero has no new ability power after level 9.
 

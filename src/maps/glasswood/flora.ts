@@ -3,6 +3,7 @@ import { patch } from '../../render/material';
 import type { Assets } from '../../world/assets';
 import { col, grassMaterial, shuffle, tagged, tuft } from '../../world/foliage';
 import { trodden } from './finds';
+import { type Pieces } from '../../world/land';
 import { block, edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
@@ -13,15 +14,17 @@ import { CAPS, ELDER, GEMS, SPIRES, TREES, WATER } from './plan';
 const inSpring = (x: number, z: number, m = 0) => Math.hypot(x - ELDER.x, z - ELDER.z) < ELDER.pool + 0.9 + m;
 
 /** Crystal trees, clusters on the ground and the great spires standing in the drop. */
-export function buildCrystals(holds: Hold[]): THREE.Group {
+export function* buildCrystals(holds: Hold[]): Pieces<THREE.Group> {
   const root = new THREE.Group(), mat = crystalMaterial();
-  root.add(instanced(tree(SHAPES.elder), mat, [{ m: place(ELDER.x, heightAt(ELDER.x, ELDER.z) + 0.1, ELDER.z, 0.3, 1) }]));
+  root.add(instanced(yield* tree(SHAPES.elder), mat, [{ m: place(ELDER.x, heightAt(ELDER.x, ELDER.z) + 0.1, ELDER.z, 0.3, 1) }]));
   block(ELDER.x, ELDER.z, ELDER.pool + 0.35);
   for (const k of ['glassA', 'glassB', 'glassC'] as const) {
+    yield;
     const spots = TREES.filter((t) => t.k === k);
-    root.add(instanced(tree(SHAPES[k]), mat, spots.map((t) => ({ m: place(t.x, heightAt(t.x, t.z) - 0.05, t.z, t.ry, t.s) })), { cell: 24 }));
+    root.add(instanced(yield* tree(SHAPES[k]), mat, spots.map((t) => ({ m: place(t.x, heightAt(t.x, t.z) - 0.05, t.z, t.ry, t.s) })), { cell: 24 }));
     for (const t of spots) block(t.x, t.z, (k === 'glassA' ? 0.95 : k === 'glassB' ? 0.75 : 0.55) * t.s);
   }
+  yield;
   const fans = [cluster(1, 11, GLASS), cluster(2, 9, VIOLET, 0.95), cluster(3, 7, AMBER, 1.1)], r = rng(77), lists: Placement[][] = [[], [], []];
   for (const g of GEMS) {
     lists[g.v].push({ m: place(g.x, heightAt(g.x, g.z), g.z, g.ry, g.s) });
@@ -37,7 +40,8 @@ export function buildCrystals(holds: Hold[]): THREE.Group {
   }
   // veins breaking out of the walls, leaning into the light
   for (const { p, ry, k } of holds) lists[p.x < -37 ? Math.floor(k * 3) : k < 0.62 ? 0 : 1].push({ m: place(p.x, p.y, p.z, ry + (r() - 0.5) * 0.5, 0.45 + k * k * 1.1, 0.75 + r() * 0.5) });
-  fans.forEach((g, i) => root.add(instanced(g, mat, lists[i])));
+  for (const [i, g] of fans.entries()) { yield; root.add(instanced(g, mat, lists[i])); }
+  yield;
   // the oldest tree sheds a little gold on the stones and the water
   const shed: Placement[] = [], gold = [col('#ffd46a'), col('#e27a14'), col('#a8480c')];
   for (let i = 0; i < 620; i++) {
@@ -71,7 +75,7 @@ function buttons(): THREE.BufferGeometry {
   return g;
 }
 
-export function buildFungi(A: Assets): THREE.Group {
+export function* buildFungi(A: Assets): Pieces<THREE.Group> {
   const root = new THREE.Group(), K = A.own.glasswood, r = rng(515), bag: Record<string, Placement[]> = {};
   const put = (k: string, x: number, z: number, s: number, dy = -0.05) => (bag[k] ??= []).push({ m: place(x, heightAt(x, z) + dy, z, r() * 6.28, s) });
   for (const c of CAPS) {
@@ -85,6 +89,7 @@ export function buildFungi(A: Assets): THREE.Group {
   }
   const small: Placement[] = [], hot = new THREE.Color(1.0, 0.55, 0.16), cool = new THREE.Color(0.18, 0.85, 0.74), pale = new THREE.Color(0.5, 0.8, 0.95);
   for (let i = 0; i < 9000; i++) {
+    if (i % 250 === 0) yield;
     const x = -62 + r() * 78, z = -21 + r() * 41, e = edgeDist(x, z), p = pathDist(x, z);
     if (e < 0.3 || p < -0.05 || trodden(x, z) > 0.1 || inSpring(x, z, -0.4)) continue;
     const bed = smooth(0.54, 0.72, fbm2(x * 0.32, z * 0.32, 40)), warm = smooth(-34, -46, x) * 0.6 + 0.12 > noise2(x * 0.16, z * 0.16, 41);
@@ -100,11 +105,11 @@ export function buildFungi(A: Assets): THREE.Group {
 }
 
 /** Pale cave sedge and moss tufts, thick by the water and thin on bare rock. */
-export function buildSedge(): THREE.Group {
+export function* buildSedge(): Pieces<THREE.Group> {
   const root = new THREE.Group(), mat = grassMaterial(), r = rng(808), lists: Placement[][] = [[], [], []];
   const geos = [tuft(1, 9, 0.42, 0.045, 0.24), tuft(2, 9, 0.66, 0.04, 0.2), tuft(3, 11, 0.24, 0.05, 0.28)];
   const teal = col('#46b09c'), blue = col('#6a78cc'), pale = col('#bdeccb'), dark = col('#23486c');
-  for (let x = -62; x < 16; x += 0.29) for (let z = -21; z < 20; z += 0.29) {
+  for (let x = -62; x < 16; x += 0.29, yield) for (let z = -21; z < 20; z += 0.29) {
     const wx = x + (r() - 0.5) * 0.3, wz = z + (r() - 0.5) * 0.3, e = edgeDist(wx, wz);
     if (e < 0.25 || trodden(wx, wz) > 0.4 || inSpring(wx, wz, -0.7)) continue;
     const p = pathDist(wx, wz), n = fbm2(wx * 0.3, wz * 0.3, 61), wet = smooth(9, 5.5, Math.hypot(wx - ELDER.x, wz - ELDER.z));
@@ -114,6 +119,6 @@ export function buildSedge(): THREE.Group {
   }
   const sprig = CRACKS.map(([x, z, s]): Placement => ({ m: place(x, heightAt(x, z), z, r() * 6.28, s), c: teal.clone().lerp(pale, r() * 0.4).lerp(dark, r() * 0.5) }));
   root.add(tagged(instanced(tuft(4, 7, 0.2, 0.034, 0.09), mat, shuffle(sprig, r), { cell: 12, cast: false })));
-  geos.forEach((g, i) => root.add(tagged(instanced(g, mat, shuffle(lists[i], r), { cell: 12, cast: false }))));
+  for (const [i, g] of geos.entries()) { yield; root.add(tagged(instanced(g, mat, shuffle(lists[i], r), { cell: 12, cast: false }))); }
   return root;
 }

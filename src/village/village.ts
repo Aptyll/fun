@@ -7,6 +7,7 @@ import { Flame } from '../scenes/lights';
 import { isHome, onHome, onVillageLit, villageLit } from '../quests/villages';
 import type { FullMood } from '../sky/blend';
 import type { Sky } from '../sky/sky';
+import { inThisLand } from '../world/land';
 import { heightAt } from '../world/layout';
 import { CUES } from './cues';
 import { buildDawn, type Dawn } from './dawn';
@@ -80,7 +81,7 @@ export class Village {
     sky.veil = (m) => this.veil(m);
     this.show(-1);
     this.recall();
-    this.deaf = [onVillageLit((id) => { if (id === map && !this.led) this.relight(); }), onHome(() => this.shut())];
+    this.deaf = [onVillageLit(inThisLand((id: string) => { if (id === map && !this.led) this.relight(); })), onHome(inThisLand(() => this.shut()))];
   }
 
   /** Puts everything as the saved game has it: the lamp, and who is home. The first map is built before that is known, so it is told once more. */
@@ -191,7 +192,7 @@ export class Village {
     this.horizon.sunward.set(m.sunDir[0], m.sunDir[2]).normalize();
   }
 
-  dispose() { this.deaf.forEach((f) => f()); U.uFront.value.set(0, 0, 0, 0); U.uMurk.value = 0; U.uLull.value = 0; U.uLamp.value.w = 0; this.shine.dispose(); this.signs.dispose(); }
+  dispose() { this.deaf.forEach((f) => f()); this.shine.dispose(); this.signs.dispose(); }
 }
 
 /** Asleep it looks the same by day and at night, so it is brightened at night, but only so far that it stays darker than it will be awake. */

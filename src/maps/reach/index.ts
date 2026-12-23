@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildCanyon, tinyTree } from '../../world/canyon';
+import { piece } from '../../world/land';
 import type { Rect } from '../../world/terrain';
 import { Tracks } from '../../world/tracks';
 import type { MapDef, Mood } from '../map';
@@ -45,14 +46,14 @@ export const reach: MapDef = {
     dress: { ground: SAND, paving: SANDED, stone: BLOCKS, cliffs: CLIFF, canyon: FAR_ROCK, machines: HEAPED },
     own: { reach: ROCK, skyship: SHIPWOOD, harbour: SHIPWOOD },
   },
-  build(A) {
+  *build(A) {
     tracks?.dispose();
     tracks = new Tracks(BOUNDS);
     return [
-      buildRocks(A), buildShip(A), buildPlants(A), buildThorns(A), buildHarbour(A),
-      buildCanyon(A, { crags: CRAGS, roads: [], trees: [tinyTree(3, 4, '#4a4a22', '#7c7a34', '#b8a850'), tinyTree(8, 5, '#5a4a24', '#8c7a38', '#c8ac58'), tinyTree(14, 4, '#3f4a26', '#6f7838', '#a8a850')] }),
+      yield* piece(() => buildRocks(A)), yield* piece(() => buildShip(A)), yield* buildPlants(A), yield* buildThorns(A), yield* piece(() => buildHarbour(A)),
+      yield* buildCanyon(A, { crags: CRAGS, roads: [], trees: [tinyTree(3, 4, '#4a4a22', '#7c7a34', '#b8a850'), tinyTree(8, 5, '#5a4a24', '#8c7a38', '#c8ac58'), tinyTree(14, 4, '#3f4a26', '#6f7838', '#a8a850')] }),
     ];
   },
-  air: (A, pipe) => [buildSandfalls(A, pipe), ...buildAir(pipe)],
+  *air(A, pipe) { return [yield* buildSandfalls(A, pipe), ...yield* piece(() => buildAir(pipe))]; },
   live(_, hero) { tracks?.walk(hero); },
 };

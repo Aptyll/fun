@@ -48,7 +48,7 @@ export class Heron extends Boss<ClipName> {
   give: (() => void) | null = null;
   readonly scenes = { meet: () => meeting(this), free: () => parting(this) };
   protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
-  protected bar = new BossBar(NAME, this.health, PARTS);
+  protected bar = new BossBar(NAME, this.health, PARTS, this.balance);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
   /** Water is on its way to be struck, and the hero should be on a stone by `end`. Read by tools/bossbot.mjs. */
   surging: { start: number; end: number } | null = null;
@@ -106,6 +106,8 @@ export class Heron extends Boss<ClipName> {
   get fountain() { return this.pouring > 0; }
   get fighting() { return this.state !== 'asleep' && this.state !== 'meet' && this.state !== 'leave' && this.state !== 'calm'; }
 
+  protected get helpless() { return this.act?.name === 'choke' || this.act?.name === 'stuck'; }
+
   hurt(hit: Hit) {
     this.body.glow.flash = this.open_ ? 1 : 0.6;
     this.shake = Math.max(this.shake, 0.5);
@@ -113,6 +115,7 @@ export class Heron extends Boss<ClipName> {
     if (hit.fatal) return this.soften();
     if (this.state === 'asleep') return this.greet();
     if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) return this.shift();
+    if (hit.broke) return this.topple();
     if (this.act?.name === 'drink') { this.drunk += hit.lost; if (this.drunk > this.health.max * DRINK.choke) this.choke(); }
   }
 
@@ -288,13 +291,16 @@ export class Heron extends Boss<ClipName> {
     });
   }
 
-  private choke() {
+  /** Everything it was about to do goes down the wrong way. */
+  protected topple() { this.drop(); this.state = 'move'; this.choke(this.balance.opens); }
+
+  private choke(seconds: number = DRINK.choked) {
     this.open_ = true; this.shake = 1; this.pace = 0.3;
     this.wade(this.tip(), 1.6);
     this.tell('blow', 'choke', this.tip());
     this.s.fx.jolt(V(0, 1.4, 0));
     this.play('choke', {
-      end: DRINK.choked, cues: [0.12, 1.05, 2.15].map((t): [number, () => void] => [t, () => { const m = this.tip(), to = V(Math.sin(this.heading), 0, Math.cos(this.heading)); for (let i = 0; i < 26; i++) this.spray.drop(m, to.clone().multiplyScalar(1 + rnd() * 3.4).add(V((rnd() - 0.5) * 2.2, 1 + rnd() * 3, (rnd() - 0.5) * 2.2)), 1.0, this.time); this.tell('blow', 'cough', m); }]),
+      end: seconds, cues: [0.12, 1.05, 2.15].map((t): [number, () => void] => [t, () => { const m = this.tip(), to = V(Math.sin(this.heading), 0, Math.cos(this.heading)); for (let i = 0; i < 26; i++) this.spray.drop(m, to.clone().multiplyScalar(1 + rnd() * 3.4).add(V((rnd() - 0.5) * 2.2, 1 + rnd() * 3, (rnd() - 0.5) * 2.2)), 1.0, this.time); this.tell('blow', 'cough', m); }]),
     }, 0.06);
   }
 
@@ -527,6 +533,7 @@ export class Heron extends Boss<ClipName> {
     this.spill.at.set(this.pos.x, this.pos.y + 0.14 + level.value, this.pos.z); this.spill.power = this.aloft ? 0 : asleep ? 0.1 : calm ? 0.3 : 0.15;
     this.glow.update(); spray.update(t);
     if (!seen) this.glow.mesh.visible = false;
+    this.poise(dt);
     this.voice();
     this.bar.update(dt, t);
   }

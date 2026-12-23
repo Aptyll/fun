@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { isFirst } from '../../render/first';
 import { isCastOnly } from '../../render/shadow';
+import type { Pieces } from '../../world/land';
 
 /** Each height of water reflects its own few things, so each has a layer of its own, from here up. */
 export const LAYER = 5;
@@ -45,14 +46,17 @@ export class Mirror {
   }
 
   /** Picks out of `world` every placed model near enough to some water to show in it, and adds copies for the mirror to `world`. */
-  collect(world: THREE.Object3D, skip: (m: THREE.InstancedMesh) => boolean) {
+  *collect(world: THREE.Object3D, skip: (m: THREE.InstancedMesh) => boolean): Pieces<void> {
     const lots = this.levels.map(() => new Map<string, { from: THREE.InstancedMesh; m: THREE.Matrix4; c: THREE.Color | null }[]>());
     const shores = this.shores.filter((_, k) => !this.levels[k].here);
-    world.traverse((o) => {
+    const all: THREE.Object3D[] = [];
+    world.traverse((o) => { all.push(o); });
+    for (const o of all) {
       const from = o as THREE.InstancedMesh, box = new THREE.Box3();
-      if (!from.isMesh || isFirst(from)) return;
-      if (!from.isInstancedMesh) { box.setFromObject(from); shores.forEach((s, k) => { if (s.shows(box)) from.layers.enable(LAYER + k); }); return; }
-      if (isCastOnly(from) || skip(from)) return;
+      if (!from.isMesh || isFirst(from)) continue;
+      if (!from.isInstancedMesh) { box.setFromObject(from); shores.forEach((s, k) => { if (s.shows(box)) from.layers.enable(LAYER + k); }); continue; }
+      if (isCastOnly(from) || skip(from)) continue;
+      yield;
       if (!from.geometry.boundingBox) from.geometry.computeBoundingBox();
       for (let i = 0; i < from.count; i++) {
         const m = new THREE.Matrix4();
@@ -67,7 +71,7 @@ export class Mirror {
           lot.push({ from, m, c });
         });
       }
-    });
+    }
     const out = new THREE.Group();
     lots.forEach((lot, k) => {
       for (const list of lot.values()) {

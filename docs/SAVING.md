@@ -13,6 +13,7 @@ write('garden', { version: STEPS.length, planted });                  // on ever
 What `save.ts` does by itself:
 - Keeps every hero's progress apart: the Emberblade's under the plain name, the others' behind their own (`wayfinder:fun.save.gear`). Code never sees the difference.
   Anything about progress stored outside `save.ts` must name its key with `own()` from `src/classes/who.ts`.
+- Sections named in `SHARED` there belong to all heroes together (`shared:fun.save.pet`), and a new game with one hero leaves them alone. Only the owlet uses this.
 - Keeps each section as it was one change ago, and uses that when the section is damaged. The damaged text stays under `fun.broken.<section>`.
 - Writes back fields it was given by a newer version, so a page that was open during an update takes nothing away.
 - Lets only the tab opened last store anything. An older tab stops and says so.

@@ -4,6 +4,7 @@ import { U } from '../render/material';
 import { strewn } from './cards';
 import { PAINT, PAINT_GLSL } from './paint';
 import type { Pipeline } from '../render/pipeline';
+import type { Pieces } from './land';
 import { heightAt, rng, TELEPORTER } from './layout';
 import type { SunPool } from './light';
 
@@ -38,7 +39,7 @@ const UVV = /* glsl */ `varying vec2 vUv; varying vec3 vP; void main(){ vUv=uv; 
 export interface Glimmer { mote: THREE.Color; shaft: THREE.Color; lamp: THREE.Color }
 
 /** Glow and particle layer, drawn after the mist so light shines through it. */
-export function buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly SunPool[], tone: Glimmer, lit: { value: number }[] = [], flame: { value: number }[] = []): THREE.Group {
+export function* buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly SunPool[], tone: Glimmer, lit: { value: number }[] = [], flame: { value: number }[] = []): Pieces<THREE.Group> {
   const fx = new THREE.Group(), r = rng(42);
   const [tx, tz] = TELEPORTER, ty = heightAt(tx, tz) + 0.12;
   // Each stands in one place, so those off screen are skipped. Where a shader moves its cards about, `within` says how far they can get.
@@ -62,7 +63,7 @@ export function buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly 
         float streak = pow(smoothstep(0.42,0.95,s1),1.6)*1.5 + pow(smoothstep(0.5,1.0,s2),2.0)*2.4;
         float fine = 0.5+0.5*sin(a*6.2831*0.5);
         float fall = pow(1.0-vUv.y, 2.2) * smoothstep(0.0,0.02,vUv.y);
-        float base = exp(-vUv.y*16.0)*0.9;
+        float base = exp(-vUv.y*16.0)*0.5;
         vec3 c = mix(vec3(0.30,0.34,1.0), vec3(0.36,0.75,1.0), pow(1.0-vUv.y,3.0));
         gl_FragColor = vec4(c*(streak*fall*(0.7+0.3*fine) + base)*uK*0.62*(1.0+uCharge*uCharge*7.0)*softDepth(0.25), 1.0);
       }`, { uK: { value: k }, uSp: { value: sp } }), tx, ty + 0.3, tz);
@@ -78,7 +79,7 @@ export function buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly 
       float v = ring(r,1.98,0.03)*arcs(a,3.0,0.72,0.05) + ring(r,1.84,0.02) *0.5+ ring(r,1.50,0.05)*arcs(a,6.0,0.55,-0.08)
               + smoothstep(0.06,0.0,abs(r-1.68))*arcs(a,60.0,0.35,0.012)*0.8 + ring(r,1.2,0.02) + ring(r,0.93,0.05)*arcs(a,4.0,0.8,0.14);
       float wave = fract(uTime*0.42 + uCharge*2.0); v += ring(r, 0.4+wave*1.7, 0.10)*(1.0-wave)*0.9;
-      float core = exp(-r*r*9.0)*0.8 + exp(-r*r*1.2)*0.20;
+      float core = exp(-r*r*9.0)*0.42 + exp(-r*r*1.2)*0.18;
       vec3 c = vec3(0.30,0.55,1.0)*v*1.15 + mix(vec3(0.22,0.42,1.0), vec3(0.62,0.92,1.0), exp(-r*2.0))*core*0.8;
       gl_FragColor = vec4(c*(0.92+0.08*sin(uTime*3.1))*(1.0+uCharge*uCharge*4.0)*softDepth(0.12)*smoothstep(3.2,2.4,r), 1.0);
     }`);
@@ -98,6 +99,7 @@ export function buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly 
   // lamp halos
   const halo = new THREE.PlaneGeometry(1, 1);
   for (const [i, p] of fires.entries()) {
+    yield;
     add(halo, additive(pipe, /* glsl */ `varying vec2 vUv; void main(){ vUv=uv; vec4 v=modelViewMatrix*vec4(0.,0.,0.,1.); v.xyz+=normalize(-v.xyz)*0.5; v.xy+=position.xy*2.8; gl_Position=projectionMatrix*v; }`,
       /* glsl */ `varying vec2 vUv; uniform vec3 uTone; uniform float uLit, uFlame; void main(){ float r=length(vUv-0.5)*2.0; float f=0.92+0.08*sin(uTime*9.0+sin(uTime*5.3)*2.0);
         gl_FragColor=vec4(uTone*(exp(-r*r*18.0)*0.9+pow(max(0.,1.-r),2.5)*0.20)*f*uLit*uFlame*softDepth(0.3),1.0); }`, { uTone: { value: tone.lamp }, uLit: lit[i] ?? { value: 1 }, uFlame: flame[i] ?? { value: 1 } }), p.x, p.y, p.z, new THREE.Sphere(new THREE.Vector3(), 2.6));

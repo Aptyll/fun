@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { campfire } from '../../world/campfire';
 import { buildCanyon, tinyTree } from '../../world/canyon';
 import { CANYON_COLOR } from '../../world/assets';
+import { piece } from '../../world/land';
 import { edgeDist, fbm2, pathDist, smooth } from '../../world/layout';
 import { bedded } from '../../world/rock';
 import type { GroundPaint } from '../../world/terrain';
@@ -51,11 +52,11 @@ export const town: MapDef = {
     own: { town: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, homes: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, market: { ground: 0.12, rim: 0.4, hearth: true }, supper: { ground: 0.1, rim: 0.4, hearth: true } },
     dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR) },
   },
-  build: (A) => [
-    buildTown(A),
-    buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')] }),
-    buildFoliage(A), buildFallingLeaves(),
-  ],
-  air: (_A, pipe) => [campfire(pipe, FIRE.x, FIRE.z, { tall: 1.4, wide: 0.38 })],
+  *build(A) { return [
+    yield* buildTown(A),
+    yield* buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')] }),
+    yield* buildFoliage(A), yield* piece(buildFallingLeaves),
+  ]; },
+  *air(_A, pipe) { return [campfire(pipe, FIRE.x, FIRE.z, { tall: 1.4, wide: 0.38 })]; },
   live(_dt, _hero, _sky, village) { wake(village); },
 };

@@ -3,7 +3,7 @@ import { openModel } from '../world/model';
 import { patch } from '../render/material';
 
 /** What villagers carry, from tools/blender/things.py. Give one to somebody with `villager.carry(thing, how)`. */
-export type Thing = 'duck' | 'lantern' | 'basket' | 'rib';
+export type Thing = 'duck' | 'lantern' | 'basket' | 'rib' | 'needle';
 let load: Promise<Record<string, THREE.Mesh>> | undefined;
 
 /** A new one each time; the model is fetched once. The lantern glows by itself and is no light of its own: `lit(lantern, false)` puts it out. */
