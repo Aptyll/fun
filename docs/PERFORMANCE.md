@@ -46,4 +46,4 @@ plays it against made-up machines.
 
 Add `?bench` to the address, leave the tab in front, then press Copy result. The numbers are milliseconds a frame at up to four places: 16.7 is 60 frames a second.
 "high, tiny" draws the same world in a very small picture. If it is nearly as slow as "high", shapes or the processor are the limit, otherwise pixels are.
-F in the game shows frame rate, picture size, level and, in browsers that tell, the graphics card's own time.
+F3 in the game shows frame rate, picture size, level and, in browsers that tell, the graphics card's own time.
