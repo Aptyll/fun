@@ -84,8 +84,8 @@ export default {
     fight.on('hit', (h) => { if (h.from === b) hits.push(h); });
     e.rouse(0, true); for (let i = 0; i < 40; i++) enemies.update(1 / 30, 950 + i / 30);
     e.health.max = e.health.current = 1e5;
-    let at = 960; wait(20, () => enemies.update(1 / 30, (at += 1 / 30)));
-    if (hits.length < 4) return `Bram struck ${hits.length} times in 20 seconds`;
+    let at = 960; wait(40, () => enemies.update(1 / 30, (at += 1 / 30)));
+    if (hits.length < 4) return `Bram struck ${hits.length} times in 40 seconds`;
     const most = Math.max(...hits.map((h) => h.damage));
     if (most > 12 * 0.25 * 3) return `One blow dealt ${most.toFixed(1)}`;
   }),

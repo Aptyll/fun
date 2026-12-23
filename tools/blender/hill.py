@@ -11,7 +11,6 @@ import json
 from kit import *
 from kit import _finish
 from enemies import aim, ball
-from jointed import crystal
 
 J = {  # joint: (parent, position)
     "hips": (None, (0, 1.55, 2.75)), "chest": ("hips", (0, 0.55, 3.25)), "head": ("chest", (0, -1.55, 3.75)), "tree": ("chest", (1.25, 0.85, 5.75)),
@@ -38,9 +37,17 @@ def mats():
     paint("low", **{**stone, "dark": "#4c4144", "mid": "#6d6060", "light": "#93827a"}, top="#8a8a44", crisp_top=True)
     paint("moss", dark="#544a26", mid="#7c6b30", light="#a58a45", edge="#d6b56c", cavity="#33291f", wear=0.35, wear_r=0.05, bump=0.9, ao_dist=0.4, scale=1.5, rough=0.95)
     paint("root", dark="#4e3730", mid="#7a5945", light="#a5815c", edge="#cfab7c", cavity="#271a22", wear=0.5, wear_r=0.03, bump=0.4, ao_dist=0.25, scale=1.6, streak=(5, 5, 0.6), rough=0.9)
-    paint("void", dark="#241a26", mid="#30222e", light="#3c2c38", cavity="#1a121a", wear=0, bump=0.05, rough=0.95)
+    paint("void", dark="#3a2a30", mid="#48353a", light="#574244", cavity="#2a1d24", wear=0, bump=0.05, rough=0.95)
     paint("eye", dark="#ffb03c", mid="#ffc45a", light="#ffe0a0", emit="#ffa826", bump=0, wear=0)
-    paint("glare", dark="#ff2f8e", mid="#ff52a8", light="#ff9ad0", edge="#ffd6ea", emit="#ff1f74", bump=0.05, wear=0.8, wear_r=0.03, rough=0.35)
+    paint("glint", dark="#fff0c8", mid="#fff6dc", light="#ffffff", emit="#fff0c8", bump=0, wear=0)
+    paint("pupil", dark="#4a1e0c", mid="#5c280e", light="#743714", bump=0, wear=0)
+    # cut stone, not a lamp: every facet has one of three tones, and a pale heart shows at the foot. `own` is how much light it gives itself.
+    for name, dark, mid, light, own in (("glare", "#d8327e", "#ea4a94", "#f86cad", 0.62), ("glare_lit", "#fa78b4", "#ff98c8", "#ffbedd", 0.75), ("glare_deep", "#7c164c", "#981f60", "#b43274", 0.50), ("glare_core", "#ffa8cf", "#ffc2de", "#ffe0ee", 0.7)):
+        paint(name, dark=dark, mid=mid, light=light, edge="#ffd0e4", emit=mid, bump=0.03, wear=0.4, wear_r=0.02, rough=0.3)
+        between(name, "R_emit", lambda g, c, k=own: g.mix(k, (0, 0, 0), c))
+    # the Glare has soaked into the stone and moss round every group of crystals
+    for name in ("stone", "low", "moss"):
+        between(name, "R_color", lambda g, c: g.mix(g.m("MULTIPLY", g.n("ShaderNodeAttribute", attribute_name="soaked").outputs["Fac"], 0.22), c, srgb("#c4447e")))
 
 
 def rock(at, r, seed, mat="stone", cuts=10, depth=(0.86, 1.02), bevel=0.10, rot=(0, 0, 0)):
@@ -96,6 +103,62 @@ def cap(ob, least=0.35, thick=0.09, voxel=0.11, seed=0, keep=lambda p: True):
     return c
 
 
+def between(name, node, change):
+    """Slip one more step in before a finished paint's output."""
+    g = G.__new__(G)  # a plain G() would start the paint over
+    g.t = MATS[name].node_tree
+    end = g.t.nodes[node].inputs[0]
+    g.put(end, change(g, end.links[0].from_socket))
+
+
+def soak(P):
+    """Write how near every point of the body is to a group of crystals, for the paint to use."""
+    at = [(Vector(p), 1.5 if k == "glareBack" else 1.15) for k, (_, p) in J.items() if k.startswith("glare")]
+    for o in (o for k, v in P.items() if not k.startswith("glare") for o in v):
+        near = o.data.attributes.new("soaked", "FLOAT", "POINT")
+        for v, d in zip(o.data.vertices, near.data):
+            t = max(1 - (o.matrix_basis @ v.co - p).length / far for p, far in at)
+            t = min(max(t * 1.5, 0), 1)
+            d.value = t * t * (3 - 2 * t)
+
+
+def cut_crystal(L, r):
+    """A crystal in four rings: pale at the foot, then facets that take turns between the three tones up to the point."""
+    n, bm = 6, bmesh.new()
+    rings = [[bm.verts.new((r * k * math.cos(TAU * i / n), r * k * math.sin(TAU * i / n), z * L)) for i in range(n)] for k, z in ((0.60, 0), (0.84, 0.30), (1, 0.60))]
+    top = bm.verts.new((r * 0.10, r * 0.07, L))
+    tone = (1, 0, 2, 0, 1, 2)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((rings[0][i], rings[0][j], rings[1][j], rings[1][i])).material_index = 3
+        bm.faces.new((rings[1][i], rings[1][j], rings[2][j], rings[2][i])).material_index = tone[i]
+        bm.faces.new((rings[2][i], rings[2][j], top)).material_index = tone[(i + 1) % n]
+    c = _finish(bm, "crystal", "glare", 0, 0, smooth=False)
+    for m in ("glare_lit", "glare_deep", "glare_core"):
+        c.data.materials.append(MATS[m])
+    return c
+
+
+def fuse(obs, mat, voxel=0.05):
+    """One soft body out of several overlapping ones."""
+    bm = bmesh.new()
+    for o in obs:
+        o.data.transform(o.matrix_basis)
+        bm.from_mesh(o.data)
+        bpy.data.objects.remove(o)
+    c = _finish(bm, "fused", mat, 0, 0)
+    m = c.modifiers.new("r", "REMESH")
+    m.mode, m.voxel_size = "VOXEL", voxel
+    s = c.modifiers.new("s", "SMOOTH")
+    s.factor, s.iterations = 0.5, 7
+    d = c.modifiers.new("d", "DECIMATE")
+    d.ratio = 0.35
+    apply(c)
+    for p in c.data.polygons:
+        p.use_smooth, p.material_index = True, 0
+    return c
+
+
 def shards(at, out, size, seed):
     """A chunky group of crystals growing out of `at` along `out`: one large, the rest leaning away from it."""
     rnd, out, ps = random.Random(seed), Vector(out).normalized(), []
@@ -105,7 +168,7 @@ def shards(at, out, size, seed):
         turn = Matrix.Rotation(TAU * k / 4 + rnd.uniform(-0.3, 0.3), 3, out)
         way = out if big else (out + turn @ side * rnd.uniform(0.55, 0.95)).normalized()
         L = size * (1.22 if big else rnd.uniform(0.46, 0.66))
-        ps.append(aim(crystal(L, L * (0.165 if big else 0.21), "glare", 6, 0.55, 0.40), Vector(at) + (Vector() if big else turn @ side * size * 0.16) - way * L * 0.16, way, rnd.uniform(0, 60)))
+        ps.append(aim(cut_crystal(L, L * (0.165 if big else 0.21)), Vector(at) + (Vector() if big else turn @ side * size * 0.16) - way * L * 0.02, way, rnd.uniform(0, 60)))
     return ps
 
 
@@ -146,11 +209,13 @@ def build():
         add("head", brow)
         e, d = Vector((s * 0.45, -3.24, 3.84)), Vector((s * 0.26, -1, 0.16))
         add("head", aim(ball((0, 0, 0), (0.29, 0.25, 0.14), "void", sides=20), e - d.normalized() * 0.03, d), aim(ball((0, 0, 0), (0.20, 0.20, 0.12), "eye", sides=18), e + d.normalized() * 0.055, d))
+        add("head", aim(ball((0, 0, 0), (0.112, 0.122, 0.05), "pupil", sides=16), e + d.normalized() * 0.145 + Vector((-s * 0.02, 0, -0.03)), d))
+        add("head", aim(ball((0, 0, 0), (0.034, 0.034, 0.02), "glint", sides=10), e + d.normalized() * 0.185 + Vector((-0.05, 0, 0.035)), d))  # the light it looks into
+        add("head", rock((s * 0.46, -3.27, 4.06), (0.31, 0.20, 0.125), 90 + s, "stone", 3, bevel=0.05, rot=(-8, s * 21, 0)))  # a heavy lid, lower at the outer corner
         add("head", rock((s * 0.72, -2.95, 3.48), (0.34, 0.32, 0.28), 57 + s, "stone", 6, bevel=0.06))  # cheek
-    for k in range(13):  # a beard of hanging moss, in two rows
-        x, row = ((k % 7) - 3 + (0.5 if k > 6 else 0)) * 0.21, k > 6
-        y, L = -3.24 + 0.55 * x * x + 0.16 * row, 0.95 - abs(x) * 0.65 + 0.12 * (k % 2)
-        add("head", tube([(x, y, 3.10), (x * 1.08, y - 0.08, 3.10 - L * 0.45), (x * 0.85, y + 0.05, 3.10 - L)], [0.15, 0.15, 0.03], "moss", 7, subdiv=3))
+    # a full, soft beard of moss, longest in the middle
+    lobes = [ball((x, -3.16 + 0.42 * x * x, 3.02 - L * 0.62), (0.21, 0.20, L), "moss", sides=14) for x, L in ((-0.66, 0.30), (-0.44, 0.44), (-0.21, 0.54), (0.03, 0.58), (0.25, 0.53), (0.47, 0.43), (0.67, 0.29))]
+    add("head", fuse(lobes, "moss"))
 
     # --- the maple's trunk
     t = Vector(J["tree"][1])
@@ -197,6 +262,7 @@ if __name__ == "__main__":
     reset()
     mats()
     P = build()
+    soak(P)
     if prev:
         obs = [group(k, v) for k, v in P.items()]
         for x, y, z, r, h in PADS:  # the leaves only stand in here

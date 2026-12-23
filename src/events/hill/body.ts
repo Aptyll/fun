@@ -71,6 +71,7 @@ export class HillBody extends Puppet {
     g.setIndex([...full.array, ...light]); g.setDrawRange(0, full.count);
     this.mesh.onBeforeShadow = () => g.setDrawRange(full.count, light.length);
     this.mesh.onAfterShadow = () => g.setDrawRange(0, full.count);
+    Object.assign(this.mesh.material, { side: THREE.FrontSide, shadowSide: THREE.DoubleSide }); // every stone is closed: back faces only flicker through as bright dots along the edges
     this.glow.tint.set(1, 1, 1); // its crystals and eyes are painted in their own colours
     const limb = (name: LimbName): Limb => ({ name, front: name.startsWith('hand'), at: V(), yaw: 0, k: 1, from: V(), to: V(), yaw0: 0, time: 1, held: false, tip: 0 });
     this.limbs = { handL: limb('handL'), footR: limb('footR'), handR: limb('handR'), footL: limb('footL') };
