@@ -1,7 +1,8 @@
 // Hidden places: each can be walked to from where the hero arrives, its floor holds the hero, the mouse can point at it, and its fight opens its chest.
 export default {
   'hidden places can be reached, and their fight opens the chest': async () => {
-    const { MAPS, layout: L } = places, { hero, THREE, enemies, fight } = fun, home = places.world.map.id, wrong = [], still = new THREE.Vector3();
+    const { MAPS, layout: L } = places, { hero, THREE, enemies, fight } = fun, leave = async () => { await fun.travel(home); enemies.clear(); }; // the checks after this one expect nobody about
+    const home = places.world.map.id, wrong = [], still = new THREE.Vector3();
     let t = 9000;
     for (const id of Object.keys(MAPS).filter((k) => MAPS[k].hidden?.length)) {
       await fun.travel(id);
@@ -13,7 +14,7 @@ export default {
         near = near.map((d, n) => Math.min(d, Math.hypot(i * S - MAPS[id].hidden[n].at[0], k * S - MAPS[id].hidden[n].at[1])));
         for (const n of [[i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]]) {
           if (seen.has(key(...n)) || !free(n[0] * S, n[1] * S)) continue;
-          if (Math.abs(L.heightAt(n[0] * S, n[1] * S) - L.heightAt(i * S, k * S)) > 0.45) { wrong.push(`${id}: a drop the hero could walk off at ${(n[0] * S).toFixed(1)}, ${(n[1] * S).toFixed(1)}`); if (wrong.length > 4) return wrong.join('; '); }
+          if (Math.abs(L.heightAt(n[0] * S, n[1] * S) - L.heightAt(i * S, k * S)) > 0.45) { wrong.push(`${id}: a drop the hero could walk off at ${(n[0] * S).toFixed(1)}, ${(n[1] * S).toFixed(1)}`); if (wrong.length > 4) { await leave(); return wrong.join('; '); } }
           seen.add(key(...n)); todo.push(n);
         }
       }
@@ -39,7 +40,7 @@ export default {
         if (chest.sealed) wrong.push(`${id}: beating the fight does not open "${plan.opens}"`);
       }
     }
-    await fun.travel(home);
+    await leave();
     return wrong.join('; ');
   },
 };

@@ -96,6 +96,7 @@ export function buildLedge(A: Assets): THREE.Group {
   D.put(K, 'stair', place(HEAD.x, 0.02, HEAD.z, 0));
   D.put(K, 'gate', place(HEAD.x, y(HEAD.x, 18.4) - 0.04, 18.4, 0.03));
   for (const s of [-1, 1]) block(HEAD.x + s * 1.78, 18.4, 0.5);
+  for (let z = 23.6; z < HEAD.z + RUN - 0.5; z += 0.35) block(-22.9, z, 0.4); // the parapet, where the shelf lies right beside the stair
 
   // --- the wall behind: the shelter's front, and rock closing round it
   const { x: hx, z: hz } = HOLLOW;
