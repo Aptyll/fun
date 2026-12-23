@@ -9,6 +9,6 @@
 #tracker.on.quiet { opacity: .3; transition-duration: .3s; }
 #tracker.new b { animation: tracker-new 1.8s ease-out; }
 @keyframes tracker-new { from { color: #fffbe6; text-shadow: 0 0 14px #ffb84a, 0 1px 3px #000; } }
-:is([data-title], [data-scene], body:has(#gear:not([hidden]))) #tracker { opacity: 0; transition-duration: .3s; }
+:is([data-title], [data-scene], body:has(:is(#gear, #pet):not([hidden]))) #tracker { opacity: 0; transition-duration: .3s; }
 [data-calm] #tracker.new b { animation: none; }
 @media (prefers-reduced-motion: reduce) { #tracker.new b { animation: none; } }

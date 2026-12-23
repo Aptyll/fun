@@ -280,11 +280,30 @@ def basket():
     return p + heap(0, 0, 0.12, "fruit", random.Random(2), 0.26, 0.26, 0.07, 8)
 
 
+def anvil():
+    """Orla's anvil on its oak block, bound with brass. The face is worn bright in the middle, where she works. The horn points to -x."""
+    p = [tube([(0, 0, 0), (0.01, 0, 0.3), (0, 0, 0.58)], [0.43, 0.39, 0.37], "timber", 13, ridges=6, ridge=0.05, subdiv=2), xf(cyl(0.35, 0.03, "bread", 13, 0), (0, 0, 0.57))]
+    p += [xf(arc(r - 0.05, r, -0.045, 0.045, 0, 360, "brass", 18, 0.012, 0.01), (0, 0, z)) for z, r in ((0.14, 0.44), (0.46, 0.4))]
+    p.append(lathe([(0.01, 0), (0.33, 0), (0.31, 0.08), (0.17, 0.16), (0.15, 0.24), (0.22, 0.32), (0.01, 0.32)], "iron", 8, 0.015, loc=(0, 0, 0.6), scale=(1, 0.72, 1)))
+    p.append(b((0.66, 0.27, 0.16), "iron", (0.1, 0, 0.9), bevel=0.02))
+    p.append(b((0.5, 0.21, 0.014), "moon", (0.08, 0, 1.055), bevel=0.005))
+    p.append(tube([(-0.2, 0, 0.985), (-0.42, 0, 1.0), (-0.62, 0, 1.03)], [0.095, 0.075, 0.015], "iron", 10, subdiv=2))
+    p.append(tube([(0.3, -0.36, 0.0), (0.3, -0.4, 0.62), (0.26, -0.37, 0.72)], 0.018, "iron", 6, subdiv=2))  # tongs leaning on the block
+    return p
+
+
+def hammer():
+    """Held at the origin, handle upwards, striking face to -y."""
+    p = [tube([(0, 0, -0.14), (0, 0, 0.16), (0, 0, 0.44)], [0.032, 0.026, 0.03], "timber_up", 8, subdiv=2), xf(arc(0.026, 0.04, -0.03, 0.03, 0, 360, "brass", 10, 0.006, 0.005), (0, 0, 0.3))]
+    p.append(b((0.17, 0.34, 0.17), "iron", (0, 0, 0.36), bevel=0.028))
+    return p + [b((0.145, 0.03, 0.145), "moon", (0, s * 0.18, 0.372), bevel=0.012) for s in (-1, 1)]
+
+
 PARTS = {
     "greatlamp": (lamp, (-14, 0, 0)), "wick": (wick, (-11, 0, 0)), "stall0": (lambda: stall(0), (-7, 0, 0)), "stall1": (lambda: stall(1), (-2, 0, 0)), "stall2": (lambda: stall(2), (3, 0, 0)), "shut": (shut, (8, 0, 0)),
     "bench": (bench, (12, 0, 0)), "table": (table, (-14, -5, 0)), "fire": (fire, (-10.5, -5, 0)), "log": (log, (-6, -5, 0)), "board": (board, (-3, -5, 0)), "postbox": (postbox, (-0.8, -5, 0)),
     "well": (well, (1.5, -5, 0)), "oven": (oven, (5, -5, 0)), "street": (street, (8, -5, 0)), "pole": (pole, (10.5, -5, 0)), "planter": (planter, (12.5, -5, 0)),
-    "garland": (garland, (-13, -9, 0)), "toy": (toy, (-3, -9, 0)), "shawl": (shawl, (-0.5, -9, 0)), "basket": (basket, (1.5, -9, 0)),
+    "garland": (garland, (-13, -9, 0)), "toy": (toy, (-3, -9, 0)), "shawl": (shawl, (-0.5, -9, 0)), "basket": (basket, (1.5, -9, 0)), "anvil": (anvil, (4, -9, 0)), "hammer": (hammer, (6, -9, 0)),
 }
 
 if __name__ == "__main__":

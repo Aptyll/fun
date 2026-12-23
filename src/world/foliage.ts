@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { patch, type PatchOptions } from '../render/material';
 import type { Assets } from './assets';
 import { type Herd, lighten, rejoin, simplify } from './herd';
+import { finish, perLand, type Pieces } from './land';
 import { rng, smooth } from './layout';
 import { instanced, type Placement } from './scatter';
 
@@ -78,7 +79,9 @@ const SKY = [new THREE.Vector3(0, 1, 0), ...[0, 1, 2, 3, 4].map((i) => new THREE
  * A crown of leaf sprays. Each spray is one bent card carrying about 35 painted leaves (see tools/textures/make_leaves.py),
  * coloured by how much sky reaches it, so creases between clumps fall to near black.
  */
-export function canopy(pads: Pad[], pal: Palette, seed: number, density: number, size: number): THREE.BufferGeometry {
+export const canopy = (pads: Pad[], pal: Palette, seed: number, density: number, size: number): THREE.BufferGeometry => finish(crown(pads, pal, seed, density, size));
+/** The same in pieces. Whole trees take long enough to be felt, so maps grow them this way. */
+export function* crown(pads: Pad[], pal: Palette, seed: number, density: number, size: number): Pieces<THREE.BufferGeometry> {
   const b = new Builder(), r = rng(seed), lobes = cluster(pads, seed), core: number[] = [];
   const at = new THREE.Vector3(), d = new THREE.Vector3(), n = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), c = new THREE.Color();
   // solid dark hearts stop light leaking through; they sit well inside the leaves
@@ -94,6 +97,7 @@ export function canopy(pads: Pad[], pal: Palette, seed: number, density: number,
   for (const [px, py, pz, pr, ph] of lobes) {
     const skin = Math.round(pr * (pr + ph) * density), count = Math.round(skin * 1.4), hue = (r() - 0.5) * 0.24;
     for (let i = 0; i < count; i++) {
+      if (i % 60 === 0) yield;
       const y = 1 - 1.55 * r(), a = r() * Math.PI * 2, s = Math.sqrt(Math.max(0, 1 - y * y));
       d.set(Math.cos(a) * s, y, Math.sin(a) * s);
       // the extra sprays sit deeper, so gaps open onto shaded leaves and not a bare surface
@@ -128,6 +132,7 @@ export function canopy(pads: Pad[], pal: Palette, seed: number, density: number,
       cards.push({ i: [p0, p1, p2, p2, p1, p3, p2, p3, p4, p4, p3, p5], out: sky });
     }
   }
+  yield;
   // a random share of the sprays casts the shadow; inside each share the outermost draw first and hide the rest
   for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
   const cast = Math.round(cards.length * 0.4), outer = (p: { out: number }, q: { out: number }) => q.out - p.out;
@@ -187,7 +192,8 @@ export function shuffle<T>(a: T[], r: () => number): T[] {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-const grass: Herd[] = [];
+let grass: Herd[] = [];
+perLand(() => grass, (v) => { grass = v; }, () => []);
 let grassKept = 1, plainBlades = false;
 /** Marks grass that slower machines may draw less of. */
 export function tagged(g: THREE.Group) {
@@ -204,7 +210,8 @@ export const keepGrass = (keep: number, plain: boolean) => {
   simplify(plain); // the levels that simplify grass simplify distant models too
   for (const h of grass) h.thin(keep, plain);
 };
-export const forgetGrass = () => { grass.length = 0; };
+/** The same for the land the hero has just come to, which may have been built or left under other settings. */
+export const settleGrass = () => { for (const h of grass) h.thin(grassKept, plainBlades); };
 
 // normals are authored for soft shading over whole clumps, so back faces must not flip them
 /** `map` replaces how the texture is read; `tint` runs once the vertex paint has been applied. */

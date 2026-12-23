@@ -66,7 +66,7 @@ export class Desktop implements Source {
   /** Returns true when the game used it. Menus keep the keys for their own buttons, apart from the ones that open and close the inventory, the map, the ability forms and the book. */
   private press(code: string) {
     const { input } = this, use = this.use(code);
-    if (!use || (input.paused && ((use !== 'inventory' && use !== 'map' && use !== 'forms' && use !== 'book') || code === 'Tab'))) return false;
+    if (!use || (input.paused && ((use !== 'inventory' && use !== 'map' && use !== 'forms' && use !== 'book' && use !== 'pet') || code === 'Tab'))) return false;
     if (use === 'attack' && code === 'Mouse0' && this.person && !this.crowded()) return false; // that click is for talking
     this.down.add(code);
     if (use === 'walkTo') this.left.press(this.still());

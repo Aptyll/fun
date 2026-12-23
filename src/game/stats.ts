@@ -25,7 +25,7 @@ export type Stat = keyof StatTable;
 export interface Bonus { add?: Partial<StatTable>; more?: Partial<StatTable>; times?: Partial<StatTable> }
 
 export const HERO_BASE: StatTable = {
-  health: 100, damage: 12, armour: 0, attackSpeed: 1, moveSpeed: 1, critChance: 0.08, critDamage: 1.8, healthOnKill: 3, healthOnHit: 0, haste: 1, reach: 1, dodgeWait: 0.7,
+  health: 100, damage: 12, armour: 0, attackSpeed: 1, moveSpeed: 1, critChance: 0.08, critDamage: 1.8, healthOnKill: 0, healthOnHit: 0, haste: 1, reach: 1, dodgeWait: 0.7,
 };
 
 /** Base values plus named bonuses. Each source (an item slot, a level, a buff) owns one name, so setting it again replaces it. */

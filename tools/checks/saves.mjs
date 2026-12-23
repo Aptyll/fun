@@ -23,6 +23,11 @@ export default {
     g.gain(1);
     if (new Gear(stats).embers !== 14) return 'Embers were paid back a second time';
   }),
+  'the owlet saved on 2026-12-23 still loads, whoever plays': keep(() => {
+    localStorage.setItem('shared:fun.save.pet', '{"version":1,"met":true,"fed":23,"pouch":{"apple":2,"berry":1,"lily":0,"date":0,"honey":0},"taste":{"apple":3.2,"berry":9.4,"lily":0,"date":0,"honey":0},"given":["autumn/3,4@1"]}');
+    const l = new fun.pet.larder.constructor();
+    if (!l.met || l.fed !== 23 || l.pouch.apple !== 2 || l.look.shape !== 'berry' || l.look.stage !== 1 || l.once('autumn/3,4@1')) return `It came back as ${JSON.stringify([l.met, l.fed, l.pouch, l.look])}`;
+  }),
   'quests from their first, separate entry carry over': keep(({ Log, get }) => {
     localStorage.setItem('fun.quests', '{"road":{"step":2,"found":[0,1,2,3]}}');
     const log = new Log();

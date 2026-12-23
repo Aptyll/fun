@@ -29,6 +29,7 @@ import { AT, mirror, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
 import { CLIPS, styleFor } from './styles';
 import { twin, U } from '../render/material';
+import { Payback } from './payback';
 import { Touches } from './touch';
 import { Watchfire } from './watchfire';
 import { Worn, type Sheet } from './worn';
@@ -211,6 +212,7 @@ export class Hero implements Fighter {
     this.watch = new Watchfire(pipe, this, combat, this.forms, (target, how, from) => this.cut('watchfire', target, how, from));
     this.root.add(this.watch.solid); this.effects.add(this.watch.light);
     this.touches = new Touches(this, combat);
+    new Payback(this, combat);
     if (!new URLSearchParams(location.search).has('build')) this.touches.chosen = { touch: (m) => this.forms.touch(m as Move), follow: (m) => this.forms.follow(m as Move), has: (id) => this.forms.has(id) };
     this.heart = new Heart(this, combat);
     this.signs = new HeartFx(pipe, this);

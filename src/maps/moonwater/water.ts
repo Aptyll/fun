@@ -3,6 +3,7 @@ import { pebbles } from '../../world/probe';
 import { U } from '../../render/material';
 import type { Pipeline } from '../../render/pipeline';
 import type { Assets } from '../../world/assets';
+import { type Pieces } from '../../world/land';
 import { rimDist as edgeDist, heightAt } from '../../world/layout';
 import { place } from '../../world/scatter';
 import { buildFlood, floodLevel } from './flood';
@@ -53,7 +54,7 @@ export const premultiplied = { transparent: true, depthTest: false, depthWrite: 
  * what lies under the surface. What stands above it comes from a true mirror (mirror.ts), and where that is empty there is
  * painted night sky with a low moon in it. `world` holds what can show in it.
  */
-export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): THREE.Mesh {
+export function* buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): Pieces<THREE.Mesh> {
   const pos: number[] = [], edge: number[] = [], idx: number[] = [], STEP = 0.5, tops = new Map<number, number[]>();
   for (const p of POOLS) {
     const y = waterLevel(p), nu = Math.ceil((p.u[1] - p.u[0]) / STEP), nv = Math.ceil((p.v[1] - p.v[0]) / STEP), id = new Map<number, number>();
@@ -65,7 +66,7 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
       return v;
     };
     const wet: boolean[] = [];
-    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [x, z] = corner(i, j); wet.push(edgeDist(x, z) > -0.5 && heightAt(x, z) < y + 0.05); }
+    for (let j = 0; j <= nv; j++, yield) for (let i = 0; i <= nu; i++) { const [x, z] = corner(i, j); wet.push(edgeDist(x, z) > -0.5 && heightAt(x, z) < y + 0.05); }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const k = j * (nu + 1) + i;
       if (!(wet[k] || wet[k + 1] || wet[k + nu + 1] || wet[k + nu + 2])) continue;
@@ -81,7 +82,8 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
     surface: new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)), y: () => (sinks(y) ? y - drained.value : y),
   })), floodLevel]); // the flood last, so its layer is easy to find
   // grass and paving lie too low to show, and the cliff only shows its underside
-  mirror.collect(world, (o) => o.material === A.cliffs.mat || o.geometry.userData.flat === true);
+  yield* mirror.collect(world, (o) => o.material === A.cliffs.mat || o.geometry.userData.flat === true);
+  yield;
   const k = pos.length / 3, [c0, c1] = CHANNEL.v;
   for (const [u, v] of [[-1, c0], [1, c0], [-1, c1], [1, c1]]) { const [x, z] = at(CHANNEL.u + u * CHANNEL.half, v); pos.push(x, CHANNEL.y, z); edge.push(9); }
   idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
@@ -164,9 +166,10 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
 }
 
 /** Springs on the crags across the drop: each spills from the edge its rock turns to the camera. */
-function springs(A: Assets): Fall[] {
+function* springs(A: Assets): Pieces<Fall[]> {
   const out: Fall[] = [];
   for (const [i, off, w] of SPRINGS) {
+    yield;
     const c = CRAGS[i], drop = pebbles(A.canyon.geo[c.k], place(c.x, c.y, c.z, c.ry, c.s ?? 1));
     const top = (z: number) => drop(c.x + off, 40, c.z + z)?.point;
     let edge: THREE.Vector3 | undefined;
@@ -177,7 +180,7 @@ function springs(A: Assets): Fall[] {
 }
 
 /** Sheets of falling water: streaks stretched down a curved ribbon, breaking up as they drop. */
-export function buildFalls(A: Assets, pipe: Pipeline): THREE.Object3D[] {
+export function* buildFalls(A: Assets, pipe: Pipeline): Pieces<THREE.Object3D[]> {
   const pos: number[] = [], q: number[] = [], idx: number[] = [], sink: number[] = [];
   const ribbon = (f: Fall, layer: number) => {
     const N = 22, H = f.y - f.to, fx = Math.sin(f.heading), fz = Math.cos(f.heading), base = pos.length / 3, w = f.w * (1 - layer * 0.12), out = f.throw * (1 + layer * 0.14);
@@ -193,7 +196,7 @@ export function buildFalls(A: Assets, pipe: Pipeline): THREE.Object3D[] {
     }
   };
   for (const f of FALLS) { ribbon(f, 0); ribbon(f, 1); }
-  for (const f of springs(A)) ribbon(f, 0);
+  for (const f of yield* springs(A)) ribbon(f, 0);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('aFall', new THREE.Float32BufferAttribute(q, 4));
