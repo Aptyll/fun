@@ -39,7 +39,8 @@ import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { Input } from './input/input';
 import { Quests } from './quests/quests';
-import { Caption } from './ui/caption';
+import { ID as ROAD } from './quests/road';
+import { Caption, travelled } from './ui/caption';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
 import * as loading from './ui/loading';
@@ -277,10 +278,19 @@ async function start() {
     travelling = false;
     loading.lift();
   };
+  // in a new game the first teleporter sleeps until a road lamp burns, so the road is seen before the way out
+  const free = still || preview !== null || query.has('map') || travelled();
+  const woken = () => free || world.map !== FIRST || quests!.log.of(ROAD).found.length > 0;
   const portal = (dt: number) => {
     if (preview || after(world.map) === world.map) return;
+    const wake = woken();
+    world.awake = THREE.MathUtils.clamp(world.awake + (wake || title?.share === 1 ? dt : -dt) / 2.5, 0, 1); // still bright behind the title
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7 && !hero.down;
     if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
+    if (!wake) {
+      if (d < 1.7 && !hero.down && !title) { sign.textContent = 'Light a lamp on the road to wake it'; sign.style.opacity = '1'; } else if (d > 1.7) sign.style.opacity = '0';
+      return;
+    }
     if (on && world.charge === 0) { sign.textContent = `To ${after(world.map).name}`; sign.style.opacity = '1'; }
     if (!on && armed && world.charge > 0) sign.style.opacity = '0';
     world.charge = THREE.MathUtils.clamp(world.charge + (on ? dt / 1.5 : -dt * 2), 0, 1);
@@ -377,7 +387,7 @@ async function start() {
     const dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
     last = now;
     requestAnimationFrame(loop);
-    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') });
+    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') }, world.awake);
     if (travelling) { quality.pause(); return; }
     if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));

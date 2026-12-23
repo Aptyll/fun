@@ -16,6 +16,9 @@ follow. The hero stands beside each lamp for a second and it catches, unless an 
 lanterns off the road wake too. Back at Barnaby, his own
 lantern takes the flame and the hero gains 20 health for good. Clear `fun.quests` in the browser's local storage to start again.
 
+In a new game the teleporter here sleeps until the first lamp burns, so a new player meets the road before the way out. `woken()` in
+`src/main.ts` decides it. Anyone who has already been to another map finds it awake.
+
 ## The later maps
 
 One quest each, and each is a different kind of thing to do. All four end with the giver's lantern lit and a lasting gain.

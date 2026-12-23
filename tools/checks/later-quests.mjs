@@ -38,7 +38,7 @@ export default {
     for (let i = 0; i < 3; i++) { bell.run(); wait(1.4); }
     if (p.step !== 2) return 'Three blows did not free the bell';
     wait(30);
-    if (p.found.length) { if (p.step > 2) return 'The lost found their way without the bell'; }
+    if (p.step !== 2) return 'The lost found their way without the bell';
     for (let i = 0; i < 40 && p.step === 2; i++) { bell.run(); wait(3); }
     if (p.step !== 3) return 'Only ' + p.found.length + ' of the lost reached the bell';
   }),
