@@ -19,7 +19,7 @@ const a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V();
 const euler = (p: Pose, i: number, k: number, out: THREE.Quaternion) => out.setFromEuler(e1.set(p[i] * k, p[i + 1] * k, p[i + 2] * k));
 
 /** Body parts that can touch the ground in a somersault: joint, offset up, offset forward, radius. */
-const TOUCH: [string, number, number, number][] = [['head', 0.26, 0, 0.16], ['chest', 0.05, -0.05, 0.17], ['padL', 0, 0, 0.17], ['padR', 0, 0, 0.15], ['hips', 0, -0.04, 0.16],
+const TOUCH: [string, number, number, number][] = [['head', 0.26, 0, 0.285], ['chest', 0.05, -0.05, 0.17], ['padL', 0, 0, 0.17], ['padR', 0, 0, 0.15], ['hips', 0, -0.04, 0.16],
   ['shinL', 0, 0, 0.11], ['shinR', 0, 0, 0.11], ['footL', 0, 0, 0.12], ['footR', 0, 0, 0.12], ['toeL', 0, 0, 0.035], ['toeR', 0, 0, 0.035]];
 
 /** Orthonormal frame with y along `dir` and z as near to `hint` as possible. */
