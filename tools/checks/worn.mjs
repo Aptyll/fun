@@ -5,7 +5,8 @@ export default {
     hero.place(spawn.x, spawn.z, 0);
     for (const slot of ['cloak', 'mail', 'charm']) await worn.wear(slot); // whatever another check left on
     const before = worn.sheets.length, bones = hero.root.children.length;
-    for (const rarity of ['common', 'magic', 'rare', 'legendary']) for (const [slot, kind] of [['cloak', 'cloak'], ['mail', 'mail'], ['charm', 'lantern'], ['charm', 'acorn'], ['charm', 'leaf']]) {
+    for (const rarity of ['common', 'magic', 'rare', 'legendary']) for (const [slot, kind] of [['cloak', 'cloak'], ['mail', 'mail'], ['charm', 'lantern'], ['charm', 'acorn'], ['charm', 'leaf'], ['cloak', 'driftcloak'], ['mail', 'geodemail'], ['charm', 'weathervane'], ['charm', 'moonshell'], ['charm', 'hourglass']]) {
+      if (rarity === 'common' && !['cloak', 'mail', 'lantern', 'acorn', 'leaf'].includes(kind)) continue; // nothing plain is made in one place
       const look = `${kind}-${rarity}`;
       if (!(await worn.wear(slot, look)) || worn.looks[slot] !== look) return `${look} did not go on`;
       if (worn.sheets.length !== before) return `With ${look} on, ${worn.sheets.length} sheets hang on the hero instead of ${before}`;

@@ -20,7 +20,7 @@ Right click spins, 1 leaps and slams, 2 sends a wave of embers, Space dodges. Tw
 Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
 To try the light and weather, add `?debug` to the address: U hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
 
-Stand on the glowing teleporter to open the travel map, and choose any place you have reached or the next one along the road. Add `?map=bellfrost` or `?map=moonwater` to the address to start there.
+Stand on the glowing teleporter to open the travel map, where the next place is already picked: one press travels. You can also choose any place you have reached. There is a second portal at the far end of each map, and none is ever locked. Add `?map=bellfrost` or `?map=moonwater` to the address to start there.
 
 Add `?fx` to the address for the combat effects preview: practice targets that break and drop loot. It plays itself until you take over
 (5 drops one of each rarity). `node tools/fx.mjs` renders each effect moment by moment, and `node tools/brawl.mjs` one staged fight
@@ -73,6 +73,8 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/game/combat.ts` | Who can be hurt (`Fighter`), landing blows (`strike`), and events for everyone who reacts: `before`, `hit`, `death`, `evade`, `act`, `swing`, `revive` |
 | `src/loot/items.ts` | What an item is: kinds, rarities, property ranges, names, and rolling a random one. Balance lives in its tables |
 | `src/loot/powertable.ts`, `powers.ts` | The ten powers that rare and legendary gear can carry: their words and numbers, and what they do in a fight |
+| `src/loot/maketable.ts`, `makepowers.ts` | Gear made in one place: two items for each map, magic to legendary, found mostly there. Names, words and numbers, and what their twenty powers do. Pictures of the powers: `src/world/makefx.ts` |
+| `src/loot/gear.ts` | What the hero wears and carries, melting and strengthening, saved between visits |
 | `src/loot/gear.ts` | What the hero wears and carries, melting, and strengthening the four places it is worn in, saved between visits |
 | `src/loot/loot.ts` | Drops: chances by foe, luck that builds up, names on approach, pickup. Anything can call `loot.drop(at, { best: 'rare' })` |
 | `src/loot/sets.ts`, `setplay.ts` | Item sets, one for each map: their pieces, words and numbers, and what a whole set does in a fight |
@@ -96,6 +98,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/items/art.ts` | Item art by kind and rarity, such as `greatsword-rare`: icon address, blade for the hero's hand, model lying on the ground |
 | `src/ui/screens.ts`, `theme.css` | Opening, closing and pausing for anything that covers the world, and its look. `docs/MENUS.md` has the markup |
 | `src/ui/atlas.ts`, `src/game/journey.ts` | The travel map a teleporter opens, and which places have been reached |
+| `src/world/way.ts` | The second portal, at the far end of a map |
 | `src/ui/title.ts`, `pause.ts`, `options.ts`, `credits.ts` | The title over the living world, the pause menu, settings and credits. The name is in `src/game/name.ts`; `?play` skips the title |
 | `src/game/settings.ts` | What the player chose, such as picture quality, remembered in the browser |
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
@@ -131,13 +134,14 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `tools/boss.mjs`, `bossbot.mjs` | Contact sheets of each boss move, and a test player that fights it many times and prints how it went |
 | `tools/gamepad.mjs` | Checks controller support with a simulated controller |
 | `tools/gear.mjs` | The gear screen with a full bag, in several states and sizes |
+| `tools/legends.mjs` | Every power of a legendary or regional item at work, in a row of pictures |
 | `tools/arms.mjs` | Each item held, shouldered and lying under its loot beam |
 | `tools/scene.mjs`, `memories.mjs` | Pictures or a film of a story scene, and the pictures in the ending's crystals |
 | `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |
 
 Rebuild models with Python 3.13 and `pip install bpy==5.3.1 scikit-image`, then `tools/blender/build_all.sh [kit ...]`.
 Item icons come from the same models: `python3 tools/blender/weapons.py --icons` for blades, `wear.py --icons` for everything else.
-Gear on the hero's body comes from `tools/blender/worn.py [look ...]`. It is built around the skeleton in `hero.py`, so rebuild it after changing that.
+Each map's own items come from `tools/blender/finds.py [map ...]`, one kit for each map, fetched when one of its items is first seen. Gear on the hero's body comes from `tools/blender/worn.py [look ...]`. It is built around the skeleton in `hero.py`, so rebuild it after changing that. The cloak and mail that belong to one map are drawn in `worn_finds.py`.
 `node tools/serve.mjs` serves `dist/` under a strict content policy, matching hosted pages.
 
 ## Download size
@@ -162,6 +166,7 @@ Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps
   (for example `snow`) and to the ground, `skin.own` loads kits only this map uses, `skin.textures` loads its data textures.
 - `build`: scenery. `air`: glow drawn after the mist. `live`: runs every frame.
 - `pools`: places without a sun pool are in deep shade. `fires`, `lanterns` and `glowPools` add warm or coloured light. Add viewpoints for the map in `tools/shots.mjs`.
+- `way`: a second portal at the far end, always open, so nobody has to walk back. Keep it easy to see from the road and out of any boss's reach. Only the last map leaves it out.
 - The travel map needs an island: add the place to `VIEWS` in `tools/atlas/render.mjs`, `ISLANDS` in `tools/atlas/paint.py` and `SPOTS` in `src/ui/atlas.ts`.
 
 ## Music
