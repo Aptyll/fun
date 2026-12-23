@@ -5,6 +5,7 @@ import type { Enemy } from './enemy';
 
 // The light a Lampwright keeps its companions in. It protects and never hurts, so it is pale and soft, unlike the hot pink
 // of a warning: a pool on the ground shows how far it reaches, and a thread runs from the lantern to everyone it covers.
+// The thread is brightest at the lantern, the thing to put out first, and stays quieter than the pale line around the hero.
 
 const LIGHTS = 6, THREADS = 24;
 
@@ -44,8 +45,8 @@ void main(){
 }`;
 const THREAD_LIGHT = /* glsl */ `varying vec2 vQ; varying float vP, vL;
 void main(){
-  float x = vQ.x*vQ.x, bead = smoothstep(0.75, 1.0, sin((vQ.y*vL*1.6 - uTime*1.9)*6.28318)*0.5 + 0.5);
-  vec3 c = vec3(1.0,0.45,0.72)*exp(-x*7.0)*(0.55 + 0.8*bead) + vec3(1.0,0.90,0.95)*exp(-x*60.0)*(0.9 + 1.4*bead);
+  float x = vQ.x*vQ.x, bead = smoothstep(0.72, 1.0, sin((vQ.y*vL*0.8 - uTime*1.3)*6.28318)*0.5 + 0.5), near = mix(1.0, 0.45, smoothstep(0.0, 0.7, vQ.y));
+  vec3 c = vec3(0.52,0.36,0.62)*(exp(-x*9.0)*0.30 + exp(-x*50.0)*0.95)*near + vec3(1.0,0.72,0.86)*exp(-x*24.0)*bead*1.15;
   gl_FragColor = vec4(c*vP*smoothstep(0.0,0.06,vQ.y)*smoothstep(1.0,0.9,vQ.y), 1.0);
 }`;
 
