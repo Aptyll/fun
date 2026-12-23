@@ -27,8 +27,8 @@ export class Galewing extends Enemy {
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
     super(GALEWING, model, arena, x, z, heading, rank);
     this.spin = arena.rnd() < 0.5 ? -1 : 1;
-    this.wait = 0.8 + arena.rnd();
-    this.spring = this.turns();
+    this.wait = 0.1 + arena.rnd() * 0.5;
+    this.spring = 0; // it opens with the swoop, so everyone gets to see it
     this.settle();
   }
 
@@ -39,7 +39,7 @@ export class Galewing extends Enemy {
 
   protected stagger(hit: Hit) {
     if (this.state === 'swoop' || this.state === 'rundown') return false; // it is down already, and hitting it must not wake it early
-    if (hit.power <= 1.4 && this.firm > 0) return false;
+    if (hit.power <= 1.4 && (this.firm > 0 || this.state === 'tuck')) return false; // once it tucks its wings only a heavy blow stops it
     this.firm = 2.5;
     return true;
   }

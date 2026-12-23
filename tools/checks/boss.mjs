@@ -36,6 +36,9 @@ export default {
     const { boss, hero, fight } = fun, b = boss.now, seen = [];
     hero.place(-49, 9, -1.6);
     bossRun(6, () => b.state === 'ready');
+    fight.strike(b, { from: hero, damage: 1e5, kind: 'test' });
+    if (!bossRun(9, () => { hero.health.heal(1000); return b.state === 'run'; })) return `Part 2 did not open with a charge at a hero in sword range (${b.state})`;
+    seen.push(b.part);
     for (let i = 0; i < 60 && !b.health.dead; i++) { hero.health.heal(1000); fight.strike(b, { from: hero, damage: 1e5, kind: 'test' }); bossRun(1); if (seen.at(-1) !== b.part) seen.push(b.part); }
     if (!b.health.dead) return `It was still fighting in part ${b.part + 1} after a minute of huge blows`;
     if (!(seen.includes(1) && seen.includes(2))) return `Parts seen: ${seen.map((p) => p + 1)}`;

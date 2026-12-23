@@ -39,7 +39,7 @@ export class Gatewarden extends Boss<ClipName> {
   protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
   protected bar = new BossBar(NAME, this.health, PARTS);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
-  private rest = 0; private closing = 0; private hugged = 0; private away = 0; private lastMove = ''; private again = 0;
+  private rest = 0; private closing = 0; private hugged = 0; private away = 0; private lastMove = ''; private again = 0; private shows = false;
   private lane: Telegraph | null = null; private struck = false; private ran = 0;
   private rocks: Rock[] = [];
   private stones = new Map<string, { x: number; z: number; r: number }>();
@@ -173,8 +173,13 @@ export class Gatewarden extends Boss<ClipName> {
     };
     const w = this.warn({ shape: 'lane', length: 15, width: 2.9 }, this.at(0, 0), brace / speed), size = w as Telegraph & { size: { length: number } };
     this.lane = w;
+    let back = Math.max(0, Math.min(2.4, 3.8 - this.near(this.pos))), last = this.time; // from sword range it backs off first, or nobody could step aside
     this.play('brace', {
-      speed, aim: 0.8, end: brace, follow: () => { w.at.copy(this.at(0, 0)); w.heading = this.heading; size.size.length = reach() + 1.4; },
+      speed, aim: 0.8, end: brace, follow: () => {
+        const step = Math.min(back, 5 * (this.time - last)); back -= step; last = this.time;
+        this.shiftBy(-Math.sin(this.heading) * step, -Math.cos(this.heading) * step);
+        w.at.copy(this.at(0, 0)); w.heading = this.heading; size.size.length = reach() + 1.4;
+      },
       then: () => { this.state = 'run'; this.struck = false; this.ran = reach(); this.ease(0.12); this.act = null; this.s.fx.billow(this.at(0, -0.6), 1.6, 14); this.tell('blow', 'charge', this.pos); },
     });
   }
@@ -299,7 +304,7 @@ export class Gatewarden extends Boss<ClipName> {
         hero.health.heal(MERCY);
         for (let i = 0; i < 3; i++) this.after(0.15 + i * 0.12, () => fx.impact(hero.pos.clone().setY(hero.pos.y + 0.6 + i * 0.5), { surface: 'ember', dir: V(0, 1, 0), power: 0.7, floor: hero.pos.y }));
       }]],
-      then: () => { this.state = 'ready'; this.rest = 0.35; },
+      then: () => { this.state = 'ready'; this.rest = 0.35; this.shows = this.part === 1; },
     });
   }
 
@@ -380,7 +385,7 @@ export class Gatewarden extends Boss<ClipName> {
     this.state = 'leave';
     this.bar.show(false);
     this.health.heal(this.health.max);
-    this.part = 0;
+    this.part = 0; this.shows = false;
     for (const r of this.rocks) if (r.state !== 'free') this.shatter(r);
     for (const n of [...this.stones.keys()]) this.unblock(n);
     this.tell('reset');
@@ -413,11 +418,12 @@ export class Gatewarden extends Boss<ClipName> {
     let pick: MoveName | null = null;
     if (this.hugged > 0.8) { pick = 'stomp'; this.hugged = 0; }
     else {
-      const fits: Record<MoveName, boolean> = { slam: d < 4.9 && Math.abs(off) < 0.7, sweep: d < 4.3 && Math.abs(off) < 1.3, toss: d > 2.4, charge: d > 2 && Math.abs(off) < 0.6, stomp: false, waves: d < 7 };
+      const fits: Record<MoveName, boolean> = { slam: d < 4.9 && Math.abs(off) < 0.7, sweep: d < 4.3 && Math.abs(off) < 1.3, toss: d > 2.4, charge: Math.abs(off) < 0.6, stomp: false, waves: d < 7 };
       const all = (Object.entries(P.moves) as [MoveName, number][]).filter(([m]) => fits[m] && !(m === this.lastMove && (this.again > 0 || m === 'toss' || m === 'waves' || m === 'charge')));
       // from a distance it rather walks up first, so the ranged moves do not crowd out the rest
       if (all.length && (d < 4.9 || this.closing > 0.9)) { let r = rnd() * all.reduce((n, [, w]) => n + w, 0); pick = all.find(([, w]) => (r -= w) <= 0)?.[0] ?? all[0][0]; }
     }
+    if (this.shows && Math.abs(off) < 0.6) { pick = 'charge'; this.shows = false; } // its new move opens part 2, while its armour lies about for it to run into
     if (pick) this.begin(pick);
   }
 
