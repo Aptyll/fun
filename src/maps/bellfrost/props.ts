@@ -23,7 +23,7 @@ const PINES: Pine[] = [
 ];
 /** Rowans that kept their leaves: the one hot colour on the pass, set where the eye should go. Trunk, x, z, size, turn. */
 const ROWANS: ['treeB' | 'treeC', number, number, number, number][] = [
-  ['treeB', -8.4, -7.2, 0.95, 0.6], ['treeB', -26.2, -8.6, 0.9, 2.0], ['treeB', 11.4, -7.2, 1.0, 3.4], ['treeC', 21.0, 3.5, 1.05, 1.1],
+  ['treeB', -8.4, -7.2, 0.95, 0.6], ['treeB', -25.3, -9.2, 0.9, 2.0], ['treeB', 11.4, -7.2, 1.0, 3.4], ['treeC', 21.0, 3.5, 1.05, 1.1],
   ['treeB', 33.2, -7.2, 0.95, 4.6], ['treeC', 7.6, 9.8, 1.0, 5.3], ['treeB', -14.6, 15.4, 0.95, 2.6],
 ];
 const HEIGHT = [9.6, 8.0, 5.4, 2.7], TRUNK = [0.42, 0.36, 0.25, 0.13];
