@@ -21,6 +21,7 @@ import { Fall } from './game/fall';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
+import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { Touch } from './input/touch';
 import { HealthBar } from './ui/healthbar';
@@ -148,6 +149,9 @@ async function start() {
 
   // --- input: every device reports to `input`, and the game reads from it
   const input = new Input();
+  const gamepad = new GamepadSource(input);
+  gamepad.rumble.listen(fight);
+  input.add(gamepad);
   const slots: Partial<Record<Action, Move>> = { dodge: 'roll', skill1: 'whirl', skill2: 'leap', skill3: 'wave' };
   input.add(new Touch(input, canvas, (a) => (slots[a] ? hero.ready(slots[a]) : 1)));
   input.add(new Desktop(input, canvas, camera));
@@ -298,7 +302,8 @@ async function start() {
   const music = new Music();
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, mixer, music, input, get map() { return world.map.id; }, get ambience() { return ambience; }, travel: (id: string) => travel(MAPS[id]) } });
+  gamepad.onPress = () => mixer.wake();
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, mixer, music, input, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false, drawn = 0;

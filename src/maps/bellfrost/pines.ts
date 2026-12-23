@@ -52,9 +52,11 @@ export const needleMaterial = (A: Assets) => softNormals(patch(new THREE.MeshSta
 }), /* glsl */ `
   vec4 spray = texture2D(map, vMapUv);
   diffuseColor.a = spray.a;
-  float lie = smoothstep(0.30, 0.62, spray.b + (texture2D(uNoise, vWPos.xz*0.7 + vWPos.y).r - 0.5)*0.7);
+  // each stand of trees has its own green and its own share of snow
+  vec4 stand = texture2D(uNoise, vWPos.xz*0.045);
+  float lie = smoothstep(0.30, 0.62, spray.b + (texture2D(uNoise, vWPos.xz*0.7 + vWPos.y).r - 0.5)*0.7 - smoothstep(0.42, 0.66, stand.g)*0.30);
   snowK = lie;
-  needle = vec3(spray.r*2.1)*mix(vec3(0.9,0.95,1.05), vec3(1.12,1.05,0.8), spray.g);
+  needle = vec3(spray.r*2.1)*mix(vec3(0.9,0.95,1.05), vec3(1.12,1.05,0.8), spray.g)*mix(vec3(0.72,1.0,1.18), vec3(1.42,1.12,0.66), smoothstep(0.35, 0.65, stand.r));
   heap = uSnowTint*(0.50 + 0.85*spray.r);`, `
   float inner = dot(diffuseColor.rgb, vec3(0.333)); // vertex paint is dark near the trunk
   diffuseColor.rgb = mix(diffuseColor.rgb*needle, heap*smoothstep(0.0, 0.05, inner), snowK);`);
