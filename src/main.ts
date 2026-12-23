@@ -139,6 +139,8 @@ async function start() {
     if (busy()) return; // keys belong to the open screen
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
+    if (e.code === 'KeyT') world.sky.nextHour(); // temporary, to try the light and weather
+    if (e.code === 'KeyY') world.sky.nextWeather();
     if (e.code === 'KeyH') fight.strike(hero, { from: null, damage: 8 + Math.random() * 14, kind: 'test' });
     if (e.code === 'KeyJ') hero.health.heal(25);
     if (e.code === 'Digit3') hero.act('hit');

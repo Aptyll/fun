@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { U } from '../render/material';
 
 export interface Capsule { a: THREE.Vector3; b: THREE.Vector3; r: number }
 export interface ClothTuning {
@@ -78,7 +79,7 @@ export class Cloth {
     if (this.fresh) { p.set(goal); prev.set(goal); this.fresh = false; }
     if (dt <= 0) return;
     const drag = Math.exp(-3.6 * dt), g = 9.8 * dt * dt;
-    const gust = (0.5 + 0.5 * Math.sin(t * 0.9)) * (0.6 + 0.4 * Math.sin(t * 2.3 + 1)) * tune.wind * dt * dt;
+    const gust = (0.5 + 0.5 * Math.sin(t * 0.9)) * (0.6 + 0.4 * Math.sin(t * 2.3 + 1)) * (1 + 1.5 * U.uWind.value.x) * tune.wind * dt * dt;
     for (let i = 0; i < n; i++) {
       const row = Math.floor(i / cols), o = i * 3, f = row / (rows - 1);
       if (row === 0) { for (let k = 0; k < 3; k++) { prev[o + k] = p[o + k]; p[o + k] = goal[o + k]; } continue; }

@@ -50,5 +50,7 @@ export const autumnSky = (golden: Mood): SkyPlan => {
       { name: 'night', mood: night, hold: 4, turn: 1.5 },
       { name: 'dawn', mood: dawn, hold: 1, turn: 1.5 },
     ],
+    // mostly settled: a passing shower, short gusts, and fog that belongs to the dark hours
+    weather: { rain: { every: 9, last: 1.8 }, gust: { every: 4, last: 0.6 }, fog: { every: 5, last: 3, power: 0.85, during: ['night', 'dawn'] } },
   };
 };
