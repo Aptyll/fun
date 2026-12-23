@@ -335,7 +335,7 @@ async function start() {
     const next = after(world.map), goal = journey.ahead(ROUTE), before = ROUTE[ROUTE.findIndex((m) => m.id === goal) - 1];
     atlas({
       route: ROUTE, here: world.map.id, been: journey.been, ahead: onward && world.map.way ? next.id : undefined,
-      goal: goal && before ? { id: goal, how: `The way is at the far end of ${before.name}` } : undefined,
+      goal: goal && before ? { id: goal, how: `The way is at the far end of ${before.name.endsWith('s') ? 'the ' : ''}${before.name}` } : undefined,
       restored: (id) => !!quests && journey.restored(quests.log, id), go: (id) => void jump(MAPS[id]),
     });
   };
