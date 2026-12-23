@@ -26,7 +26,7 @@ export const ANSEL: FolkLook = {
 };
 
 /** By the cabin: x, z, facing. */
-export const STAND: [number, number, number] = [-14.9, -3.5, 0.45];
+export const STAND: [number, number, number] = [-15.3, -3.9, 0.45];
 
 // He whispers, in very short sentences, and is sorry about the noise.
 export const LINES = {

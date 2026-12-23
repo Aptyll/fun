@@ -18,7 +18,7 @@ export const TAMSIN: FolkLook = {
     tail.rotation.set(0.08 * Math.sin(t * 1.4) - 0.3 * joy * jump, 0.28 * Math.sin(t * 1.1) + (talk * 0.25 + joy * 0.5) * Math.sin(t * 6), 0.10 * Math.sin(t * 1.7));
     // a crisp salute, held, then snapped down
     const salute = wave * (1 - joy);
-    arm.rotation.set(-1.75 * salute - 2.5 * joy - (1 - wave) * talk * (0.45 + 0.35 * Math.sin(t * 5.3)), 0.62 * salute + 0.3 * talk * Math.sin(t * 4.1), joy * (0.2 + 0.4 * Math.sin(t * 12)) - 0.12 * salute);
+    arm.rotation.set(-1.55 * salute - 2.5 * joy - (1 - wave) * talk * (0.45 + 0.35 * Math.sin(t * 5.3)), 0.62 * salute + 0.3 * talk * Math.sin(t * 4.1), joy * (0.2 + 0.4 * Math.sin(t * 12)) - 0.12 * salute);
   },
 };
 
