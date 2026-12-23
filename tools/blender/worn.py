@@ -113,21 +113,23 @@ def seam(F, pts, r, mat, lift=0.010, sub=2):
 
 # ------------------------------------------------------------------ cloaks
 
-def collar_roll(cloth, r=0.040):
-    """Cloth gathered over the shoulders, open under the chin."""
-    pts = []
-    for a in np.linspace(math.radians(52), math.radians(308), 15):
-        pts.append((0.226 * math.sin(a), 0.022 - 0.150 * math.cos(a), 1.505 + 0.020 * math.cos(a) - 0.028 * abs(math.sin(a)) ** 3))
-    return tube(pts, [r * 0.6] + [r] * 13 + [r * 0.6], cloth, 10, ridges=3, ridge=0.10, twist=0.35, subdiv=2)
+def collar_roll(cloth, r=0.042):
+    """Cloth gathered all round the neck, thickest in front, so the colour also shows when the hero faces the camera."""
+    pts, radii = [], []
+    for a in np.linspace(0, TAU, 25):
+        c = 0.5 + 0.5 * math.cos(a)  # 1 in front, 0 at the back
+        pts.append((0.226 * math.sin(a) * (1 - 0.10 * c), 0.022 - (0.150 + 0.054 * c ** 2) * math.cos(a), 1.485 + 0.020 * (1 - c) - 0.034 * c ** 3 - 0.012 * abs(math.sin(a)) ** 3))
+        radii.append(r * (1 + 0.55 * c ** 1.5))
+    return tube(pts, radii, cloth, 10, ridges=3, ridge=0.10, twist=0.35, subdiv=1)
 
 
 def brooch(s, m, size=1.0):
     p = [cyl(0.044 * size, 0.026, m, 12, 0.006, rot=(90, 0, 0)), lathe([(0.027 * size, 0), (0.021 * size, 0.012), (0.001, 0.018)], "core", 8, loc=(0, -0.024, 0), rot=(90, 0, 0))]
-    return [xf(o, (s * 0.150, -0.088, 1.492), (-14, 0, s * 38)) for o in p]
+    return [xf(o, (s * 0.150, -0.150, 1.500), (-14, 0, s * 38)) for o in p]
 
 
 def chain(m, sag, r=0.0085, n=11):
-    pts = [Vector((0.150 * x, -0.128 - 0.050 * (1 - x * x), 1.488 - sag * (1 - x * x))) for x in np.linspace(-1, 1, n)]
+    pts = [Vector((0.150 * x, -0.156 - 0.084 * (1 - x * x), 1.488 - sag * (1 - x * x))) for x in np.linspace(-1, 1, n)]
     return tube(pts, r, m, 6, subdiv=2)
 
 
@@ -163,7 +165,7 @@ def cloak(r):
     if r == "common":  # a mended traveller's cloak: one patch, a cord at the throat
         patch = [box((0.17, 0.010, 0.15), "leather", 0.004, 1, loc=(0, 0, -0.075), rot=(0, 9, 0))] + [box((0.034, 0.018, 0.010), "dry", 0.002, 1, loc=(x, 0, z)) for x, z in ((-0.085, 0.04), (0.085, 0.02), (-0.075, -0.05), (0.075, -0.06))]
         sewn += stitch(F, 0.69, 0.66, patch, 0.010) + [seam(F, [(0.10, 0.22), (0.35, 0.20), (0.65, 0.20), (0.90, 0.22)], 0.007, "leather")]
-        stiff += [chain("leather", 0.020, 0.010)] + both(lambda s: [xf(cyl(0.030, 0.022, "leather", 8, 0.005, rot=(90, 0, 0)), (s * 0.150, -0.092, 1.492), (-14, 0, s * 38))])
+        stiff += [chain("leather", 0.020, 0.010)] + both(lambda s: [xf(cyl(0.030, 0.022, "leather", 8, 0.005, rot=(90, 0, 0)), (s * 0.150, -0.154, 1.500), (-14, 0, s * 38))])
         return sewn, stiff, info
     stiff += both(lambda s: brooch(s, m, dict(magic=0.95, rare=1.05, legendary=1.2)[r])) + [chain(m, 0.045)]
     if r == "magic":  # one sweep of bronze over the back and one stone
@@ -180,30 +182,9 @@ def cloak(r):
     if r == "legendary":  # a mantle of feathers with burning quills under a rising sun
         for k in range(7):
             u = (k + 0.5) / 7
-            sewn += [seam(F, [(0.5 + (u - 0.5) * q, v) for q, v in ((0.55, 0.40), (0.82, 0.56), (0.96, 0.74), (1.0, cut(u) - 0.075))], 0.013, m if k % 2 else "core")]
-        sewn += stitch(F, 0.5, 0.34, [o for o in sun(0, 1.12, range(-7, 7), ())], 0.014, 0.8)
+            sewn += [seam(F, [(0.5 + (u - 0.5) * q, v) for q, v in ((0.60, 0.50), (0.84, 0.62), (0.96, 0.74), (1.0, cut(u) - 0.075))], 0.013, m if k % 2 else "core")]
+        sewn += stitch(F, 0.5, 0.42, sun(0, 1.12, range(-7, 7), ()), 0.014, 0.8)
         fins([(m, 0.23, 0.36, 0.105), ("pale", 0.29, 0.24, 0.100), (m, 0.30, 0.11, 0.090)], stiff)
-    return sewn, stiff, info
-    stiff += both(lambda s: brooch(s, m, dict(magic=0.95, rare=1.05, legendary=1.2)[r])) + [chain(m, 0.045)]
-    if r == "magic":  # one sweep of bronze over the back and one stone
-        arch = [(0.5 + 0.40 * math.sin(a), 0.66 - 0.36 * math.cos(a)) for a in np.linspace(-1.9, 1.9, 15)]
-        sewn += [seam(F, arch, 0.012, m)]
-        sewn += stitch(F, 0.5, 0.60, [lozenge(0, 0.052, 0.080, 0.044, "core"), lozenge(0, 0.080, 0.116, 0.026, m)], 0.012)
-    if r == "rare":  # a rib to every point, stones at the tips, hooks behind the shoulders
-        for k in range(5):
-            u = (k + 0.5) / 5
-            sewn += [seam(F, [(0.5 + (u - 0.5) * q, v) for q, v in ((0.35, 0.22), (0.72, 0.42), (0.93, 0.64), (1.0, cut(u) - 0.09))], 0.011, m)]
-            sewn += stitch(F, u, cut(u) - 0.105, [lozenge(0, 0.026, 0.050, 0.046, "core"), lozenge(0, 0.040, 0.072, 0.030, m)], 0.010)
-        sewn += stitch(F, 0.5, 0.27, [lozenge(0, 0.030, 0.050, 0.050, "core"), lozenge(0, 0.050, 0.080, 0.032, "pale")], 0.012)
-        fins([(m, 0.20, 0.27, 0.090), ("pale", 0.25, 0.15, 0.085)], stiff)
-    if r == "legendary":  # a mantle of feathers with burning quills under a rising sun
-        for k in range(7):
-            u = (k + 0.5) / 7
-            sewn += [seam(F, [(0.5 + (u - 0.5) * q, v) for q, v in ((0.55, 0.40), (0.82, 0.56), (0.96, 0.74), (1.0, cut(u) - 0.075))], 0.013, m if k % 2 else "core")]
-        sewn += stitch(F, 0.5, 0.34, [o for o in sun(0, 1.12, range(-7, 7), ())], 0.014, 0.8)
-        fin = [(0.0, -0.040, 0.10, 0.23, 0.36), (0.008, -0.085, 0.13, 0.17, 0.27), (0.016, -0.125, 0.15, 0.10, 0.18)]
-        for i, (y, z, a, b, c) in enumerate(fin):
-            stiff += both(lambda s: [xf(W.plate([(0, z), (a * 0.7, z + 0.012), (0.20, z + b * 0.55), (0.24 + 0.02 * i, z + c), (0.155, z + b * 0.72), (a * 0.5, z + 0.082), (0, z + 0.075)], s, 0.026, "pale" if i == 1 else m, 0.006, y), (s * 0.145, 0.150, 1.505), (14, 0, -s * 26))])
     return sewn, stiff, info
 
 
