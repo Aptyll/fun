@@ -164,7 +164,7 @@ export const KEEPERS = {
 };
 
 /** Each family's sign, as a path in a square of 100. The same file cuts the boards in tools/blender/holds.py. */
-const MARK: Record<string, string> = marks;
+const MARK: Record<string, string> = { ...marks, unfinished: 'M50 8 L90 50 L50 92 L10 50 Z' }; // the uncut square stands on its corner in the mist, as its board looks from here; upright it looked like a hole in the picture
 const homes: Home[] = [
   ...HOLDS.map((h): Home => { const [x, z] = at(h, h.warm * 0.4, 0), [cx, cz] = at(h, h.warm * (h.w / 2 - 1.6), -h.d / 4); return { id: h.id, x: h.x, z: h.z, r: h.w / 2 + 0.6, door: { x, z, heading: h.ry - (h.warm * Math.PI) / 2 }, chimney: [cx, 4.4, cz], mark: { shape: MARK[h.id], power: h.id === 'unfinished' ? 0.5 : 1, pale: h.id === 'unfinished', at: at(h, 0, -h.d / 2 - 3.4) } }; }),
   ...HOUSES.map((h): Home => ({ id: h.id, x: h.x, z: h.z, r: Math.hypot(h.w, h.d) / 2 + 0.9, ...(h.door && (() => { const [x, z] = at(h, h.door[0], h.door[1] + 1); return { door: { x, z, heading: h.ry } }; })()) })),

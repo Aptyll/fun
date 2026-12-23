@@ -64,7 +64,7 @@ export function buildSigns(pipe: Pipeline, lamp: THREE.Vector3, homes: readonly 
       float body=smoothstep(1.02,0.35,length(vQ)*2.0+(n1-0.5)*0.7), near=softDepth(0.25);
       // where the beam comes in it is bright, and it tires on the way across
       float reach=dot(q,vIn)+0.5, veil=smoothstep(0.22,0.62,n1*0.6+n2*0.4), full=mix(1.25,0.55,smoothstep(0.0,1.0,reach))*(0.72+0.40*veil);
-      float edge=smoothstep(0.12+0.34*n3,0.80+0.20*n3,s.r*0.70+s.g*0.50); // the mist frays it
+      float edge=smoothstep(0.12+0.34*n3,0.80+0.20*n3,mix(s.r*0.70+s.g*0.50,s.g*1.1,vPale)); // the mist frays it; an uncut board throws only a soft patch, since a crisp square looks like a fault
       edge*=mix(1.0,smoothstep(0.62,0.20,length(q)+(n1-0.5)*0.5)*(0.35+0.9*veil),vPale); // moonlight hardly holds together
       edge*=mix(1.0,smoothstep(-0.42,-0.02,q.y+(n1-0.5)*0.35),vLow); // its foot is lost in the mist it stands on
       float lit=edge*full*vA*near, glow=s.g*(1.0-edge)*body*vA*near*0.30*(0.5+veil), mist=body*0.66*(0.75+0.35*n2)*vA*near;
