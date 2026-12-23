@@ -6,6 +6,7 @@ import { dusty } from '../../world/paving';
 import type { GroundPaint } from '../../world/terrain';
 import type { MapDef } from '../map';
 import { buildFireflies, buildHalos } from './air';
+import { ENCOUNTERS } from './encounters';
 import { FIND_POOLS, FINDS } from './finds';
 import { at, CRAGS, LAMPS, LAYOUT, level, ROADS, uv } from './plan';
 import { buildPlants, garden } from './plants';
@@ -44,7 +45,7 @@ export const moonwater: MapDef = {
   id: 'moonwater', name: 'Moonwater Gardens', loading: 'Waiting for moonrise',
   layout: LAYOUT, bounds: [-66, -32, 86, 72], sunRect: [-70, -38, 94, 84],
   spawn: { x: sx, z: sz, heading: 2.2 }, arrive: { x: ax, z: az, heading: 4.9 },
-  lamps: LAMPS, pools: FIND_POOLS, ground, props: FINDS, edgeFrom: [-0.62, 0.42, -0.66],
+  lamps: LAMPS, pools: FIND_POOLS, ground, props: FINDS, encounters: ENCOUNTERS, edgeFrom: [-0.62, 0.42, -0.66],
   get glowPools() { return garden().lights; },
   mood: {
     sunDir: [-0.60, 0.95, -0.22], sun: rgb(0.56, 0.76, 1.0), sunPower: 4.6,

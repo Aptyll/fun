@@ -120,6 +120,9 @@ export abstract class Enemy implements Fighter {
   /** Loses interest: walks home, mends and hides again. */
   calm() { if (this.hunting) { this.drop(); this.go('return'); } this.delay = 0; }
 
+  /** Something big and careless ran into it. */
+  jar() {}
+
   protected go(state: string) { this.state = state; this.age = 0; this.voice.turn(state); }
   /** Takes back a warning whose blow will not come. */
   protected drop() { this.warning?.cancel(); this.warning = null; }

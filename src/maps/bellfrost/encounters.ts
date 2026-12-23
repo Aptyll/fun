@@ -1,0 +1,24 @@
+import type { Encounter } from '../../enemies/enemies';
+import { BELL } from './plan';
+
+/**
+ * Fights on the way to the bell: one roller by the road, several on the open ice where they have room, one shield bearer alone, then both kinds
+ * together. The bell's stone posts are there to be used: a Drumlin that rolls into one is dizzy for two seconds.
+ */
+export const ENCOUNTERS: Encounter[] = [
+  { at: [-16.6, 1.6], wake: 5.6, waves: [[{ kind: 'drumlin', x: -14.6, z: 0.4 }]] },
+  { at: [0.4, -0.4], wake: 7, waves: [
+    [{ kind: 'drumlin', x: 1.6, z: -4.6 }, { kind: 'drumlin', x: 4.4, z: 2.4 }],
+    [{ kind: 'drumlin', x: -3.6, z: -5 }, { kind: 'drumlin', x: 6.2, z: -2.6 }, { kind: 'drumlin', x: -1.8, z: 4.6 }],
+  ] },
+  { at: [14, -0.8], wake: 5.4, waves: [[{ kind: 'floeguard', x: 16.2, z: -1.4 }]] },
+  // the southern loop, past two of the sealed chests
+  { at: [-17.4, 10], wake: 5.4, level: 2, waves: [[{ kind: 'drumlin', x: -14.8, z: 9.2 }, { kind: 'drumlin', x: -15.6, z: 12.6 }]] },
+  { at: [-0.6, 13], wake: 5.8, level: 2, waves: [[{ kind: 'floeguard', x: 0.6, z: 12.6 }, { kind: 'drumlin', x: 4.2, z: 12.4 }]] },
+  // the terrace of the great bell
+  { at: [BELL[0], BELL[1]], wake: 6.4, level: 2, waves: [
+    [{ kind: 'floeguard', x: 27.2, z: -7.4 }, { kind: 'drumlin', x: 26.6, z: -1.2 }],
+    [{ kind: 'drumlin', x: 31.2, z: -6.4 }, { kind: 'drumlin', x: 31, z: -2.2 }, { kind: 'drumlin', x: 23.6, z: -7 }],
+    [{ kind: 'floeguard', x: 31.4, z: -4.2, elite: true }, { kind: 'drumlin', x: 24, z: -0.4 }],
+  ] },
+];
