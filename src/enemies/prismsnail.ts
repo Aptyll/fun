@@ -21,6 +21,8 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3();
  * or stand where rock stops the light. Afterwards it is worn out for a moment.
  */
 export class Prismsnail extends Enemy {
+  protected lasting = ['shell', 'prism']; // only its house is left; loose parts of an animal would look grim
+  protected puffs = 2;
   private aim: number; private way = 1; private left = 0; // where the prism points, which way it turns, sweeps still to come
   private lane: Extract<Warning, { shape: 'lane' }> = { shape: 'lane', length: REACH, width: WIDE };
   private beam: Beam;

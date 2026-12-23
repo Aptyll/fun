@@ -8,12 +8,13 @@ import type { CombatFx, Surface } from '../world/combatfx';
 import { BLOCKERS, edgeDist } from '../world/layout';
 import type { Telegraph, Telegraphs } from '../world/telegraph';
 import type { Beams } from './beams';
+import type { Gusts } from './gusts';
 import type { Hazards } from './hazards';
 import { Body, type Model } from './body';
 
 /** What an enemy can see and use. One per game, handed to every enemy. */
 export interface Arena {
-  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams;
+  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams; readonly gusts: Gusts;
   /** Every enemy still standing. */
   readonly crowd: readonly Enemy[];
   /**

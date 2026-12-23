@@ -36,6 +36,10 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
   behind, or stand where rock stops it. Close up it gathers light and bursts in a circle. After either it droops for 1.7 s. Only one beam shines at a time.
 - **Geodling:** rears up and crushes a circle, then a ring runs out along the floor. Beaten, it cracks into two halves with a third of its health in all, which lunge along
   a line. If both still stand after about 7 s they run to each other and close up at half health, but only once.
+- **Dunedelver:** cannot be struck while it tunnels (it leaves the list of fighters), and only a moving mound and its scarf show where it is. The ground trembles for 0.78 s and
+  stops following the hero after 0.3 s, then it bursts up and shakes off sand for 1.65 s, the moment to strike. An elite bursts three times first.
+- **Galewing:** circles at 5 to 6 m. One or two gusts, which hurt little but push 2 m or more, then it swoops along a line and lies with its spring run down for 2.1 s.
+- **Animals** leave only a shell or a scarf when beaten. Loose limbs looked grim.
 
 ## Adding fights and enemies
 - `guard` on a Fighter decides how much of a blow gets through; below a half it clangs and `hit.turned` is true. `jar` runs when something heavy is rolled into.
@@ -48,8 +52,8 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
 - `node tools/fight.mjs --map=bellfrost --at=x,z` photographs a fight; with `--stats` it only plays it and prints who won and what hurt. 
 
 ## Enemies for the other maps
-Two for each map, each asking something different of the player. The pairs for Bellfrost, Moonwater and Glasswood are in play; for Golden Reach, **how they
-fight below is a proposal** until someone writes the class. Colours are chosen against the ground they stand on: warm on snow, violet on sand.
+Two for each map, each asking something different of the player. All are in play; the table is the idea each began from. Colours are chosen against the
+ground they stand on: warm on snow, violet on sand.
 
 | Enemy | Map | Role | Attack idea | Opening |
 | --- | --- | --- | --- | --- |
