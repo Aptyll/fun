@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { peopleHome } from '../quests/hearthwick';
 import { PropGlow, Shine } from '../props/glow';
+import { social } from '../social/social';
 import type { Errand, Here } from '../quests/quests';
 import { showPage } from '../ui/book';
 import { BLOCKERS, heightAt } from '../world/layout';
@@ -37,7 +38,7 @@ export function leaveTraces({ world, hero, fight, log, talk, pipe, fx }: Here): 
   const flames = candles.flatMap(([x, y, z]) => [glow.add(Shine.Halo, at(x, y, z), CANDLE, 0.8), glow.add(Shine.Pool, at(x, y - 0.22, z), CANDLE, 1.1)]);
   const danger = () => fight.within('enemy', hero.pos, 9).some((f) => !(f as { asleep?: boolean }).asleep); // nobody reads in a fight
   for (const { page, at: [x, z], height, label, reach } of plan.finds) {
-    talk.offer({ at: at(x, 0, z), height: height + 0.1, reach, label: () => (danger() ? '' : label), run: () => showPage(page) });
+    talk.offer({ at: at(x, 0, z), height: height + 0.1, reach, label: () => (danger() || social.showing === 'sit' ? '' : label), run: () => showPage(page) });
   }
   return {
     folk: [],

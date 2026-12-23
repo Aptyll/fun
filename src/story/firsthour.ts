@@ -181,7 +181,7 @@ export const LINDEN: Conversation = {
     again: { say: ['I’m only listening to the spoons.'], replies: [{ text: 'Why don’t you go in?', to: 'why', when: (m) => !m.has('linden.why') }, { text: 'I’ll leave you to it.' }] },
     told: { say: ['You told her. She gave me the big bowl.', { text: 'I don’t know what to do about the big bowl.', face: 'sad' }] },
     toldLater: { say: ['When it gets dark now, they send me ahead. To look, and come back and say.', 'I always come back and say.'] },
-    kept: { say: ['She didn’t ask. She just moved up.', { text: 'They keep moving up. I wish they wouldn’t.', face: 'sad' }] },
+    kept: { say: ['She put the bowl down and went back to her bread.', { text: 'Nobody’s asked. I wish somebody would.', face: 'sad' }] },
     keptLater: { say: ['I told them myself, in the end. It took longer than the running.'] },
   },
 };
