@@ -130,7 +130,7 @@ export class Loot {
     l.label.classList.add('took');
     l.label.style.opacity = '1';
     requestAnimationFrame(() => requestAnimationFrame(() => { l.label.style.opacity = '0'; }));
-    if (!gear.known) this.say('Press I to see your gear');
+    if (!gear.known) this.say('Press <button-hint for="inventory">I</button-hint> to see your gear');
   }
 
   /** Before leaving a map: anything worth keeping comes along, as far as the bag has room. */
