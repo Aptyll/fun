@@ -17,7 +17,7 @@ import { GOLD, type Joints, PINK, wrap } from '../puppet';
 import { SheepBody } from './body';
 import { AT, BELL_LOW, blank, BLOW, type ClipName, CLIPS, FREE, GUARD, REST, RUN, SLEEP } from './poses';
 import { type Ball, type Hole, LakeIce, Whiteout } from './snow';
-import { ARMOUR, BELL, DAMAGE, HEALTH, HOLE, LINES, MERCY, type MoveName, NAME, PACE, PARTS, PLACE, PLAN, REWARD, SNOWBALL, STORM, WORN } from './tuning';
+import { ARMOUR, BELL, DAMAGE, HEALTH, HOLE, KICK, LINES, MERCY, type MoveName, NAME, PACE, PARTS, PLACE, PLAN, REWARD, SNOWBALL, STORM, WORN } from './tuning';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = Math.random, clamp = THREE.MathUtils.clamp;
 const { arena, home } = PLACE, ICE = new THREE.Color(0.45, 0.80, 1.0), SNOW = new THREE.Color(0.80, 0.86, 1.0), NOWHERE = 1e5;
@@ -45,10 +45,10 @@ export class Bellwether extends Boss<ClipName> {
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
   private ice = new LakeIce(HOLE.most, (SNOWBALL.side * 2 + 1) * 3, HOLE.radius);
   private white: Whiteout; private glow: PropGlow;
-  private lantern: Light; private warm: Light; private chime: Light; private spot: Light; private pools: Light[];
+  private lantern: Light; private warm: Light; private chime: Light; private mark: Light; private pools: Light[];
   private holes: Break[] = []; private balls: Snowball[] = [];
   private look: [number, number] = [0, 0];
-  private rest = 0; private lastMove = ''; private again = 0; private behind = 0; private closing = 0; private way = 1; private away = 0; private sinceStorm = 0;
+  private rest = 0; private lastMove = ''; private again = 0; private behind = 0; private did: Partial<Record<MoveName, number>> = {}; private way = 1; private away = 0; private sinceStorm = 0;
   private storm = false; private hidden = false;
   private runs = 0; private ran = 0; private struck = false; private lane: Telegraph | null = null;
   private crust = BELL.crust; private tapped = 0; private rang = -99; private listening = false;
@@ -63,7 +63,7 @@ export class Bellwether extends Boss<ClipName> {
     this.glow = new PropGlow(s.pipe);
     s.glow.add(this.white.mesh, this.glow.mesh);
     this.lantern = this.glow.add(Shine.Halo, V(), body.glow.tint, 1.5); this.warm = this.glow.add(Shine.Pool, V(), body.glow.tint, 4.6);
-    this.chime = this.glow.add(Shine.Halo, V(), GOLD, 1.3); this.spot = this.glow.add(Shine.Seal, V(), GOLD, 0.85);
+    this.chime = this.glow.add(Shine.Halo, V(), GOLD, 1.3); this.mark = this.glow.add(Shine.Seal, V(), GOLD, 0.85);
     this.pools = Array.from({ length: (SNOWBALL.side * 2 + 1) * 3 }, () => this.glow.add(Shine.Pool, V(), PINK, 1.35));
     body.onStep = (at, fast) => { s.fx.billow(at, fast ? 0.9 : 0.5, fast ? 5 : 3); if (fast && this.near(at) < 9) s.fx.jolt(V(0, -0.5, 0)); this.tell('blow', 'step', at); };
     this.pos.y = floorAt(this.pos.x, this.pos.z);
@@ -473,21 +473,22 @@ export class Bellwether extends Boss<ClipName> {
     this.turn(dt, far > 0.8 ? { x: go.x * 0.6 + hero.pos.x * 0.4, z: go.z * 0.6 + hero.pos.z * 0.4 } : hero.pos, 2.6);
     this.walk(dt, far > 0.5 ? go : null, PACE.trot * P.speed);
     for (const h of this.holes) if (h.stage >= 1 && h.stage < 1.7) { const x = this.pos.x - h.at.x, z = this.pos.z - h.at.z, n = Math.hypot(x, z) || 1, keep = HOLE.radius + 1.0; if (n < keep) this.shiftBy((x / n) * (keep - n) * Math.min(1, dt * 6), (z / n) * (keep - n) * Math.min(1, dt * 6)); }
-    if (this.behind > 0.35 && this.rest < 0.4) { this.behind = 0; return this.begin('kick'); }
+    if (this.behind > 0.35 && this.rest < 0.4 && this.time - (this.did.kick ?? -9) > KICK) { this.behind = 0; return this.begin('kick'); }
     if (this.rest > 0) return;
-    this.closing += dt;
     if (this.sinceStorm > P.storm) return this.begin('storm');
-    const fits: Record<MoveName, boolean> = { butt: d < 5.6 && Math.abs(off) < 2.0, pounce: d > 2.4 && d < 9.5, run: d > 3.4 || this.closing > 0.8, flock: d > 3.0, kick: false, storm: false };
+    const fits: Record<MoveName, boolean> = { butt: d < 5.6 && Math.abs(off) < 2.0, pounce: d < 9.5, run: true, flock: d > 2.2, kick: false, storm: false };
     const all = (Object.entries(P.moves) as [MoveName, number][]).filter(([m]) => fits[m] && !(m === this.lastMove && (this.again > 0 || m !== 'butt')));
     if (!all.length) return;
-    let r = rnd() * all.reduce((n, [, w]) => n + w, 0);
-    this.begin(all.find(([, w]) => (r -= w) <= 0)?.[0] ?? all[0][0]);
+    // what it has not done for a while comes sooner
+    const due = all.map(([m, w]) => [m, w * (1 + Math.min(4, (this.time - (this.did[m] ?? 0)) / 8))] as const);
+    let r = rnd() * due.reduce((n, [, w]) => n + w, 0);
+    this.begin(due.find(([, w]) => (r -= w) <= 0)?.[0] ?? due[0][0]);
   }
 
   /** Starts a move now. Also used by tools/boss.mjs to look at one move at a time. */
   begin(m: MoveName) {
     this.again = m === this.lastMove ? this.again + 1 : 0;
-    this.lastMove = m; this.closing = 0; this.vel.set(0, 0, 0);
+    this.lastMove = m; this.did[m] = this.time; this.vel.set(0, 0, 0);
     if (rnd() < 0.5) this.way *= -1;
     this.state = 'move';
     this.tell('warn', m);
@@ -566,14 +567,14 @@ export class Bellwether extends Boss<ClipName> {
     g.power = damp(g.power, this.state === 'asleep' ? 0.5 + 0.15 * breath : calm ? 1.9 : 2.5 + this.part * 0.4, 7, dt);
     const lamp = body.point('lantern', 0, -0.38, 0), shows = this.hidden ? 0 : 1;
     this.lantern.at.copy(lamp); this.warm.at.set(this.pos.x, this.pos.y + 0.14, this.pos.z);
-    this.lantern.size = this.white.thick > 0.4 ? 2.6 : 1.5;
-    this.lantern.power = shows * (this.state === 'asleep' ? 0.25 : calm ? 0.5 : 0.65 + this.white.thick * 1.6);
+    this.lantern.size = this.white.thick > 0.4 ? 2.0 : 1.5;
+    this.lantern.power = shows * (this.state === 'asleep' ? 0.25 : calm ? 0.5 : 0.65 + this.white.thick * 0.7);
     this.warm.power = shows * (this.state === 'asleep' ? 0.08 : calm ? 0.25 : 0.22);
     // gold asks for a blow, as everywhere in the game
     const bell = body.point('bell', 0, -0.5, 0), low = this.low;
     this.chime.at.copy(bell); this.chime.power = damp(this.chime.power, low ? 1.1 + 0.4 * Math.sin(t * 12) : since < 3 ? 1.6 * Math.exp(-since) : 0, 10, dt);
     if (low) this.target.pos.copy(this.bell); else this.target.pos.set(NOWHERE, 0, NOWHERE);
-    this.spot.at.copy(this.bell).setY(this.pos.y + 0.12); this.spot.power = damp(this.spot.power, low ? 2.4 + 0.6 * Math.sin(t * 9) : 0, 12, dt);
+    this.mark.at.copy(this.bell).setY(this.pos.y + 0.12); this.mark.power = damp(this.mark.power, low ? 2.4 + 0.6 * Math.sin(t * 9) : 0, 12, dt);
     if (this.listening && since < 4 && rnd() < dt * 7) fx.puff(bell, V((rnd() - 0.5) * 2, 0.6, (rnd() - 0.5) * 2), 0.8, 0.3, GOLD);
     if (this.fighting && rnd() < dt * (1.5 + this.part * 2)) fx.puff(body.point('head', 0, -0.55, 0.95), V(Math.sin(this.heading) * 1.4, 0.3, Math.cos(this.heading) * 1.4), 0.9, 0.45, SNOW); // its breath
     this.white.thick = damp(this.white.thick, +this.storm, this.storm ? 2.6 : 1.8, dt);

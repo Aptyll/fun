@@ -20,7 +20,7 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
       window.log = { hits: {}, moves: {} };
       fight.on('hit', (h) => { if (h.target === hero && h.lost) (log.hits[h.kind] ??= []).push(Math.round(h.lost)); });
       const begin = b.begin.bind(b); b.begin = (m) => { log.moves[m] = (log.moves[m] ?? 0) + 1; begin(m); };
-      const play = b.play.bind(b); b.play = (m, ...a) => { if (m === 'dazed') log.moves.dazed = (log.moves.dazed ?? 0) + 1; play(m, ...a); };
+      const play = b.play.bind(b); b.play = (m, ...a) => { if (['dazed', 'listen', 'stuck'].includes(m)) log.moves[m] = (log.moves[m] ?? 0) + 1; play(m, ...a); };
       window.clock = 5;
       window.dread = new WeakMap();
     }
@@ -37,7 +37,9 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
     while (clock - from < 420) {
       clock += dt; U.uTime.value = clock;
       const dark = (b.lamps ?? []).filter((l) => !l.lit).sort((p, q) => p.at.distanceTo(hero.pos) - q.at.distanceTo(hero.pos))[0]; // the last boss's lamps come first
-      const to = new V().subVectors(dark ? dark.at : b.pos, hero.pos).setY(0), d = dark ? 99 : to.length(); to.normalize();
+      const to = new V().subVectors(dark ? dark.at : b.low ? b.bell : b.pos, hero.pos).setY(0), d = dark ? 99 : to.length() + (b.low ? 0.9 : 0); to.normalize(); // a bell that hangs low is worth more than the sheep
+      const ball = (b.balls ?? []).find((s) => s.row.wait < -react && (hero.pos.x - s.at.x) * s.vx + (hero.pos.z - s.at.z) * s.vz > 0 && Math.hypot(hero.pos.x - s.at.x, hero.pos.z - s.at.z) < 2.3 && Math.abs((hero.pos.x - s.at.x) * s.vz - (hero.pos.z - s.at.z) * s.vx) / Math.hypot(s.vx, s.vz) < 1);
+      if (ball && !dread.has(ball.row)) dread.set(ball.row, Math.random() < skill);
       let want = new V(), face = Math.atan2(to.x, to.z);
       const reach = (w) => Math.hypot(hero.pos.x - w.at.x, hero.pos.z - w.at.z) - w.size.radius * w.progress; // how far a ring still has to come
       const danger = live().find((w) => w.size.shape !== 'wave' && w.end - clock < 0.3 && w.end > clock && w.covers(hero.pos, 0.3));
@@ -48,6 +50,9 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
         const away = new V().subVectors(hero.pos, w.at).setY(0).normalize();
         want = w.size.shape === 'wave' ? away.negate() : w.size.shape === 'lane' ? new V(to.z, 0, -to.x) : away;
         hero.vel.copy(want).multiplyScalar(5); hero.act('roll');
+      } else if (ball && dread.get(ball.row)) { // strikes the snowball that would roll over it
+        face = Math.atan2(ball.at.x - hero.pos.x, ball.at.z - hero.pos.z); if (hero.doing !== 'roll') hero.act('attack');
+      } else if (b.hidden) { want = new V(0.6 - hero.pos.x, 0, 0.4 - hero.pos.z).multiplyScalar(0.4).clampLength(0, 1); // gone in the snow: back to the middle
       } else if (b.state !== 'shift' && b.state !== 'wake') {
         const under = live().find((w) => w.size.shape === 'circle' && w.end > clock && w.progress > 0.25 && w.covers(hero.pos, 0.4) && dread.get(w) !== false); // seen it: walk out
         if (under && !dread.has(under)) dread.set(under, Math.random() < skill);
@@ -70,7 +75,7 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
     const left = Math.round(b.health.ratio * 100);
     hero.health.heal(1000); hero.act('rise');
     return { won, seconds, parts, bossLeft: `${left}%`, openTime: Math.round(openTime), hits: log.hits, moves: log.moves };
-  }, { skill: +(flags.skill ?? 0.7), react: +(flags.react ?? 0.3), gear: +(flags.gear ?? 0), rarity: flags.rarity ?? 'rare', ...(flags.map === 'glasswood' ? { far: [-30, 4], near: [-45, 1] } : { far: [-34, 6], near: [-44.5, 8] }), first });
+  }, { skill: +(flags.skill ?? 0.7), react: +(flags.react ?? 0.3), gear: +(flags.gear ?? 0), rarity: flags.rarity ?? 'rare', ...(flags.map === 'glasswood' ? { far: [-30, 4], near: [-45, 1] } : flags.map === 'bellfrost' ? { far: [-1, 17], near: [1.2, -0.6] } : { far: [-34, 6], near: [-44.5, 8] }), first });
   first = r.won; // a win reloads the page, so the next fight sets everything up again
   console.log(JSON.stringify(r));
   if (r.won) { await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 }); }

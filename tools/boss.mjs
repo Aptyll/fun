@@ -22,7 +22,7 @@ const data = await page.evaluate(async ({ move, part, times, zoom, w, h, hx, hz 
   if (move !== 'asleep') {
     b.wake(); tick(200);
     b.part = 0; for (let i = 0; i < part; i++) { b.health.current = b.health.max * (i ? 0.33 : 0.66); b.shift(); tick(230); }
-    b.calmDown(); b.act = null; b.state = 'ready'; hero.place(hx, hz, -1.6);
+    b.calmDown(); b.clear?.(); b.act = null; b.state = 'ready'; if (b.white) { b.storm = b.hidden = false; b.white.thick = 0; } hero.place(hx, hz, -1.6);
     if (move === 'wake') { b.act = null; b.state = 'asleep'; tick(60); b.wake(); }
     else if (move === 'burst') { b.health.current = 1; b.shift(); }
     else if (move === 'dazzle') { b.lamps.forEach((l) => { l.lit = true; }); b.dazzle(); }
