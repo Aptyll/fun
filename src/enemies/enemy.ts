@@ -11,11 +11,12 @@ import type { Telegraph, Telegraphs } from '../world/telegraph';
 import type { Beams } from './beams';
 import type { Gusts } from './gusts';
 import type { Hazards } from './hazards';
+import type { Shelter } from './shelter';
 import { Body, type Model } from './body';
 
 /** What an enemy can see and use. One per game, handed to every enemy. */
 export interface Arena {
-  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams; readonly gusts: Gusts;
+  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams; readonly gusts: Gusts; readonly shelter: Shelter;
   /** Every enemy still standing. */
   readonly crowd: readonly Enemy[];
   /**
@@ -39,6 +40,8 @@ export interface Nature {
 }
 
 export interface Rank { level: number; elite: boolean }
+
+const SHELTERED = 100; // armour: half of every blow gets through
 
 export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -68,6 +71,10 @@ export abstract class Enemy implements Fighter {
   readonly level: number; readonly elite: boolean;
   /** Set for summoned helpers, which drop nothing. */
   noLoot = false;
+  /** 0 to 1: how far it stands in the light of a Lampwright, which takes most of every blow. See shelter.ts. */
+  sheltered = 0;
+  /** It carries such a light itself, and stands in nobody's. */
+  readonly keepsLight: boolean = false;
   readonly body: Body;
   /** Its sounds: src/audio/foes.ts says which state makes which. */
   protected readonly voice: FoeVoice;
@@ -110,6 +117,8 @@ export abstract class Enemy implements Fighter {
   /** Called when a blow broke its balance. Return false to stand firm. */
   protected abstract stagger(hit: Hit): boolean;
 
+  get armour() { return this.sheltered > 0.5 ? SHELTERED : 0; }
+
   get asleep() { return this.state === 'asleep'; }
   /** It knows about the hero and means harm. */
   get hunting() { return !this.asleep && this.state !== 'return' && !this.health.dead; }
@@ -142,6 +151,7 @@ export abstract class Enemy implements Fighter {
   hurt(hit: Hit) {
     this.body.flash.value = settings.calm ? 0.25 : 0.6;
     this.voice.hurt(hit);
+    if (this.sheltered > 0.5 && !hit.lingering) this.arena.fx.impact(hit.at, { dir: hit.dir, surface: 'arcane', power: 0.5, floor: this.pos.y });
     this.shove.add(hit.shove);
     this.slanting.addScaledVector(hit.dir, 6.5 * Math.min(1.4, hit.power)).setY(0);
     if (hit.fatal) {
@@ -175,7 +185,7 @@ export abstract class Enemy implements Fighter {
   update(dt: number) {
     const { body } = this, { root } = body;
     body.flash.value = Math.max(0, body.flash.value - dt * 6);
-    body.outlined = damp(body.outlined, this.hunting ? 1 : 0, 6, dt); // a sleeper keeps its disguise
+    body.outlined = damp(body.outlined, this.hunting ? 1 + this.sheltered * 1.3 : 0, 6, dt); // a sleeper keeps its disguise
     if (this.health.dead) { this.gone ||= body.scatter(dt, floorAt); return; }
     this.age += dt;
     this.voice.update(dt);

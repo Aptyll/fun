@@ -5,6 +5,7 @@
   Drumlin     hand drums                   Geodling    knocking stones, crystal inside
   Floeguard   creaking ice                 Dunedelver  sand and a shaker
   Padcroak    bubbles and a wooden frog    Galewing    clockwork and canvas
+  Ruinbound   millstones and kettledrums   Lampwright  matches, lamp gas and a hand bell
 
 None of them has a voice. Footsteps are enemy.step.<name>, because the mix treats them apart (src/audio/mix.ts). A warning (warn.*) grows until the moment the blow lands: its length is that of the attack's warning in
 src/enemies, so change both together. src/audio/foes.ts says when each one plays.
@@ -147,6 +148,124 @@ def _(k):  # everything falls off at once, and one lid spins to rest
 
 @sound('enemy.step.scrapjaw', 3, -31, spread=.06, most=2, gap=.16)
 def _(k): return mix(.7 * low(tin(k, .16), 2600), .4 * thump(120, 65, .06))
+
+
+# ---------------------------------------------------------------- Ruinbound: millstones grinding, with a kettledrum in its chest
+def grind(seconds, start, end, seed):
+    """One millstone turning on another: a low rasp that catches once in every turn."""
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    rasp = low(high(np.random.default_rng(seed).normal(size=n), 90), 1500) * (.4 + .6 * np.repeat(np.random.default_rng(seed + 1).uniform(0, 1, int(seconds * 70) + 1), SR // 70 + 1)[:n])
+    turn = np.cumsum(np.linspace(start, end, n)) / SR
+    y = rasp * (.35 + .65 * np.abs(np.sin(np.pi * turn)) ** 1.5)
+    y[:480] *= np.linspace(0, 1, 480)
+    return y / np.abs(y).max()
+
+
+def kettle(pitch=0, seconds=.6): return cut(high(bend(src('timpani-hit'), pitch), 55), seconds)
+def slab(k, pitch=0, seconds=.4): return cut(high(bend(src('break-rock'), pitch - k), 90), seconds)
+
+
+@sound('enemy.ruinbound.wake', 1, -20, spread=.03, most=1)
+def _(k):  # a heap of stone stands up, block by block
+    return room(mix(.7 * swell(grind(1.3, 3, 7, 401), .6), *[late(t, g * slab(i % 3, -6 + 2 * i, .35)) for i, (t, g) in enumerate(((.1, .5), (.45, .6), (.75, .8), (1.05, 1)))], late(1.1, .8 * kettle(-3))), .16)
+
+
+@sound('warn.ruinbound.slam', 1, -18, spread=.01, most=2)
+def _(k):  # stone hauled upward over a drum roll: slow at first, then all at once
+    return room(mix(.75 * swell(grind(1.25, 5, 17, 403), .96), quicken(1.23, 15, lambda i, f: .8 * kettle(-6 + 11 * f, .2), .6)), .08)
+
+
+@sound('warn.ruinbound.sweep', 1, -18, spread=.01, most=2)
+def _(k):  # dragged round in one long scrape, without a drum
+    return mix(.9 * swell(bend(grind(1.4, 9, 26, 405), 7)[:int(.95 * SR)], .96), .5 * swell(air(.95, 200, 900, 406), .97))
+
+
+@sound('warn.ruinbound.ridge', 1, -18, spread=.01, most=2)
+def _(k):  # rubble shaken loose, and three calls of the drum
+    return room(mix(*[late(t, g * kettle(p, .4)) for t, g, p in ((0, .8, -5), (.42, .9, -2), (.8, 1, 2))], .8 * swell(crackle(1.15, 90, 400, 2200, 407)[:int(1.15 * SR)][::-1], .97)), .1)
+
+
+@sound('enemy.ruinbound.slam', 2, -13.5, spread=.03, most=2)
+def _(k):  # the blow, then its chest falls open and the drum inside keeps ringing: strike now
+    return room(mix(.4 * thump(115, 38, .34), 1.3 * slab(k, -7, .8), .9 * kettle(-7 - k, .9), .4 * crackle(.9, 50, 400, 2600, 409 + k), late(.32, .5 * kettle(4, .5)), late(.62, .35 * kettle(4, .5))), .2)
+
+
+@sound('enemy.ruinbound.sweep', 1, -18, spread=.04, most=2)
+def _(k): return mix(.9 * bend(skip(src('whoosh_big-thump'), .02), -2), .6 * cut(grind(.5, 14, 6, 411), .45))
+
+
+@sound('enemy.ruinbound.open', 1, -15, spread=.02, most=1)
+def _(k):  # knocked off balance: a tumble, and a drum that wobbles
+    return room(mix(slab(0, -4, .6), late(.14, .8 * slab(1, 0, .4)), late(.26, .6 * slab(2, 3, .3)), late(.1, .8 * glide(src('timpani-hit'), .9, 3, -5))), .16)
+
+
+@sound('enemy.ruinbound.hit', 3, -24, spread=.05, most=2, gap=.08)
+def _(k): return mix(.8 * slab(k, -3 + 2 * k, .14), .5 * kettle(-2 + k, .14))
+
+
+@sound('enemy.ruinbound.end', 1, -16, spread=.02, most=1, gap=.1)
+def _(k):  # it comes apart, and the last block rolls to a stop
+    return room(mix(*[late(.12 * i ** 1.15, (1 - .1 * i) * slab(i % 3, -7 + i, .5)) for i in range(7)], .8 * kettle(-9, 1.0), late(.5, .7 * slow(1.1, 9, lambda i, f: kettle(-1 - 5 * f, .12)))), .2)
+
+
+@sound('enemy.step.ruinbound', 3, -28, spread=.05, most=2, gap=.2)
+def _(k): return mix(.6 * low(slab(k, -8, .22), 1400), .7 * kettle(-9 + k, .18), .2 * cut(grind(.2, 6, 4, 413 + k), .18))
+
+
+# ---------------------------------------------------------------- Lampwright: matches, lamp gas and a small hand bell
+def scratch(k, pitch=0, seconds=.16): return cut(bend(src(['match-strike', 'match-light'][k % 2]), pitch), seconds)
+def ting(note, seconds=.5): return bell('hand_bell', note, seconds)
+
+
+@sound('enemy.lampwright.wake', 1, -23, spread=.02, most=2)
+def _(k):  # tick, tick, and the gas catches
+    return room(mix(.8 * scratch(0, 2, .14), late(.24, .8 * scratch(0, 3, .14)), late(.48, .9 * cut(bend(src('gas_stove-ignite'), 1), .6)), late(.55, .4 * ting(D6, .7)), late(.68, .3 * ting(A6, .6))), .14)
+
+
+@sound('warn.lampwright.toss', 1, -18, spread=.01, most=2)
+def _(k):  # a bell shaken faster and faster over a rising flame
+    return mix(quicken(.69, 9, lambda i, f: .7 * ting(int(A5 + 7 * f), .16), .72), .55 * swell(air(.7, 700, 3200, 421), .97), .4 * scratch(0, 4, .3))
+
+
+@sound('enemy.lampwright.toss', 3, -22, spread=.03, most=3, gap=.05)
+def _(k): return mix(.7 * cut(bend(src('fire-whoosh'), 7 + k), .3), .5 * ting([D6, E6, FS6][k], .3), .4 * scratch(1, 5, .1))
+
+
+@sound('enemy.lampwright.spark', 3, -22, spread=.05, most=3, gap=.05)
+def _(k): return room(mix(.7 * scratch(1, 3 - k, .25), .5 * ting([A5, B5, D6][k], .35), .35 * thump(210, 100, .06), .4 * crackle(.35, 22, 2200, 7000, 423 + k)), .1)
+
+
+@sound('warn.lampwright.flash', 1, -18, spread=.01, most=2)
+def _(k):  # the gas is turned right up: a hiss that climbs to a whistle, no bell
+    n = int(.8 * SR)
+    turn = np.cumsum(420 * 2 ** (1.9 * np.linspace(0, 1, n) ** 1.6)) / SR
+    return mix(.85 * swell(high(air(.8, 900, 5200, 427), 500), .97), .32 * swell(np.sin(2 * np.pi * turn) + .3 * np.sin(6 * np.pi * turn), .97), .4 * cut(bend(src('gas_stove-ignite'), 4), .3))
+
+
+@sound('enemy.lampwright.flash', 1, -17, spread=.03, most=2)
+def _(k): return room(mix(.9 * bend(src('fire-whoosh'), 1), .3 * thump(180, 70, .14), .5 * ting(D6, .8), late(.03, .4 * ting(A6, .7))), .2)
+
+
+@sound('enemy.lampwright.dark', 2, -18, spread=.02, most=1)
+def _(k):  # its light goes out: a puff, and the bell drops. The others can be hurt now.
+    return room(mix(.9 * cut(high(src('blow-puff'), 200), .3), .6 * ting(A5, .4), late(.12, .6 * ting([D5, E5][k], .7)), .3 * cut(src('water-sizzle'), .4)), .14)
+
+
+@sound('enemy.lampwright.hit', 3, -25, spread=.05, most=2, gap=.08)
+def _(k): return mix(.5 * ting([B5, D6, A5][k], .18), .6 * cut(bend(src('tick-metal'), -3 + k), .06), .4 * canvas_(k))
+
+
+@sound('enemy.lampwright.end', 1, -20, spread=.02, most=2, gap=.1)
+def _(k):  # a lantern set down for good, and one last clear note
+    return room(mix(.8 * cut(high(src('blow-puff'), 200), .35), slow(.6, 7, lambda i, f: .5 * ting(int(A6 - 12 * f), .2)), late(.55, .6 * ting(D6, 1.1)), late(.1, .5 * canvas_(1))), .2)
+
+
+@sound('enemy.step.lampwright', 3, -34, spread=.06, most=2, gap=.16)
+def _(k): return mix(.6 * cut(bend(src('tap-knuckle'), -2 + k), .06), .25 * ting([D6, E6, D6][k], .08))
+
+
+def canvas_(k): return cut(bend(src('cloth-rustle'), 1 + k), .16)
 
 
 # ---------------------------------------------------------------- Drumlin: a creature made of drums

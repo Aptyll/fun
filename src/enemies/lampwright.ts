@@ -1,0 +1,192 @@
+import * as THREE from 'three';
+import type { Hit } from '../game/combat';
+import { floorAt } from '../game/ground';
+import { settings } from '../game/settings';
+import { Feet, type Model } from './body';
+import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
+import type { Shine } from './shelter';
+
+export const LAMPWRIGHT: Nature = {
+  kind: 'lampwright', surface: 'metal', health: 76, damage: 8, radius: 0.5, height: 2.55, weight: 1.3, scale: 0.98, nimble: 6, turning: 6, menace: 0.4,
+};
+
+const LIGHT = 6; // metres its shelter reaches
+const DARK = 4.5; // seconds its light stays out after a blow
+const LOAD = 0.7, AIR = 0.85, GAP = 0.46, SPARKS = 3, SMALL = 1.05; // sparks one after another, each where the hero is by then
+const FLASH = 0.8, GLARE = 2.6, SPENT = 1.1; // when cornered: a burst of light, then a moment without any
+const P = new THREE.Vector3(), Q = new THREE.Vector3(), W = new THREE.Vector3();
+
+/**
+ * Old lamp-keeper that has lost its way. Everyone in its light takes far less from each blow, so it is the one to reach first, and it knows:
+ * it keeps behind the others and backs away. Any blow puts its light out for a while.
+ */
+export class Lampwright extends Enemy {
+  override readonly keepsLight = true;
+  protected lasting = ['lantern', 'lamp', 'cape', 'scarf'];
+  protected puffs = 3;
+  private feet: Feet; private shine: Shine;
+  private spin: number; private reload: number; private scared = 0; private dark = 0; private firm = 0;
+  private thrown = 0; private many = SPARKS; private friends = 0;
+  // eased pose values
+  private raise = 0; private strike = 0; private toss = 0; private lift = 0; private bow = 0; private bright = 0; private step = 0;
+  private hand = new THREE.Vector3(); private staff = new THREE.Vector3(); private set = false;
+  private sway = { x: 0, z: 0, vx: 0, vz: 0 }; private last = new THREE.Vector3();
+
+  constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
+    super(LAMPWRIGHT, model, arena, x, z, heading, rank);
+    this.spin = arena.rnd() < 0.5 ? -1 : 1;
+    this.reload = 0.6 + arena.rnd() * 0.8;
+    this.shine = arena.shelter.light(LIGHT * (rank.elite ? 1.25 : 1));
+    this.feet = new Feet(this.body, [['leg_l'], ['leg_r', 'arm_l']], floorAt); // the staff walks along
+    this.feet.onStep = () => { this.step = 1; };
+    this.last.copy(this.pos);
+    this.settle();
+    this.feet.plant();
+    this.settle();
+  }
+
+  get attacking() { return this.state === 'toss' || this.state === 'flash'; }
+
+  protected stagger(hit: Hit) {
+    if (hit.power < 0.5) return false;
+    this.dark = DARK;
+    if (this.firm > 0 && hit.power <= 1.4) return false; // stopped once, it gets its next move out
+    this.firm = 2.6;
+    return true;
+  }
+
+  protected think(dt: number) {
+    const { hero, warnings, crowd, rnd } = this.arena, to = this.toHero(P), d = to.length(), size = this.body.root.scale.x;
+    if (d > 1e-3) to.divideScalar(d);
+    const facing = Math.atan2(to.x, to.z);
+    this.reload -= dt; this.scared -= dt; this.firm -= dt; this.dark -= dt;
+    this.face = facing;
+    switch (this.state) {
+      case 'wake':
+        if (this.age > 0.95) this.go('stalk');
+        break;
+      case 'stalk': {
+        if (Math.sin(this.age * 0.6 + this.home.x) > 0.995) this.spin *= -1;
+        // away from the hero, toward the far side of whoever it shelters
+        const away = d < 6 ? -1 : d > 9.5 ? 0.9 : 0, dir = Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * 0.3).addScaledVector(to, away);
+        let friends = 0; // there may be nobody left to shelter
+        W.set(0, 0, 0);
+        for (const o of crowd) if (o !== this && o.hunting && !o.keepsLight && Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) < 14) { W.add(o.pos); friends++; }
+        this.friends = friends;
+        if (friends) { W.divideScalar(friends).addScaledVector(to, -2.6).sub(this.pos).setY(0); dir.addScaledVector(W.clampLength(0, 3), 0.33); }
+        this.travel(dir.clampLength(0, 1), d < 4 ? 4.1 : 2.8);
+        if (hero.down) break;
+        if (d < 2.7 * size && this.scared < 0 && this.arena.turn(this, [FLASH])) {
+          this.warning = warnings.start({ shape: 'circle', radius: GLARE * size }, this.pos, 0, FLASH);
+          this.go('flash');
+        } else if (d > 3.2 && d < 13 && this.reload < 0) {
+          this.many = this.elite ? SPARKS + 1 : SPARKS;
+          if (!this.arena.turn(this, Array.from({ length: this.many }, (_, i) => LOAD + AIR + i * GAP))) { this.reload = 0.15; break; }
+          this.thrown = 0;
+          this.reload = (friends ? 4.2 : 2.6) + rnd() * 1.2; // alone, all its light goes into sparks
+          this.go('toss');
+        }
+        break;
+      }
+      case 'toss':
+        if (this.age > LOAD + this.thrown * GAP) this.spark();
+        if (this.thrown >= this.many) this.go('tossed');
+        break;
+      case 'tossed':
+        if (this.age > 0.45) this.go('stalk');
+        break;
+      case 'flash':
+        this.warning?.at.copy(this.pos);
+        if (this.age >= FLASH) {
+          const { fx } = this.arena;
+          fx.impact(P.copy(this.pos).setY(this.pos.y + 1), { dir: new THREE.Vector3(0, 1, 0), surface: 'arcane', power: 1.6, floor: this.pos.y });
+          fx.billow(this.pos, 1.8, 10);
+          this.blow('glare', 12, 1.4, 0.9);
+          this.scared = 4; this.dark = Math.max(this.dark, SPENT);
+          this.go('spent');
+        }
+        break;
+      case 'spent':
+        if (this.age > SPENT) this.go('stalk');
+        break;
+      case 'stagger':
+        if (this.age > 0.6) this.go('stalk');
+        break;
+    }
+  }
+
+  private spark() {
+    const { hero, hazards } = this.arena, first = this.thrown++ === 0;
+    const at = hero.pos.clone().addScaledVector(hero.vel, first ? 0.2 : 0.35);
+    hazards.lob(this, this.body.point('lantern', new THREE.Vector3(), 0, -0.3, 0), at, AIR, SMALL, this.damage, false);
+    this.toss = 1;
+    this.voice.say('enemy.lampwright.toss');
+  }
+
+  update(dt: number) {
+    super.update(dt);
+    const { shine } = this, on = this.hunting && this.dark <= 0 && this.friends > 0;
+    shine.power = damp(shine.power, on ? 1 : 0, on ? 3 : 14, dt);
+    if (this.health.dead) return;
+    this.body.point('lamp', shine.from, 0, -0.25, 0);
+    shine.ground = this.pos.y;
+  }
+
+  dispose() { this.shine.out(); super.dispose(); }
+
+  protected animate(dt: number) {
+    const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.3 + this.home.z, asleep = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
+    const load = state === 'toss' ? ease(0, LOAD * 0.8, age) : 0, flash = state === 'flash' ? ease(0, FLASH * 0.6, age) * (1 - ease(FLASH - 0.12, FLASH, age)) : 0, hit = state === 'stagger' ? 1 - ease(0.2, 0.6, age) : 0;
+    const spent = state === 'spent' ? 1 - ease(SPENT * 0.6, SPENT, age) : 0, struck = state === 'flash' ? ease(FLASH - 0.12, FLASH, age) : 0, wake = state === 'wake' ? Math.sin(Math.PI * Math.min(1, age / 0.95)) : 0;
+    this.raise = damp(this.raise, flash, 12, dt); this.strike = damp(this.strike, struck + spent * 0.5, struck ? 45 : 9, dt);
+    this.lift = damp(this.lift, load, 10, dt); this.toss = damp(this.toss, 0, 7, dt);
+    this.bow = damp(this.bow, asleep ? 0.55 : spent * 0.7 + hit * 0.8, 9, dt); this.step = damp(this.step, 0, 11, dt);
+    const flicker = (state === 'wake' || this.dark > 0) && !settings.calm ? (Math.sin(t * 37) * Math.sin(t * 23 + 1) > -0.1 ? 1 : 0.25) : 1, lit = this.dark > 0 ? 0.32 : 1;
+    this.bright = damp(this.bright, asleep ? 0.02 : ((0.95 + load * 0.9 + this.toss) * lit + flash * 2.6) * flicker, 16, dt);
+    body.glow = this.bright;
+
+    const breath = asleep ? 0 : Math.sin(t * 2.0 + seed), back = Math.max(-1, Math.min(1, (this.vel.x * Math.sin(this.heading) + this.vel.z * Math.cos(this.heading)) / 3));
+    body.pose('body', back * 0.13 - this.raise * 0.12 + this.strike * 0.2 + this.toss * 0.16 - this.lift * 0.06 - hit * 0.28, -this.lift * 0.35 + this.toss * 0.5, Math.sin(age * 24) * hit * 0.06 + Math.sin(this.age * 7) * 0.03 * Math.min(1, v), 0, breath * 0.012 - this.step * 0.03 - this.strike * 0.08 + wake * 0.06, 0);
+    body.pose('coat', back * -0.16 + breath * 0.01, 0, Math.sin(t * 2.6 + seed) * 0.02 + Math.sin(this.age * 7) * 0.05 * Math.min(1, v));
+    body.pose('cape', -this.raise * 0.05 + this.toss * 0.06, 0, breath * 0.012, 0, breath * 0.008 + this.raise * 0.05, 0);
+    body.pose('scarf', Math.sin(t * 3.1 + seed) * 0.12 + back * 0.4, Math.sin(t * 2.3) * 0.2, 0);
+    body.pose('head', this.bow * 0.55 - this.raise * 0.25, Math.sin(t * 0.9 + seed) * 0.12 * (1 - this.bow) + hit * Math.sin(age * 21) * 0.3, Math.sin(t * 1.3 + seed) * 0.06 + wake * Math.sin(t * 40) * 0.05, 0, wake * 0.05, 0);
+    body.root.updateMatrixWorld(true);
+    this.feet.update(dt, this.vel, { time: 0.17 + 0.05 * (1 - ease(0.5, 3, v)), slack: 0.06 + v * 0.07, lift: 0.1 }, 1);
+
+    // hands in its own axes: x to its left, z ahead
+    const s = body.root.scale.x, c = Math.cos(this.heading), n = Math.sin(this.heading), put = (o: THREE.Vector3, x: number, y: number, z: number, k: number) => {
+      P.set(this.pos.x + (c * x + n * z) * s, this.pos.y + y * s, this.pos.z + (-n * x + c * z) * s);
+      if (this.set) o.lerp(P, 1 - Math.exp(-k * dt)); else o.copy(P);
+    };
+    const T = this.toss, L = this.lift * (1 - T);
+    put(this.hand, -0.52 - L * 0.12 + T * 0.2, 1.36 + L * 0.52 + T * 0.12 - this.bow * 0.22 + breath * 0.015, 0.46 - L * 0.62 + T * 0.24, 22);
+    body.reach('arm_r', this.hand);
+    const K = this.raise;
+    if (K > 0.02 || this.strike > 0.02) { // the staff goes up and comes down hard
+      const f = this.feet.feet.find((o) => o.limb === 'arm_l')!;
+      this.staff.copy(f.at).y += (K * 0.62) * s;
+      body.reach('arm_l', this.staff);
+    }
+    this.set = true;
+    this.hang(dt);
+  }
+
+  /** Both lanterns hang from their hooks and lag behind whatever carries them. */
+  private hang(dt: number) {
+    const { sway } = this, h = Math.min(dt, 1 / 30);
+    if (h > 0) {
+      const ax = (this.pos.x - this.last.x) / h, az = (this.pos.z - this.last.z) / h, c = Math.cos(this.heading), n = Math.sin(this.heading), side = c * ax - n * az, ahead = n * ax + c * az;
+      sway.vx += (-60 * sway.x + ahead * 2.4 + this.toss * 22 - this.lift * 8) * h; sway.vz += (-60 * sway.z - side * 2.4) * h;
+      sway.vx *= Math.exp(-3.2 * h); sway.vz *= Math.exp(-3.2 * h);
+      sway.x = THREE.MathUtils.clamp(sway.x + sway.vx * h, -1, 1); sway.z = THREE.MathUtils.clamp(sway.z + sway.vz * h, -1, 1);
+    }
+    this.last.copy(this.pos);
+    for (const [name, k] of [['lantern', 1], ['lamp', 0.7]] as const) {
+      const { bone } = this.body.parts[name];
+      bone.parent!.updateWorldMatrix(true, false);
+      bone.quaternion.setFromRotationMatrix(M.extractRotation(bone.parent!.matrixWorld)).invert().multiply(R.setFromEuler(E.set(sway.x * k, this.heading, sway.z * k, 'YXZ')));
+    }
+  }
+}
+const M = new THREE.Matrix4(), R = new THREE.Quaternion(), E = new THREE.Euler();

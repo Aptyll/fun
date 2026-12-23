@@ -16,16 +16,19 @@ import { Galewing } from './galewing';
 import { Geodling } from './geodling';
 import { Gusts } from './gusts';
 import { Hazards } from './hazards';
+import { Lampwright } from './lampwright';
 import { Nightbloom } from './nightbloom';
 import { Padcroak } from './padcroak';
 import { Prismsnail } from './prismsnail';
 import { forget, reveal } from './reveal';
+import { Ruinbound } from './ruinbound';
 import { Rustling } from './rustling';
 import { Scrapjaw } from './scrapjaw';
+import { Shelter } from './shelter';
 
 /** Every enemy the game knows. Its model is public/models/enemies/<name>.glb. */
 const KINDS = {
-  rustling: Rustling, scrapjaw: Scrapjaw,
+  rustling: Rustling, scrapjaw: Scrapjaw, ruinbound: Ruinbound, lampwright: Lampwright,
   drumlin: Drumlin, floeguard: Floeguard,
   padcroak: Padcroak, nightbloom: Nightbloom,
   prismsnail: Prismsnail, geodling: Geodling,
@@ -56,7 +59,7 @@ export class Enemies {
   private models: Partial<Record<Kind, Model>> = {};
   private all: Enemy[] = [];
   private standing: Enemy[] = [];
-  private hazards: Hazards; private beams: Beams; private gusts: Gusts; private bars: Bars;
+  private hazards: Hazards; private beams: Beams; private gusts: Gusts; private shelter: Shelter; private bars: Bars;
   private arena: Arena;
   private lastTurn = 0;
   private due: { by: Enemy; at: number; flies: boolean }[] = []; // blows on their way
@@ -68,9 +71,10 @@ export class Enemies {
     this.hazards = new Hazards(pipe, glow, fight, fx, warnings, hero);
     this.beams = new Beams(pipe, glow);
     this.gusts = new Gusts(pipe, glow);
+    this.shelter = new Shelter(pipe, glow);
     this.bars = new Bars(glow);
     this.arena = {
-      hero, fight, fx, warnings, hazards: this.hazards, beams: this.beams, gusts: this.gusts, rnd: rng(4711), time: 0,
+      hero, fight, fx, warnings, hazards: this.hazards, beams: this.beams, gusts: this.gusts, shelter: this.shelter, rnd: rng(4711), time: 0,
       get crowd() { return own.standing; },
       turn: (e, lands, flies) => this.turn(e, lands, flies),
       join: (e, beside) => { this.add(e); this.fights.flatMap((f) => f.waves).find((w) => w.includes(beside))?.push(e); },
@@ -133,6 +137,7 @@ export class Enemies {
   private stir(f: Fight) {
     f.on = true;
     f.since = this.arena.time;
+    for (const e of f.waves.slice(0, f.wave).flat()) e.rouse(); // whoever is left of an earlier wave comes along
     f.waves[f.wave].forEach((e, i) => e.rouse(i * 0.16 + (i ? this.arena.rnd() * 0.12 : 0), i === 0));
   }
 
@@ -154,7 +159,7 @@ export class Enemies {
       return;
     }
     if (d > FORGET) { this.rest(f); return; }
-    const alive = left(now), last = f.wave === f.waves.length - 1;
+    const last = f.wave === f.waves.length - 1, alive = left(last ? f.waves.flat() : now);
     if (!alive.length || (!last && alive.length === 1 && now.length > 2)) { // the next wave overlaps the last of this one
       f.wave++;
       if (last) { f.done = arena.time; f.on = false; } else this.stir(f);
@@ -174,6 +179,7 @@ export class Enemies {
     this.hazards.update(t);
     this.beams.update();
     this.gusts.update(t);
+    this.shelter.update(dt, this.standing);
     this.bars.update(dt, this.standing);
     reveal(dt, this.standing, pos);
     const near = this.standing.reduce((n, e) => n + (e.hunting ? e.nature.menace * (e.elite ? 2 : 1) : 0), 0);
