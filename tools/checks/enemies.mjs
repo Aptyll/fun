@@ -13,8 +13,8 @@ export default {
   },
   'a sleeper wakes, hurts the hero, and falls': () => {
     const { hero, fight, enemies, warnings, THREE } = fun, still = new THREE.Vector3(), { encounters, spawn } = places.world.map;
-    const spot = encounters[0].waves[0][0], [foe] = fight.within('enemy', new THREE.Vector3(spot.x, 0, spot.z), 1);
-    if (!foe) return 'Nobody waits at the first fight';
+    const spot = encounters.find((e) => e.waves.flat().length === 1).waves[0][0], [foe] = fight.within('enemy', new THREE.Vector3(spot.x, 0, spot.z), 1);
+    if (!foe) return 'Nobody waits at the fight against one alone';
     if (!foe.asleep) return 'The first enemy was awake before the hero came near';
     let hurt = 0, t = 80;
     const off = fight.on('hit', (h) => { if (h.target === hero) hurt++; });

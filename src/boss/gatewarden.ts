@@ -4,6 +4,7 @@ import type { Hit, Prey } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Health } from '../game/health';
 import { BossBar } from '../ui/bossbar';
+import { patience } from './patience';
 import type { Rarity } from '../world/combatfx';
 import { BLOCKERS, edgeDist } from '../world/layout';
 import type { Telegraph } from '../world/telegraph';
@@ -39,7 +40,7 @@ export class Gatewarden extends Boss<ClipName> {
   protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly place = PLACE; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
   protected bar = new BossBar(NAME, this.health, PARTS, this.balance);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
-  private felled = false; private shows = false;
+  private shows = false;
   private lane: Telegraph | null = null; private readonly struck = new Set<Prey>(); private ran = 0;
   private rocks: Rock[] = [];
   private stones = new Map<string, { x: number; z: number; r: number }>();
@@ -95,11 +96,14 @@ export class Gatewarden extends Boss<ClipName> {
   // ------------------------------------------------------------ moves
 
   private strike(kind: keyof typeof DAMAGE, push: number, power: number, who?: Prey) {
-    return this.blow(kind, DAMAGE[kind], push, power, who);
+    return this.blow(kind, DAMAGE[kind] * patience.force(this.kind), push, power, who);
   }
 
+  /** How fast it moves in this part, slower for someone who is stuck here. */
+  private get speed() { return PLAN[this.part].speed * patience.pace(this.kind); }
+
   private slam() {
-    const speed = PLAN[this.part].speed, w = this.warn({ shape: 'circle', radius: 2.45 }, this.at(-0.25, 3.6), BLOW.slam / speed);
+    const { speed } = this, w = this.warn({ shape: 'circle', radius: 2.45 }, this.at(-0.25, 3.6), BLOW.slam / speed);
     this.play('slam', {
       speed, aim: 0.72, end: [2.75, 2.5, 1.95][this.part],
       follow: () => { w.at.copy(this.at(-0.25, 3.6 - this.travelled)); },
@@ -112,7 +116,7 @@ export class Gatewarden extends Boss<ClipName> {
   }
 
   private sweep() {
-    const speed = PLAN[this.part].speed, w = this.warn({ shape: 'fan', radius: 4.4, arc: 1.4 }, this.at(0, 0.5), BLOW.sweep / speed);
+    const { speed } = this, w = this.warn({ shape: 'fan', radius: 4.4, arc: 1.4 }, this.at(0, 0.5), BLOW.sweep / speed);
     this.play('sweep', {
       speed, aim: 0.6, end: 1.7, follow: () => { w.at.copy(this.at(0, 0.5 - this.travelled * 0.6)); w.heading = this.heading; },
       cues: [[BLOW.sweep, () => {
@@ -123,7 +127,7 @@ export class Gatewarden extends Boss<ClipName> {
   }
 
   private toss() {
-    const speed = PLAN[this.part].speed, count = 3 + this.part, { foe } = this, held = this.rocks.find((r) => r.state === 'free');
+    const { speed } = this, count = 3 + this.part, { foe } = this, held = this.rocks.find((r) => r.state === 'free');
     this.play('toss', {
       speed, aim: 1.1, end: 1.7,
       cues: [
@@ -154,7 +158,7 @@ export class Gatewarden extends Boss<ClipName> {
   }
 
   private stomp(rings: boolean) {
-    const speed = PLAN[this.part].speed, w = this.warn({ shape: 'circle', radius: rings ? 2.6 : 3.3 }, this.at(0, 0), BLOW.stomp / speed);
+    const { speed } = this, w = this.warn({ shape: 'circle', radius: rings ? 2.6 : 3.3 }, this.at(0, 0), BLOW.stomp / speed);
     this.play('stomp', {
       speed, aim: 0.3, end: rings ? 2.0 : 1.7,
       cues: [[BLOW.stomp, () => {
@@ -166,7 +170,7 @@ export class Gatewarden extends Boss<ClipName> {
   }
 
   private charge() {
-    const speed = PLAN[this.part].speed, brace = CLIPS.brace.length;
+    const { speed } = this, brace = CLIPS.brace.length;
     const reach = () => { // as far as the yard goes, and never over the edge
       let d = 3;
       for (; d < 15; d += 0.5) { const p = this.at(0, d); if (Math.hypot(p.x - arena.x, p.z - arena.z) > arena.r + 0.4 || edgeDist(p.x, p.z) < 2.6) break; }
@@ -292,7 +296,7 @@ export class Gatewarden extends Boss<ClipName> {
   wake(met = false) {
     this.state = 'wake';
     this.tell('start');
-    const line = this.greeting(LINES);
+    const usual = this.greeting(LINES), line = patience.steps(this.kind) === 1 ? LINES.slower : usual;
     this.after(1.0, () => { this.bar.show(true); if (!met) this.bar.say(line, this.time); });
     this.play('wake', { cues: [[BLOW.pound, () => { this.thud(this.at(-1.85, 1.0), 2.2, 1.7); this.tell('blow', 'pound', this.at(-1.85, 1)); }]], then: () => { this.state = 'ready'; this.rest = 0.3; } });
     if (met) { this.act!.t = 0.95; this.act!.end += 1.5; } // stands a moment longer, until the player has the hero back
@@ -331,6 +335,7 @@ export class Gatewarden extends Boss<ClipName> {
     this.vel.set(0, 0, 0); this.shake = 1;
     this.tell('calm');
     this.s.opened(this.kind);
+    patience.beaten(this.kind);
     this.bar.show(false);
     for (const r of this.rocks) if (r.state !== 'free') this.shatter(r);
     for (const n of [...this.stones.keys()]) this.unblock(n);
@@ -390,19 +395,14 @@ export class Gatewarden extends Boss<ClipName> {
     this.s.opened(this.kind);
   }
 
-  /**
-   * It goes back to its post and mends. Armour that burst off stays off if the hero fell: a part once beaten stays beaten, so every try can get further.
-   * Whoever walks out of the fight starts over.
-   */
+  /** It goes back to its post and mends. Armour that burst off in a part that stays beaten stays off. */
   leave() {
     if (!this.fighting) return;
-    if (!this.felled) this.part = 0;
-    this.felled = false;
     this.calmDown();
     this.act = null; this.ease(0.4);
     this.state = 'leave';
     this.bar.show(false);
-    this.health.current = this.health.max * (this.part ? PARTS[this.part - 1] : 1);
+    this.mend();
     this.shows = this.part === 1;
     for (const r of this.rocks) if (r.state !== 'free') this.shatter(r);
     for (const n of [...this.stones.keys()]) if (!this.bare(n)) this.unblock(n);
@@ -433,7 +433,7 @@ export class Gatewarden extends Boss<ClipName> {
     this.rest -= dt * DIFFICULTY.bossTempo;
     this.hugged = close < 2.7 && Math.abs(off) > 1.3 ? this.hugged + dt : Math.max(0, this.hugged - dt);
     if (hero.down) { this.walk(dt, null, 0); return; }
-    this.walk(dt, d > 3.4 ? foe.pos : null, 2.3 * P.speed);
+    this.walk(dt, d > 3.4 ? foe.pos : null, 2.3 * this.speed);
     if (this.rest > 0) return;
     this.closing += dt;
     let pick: MoveName | null = null;
@@ -457,7 +457,7 @@ export class Gatewarden extends Boss<ClipName> {
 
   update(dt: number, t: number) {
     if (this.gone) return;
-    const { hero, fx } = this.s, { body } = this, far = this.near(this.pos);
+    const { fx } = this.s, { body } = this, far = this.near(this.pos);
     this.time = t;
     body.mesh.visible = far < 34;
     if (far > 40 && this.state === 'asleep') return;
@@ -477,19 +477,17 @@ export class Gatewarden extends Boss<ClipName> {
       }
     }
     if (this.fighting) {
-      const left = this.left(dt);
       this.remark(LINES.fell);
-      if (hero.health.dead) this.felled = true; else if (!this.away) this.felled = false;
-      if (left) this.leave();
+      if (this.left(dt)) this.leave();
     }
-    this.spread(DAMAGE.wave);
+    this.spread(DAMAGE.wave * patience.force(this.kind));
 
     // --- pose
     const { want } = this, was = this.act;
     if (this.act) {
       const a = this.advance(dt, this.act);
       if (a) {
-        if (this.state !== 'calm') { this.recover(0.35, PLAN[this.part].rest); } else if (a.name !== 'salute') this.ease(0.6);
+        if (this.state !== 'calm') { this.recover(0.35, PLAN[this.part].rest / patience.pace(this.kind)); } else if (a.name !== 'salute') this.ease(0.6);
         a.then?.();
       }
     } else if (this.state === 'run') want.set(RAM);
@@ -509,7 +507,7 @@ export class Gatewarden extends Boss<ClipName> {
     const eyes = this.state === 'asleep' || this.act?.name === 'dazed' ? 0 : 1, yaw = wrap(Math.atan2(this.foe.pos.x - this.pos.x, this.foe.pos.z - this.pos.z) - this.heading);
     this.look[0] = damp(this.look[0], eyes * THREE.MathUtils.clamp(yaw, -0.9, 0.9) * (this.act ? 0.4 : 1), 5, dt);
     this.look[1] = damp(this.look[1], eyes * THREE.MathUtils.clamp(0.32 - far * 0.035, -0.1, 0.25), 5, dt);
-    body.step(dt, this.pos, this.heading, this.vel, this.state === 'run' ? 1.4 : PLAN[this.part].speed);
+    body.step(dt, this.pos, this.heading, this.vel, this.state === 'run' ? 1.4 : this.speed);
     body.tumble(dt);
     body.solve(this.pose, this.pos, this.heading, this.look, this.shake + this.part * 0.12, t);
     this.fly(dt);

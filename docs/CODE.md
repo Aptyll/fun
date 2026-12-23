@@ -23,7 +23,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/world/pools.ts` | Mineral pools for any map: ground, rims, water and steam from a list of basins |
 | `src/props/frozen.ts` | A chest in a block of ice that blows crack open; `kind: 'ice'` in a map's puzzles |
 | `src/maps/autumn/ledge.ts` | Summer's Ledge, a hidden garden 6 m below the south rim: outline, stair, planting, spring, its fight and the chest that fight unseals. Pieces come from `tools/blender/refuge.py`. `hidden` in a map's definition gives such a place its line of story; `tools/checks/hidden.mjs` walks to it |
-| `src/maps/autumn/hearthwick.ts` | Hearthwick far off in the mist, as seen from the cliffs: dark until its great lamp burns in the save. Keep what stands near it in the drop (`plan.ts`) low and plain, and look at it as a black shape after a change. Only with `?hearthwick` |
+| `src/maps/autumn/hearthwick.ts` | Hearthwick far off in the mist, as seen from the cliffs: dark until its great lamp burns in the save. Keep what stands near it in the drop (`plan.ts`) low and plain, and look at it as a black shape after a change |
 | `src/maps/bellfrost/` | Bellfrost. `plan.ts` holds the outline, lanterns, far crags and the lit road below; `sky.ts` its day, with northern lights in the ice at night. Its cliffs and the snow lying on every stone, roof and rail are models from `tools/blender/peaks.py`; run `peaks.py caps` again after changing the stone, frost or machines kit |
 | `src/maps/moonwater/` | Moonwater Gardens. `plan.ts` holds terraces, pools and stairs on the garden's own axes; `water.ts` draws the mirror water and falls, and can be reused with other pools |
 | `src/sky/` | Time of day and weather: blends a map's moods in place. A map lists its hours and weather in `sky`; `?time=night&weather=rain,fog` holds them. Read `world.sky.weather` and `world.sky.share('night')` to follow along |
@@ -67,7 +67,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/hero/worn.ts` | Cloak, mail and belt charm on the hero's body: `hero.worn.wear('cloak', 'cloak-rare')`. Each look is its own small file, fetched when first worn |
 | `src/input/` | Named actions fed by any device: `input.ts` is what the game reads, `desktop.ts` (keyboard and mouse) and `gamepad.ts` report to it. `bindings.ts` says which key does what, and remembers the player's changes |
 | `src/hero/energy.ts` | What abilities cost, and how energy comes back |
-| `src/hero/silhouette.ts` | The hero's ember-edged shape, shown through a big enemy or boss that stands between him and the camera |
+| `src/hero/silhouette.ts` | Keeps the hero easy to find in a fight: the pale line around him while anybody hunts him, and his ember-edged shape where a big enemy or boss hides him |
 | `src/input/gamepad.ts` | Controllers: sticks and buttons (`pad.ts`), moving through screens marked `data-screen` (`padmenu.ts`), vibration (`rumble.ts`), and `<button-hint for="attack">` labels plus the button layout (`hints.ts`) |
 
 ## Fights and bosses
@@ -107,7 +107,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | Where | What |
 | --- | --- |
 | `src/folk/` | Friendly characters: `folk.ts` moves them, one file each for their looks and their lines |
-| `src/quests/` | Quests by map. `road.ts` is the first one; `log.ts` remembers progress. How to add one: `docs/QUESTS.md` |
+| `src/quests/` | Quests by map. `hearthwick.ts` is the first one; `log.ts` remembers progress. How to add one: `docs/QUESTS.md` |
 | `src/ui/talk.ts` | Speech bubbles, in the world and never in the way |
 | `src/story/lines.ts` | The story lines players read; `docs/STORY.md` is the story guide. `src/ui/caption.ts` shows each once, `?story` replays them |
 | `src/scenes/` | Story scenes in the game's own world: the opening and the ending. `docs/SCENES.md` shows how to make one |

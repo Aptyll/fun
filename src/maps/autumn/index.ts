@@ -6,7 +6,6 @@ import { edgeDist, fbm2, pathDist, smooth } from '../../world/layout';
 import { bedded } from '../../world/rock';
 import type { GroundPaint } from '../../world/terrain';
 import { PLACE as YARD } from '../../boss/tuning';
-import { HEARTHWICK } from '../soon';
 import type { MapDef, Mood } from '../map';
 import { ENCOUNTERS } from './encounters';
 import { FIND_POOLS, FINDS } from './finds';
@@ -15,7 +14,7 @@ import { buildFallingLeaves } from './leaves';
 import { buildFarHearthwick, farGleam } from './hearthwick';
 import { buildLedge, LEDGE_FIGHT, LEDGE_FIRE, LEDGE_FOUND, LEDGE_POOLS, ledgeGround, ledgeWater, onLedge } from './ledge';
 import { CRAGS, LAMPS, LANTERNS, LAST_LIGHT, LAYOUT, NORTH_ROAD, ROADS, SUN_POOLS } from './plan';
-import { buildOrchard, EAST, mown, ORCHARD, WAKE } from './orchard';
+import { buildOrchard, EAST, mown, WAKE } from './orchard';
 import { buildProps } from './props';
 import { autumnSky } from './sky';
 import { buildTraces, TRACE_POOLS, TRACES } from './traces';
@@ -60,11 +59,11 @@ const mood: Mood = {
 export const autumn: MapDef = {
   id: 'autumn', name: 'Amber Cliffs', loading: 'Gathering leaves',
   layout: LAYOUT, bounds: [-66, -30, EAST + 69, 70], sunRect: [-72, -58, EAST + 97, 100],
-  spawn: ORCHARD ? WAKE : { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 3.7, z: -2.2, heading: 4.9 },
-  way: { x: -46, z: 3.5 }, roads: { bellfrost: NORTH_ROAD }, gate: { ...YARD.gate, ...(HEARTHWICK && { to: 'hearthwick' }) },
+  spawn: WAKE, arrive: { x: 3.7, z: -2.2, heading: 4.9 },
+  way: { x: -46, z: 3.5 }, roads: { bellfrost: NORTH_ROAD }, gate: { ...YARD.gate, to: 'hearthwick' },
   lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS, ...LEDGE_POOLS, ...TRACE_POOLS], fires: [LEDGE_FIRE], ground, props: FINDS, traces: TRACES, encounters: [...ENCOUNTERS, LEDGE_FIGHT],
   wildlife: WILDLIFE,
-  skin: { own: { refuge: { ground: 0.25, rim: 0.35, tall: true }, traces: { ground: 0.2, rim: 0.4, tall: true, lit: 0.55, color: FACED }, paving: { rim: 0.2 }, ...(ORCHARD ? { orchard: { ground: 0.2, rim: 0.35 } } : {}) }, dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR), machines: { ground: 0.25, rim: 0.6, lit: 0.3, color: BLEACHED } } },
+  skin: { own: { refuge: { ground: 0.25, rim: 0.35, tall: true }, traces: { ground: 0.2, rim: 0.4, tall: true, lit: 0.55, color: FACED }, paving: { rim: 0.2 }, orchard: { ground: 0.2, rim: 0.35 } }, dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR), machines: { ground: 0.25, rim: 0.6, lit: 0.3, color: BLEACHED } } },
   mood, sky: autumnSky(mood), lanterns: LANTERNS, lastLight: LAST_LIGHT,
   hidden: [LEDGE_FOUND],
   *build(A) { return [

@@ -6,7 +6,6 @@ import type { Pipeline } from '../../render/pipeline';
 import { tinyTree } from '../../world/canyon';
 import { additive } from '../../world/fx';
 import { place } from '../../world/scatter';
-import { HEARTHWICK } from '../soon';
 
 /**
  * Hearthwick as it is seen from the cliffs: its great lamp over a few rope homes, small and a step darker than the mist. The one far thing that is a place.
@@ -78,7 +77,6 @@ function village(lean: number) {
 
 export function buildFarHearthwick(): THREE.Group {
   const root = new THREE.Group();
-  if (!HEARTHWICK) return root;
   const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), { open: true });
   for (const v of SEEN) { const m = new THREE.Mesh(village(v.lean), mat); m.applyMatrix4(place(v.x, v.y, v.z, v.turn, v.s)); root.add(m); }
   return root;
@@ -86,7 +84,6 @@ export function buildFarHearthwick(): THREE.Group {
 
 /** Every few seconds a thin gleam runs over the lamp's glass, as if something in there still remembered. Once it is lit it burns steadily, even from here. */
 export function farGleam(pipe: Pipeline): THREE.Object3D[] {
-  if (!HEARTHWICK) return [];
   const lit = { value: 0 };
   return SEEN.map((v) => {
     const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), additive(pipe, /* glsl */ `varying vec2 vUv; uniform float uSize; void main(){ vUv=uv; vec4 v=modelViewMatrix*vec4(0.,0.,0.,1.); v.xyz+=normalize(-v.xyz)*2.5; v.xy+=position.xy*uSize; gl_Position=projectionMatrix*v; }`,

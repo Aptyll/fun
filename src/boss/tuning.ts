@@ -19,6 +19,8 @@ export const LINES = {
   /** When it wakes without the scene. `again` is for a hero it has turned back, one after another. */
   start: 'No one passes. It is not safe.',
   again: ['Turn around, traveller. Please.', 'I do not want to count you again.', 'You knock louder than they did.'],
+  /** It slows down for someone who keeps falling here, src/boss/patience.ts. */
+  slower: 'You keep knocking. I will move slower. Watch my arms.',
   phase2: 'They knocked all night. I kept it shut.',
   phase3: 'Why did he never come back?',
   /** The first time it runs into a stone. */
@@ -34,7 +36,7 @@ export const LINES = {
 };
 
 /** A minute or more in the gear the road here gives, and close to three for a very careful hero without it. */
-export const HEALTH = 5200;
+export const HEALTH = 4000;
 /** Shares of health at which part 2 and part 3 begin. */
 export const PARTS = [0.66, 0.33];
 /** Damage it takes is multiplied by 100 / (100 + armour). `open` counts while its furnace doors stand open: half as much again. */
@@ -46,14 +48,14 @@ export const MERCY = 30;
 export const REWARD = 3;
 
 /** Before `bossHarm` in src/game/difficulty.ts. What is easy to see coming hits hardest; rings and stomps, which catch careful players too, cost little. */
-export const DAMAGE = { slam: 34, sweep: 25, stone: 13, charge: 39, stomp: 13, wave: 9 };
+export const DAMAGE = { slam: 30, sweep: 21, stone: 9, charge: 34, stomp: 11, wave: 7 };
 export type MoveName = 'slam' | 'sweep' | 'toss' | 'charge' | 'stomp' | 'waves';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */
 export const PLAN: { moves: Partial<Record<MoveName, number>>; speed: number; rest: number }[] = [
-  { moves: { slam: 3, sweep: 3, toss: 2 }, speed: 1, rest: 0.8 },
-  { moves: { slam: 2, sweep: 2, toss: 2, charge: 4 }, speed: 1.12, rest: 0.62 },
-  { moves: { slam: 2, sweep: 2, toss: 1, charge: 2, waves: 3 }, speed: 1.22, rest: 0.5 },
+  { moves: { slam: 3, sweep: 3, toss: 2 }, speed: 1, rest: 0.9 },
+  { moves: { slam: 2, sweep: 2, toss: 2, charge: 4 }, speed: 1.12, rest: 0.68 },
+  { moves: { slam: 2, sweep: 2, toss: 1, charge: 2, waves: 3 }, speed: 1.22, rest: 0.55 },
 ];
 
 /** Where it stands guard, the ground it fights on, and where its gate will stand. */

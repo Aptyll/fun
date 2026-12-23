@@ -1,17 +1,16 @@
 // The next step on screen, villages that stay lit, and quests that are asked for and finished.
-const LANDS = { autumn: ['road', 2], bellfrost: ['bell', 4], moonwater: ['water', 3], reach: ['ship', 4], glasswood: ['glass', 3] };
+const LANDS = { bellfrost: ['bell', 4], moonwater: ['water', 3], reach: ['ship', 4], glasswood: ['glass', 3] };
 
 /** Runs a check on an empty quest log, and puts the saved one back. Checks travel to the page as text, so this one joins them there. */
 const fresh = (run) => `(async () => {
-  const LANDS = ${JSON.stringify(LANDS)}, { log } = fun.quests, was = structuredClone(log.all);
-  log.all = {};
-  try { return await (${run})(fun); } finally { log.all = was; log.save(); }
+  const LANDS = ${JSON.stringify(LANDS)}, { log, talk: { memory } } = fun.quests, was = structuredClone(log.all), told = memory.all;
+  log.all = {}; memory.all = new Set([...told, 'barnaby.met']); // before that the guide is silent
+  try { return await (${run})(fun); } finally { log.all = was; memory.all = told; log.save(); }
 })()`;
 
-/** Runs a check with Hearthwick on the road, as it is with `?hearthwick`. The hero comes back to where they were. */
+/** Runs a check that walks into other lands. The hero comes back to where they were. */
 const withVillage = (run) => fresh(`async (fun) => {
-  const { MAPS, ROUTE } = places, { hero, quests, input } = fun, from = places.world.map.id, was = [...ROUTE];
-  if (!ROUTE.includes(MAPS.hearthwick)) ROUTE.splice(1, 0, MAPS.hearthwick);
+  const { hero, quests, input } = fun, from = places.world.map.id;
   const go = async (map) => { await fun.travel(map); await quests.everyone(); fun.enemies.clear(); };
   const press = () => { input.press('interact', 'desktop'); input.release('interact'); };
   // talks to someone, giving these answers in order where they are offered, and otherwise the last one; says what was heard
@@ -52,10 +51,26 @@ const withVillage = (run) => fresh(`async (fun) => {
   const had = quests.talk.memory.all; quests.talk.memory.all = new Set();
   fun.found.fill([]);
   try { return await (${run})({ ...fun, go, speak, press, wait, watch, free: () => fun.found.add('boss/gatewarden'), p: () => quests.log.of('hearthwick') }); }
-  finally { quests.talk.memory.all = had; fun.found.fill([]); ROUTE.splice(0, ROUTE.length, ...was); await fun.travel(from); }
+  finally { quests.talk.memory.all = had; fun.found.fill([]); await fun.travel(from); }
 }`);
 
 export default {
+  'somebody who calls from beyond the picture does not cover the next step': fresh(({ quests, hero }) => {
+    const { talk } = quests, guide = document.querySelector('#tracker'), had = guide.className, lines = [...guide.children], words = lines.map((e) => e.textContent), box = document.querySelector('#talk');
+    lines.forEach((e) => { e.textContent = 'Somebody waits by the lamp'; });
+    guide.classList.add('on');
+    let wrong = '';
+    for (const [x, z] of [[40, -40], [60, -20], [20, -60]]) {
+      talk.call({ pos: hero.pos.clone().add({ x, y: 0, z }), def: { name: 'Barnaby', height: 1.6 } }, 'Hello there! Wait a moment, will you? The road is dark from here on.');
+      talk.update(0);
+      const a = box.getBoundingClientRect(), b = guide.getBoundingClientRect();
+      if (!box.classList.contains('on')) wrong = 'The call did not show';
+      else if (a.right > b.left && a.left < b.right && a.top < b.bottom && a.bottom > b.top) wrong = `Called from ${x}, ${z}, it lies over the guide`;
+    }
+    talk.update(99); talk.update(0);
+    guide.className = had; lines.forEach((e, i) => { e.textContent = words[i]; });
+    return wrong;
+  }),
   'every step of every land says what to do and why': fresh(({ quests }) => {
     const was = quests.map, seen = new Set();
     try {
@@ -79,7 +94,7 @@ export default {
     if (look(true) !== 'on quiet') return 'It stays bright in a fight';
     for (let i = 0; i < 20; i++) look();
     if (view.className !== 'on known') return 'It never settles';
-    quests.log.of('road').step = 1;
+    quests.log.of('hearthwick').found.push(1); // within sight of the gate
     if (look() !== 'on new' || view.textContent.includes(first.aim)) return 'It did not change with the quest';
     set('tracker', false);
     const off = look();
@@ -183,6 +198,8 @@ export default {
       if (talk.shout?.who !== nell) return 'Nell does not call';
       if (!quests.goal) return 'The guide stays silent after her call';
       if (!speak('Nell')) return 'Nell has nothing to say';
+      const { lamp } = places.world.village, dx = nell.pos.x - lamp.x, dz = nell.pos.z - lamp.z, d = Math.hypot(dx, dz);
+      for (const k of [2.9, d - 0.9, d + 0.9]) { hero.place(lamp.x + dx / d * k, lamp.z + dz / d * k, 0); wait(0.1); if (Math.hypot(hero.pos.x - lamp.x, hero.pos.z - lamp.z) < places.world.map.village.near && !/^Light/.test(talk.chore()?.label() ?? '')) return `Nell has said "You do it", but ${k.toFixed(1)} m from the lamp the button does not light it`; }
       wait(0.1);
       hero.place(h.x, h.z, h.heading);
       return talk.taken ? 'One can still knock after meeting her' : thumps(12) ? 'The thumping goes on after they have met' : '';
@@ -267,6 +284,4 @@ export default {
     if (!speak('Barnaby', 'I’ll light the lamp.', 'Accept').includes('gate open')) return 'Barnaby does not know that the gate is open';
     if (villages.villageLit('hearthwick') || !quests.goal.aim.includes('Hearthwick')) return 'It is not sent to the village';
   }),
-
-  'without the village the Amber Cliffs keep their first quest': fresh(({ quests }) => (quests.goal.aim.includes('Barnaby') && !places.ROUTE.includes(places.MAPS.hearthwick) ? undefined : 'It changed already')),
 };

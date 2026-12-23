@@ -1,5 +1,4 @@
 // Bridges between lands: each can be walked to from where the hero arrives, leads into the mist, and brings the walker ashore on the bridge of the land it leads to.
-export const query = 'hearthwick'; // the village and the ways to it, before it opens to everybody
 
 export default {
   'every bridge can be reached and leads to a land with a bridge back': async () => {
@@ -61,5 +60,67 @@ export default {
       if (!(await there('autumn'))) return 'The bridge did not lead back';
       if (!near(gate.x, gate.z, 4) || near(gate.x, gate.z, 1.3)) return 'The way back does not end in front of the gate';
     } finally { found.fill([]); found.keep = keep; walker.stop(); await until(() => !portals.travelling); await fun.travel(home); enemies.clear(); }
+  },
+  // The land ahead is built while the hero is still walking up to the bridge, see src/game/ahead.ts
+  'the land behind a bridge is made ready on the way there, and that is the one walked into': async () => {
+    const { MAPS } = places, { ahead, portals, enemies, walker } = fun, here = () => places.world, { calm } = ahead.p, wrong = [];
+    const by = (from, to) => ({ here: MAPS[from], from: MAPS[from].roads[to], to: MAPS[to], onto: MAPS[to].roads[from] });
+    const at = (c, d) => ({ x: c.x - Math.sin(c.heading) * d, z: c.z - Math.cos(c.heading) * d }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const road = MAPS.autumn.roads.bellfrost, step = (d) => ahead.update(MAPS.autumn, at(road, d), false);
+    try {
+      await fun.travel('autumn'); enemies.clear();
+      ahead.p.calm = () => true;
+      step(20); step(18);
+      if (ahead.next) wrong.push('Building began for someone who only stands near the bridge');
+      step(60); step(20);
+      if (ahead.next?.id !== 'bellfrost') return 'Nothing was begun on the way to the bridge';
+      let { site } = ahead;
+      step(60);
+      if (ahead.next) wrong.push('It went on after the hero had turned back');
+      if (await site.land) wrong.push('What was called off was finished all the same');
+      // a fight: nothing moves until it is over
+      let peace = false;
+      ahead.p.calm = () => peace;
+      step(20);
+      if (ahead.next) wrong.push('Building began in the middle of a fight');
+      peace = true; step(20); peace = false;
+      ({ site } = ahead);
+      let done = false;
+      void site.land.then(() => { done = true; });
+      await wait(2500);
+      if (done) wrong.push('A land was finished during a fight');
+      peace = true;
+      const ready = await site.land;
+      await site.shown;
+      const old = here(), had = new Set(fun.renderer.info.programs.map((p) => p.cacheKey));
+      await portals.cross(by('autumn', 'bellfrost'));
+      walker.stop(); enemies.clear();
+      if (here() !== ready) wrong.push('The land that was ready was not the one walked into');
+      if (here() === old || here().map.id !== 'bellfrost') return 'The hero is not on Bellfrost';
+      if (!here().solid.parent || old.solid.parent) wrong.push('The wrong land is drawn');
+      fun.shot({ x: fun.hero.pos.x, z: fun.hero.pos.z });
+      const late = fun.renderer.info.programs.filter((p) => !had.has(p.cacheKey)).length;
+      if (late > 35) wrong.push(`${late} shaders were built on arrival`); // about 20, for enemies and people; 67 without
+      // on the way: the mist has closed before it is ready, so it is finished there
+      ahead.update(MAPS.bellfrost, { x: 60, z: -60 }, false); ahead.update(MAPS.bellfrost, at(MAPS.bellfrost.roads.autumn, 5), false);
+      if (ahead.next?.id !== 'autumn') return wrong.concat('Nothing was begun on the way back').join('; ');
+      peace = false;
+      const { land } = ahead.site;
+      await portals.cross(by('bellfrost', 'autumn'));
+      walker.stop();
+      if (here() !== (await land)) wrong.push('A land begun but not finished was built a second time');
+    } finally { ahead.drop(); ahead.p.calm = calm; }
+    return wrong.join('; ');
+  },
+  'a land made ready ahead knows how many lamps its people carry': async () => {
+    const { lampsCarried } = fun, home = places.world.map.id, wrong = [];
+    const count = (root) => { let n = 0; root.traverse((o) => { n += o.isPointLight ? 1 : 0; }); return n; };
+    for (const m of Object.values(places.MAPS)) {
+      await fun.travel(m.id);
+      const own = 1 + m.lamps.length + (m.fires?.length ?? 0), people = count(fun.scene) - own; // the teleporter has one too
+      if (people !== lampsCarried(m.id)) wrong.push(`${m.id}: ${people} lamps, expected ${lampsCarried(m.id)}`);
+    }
+    await fun.travel(home); fun.enemies.clear();
+    return wrong.join('; ');
   },
 };

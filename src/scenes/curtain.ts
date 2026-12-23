@@ -23,7 +23,9 @@ const CSS = `
 #stage button { position: absolute; right: 26px; bottom: 0; height: 9.5vh; min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--ink-soft); font: 500 calc(17px * var(--text-size, 1))/1 var(--text); opacity: 0; transition: opacity .3s; cursor: pointer; }
 #stage button.on { opacity: 1; pointer-events: auto; }
 #stage button:hover { color: var(--gold); }
-[data-scene] :is(#hud, #risen, #hudtip, #hint, #danger, #talk, #caption, #sign, #boss, #says) { opacity: 0 !important; pointer-events: none !important; transition: opacity .5s; }
+/* Whatever else the game has to say waits behind a scene, also what is added later: only the picture, the scene itself and full screens stay. */
+[data-scene] body > :not(canvas, audio, #stage, #veil, #fallen, #mist, #fps, [data-screen]) { opacity: 0 !important; pointer-events: none !important; transition: opacity .5s; }
+[data-scene] #newability { animation: none !important; } /* it arrives anew once the scene is over */
 `;
 const ASK = 4000; // ms the way to skip stays on screen
 

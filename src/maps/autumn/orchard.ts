@@ -8,26 +8,20 @@ import type { Assets } from '../../world/assets';
 import { canopy, col, crowns, leafMaterial, type Pad, type Palette } from '../../world/foliage';
 import { instanced, place, type Placement } from '../../world/scatter';
 import PADS from './orchard.json';
-import { HEARTHWICK } from '../soon';
 
 /**
  * The orchard east of the clearing, where the hero wakes. Nobody is here: the pickers put their baskets down and ran for home when their light went out.
  * The way leads down to the one lamp that still burns, and to Barnaby. West of it nothing moves, so the fights, the finds and old saves stay as they were.
- * Not finished. Until it is, only addresses with `?hearthwick` have it.
  */
-export const ORCHARD = HEARTHWICK;
-const only = <T>(list: T[]): T[] => (ORCHARD ? list : []);
 
 /** Where it joins the old rim, and how far the ground reaches with it. */
-export const EAST = ORCHARD ? 76 : 15;
+export const EAST = 76;
 export const WAKE = { x: 65.5, z: 1.6, heading: -1.5 };
 
 /** The rim from the teleporter's terrace round the orchard and back to the south lookout. */
-export const RIM: P2[] = ORCHARD
-  ? [[12.8, -0.6], [11.4, 2.4], [14.2, 4.4], [20, 1.6], [25.5, -4.6], [33, -8.4], [42, -7.6], [50, -10.4], [59, -9.6], [67, -7], [72.6, -1.6], [72.4, 5.6], [66, 10.4], [57.6, 11.6], [51, 16.6], [42, 20], [32, 19.4], [24.5, 21.4], [16.6, 19], [10.5, 17], [6, 17.4]]
-  : [[12.6, -0.5], [9.4, 2.4], [8.6, 6.5], [10.5, 11], [7.5, 16]];
+export const RIM: P2[] = [[12.8, -0.6], [11.4, 2.4], [14.2, 4.4], [20, 1.6], [25.5, -4.6], [33, -8.4], [42, -7.6], [50, -10.4], [59, -9.6], [67, -7], [72.6, -1.6], [72.4, 5.6], [66, 10.4], [57.6, 11.6], [51, 16.6], [42, 20], [32, 19.4], [24.5, 21.4], [16.6, 19], [10.5, 17], [6, 17.4]];
 
-export const LANE: { pts: P2[]; w: number }[] = only([{ w: 1.75, pts: [[-6, 1.8], [-0.6, 3.2], [4.8, 5.2], [11, 7.6], [18.6, 8.6], [26.4, 6.6], [33, 4.6], [41, 3.8], [49, 4.2], [56.6, 3.8], [64, 1.8], [67.6, 1.2]] }]);
+export const LANE: { pts: P2[]; w: number }[] = [{ w: 1.75, pts: [[-6, 1.8], [-0.6, 3.2], [4.8, 5.2], [11, 7.6], [18.6, 8.6], [26.4, 6.6], [33, 4.6], [41, 3.8], [49, 4.2], [56.6, 3.8], [64, 1.8], [67.6, 1.2]] }];
 
 interface AppleTree { k: 'appleA' | 'appleB' | 'appleOld'; x: number; z: number; ry: number; s: number; gold?: boolean }
 const row = (z: number, from: number, to: number, gap = 5.4): AppleTree[] => Array.from({ length: Math.floor((to - from) / gap) + 1 }, (_, i) => {
@@ -44,22 +38,21 @@ const FRUIT: Palette = { gap: col('#1d1a12'), deep: col('#494a20'), mid: col('#7
 const FRUIT_GOLD: Palette = { gap: col('#2a1f12'), deep: col('#6c5423'), mid: col('#a08433'), top: col('#cbb052'), accent: col('#ead482') };
 
 /** How far the scythe has been here, 0 to 1: short, even grass between the rows, and only the edge runs wild. */
-export const mown = (x: number, z: number) => (ORCHARD ? smooth(20, 25, x) * smooth(63, 58, x) * smooth(1.6, 3.4, rimDist(x, z)) : 0);
+export const mown = (x: number, z: number) => smooth(20, 25, x) * smooth(63, 58, x) * smooth(1.6, 3.4, rimDist(x, z));
 
 /** Light, half shade, light: where the hero wakes, then the old tree and the cart, then the way down to the lamp. */
-export const ORCHARD_POOLS: SunPool[] = only<SunPool>([
+export const ORCHARD_POOLS: SunPool[] = [
   [66.4, 1.2, 5, 1], [60.4, 3, 4.4, 0.95], [45.4, 0.6, 5.4, 1], [39, 3, 5.2, 1], [33.4, 3.2, 3.6, 0.8], [17.4, 8.4, 4.4, 0.9], [11, 7.2, 3.2, 0.8],
-]);
+];
 
 /** The first things to swing a sword at do not hit back. */
-export const ORCHARD_CLUTTER: NonNullable<PropPlan['clutter']> = only<NonNullable<PropPlan['clutter']>[number]>([[51.4, 7.6, 1.4, 'crate crate barrel'], [30.6, 1.2, 1.3, 'crate jar']]);
+export const ORCHARD_CLUTTER: NonNullable<PropPlan['clutter']> = [[51.4, 7.6, 1.4, 'crate crate barrel'], [30.6, 1.2, 1.3, 'crate jar']];
 
 /** Apples rolled from the upset basket down the lane, further and further apart, towards the lamp. They are the only guide here. */
 const ROLLED: P2[] = [[62, 2.9], [59.2, 3.2], [55.6, 4.6], [30.2, 5.7], [29.4, 6.2], [28.2, 5.9], [26.8, 6.9], [25, 6.6], [22.8, 7.9], [20.2, 8.1], [17, 9], [13.4, 8], [9.4, 7.2]];
 
 export function buildOrchard(A: Assets): THREE.Group {
   const root = new THREE.Group();
-  if (!ORCHARD) return root;
   const K = A.own.orchard, leaves = leafMaterial(A, { translucent: 0.4, lit: 0.22 }), at = (x: number, z: number, ry = 0, s = 1, up = -0.03) => place(x, heightAt(x, z) + up, z, ry, s);
   for (const k of ['appleA', 'appleB', 'appleOld'] as const) for (const gold of [false, true]) {
     const list = APPLES.filter((t) => t.k === k && !!t.gold === gold).map((t): Placement => ({ m: at(t.x, t.z, t.ry, t.s) }));
@@ -87,11 +80,11 @@ export function buildOrchard(A: Assets): THREE.Group {
 }
 
 /** Nearer walls and the ruins below make room: what stood east of the clearing now stands east of the orchard. */
-export const beyond = (plan: CanyonPlan['crags']) => (ORCHARD ? plan.map((c) => (c.x > 15 && c.z > -30 ? { ...c, x: c.x + 60 } : c)).concat({ k: 'crag2', x: 19.6, y: -27, z: -23, ry: 1.1, s: 0.8 }) : plan);
-export const roadsBeyond = (plan: CanyonPlan['roads']) => (ORCHARD ? plan.map((p) => (p.a[2] > -30 ? { ...p, a: [p.a[0] + 60, p.a[1], p.a[2]] as typeof p.a, b: [p.b[0] + 60, p.b[1], p.b[2]] as typeof p.b } : p)) : plan);
+export const beyond = (plan: CanyonPlan['crags']) => plan.map((c) => (c.x > 15 && c.z > -30 ? { ...c, x: c.x + 60 } : c)).concat({ k: 'crag2', x: 19.6, y: -27, z: -23, ry: 1.1, s: 0.8 }); // the last one carries the far Hearthwick (hearthwick.ts)
+export const roadsBeyond = (plan: CanyonPlan['roads']) => plan.map((p) => (p.a[2] > -30 ? { ...p, a: [p.a[0] + 60, p.a[1], p.a[2]] as typeof p.a, b: [p.b[0] + 60, p.b[1], p.b[2]] as typeof p.b } : p));
 
 export function dressOrchard(D: Dresser) {
-  if (!ORCHARD) return;
   D.wall('wall0', 67.6, -4.4, -0.06, 1.2); D.wall('wall1', 71.4, -0.6, -1.25, 1.05); // the hero wakes in the lee of a ruined wall
+  block(34.2, -6.3, 0.4); // the near corner of a long stone at the edge
   for (const [x, z, s] of [[70.2, 6.4, 1], [21.4, 3.4, 0.9]] as const) D.ruin('rockpile', x, z, x * 3.1, s * 0.8, -0.1, 0.9 * s);
 }

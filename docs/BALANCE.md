@@ -17,8 +17,11 @@ single number, and change `PLAYERS` once real people have played.
 - Difficulty comes from damage and pace. Enemies gain health only by level, about as fast as gear makes the hero stronger.
 - Each map starts two levels above the one before, for enemies and for chests, so gear keeps improving.
 - A fall never costs gear. Beaten enemies stay beaten for four minutes, long enough to walk back. After that a fight returns one level higher, two at most.
-- Bosses never get weaker. The Gatewarden keeps its beaten parts beaten after a fall, but each part has to be beaten in one go. Someone stuck needs better dodging or better gear.
+- Bosses never get weaker. At every boss a beaten part stays beaten after a fall (`mend` in `src/boss/boss.ts`), but each part has to be beaten in one go. Someone stuck needs better dodging or better gear.
 - No blow should take more than about 70% of the health of a hero with the usual gear for that place. Without gear, the last boss fells a hero in one or two blows.
+
+- One move of a boss should leave a healthy hero standing, not only one blow, and rings cost little. The Great Snuffer's glare, sweep and rings broke that until 11:45 UTC. It rests less instead: 1.7 falls for
+  the average player (12 runs), none for the careful one.
 
 ## Where to change it
 `src/game/difficulty.ts` holds the numbers for all enemies and bosses together. Single enemies: the first lines of their files in `src/enemies/`.
@@ -30,7 +33,7 @@ First walk, with balance that breaks, levels, gear, elites and all abilities. 12
 
 | Map | Before these numbers | Average player (middle run) | Careful player |
 | --- | --- | --- | --- |
-| Amber Cliffs with the Gatewarden | 0.4 | 1.2 (1) | 0.0 |
+| Amber Cliffs with the Gatewarden | 0.4 | 0.8 (0), 16 runs; road only 1.3 (1), 20 runs | 0.0 |
 | Bellfrost with the Bellwether | 1.3 | 1.8 (1) | 0.1 |
 | Moonwater Gardens, before the Thirsty Heron | 0.0 | 1.2 (0) | 0.3 |
 | Golden Reach with the Harbourmaster | 0.1 | 2.1 (1) | 0.3 |
@@ -39,12 +42,39 @@ First walk, with balance that breaks, levels, gear, elites and all abilities. 12
 Breaking and the ability tree had made the hero about four times as strong by Golden Reach, more than enemies gained, so every fight there was over in half the time.
 `sting` and `bulk` now follow the hero again, Moonwater's fights are one level higher, and all five bosses have more health and hit harder. The Gatewarden also rests less between moves.
 
-- Bosses, average player: Gatewarden 90 s, Bellwether 100 s, Harbourmaster 140 s, Great Snuffer 160 s, tries that failed included.
+- Bosses, average player: Gatewarden 60 to 90 s, Bellwether 100 s, Harbourmaster 140 s, Great Snuffer 160 s, tries that failed included.
 - The Bellwether alone fells the average player in 3 of 12 first tries, a careful one never, one who only holds attack in 10 of 12.
 - The Thirsty Heron is measured with `bossbot.mjs` (level 5 magic gear, no hero levels, 8 fights each), because this tool's player does not climb out of its flood: skill 1 wins 7, skill 0.75 wins 6, skill 0.55 with 0.42 s wins 2. About two minutes.
-- A weak player, who answers one warning in three and never learns, falls about 14 times in the Amber Cliffs (10 runs): 8 or 9 at the Gatewarden, less than once in the plaza. In later maps such a player
+- A weak player, who answers one warning in three and never learns, falls about 14 times in the Amber Cliffs (10 runs), 8 of them at the Gatewarden and less than once in the plaza. In later maps such a player
   falls about as often and may give up. That is the price of a difficult game; lower `harm`, `bossHarm` or the Gatewarden's `DAMAGE` if real beginners give up there.
 - In Bellfrost the average player often wakes the Bellwether while walking over the lake, so its falls are partly counted in other fights.
+
+### The first boss as a new player meets it, 11:15 UTC
+Straight along the road (`--mode=road`), so with the least gear and hero level 4 to 5. Falls at the Gatewarden alone.
+
+| Player | Emberblade | Wayfinder | Lantern Sage |
+| --- | --- | --- | --- |
+| Average, its harder first draft (14 runs) | 1.9 | 0.8 | 1.2 |
+| Average, now (20 runs) | 1.2 | | |
+| Careful, harder draft (6 runs) | | 0.0 | |
+| Weak, harder draft (8 runs) | 14, gave up | 15, gave up | 14, gave up |
+| Weak, now (8 runs) | 11 | 9 | 13 |
+
+**Help from the third fall on** (`src/boss/patience.ts`, 11:45 UTC, 12 runs each): the weak player now always gets through, after 5 falls with the Emberblade (measured with slightly less help),
+5 with the Lantern Sage and 8 with the Wayfinder, about half of whose damage there came from enemies met on the way back. First tries are unchanged.
+
+So it is hard but fair: watching it is enough. Weak players do better after the side paths, which bring gear and levels. A weak archer fell 6 times in the plaza, mostly to Scrapjaw shells;
+they do three quarters of its bite (`SHELL`) and come less often at someone far off (`FAR`). Now it is 3 to 4 times.
+
+### Parties
+Average player, Golden Reach, falls on the whole way (`--party=N`, 8 to 10 runs each).
+
+| Companions | 0 | 1 | 2 | 3 |
+| --- | --- | --- | --- | --- |
+| Blows a quarter of a plain hero's, 25% health each | 2.0 | 3.6 | 3.6 | 3.0 |
+| Now: blows 0.9 of it (`RULES.damage`), 15% health each (`party`) | 2.0 | 1.5 | 1.4 | 1.1 |
+
+They used to deal about 3% of all damage each, because the hero's gear is not counted in their blows and they are often busy walking. Now it is 10 to 15%, so company helps a little and never plays the game for anyone.
 
 ### Weapons, level 1 to 30
 Damage a second against one enemy that stands still, a common weapon, no other gear. A weapon's own damage and speed are `times` in `src/loot/items.ts`, so they
