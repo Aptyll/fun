@@ -1,6 +1,6 @@
 """Nell: the baker of Hearthwick, a badger, broad and brisk. She stayed when everybody else was lost, and waits for her husband.
 
-Her great cream apron is what you see first from above. She wears his scarf, faded and turned once round, the end tucked down. Flour on the apron, sleeves rolled up, a kerchief that never hides her face.
+Her great brown apron, with one pale pocket, sets her off from her white face and from pale stone in the mist: in cream she looked like a snowman. She wears his scarf, faded and turned once round, the end tucked down. Flour on the apron, sleeves rolled up, a kerchief that never hides her face.
 """
 from villager import *
 
@@ -19,6 +19,7 @@ def paints():
     fur("cream", "#d8c8b4", "#f3e8d6", "#fffaf0", "#ffffff", "#8a7470", scale=5)
     fur("dark", "#2b2430", "#40363e", "#5c4e54", "#8a7a7c", "#18121a", scale=5)
     cloth("dress", "#1f5058", "#347e82", "#5caaa6", "#a8dcd0", "#16303c")
+    cloth("apron", "#553629", "#7a4f3a", "#97694c", "#c49c7a", "#2e1f1d")
     cloth("linen", "#dccbb0", "#faefd8", "#fffcf2", "#ffffff", "#94806f")
     cloth("scarf", "#6e3a30", "#985044", "#bc7660", "#dca488", "#3c1c28")
     cloth("kerchief", "#2a666a", "#46908e", "#78bcb2", "#c0e6da", "#1a3a44")
@@ -80,8 +81,8 @@ def body(v):
     v.add(wrap(R, 0.170, 0.60, 0, 360, 0.012, DEEP, "dress", thick=0.022, folds=13, fold=0.020, flare=0.035, nu=66, nv=11), v.skirt())
     v.add(tube([on(a, 0.183, 0.050 + 0.020 * math.sin(13 * math.radians(a))) for a in range(0, 361, 9)], 0.013, "linen", 6, subdiv=1), v.skirt())
     # apron: skirt, bib, pocket, strings
-    v.add(wrap(R, 0.200, 0.625, -76, 76, 0.044, DEEP, "linen", thick=0.020, folds=7, fold=0.012, flare=0.030, nu=30, nv=9), v.skirt())
-    v.add(wrap(R, 0.60, 0.875, -36, 36, 0.030, DEEP, "linen", thick=0.018, nu=10, nv=5), v.torso)
+    v.add(wrap(R, 0.200, 0.625, -76, 76, 0.044, DEEP, "apron", thick=0.020, folds=7, fold=0.012, flare=0.030, nu=30, nv=9), v.skirt())
+    v.add(wrap(R, 0.60, 0.875, -36, 36, 0.030, DEEP, "apron", thick=0.018, nu=10, nv=5), v.torso)
     v.add(tube([on(a, 0.612, 0.046) for a in range(0, 361, 20)], 0.021, "linen", 8, subdiv=2), v.torso)
     v.add(wrap(R, 0.36, 0.49, -26, 26, 0.066, DEEP, "linen", thick=0.018, nu=9, nv=3), v.skirt())
     for s in (-1, 1):  # the bow at her back
