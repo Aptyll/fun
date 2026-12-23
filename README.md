@@ -62,6 +62,7 @@ This list is moving. Please add new rows to [docs/CODE.md](docs/CODE.md), and ne
 | `src/world/ribbons.ts` | Streaks of light behind things that fly, all in one draw call |
 | `src/world/rock.ts` | Layered sandstone drawn over the baked cliffs. Used by the Amber Cliffs through `skin.dress`; another map can opt in with `bedded(1.4)` |
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
+| `src/pet/` | Glim, the lantern owlet: body, behaviour, treats, growth. `docs/PET.md` |
 | `src/wildlife/` | Birds, animals, butterflies and fireflies. Each map lists its own; `docs/WILDLIFE.md` says how |
 | `src/world/*` | Terrain, foliage and effects shared by all maps |
 | `src/classes/` | The heroes a player can choose from. `who.ts` says which one is played and keeps their progress apart, `classes.ts` lists them. `docs/CLASSES.md` says how to build one; `?classes` shows the unfinished ones |
@@ -237,7 +238,7 @@ sounds.play('break.wood', { at: crate.pos });   // also gain (dB), pitch (semito
 Blows between fighters, swings, footsteps, loot and screens already have theirs. A map says what its ground sounds like with `footing`, such as
 `{ open: 'snow', path: 'stone' }`. An enemy's
 sounds follow its states: `src/audio/foes.ts` lists them, and each enemy's file loads only with a map that has it. To change or add a sound, edit `tools/sounds/recipes.py`, or
-`tools/sounds/foes.py` for an enemy (`snuffer.py` for the last boss, `powers.py` for elites and legendary items), then:
+`tools/sounds/foes.py` for an enemy (`snuffer.py` for the last boss, `powers.py` for elites and legendary items, `village.py` for a waking village), then:
 
 ```sh
 pip install numpy scipy                # and ffmpeg

@@ -36,6 +36,10 @@ export interface VillagerLook {
   model: string;
   /** Top of the head: where speech bubbles point. */
   height: number;
+  /** Where people know them from, such as "at the Loaf". */
+  from?: string;
+  /** How their face sits in the picture beside a talk: its height, how much is shown, as shares of `height`, and how far they are turned. */
+  portrait?: { up?: number; show?: number; turn?: number };
   manner?: Manner;
 }
 
@@ -57,8 +61,8 @@ const OPEN: Omit<Key, 't'> = { armL: [0.62, -0.18, 0.62], armR: [0.62, -0.18, 0.
 const NEAR = 14, FAR = 30; // metres from whoever watches: beyond the first they are posed every other frame, beyond the second not at all
 const ON_FACE: Place[] = ['mouth', 'eye', 'brow'];
 
-/** How something is carried: between both hands, hanging from the right one, or under the left arm. */
-export type Carry = 'both' | 'hang' | 'under';
+/** How something is carried: between both hands, hanging from the right one, under the left arm, or pointing straight ahead from both hands. */
+export type Carry = 'both' | 'hang' | 'under' | 'along';
 
 interface Playing { move: Move; name: Gesture; t: number }
 /** A gesture under way. `done` resolves when it is over, and at once if another one takes its place. */
@@ -76,6 +80,8 @@ export class Villager {
   heading: number;
   /** As for every friendly character: beckons to the hero from afar, and is talking now. */
   hail = false; speaking = false;
+  /** Takes them out of their day for a scene (true) and gives them back. Set by whoever keeps that day. */
+  lend?: (on: boolean) => void;
   body?: Body;
   private coming?: Promise<void>;
   private gone = false;
@@ -130,6 +136,8 @@ export class Villager {
 
   /** True once the model stands in the world. */
   get here() { return !!this.body; }
+  /** Metres by which their hips are lower than when they stand. */
+  get sunk() { return this.body && this.stance !== 'stand' ? max(0, -this.pose.hip[1] * this.body.leg) : 0; }
   get visible() { return this.root.visible; }
   set visible(on) { this.root.visible = on; }
 
@@ -484,6 +492,11 @@ export class Villager {
       grip(handR, local);
       const swing = 0.05 * sin(this.t * 2.1) + 0.12 * min(1, this.v) * sin(this.phase * TAU - 0.6);
       return out.makeRotationX(swing).setPosition(local);
+    }
+    if (how === 'along') { // a needle: pushed by the right hand, guided by the left, always at the wall
+      grip(handR, local); grip(handL, here);
+      const x = (local.x + here.x) / 2;
+      return out.makeRotationX(clamp((local.y - here.y) * 1.5, -0.3, 0.3)).setPosition(x, (local.y + here.y) / 2 + palm * 0.2, local.z);
     }
     grip(handL, local).add(grip(handR, here)).multiplyScalar(0.5);
     return out.makeRotationFromEuler(lean.set(chest.q.x * 0.6, 0, 0)).setPosition(local.x, local.y, local.z + palm * 0.4);

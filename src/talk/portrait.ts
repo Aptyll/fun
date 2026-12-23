@@ -4,6 +4,7 @@ import { U } from '../render/material';
 /** Whoever can be painted. */
 export interface Sitter {
   readonly pos: THREE.Vector3; readonly root: THREE.Object3D;
+  /** Metres by which they are lower than when they stand, such as on a bench. */ readonly sunk?: number;
   /** `portrait`: where the face is, as a share of the height, and how much of the height the picture shows. */
   readonly def: { height: number; portrait?: { up?: number; show?: number; turn?: number } };
 }
@@ -84,7 +85,10 @@ export class Portrait {
   }
 
   /** Who sits, or null to put the brushes away. */
-  sit(who: Sitter | null) { this.sitter = who; this.drawn = -1e9; if (!who) { this.target?.dispose(); this.target = undefined; } }
+  sit(who: Sitter | null) {
+    this.sitter?.root.traverse((o) => { if (!(o as THREE.Light).isLight) o.layers.disable(LAYER); }); // or they stand behind whoever comes next
+    this.sitter = who; this.drawn = -1e9; if (!who) { this.target?.dispose(); this.target = undefined; }
+  }
 
   /** Call right before the game is drawn. `size`: width of the picture on screen in CSS pixels. */
   draw(r: THREE.WebGLRenderer, scene: THREE.Scene, size: number) {
@@ -101,7 +105,7 @@ export class Portrait {
     who.root.traverse((o) => o.layers.enable(LAYER)); // the model may have arrived or changed since
 
     const { height, portrait } = who.def, show = height * (portrait?.show ?? 0.62), a = who.root.rotation.y + (portrait?.turn ?? 0.35), far = show / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    look.copy(who.pos); look.y += height * (portrait?.up ?? 0.74);
+    look.copy(who.pos); look.y += height * (portrait?.up ?? 0.74) - (who.sunk ?? 0);
     camera.position.set(look.x + Math.sin(a) * far, look.y + far * 0.10, look.z + Math.cos(a) * far);
     camera.lookAt(look);
 

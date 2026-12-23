@@ -1,32 +1,34 @@
 import * as THREE from 'three';
-import { SOURCES, sounds } from '../audio/ambience/sources';
+import { sounds } from '../audio/ambience/sources';
 import type { MapDef } from '../maps/map';
 import { U, WITH } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
+import { Rehearsal } from '../render/rehearse';
 import { buildRain } from '../sky/rain';
 import { Sky } from '../sky/sky';
 import { arrived } from '../ui/loading';
 import { loadAssets, ownedByKits } from './assets';
 import { buildCauseway, causewayMist, deckPools } from './causeway';
 import { lampHead } from './dress';
-import { forgetGrass } from './foliage';
+import { settleGrass } from './foliage';
 import { buildFx } from './fx';
+import { regather } from './herd';
+import { behindVeil, build, inPassing, Land, type Pieces } from './land';
 import { heightAt, TELEPORTER, useLayout } from './layout';
 import { glowMap, sunMap } from './light';
-import { CRACKS } from './paving';
 import { buildTerrain } from './terrain';
 import { Village } from '../village/village';
 import { Wildlife } from '../wildlife';
 
-/** The map being played: its solid scenery, its glow layer and its lights. Only one exists at a time. */
+/** A map: its solid scenery, its glow layer and its lights. The hero stands in one at a time; the next can be made ready meanwhile, see `prepare()`. */
 export class World {
   readonly solid = new THREE.Group();
-  readonly glow: THREE.Group;
-  readonly wildlife: Wildlife;
-  private fires: THREE.PointLight[];
+  glow!: THREE.Group;
+  wildlife!: Wildlife;
+  private fires: THREE.PointLight[] = [];
   readonly sky: Sky;
   /** The village on this map, if it has one. */
-  readonly village: Village | null;
+  village: Village | null = null;
   /** How brightly each lamp burns, then each lantern: 1 is lit, 0 is dark. Quests change it. The lanterns' light on the ground is baked as one, so turn those up and down together. */
   readonly lit: { value: number }[];
   /** The flame in the glass of each of those, and its halo, on top of `lit`: 0 leaves only the warm light on the ground, so a lamp reads as unlit without darkening the map. */
@@ -34,52 +36,62 @@ export class World {
   /** A scene is moving the line between lit and dark lanterns by itself. */
   sweep = false;
   private burn: { value: number }[]; // `flame`, held back where a village sleeps: its road lamps wake with it
-  private rain: THREE.Group;
+  private rain!: THREE.Group;
   private lampGlow: Pipeline['glows'] = [];
-  private portalGlow: Pipeline['glows'][number];
+  private portalGlow!: Pipeline['glows'][number];
   private glass: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = []; // lamp models that can go dark
   private blue = new THREE.PointLight(new THREE.Color(0.30, 0.50, 1.0), 95, 15, 1.8);
-  private sunMap: THREE.DataTexture;
-  private glowMap: THREE.DataTexture | null;
+  private readonly land = new Land();
+  private maps: (THREE.Texture | null)[] = []; // baked for this land alone
+  private static here: World | null = null;
+  private gone = false;
   /** 0 to 1 while the teleporter gathers itself for a jump. */
   charge = 0;
 
-  private constructor(readonly map: MapDef, pipe: Pipeline, A: Awaited<ReturnType<typeof loadAssets>>) {
+  private constructor(readonly map: MapDef, private pipe: Pipeline, private A: Awaited<ReturnType<typeof loadAssets>>) {
     this.lit = [...map.lamps, ...(map.lanterns ?? [])].map(() => ({ value: 1 }));
     this.flame = this.lit.map(() => ({ value: 1 }));
     this.burn = map.village ? this.lit.map(() => ({ value: 0 })) : this.flame;
     this.sky = new Sky(map);
-    U.uFlameCol.value.setRGB(0, 0, 0); U.uKindle.value.w = 0; U.uHush.value = U.uLife.value = 1;
-    const mood = this.sky.live;
+  }
+
+  private *make(): Pieces<void> {
+    const { map, pipe, A } = this, mood = this.sky.live;
     useLayout(map.layout);
-    CRACKS.length = 0;
-    SOURCES.length = 0;
-    forgetGrass();
     this.shine(this.sky);
     U.uEdgeDir.value.set(...(map.edgeFrom ?? [0.62, 0.42, -0.66]));
     U.uSoilMean.value = map.soilMean ?? 0.19;
     U.uPad.value.set(TELEPORTER[0], 0, TELEPORTER[1]);
     U.uNoise.value = A.noise;
     const roads = Object.values(map.roads ?? {});
-    U.uSunMap.value = this.sunMap = sunMap([...map.pools, ...roads.flatMap(deckPools)], map.sunRect, map.lanterns, map.lampReach);
-    const had = U.uGlowMap.value !== null;
-    U.uGlowMap.value = this.glowMap = map.glowPools?.length ? glowMap(map.glowPools, map.sunRect) : null;
-    const slept = WITH.village;
+    U.uSunMap.value = yield* sunMap([...map.pools, ...roads.flatMap(deckPools)], map.sunRect, map.lanterns, map.lampReach);
+    const pools = typeof map.glowPools === 'function' ? yield* map.glowPools() : map.glowPools;
+    U.uGlowMap.value = pools?.length ? yield* glowMap(pools, map.sunRect) : null;
     WITH.village = !!map.village;
-    if (had !== (this.glowMap !== null) || slept !== WITH.village) A.hero.mat.needsUpdate = true; // the one material that outlives a map
+    yield;
     const [x, z, w, d] = map.sunRect;
     U.uSunRect.value.set(x, z, 1 / w, 1 / d);
-    this.solid.add(buildTerrain(A, map.bounds, map.ground, map.skin?.dress?.ground), ...map.build(A), ...roads.map((c) => buildCauseway(A, c)));
+    this.solid.add(yield* buildTerrain(A, map.bounds, map.ground, map.skin?.dress?.ground));
+    this.maps = [U.uSunMap.value, U.uGlowMap.value, U.uGroundMap.value, U.uPathMap.value];
+    yield;
+    this.solid.add(...yield* map.build(A));
+    yield;
+    for (const c of roads) { this.solid.add(buildCauseway(A, c)); yield; }
     for (const [x, , z] of map.fires ?? []) sounds('lamp', x, z);
     this.solid.traverse((o) => { if (o.userData.lamp !== undefined) this.glass[o.userData.lamp] = o as (typeof this.glass)[number]; });
     const reach = map.lampReach, lanterns = map.lanterns ?? [], fires = (map.fires ?? []).map(([x, y, z]) => new THREE.Vector3(x, heightAt(x, z) + y, z));
     const heads = map.lamps.map((l) => lampHead(l, reach)), at = [...heads, ...fires];
-    this.glow = buildFx(pipe, [...heads, ...lanterns.map((l) => lampHead(l, reach)), ...fires], map.pools, mood.glimmer, this.lit, this.burn);
+    this.glow = yield* buildFx(pipe, [...heads, ...lanterns.map((l) => lampHead(l, reach)), ...fires], map.pools, mood.glimmer, this.lit, this.burn);
     this.glow.add((this.rain = buildRain(pipe)));
     for (const c of roads) this.glow.add(causewayMist(pipe, c, mood.pale));
-    if (map.air) this.glow.add(...map.air(A, pipe));
-    this.village = map.village ? new Village(map.id, map.village, pipe, this.sky, this.solid) : null;
-    if (this.village) this.glow.add(this.village.glow);
+    yield;
+    if (map.air) this.glow.add(...yield* map.air(A, pipe));
+    yield;
+    if (map.village) {
+      this.village = new Village(map.id, map.village, pipe, this.sky, this.solid);
+      this.glow.add(this.village.glow);
+      yield;
+    }
     this.wildlife = new Wildlife(map.wildlife, pipe);
     this.solid.add(this.wildlife.solid);
     this.glow.add(this.wildlife.glow);
@@ -87,9 +99,7 @@ export class World {
     const tp = new THREE.Vector3(TELEPORTER[0], heightAt(...TELEPORTER) + 1.5, TELEPORTER[1]);
     this.blue.position.copy(tp);
     this.solid.add(this.blue);
-    pipe.glows.length = 0;
     this.portalGlow = { pos: tp.clone().setY(tp.y + 0.8), color: new THREE.Color(0.20, 0.30, 0.95), power: 0.075 };
-    pipe.glows.push(this.portalGlow);
     this.fires = at.map((v) => {
       const p = new THREE.PointLight(mood.lamp, mood.lampPower, 9, 1.8);
       p.position.copy(v);
@@ -97,15 +107,57 @@ export class World {
       return p;
     });
     this.lampGlow = this.fires.slice(0, 3).map((p) => ({ pos: p.position, color: new THREE.Color(0.9, 0.34, 0.10), power: 0.035 }));
-    pipe.glows.push(...this.lampGlow);
-    pipe.setMood(mood); pipe.setMist(map.mist);
   }
 
+  /** Builds a map behind the loading screen and makes it the one being played. */
   static async load(map: MapDef, pipe: Pipeline) {
     const A = await loadAssets(map.skin);
     await arrived();
-    return new World(map, pipe, A);
+    const w = new World(map, pipe, A);
+    await build(w.land, w.make(), behindVeil);
+    w.arrive();
+    return w;
   }
+
+  /**
+   * Builds a map in passing, while another is played. Nothing of it shows or counts until `arrive()`, which takes no time to speak of.
+   * `stop` calls it off, and what was built so far is freed.
+   */
+  static async prepare(map: MapDef, pipe: Pipeline, stop?: AbortSignal) {
+    const w = new World(map, pipe, await loadAssets(map.skin));
+    try { await build(w.land, w.make(), inPassing, stop); } catch (e) { w.dispose(); throw e; }
+    return w;
+  }
+
+  /**
+   * Builds this map's shaders and sends it to the graphics card in passing, so that its first frame is like any other. Call it once everything has
+   * been added. `scene` is the one `solid` will join; the old map is taken to have left it by then.
+   */
+  async rehearse(renderer: THREE.WebGLRenderer, scene: THREE.Scene, stop?: AbortSignal) {
+    const show = new Rehearsal(renderer, this.pipe, this.solid, this.glow, scene, World.here?.solid, this.maps);
+    try {
+      await build(this.land, show.callUp(), inPassing, stop);
+      await show.ready();
+      await build(this.land, show.walkThrough(), inPassing, stop);
+    } finally { show.dispose(); }
+  }
+
+  /** Makes this the land that is walked, heard and drawn. Whoever calls it puts `solid` and `glow` in their scenes. */
+  arrive() {
+    const { pipe } = this, from = World.here, had = U.uGlowMap.value !== null, slept = WITH.village;
+    this.land.enter();
+    World.here = this;
+    if (from?.gone) from.forget();
+    if (had !== (U.uGlowMap.value !== null) || slept !== WITH.village) this.A.hero.mat.needsUpdate = true; // the one material that outlives a map
+    U.uLife.value = 1;
+    pipe.glows = [this.portalGlow, ...this.lampGlow];
+    pipe.setMood(this.sky.live); pipe.setMist(this.map.mist);
+    settleGrass(); regather();
+    this.shine(this.sky);
+  }
+
+  /** Runs `job` as if the hero stood here already, to add things to a map that is being made ready. It must not wait for anything. */
+  within<T>(job: () => T): T { return this.land.within(job); }
 
   /** Where a lamp or lantern stands. */
   private post(i: number): [number, number] { const { lamps, lanterns = [] } = this.map, [x, z] = lamps[i] ?? lanterns[i - lamps.length]; return [x, z]; }
@@ -148,18 +200,22 @@ export class World {
   /** Frees everything this map put on the graphics card. Model kits stay, since the next map shares most of them. */
   dispose() {
     for (const root of [this.solid, this.glow]) {
+      if (!root) continue; // called off half way
       root.removeFromParent();
       root.traverse((o) => {
         if (o instanceof THREE.InstancedMesh) o.dispose();
         if (!(o instanceof THREE.Mesh)) return;
         if (!ownedByKits(o.geometry)) o.geometry.dispose();
-        for (const m of [o.material].flat() as THREE.Material[]) m.dispose();
+        for (const m of [o.material].flat() as THREE.Material[]) if (!m.userData.everywhere) m.dispose();
       });
     }
+    this.gone = true;
+    if (World.here !== this) this.forget(); // else the hero still stands in its light until the next one arrives
+  }
+
+  private forget() {
+    for (const t of this.maps) t?.dispose();
+    this.maps = [];
     this.village?.dispose();
-    this.sunMap.dispose();
-    this.glowMap?.dispose();
-    U.uGroundMap.value?.dispose();
-    U.uPathMap.value?.dispose();
   }
 }

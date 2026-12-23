@@ -153,7 +153,7 @@ export class Portals {
   /** Call every frame: charges the teleporter and the ways on while the hero stands in them. */
   update(dt: number) {
     const { hero, world, boss } = this.realm;
-    for (const w of this.ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting)) this.consult();
+    for (const w of this.ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting, boss.now?.fighting ? 1 : boss.dread)) this.consult();
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = this.armed && d < 1.7 && !hero.down;
     if (d > 3) { if (!this.armed) this.sign.style.opacity = '0'; this.armed = true; }
     if (on && world.charge === 0) loadAtlas();

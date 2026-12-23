@@ -107,9 +107,14 @@ const GENTLE = /* glsl */ `{
     transformed.xy = eye.xy + q;
   }
 }`;
+/** The middle of the teleporter burns lower than its rings: with all its lights on one spot it was a white hole, brighter than the hero stepping out of it. */
+const PAD = /* glsl */ `{
+  float mid = 1.0 - smoothstep(0.5, 2.0, length(vWPos.xz - uPad.xz));
+  totalEmissiveRadiance *= mix(vec3(1.0), vec3(0.10, 0.20, 0.34), mid); diffuseColor.rgb *= 1.0 - 0.72*mid;
+}`;
 const DRESS = {
   stone: { ground: 0.55, rim: 0.35, tall: true }, paving: DUSTY, cliffs: { ground: 0.3, rim: 0.4, sunk: true }, canyon: { rim: 0.22, open: true, color: CANYON_COLOR },
-  trees: { ground: 0.8, rim: 0.4, branch: true }, machines: { ground: 0.25, rim: 0.5 }, props: { ground: 0.16, rim: 0.5 },
+  trees: { ground: 0.8, rim: 0.4, branch: true }, machines: { ground: 0.25, rim: 0.5, surface: PAD }, props: { ground: 0.16, rim: 0.5 },
 } satisfies Record<string, PatchOptions>;
 type Shared = keyof typeof DRESS;
 
@@ -130,7 +135,7 @@ function texture(f: string, srgb: boolean, quiet = false) {
   return p;
 }
 
-const ALWAYS = ['noise.png', 'leaves.webp', 'fx.webp'];
+const ALWAYS = ['noise.webp', 'leaves.webp', 'fx.webp'];
 /** Takes data textures off the card that a map does not use. They stay in ordinary memory and are sent again when needed. */
 export function spare(skin: Skin = {}) {
   const used = [...ALWAYS, ...(skin.groundFiles ?? ['ground.webp', 'ground_n.webp']), ...(skin.textures ?? [])];
@@ -146,7 +151,7 @@ export async function loadAssets(skin: Skin = {}): Promise<Assets> {
   const [stone, paving, cliffs, canyon, bridge, trees, machines, props, heroKit, mine, pads, rig, ground, groundN, noise, leaves, , tex] = await Promise.all([
     worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), kit('canyon', { rim: 0.35, color: BRIDGE_COLOR, ...skin.dress?.stone, open: true }), worn('trees'), worn('machines', 1.25), worn('props', 1.6),
     (hero ??= kit(CLASS.model, { abyss: true, hero: true, vertexHead: 'uniform vec4 uEyes;', vertexBody: GENTLE }, 4)), own,
-    json('trees.json'), json(`${CLASS.model}.json`), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
+    json('trees.json'), json(`${CLASS.model}.json`), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.webp', false), texture('leaves.webp', false),
     texture('fx.webp', false).then(usePaint),
     Promise.all((skin.textures ?? []).map(async (f) => [f, await texture(f, false)] as const)),
   ]);

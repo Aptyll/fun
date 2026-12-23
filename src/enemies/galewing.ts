@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
-import type { Hit } from '../game/combat';
+import type { Prey } from '../game/combat';
 import type { Model } from './body';
 import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const GALEWING: Nature = {
-  kind: 'galewing', surface: 'metal', health: 62, damage: 17, radius: 0.6, height: 2, weight: 1.6, scale: 1.1, nimble: 3.5, turning: 6, menace: 0.34,
+  kind: 'galewing', surface: 'metal', health: 62, damage: 17, radius: 0.6, height: 2, weight: 1.6, scale: 1.1, nimble: 3.5, turning: 6, menace: 0.34, balance: { size: 4, opens: 1.6 },
 };
 
 const LIFT = 0.85, AIM = 0.55, WIND = 7.6, OPEN = 0.36; // wings go up, follows the hero until AIM, then a gust this far and this wide
@@ -19,8 +19,8 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3(), SAND = new THREE.Color(0
  * them where they don't want to be. Then it swoops through: step off the line and it lies there with its spring run down.
  */
 export class Galewing extends Enemy {
-  private spin: number; private wait: number; private spring: number; private firm = 0;
-  private from = new THREE.Vector3(); private way = new THREE.Vector3(); private far = LONG; private dealt = false;
+  private spin: number; private wait: number; private spring: number; private calmFor = 0;
+  private from = new THREE.Vector3(); private way = new THREE.Vector3(); private far = LONG; private dealt = new Set<Prey>();
   private low = 0.9; private beat = 0; private lift = 0; private fold = 1; private bank = 0; private nose = 0; private key = 0; private bright = 0;
 
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
@@ -36,17 +36,19 @@ export class Galewing extends Enemy {
 
   get attacking() { return this.state === 'lift' || this.state === 'tuck' || this.state === 'swoop'; }
 
-  protected stagger(hit: Hit) {
+  protected override get firm() { return this.state === 'swoop' || this.state === 'rundown'; }
+
+  protected stagger() {
     if (this.state === 'swoop' || this.state === 'rundown') return false; // it is down already, and hitting it must not wake it early
-    if (hit.power <= 1.4 && (this.firm > 0 || this.state === 'tuck')) return false; // once it tucks its wings only a heavy blow stops it
-    this.firm = 2.5;
+    if (this.calmFor > 0 || this.state === 'tuck') return false; // once it tucks its wings only a broken balance stops it
+    this.calmFor = 2.5;
     return true;
   }
 
   protected think(dt: number) {
     const { hero, warnings, rnd } = this.arena, to = this.toHero(P), d = to.length(), facing = Math.atan2(to.x, to.z);
     if (d > 1e-3) to.divideScalar(d);
-    this.wait -= dt * DIFFICULTY.tempo; this.firm -= dt;
+    this.wait -= dt * DIFFICULTY.tempo; this.calmFor -= dt;
     switch (this.state) {
       case 'wake':
         this.face = facing;
@@ -78,15 +80,15 @@ export class Galewing extends Enemy {
       case 'tuck':
         if (this.age < AIM) { this.path(to, true); if (this.warning) { this.warning.at.copy(this.pos); this.warning.heading = Math.atan2(this.way.x, this.way.z); } }
         this.face = Math.atan2(this.way.x, this.way.z);
-        if (this.age > TUCK) { this.from.copy(this.pos); this.dealt = false; this.go('swoop'); }
+        if (this.age > TUCK) { this.from.copy(this.pos); this.dealt.clear(); this.go('swoop'); }
         break;
       case 'swoop': {
         const k = Math.min(1, this.age / SWOOP), e = k * (1.5 - 0.5 * k * k);
         this.vel.set(0, 0, 0);
         this.pos.x = this.from.x + this.way.x * this.far * e; this.pos.z = this.from.z + this.way.z * this.far * e;
-        if (!this.dealt && !hero.down && Math.hypot(this.pos.x - hero.pos.x, this.pos.z - hero.pos.z) < this.radius + hero.radius + 0.45 && this.warning?.covers(hero.pos, hero.radius * 0.5)) {
-          this.dealt = true;
-          this.arena.fight.strike(hero, { from: this, kind: 'swoop', damage: this.damage, push: 8, power: 1.6 });
+        for (const p of this.arena.prey) if (!this.dealt.has(p) && !p.down && Math.hypot(this.pos.x - p.pos.x, this.pos.z - p.pos.z) < this.radius + p.radius + 0.45 && this.warning?.covers(p.pos, p.radius * 0.5)) {
+          this.dealt.add(p);
+          this.arena.fight.strike(p, { from: this, kind: 'swoop', damage: this.damage, push: 8, power: 1.6 });
         }
         if (k === 1) { this.warning = null; this.arena.fx.billow(this.pos, 1, 10); this.go('rundown'); }
         break;

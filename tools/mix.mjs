@@ -25,6 +25,8 @@ const SCENES = {
   desert: { seconds: 60, from: 60, map: 'reach', fight: true, hunt: true, unhurt: true },
   crystal: { seconds: 60, from: 60, map: 'glasswood', fight: true, hunt: true, unhurt: true },
   elites: { seconds: 100, from: 60, start: [-12, 3.4], fight: true, unhurt: true, clear: true, script: ['ringing', 'brimming', 'tethered', 'drawing', 'smouldering'].map((p, i) => [1 + i * 20, 'elite', p]) },
+  watchfire: { seconds: 36, from: 60, start: [-12, 3.4], fight: true, unhurt: true, clear: true, script: [[0.5, 'ability', 'watchfire'], [1, 'elite', undefined], [3, 'act', 'watchfire'], [20, 'act', 'watchfire']] },
+  waking: { seconds: 27, from: 40, peaceful: true, wakes: { catch: 7, front: [[7, 0], [9, 1], [25, 1], [32, 1.3], [63, 1.34], [81, 2]], signs: [['loaf', 10], ['kettle', 11.3], ['foxes', 12.6], ['hare', 22]], doors: 33, end: 63 } }, // Hearthwick's lamp and its music, on a copy of the first map
   loot: { seconds: 26, from: 40, peaceful: true, start: [-12, 4.2], script: [[3, 'loot', 'common'], [6, 'loot', 'magic'], [9, 'loot', 'rare'], [13, 'loot', 'legendary'], [18, 'loot', 'common'], [18.1, 'loot', 'common'], [18.2, 'loot', 'magic'], [18.3, 'loot', 'rare']] },
 };
 
@@ -84,6 +86,14 @@ const record = async ([name, scene]) => {
     if (scene.map) { await fun.travel(scene.map); sounds.needAll(); await until(() => sounds.ready); }
     if (scene.clear) { enemies.clear(); sounds.needAll(); await until(() => sounds.ready); }
     if (scene.boss) { enemies.clear(); await fun.boss.load(); music.bossFight(fun.boss.now.kind, 'near'); await Promise.all(Object.values(music.tapes)); }
+    if (scene.wakes) {
+      const { MAPS } = places, homes = [['loaf', 0.5, -12], ['kettle', -11.5, -5], ['foxes', -9.3, 11.1], ['hare', 11, 6]].map(([id, x, z]) => ({ id, x: x - 34, z: z + 2, r: 3, mark: { shape: 'M0 0 H100 V100 H0 Z' } }));
+      MAPS.trial = { ...MAPS.autumn, village: { lamp: [-34, 4.6, 2], near: 2.4, first: 'loaf', homes, people: [], cues: scene.wakes } };
+      await fun.travel('trial'); enemies.clear(); hero.place(-33.6, 5.1, Math.PI);
+      music.visit('trial', true); music.prepare('relight');
+      sounds.needAll(); await until(() => sounds.ready);
+      await music.scene('relight'); places.world.village.relight();
+    }
     /** Stands the hero a few steps from the nearest enemy still asleep. */
     const next = () => { const foe = enemies.all.filter((e) => e.asleep).sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0]; if (foe) { hero.place(foe.pos.x + 3.5, foe.pos.z + 1, -1.6); foe.rouse(); } for (const e of enemies.all) if (e.asleep || e === foe) e.health.max = e.health.current = 400; }; // long lived, so that every attack is heard
     let calm = 9;
@@ -124,6 +134,8 @@ const record = async ([name, scene]) => {
       while (script.length && now >= script[0][0]) {
         const [, what, value] = script.shift();
         if (what === 'play') sounds.play(value);
+        if (what === 'ability') { hero.forms.fill({ earned: 1e9 }); hero.forms.put(value); }
+        if (what === 'act') hero.act(value);
         if (what === 'boss') { const b = fun.boss.now; b.health.current = Math.min(b.health.current, b.health.max * value); }
         if (what === 'elite') { enemies.clear(); for (const [dx, power] of [[-3, value], [3]]) { const e = enemies.spawn(power ? 'rustling' : 'scrapjaw', hero.pos.x + dx, hero.pos.z + 1, { level: 3, elite: !!power, power }, true); e.health.max = e.health.current = power === 'brimming' ? 500 : 900; e.rouse(0, true); } }
         if (what === 'loot') { const at = hero.pos.clone(); at.x -= 1.6; const l = combat.loot(hero.pos.clone().setY(1), at, value); drops.push([now + 1.6, l]); }

@@ -339,6 +339,27 @@ def _(k):
 def _(k): return room(mix(.7 * thump(170, 65, .16), .2 * cut(low(high(bend(src('impact-blast'), 2 + k), 200), 1500), .3), .35 * bell('hand_bell', (D6, FS6, A6)[k], .6)), .08)
 
 
+@sound('watch.set', 2, -20, spread=.03, most=1)
+def _(k):  # an iron bowl on three legs comes down, and its fire stands up
+    iron = low(cut(bend(src('pot_lid-set'), -9 + k), .5), 1400)
+    return room(mix(.6 * thump(140, 62, .16), .5 * iron, late(.03, .4 * iron), late(.06, .9 * swell(cut(low(skip(src('fire-whoosh'), .15), 1500), .9), .2)), late(.08, .3 * bell('vibraphone', D5 - 12, 1.2))), .12)
+
+
+@sound('watch.flare', 4, -24, spread=.05, most=2, gap=.12)
+def _(k):  # it answers a blow, up to three times a second: a short low breath, never a stroke of its own
+    return room(mix(.8 * swell(cut(low(skip(src('fire-whoosh'), .15 + .06 * k), 1100), .34), .16), .45 * thump(150 + 8 * k, 74, .1), .12 * bell('vibraphone', (D5 - 12, A4, D5 - 12, FS6 - 24)[k], .5)), .08)
+
+
+@sound('watch.out', 2, -24, spread=.04, most=1, gap=.2)
+def _(k):  # its time is over: the fire sinks into the coals, the iron ticks once
+    return room(mix(.8 * swell(cut(low(skip(src('fire-whoosh'), .3), 700), .9), .08), late(.45, .16 * low(cut(bend(src('pot_lid-set'), -4 + k), .25), 1600))), .12)
+
+
+@sound('watch.home', 2, -19, spread=.03, most=1, near=12)
+def _(k):  # the fire leaves its bowl and rushes back, louder as it comes
+    return room(mix(.9 * swell(cut(low(skip(src('fire-whoosh'), .1), 1800), .6), .75), late(.42, .5 * thump(170, 70, .13)), late(.4, .3 * bell('vibraphone', A4, .9))), .1)
+
+
 # ---------------------------------------------------------------- the Gatewarden: four tonnes of old machine, never a voice
 BIG = dict(near=22)  # heard from across its yard
 
@@ -394,7 +415,7 @@ def _(k):  # furnace, gears, then the iron shifts
 
 @sound('boss.calm', 1, -18, most=1, **BIG)
 def _(k):  # the machine runs down and lets go: a warm chord is left
-    notes = (A4 - 12, D5 - 12, FS5 - 12, A4, D5)
+    notes = (A4 - 12, D5 - 12, FS6 - 24, A4, D5)
     return room(mix(.7 * cut(motor(2.0, 90, 26, 135), 2.0), .3 * cut(low(skip(src('hose-spray'), .3), 3000), 1.6), *[late(1.1 + .12 * i, .4 * bell('harp', n, 2.6)) for i, n in enumerate(notes)], late(1.5, .2 * bell('hand_bell', D5, 3.0))), .3)
 
 

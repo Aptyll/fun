@@ -116,12 +116,15 @@ export default {
     const marked = swing();
     if (Math.abs(marked - plain - 5) > 0.01) return `A plain blow brought ${plain}, one on two marked enemies ${marked}`;
   }),
-  'echoes and sleepers are left alone': rule(({ dummy, choose, on, strike }) => {
-    const f = dummy(1, 0), sleeper = Object.assign(dummy(2, 0), { asleep: true });
-    choose({ leap: ['alight'] });
-    strike(f, 'leap', { echo: true }); strike(sleeper, 'leap');
+  'an echo leaves nothing, and only a blow gives a sleeper away': rule(({ hero, dummy, choose, on, strike, run }) => {
+    const f = dummy(1, 0), sleeper = Object.assign(dummy(0, 1.2), { asleep: true });
+    choose({ leap: ['alight'], roll: ['marked'] });
+    strike(f, 'leap', { echo: true });
     if (on(f)) return 'An echo left a touch';
-    if (on(sleeper)) return 'A touch gave a sleeper away';
+    hero.act('roll', 0); run(0.6);
+    if (on(sleeper)) return 'Dodging past gave a sleeper away';
+    strike(sleeper, 'leap');
+    if (on(sleeper) !== 'alight') return `A blow that woke a sleeper left ${on(sleeper)}`;
   }),
   'the guard touches whoever strikes at it, and the dodge whoever it passes': rule(({ hero, fight, dummy, choose, run, on }) => {
     const far = dummy(0, 9), near = dummy(0, 1.2);

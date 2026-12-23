@@ -4,7 +4,8 @@ import type { Pipeline } from '../../render/pipeline';
 import type { Assets } from '../../world/assets';
 import { buildBrook } from '../../world/brook';
 import { Dresser } from '../../world/dress';
-import { canopy, grassMaterial, leafMaterial, shuffle, tagged, tuft, col } from '../../world/foliage';
+import { crown, grassMaterial, leafMaterial, shuffle, tagged, tuft, col } from '../../world/foliage';
+import type { Pieces } from '../../world/land';
 import { block, edgeDist, fbm2, heightAt, LEDGES, type P2, rimDist, rng, smooth } from '../../world/layout';
 import type { GlowPool } from '../../world/light';
 import { instanced, place, type Placement } from '../../world/scatter';
@@ -30,7 +31,7 @@ export function shelfLight() {
   });
 }
 
-export function buildShelf(A: Assets): THREE.Group {
+export function* buildShelf(A: Assets): Pieces<THREE.Group> {
   const root = new THREE.Group(), D = new Dresser(A, 6131), { r } = D, C = A.cliffs, G = A.own.garden, W = A.own.waterworks, K = A.own.refuge, y = heightAt;
   D.skirt((x, z) => bed(x, z) > 0.05 || rimDist(x, z) > -4, (x, z) => rimDist(x, z) > -3.6 || (x < -2.6 && z < HEAD.z + RUN + 1), LEDGES[0].ring);
   // rock closing round the stair
@@ -39,6 +40,7 @@ export function buildShelf(A: Assets): THREE.Group {
   D.put(K, 'stair', place(HEAD.x, LOWER + 0.02, HEAD.z, 0));
   for (let z = 23.2; z < HEAD.z + RUN - 0.5; z += 0.35) block(-3.5, z, 0.4); // the parapet, where the shelf lies right beside the stair
 
+  yield;
   // the gate, rock closing over and beside the room behind it
   D.put(W, 'moon_gate', place(GATE.x, FLOOR + 0.05, GATE.z, GATE.turn, GATE.s), 1.05);
   for (const s of [-1, 1]) { for (const q of [2.3, 2.9, 3.5]) block(...by(s * q, 0), 0.5); for (const q of [-0.9, -1.7, -2.4]) block(...by(s * 2.5, q), 0.7); }
@@ -54,20 +56,21 @@ export function buildShelf(A: Assets): THREE.Group {
   for (const [x, z] of [[-5.2, 31.4], [-4.1, 30.7], [-3.0, 29.7], [-2.1, 28.5], [-1.3, 27.6], [-0.8, 26.5], [-0.5, 25.3], [0.0, 24.2], [0.7, 23.3], [1.2, 28.9], [2.4, 28.7], [3.6, 28.5], [5.0, 28.0], [6.2, 26.9], [7.0, 25.7], [7.7, 24.5]] as P2[]) step(x + (r() - 0.5) * 0.25, z + (r() - 0.5) * 0.25, 1 + r() * 0.35);
   D.put(K, 'bench', place(-5.3, y(-5.3, 32.7), 32.7, 0.05)); for (const k of [-0.7, 0, 0.7]) block(-5.3 + k, 32.7, 0.4);
   for (const [x, z, s] of [[-0.9, 23.4, 0.7], [5.2, 23.0, 0.95], [6.0, 29.4, 1.1], [2.7, 30.0, 0.8], [9.9, 24.2, 0.9], [-7.4, 31.4, 0.8], [4.9, 22.0, 1.2], [1.2, 30.4, 0.7]] as const) { D.put(A.stone, D.pick('rock', 5), place(x, y(x, z) - 0.22 * s, z, r() * 6.28, s * 1.1), 0.88); block(x, z, 0.6 * s); }
-  root.add(D.build(), grow(A));
+  yield;
+  root.add(D.build(), yield* grow(A));
   return root;
 }
 
-function grow(A: Assets): THREE.Group {
+function* grow(A: Assets): Pieces<THREE.Group> {
   const root = new THREE.Group(), r = rng(6132), y = heightAt, leaves = leafMaterial(A), white = new THREE.Color(1, 1, 1);
   for (const [k, x, z, s, ry, pal, seed] of [['treeC', 9.6, 20.6, 0.95, 1.2, BLOSSOM, 91], ['treeB', 8.6, 27.4, 0.7, 3.4, WILLOW, 92]] as const) {
     const at = [{ m: place(x, y(x, z) - 0.05, z, ry, s) }];
-    root.add(instanced(A.trees.geo[k], A.trees.mat, at), instanced(canopy(A.pads[k], pal, seed, 38, 0.5), leaves, at));
+    root.add(instanced(A.trees.geo[k], A.trees.mat, at), instanced(yield* crown(A.pads[k], pal, seed, 38, 0.5), leaves, at));
     if (pal === WILLOW) root.add(instanced(strands(A.pads[k], pal, 93, 18, [1.2, 2.6], 0.15, 0.6), leaves, at));
     block(x, z, 0.7 * s);
   }
   // green hanging over the gate's shoulders
-  const swag = canopy([[-0.8, 0.1, 0, 0.6, 0.3], [0, 0.16, 0.1, 0.7, 0.34], [0.8, 0.08, 0, 0.6, 0.3]], WILLOW, 94, 44, 0.4), hang = strands([[-0.8, 0, 0.1, 0.5, 0.3], [0.1, 0, 0.15, 0.6, 0.3], [0.9, 0, 0.1, 0.5, 0.3]], WILLOW, 95, 13, [0.5, 1.5], 0.13, 0.2);
+  const swag = yield* crown([[-0.8, 0.1, 0, 0.6, 0.3], [0, 0.16, 0.1, 0.7, 0.34], [0.8, 0.08, 0, 0.6, 0.3]], WILLOW, 94, 44, 0.4), hang = strands([[-0.8, 0, 0.1, 0.5, 0.3], [0.1, 0, 0.15, 0.6, 0.3], [0.9, 0, 0.1, 0.5, 0.3]], WILLOW, 95, 13, [0.5, 1.5], 0.13, 0.2);
   const over = [[-2.7, 0.15, 2.75], [2.5, 0.15, 2.8], [3.7, 0.1, 2.5]].map(([s, f, h]): Placement => { const [x, z] = by(s, f); return { m: place(x, FLOOR + h, z, GATE.turn, 0.95) }; });
   root.add(instanced(swag, leaves, over), instanced(hang, leaves, over));
 
@@ -78,7 +81,7 @@ function grow(A: Assets): THREE.Group {
   root.add(instanced(lily(2), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }), pads, { cast: false }));
 
   const short: Placement[] = [], tall: Placement[] = [], c1 = col('#2f6f62'), c2 = col('#63a08a');
-  for (let x = -8; x < 10.8; x += 0.24) for (let z = 20; z < 32.6; z += 0.24) {
+  for (let x = -8; x < 10.8; x += 0.24, yield) for (let z = 20; z < 32.6; z += 0.24) {
     const wx = x + (r() - 0.5) * 0.28, wz = z + (r() - 0.5) * 0.28, q = r(), tone = r(), turn = r() * 6.28, wet = bed(wx, wz);
     if (!onShelf(wx, wz) || edgeDist(wx, wz) < 0.25 || wet > 0.3 || trodden(wx, wz) > q) continue;
     const front = (wx - GATE.x) * NX + (wz - GATE.z) * NZ, side = Math.abs((wx - GATE.x) * NZ - (wz - GATE.z) * NX);
@@ -92,7 +95,7 @@ function grow(A: Assets): THREE.Group {
   return root;
 }
 
-export function shelfWater(pipe: Pipeline): THREE.Object3D[] {
+export function shelfWater(pipe: Pipeline): Pieces<THREE.Object3D[]> {
   return buildBrook(pipe, {
     level: LEVEL, area: [-2.4, 21.8, 7.6, 31.4], flow: STREAM, parts: true, tint: new THREE.Color(0.50, 0.75, 1.0),
     falls: [{ ...FALL, y: LOWER - 0.12, to: LEVEL }, { x: BRINK.x, y: LEVEL + 0.01, z: BRINK.z, heading: 0.35, w: 2.1, to: -52, out: 3.6 }],

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { FoeVoice } from '../audio/foes';
 import { DIFFICULTY, fierceness, toughness } from '../game/difficulty';
-import type { Combat, Fighter, Hit } from '../game/combat';
+import { Balance, BREAK, type Sturdy } from '../game/balance';
+import type { Combat, Fighter, Hit, Prey } from '../game/combat';
 import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
 import { settings } from '../game/settings';
-import type { Hero } from '../hero/hero';
+import { choose, type Taste } from './prey';
 import type { CombatFx, Surface } from '../world/combatfx';
 import { BLOCKERS, edgeDist } from '../world/layout';
 import type { Telegraph, Telegraphs } from '../world/telegraph';
@@ -19,7 +20,8 @@ import { type Power, type PowerName, TINT, TOUGH } from './powers';
 
 /** What an enemy can see and use. One per game, handed to every enemy. */
 export interface Arena {
-  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams; readonly gusts: Gusts; readonly shelter: Shelter;
+  /** Whom the one who asks is after: the hero, or an ally who came too close. */ readonly hero: Prey;
+  /** Everyone its blows can hurt, the hero first. A blow that covers ground hurts all who stand there. */ readonly prey: readonly Prey[]; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams; readonly gusts: Gusts; readonly shelter: Shelter;
   /** Every enemy still standing. */
   readonly crowd: readonly Enemy[];
   /**
@@ -40,7 +42,8 @@ export interface Nature {
   radius: number; height: number; weight: number; scale: number;
   /** How quickly it takes up speed and how quickly it turns. */ nimble: number; turning: number;
   /** Share of the music's heat it brings. */ menace: number;
-  /** Any light blow breaks its balance, unless it is an elite. */ skittish?: true;
+  /** What it takes to throw it off balance. Left out for small ones, which any blow throws. */ balance?: Sturdy;
+  /** Any light blow makes it flinch, unless it is an elite. */ skittish?: true;
 }
 
 /** `power`: what an elite can do beyond its kind, see powers.ts. */
@@ -50,6 +53,7 @@ const SHELTERED = 100; // armour: half of every blow gets through
 
 export { damp, wrap };
 export const ease = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
+const FEET = 0.45; // seconds of finding its feet again, which still count as open
 const DAZED = 0.4; // how fast one with light in its eyes still lives
 const STILL = new THREE.Vector3(), T = new THREE.Vector3(), TILT = new THREE.Quaternion();
 
@@ -71,10 +75,12 @@ export function clearWay(a: { x: number; z: number }, b: { x: number; z: number 
 export abstract class Enemy implements Fighter {
   readonly side = 'enemy';
   readonly kind: string; readonly surface: Surface;
+  private whole = Infinity; // health it mends to on its way home
   readonly pos = new THREE.Vector3(); readonly home = new THREE.Vector3(); readonly vel = new THREE.Vector3();
   readonly radius: number; readonly height: number; readonly weight: number;
   readonly health: Health;
   readonly level: number; readonly elite: boolean;
+  readonly balance?: Balance;
   /** Set for summoned helpers, which drop nothing. */
   noLoot = false;
   /** 0 to 1: how far it stands in the light of a Lampwright, which takes most of every blow. See shelter.ts. */
@@ -100,17 +106,22 @@ export abstract class Enemy implements Fighter {
   private shove = new THREE.Vector3();
   private nook = { last: new THREE.Vector3(), idle: 0, detour: 0, side: 1, tries: 0 }; // see `unstick`
   private slant = new THREE.Vector3(); private slanting = new THREE.Vector3(); // tilt away from blows, and how fast it changes
-  private stun = 0; private firmly = 0; // seconds it stays off balance, and seconds until an elite can lose it again
+  private stun = 0; // seconds it stays off balance
   private delay = 0; // before it reacts to being roused, so a pack does not move as one
   /** Its body has fallen apart and faded. */
   gone = false;
 
-  constructor(readonly nature: Nature, model: Model, protected arena: Arena, x: number, z: number, heading: number, rank: Rank) {
+  constructor(readonly nature: Nature, model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
     const s = nature.scale * (rank.power ? TOUGH.size : rank.elite ? 1.25 : 1);
+    const own = this;
+    this.arena = Object.create(arena, { hero: { get: () => own.target } }); // the game as this one sees it
+    this.target = arena.prey[0];
     this.kind = nature.kind; this.surface = nature.surface;
     this.level = rank.level; this.elite = rank.elite;
     this.radius = nature.radius * s; this.height = nature.height * s; this.weight = nature.weight * (rank.elite ? 2 : 1);
     this.health = new Health(Math.round(nature.health * toughness(rank.level) * (rank.elite ? 2.4 : 1) + (rank.power ? TOUGH.health * toughness(rank.level) : 0)));
+    const { balance: b } = nature;
+    if (b || rank.power) this.balance = new Balance(!rank.power ? b! : b ? { ...b, size: b.size * BREAK.elite } : { size: BREAK.small, opens: BREAK.smallOpens });
     this.damage = nature.damage * DIFFICULTY.harm * fierceness(rank.level) * (rank.power ? TOUGH.damage : rank.elite ? 1.15 : 1);
     this.body = new Body(model);
     this.body.root.scale.setScalar(s);
@@ -121,9 +132,28 @@ export abstract class Enemy implements Fighter {
     this.heading = heading;
   }
 
+  /** Whom it is after. It only changes its mind between two attacks. */
+  target: Prey;
+  /** What it goes for when there is a choice. Left out: the nearest, and rather the hero. */
+  taste: Taste = {};
+  private grudge: { on: Prey; until: number } | null = null;
+  private mind = 0; // when it thinks again about whom to go for
+  readonly arena: Arena;
+
+  /** Looks for someone to go for. Alone with the hero there is nothing to choose. */
+  private look() {
+    const { prey, time } = this.arena;
+    if (prey.length === 1) { this.target = prey[0]; return; }
+    const lost = this.target.down || !prey.includes(this.target);
+    if (this.attacking || !(lost || time > this.mind)) return;
+    this.mind = time + 1.5;
+    if (this.grudge && (time > this.grudge.until || this.grudge.on.down || !prey.includes(this.grudge.on))) this.grudge = null;
+    this.target = this.grudge?.on ?? choose(this, prey);
+  }
+
   protected abstract think(dt: number): void;
   protected abstract animate(dt: number): void;
-  /** Called when a blow broke its balance. Return false to stand firm. */
+  /** Asked at every blow that did not break its balance: does it flinch all the same? */
   protected abstract stagger(hit: Hit): boolean;
 
   get armour() { return this.sheltered > 0.5 ? SHELTERED : 0; }
@@ -140,10 +170,15 @@ export abstract class Enemy implements Fighter {
   /** How hard it hits. */
   get might() { return this.damage; }
   /** Loses its balance for so many seconds, whatever it was doing. */
-  reel(seconds: number) { if (this.health.dead || this.asleep || this.hidden) return; this.drop(); this.stun = seconds; this.go('stagger'); }
+  reel(seconds: number) { if (this.health.dead || this.asleep || this.hidden) return; this.drop(); this.stun = Math.max(0.05, seconds - FEET); this.balance?.give(seconds); this.go('stagger'); }
+  /** Runs when its balance breaks, before it staggers. */
+  protected broken() {}
+  /** It can't be broken right now. */
+  protected get firm() { return false; }
   /** Stands still and gives itself to its power. */
   channel(seconds: number) { this.go('channel'); this.trance = seconds; }
   private trance = 0;
+  get winding() { return this.attacking || this.state === 'channel'; }
   /** Light in its eyes: for so many seconds it moves slowly and starts no attack. One already begun goes on, so its warning stays true. */
   dazzle(seconds: number) { if (!this.health.dead) this.dazed = Math.max(this.dazed, seconds * (this.elite ? 0.5 : 1)); }
   get dazzled() { return this.dazed > 0; }
@@ -161,8 +196,8 @@ export abstract class Enemy implements Fighter {
   /** Gets ready for a player with `company` others beside them. Never in the middle of a fight, so nobody's coming or going changes it. */
   brace(company: number) { this.health.raise(1 + DIFFICULTY.party * company); }
 
-  /** Loses interest: walks home, mends and hides again. */
-  calm() { if (this.hunting) { this.drop(); this.go('return'); } this.delay = 0; }
+  /** Loses interest: walks home, mends this share of its wounds and hides again. */
+  calm(mends = 1) { if (this.hunting) { this.drop(); this.go('return'); this.whole = this.health.current + (this.health.max - this.health.current) * mends; } this.delay = 0; }
 
   /** Something big and careless ran into it. */
   jar() {}
@@ -185,6 +220,7 @@ export abstract class Enemy implements Fighter {
   hurt(hit: Hit) {
     this.body.flash.value = hit.quiet ? 0.16 : settings.calm || hit.lingering ? 0.25 : 0.6; // light that hits again and again would bleach it
     this.voice.hurt(hit);
+    if (this.taste.grudge && hit.from && !hit.lingering) { const on = this.arena.prey.find((p) => p === hit.from); if (on) { this.grudge = { on, until: this.arena.time + this.taste.grudge }; this.mind = 0; } }
     if (this.sheltered > 0.5 && !hit.lingering) this.arena.fx.impact(hit.at, { dir: hit.dir, surface: 'arcane', power: 0.5, floor: this.pos.y });
     this.shove.add(hit.shove);
     this.slanting.addScaledVector(hit.dir, 6.5 * Math.min(1.4, hit.power)).setY(0);
@@ -197,16 +233,8 @@ export abstract class Enemy implements Fighter {
     }
     if (this.asleep) this.delay = 1e-3;
     else if (this.state === 'return') this.go('stalk');
-    else if (!hit.lingering && !this.steady(hit) && (this.state === 'channel' || this.stagger(hit))) { this.drop(); this.go('stagger'); }
-  }
-
-  /** Some flinch at every blow. One of them with a power keeps its feet: only a heavy blow breaks its balance, and not twice in a row. */
-  private steady(hit: Hit) {
-    if (this.stun > 0) return true; // it is off balance already
-    if (!this.power || !(this.nature.skittish || this.state === 'channel')) return false;
-    if (hit.power <= 1.4 || this.firmly > 0) return true;
-    this.firmly = 3;
-    return false;
+    else if (hit.broke) { this.broken(); this.reel(this.balance!.opens); }
+    else if (!hit.lingering && !this.power && this.stun <= 0 && this.stagger(hit)) { this.drop(); this.go('stagger'); } // an elite keeps its feet until its balance breaks
   }
 
   /** What the last blow leaves behind: by default all of its parts, scattered. */
@@ -218,11 +246,10 @@ export abstract class Enemy implements Fighter {
   /** Leaves at once and without a trace, because something else takes its place. Nobody counts it as beaten. */
   protected vanish() { this.drop(); this.voice.hush(); this.health.current = 0; this.body.root.visible = false; this.gone = true; }
 
-  /** Strikes the hero if they still stand in the warned area. */
+  /** Strikes everyone who still stands in the warned area. */
   protected blow(kind: string, push: number, power: number, share = 1) {
-    const { hero, fight } = this.arena, hit = this.warning?.covers(hero.pos, hero.radius * 0.5) ? fight.strike(hero, { from: this, kind, damage: this.damage * share, push, power }) : null;
+    for (const p of this.arena.prey) if (this.warning?.covers(p.pos, p.radius * 0.5)) this.arena.fight.strike(p, { from: this, kind, damage: this.damage * share, push, power });
     this.warning = null;
-    return hit;
   }
 
   /** Goes without a fight, for whoever brought it here. */
@@ -241,7 +268,8 @@ export abstract class Enemy implements Fighter {
     this.voice.update(dt);
     if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) { this.arena.fight.add(this); this.go('wake'); } }
     this.want.set(0, 0, 0); this.pace = 0; this.face = null;
-    this.firmly -= dt;
+    if (this.balance) { this.balance.firm = this.asleep || this.state === 'wake' || this.firm; if (this.asleep || this.state === 'return') this.balance.reset(); else this.balance.update(dt); body.gold = damp(body.gold, this.balance.open ? 1 : 0, this.balance.open ? 30 : 9, dt); }
+    this.look();
     if (this.state === 'return') this.walkHome(dt);
     else if (this.stun > 0 && this.reeling) { this.stun -= dt; this.age = Math.min(this.age, 0.18); } // it sways until it finds its feet
     else if (this.state === 'channel') { this.face = Math.atan2(this.toHero().x, this.toHero().z); if (this.age > this.trance) this.go('stalk'); }
@@ -259,7 +287,7 @@ export abstract class Enemy implements Fighter {
       if (d < m && d > 1e-3) { const k = (((m - d) / m) * 7 * o.weight) / (this.weight + o.weight) / d; x += ex * k; z += ez * k; }
     }
     this.shove.multiplyScalar(Math.exp(-8 * real));
-    if (Math.abs(x) + Math.abs(z) > 1e-3) glide(this.pos, x * real, z * real, this.radius * 0.8, this.arena.hero.down ? [] : [{ x: this.arena.hero.pos.x, z: this.arena.hero.pos.z, r: this.arena.hero.radius }]);
+    if (Math.abs(x) + Math.abs(z) > 1e-3) glide(this.pos, x * real, z * real, this.radius * 0.8, this.arena.prey.filter((p) => !p.down).map((p) => ({ x: p.pos.x, z: p.pos.z, r: p.radius })));
     this.unstick(dt);
     this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 14, real);
     if (this.face !== null) this.heading += wrap(this.face - this.heading) * (1 - Math.exp(-turning * dt));
@@ -273,6 +301,10 @@ export abstract class Enemy implements Fighter {
   private rock(dt: number) {
     this.slanting.addScaledVector(this.slant, -190 * dt).multiplyScalar(Math.exp(-15 * dt));
     this.slant.addScaledVector(this.slanting, dt).clampLength(0, 0.3);
+    if (this.balance?.open && !this.asleep) { // it reels in a slow circle until it finds its feet
+      const k = 0.13 * Math.min(1, this.balance.left * 2), w = this.arena.time * 6.5 + this.home.x;
+      this.slant.x += (Math.sin(w) * k - this.slant.x) * Math.min(1, 9 * dt); this.slant.z += (Math.cos(w) * k - this.slant.z) * Math.min(1, 9 * dt);
+    }
     const a = this.slant.length();
     if (a > 1e-3) this.body.root.quaternion.premultiply(TILT.setFromAxisAngle(T.set(this.slant.z / a, 0, -this.slant.x / a), a));
   }
@@ -316,8 +348,9 @@ export abstract class Enemy implements Fighter {
 
   private walkHome(dt: number) {
     const to = T.subVectors(this.home, this.pos).setY(0), d = to.length();
-    this.health.heal(this.health.max * 0.3 * dt);
-    if (d < 0.4 || this.age > 14) { this.pos.x = this.home.x; this.pos.z = this.home.z; this.health.heal(1e9); this.vel.set(0, 0, 0); this.go('asleep'); return; }
+    const room = Math.max(0, this.whole - this.health.current);
+    this.health.heal(Math.min(room, this.health.max * 0.3 * dt));
+    if (d < 0.4 || this.age > 14) { this.pos.x = this.home.x; this.pos.z = this.home.z; this.health.heal(room); this.vel.set(0, 0, 0); this.go('asleep'); return; }
     this.face = Math.atan2(to.x, to.z);
     this.travel(to.multiplyScalar(1 / d), 3.2);
   }

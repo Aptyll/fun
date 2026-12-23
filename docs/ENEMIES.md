@@ -16,22 +16,23 @@ Beaten enemies fall apart into leaves, gears and blocks.
 The Lampwright is a lamp-keeping machine that has lost its way. All four fight in the Amber Cliffs.
 
 ## How they fight
+- **Balance:** every enemy but the smallest has a balance that blows wear down. When it breaks, the enemy stops and stands open. One rule for all, bosses too: `docs/BALANCE-BREAK.md`.
 - **Asleep:** everyone in a fight stands there from the start, a Rustling as a shrub and a Scrapjaw as a wreck. Coming close or striking one wakes its wave.
 - **Rustling:** circles just out of reach, then crouches with its leaves bristling and leaps where the circle is painted. It stops following the hero
   0.6 s before it lands, which is the moment to step aside, and is off balance for 0.85 s after. Any hit interrupts it while it circles; once it crouches to leap, only a heavy one does. Against a hero who keeps running, about half of a pack stops following and runs to where they are heading, and some leaps
   aim there too, curves included (`watch` and `ahead`). Changing direction or dodging makes that guess wrong.
 - **Scrapjaw:** walks backwards to keep its distance and lobs a shell that leaves mist for three seconds. Below half health, or as an elite, it fires three.
-  Close up it bites in a fan, then its jaw is stuck for a second. Only heavy blows (the slam) stagger it.
+  Close up it bites in a fan, then its jaw is stuck for a second. It never flinches: only a broken balance stops it.
 - **Drumlin:** lies in the snow as a ball and rolls straight out of hiding the first time, even while it is being struck. After that it keeps its
   distance, curls up (0.85 s) and rolls down the painted line. Rolled up it takes a third of the damage unless the blow is heavy. It is dizzy for 1.15 s when it misses and 2.1 s when it hits a post, a rock or a big enemy, and takes 40% more then. Lead it into something.
-- **Floeguard:** its shield turns blows from the front aside. Go around it, wait until its fist is stuck after the slam (1.7 s), knock the shield away with two heavy
-  blows, or let a Drumlin roll into it. Whoever keeps hitting the shield is pushed off.
+- **Floeguard:** its shield turns blows from the front aside. Go around it, wait until its fist is stuck after the slam (1.7 s), break its balance (light blows on the
+  shield hardly count, heavy ones in full), or let a Drumlin roll into it. Whoever keeps hitting the shield is pushed off.
 - **Padcroak:** hides in water as a lily pad and hops. Its tongue follows the hero for 0.55 s, shoots 0.4 s later and drags the hero in for a belly flop. A miss leaves the tongue out for 1.4 s.
   It reaches over `low` blockers such as the bridge's parapet, and hops to a better place when it has not seen the hero for 1.5 s.
 - **Nightbloom:** shut, it takes an eighth of the damage. It opens to send out two rings (three when hurt or elite). A dodge goes through a ring, and they rise
-  outside the sword's reach, so whoever stands close enough to strike is safe; but it snaps shut on whoever is still there 0.85 s after the next warning. One heavy blow per opening stuns it.
+  outside the sword's reach, so whoever stands close enough to strike is safe; but it snaps shut on whoever is still there 0.85 s after the next warning. Its balance breaks only while it is open, which ends the rings.
 - **Ruinbound:** closed, only 60% of a blow gets through. It slams where the circle is painted, then its chest hangs open for 2.1 s and takes 160%. Close beside it, it sweeps in a
-  wide fan instead, with no opening after; from 4 m and further it throws a ridge of stone along a lane, with a shorter one. Three heavy blows within 6 s each knock it off balance. An elite slams twice.
+  wide fan instead, with no opening after; from 4 m and further it throws a ridge of stone along a lane, with a shorter one. About two full chains break its balance, and its chest falls open then too. An elite slams twice.
 - **Lampwright:** everyone within 6 m of it takes half of every blow, shown by a pale pool and a thread from its lantern to each of them (`src/enemies/shelter.ts`, `sheltered` on `Enemy`).
   Any blow puts the light out for 4.5 s, and shelter never covers a Lampwright. It keeps behind the others and backs away, throws three sparks in a row, each where the hero is by then, and
   bursts with light when cornered, after which it stands dark for a moment.
@@ -41,16 +42,16 @@ The Lampwright is a lamp-keeping machine that has lost its way. All four fight i
 - **How hard:** damage, pace and level by map are set for all of them in `src/game/difficulty.ts`, see `docs/BALANCE.md`. Each map starts two levels above the one before.
 - **On slopes:** a warning's paint follows the ground under it (`lieOf` in `src/world/telegraph.ts`), at most 0.4 m higher where the ground is broken, so it stays off bodies. Before that, a third of the warnings in the dunes had gaps. Still pick flat, open ground for a fight.
 - **Later waves** can't be struck while they sleep and an earlier wave still fights: a greatsword used to fell the next wave before it woke. Before the fight starts, striking any of them still wakes everyone.
-- **Leaving or falling:** those still standing walk home, mend and hide again. Beaten ones stay beaten. Whoever is left of an earlier wave fights on in the next, and the fight is won when all have fallen. A cleared fight refills one level higher after four minutes with the hero far away, up to two levels above where it began.
+- **Leaving or falling:** those still standing walk home, mend and hide again. After a fall they mend only half of their wounds, so every try counts; if you run, they mend them all. Beaten ones stay beaten. Whoever is left of an earlier wave fights on in the next, and the fight is won when all have fallen. A cleared fight refills one level higher after four minutes with the hero far away (a fall starts the four minutes again, so the way back stays clear), up to two levels above where it began.
 
 - **Prismsnail:** shows a line, then turns its beam toward the hero for two seconds and never back (an elite turns once more). Roll through it, run round
   behind, or stand where rock stops it (after a second without a clear line it comes round). Close up it gathers light and bursts in a circle. After either it droops for 1.7 s. Only one beam shines at a time.
-  The beam always comes first, and light blows cannot break that first one: a quick player used to win without ever seeing it.
+  The beam always comes first, and nothing can break that first one: a quick player used to win without ever seeing it.
 - **Geodling:** rears up and crushes a circle, then a ring runs out along the floor. Beaten, it cracks into two halves with a third of its health in all, which lunge along
   a line. If both still stand after about 7 s they run to each other and close up at half health, but only once.
 - **Dunedelver:** cannot be struck while it tunnels (it leaves the list of fighters), and only a moving mound and its scarf show where it is. The ground trembles for 0.78 s and
   stops following the hero after 0.3 s, then it bursts up and shakes off sand for 1.65 s, the moment to strike. An elite bursts three times first.
-- **Galewing:** opens with its swoop, then circles at 5 to 6 m. One or two gusts, which hurt little but push 2 m or more, then it swoops again along a line and lies with its spring run down for 2.1 s. Once its wings are tucked only a heavy blow stops it.
+- **Galewing:** opens with its swoop, then circles at 5 to 6 m. One or two gusts, which hurt little but push 2 m or more, then it swoops again along a line and lies with its spring run down for 2.1 s. Once its wings are tucked only a broken balance stops it.
 - **Animals** leave only a shell or a scarf when beaten. Loose limbs looked grim.
 
 ## Elites
@@ -63,7 +64,7 @@ The first word of its name says which, shown over its head for a few seconds whe
 | Smouldering | Crimson | The ground burns for four seconds where it has walked, and glows for half a second first | Don't let it draw a circle around you |
 | Brimming | Rose, a bubble that swells | Bursts at three quarters, half and a quarter of its health, and once more after it falls | Stop hitting and back away; don't rush for the loot |
 | Tethered | Violet | A burning line ties it to a companion and reaches two metres past both | Fight from the side. Beat the companion: the line snaps back, takes 15% of its health and dazes it for two seconds |
-| Drawing | Green, rings running inward | Pulls the hero in for 1.55 s, then crushes a circle around it | Walk against it, or roll out. A heavy blow breaks it off |
+| Drawing | Green, rings running inward | Pulls the hero in for 1.55 s, then crushes a circle around it | Walk against it, or roll out. Breaking its balance ends it, and blows count half as much again meanwhile |
 
 - All numbers are in `POWER` and `TOUGH` at the top of `src/enemies/powers.ts`; which kinds get which powers is in `SUITS` there. Their light is in `src/enemies/elitefx.ts`.
 - Plan one with `elite: true` in a fight, and `power: 'ringing'` to choose it. Without a power named, one that suits the kind is picked at random.
@@ -118,3 +119,9 @@ What their models offer beyond ordinary limbs (names are parts in the model):
 - The size line-up needs the current hero: run `node tools/pose.mjs` with the dev server up, then `concept.py OUT lineup`.
 - Keep their paint light: the level has deep shade, and the game camera sees small figures. Load them with
   `patch(material, { hero: true })`, the same option that keeps the hero readable out of the sun.
+
+## Whom an enemy goes for
+
+The hero is not the only one who can be hurt: adventurers and other friends stand on the side `ally` (`Prey` in `src/game/combat.ts`). An enemy looks for someone only between two blows, takes the nearest, and rather the hero. In a subclass `this.arena.hero` is whoever this enemy is after, and `this.arena.prey` is everyone a blow that covers ground can hurt, so a sweep or a puddle must go through all of `prey`.
+
+An enemy with a taste of its own sets `taste`: `likes` weighs each target, `grudge` is how many seconds it stays with whoever struck it. With the hero alone nothing of this changes a fight.
