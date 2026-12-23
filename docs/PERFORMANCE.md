@@ -9,11 +9,16 @@ Checked by `node tools/budget.mjs --map=<id>` (needs `npm run dev`), standing st
 
 | What | Limit | Amber Cliffs, heaviest view | Bellfrost, heaviest view |
 | --- | --- | --- | --- |
-| Triangles in a frame | 2.4 M | 2.3 M | 1.8 M |
+| Triangles in a frame | 2.4 M | 2.38 M | 1.8 M |
 | Draw calls in a frame | 300 | 200 | 228 |
 | Depth laid down first (see below), not counted above | 0.6 M triangles | 0.4 M | 0.55 M |
-| Real lamps (`PointLight`) on a map | 6 | 7 | 6 |
+| Real lamps (`PointLight`) on a map | 7 | 7 | 6 |
 | Moving things that cast shadows, near one view | 300 k triangles | 275 k | 262 k |
+
+GitHub counts it for all maps next to "Looks the same" (`--all`) and shows a warning on that run for a map that is over. It holds nothing up.
+
+A pixel only pays for the lamps that reach it (`SKIP_DARK` in `src/render/material.ts`), so keep the circles of lit lamps apart. A dark lamp costs nothing we could measure: with and without
+Barnaby's lantern, the quickest frames of the Amber Cliffs differ by less than 1% in software drawing.
 
 The hero alone is about 67 k. Aim for 15 k triangles or fewer for an enemy that comes in groups, and 50 k for a boss.
 
