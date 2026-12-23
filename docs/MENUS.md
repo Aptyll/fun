@@ -35,4 +35,15 @@ For a conversation, `open(talk, { pauses: false })` lets the world carry on whil
 Colours and fonts are variables in `src/ui/theme.css`: `--ink`, `--ink-soft`, `--gold`, `--ember`, `--night`, `--text`, and `--display` for names of
 screens, places and people. Item rarity keeps its own colours from `src/world/combatfx.ts`.
 
+## Keys and buttons
+
+`src/input/bindings.ts` holds every key, mouse button and controller button, and players can change them. A new action goes into `Action` in `src/input/input.ts` and into
+both tables, and gets a line in `src/ui/controls.ts`. Never write a key's name in the page: use `<button-hint for="interact"></button-hint>`, which shows the player's own
+key or controller button, or `keyName(keys.of('interact')[0])` in code.
+
+## Comfort
+
+Text size: the shared classes follow it already. Give text outside a `ui-panel` `zoom: var(--text-size, 1)`, and size canvases with `hudScale()` from `src/ui/scale.ts`.
+Shaking, strobing or bright flashes must check `settings.calm`. What only a colour says also needs a shape when `settings.marks` is on.
+
 Choices the player makes live in `src/game/settings.ts`. Add one there, follow it with `onSetting`, and give it a row on the settings screen.

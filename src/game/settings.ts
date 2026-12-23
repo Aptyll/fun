@@ -3,15 +3,30 @@ export interface Settings {
   quality: 'auto' | 'low' | 'medium' | 'high';
   /** Controller vibration. */
   vibration: boolean;
+  /** Text and on-screen bars, as a multiple of their usual size. */
+  textSize: number;
+  /** Less camera shake, and softer flashes. Starts on for players who asked their system for reduced motion. */
+  calm: boolean;
+  /** Shapes that say what colour alone says otherwise: over enemies, over loot and in danger areas. */
+  marks: boolean;
+  /** One press starts attacking and another stops, instead of holding the button. */
+  pressToAttack: boolean;
+  /** The left stick aims and the right one walks. */
+  swapSticks: boolean;
+  /** Changed keys and controller buttons, by place. Only src/input/bindings.ts reads and writes these. */
+  keys: Record<string, unknown>;
+  buttons: Record<string, unknown>;
 }
 
 const KEY = 'fun.settings';
-const DEFAULTS: Settings = { quality: 'auto', vibration: true };
+const DEFAULTS: Settings = {
+  quality: 'auto', vibration: true, textSize: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, marks: false, pressToAttack: false, swapSticks: false, keys: {}, buttons: {},
+};
 
 const saved = (() => {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
-    return Object.fromEntries(Object.entries(DEFAULTS).filter(([k, v]) => typeof s[k] === typeof v).map(([k]) => [k, s[k]])) as Partial<Settings>;
+    return Object.fromEntries(Object.entries(DEFAULTS).filter(([k, v]) => s[k] !== null && typeof s[k] === typeof v).map(([k]) => [k, s[k]])) as Partial<Settings>;
   } catch { return {}; }
 })();
 const now: Settings = { ...DEFAULTS, ...saved };

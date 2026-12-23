@@ -2,17 +2,19 @@ import * as THREE from 'three';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
+import { settings } from '../game/settings';
 import type { Hero } from '../hero/hero';
 import type { CombatFx, Surface } from '../world/combatfx';
 import { BLOCKERS, edgeDist } from '../world/layout';
 import type { Telegraph, Telegraphs } from '../world/telegraph';
 import type { Beams } from './beams';
+import type { Gusts } from './gusts';
 import type { Hazards } from './hazards';
 import { Body, type Model } from './body';
 
 /** What an enemy can see and use. One per game, handed to every enemy. */
 export interface Arena {
-  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams;
+  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams; readonly gusts: Gusts;
   /** Every enemy still standing. */
   readonly crowd: readonly Enemy[];
   /** Asks for a turn to attack. Turns are few, so a pack takes them one after another. */
@@ -127,7 +129,7 @@ export abstract class Enemy implements Fighter {
   protected toHero(out = T) { return out.subVectors(this.arena.hero.pos, this.pos).setY(0); }
 
   hurt(hit: Hit) {
-    this.body.flash.value = 0.6;
+    this.body.flash.value = settings.calm ? 0.25 : 0.6;
     this.shove.add(hit.shove);
     if (hit.fatal) {
       this.drop();

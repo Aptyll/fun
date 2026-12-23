@@ -1,0 +1,97 @@
+import { set, settings } from '../game/settings';
+import { ask, type Bindings, buttons, keyName, keys, type KeyUse, onNames, usableButton, usableKey } from '../input/bindings';
+import { buttonName, drawButton, familyInUse, nameOf } from '../input/hints';
+import type { Action, Input } from '../input/input';
+import { BTN } from '../input/pad';
+import { panel } from './panel';
+
+/** One line of the screen: places that can be changed, or fixed text. */
+interface Line<U> { name: string; places?: [U, number][]; text?: string; /** Left out while nothing in the game answers to it. */ needs?: Action }
+
+const WHAT: Record<KeyUse, string> = {
+  up: 'Walk up', left: 'Walk left', down: 'Walk down', right: 'Walk right', walkTo: 'Walk to the mouse', attack: 'Attack', dodge: 'Dodge',
+  skill1: 'Ability 1', skill2: 'Ability 2', skill3: 'Ability 3', interact: 'Talk', inventory: 'Gear', map: 'Map', stand: 'Stand still', mute: 'Sound off', pause: 'Pause',
+};
+const KEYS: Line<KeyUse>[] = [
+  { name: 'Walk', places: [['up', 0], ['left', 0], ['down', 0], ['right', 0]] }, { name: 'Walk to mouse', places: [['walkTo', 0]] },
+  { name: 'Attack', places: [['attack', 0], ['attack', 1]] }, { name: 'Dodge', places: [['dodge', 0]] }, { name: 'Abilities', places: [['skill1', 0], ['skill2', 0], ['skill3', 0]] },
+  { name: 'Talk', places: [['interact', 0]], needs: 'interact' }, { name: 'Gear', places: [['inventory', 0]], needs: 'inventory' }, { name: 'Map', places: [['map', 0]], needs: 'map' }, { name: 'Sound off', places: [['mute', 0]] },
+  { name: 'Zoom', text: 'Scroll' }, { name: 'Pause', text: 'Esc' },
+];
+const BUTTONS: Line<Action>[] = [
+  { name: 'Attack', places: [['attack', 0], ['attack', 1]] }, { name: 'Dodge', places: [['dodge', 0]] }, { name: 'Abilities', places: [['skill1', 0], ['skill2', 0], ['skill3', 0]] },
+  { name: 'Talk', places: [['interact', 0]], needs: 'interact' }, { name: 'Gear', places: [['inventory', 0]], needs: 'inventory' }, { name: 'Map', places: [['map', 0]], needs: 'map' },
+];
+
+/** What every key or button does. Each is a button itself: press it, then press what should take its place. */
+export function controlsScreen(input: Input) {
+  let pad = input.device === 'gamepad', family = familyInUse();
+  const p = panel('controls', 'Controls', '<div class="ui-rows ui-keys"></div><p class="ui-soft ui-note" role="status"></p>', () => { ask(null); for (const f of off) f(); });
+  const rows = p.root.querySelector<HTMLElement>('.ui-keys')!, note = p.root.querySelector<HTMLElement>('.ui-note')!, back = p.root.querySelector<HTMLElement>('[data-back]')!;
+  const calm = () => { note.textContent = pad ? 'Choose one to change it.' : 'Click one to change it.'; };
+  const cap = (html: string, label: string, run: () => void) => { const b = document.createElement('button'); b.className = 'ui-key'; b.innerHTML = html; b.setAttribute('aria-label', label); b.onclick = run; return b; };
+  const row = (name: string, ...what: (Node | string)[]) => { const r = document.createElement('div'), n = document.createElement('span'), box = document.createElement('div'); r.className = 'ui-row'; n.textContent = name; box.append(...what); r.append(n, box); rows.append(r); };
+
+  /** Lines for one device. `show` draws a code and `say` names it. */
+  function fill<U extends Action | KeyUse, C extends string | number>(lines: Line<U>[], table: Bindings<U, C>, show: (c: C) => string, say: (c: C) => string, wait: (done: (c: C | null) => void) => void) {
+    for (const l of lines) {
+      if (l.needs && !input.has(l.needs)) continue;
+      row(l.name, ...(l.places ?? []).map(([use, i]) => {
+        const code = table.at(use, i)!, b = cap(show(code), `${WHAT[use]}: ${say(code)}. Change`, () => {
+          stop();
+          b.dataset.asking = '';
+          b.textContent = '…';
+          note.textContent = pad ? `Press a button for ${WHAT[use].toLowerCase()}. ${buttonName(BTN.start, family)} keeps it as it is.` : `Press a key or mouse button for ${WHAT[use].toLowerCase()}. Esc keeps it as it is.`;
+          wait((c) => {
+            stop();
+            if (c === null) { calm(); return; }
+            const swapped = table.give(use, i, c); // redraws the lines
+            note.textContent = `${WHAT[use]} is now ${say(c)}.${swapped ? ` ${WHAT[swapped]} moved to ${say(code)}.` : ''}`;
+          });
+        });
+        b.dataset.place = `${use}.${i}`;
+        return b;
+      }), l.text ?? '');
+    }
+  }
+
+  function draw() {
+    const at = (document.activeElement as HTMLElement | null)?.dataset.place;
+    rows.replaceChildren();
+    if (pad) {
+      const stick = (what: 'move' | 'aim') => { const n = nameOf(what, family), b = cap(drawButton(n), `${what === 'move' ? 'Walk' : 'Aim'}: ${n}. Swap the sticks`, () => { set('swapSticks', !settings.swapSticks); note.textContent = `${nameOf('move', family)} walks, ${nameOf('aim', family).toLowerCase()} aims.`; }); b.dataset.place = what; return b; };
+      row('Walk', stick('move')); row('Aim', stick('aim'));
+      fill(BUTTONS, buttons, (b) => drawButton(buttonName(b, family)), (b) => buttonName(b, family), (done) => ask({ device: 'gamepad', hear: (b) => {
+        if (b === BTN.start) done(null); else if (usableButton(b)) done(b); else note.textContent = 'The d-pad always walks. Try another button.';
+      } }));
+      const b = document.createElement('span'); b.innerHTML = drawButton(buttonName(BTN.start, family)); row('Pause', b);
+    } else {
+      fill(KEYS, keys, (c) => { const s = document.createElement('i'); s.textContent = keyName(c); return s.innerHTML; }, keyName, (done) => ask({ device: 'desktop', hear: (c) => {
+        if (c === 'Escape') done(null); else if (usableKey(c)) done(c); else note.textContent = 'The browser or system uses that key. Try another.';
+      } }));
+    }
+    reset.hidden = !(pad ? buttons.changed || settings.swapSticks : keys.changed);
+    if (at) rows.querySelector<HTMLElement>(`[data-place="${at}"]`)?.focus({ preventScroll: true });
+  }
+  /** Stops waiting for a press. */
+  function stop() {
+    ask(null);
+    const b = rows.querySelector<HTMLElement>('[data-asking]');
+    if (b) draw();
+  }
+
+  const reset = document.createElement('button');
+  reset.className = 'ui-item';
+  reset.textContent = 'Reset controls';
+  reset.onclick = () => { stop(); if (pad) { buttons.reset(); set('swapSticks', false); } else keys.reset(); draw(); note.textContent = 'Everything is back to how it was at first.'; back.focus(); };
+  back.before(reset);
+  draw();
+  calm();
+  addEventListener('blur', stop);
+  const off = [
+    keys.watch(draw), buttons.watch(draw), onNames(() => { if (!rows.querySelector('[data-asking]')) draw(); }),
+    input.onDevice(() => { ask(null); pad = input.device === 'gamepad'; family = familyInUse(); draw(); calm(); }), // whoever picks up a controller sees its buttons
+    () => removeEventListener('blur', stop),
+  ];
+  p.show();
+}

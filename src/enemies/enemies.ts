@@ -11,7 +11,10 @@ import type { Arena, Enemy, Rank } from './enemy';
 import { Beams } from './beams';
 import { Drumlin } from './drumlin';
 import { Floeguard } from './floeguard';
+import { Dunedelver } from './dunedelver';
+import { Galewing } from './galewing';
 import { Geodling } from './geodling';
+import { Gusts } from './gusts';
 import { Hazards } from './hazards';
 import { Nightbloom } from './nightbloom';
 import { Padcroak } from './padcroak';
@@ -25,6 +28,7 @@ const KINDS = {
   drumlin: Drumlin, floeguard: Floeguard,
   padcroak: Padcroak, nightbloom: Nightbloom,
   prismsnail: Prismsnail, geodling: Geodling,
+  dunedelver: Dunedelver, galewing: Galewing,
 } satisfies Record<string, new (m: Model, a: Arena, x: number, z: number, heading: number, rank: Rank) => Enemy>;
 export type Kind = keyof typeof KINDS;
 
@@ -49,7 +53,7 @@ export class Enemies {
   private models: Partial<Record<Kind, Model>> = {};
   private all: Enemy[] = [];
   private standing: Enemy[] = [];
-  private hazards: Hazards; private beams: Beams; private bars: Bars;
+  private hazards: Hazards; private beams: Beams; private gusts: Gusts; private bars: Bars;
   private arena: Arena;
   private lastTurn = 0;
   /** 0 when nobody hunts the hero, towards 1 for a pack or a big enemy up close. */
@@ -59,9 +63,10 @@ export class Enemies {
     const own = this;
     this.hazards = new Hazards(pipe, glow, fight, fx, warnings, hero);
     this.beams = new Beams(pipe, glow);
+    this.gusts = new Gusts(pipe, glow);
     this.bars = new Bars(glow);
     this.arena = {
-      hero, fight, fx, warnings, hazards: this.hazards, beams: this.beams, rnd: rng(4711), time: 0,
+      hero, fight, fx, warnings, hazards: this.hazards, beams: this.beams, gusts: this.gusts, rnd: rng(4711), time: 0,
       get crowd() { return own.standing; },
       turn: (e) => this.turn(e),
       join: (e, beside) => { this.add(e); this.fights.flatMap((f) => f.waves).find((w) => w.includes(beside))?.push(e); },
@@ -159,6 +164,7 @@ export class Enemies {
     if (this.standing.some((e) => e.health.dead)) this.standing = this.standing.filter((e) => !e.health.dead);
     this.hazards.update(t);
     this.beams.update();
+    this.gusts.update(t);
     this.bars.update(dt, this.standing);
     const near = this.standing.reduce((n, e) => n + (e.hunting ? e.nature.menace * (e.elite ? 2 : 1) : 0), 0);
     this.heat = this.hero.down ? 0 : Math.min(1, near);

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { settings } from '../game/settings';
 import { U } from '../render/material';
 import { mixer } from '../audio/mixer';
 import { sounds } from '../audio/sounds';
 import type { Pipeline } from '../render/pipeline';
+import { Marks } from './marks';
 import { rng } from './layout';
 
 // Combat and loot effects. Everything is drawn in the glow layer, after the mist.
@@ -394,10 +396,10 @@ export class CombatFx {
   /** Small camera offset from hits. Add it to the camera position; it settles by itself. */
   readonly kick = new THREE.Vector3();
   private kickVel = new THREE.Vector3();
-  private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private time = 0;
   private r = rng(77);
   private trails: SwordTrail[] = [];
+  private marks: Marks;
 
   private sp = { aPos: vec4s(SPRITES), aVel: vec4s(SPRITES), aCol: vec4s(SPRITES), aMisc: vec4s(SPRITES) };
   private li = { aPos: vec4s(SPLASHES), aVel: vec4s(SPLASHES) };
@@ -408,6 +410,7 @@ export class CombatFx {
   private drops: Drop[] = [];
 
   constructor(private pipe: Pipeline, private fx: THREE.Scene) {
+    this.marks = new Marks(fx);
     this.lights = new Quads(this.li, splash(pipe, /* glsl */ `attribute vec4 aPos, aVel; varying vec3 vC, vCol, vRay; varying float vR; // position+birth, colour+life
       void main(){ float k = (uTime-aPos.w)/abs(aVel.w); if (k < 0.0 || k >= 1.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
         float r = 2.9; vec3 c = aPos.xyz; vCol = aVel.rgb*pow(1.0-k,2.0); ${SPLASH_QUAD} }`), -2);
@@ -442,10 +445,10 @@ export class CombatFx {
     for (let i = 0; i < S.embers * amt; i++) this.sprite(Kind.Ember, at, cone(1.5, 1 + r() * 2.4, 0.6), 0.6 + r() * 0.7, S.hot, 0.06 + r() * 0.06, floor, 2.6);
     this.sprite(Kind.Ring, at, v.set(0, 0, 0), 0.22, S.hot, 1.5 * amt, floor, 1);
     this.sprite(Kind.Slash, at, dir, 0.17, S.hot, 1.9 * amt, floor, 1);
-    this.sprite(Kind.Flash, at, v.set(0, 0, 0), 0.13, S.hot, 1.9 * amt, floor, 1);
+    if (!settings.calm) this.sprite(Kind.Flash, at, v.set(0, 0, 0), 0.13, S.hot, 1.9 * amt, floor, 1);
     if (heavy) this.sprite(Kind.GroundRing, p.set(at.x, floor + 0.06, at.z), v.set(0, 0, 0), 0.42, S.hot, 1.6 * amt, floor, 1);
     this.light(at, S.hot, 3 * amt, 0.24);
-    if (!this.calm) { // about 2.5 pixels for a normal blow and 7 for a heavy one at 1080p; blows that land together share one push
+    if (!settings.calm) { // about 2.5 pixels for a normal blow and 7 for a heavy one at 1080p; blows that land together share one push
       const most = Math.max(this.kickVel.length(), heavy ? HEAVY_PUSH : LIGHT_PUSH);
       this.kickVel.addScaledVector(dir, heavy ? HEAVY_PUSH : LIGHT_PUSH).clampLength(0, most);
     }
@@ -495,7 +498,7 @@ export class CombatFx {
   puff(at: THREE.Vector3, v: THREE.Vector3, life: number, size: number, color: THREE.Color) { this.sprite(Kind.Puff, at, v, life, color, size, at.y - 9, 1.2); }
 
   /** Pushes the camera for a moment, for heavy things that hit the ground rather than a target. */
-  jolt(v: THREE.Vector3) { if (!this.calm) this.kickVel.add(v); }
+  jolt(v: THREE.Vector3) { if (!settings.calm) this.kickVel.add(v); }
 
   /** A happy burst for finds: a fountain of sparks, drifting motes, a ring on the floor and light on everything near. */
   burst(at: THREE.Vector3, color: THREE.Color, power = 1, floor = at.y) {
@@ -506,7 +509,7 @@ export class CombatFx {
     }
     for (let i = 0; i < 22 * power; i++) this.sprite(Kind.Ember, p.copy(at).add(v.set(r() - 0.5, r() * 0.3, r() - 0.5)), v.set((r() - 0.5) * 2.4, 0.8 + r() * 2.2, (r() - 0.5) * 2.4), 0.9 + r() * 1.1, color, 0.07 + r() * 0.07, floor, 1.8);
     this.sprite(Kind.GroundRing, p.set(at.x, floor + 0.07, at.z), v.set(0, 0, 0), 0.6, color, 1.9 * power, floor, 1);
-    this.sprite(Kind.Flash, at, v, 0.18, color, 2.0 * power, floor, 1);
+    if (!settings.calm) this.sprite(Kind.Flash, at, v, 0.18, color, 2.0 * power, floor, 1);
     this.light(at, color, 3.2 * power, 0.9);
   }
 
@@ -573,6 +576,9 @@ export class CombatFx {
 
     this.drops = this.drops.filter((d) => time - d.taken < 0.4);
     const n = this.drops.length;
+    this.marks.clear();
+    for (const d of this.drops) if (time >= d.down && d.taken > time) this.marks.add('diamond', d.at.x, d.at.y + 0.1, d.at.z + 0.75, RARITY[d.rarity].tier); // in front of it, clear of its name
+    this.marks.show();
     this.drops.forEach((d, i) => {
       const { color: c, beam, tier } = RARITY[d.rarity];
       const rows = { aFrom: [d.from.x, d.from.y, d.from.z, d.thrown], aAt: [d.at.x, d.at.y, d.at.z, d.down], aCol: [c.r, c.g, c.b, beam], aSt: [d.seed, tier, d.taken, d.focus] };
@@ -616,6 +622,7 @@ export class CombatFx {
   }
 
   private light(p: THREE.Vector3, c: THREE.Color, power: number, life: number) {
+    if (settings.calm) { power *= 0.35; life *= 1.8; } // a soft swell instead of a flash
     const i = this.nextLight;
     this.nextLight = (i + 1) % SPLASHES;
     this.li.aPos.setXYZW(i, p.x, p.y, p.z, this.time);
