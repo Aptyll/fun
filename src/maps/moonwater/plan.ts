@@ -134,11 +134,16 @@ const lamp = (u: number, v: number, turn: number): Lamp => { const [x, z] = at(u
 export const LAMPS: Lamp[] = [lamp(-12.6, 2.9, 1.2), lamp(-25.6, -3.2, 4.2), lamp(-28.2, 6.6, 0.8), lamp(-6.6, 10.6, 3.6)];
 
 const sun = (u: number, v: number, r: number, k: number): SunPool => { const [x, z] = at(u, v); return [x, z, r, k]; };
+/** Moonlight on a tree standing at a spot: the light comes in at a slant, so what falls on a crown 4 m up is on its way to ground further on. */
+const crown = (u: number, v: number, r: number, k: number): SunPool => { const [x, z] = at(u, v); return [x + 2.5, z + 0.9, r, k]; };
 /** Moonlight between the crowns, placed so it leads along the water. */
 export const MOON_POOLS: SunPool[] = [
   sun(-1.5, 0, 4.6, 0.95), sun(-9, -4.6, 5.2, 1), sun(-13, 1, 3.4, 0.7), sun(6, -4, 3, 0.7), sun(-2.4, 5, 3.4, 0.75), sun(-9, -11, 4, 0.8),
   sun(-20, -2.4, 4.6, 0.95), sun(-19.6, -6.2, 4.2, 0.95), sun(-34, -10.6, 3.6, 0.9), sun(-41.5, -14, 3.4, 0.75), sun(-20.4, -13, 4.4, 0.9), sun(-26, 1, 3, 0.7), sun(-34, 0, 7.4, 1), sun(-33.5, -13.4, 4.4, 0.85), sun(-45, -5, 5, 0.9),
   sun(-48.4, 0.6, 7.4, 1), sun(-9.6, 12, 4.6, 0.9), sun(-20, 13.4, 5.4, 1), sun(-31, 15, 4.8, 0.85), sun(-38, 11.4, 4.4, 0.85), sun(-2, 13, 4.4, 0.8), sun(-45, 14, 4.4, 0.8),
+  // crowns that stand in the moon, so the blossom glows from every stretch of the walk; the great court keeps its own light.
+  // Kept under 0.85, where a pool also gets a see-through shaft (world/fx.ts), which weak graphics cards would feel
+  crown(7.4, 7.6, 3.6, 0.84), crown(-4.0, -12.2, 4.2, 0.84), crown(-14.6, 5.5, 3.2, 0.75), crown(-15.8, -10.2, 2.8, 0.84), crown(-26, -6.8, 2.8, 0.84), crown(-26.2, 11.4, 3.4, 0.75), crown(-28.8, 17.4, 3.8, 0.84), crown(1.4, 16.2, 3.4, 0.84),
 ];
 
 export const CRAGS: CanyonPlan['crags'] = [
