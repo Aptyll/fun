@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { PatchOptions } from '../../render/material';
 import { edgeDist, fbm2, pathDist, smooth, type P2 } from '../../world/layout';
 import type { GroundPaint } from '../../world/terrain';
-import { dune, poolDepth } from './plan';
+import { ARENA, dune, poolDepth } from './plan';
+import { layered } from './strata';
 
 const C = (h: string) => new THREE.Color(h);
 const GOLD = C('#dda770'), PALE = C('#f3d5a4'), ROSE = C('#c48262'), DAMP = C('#8a6242'), PATH = C('#c49468'), MOSS = C('#8d8a48');
@@ -28,12 +29,19 @@ export const SAND: PatchOptions = {
     float ripple(vec2 p, float calm){
       vec2 w = vec2(${WIND[0]}, ${WIND[1]});
       vec3 n = textureLod(uNoise, p*0.0085, 3.0).rgb, m = textureLod(uNoise, p*0.034 + 0.37, 2.5).rgb;
-      float a = dot(p, w)*1.9 + (n.r-0.5)*22.0 + (m.g-0.5)*2.6, f = fract(a);
+      // in the basin the wind goes round: ripples wind in to the middle in three long arms
+      vec2 q = p - vec2(${ARENA.x.toFixed(1)}, ${ARENA.z.toFixed(1)}); float R = length(q), eye = smoothstep(${(ARENA.r + 1.5).toFixed(1)}, ${(ARENA.r - 1.5).toFixed(1)}, R);
+      float a = dot(p, w)*1.9 + (n.r-0.5)*13.0 + (m.g-0.5)*2.2, f = fract(a);
       float s = smoothstep(0.0, 0.72, f)*(1.0-smoothstep(0.72, 1.0, f));
-      float b = dot(p, w)*0.36 + (n.g-0.5)*7.0, g = fract(b);
+      float b = dot(p, w)*0.36 + (n.g-0.5)*3.6 + (m.b-0.5)*0.5, g = fract(b);
       float l = smoothstep(0.0, 0.7, g)*(1.0-smoothstep(0.7, 1.0, g));
-      float amp = smoothstep(0.34, 0.66, n.b*0.5 + m.r*0.5)*calm;
-      return s*0.034*amp*calm + l*0.10*calm;
+      float amp = (0.35 + 0.65*smoothstep(0.34, 0.62, n.b*0.5 + m.r*0.5))*calm, lay = s*0.036*amp + l*0.085*calm;
+      if (eye > 0.0) {
+        float c = R*1.15 + atan(q.y, q.x)*0.47746 + (m.g-0.5)*1.5 + (n.r-0.5)*3.0, h = fract(c), k = R*3.4 + atan(q.y, q.x)*0.95493 + (m.r-0.5)*3.0, j = fract(k);
+        float turn = smoothstep(0.0, 0.7, h)*(1.0-smoothstep(0.7, 1.0, h))*0.055 + smoothstep(0.0, 0.7, j)*(1.0-smoothstep(0.7, 1.0, j))*0.020*amp;
+        lay = mix(lay, turn*smoothstep(0.8, 3.5, R)*(0.30 + 0.70*smoothstep(0.36, 0.60, n.b*0.5 + m.g*0.5)), eye);
+      }
+      return lay;
     }`,
   color: /* glsl */ `{
     vec2 p = vWPos.xz, guv = (p - uGroundRect.xy)*uGroundRect.zw;
@@ -44,7 +52,7 @@ export const SAND: PatchOptions = {
     vec3 base = texture2D(uGroundMap, guv).rgb;
     vec3 fine = texture2D(uNoise, p*0.9).rgb, grit = texture2D(uNoise, p*3.7).rgb, wide = texture2D(uNoise, p*0.05).rgb;
     // painted light: pale on the crests, rosy shade in the troughs
-    float crest = smoothstep(0.01, 0.11, sandH);
+    float crest = smoothstep(0.0, 0.15, sandH);
     vec3 c = base*mix(vec3(0.80, 0.70, 0.70), vec3(1.12, 1.08, 1.02), crest*0.75 + (fine.r-0.5)*0.5 + 0.12);
     c *= 0.86 + 0.28*grit.g;
     c *= mix(vec3(0.90, 0.84, 0.86), vec3(1.06, 1.04, 1.0), smoothstep(0.35, 0.65, wide.g));
@@ -62,22 +70,6 @@ export const SAND: PatchOptions = {
   surface: /* glsl */ `normal = normalize(nonPerturbedNormal - (viewMatrix*vec4(sandG.x, 0.0, sandG.y, 0.0)).xyz*0.95);`,
 };
 
-/** Colour bands that run level through all the rock, with fine break-up the bakes are too coarse for. `pull` is how far the kit's own hue gives way. */
-const strata = (pull: number, gain: number) => /* glsl */ `{
-  vec3 n1 = textureLod(uNoise, vWPos.xz*0.014, 4.0).rgb, n2 = textureLod(uNoise, vWPos.zx*0.09, 3.0).rgb;
-  float y = vWPos.y + (n1.r-0.5)*5.0 + (n2.g-0.5)*0.5;
-  float broad = texture2D(uNoise, vec2(0.37, y*0.052)).r, thin = texture2D(uNoise, vec2(y*0.21, 0.71)).g;
-  vec3 band = mix(vec3(0.80, 0.47, 0.37), vec3(1.10, 0.86, 0.60), smoothstep(0.36, 0.62, broad));
-  band = mix(band, vec3(1.22, 1.06, 0.84), smoothstep(0.45, 0.38, thin)*0.85);
-  band = mix(band, vec3(0.58, 0.31, 0.29), smoothstep(0.55, 0.61, thin)*0.75);
-  // on a level top one thin layer would spread into blotches, so bands belong to the sides
-  band = mix(band, vec3(1.02, 0.80, 0.58), smoothstep(0.55, 0.92, normalize(cross(dFdx(vWPos), dFdy(vWPos))).y)*0.85);
-  float lum = dot(diffuseColor.rgb, vec3(0.34, 0.42, 0.24));
-  vec2 q = vec2(vWPos.x + vWPos.z*0.8, vWPos.y*0.8 + (vWPos.z-vWPos.x)*0.4);
-  float d1 = texture2D(uNoise, q*0.31).g, d2 = texture2D(uNoise, q*1.1).r;
-  diffuseColor.rgb = mix(diffuseColor.rgb*band*0.95, lum*band*vec3(1.42, 1.08, 0.80), ${pull.toFixed(2)})*${gain.toFixed(2)}*(0.74 + 0.28*d1 + 0.26*d2);
-}`;
-
 /** Sand settles on anything that faces up. Needs the finished colour, so it goes last. */
 const dusted = (much: number) => /* glsl */ `{
   vec3 up = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
@@ -85,10 +77,10 @@ const dusted = (much: number) => /* glsl */ `{
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.47, 0.235)*(0.8 + 0.4*s), smoothstep(0.80, 0.97, up.y)*smoothstep(${(0.62 - much * 0.3).toFixed(2)}, ${(0.74 - much * 0.3).toFixed(2)}, s)*0.85);
 }`;
 
-export const ROCK: PatchOptions = { ground: 0.5, rim: 0.4, branch: true, color: strata(0.5, 1.05) };
-export const FAR_ROCK: PatchOptions = { rim: 0.22, open: true, color: strata(0.85, 1.25) };
-export const CLIFF: PatchOptions = { color: strata(0.85, 1.3) + dusted(0.5) };
-export const BLOCKS: PatchOptions = { ground: 0.6, color: strata(0.7, 1.12) + dusted(0.4) };
+export const ROCK: PatchOptions = { ground: 0.5, rim: 0.4, branch: true, ...layered({ pull: 0.72, gain: 1.05, after: dusted(0.12) }) };
+export const FAR_ROCK: PatchOptions = { rim: 0.22, open: true, ...layered({ pull: 0.85, gain: 1.25, scale: 0.5 }) };
+export const CLIFF: PatchOptions = layered({ pull: 0.85, gain: 1.25, after: dusted(0.5) });
+export const BLOCKS: PatchOptions = { ground: 0.6, ...layered({ pull: 0.7, gain: 1.1, after: dusted(0.4) }) };
 export const SHIPWOOD: PatchOptions = { ground: 0.45, rim: 0.45, branch: true, color: dusted(0.12) };
 export const HEAPED: PatchOptions = { ground: 0.4, color: dusted(0.1) };
 
@@ -98,10 +90,10 @@ export const SANDED: PatchOptions = {
     vec2 guv = (vWPos.xz - uGroundRect.xy)*uGroundRect.zw;
     float edge = texture2D(uPathMap, guv).r, relief = texture2D(roughnessMap, vRoughnessMapUv).r;
     vec3 n1 = texture2D(uNoise, vWPos.xz*0.11).rgb, n2 = texture2D(uNoise, vWPos.zx*0.47).rgb;
-    float level = 0.46 + smoothstep(0.40, 0.72, n1.r*0.6 + n2.g*0.4)*0.85 + smoothstep(-1.4, 0.1, edge + (n1.g-0.5)*1.8)*0.62;
+    float level = 0.46 + smoothstep(0.40, 0.72, n1.r*0.6 + n2.g*0.4)*0.85 + smoothstep(-1.1, 0.1, edge + (n1.g-0.5)*1.8)*0.62;
     float dust = smoothstep(-0.07, 0.13, level - relief - (n2.b-0.5)*0.22);
     float lum = dot(diffuseColor.rgb, vec3(0.34, 0.42, 0.24));
-    vec3 stone = lum*mix(vec3(1.36, 0.90, 0.64), vec3(1.42, 1.08, 0.78), smoothstep(0.3, 0.7, n1.b))*1.12;
+    vec3 stone = lum*mix(vec3(0.98, 0.78, 0.76), vec3(1.12, 0.95, 0.88), smoothstep(0.3, 0.7, n1.b));
     vec3 sand = texture2D(uGroundMap, guv).rgb*(0.82 + 0.36*texture2D(uNoise, vWPos.xz*3.7).g);
     diffuseColor.rgb = mix(stone, sand, dust*0.94);
   }`,
