@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { U, patch } from '../render/material';
+import { U, patch, type PatchOptions } from '../render/material';
 import type { Assets } from './assets';
 import { edgeDist, heightAt, pathDist, smooth } from './layout';
 import { buildPaving } from './paving';
@@ -27,7 +27,7 @@ function buildGroundMap([minX, minZ, sx, sz]: Rect, groundColor: GroundPaint) {
   U.uGroundRect.value.set(minX, minZ, 1 / sx, 1 / sz);
 }
 
-export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint): THREE.Group {
+export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, dress?: PatchOptions): THREE.Group {
   const root = new THREE.Group(), [minX, minZ, sx, sz] = bounds;
   buildGroundMap(bounds, paint);
   U.uGroundTex.value = A.ground;
@@ -62,6 +62,7 @@ export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint): THREE
       vec3 c = gm.rgb * mix(lum, lum2, 0.35);
       diffuseColor.rgb = mix(c, t*0.95, leaf);
     }`,
+    ...dress,
   });
   const mesh = new THREE.Mesh(g, mat);
   mesh.receiveShadow = true;

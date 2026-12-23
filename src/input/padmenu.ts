@@ -1,3 +1,4 @@
+import { back } from '../ui/screens';
 import { BTN, type Pad } from './pad';
 
 // Moves through any open screen with a controller. A screen is an element with data-screen; its controls are ordinary buttons,
@@ -59,9 +60,8 @@ export class PadMenu {
     if (pad.pressed(yes)) this.at?.click();
     else if (pad.pressed(BTN.left)) this.at?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     else if (pad.pressed(no)) {
-      const back = [...screen.querySelectorAll<HTMLElement>('[data-back]')].find(shown);
-      if (back) back.click();
-      else (this.at ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+      const button = [...screen.querySelectorAll<HTMLElement>('[data-back]')].find(shown);
+      if (button) button.click(); else back();
     }
     return true;
   }

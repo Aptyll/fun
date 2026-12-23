@@ -22,6 +22,7 @@ const results = await page.evaluate(async () => {
   pad.poll(); ok('nothing connected reads as nothing', !pad.active && !pad.current, pad);
   set(X, 0); pads = [null, X]; pad.poll(); ok('a button held while plugging in is ignored', !pad.pressed(0) && !pad.held(0));
   set(X, 0, 0); pad.poll(); set(X, 0); pad.poll(); ok('a new press counts once', pad.pressed(0)); pad.poll(); ok('and is then only held', !pad.pressed(0) && pad.held(0)); set(X, 0, 0); pad.poll();
+  { const q = new Pad(), Y = make(5, 'Xbox'); pads = [Y]; q.poll(); Y.axes = [1, 0, 0, 0]; q.poll(); ok('a stick alone is enough to pick a controller', q.active && q.move.x === 1, q.move); const s = make(6, 'Stuck'); s.axes = [-1, -1, -1, -1]; pads = [s]; const r = new Pad(); r.poll(); r.poll(); ok('a stick stuck at the rim from the start is ignored', !r.active); pads = [null, X]; }
   X.axes = [0.13, -0.12, 0.1, 0]; pad.poll(); ok('drift at rest does not walk', pad.move.push === 0 && !pad.active, pad.move);
   X.axes = [0.707, -0.707, 0, 0]; pad.poll(); ok('a full diagonal is full speed, not faster', Math.abs(Math.hypot(pad.move.x, pad.move.y) - 1) < 1e-6, pad.move);
   X.axes = [0.5, 0, 0, 0]; pad.poll(); ok('half a push walks slowly', pad.move.x > 0.3 && pad.move.x < 0.55, pad.move); X.axes = [0, 0, 0, 0];
@@ -66,10 +67,10 @@ const results = await page.evaluate(async () => {
   screen.style.display = ''; pads = [N]; step(); step(); clicks.length = 0; $('#a').focus(); step(); tap(1, N); ok('Nintendo A (right) confirms', clicks.join() === 'a', clicks);
 
   // --- vibration
-  const hear = {}; src.rumble.on = true; shakes.length = 0; src.rumble.until = 0; src.rumble.listen({ on: (k, f) => { hear[k] = f; } });
+  const hear = {}; const { set: choose } = await import('/src/game/settings.ts'); shakes.length = 0; src.rumble.until = 0; src.rumble.listen({ on: (k, f) => { hear[k] = f; } });
   const hero = { side: 'hero' }, foe = { side: 'enemy' };
   hear.hit({ target: hero, from: foe, power: 1 }); hear.hit({ target: foe, from: hero, power: 1 }); ok('being hurt is felt, a light hit does not cut it short', shakes.length === 1 && shakes[0].strongMagnitude === 0.4, shakes);
-  src.rumble.on = false; src.rumble.until = 0; hear.hit({ target: hero, power: 2 }); ok('vibration can be turned off', shakes.length === 1); src.rumble.on = true;
+  choose('vibration', false); src.rumble.until = 0; hear.hit({ target: hero, power: 2 }); ok('vibration can be turned off', shakes.length === 1); choose('vibration', true);
   input.use('desktop'); src.rumble.until = 0; shakes.length = 0; hear.hit({ target: hero, power: 2 }); ok('and stays quiet while the keyboard is in use', shakes.length === 0);
   ok('hints switch back', $('#hint').textContent.includes('WASD'));
 

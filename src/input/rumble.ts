@@ -1,28 +1,21 @@
 import type { Combat } from '../game/combat';
+import { onSetting, settings } from '../game/settings';
 import type { Pad } from './pad';
-
-const KEY = 'fun.vibration';
 
 /** Gentle vibration for blows that matter. Silent where the browser or controller has none (Firefox, iPhone and iPad). */
 export class Rumble {
-  private wanted = (() => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } })();
   private until = 0;
   private force = 0;
 
-  constructor(private pad: Pad, private inUse: () => boolean) {}
-
-  /** The player's choice, remembered between visits. */
-  get on() { return this.wanted; }
-  set on(v: boolean) {
-    this.wanted = v;
-    try { localStorage.setItem(KEY, v ? 'on' : 'off'); } catch { /* private window: lasts for this visit */ }
-    if (v) this.play(0.3, 0.3, 120);
+  constructor(private pad: Pad, private inUse: () => boolean) {
+    let first = true;
+    onSetting('vibration', (on) => { if (on && !first) this.play(0.3, 0.3, 120); first = false; }); // a taste of it when switched on
   }
 
   /** `heavy` drives the slow, deep motor and `light` the fast one, both 0 to 1. A weaker shake never cuts a stronger one short. */
   play(heavy: number, light: number, ms: number) {
     const now = performance.now(), force = heavy + light * 0.5, motor = this.pad.current?.vibrationActuator;
-    if (!this.wanted || !motor?.playEffect || !this.inUse() || (now < this.until && force < this.force)) return;
+    if (!settings.vibration || !motor?.playEffect || !this.inUse() || (now < this.until && force < this.force)) return;
     this.until = now + ms; this.force = force;
     // rejects when the page is hidden or the controller has no motors
     motor.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: heavy, weakMagnitude: light }).catch(() => {});

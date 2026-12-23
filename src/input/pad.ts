@@ -9,6 +9,9 @@ export const BTN = {
 const REST = 0.2, FULL = 0.94;       // worn sticks rest a little off centre and never quite reach the rim
 const PRESS = 0.5, RELEASE = 0.35;   // triggers are analogue: a gap between the two stops flutter
 
+const LEFT = -1, RIGHT = -2;         // sticks, kept beside button numbers
+const tilt = (p: Gamepad, s: number) => (s === LEFT ? Math.hypot(p.axes[0] ?? 0, p.axes[1] ?? 0) : Math.hypot(p.axes[2] ?? 0, p.axes[3] ?? 0));
+
 export interface Stick { x: number; y: number; /** 0 to 1 */ push: number }
 
 /** Reads whichever controller was touched last. Call `poll` once a frame, then ask what is down and what was just pressed. */
@@ -22,7 +25,7 @@ export class Pad {
   private index = -1;
   private down = new Set<number>();
   private hit = new Set<number>();
-  private ready = new Map<number, Set<number>>(); // per controller: buttons seen up, so one held while plugging in does nothing
+  private ready = new Map<number, Set<number>>(); // per controller: buttons seen up and sticks seen centred, so one held while plugging in, or stuck, does nothing
 
   poll() {
     this.hit.clear();
@@ -30,12 +33,14 @@ export class Pad {
     const pads = Pad.list();
     for (const i of this.ready.keys()) if (!pads.some((p) => p.index === i)) this.ready.delete(i);
     let pad = pads.find((p) => p.index === this.index);
-    // a second controller takes over as soon as one of its buttons is pressed
+    // a second controller takes over as soon as it is used
     for (const p of pads) {
       const seen = this.ready.get(p.index) ?? new Set<number>();
       this.ready.set(p.index, seen);
       p.buttons.forEach((b, i) => { if (!lit(b, i, false)) seen.add(i); });
-      if (p !== pad && p.buttons.some((b, i) => seen.has(i) && lit(b, i, false)) && !this.down.size) pad = p;
+      for (const s of [LEFT, RIGHT]) if (tilt(p, s) < 0.35) seen.add(s);
+      const used = p.buttons.some((b, i) => seen.has(i) && lit(b, i, false)) || (seen.has(LEFT) && tilt(p, LEFT) > 0.6);
+      if (p !== pad && used && !this.down.size && this.move.push < 0.3) pad = p;
     }
     if (pad?.index !== this.index) this.down.clear();
     this.current = pad ?? null;
@@ -49,9 +54,9 @@ export class Pad {
       const was = this.down.has(i), is = seen.has(i) && lit(b, i, was);
       if (is && !was) { this.down.add(i); this.hit.add(i); } else if (!is && was) this.down.delete(i);
     });
-    set(this.move, pad.axes[0] ?? 0, pad.axes[1] ?? 0);
+    if (seen.has(LEFT)) set(this.move, pad.axes[0] ?? 0, pad.axes[1] ?? 0); else set(this.move, 0, 0);
     // on an unknown layout these axes may be triggers, which rest at -1 and would aim forever
-    if (standard) set(this.aim, pad.axes[2] ?? 0, pad.axes[3] ?? 0); else set(this.aim, 0, 0);
+    if (standard && seen.has(RIGHT)) set(this.aim, pad.axes[2] ?? 0, pad.axes[3] ?? 0); else set(this.aim, 0, 0);
     this.active = this.hit.size > 0 || this.move.push > 0.15 || this.aim.push > 0.15;
   }
 
