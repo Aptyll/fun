@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BLOCKERS } from '../world/layout';
 import type { Combat, Fighter, Side } from './combat';
+import { wrap } from './ease';
 import { floorAt } from './ground';
 
 // Things that fly and strike what they meet: arrows, bolts of light. Only the flying; what one looks like and what it does is up to whoever sends it.
@@ -47,7 +48,6 @@ interface Live extends Shot { left: number; count: number; met: Set<Fighter> }
 
 /** Scenery thinner than this is flown past: a lamp post in the way of every other arrow is no fun. */
 const THIN = 0.5;
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Metres until scenery stops something flying from (x, z), up to `max`. What stands around the start does not count, so nobody shoots the pillar they lean on. */
 export function clearFor(x: number, z: number, heading: number, max: number) {
