@@ -23,6 +23,7 @@ export default {
     hero.place(X, Z, 0);
     const foe = put('ruinbound', X + 5, Z);
     run(6, () => foe.state === 'stalk');
+    run(0.1);
     cost(foe, 1.7);
     if (foe.state === 'stagger') return 'One heavy blow was enough';
     for (let i = 0; i < 3; i++) cost(foe, 1.7);

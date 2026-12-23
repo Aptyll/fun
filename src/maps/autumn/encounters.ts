@@ -3,7 +3,8 @@ import { PLAZA } from './plan';
 
 /**
  * Fights along the road west, each with one new thing to learn. Small ones come in numbers, so a wide swing has something to hit; one big one gives the group its shape:
- * one ambusher; a pack; one machine alone; a pack in a Lampwright's light, then a Ruinbound with company; and in the plaza a flood, a firing line, and everyone.
+ * one ambusher; a pack; one machine alone; a pack in a Lampwright's light, then a Ruinbound with company.
+ * Many players skip the side paths, so the plaza teaches before it tests: a flood of what they know, then the first machine, then a stronger one sheltered by a lamp.
  */
 // nobody but the first ambusher may wait within 7 m of the first road lamp, or it won't light and the teleporter stays asleep
 export const ENCOUNTERS: Encounter[] = [
@@ -25,9 +26,9 @@ export const ENCOUNTERS: Encounter[] = [
   // the pillar plaza
   {
     at: [PLAZA.x, PLAZA.z], wake: 7.5, level: 2, waves: [
-      [{ kind: 'rustling', x: -36.4, z: -1.6 }, { kind: 'rustling', x: -37.8, z: 3.4 }, { kind: 'rustling', x: -33.2, z: -3.2 }, { kind: 'rustling', x: -31.2, z: 4.6 }, { kind: 'rustling', x: -28.2, z: 3.6 }],
-      [{ kind: 'scrapjaw', x: -39.4, z: 0.6 }, { kind: 'lampwright', x: -30.4, z: -4.4 }, { kind: 'rustling', x: -30.6, z: -2.6 }, { kind: 'rustling', x: -36.2, z: 5.2 }, { kind: 'rustling', x: -38.6, z: -2.4 }],
-      [{ kind: 'scrapjaw', x: -33.6, z: -5.6, elite: true, power: 'ringing' }, { kind: 'ruinbound', x: -39.6, z: 4.6 }, { kind: 'rustling', x: -28.6, z: 1.6 }, { kind: 'rustling', x: -29.6, z: 4.8 }, { kind: 'rustling', x: -35, z: -4.6 }],
+      [{ kind: 'rustling', x: -36.4, z: -1.6 }, { kind: 'rustling', x: -37.8, z: 3.4 }, { kind: 'rustling', x: -33.2, z: -3.2 }, { kind: 'rustling', x: -31.2, z: 4.6 }],
+      [{ kind: 'scrapjaw', x: -39.4, z: 0.6 }, { kind: 'rustling', x: -30.6, z: -2.6 }, { kind: 'rustling', x: -35, z: -4.6 }],
+      [{ kind: 'scrapjaw', x: -33.6, z: -5.6, elite: true, power: 'ringing' }, { kind: 'lampwright', x: -38.8, z: -2.6 }, { kind: 'rustling', x: -28.6, z: 1.6 }, { kind: 'rustling', x: -29.6, z: 4.8 }, { kind: 'rustling', x: -39.8, z: 3.2 }],
     ],
   },
 ];
