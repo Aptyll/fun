@@ -74,6 +74,7 @@ const record = async ([name, scene]) => {
       log.push({ t: +(ctx.currentTime + (o?.delay ?? 0)).toFixed(3), name: what, watched: watch.some((w) => what.startsWith(w)), played: v !== before, db: v !== before ? +(20 * Math.log10(v.level)).toFixed(1) : null, busy: this.voices.length });
       return stop;
     };
+    sounds.held = false; // judge them before they are let into the game
     mixer.wake();
     for (let g = 0; g < 4; g++) tap(mixer.outs[['music', 'ambience', 'effects', 'interface'][g]].level, g + 1);
     const music = new Music(), action = new ActionSounds(hero, fight), ambience = new Ambience(ctx, mixer.out('ambience'));

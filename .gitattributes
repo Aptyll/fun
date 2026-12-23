@@ -1,0 +1,3 @@
+# Lists where two threads often add a line in the same place: keep both
+README.md merge=union
+tools/blender/kits.txt merge=union

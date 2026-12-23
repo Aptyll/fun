@@ -1,0 +1,78 @@
+# The merge line. To put pull request 12 into main, add the label "merge" and start a round:
+#   gh api repos/Aptyll/fun/issues/12/labels -f 'labels[]=merge' && gh api repos/Aptyll/fun/actions/workflows/merge.yml/dispatches -f ref=main
+# See tools/merge-line.mjs. GitHub blocks starting this from the label alone (pull_request_target, public repositories, since December 2026).
+name: Merge line
+on:
+  workflow_dispatch:
+    inputs:
+      attempt: { description: Rounds lost to merges past the line }
+  schedule:
+    - cron: '*/10 * * * *' # for a label without a start, and in case a round was lost
+
+permissions:
+  contents: read
+
+# One round at a time. A round takes everybody who waits, so it is fine that a newer start replaces a waiting one.
+concurrency:
+  group: merge-line
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions: { contents: write, pull-requests: write, issues: write }
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      prs: ${{ steps.plan.outputs.prs }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main, fetch-depth: 0 }
+      - run: |
+          git config user.name "Merge line"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - id: plan
+        run: node tools/merge-line.mjs plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Runs the code of the pull requests, so it may only read.
+  check:
+    needs: plan
+    if: needs.plan.outputs.sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [live visits, maps, rules]
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ needs.plan.outputs.sha }}', persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save --ignore-scripts playwright-core@1.63.0
+      - run: npm run check -- ${{ matrix.part }}
+        env:
+          CHECK_BROWSER: chrome
+
+  land:
+    needs: [plan, check]
+    if: always() && needs.plan.outputs.sha
+    runs-on: ubuntu-latest
+    permissions: { contents: write, pull-requests: write, issues: write, actions: write }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main, fetch-depth: 0 }
+      - run: |
+          git config user.name "Merge line"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node tools/merge-line.mjs land
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.plan.outputs.sha }}
+          PRS: ${{ needs.plan.outputs.prs }}
+          RESULT: ${{ needs.check.result }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
+          RUN: ${{ github.run_id }}

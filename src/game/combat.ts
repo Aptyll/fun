@@ -29,7 +29,7 @@ export interface Fighter {
    * Asked before a blow takes health: the share of its damage that gets through. `way` is the direction it travels on the ground, `power` how heavy it is.
    * Below a half the blow counts as turned aside: it clangs, and `hit.turned` is true.
    */
-  guard?(blow: Blow, way: THREE.Vector3, power: number): number;
+  lets?(blow: Blow, way: THREE.Vector3, power: number): number;
   /** Runs after a blow took health, also for the last one. React here: flinch, slide along `hit.push`, fall apart when `hit.fatal`. */
   hurt?(hit: Hit): void;
 }
@@ -48,6 +48,8 @@ export interface Blow {
   crit?: boolean;
   /** Way the blow travels. Left out: from attacker to target. */
   dir?: THREE.Vector3;
+  /** Middle of a blast. The target is pushed away from here instead of from the attacker. */
+  origin?: THREE.Vector3;
   /** Speed in m/s given to a target of weight 1. */
   push?: number;
   /** 1 is a light hit, 1.5 and up a heavy one, below 0.5 a burn or spark that does not pause the action. Sets the size of the effect and the pause. */
@@ -92,7 +94,7 @@ export class Combat {
   private hold = 0;
   private slow = 0;
 
-  constructor(private fx: CombatFx) {}
+  constructor(readonly fx: CombatFx) {}
 
   add(f: Fighter) { this.fighters.add(f); }
   remove(f: Fighter) { this.fighters.delete(f); }
@@ -120,11 +122,12 @@ export class Combat {
     blow = { ...blow };
     this.tell('before', { target, blow });
     const away = new THREE.Vector3();
-    if (blow.from) away.subVectors(target.pos, blow.from.pos).setY(0);
+    const source = blow.origin ?? blow.from?.pos;
+    if (source) away.subVectors(target.pos, source).setY(0);
     else if (blow.dir) away.copy(blow.dir).setY(0);
     if (away.lengthSq() < 1e-6) away.set(0, 0, 1);
     away.normalize();
-    const power = (blow.power ?? 1) * (blow.crit ? 1.35 : 1), share = target.guard?.(blow, away, power) ?? 1, turned = share < 0.5;
+    const power = (blow.power ?? 1) * (blow.crit ? 1.35 : 1), share = target.lets?.(blow, away, power) ?? 1, turned = share < 0.5;
     const lost = target.health.hit((share * blow.damage * 100) / (100 + (target.armour ?? 0)));
     const at = target.pos.clone().addScaledVector(away, -target.radius * 0.8).setY(target.pos.y + Math.min(1.1, target.height * 0.6));
     const hit: Hit = {

@@ -75,6 +75,7 @@ export default {
   'leaves give way in front of a hunting enemy, and close again': () => {
     const { hero, enemies, fight, U, THREE } = fun, { spawn } = places.world.map, still = new THREE.Vector3(), foes = U.uFoes.value;
     const run = (n) => { for (let i = 0; i < n; i++) { hero.health.heal(1e9); hero.update(1 / 60, 90 + i / 60, still); enemies.update(1 / 60, 90 + i / 60); } };
+    enemies.clear(); // one left hunting by an earlier check would rightly keep the leaves thin
     hero.place(spawn.x, spawn.z, spawn.heading);
     const foe = enemies.spawn('rustling', spawn.x - 3, spawn.z, { level: 1, elite: false }, true);
     foe.rouse();

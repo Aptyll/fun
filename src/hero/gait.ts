@@ -4,6 +4,9 @@ const { cos, sin, PI, max, min, abs, pow } = Math;
 export const ease = (a: number, b: number, x: number) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/** Share of a stride each foot spends on the ground. */
+export const standing = (v: number) => lerp(0.62, 0.34, ease(2, 4.4, v));
+
 /** Ground covered by one full left-right cycle. */
 export const strideLength = (v: number, side: number) => lerp(0.85 + 0.42 * v, 3.05, ease(2, 4.6, v)) * (1 - 0.3 * side);
 
@@ -12,7 +15,7 @@ export const strideLength = (v: number, side: number) => lerp(0.85 + 0.42 * v, 3
  * body moves forward, so feet never slide. (mx, mz) is the direction of travel in the hero's own axes.
  */
 export function stepLegs(p: Pose, phase: number, v: number, mx: number, mz: number, w: number) {
-  const run = ease(2, 4.4, v), L = strideLength(v, abs(mx)), duty = lerp(0.62, 0.34, run), half = (L * duty) / 2;
+  const run = ease(2, 4.4, v), L = strideLength(v, abs(mx)), duty = standing(v), half = (L * duty) / 2;
   const back = max(0, -mz);
   for (const side of [1, -1]) {
     const q = (phase + (side > 0 ? 0 : 0.5)) % 1, o = side > 0 ? AT.footL : AT.footR;
