@@ -3,7 +3,7 @@ import { U } from '../../render/material';
 import type { Pipeline } from '../../render/pipeline';
 import { additive } from '../../world/fx';
 import { rng } from '../../world/layout';
-import { ELDER, WATER } from './plan';
+import { ELDER, FALLS, WATER } from './plan';
 
 /** The spring round the oldest tree: dark clear water with light moving on it. Drawn over the finished floor so depth can tint it. */
 function spring(pipe: Pipeline): THREE.Mesh {
@@ -37,6 +37,36 @@ function spring(pipe: Pipeline): THREE.Mesh {
   return o;
 }
 
+/** Long falls of glowing water into the drop, breaking into spray as they go. */
+function falls(pipe: Pipeline): THREE.Mesh {
+  const pos: number[] = [], at: number[] = [], idx: number[] = [], N = 24, H = 46;
+  FALLS.forEach(([x, y, z, w, turn], n) => {
+    for (const layer of [0, 1]) {
+      const base = pos.length / 3;
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, out = Math.min(1, t * 4) * (1.1 + layer * 0.5), wide = w * (1 + t * 0.9) * (1 - layer * 0.25) * 0.5, drop = H * t * t;
+        for (const s of [-1, 1]) {
+          pos.push(x + Math.sin(turn) * out + Math.cos(turn) * s * wide, y - drop, z + Math.cos(turn) * out - Math.sin(turn) * s * wide);
+          at.push((s + 1) / 2, drop, n * 1.7 + layer * 0.43, w);
+        }
+        if (i < N) { const k = base + i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+      }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 4)); g.setIndex(idx);
+  const o = new THREE.Mesh(g, additive(pipe, 'attribute vec4 aAt; varying vec4 vA; void main(){ vA=aAt; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', /* glsl */ `varying vec4 vA;
+    void main(){
+      float drop=vA.y, along=sqrt(drop+0.2)*1.1-uTime*1.1, torn=smoothstep(0.0,30.0,drop);
+      float a=texture2D(uNoise,vec2(vA.x*vA.w*0.40+vA.z,along*0.17)).g, b=texture2D(uNoise,vec2(vA.x*vA.w*1.3+vA.z*2.0,along*0.33)).r;
+      float streak=smoothstep(0.34+0.10*torn,0.78,a*0.6+b*0.45), side=smoothstep(0.0,0.16+0.15*torn,min(vA.x,1.0-vA.x)+(b-0.5)*0.12);
+      float body=(0.16+streak*1.15+0.5*exp(-drop*1.2))*side*mix(1.0,0.25,torn)*smoothstep(44.0,22.0,drop);
+      gl_FragColor=vec4(mix(vec3(0.05,0.42,0.50),vec3(0.55,1.05,1.0),streak)*body*0.75*softDepth(0.4),1.0);
+    }`));
+  o.renderOrder = -2;
+  return o;
+}
+
 /** Spores let go from the floor and the deep, rising past the hero with the warm air. */
 function spores(pipe: Pipeline): THREE.Mesh {
   const N = 420, r = rng(19), g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1);
@@ -53,4 +83,4 @@ function spores(pipe: Pipeline): THREE.Mesh {
   return o;
 }
 
-export const buildAir = (pipe: Pipeline): THREE.Object3D[] => [spring(pipe), spores(pipe)];
+export const buildAir = (pipe: Pipeline): THREE.Object3D[] => [spring(pipe), falls(pipe), spores(pipe)];

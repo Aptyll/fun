@@ -88,7 +88,7 @@ function buildWalls(A: Assets): { root: THREE.Group; holds: Hold[] } {
     for (let k = 0; k < 4; k++) {
       const p = touch(a, (r() - 0.5) * 2.8, 0.9 + r() * 6.2), q = r();
       if (!p) continue;
-      if (q < 0.4) grown.put(G, grown.pick('shelf', 2), place(p.x + a.nx * 0.1, p.y, p.z + a.nz * 0.1, ry + (r() - 0.5) * 0.4, 0.55 + r() * 0.5));
+      if (q < 0.2) grown.put(G, grown.pick('shelf', 2), place(p.x + a.nx * 0.1, p.y, p.z + a.nz * 0.1, ry + (r() - 0.5) * 0.4, 0.55 + r() * 0.5));
       else holds.push({ p, ry, k: r() });
     }
   });

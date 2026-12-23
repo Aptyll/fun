@@ -232,8 +232,8 @@ def geode(seed, s):
 def build():
     reset()
     cap_paint("honey", "#a34a1c", "#e08a30", "#ffdc8a", "#ffae4a")
-    cap_paint("aqua", "#1d5f78", "#3aa0a8", "#c4fff0", "#58f0d8")
-    cap_paint("milk", "#8fa3b4", "#c3d2d4", "#f4fff4", "#a8f4dc")
+    cap_paint("aqua", "#0f4468", "#2f98a4", "#c4fff0", "#58f0d8")
+    cap_paint("milk", "#4b4c9c", "#8a94d8", "#e4ecff", "#8fa4ff")
     cap_paint("honey_s", "#93401a", "#dd8630", "#ffcf7a", "#ff9c3a", 0.34)
     cap_paint("aqua_s", "#12506c", "#2f98a4", "#a4f4e4", "#46e4cc", 0.34)
     paint("stem", dark="#8d98a8", mid="#c0c8c6", light="#e8ead8", edge="#fffbe8", cavity="#27344e", wear=0.5, wear_r=0.02, bump=0.5, ao_dist=0.7,
@@ -244,8 +244,8 @@ def build():
           ao_dist=0.7, scale=1.0, streak=(1.4, 1.4, 0.25), rough=0.38, runs=0.55, run_col="#3a4668", pits=0.3)
     paint("geode", dark="#3c4560", mid="#5f6b86", light="#8d99ac", edge="#ccd8da", cavity="#141a32", top="#4f7f80", crisp_top=True, wear=0.7, wear_r=0.05,
           bump=0.5, ao_dist=0.7, cracks=0.6, strokes=0.6, pits=0.5, scale=1.1, rough=0.85)
-    paint("gem", dark="#7fd0cc", mid="#b4ece0", light="#ecfff6", edge="#ffffff", cavity="#1d5a78", wear=0.6, wear_r=0.02, ao_dist=0.35, scale=2, rough=0.18, bump=0.1)
-    refine("gem", lambda g, col, _: (col, g.mix(g.rng(g.n("ShaderNodeAmbientOcclusion", {"Distance": 0.5}, samples=8).outputs["AO"], 0.9, 0.25, 0.06, 0.6), (0, 0, 0), srgb("#6ff0dc"))))
+    paint("gem", dark="#6a4ed8", mid="#9c8cf4", light="#d6d0ff", edge="#f4f0ff", cavity="#2a1c6c", wear=0.6, wear_r=0.02, ao_dist=0.35, scale=2, rough=0.18, bump=0.1)
+    refine("gem", lambda g, col, _: (col, g.mix(g.rng(g.n("ShaderNodeAmbientOcclusion", {"Distance": 0.5}, samples=8).outputs["AO"], 0.9, 0.25, 0.06, 0.6), (0, 0, 0), srgb("#8c78ff"))))
 
     o, x, y = [], -16.0, 7.0
 
