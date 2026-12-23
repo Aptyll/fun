@@ -127,13 +127,17 @@ async function play() {
   await check('something is heard', () => run(async () => {
     const { ctx } = fun.mixer, ear = ctx.createAnalyser(), d = new Float32Array(ear.fftSize);
     fun.mixer.out('effects').connect(ear);
-    let loud = 0;
-    for (let i = 0, end = performance.now() + 60000; performance.now() < end && loud < 0.003; i++) {
+    // drawing without a graphics card leaves seconds between two looks at the sound, so it waits meanwhile
+    const real = window.requestAnimationFrame; let held = null, loud = 0;
+    window.requestAnimationFrame = (f) => { held = f; return 0; };
+    for (let i = 0, end = performance.now() + 25000; performance.now() < end && loud < 0.003; i++) {
       if (i % 20 === 0) { fun.sounds.play('ui.open'); fun.sounds.play('break.wood'); }
       await new Promise((r) => setTimeout(r, 50));
       ear.getFloatTimeDomainData(d);
       loud = Math.max(loud, ...d.map(Math.abs));
     }
+    window.requestAnimationFrame = real;
+    if (held) real(held);
     if (loud < 0.003) throw new Error('A sound effect was played, but nothing came out');
     return `peak ${loud.toFixed(3)}`;
   }));
