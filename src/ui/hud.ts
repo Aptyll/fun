@@ -177,7 +177,7 @@ export class Hud {
     p.root.classList.toggle('partly', more && r < 1);
     p.root.classList.toggle('dry', known && !hero.affords(move));
     p.root.classList.toggle('fresh', hero.forms.fresh === move);
-    const stock = twice ? `${hero.stock(move)}` : '';
+    const stock = twice && hero.stock(move) ? `${hero.stock(move)}` : ''; // at none the countdown says it
     if (p.stock.textContent !== stock) p.stock.textContent = stock;
     if (r !== p.ready) {
       if (known) p.shade.style.setProperty('--r', r.toFixed(3));

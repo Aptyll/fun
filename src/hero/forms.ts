@@ -143,7 +143,7 @@ export class Forms {
       return { ...s, state, taken, free: on };
     });
   }
-  private steps(place: Place, a?: AbilityInfo): StepInfo[] { return (place === 'heart' ? HEART : a ? [{ ...SHAPE, options: a.forms as Choice[] }, ...SHARED] : []).filter((s) => s.options.length); }
+  private steps(place: Place, a?: AbilityInfo): StepInfo[] { return (place === 'heart' ? HEART : a ? [{ ...SHAPE, options: a.forms as Choice[] }, ...SHARED.map((s) => ({ ...s, options: s.options.map((o) => (o.id === 'mastery.both' ? { ...o, does: `${a.forms.map((f) => f.name).join(' and ')}, together.` } : o)) }))] : []).filter((s) => s.options.length); }
   /** Whether a choice can be made here now. */
   waits(place: Place) { return this.path(place).some((s) => s.state === 'open'); }
 
