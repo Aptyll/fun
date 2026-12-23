@@ -4,6 +4,7 @@ import { Pipeline } from './render/pipeline';
 import { U } from './render/material';
 import { CHOICES } from './render/governor';
 import { LightRig } from './render/lightrig';
+import { Limelight, type Drama } from './sky/limelight';
 import { Quality } from './render/quality';
 import { SunShadow } from './render/shadow';
 import { openHouse, send } from './render/usher';
@@ -259,6 +260,7 @@ async function start() {
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); eye.scroll(e.deltaY); }, { passive: false });
   const follow = (dt: number) => { eye.partner = quests?.talk.close?.pos ?? null; eye.follow(dt, hero, boss.lean(), screen, events.view); };
+  const limelight = new Limelight(pipe), drama = (): Drama => ({ hero: hero.pos, boss: boss.now?.fighting ? boss.now.pos : null, asleep: boss.place, dread: boss.dread, hunted: enemies.heat > 0, off: stage.on || hero.down });
   let ticked = 0, waited = 0; // seconds the fight stood still behind the gear screen, so that its own clock never jumps
   const tick = (t: number) => {
     const dt = THREE.MathUtils.clamp(t - ticked, 0, 0.05);
@@ -278,6 +280,7 @@ async function start() {
     explored.see(hero.pos.x, hero.pos.z, dt);
     pipe.mist.update(dt, hero.pos, enemies.all, !!boss.now?.fighting);
     light.shine(world.sky.live);
+    limelight.update(dt, drama());
     eye.aim();
     pipe.lens.soft = eye.soft; pipe.lens.sharp = eye.sharp;
     quests?.talk.update(dt);
@@ -356,6 +359,7 @@ async function start() {
         hud,
         input,
         keys,
+        limelight,
         loot,
         Ambience,
         mixer,
@@ -500,7 +504,7 @@ async function start() {
     last = now;
     requestAnimationFrame(loop);
     music.visit(world.map.id, world.village?.lit === false);
-    ambience?.update(t, world.map.id, hero.pos, world.charge, portals.travelling, { ...world.sky.weather, night: world.sky.share('night') });
+    ambience?.update(t, world.map.id, hero.pos, world.charge, portals.travelling, { ...world.sky.weather, night: world.sky.share('night'), still: boss.dread });
     if (portals.travelling) { quality.pause(); return; }
     if (practice.on) { quality.pause(); input.update(hero.pos); practice.frame(raw); return; }
     if (chart.on) { quality.pause(); input.update(hero.pos); chart.draw(now); return; }
