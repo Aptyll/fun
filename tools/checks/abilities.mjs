@@ -81,12 +81,20 @@ export default {
     const gained = (hero.ready('leap') - before) * 7;
     if (gained < 2.9 || gained > 3.3) return `Three blows dodged at once gave back ${gained.toFixed(1)} s`;
   }),
+  'the key for ability forms opens the screen and closes it': () => {
+    const { input, abilities } = fun, open = () => !!document.querySelector('[data-screen=abilities]:not([hidden])');
+    input.press('forms', 'desktop');
+    const shown = open();
+    if (shown) input.press('forms', 'desktop');
+    if (!shown) return 'Nothing opened';
+    if (open()) { abilities.toggle(); return 'It stayed open'; }
+  },
   'choices are earned, cannot be overspent, and survive a damaged save': () => {
     const { forms } = fun.hero;
     try {
       forms.fill(null);
       if (forms.pick('fan')) return 'A form could be picked before any was earned';
-      forms.learn(100);
+      forms.learn(130);
       if (forms.spare !== 1 || !forms.pick('fan') || forms.pick('charge')) return 'One choice did not give exactly one form';
       if (!forms.pick('homing') || !forms.has('homing') || forms.has('fan')) return 'Changing between the two forms of one ability failed';
       let saved;
@@ -94,7 +102,7 @@ export default {
       forms.learn(1);
       forms.fill(JSON.parse(saved));
       if (!forms.has('homing')) return 'The form was lost by saving and loading';
-      for (const bad of ['x', 3, [], { earned: 'many', picked: 7 }, { earned: 100, picked: { wave: 'sword', roll: 'fan' } }]) forms.fill(bad);
+      for (const bad of ['x', 3, [], { earned: 'many', picked: 7 }, { earned: 130, picked: { wave: 'sword', roll: 'fan' } }]) forms.fill(bad);
       if (forms.spare !== 1) return 'A damaged save gave the wrong number of choices';
     } finally { forms.keep = () => {}; forms.fill(null); }
   },

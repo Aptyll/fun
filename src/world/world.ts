@@ -27,12 +27,15 @@ export class World {
   readonly lit: { value: number }[];
   private rain: THREE.Group;
   private lampGlow: Pipeline['glows'] = [];
+  private portalGlow: Pipeline['glows'][number];
   private glass: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = []; // lamp models that can go dark
   private blue = new THREE.PointLight(new THREE.Color(0.30, 0.50, 1.0), 95, 15, 1.8);
   private sunMap: THREE.DataTexture;
   private glowMap: THREE.DataTexture | null;
   /** 0 to 1 while the teleporter gathers itself for a jump. */
   charge = 0;
+  /** 1 while the teleporter works, 0 while it sleeps with only a low glow. */
+  awake = 1;
 
   private constructor(readonly map: MapDef, pipe: Pipeline, A: Awaited<ReturnType<typeof loadAssets>>) {
     this.lit = [...map.lamps, ...(map.lanterns ?? [])].map(() => ({ value: 1 }));
@@ -69,7 +72,8 @@ export class World {
     this.blue.position.copy(tp);
     this.solid.add(this.blue);
     pipe.glows.length = 0;
-    pipe.glows.push({ pos: tp.clone().setY(tp.y + 0.8), color: new THREE.Color(0.20, 0.30, 0.95), power: 0.075 });
+    this.portalGlow = { pos: tp.clone().setY(tp.y + 0.8), color: new THREE.Color(0.20, 0.30, 0.95), power: 0.075 };
+    pipe.glows.push(this.portalGlow);
     this.fires = at.map((v) => {
       const p = new THREE.PointLight(mood.lamp, mood.lampPower, 9, 1.8);
       p.position.copy(v);
@@ -107,13 +111,16 @@ export class World {
     this.shine(this.sky);
     this.rain.visible = this.sky.weather.rain > 0;
     U.uCharge.value = this.charge;
+    U.uAwake.value = this.awake;
+    const glow = 0.4 + 0.6 * this.awake;
+    this.portalGlow.power = 0.075 * glow;
     this.wildlife.update(t);
     const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2), power = this.sky.live.lampPower;
     const lamps = this.map.lamps.length, lit = (i: number) => (i < lamps ? this.lit[i].value : 1); // open fires never go out
     this.lampGlow.forEach((g, i) => { g.power = (0.035 * power * lit(i)) / this.map.mood.lampPower; });
     this.fires.forEach((l, i) => { l.color.copy(this.sky.live.lamp); l.intensity = lit(i) * power * (flick + 0.04 * Math.sin(t * 13 + i * 2)); });
     this.glass.forEach((m, i) => { m.material.emissiveIntensity = 1.25 * this.lit[i].value; });
-    this.blue.intensity = 95 * (0.94 + 0.06 * Math.sin(t * 3.1)) * (1 + 5 * this.charge * this.charge);
+    this.blue.intensity = 95 * glow * (0.94 + 0.06 * Math.sin(t * 3.1)) * (1 + 5 * this.charge * this.charge);
   }
 
   /** Frees everything this map put on the graphics card. Model kits stay, since the next map shares most of them. */

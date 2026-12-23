@@ -1,7 +1,9 @@
+import { keys } from '../input/bindings';
+
 /**
  * Everything audible runs through here: one AudioContext, one volume per group, one mute.
  * Browsers keep sound off until the player does something, so the context starts on the first key, click or tap.
- * M mutes everything. A hidden tab goes quiet too. Both fade and then freeze the context, so sounds carry on from the same place.
+ * N (or the player's own key) mutes everything. A hidden tab goes quiet too. Both fade and then freeze the context, so sounds carry on from the same place.
  */
 export type Group = 'music' | 'ambience' | 'effects' | 'interface';
 const GROUPS: Group[] = ['music', 'ambience', 'effects', 'interface'];
@@ -31,8 +33,8 @@ export class Mixer {
   listen() {
     if (this.listening) return;
     this.listening = true;
-    // the M key comes before waking, so that M as the very first key means "play", not "mute what has not started"
-    addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.toggle(); });
+    // the mute key comes before waking, so that it as the very first key means "play", not "mute what has not started"
+    addEventListener('keydown', (e) => { if (keys.use(e.code) === 'mute' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.toggle(); });
     for (const e of ['pointerup', 'keydown', 'touchend'] as const) addEventListener(e, () => this.wake());
     document.addEventListener('visibilitychange', () => (document.hidden ? this.freeze() : this.wake()));
   }

@@ -2,7 +2,6 @@ import { sounds } from '../audio/sounds';
 import { ABILITIES, type Forms } from '../hero/forms';
 import { busy, close, isOpen, open } from './screens';
 
-const KEY = 'K';
 const CSS = `
 [data-screen='abilities'] .ui-panel { width: min(100%, 860px); }
 [data-screen='abilities'] .ways { display: grid; grid-template-columns: 116px 1fr; align-items: center; gap: 10px 16px; margin: 0 0 18px; }
@@ -41,15 +40,13 @@ export class AbilityScreen {
     root.querySelector<HTMLElement>('[data-back]')!.onclick = () => close(root);
     for (const a of ABILITIES) for (const f of a.forms) root.querySelector<HTMLElement>(`[data-form="${f.id}"]`)!.onclick = () => { if (!forms.pick(f.id)) sounds.play('ui.deny'); };
     note.id = 'newability';
-    note.innerHTML = `New ability form &nbsp;<span class="ui-key"><button-hint for="pause">${KEY}</button-hint></span>`; // a controller gets here through the pause menu
+    note.innerHTML = `New ability form &nbsp;<span class="ui-key"><button-hint for="forms"></button-hint></span>`;
     document.body.append(note);
     forms.watch(() => this.show());
     this.show();
-    addEventListener('keydown', (e) => {
-      if (e.code !== `Key${KEY}` || e.repeat) return;
-      if (isOpen(root)) close(root); else if (!busy()) this.open();
-    });
   }
+
+  toggle() { if (isOpen(this.root)) close(this.root); else if (!busy()) this.open(); }
 
   open() { this.show(); open(this.root); }
 

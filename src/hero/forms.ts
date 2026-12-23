@@ -25,7 +25,7 @@ export const ABILITIES: { move: Ability; name: string; forms: { id: FormId; name
 ];
 
 /** Health of beaten enemies, added up, at which each choice opens. The first comes with the first pack on the road, the third with the end of the first map's fights. */
-export const STEPS = [90, 420, 1050, 2200];
+export const STEPS = [120, 560, 1450, 2600];
 /** No single enemy counts for more than this, so a boss brings one choice and not all of them. */
 const MOST = 600;
 
