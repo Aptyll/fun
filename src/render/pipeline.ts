@@ -51,7 +51,7 @@ const AIR = /* glsl */ `
 varying vec2 vUv; ${RECON}
 uniform sampler2D tColor, tAO, uNoise; uniform float uTime; uniform vec3 uCam; uniform vec2 uAOTexel; uniform vec3 uFocus;
 uniform vec4 uGlow[4]; uniform vec3 uGlowCol[4]; uniform float uAOOn;
-uniform vec3 uDeep, uPale, uWarm, uHaze, uFogCol; uniform float uRelief; uniform vec2 uSunSide; uniform vec4 uBanks[3]; uniform float uFog; uniform vec2 uWind; uniform sampler2D uSunMap; uniform vec4 uSunRect;
+uniform vec3 uDeep, uPale, uWarm, uHaze, uFogCol; uniform float uRelief; uniform vec2 uSunSide; uniform vec4 uBanks[3]; uniform float uFog, uMurk; uniform vec4 uFront; uniform vec2 uWind; uniform sampler2D uSunMap; uniform vec4 uSunRect;
 float inscatter(vec3 ro, vec3 rd, vec3 c, float t){ // light scattered along the view ray from a point
   vec3 q = ro - c; float b = dot(rd,q), h = 1.0/sqrt(max(dot(q,q)-b*b, 0.25));
   return h*(atan((t+b)*h) - atan(b*h));
@@ -134,7 +134,7 @@ void main(){
   // thin ground haze lifts the far side of the plateau
   float haze = (1.0-exp(-max(0.0,t-30.0)*0.014))*0.22;
   col = mix(col, uHaze, haze*step(d,0.99999)*(1.0-f));
-  if (uFog > 0.0) {
+  if (uFog + uMurk > 0.0) {
     // ground fog: two drifting sheets that pool on the plateau, spill over the rim and open up around the hero
     for (int i=0;i<2;i++){
       float h = 0.5 + float(i)*1.1;
@@ -143,7 +143,9 @@ void main(){
       float n = texture2D(uNoise, (p+go)*0.021 + float(i)*0.43, 1.0).r*0.7 + texture2D(uNoise, (p+go*1.7)*0.055 + float(i)*0.19, 1.0).g*0.3;
       float a = smoothstep(0.34, 0.72, n) * smoothstep(-0.1, 1.5, h-wp.y) * texture2D(uSunMap, (p - uSunRect.xy)*uSunRect.zw).b;
       a *= mix(0.25, 1.0, smoothstep(1.5, 7.0, distance(p, uFocus.xz)));
-      col = mix(col, uFogCol, a*0.55*uFog);
+      // where a village sleeps the mist lies thick, and draws back from its light
+      float murk = uMurk > 0.0 ? uMurk*smoothstep(3.5, 0.0, uFront.z - distance(p, uFront.xy)) : 0.0;
+      col = mix(col, uFogCol, a*0.55*max(uFog, murk));
     }
   }
   for (int i=0;i<4;i++) if (uGlow[i].w > 0.0) col += uGlowCol[i]*uGlow[i].w*(1.0+uFog*1.5)*inscatter(uCam, rd, uGlow[i].xyz, min(t, 90.0));
@@ -226,7 +228,7 @@ export class Pipeline {
       ...recon(), tColor: { value: null }, tAO: { value: null }, uNoise: U.uNoise, uTime: U.uTime, uCam: { value: new THREE.Vector3() }, uAOOn: { value: 1 },
       uAOTexel: { value: new THREE.Vector2() }, uFocus: { value: new THREE.Vector3() },
       uDeep: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uWarm: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() },
-      uFogCol: { value: new THREE.Color() }, uRelief: { value: 0 }, uSunSide: { value: new THREE.Vector2() }, uBanks: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uFog: U.uFog, uWind: U.uWind, uSunMap: U.uSunMap, uSunRect: U.uSunRect,
+      uFogCol: { value: new THREE.Color() }, uRelief: { value: 0 }, uSunSide: { value: new THREE.Vector2() }, uBanks: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uFog: U.uFog, uMurk: U.uMurk, uFront: U.uFront, uWind: U.uWind, uSunMap: U.uSunMap, uSunRect: U.uSunRect,
       uGlow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uGlowCol: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
     });
     this.mDown = pass(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });

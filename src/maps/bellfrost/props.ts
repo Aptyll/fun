@@ -4,11 +4,12 @@ import type { Assets } from '../../world/assets';
 import { Dresser } from '../../world/dress';
 import { Builder, col, crown, grassMaterial, leafMaterial, shuffle, tagged, tuft, type Palette } from '../../world/foliage';
 import { piece, type Pieces } from '../../world/land';
-import { block, edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth, TELEPORTER } from '../../world/layout';
+import { block, rimDist as edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth, TELEPORTER } from '../../world/layout';
 import { instanced, place, type Placement } from '../../world/scatter';
 import { TURN } from './bell';
 import { barkMaterial, heapMaterial, needleMaterial, pine, trunk } from './pines';
 import { trodden } from './finds';
+import { SPRING_POSTS, threshold } from './warmspring';
 import { BELL, CABIN, FALL, ICE, lakeDist, LAMPS, LANTERNS } from './plan';
 
 /** Kind, x, z, size, turn. */
@@ -52,7 +53,8 @@ function* growth(A: Assets): Pieces<THREE.Object3D[]> {
     if (e < 0.9 || p < 0.6 || l < 0.9 || trodden(x, z) > 0.1 || Math.hypot(x - CABIN.x, z - CABIN.z) < 4.6) continue;
     const want = smooth(0.56, 0.72, fbm2(x * 0.28, z * 0.28, 255)) * 0.30 + smooth(2.2, 0.9, l) * 0.05 + smooth(2.4, 0.8, e) * 0.05;
     if (r() > want * 0.5) continue;
-    low[r() < 0.48 ? 0 : r() < 0.6 ? 1 : 2].push({ m: place(x, heightAt(x, z) - 0.08, z, r() * 6.28, 0.7 + r() * 0.55) });
+    const kind = low[r() < 0.48 ? 0 : r() < 0.6 ? 1 : 2], m = place(x, heightAt(x, z) - 0.08, z, r() * 6.28, 0.7 + r() * 0.55);
+    if (threshold(x, z) < 0.3) kind.push({ m });
   }
   const leaves = leafMaterial(A);
   for (const k of ['treeB', 'treeC'] as const) {
@@ -124,7 +126,7 @@ export function* buildProps(A: Assets): Pieces<THREE.Object3D[]> {
   own('woodpile', wx, wz, CABIN.ry - 0.15, 1, 1.2);
   const rail = (x: number, z: number, ry: number, broken = false) => { own(broken ? 'fence_broken' : 'fence', x, z, ry); for (const q of [-1.2, 0, 1.2]) block(x + Math.cos(ry) * q, z - Math.sin(ry) * q, 0.45); };
   rail(-20.4, -5.0, 0.5); rail(-12.2, -4.4, -0.2); rail(-9.3, -4.9, 0.55, true); rail(-23.0, 1.9, -0.45, true); rail(-11.9, 4.0, 0.12); rail(13.2, 2.9, 0.35); rail(16.8, -4.4, 0.42); rail(-22.2, 8.4, 1.3); rail(-8.6, 14.8, -0.2); rail(9.8, 10.0, 0.5, true);
-  for (const l of [...LAMPS, ...LANTERNS]) own('post', l[0], l[1], l[2], 1, 0.45);
+  for (const l of [...LAMPS, ...LANTERNS]) if (!SPRING_POSTS.includes(l)) own('post', l[0], l[1], l[2], 1, 0.45);
 
   // --- rock wall and frozen waterfall above the lake
   const C = A.own.bluffs, [fx, fz] = FALL;
@@ -148,7 +150,8 @@ export function* buildProps(A: Assets): Pieces<THREE.Object3D[]> {
     const x = -36 + r() * 72, z = -18 + r() * 36, p = pathDist(x, z);
     if (edgeDist(x, z) < 0.8 || p < 0.15 || lakeDist(x, z) < 0.2 || Math.hypot(x - CABIN.x, z - CABIN.z) < 4.8 || r() > 0.8 / (1 + p * 0.5)) continue;
     const big = r() < 0.2, s = big ? 0.8 + r() * 0.5 : 0.35 + r() * 0.35;
-    D.ruin(r() < 0.25 ? D.pick('block', 5) : D.pick('rock', 5), x, z, r() * 6.28, s, -0.22 * s, big ? 0.7 : 0);
+    const n = r() < 0.25 ? D.pick('block', 5) : D.pick('rock', 5), turn = r() * 6.28;
+    if (threshold(x, z) < 0.3) D.ruin(n, x, z, turn, s, -0.22 * s, big ? 0.7 : 0);
   }
   yield;
   return [D.build(), ...yield* growth(A)];

@@ -41,8 +41,9 @@ const finish = (map, id, done, play) => new Function(`return (async () => {
   // their small talk moves on, and comes round again
   const said = [];
   while (talk.with) press();
-  for (let i = 0; i < 4; i++) { press(); said.push(talk.lines[0]); while (talk.with) press(); }
-  if (new Set(said).size !== 3 || said[3] !== said[0]) return 'Small talk after the quest does not go round: ' + said.join(' | ');
+  for (let i = 0; i < 9; i++) { press(); said.push(talk.lines[0]); while (talk.with) press(); }
+  const round = said.indexOf(said[0], 1);
+  if (round < 3 || said.some((s, i) => s !== said[i % round])) return 'Small talk after the quest does not go round: ' + said.join(' | ');
   // leave no trace for the checks that follow
   p.step = 0; p.found = []; quests.log.save(); hero.stats.set('quest:${id}'); hero.health.heal(1e6); talk.clear();
   await fun.travel(home);

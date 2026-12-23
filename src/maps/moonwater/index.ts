@@ -16,6 +16,8 @@ import { FIND_POOLS, FINDS } from './finds';
 import { at, CRAGS, LAMPS, LAYOUT, level, ROADS, turning, uv, pool } from './plan';
 import { buildPlants, seed } from './plants';
 import { buildProps, buildWheel } from './props';
+import { buildShelf, shelfGround, shelfLight, shelfWater } from './shelf';
+import { onShelf, SHELF_FOUND, SHELF_MOON } from './shelfplan';
 import { WILDLIFE } from './wildlife';
 import { buildFalls, buildWater } from './water';
 
@@ -23,6 +25,7 @@ const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: num
 const MOSS = C('#3b6a5c'), TEAL = C('#2b5560'), PALE = C('#6d9a84'), SOIL = C('#3c4250'), SILT = C('#26373f'), WALK = C('#69757c');
 
 const ground: GroundPaint = (x, z, out) => {
+  if (onShelf(x, z)) return shelfGround(x, z, out);
   const a = fbm2(x * 0.16, z * 0.16, 21), b = fbm2(x * 0.42, z * 0.42, 31), p = pathDist(x, z), sunk = level(...uv(x, z)) - heightAt(x, z);
   out.copy(MOSS).lerp(TEAL, smooth(0.42, 0.66, a)).lerp(PALE, smooth(0.55, 0.75, b) * 0.5).lerp(SOIL, smooth(0.5, 0.28, b) * 0.6);
   out.lerp(WALK, smooth(0.9, -0.5, p + (b - 0.5) * 1.6) * 0.8);
@@ -71,8 +74,8 @@ export const moonwater: MapDef = {
   layout: LAYOUT, bounds: [-66, -32, 86, 72], sunRect: [-70, -38, 94, 84],
   spawn: { x: sx, z: sz, heading: 2.2 }, arrive: { x: ax, z: az, heading: 4.9 },
   way: { x: wx, z: wz },
-  lamps: LAMPS, pools: [...FIND_POOLS, ...along(LAYOUT.paths.map((p) => p.pts), 2.8, 0.34)], ground, props: FINDS, encounters: ENCOUNTERS, edgeFrom: [-0.62, 0.42, -0.66],
-  *glowPools() { return [...(yield* seed()).lights, ...SKYLIGHT]; },
+  lamps: LAMPS, pools: [...FIND_POOLS, ...SHELF_MOON, ...along(LAYOUT.paths.map((p) => p.pts), 2.8, 0.34)], hidden: [SHELF_FOUND], ground, props: FINDS, encounters: ENCOUNTERS, edgeFrom: [-0.62, 0.42, -0.66],
+  *glowPools() { return [...(yield* seed()).lights, ...shelfLight().pools, ...SKYLIGHT]; },
   mood: {
     sunDir: [-0.60, 0.95, -0.22], sun: rgb(0.56, 0.76, 1.0), sunPower: 5.6,
     sky: rgb(0.20, 0.33, 0.66), bounce: rgb(0.10, 0.17, 0.24), skyPower: 1.0,
@@ -89,14 +92,14 @@ export const moonwater: MapDef = {
       ground: { color: LAWN }, paving: SILTED, stone: { color: COOL(0.28, 0.84, 1.0, 1.06) },
       cliffs: slate(1.35, COOL(0.22, 0.80, 1.0, 1.18), 0.7), canyon: slate(1.75, COOL(0.20, 0.76, 0.98, 1.18), 0.85, CANYON_COLOR), trees: { color: COOL(0.5, 0.9, 0.95, 1.2) }, props: { color: COOL(0.75, 0.92, 1.0, 1.08) },
     },
-    own: { garden: { ground: 0.4, rim: 0.4, branch: true }, waterworks: { rim: 0.45, branch: true }, millstone: { ground: 0.3, rim: 0.4, branch: true } },
+    own: { refuge: { ground: 0.3, rim: 0.4, color: COOL(0.3, 0.84, 1.0, 1.1) }, garden: { ground: 0.4, rim: 0.4, branch: true }, waterworks: { rim: 0.45, branch: true }, millstone: { ground: 0.3, rim: 0.4, branch: true } },
   },
   wildlife: WILDLIFE,
   *build(A) { return [
     (solid = new THREE.Group().add(yield* piece(() => buildProps(A)), yield* buildPlants(A), (wheel = buildWheel(A)))),
     yield* buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#12363c', '#1f5c58', '#4a9484'), tinyTree(8, 7, '#432a5c', '#80508c', '#c088bc'), tinyTree(14, 5, '#123040', '#24606a', '#5ea6a0')] }),
-    yield* buildCragPlants(A),
+    yield* buildCragPlants(A), yield* buildShelf(A),
   ]; },
   live: (dt) => { wheel.rotation.x -= dt * 0.55 * turning.value; },
-  *air(A, pipe) { return [yield* buildWater(A, pipe, solid), ...yield* buildFalls(A, pipe), yield* piece(() => buildHalos(pipe)), yield* piece(() => buildFireflies(pipe))]; },
+  *air(A, pipe) { return [yield* buildWater(A, pipe, solid), ...yield* buildFalls(A, pipe), ...yield* shelfWater(pipe), yield* piece(() => buildHalos(pipe, shelfLight().blooms)), yield* piece(() => buildFireflies(pipe))]; },
 };

@@ -1,7 +1,7 @@
 // Plays the built game in a browser and fails when something a player would notice is broken.
 // Usage: npm run build && npm run check        Pictures of every map land in shots/check/.
 //        npm run check -- rules   runs only some parts: live, maps, rules, visits.
-//        npm run check -- rules:2/3   the second third of the files in tools/checks/, for machines that share the work.
+//        npm run check -- rules:2/3   the second third of the files in tools/checks/, for machines that share the work. rules:sage,gear: only those files.
 //        On GitHub it runs on every pull request, and once more in the merge line (tools/merge-line.mjs) with everyone who waits.
 // To cover a new feature, add a file to tools/checks/ (combat.mjs is an example). It needs no change here.
 import { createRequire } from 'node:module';
@@ -40,7 +40,7 @@ const browser = await chromium.launch({ channel: process.env.CHECK_BROWSER, args
 /** A page on its own copy of the server, with everything that went wrong in it collected in `errors`. */
 async function open(query, size) {
   const errors = [], sent = [];
-  const server = await serve(0, (path, status, bytes) => { sent.push({ path, bytes }); if (status === 404 && path !== '/favicon.ico') errors.push(`missing file ${path}`); });
+  const server = await serve(0, (path, status, bytes) => { sent.push({ path, bytes, at: Date.now() }); if (status === 404 && path !== '/favicon.ico') errors.push(`missing file ${path}`); });
   const page = await (await browser.newContext({ viewport: size })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(m.text().slice(0, 800)); });
@@ -59,8 +59,9 @@ async function playLive() {
   if (up) {
     // small shadows double the frame rate of software drawing; the maps part still draws them at full size
     await page.evaluate(() => { const { shadow } = places.sun; shadow.mapSize.set(256, 256); shadow.map?.dispose(); shadow.map = null; });
-    await check('download before play', () => {
-      const total = sent.reduce((n, s) => n + s.bytes, 0) / MB, largest = [...sent].sort((a, b) => b.bytes - a.bytes).slice(0, 3).map((s) => `${s.path.split('/').pop()} ${(s.bytes / MB).toFixed(1)}`).join(', ');
+    await check('download before play', async () => {
+      const lifted = await page.evaluate(() => performance.timeOrigin + performance.getEntriesByName('play')[0].startTime), before = sent.filter((s) => s.at <= lifted); // from then on it downloads during play
+      const total = before.reduce((n, s) => n + s.bytes, 0) / MB, largest = [...before].sort((a, b) => b.bytes - a.bytes).slice(0, 3).map((s) => `${s.path.split('/').pop()} ${(s.bytes / MB).toFixed(1)}`).join(', ');
       must(total <= LIMITS.firstVisit, `${total.toFixed(1)} MB, over the ${LIMITS.firstVisit} MB limit. Largest: ${largest}`);
       return `${total.toFixed(1)} of ${LIMITS.firstVisit} MB; largest: ${largest}`;
     });
@@ -76,6 +77,10 @@ async function playLive() {
       await page.waitForTimeout(1000); // nothing skips in the first moment
       for (let i = 0; i < 12 && await page.evaluate(() => fun.stage.on); i++) { await page.keyboard.press('Space'); await page.waitForTimeout(1500); }
       await until('The opening went on after pressing Space again and again', () => !fun.stage.on && !fun.input.paused, null, 20000);
+    });
+    await check('fights further off arrive during play', async () => {
+      await until('Some fights are still missing', () => !fun.enemies.waiting.length && fun.enemies.fights.length === places.world.map.encounters.length);
+      return page.evaluate(() => `${fun.enemies.fights.length} fights, ${fun.enemies.all.length} enemies`);
     });
     await check('D walks the hero to the right', async () => {
       const x = await page.evaluate(() => fun.hero.pos.x);
@@ -211,17 +216,19 @@ const ready = (page, errors) => page.waitForFunction(() => document.documentElem
 /**
  * The rules of the game, one file per area in tools/checks/. Nothing is drawn, so these are quick.
  * Every file gets a game of its own, so what one leaves behind (gear, beaten enemies, finished quests) can't reach another. Two run side by side.
+ * A file that needs the game started differently, for example as another class, exports `query`: it goes into the address.
  */
 async function rules(share = '1/1') {
-  const [mine, of] = share.split('/').map(Number), all = readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort(), files = all.filter((_, i) => i % of === mine - 1);
+  const [mine, of] = share.split('/').map(Number), all = readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort();
+  const files = all.filter((f, i) => (of ? i % of === mine - 1 : share.split(',').includes(f.slice(0, -4))));
   must(files.length, `No rules in share ${share}`);
   const setups = (await Promise.all(all.map((f) => import(`./checks/${f}`)))).flatMap((m) => m.setup ?? []); // helpers that several files use
   const next = async () => {
     for (let f; (f = files.shift());) {
-      const area = f.slice(0, -4), { page, errors, close } = await open('still', { width: 64, height: 36 });
+      const area = f.slice(0, -4), { default: checks, query } = await import(`./checks/${f}`), { page, errors, close } = await open(query ? `still&${query}` : 'still', { width: 64, height: 36 });
       if (await check(`${area}: the game starts`, () => ready(page, errors))) {
         for (const setup of setups) await page.evaluate(setup);
-        for (const [name, run] of Object.entries((await import(`./checks/${f}`)).default)) await check(`${area}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
+        for (const [name, run] of Object.entries(checks)) await check(`${area}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
       }
       await check(`${area}: no errors`, clean(errors));
       await close();

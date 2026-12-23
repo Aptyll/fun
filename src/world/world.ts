@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { sounds } from '../audio/ambience/sources';
 import type { MapDef } from '../maps/map';
-import { U } from '../render/material';
+import { U, WITH } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
 import { Rehearsal } from '../render/rehearse';
 import { buildRain } from '../sky/rain';
@@ -16,6 +16,7 @@ import { behindVeil, build, inPassing, Land, type Pieces } from './land';
 import { heightAt, TELEPORTER, useLayout } from './layout';
 import { glowMap, sunMap } from './light';
 import { buildTerrain } from './terrain';
+import { Village } from '../village/village';
 import { Wildlife } from '../wildlife';
 
 /** A map: its solid scenery, its glow layer and its lights. The hero stands in one at a time; the next can be made ready meanwhile, see `prepare()`. */
@@ -25,12 +26,15 @@ export class World {
   wildlife!: Wildlife;
   private fires: THREE.PointLight[] = [];
   readonly sky: Sky;
+  /** The village on this map, if it has one. */
+  village: Village | null = null;
   /** How brightly each lamp burns, then each lantern: 1 is lit, 0 is dark. Quests change it. The lanterns' light on the ground is baked as one, so turn those up and down together. */
   readonly lit: { value: number }[];
   /** The flame in the glass of each of those, and its halo, on top of `lit`: 0 leaves only the warm light on the ground, so a lamp reads as unlit without darkening the map. */
   readonly flame: { value: number }[];
   /** A scene is moving the line between lit and dark lanterns by itself. */
   sweep = false;
+  private burn: { value: number }[]; // `flame`, held back where a village sleeps: its road lamps wake with it
   private rain!: THREE.Group;
   private lampGlow: Pipeline['glows'] = [];
   private portalGlow!: Pipeline['glows'][number];
@@ -46,6 +50,7 @@ export class World {
   private constructor(readonly map: MapDef, private pipe: Pipeline, private A: Awaited<ReturnType<typeof loadAssets>>) {
     this.lit = [...map.lamps, ...(map.lanterns ?? [])].map(() => ({ value: 1 }));
     this.flame = this.lit.map(() => ({ value: 1 }));
+    this.burn = map.village ? this.lit.map(() => ({ value: 0 })) : this.flame;
     this.sky = new Sky(map);
   }
 
@@ -60,6 +65,7 @@ export class World {
     U.uSunMap.value = yield* sunMap(map.pools, map.sunRect, map.lanterns, map.lampReach);
     const pools = typeof map.glowPools === 'function' ? yield* map.glowPools() : map.glowPools;
     U.uGlowMap.value = pools?.length ? yield* glowMap(pools, map.sunRect) : null;
+    WITH.village = !!map.village;
     yield;
     const [x, z, w, d] = map.sunRect;
     U.uSunRect.value.set(x, z, 1 / w, 1 / d);
@@ -72,11 +78,16 @@ export class World {
     this.solid.traverse((o) => { if (o.userData.lamp !== undefined) this.glass[o.userData.lamp] = o as (typeof this.glass)[number]; });
     const reach = map.lampReach, lanterns = map.lanterns ?? [], fires = (map.fires ?? []).map(([x, y, z]) => new THREE.Vector3(x, heightAt(x, z) + y, z));
     const heads = map.lamps.map((l) => lampHead(l, reach)), at = [...heads, ...fires];
-    this.glow = yield* buildFx(pipe, [...heads, ...lanterns.map((l) => lampHead(l, reach)), ...fires], map.pools, mood.glimmer, this.lit, this.flame);
+    this.glow = yield* buildFx(pipe, [...heads, ...lanterns.map((l) => lampHead(l, reach)), ...fires], map.pools, mood.glimmer, this.lit, this.burn);
     this.glow.add((this.rain = buildRain(pipe)));
     yield;
     if (map.air) this.glow.add(...yield* map.air(A, pipe));
     yield;
+    if (map.village) {
+      this.village = new Village(map.id, map.village, pipe, this.sky);
+      this.solid.add(this.village.light); this.glow.add(this.village.glow);
+      yield;
+    }
     this.wildlife = new Wildlife(map.wildlife, pipe);
     this.solid.add(this.wildlife.solid);
     this.glow.add(this.wildlife.glow);
@@ -129,11 +140,11 @@ export class World {
 
   /** Makes this the land that is walked, heard and drawn. Whoever calls it puts `solid` and `glow` in their scenes. */
   arrive() {
-    const { pipe } = this, from = World.here, had = U.uGlowMap.value !== null;
+    const { pipe } = this, from = World.here, had = U.uGlowMap.value !== null, slept = WITH.village;
     this.land.enter();
     World.here = this;
     if (from?.gone) from.forget();
-    if (had !== (U.uGlowMap.value !== null)) this.A.hero.mat.needsUpdate = true; // the one material that outlives a map
+    if (had !== (U.uGlowMap.value !== null) || slept !== WITH.village) this.A.hero.mat.needsUpdate = true; // the one material that outlives a map
     U.uLife.value = 1;
     pipe.glows = [this.portalGlow, ...this.lampGlow];
     pipe.setMood(this.sky.live); pipe.setMist(this.map.mist);
@@ -143,6 +154,9 @@ export class World {
 
   /** Runs `job` as if the hero stood here already, to add things to a map that is being made ready. It must not wait for anything. */
   within<T>(job: () => T): T { return this.land.within(job); }
+
+  /** Where a lamp or lantern stands. */
+  private post(i: number): [number, number] { const { lamps, lanterns = [] } = this.map, [x, z] = lamps[i] ?? lanterns[i - lamps.length]; return [x, z]; }
 
   /** Hands the current mood to the shared material values. */
   private shine({ live: m, weather: w }: Sky) {
@@ -163,15 +177,17 @@ export class World {
 
   update(dt: number, t: number, hero: THREE.Vector3) {
     this.map.live?.(dt, hero, this.sky);
+    this.village?.update(dt, t);
+    if (this.village) this.burn.forEach((b, i) => { b.value = this.flame[i].value * this.village!.wokenAt(...this.post(i)); });
     this.shine(this.sky);
     this.rain.visible = this.sky.weather.rain > 0;
     U.uCharge.value = this.charge;
     this.wildlife.update(t);
     const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2), power = this.sky.live.lampPower;
-    const lamps = this.map.lamps.length, lit = (i: number) => (i < lamps ? this.lit[i].value : 1); // open fires never go out
+    const lamps = this.map.lamps.length, lit = (i: number) => (i < lamps ? this.lit[i].value * (this.village?.wokenAt(...this.post(i)) ?? 1) : 1); // open fires never go out
     this.lampGlow.forEach((g, i) => { g.power = (0.035 * power * lit(i)) / this.map.mood.lampPower; });
     this.fires.forEach((l, i) => { l.color.copy(this.sky.live.lamp); l.intensity = lit(i) * power * (flick + 0.04 * Math.sin(t * 13 + i * 2)); });
-    this.glass.forEach((m, i) => { m.material.emissiveIntensity = 1.25 * this.lit[i].value * this.flame[i].value; });
+    this.glass.forEach((m, i) => { m.material.emissiveIntensity = 1.25 * this.lit[i].value * this.burn[i].value; });
     this.blue.intensity = 95 * (0.94 + 0.06 * Math.sin(t * 3.1)) * (1 + 5 * this.charge * this.charge);
   }
 
