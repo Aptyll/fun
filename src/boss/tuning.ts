@@ -18,13 +18,13 @@ export const ARMOUR = { stone: 35, bare: 0, open: -33 };
 /** Health handed back to the hero as each part ends: warm light that was locked up inside. */
 export const MERCY = 30;
 
-export const DAMAGE = { slam: 22, sweep: 16, stone: 12, charge: 24, stomp: 16, wave: 14 };
+export const DAMAGE = { slam: 22, sweep: 16, stone: 12, charge: 24, stomp: 14, wave: 9 };
 export type MoveName = 'slam' | 'sweep' | 'toss' | 'charge' | 'stomp' | 'waves';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */
 export const PLAN: { moves: Partial<Record<MoveName, number>>; speed: number; rest: number }[] = [
-  { moves: { slam: 3, sweep: 2, toss: 2 }, speed: 1, rest: 1.0 },
-  { moves: { slam: 2, sweep: 2, toss: 2, charge: 3 }, speed: 1.12, rest: 0.75 },
+  { moves: { slam: 3, sweep: 3, toss: 2 }, speed: 1, rest: 1.0 },
+  { moves: { slam: 2, sweep: 2, toss: 2, charge: 4 }, speed: 1.12, rest: 0.75 },
   { moves: { slam: 2, sweep: 2, toss: 1, charge: 2, waves: 3 }, speed: 1.22, rest: 0.6 },
 ];
 
@@ -32,7 +32,9 @@ export const PLAN: { moves: Partial<Record<MoveName, number>>; speed: number; re
 export const PLACE = {
   arena: { x: -51.2, z: 8.6, r: 7.2 },
   home: { x: -54.8, z: 9.3, heading: 1.65 },
-  gate: { x: -57.2, z: 9.8, heading: 1.654 },
+  gate: { x: -57.0, z: 9.6, heading: 1.0 },
+  /** Where it settles down beside the gate. */
+  rested: { x: -53.6, z: 4.9, heading: 0.55 },
   /** Metres from `home` at which it wakes, and from the arena's middle at which it gives up. */
   wake: 7.8, leash: 19,
 };

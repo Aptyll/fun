@@ -8,7 +8,7 @@ import { rng } from './layout';
 // and a system with nothing alive is hidden and costs nothing.
 
 export type Rarity = 'common' | 'magic' | 'rare' | 'legendary';
-export type Surface = 'metal' | 'stone' | 'leaf' | 'ember' | 'arcane';
+export type Surface = 'metal' | 'stone' | 'leaf' | 'ember' | 'arcane' | 'wood' | 'clay';
 
 /** One table for loot colours, so beams, name labels and icons always agree. `beam` is metres, 0 for none. */
 export const RARITY: Record<Rarity, { css: string; color: THREE.Color; beam: number; tier: number }> = {
@@ -23,6 +23,8 @@ const SURFACE: Record<Surface, SurfaceLook> = {
   metal: { hot: new THREE.Color(1.0, 0.36, 0.07), sparks: 26, chips: 0, dust: 2, embers: 7, chip: new THREE.Color(0.1, 0.1, 0.1), smoke: new THREE.Color(0.20, 0.15, 0.15) },
   stone: { hot: new THREE.Color(1.0, 0.45, 0.16), sparks: 12, chips: 12, dust: 6, embers: 3, chip: new THREE.Color(0.22, 0.14, 0.12), smoke: new THREE.Color(0.44, 0.30, 0.25) },
   leaf: { hot: new THREE.Color(1.0, 0.42, 0.10), sparks: 5, chips: 20, dust: 3, embers: 4, chip: new THREE.Color(0.55, 0.20, 0.05), smoke: new THREE.Color(0.40, 0.28, 0.17) },
+  wood: { hot: new THREE.Color(1.0, 0.52, 0.20), sparks: 3, chips: 22, dust: 6, embers: 2, chip: new THREE.Color(0.36, 0.19, 0.09), smoke: new THREE.Color(0.46, 0.33, 0.22) },
+  clay: { hot: new THREE.Color(1.0, 0.62, 0.36), sparks: 3, chips: 20, dust: 5, embers: 1, chip: new THREE.Color(0.10, 0.30, 0.31), smoke: new THREE.Color(0.48, 0.36, 0.30) },
   ember: { hot: new THREE.Color(1.0, 0.30, 0.05), sparks: 14, chips: 0, dust: 2, embers: 16, chip: new THREE.Color(0.1, 0.1, 0.1), smoke: new THREE.Color(0.20, 0.13, 0.13) },
   arcane: { hot: new THREE.Color(0.46, 0.16, 1.0), sparks: 16, chips: 0, dust: 3, embers: 16, chip: new THREE.Color(0.1, 0.1, 0.1), smoke: new THREE.Color(0.17, 0.10, 0.27) },
 };
@@ -439,7 +441,7 @@ export class CombatFx {
   }
 
   /** Dust thrown outward along the ground: footfalls, landings, heavy blows. `reach` is roughly how far it rolls, in metres. */
-  dust(at: THREE.Vector3, reach: number, amount = 10) {
+  billow(at: THREE.Vector3, reach: number, amount = 10) {
     const v = new THREE.Vector3(), p = new THREE.Vector3(), r = this.r;
     for (let i = 0; i < amount; i++) {
       const a = ((i + r()) / amount) * 6.283, s = reach * (1.6 + r() * 2);
@@ -452,6 +454,39 @@ export class CombatFx {
 
   /** Pushes the camera for a moment, for heavy things that hit the ground rather than a target. */
   jolt(v: THREE.Vector3) { if (!this.calm) this.kickVel.add(v); }
+
+  /** A happy burst for finds: a fountain of sparks, drifting motes, a ring on the floor and light on everything near. */
+  burst(at: THREE.Vector3, color: THREE.Color, power = 1, floor = at.y) {
+    const r = this.r, v = new THREE.Vector3(), p = new THREE.Vector3();
+    for (let i = 0; i < 26 * power; i++) {
+      const a = r() * 6.283, s = 0.6 + r() * 2.2;
+      this.sprite(Kind.Spark, at, v.set(Math.cos(a) * s, 4 + r() * 5, Math.sin(a) * s), 0.6 + r() * 0.6, color, 0.035 + r() * 0.025, floor, 1.2);
+    }
+    for (let i = 0; i < 22 * power; i++) this.sprite(Kind.Ember, p.copy(at).add(v.set(r() - 0.5, r() * 0.3, r() - 0.5)), v.set((r() - 0.5) * 2.4, 0.8 + r() * 2.2, (r() - 0.5) * 2.4), 0.9 + r() * 1.1, color, 0.07 + r() * 0.07, floor, 1.8);
+    this.sprite(Kind.GroundRing, p.set(at.x, floor + 0.07, at.z), v.set(0, 0, 0), 0.6, color, 1.9 * power, floor, 1);
+    this.sprite(Kind.Flash, at, v, 0.18, color, 2.0 * power, floor, 1);
+    this.light(at, color, 3.2 * power, 0.9);
+  }
+
+  /** Soft dust, without the flash and sparks of a blow. */
+  dust(at: THREE.Vector3, surface: Surface, amount: number, floor = at.y) {
+    const r = this.r, v = new THREE.Vector3(), p = new THREE.Vector3(), S = SURFACE[surface];
+    for (let i = 0; i < amount; i++) {
+      const a = r() * 6.283, s = 0.5 + r() * 1.6;
+      this.sprite(Kind.Puff, p.copy(at).add(v.set((r() - 0.5) * 0.5, r() * 0.4, (r() - 0.5) * 0.5)), v.set(Math.cos(a) * s, 0.5 + r() * 0.8, Math.sin(a) * s), 0.7 + r() * 0.6, S.smoke, 0.9 + r() * 0.8, floor, 3);
+    }
+  }
+
+  /** Motes of light that fly from one place to another, to show what a switch belongs to. */
+  stream(from: THREE.Vector3, to: THREE.Vector3, color: THREE.Color) {
+    const r = this.r, v = new THREE.Vector3(), p = new THREE.Vector3();
+    for (let i = 0; i < 26; i++) {
+      p.copy(from).add(v.set(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.7));
+      const life = 0.7 + r() * 0.7, drag = 1.4;
+      v.copy(to).sub(p).multiplyScalar(drag / (1 - Math.exp(-drag * life)));
+      this.sprite(Kind.Ember, p, v, life, color, 0.13 + r() * 0.1, to.y - 1, drag);
+    }
+  }
 
   /** Throws an item from a kill to where it will rest, then raises its beam. */
   loot(from: THREE.Vector3, at: THREE.Vector3, rarity: Rarity): LootDrop {

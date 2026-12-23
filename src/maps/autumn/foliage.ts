@@ -4,6 +4,7 @@ import type { Assets } from '../../world/assets';
 import { Builder, canopy, col, EMBER, flower, grassMaterial, leaf, leafMaterial, petalMaterial, shuffle, tagged, tuft, UP, YELLOW } from '../../world/foliage';
 import { block, edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
+import { trodden } from './finds';
 import { instanced, place, type Placement } from '../../world/scatter';
 
 export interface TreeSpot { k: 'treeA' | 'treeB' | 'treeC'; x: number; z: number; s: number; ry: number; y?: number; yellow?: boolean }
@@ -71,7 +72,7 @@ export function buildFoliage(A: Assets): THREE.Group {
   ];
   for (let i = 0; i < 6000; i++) {
     const x = -62 + r() * 76, z = -25 + r() * 49, e = edgeDist(x, z), p = pathDist(x, z);
-    if (e < 0.7 || p < 0.45) continue;
+    if (e < 0.7 || p < 0.45 || trodden(x, z) > 0.1) continue;
     const want = smooth(0.56, 0.74, fbm2(x * 0.3, z * 0.3, 55)) * 0.55 + smooth(2.4, 0.6, e) * 0.12 + smooth(2.0, 0.5, p) * 0.10;
     if (r() > want * 0.62) continue;
     shrubs[r() < 0.45 ? 0 : r() < 0.72 ? 1 : 2].push({ m: place(x, heightAt(x, z) - 0.05, z, r() * 6.28, 0.75 + r() * 0.6) });
@@ -89,7 +90,7 @@ export function buildFoliage(A: Assets): THREE.Group {
     if (e < 0.25) continue;
     const p = pathDist(wx, wz), n = fbm2(wx * 0.35, wz * 0.35, 61);
     const dens = smooth(-0.7, 1.3, p + (n - 0.5) * 2.2) * (0.42 + 0.75 * smooth(0.36, 0.6, n));
-    if (r() > dens) continue;
+    if (r() > dens * (1 - trodden(wx, wz))) continue;
     const tall = smooth(0.8, 3.2, p) * smooth(0.4, 0.62, n), k = r() < tall * 0.8 ? 1 : r() < 0.45 ? 2 : 0;
     const v = fbm2(wx * 0.2, wz * 0.2, 71), c = c1.clone().lerp(c2, smooth(0.45, 0.65, v)).lerp(c3, smooth(0.5, 0.3, v) * 0.8).lerp(c4, r() * 0.3).multiplyScalar(0.85 + r() * 0.3);
     lists[k].push({ m: place(wx, heightAt(wx, wz) - 0.03, wz, r() * 6.28, 0.8 + r() * 0.55), c });

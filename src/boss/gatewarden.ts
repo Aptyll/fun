@@ -5,7 +5,7 @@ import { Health } from '../game/health';
 import type { Hero } from '../hero/hero';
 import { BossBar } from '../ui/bossbar';
 import { type Assets, kit } from '../world/assets';
-import type { CombatFx, LootDrop, Rarity } from '../world/combatfx';
+import type { CombatFx, Rarity } from '../world/combatfx';
 import { BLOCKERS, edgeDist } from '../world/layout';
 import type { Telegraph, Telegraphs, Warning } from '../world/telegraph';
 import { Body, GOLD, type Joints, PINK, wrap } from './body';
@@ -22,7 +22,8 @@ const PIER = ['stoneBack', 'stoneChest', 'stoneShoulder', 'stoneThigh']; // bott
 
 /** What the fight needs from the game around it. */
 export interface Stage { A: Assets; scene: THREE.Scene; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
-  /** Throws one reward from the machine to the ground. */ reward: (from: THREE.Vector3, at: THREE.Vector3, rarity: Rarity) => LootDrop | void }
+  /** Throws one reward from the machine to the ground. */ reward: (from: THREE.Vector3, at: THREE.Vector3, rarity: Rarity) => unknown;
+  /** The way is free: now, or already when the hero comes back. */ opened: () => void }
 
 type State = 'asleep' | 'wake' | 'ready' | 'move' | 'run' | 'shift' | 'leave' | 'calm';
 interface Act { name: ClipName; t: number; speed: number; end: number; cues: [number, () => void][];
@@ -69,7 +70,7 @@ export class Gatewarden implements Fighter {
       s.scene.add(mesh);
       this.rocks.push({ mesh, to: V(), from: V(), t: 0, time: 1, state: 'free', keep: false, block: { x: 0, z: 0, r: 0.6 } });
     }
-    body.onStep = (at) => { s.fx.dust(at, 0.9, 6); if (this.state === 'run' || this.near(at) < 9) s.fx.jolt(V(0, -0.5, 0)); this.tell('blow', 'step', at); };
+    body.onStep = (at) => { s.fx.billow(at, 0.9, 6); if (this.state === 'run' || this.near(at) < 9) s.fx.jolt(V(0, -0.5, 0)); this.tell('blow', 'step', at); };
     this.pos.y = floorAt(this.pos.x, this.pos.z);
     body.plant(this.pos, this.heading);
     body.solve(this.pose, this.pos, this.heading, [0, 0], 0, 0);
@@ -79,7 +80,7 @@ export class Gatewarden implements Fighter {
   /** Downloads the machine and puts it at its post. */
   static async arrive(stage: Stage) {
     const [k, j] = await Promise.all([
-      kit('gatewarden', { hero: true, rim: 0.4, color: 'diffuseColor.rgb *= vec3(0.80,0.70,0.68); diffuseColor.rgb *= 1.0 - 0.9*texture2D(emissiveMap, vEmissiveMapUv).r;' }), // the lamp's own colour only, no white paint under it
+      kit('gatewarden', { hero: true, rim: 0.4, color: 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.3)); diffuseColor.rgb *= 1.0 - 0.9*texture2D(emissiveMap, vEmissiveMapUv).r;' }), // the lamp's own colour only, no white paint under it
       fetch(`${import.meta.env.BASE_URL}models/gatewarden.json`).then((r) => r.json() as Promise<Joints>),
     ]);
     return new Gatewarden(stage, new Body(k, j));
@@ -141,20 +142,20 @@ export class Gatewarden implements Fighter {
   /** The ground takes the blow whether or not the hero does. */
   private thud(at: THREE.Vector3, reach: number, power: number) {
     const { fx } = this.s;
-    fx.dust(at, reach, Math.round(8 + reach * 5));
+    fx.billow(at, reach, Math.round(8 + reach * 5));
     fx.impact(at.clone().setY(at.y + 0.25), { dir: V(0, 1, 0), surface: 'stone', power, floor: at.y });
     fx.jolt(V(0, -2.4 * power, 0.8 * power));
   }
 
   private slam() {
-    const speed = PLAN[this.part].speed, w = this.warn({ shape: 'circle', radius: 2.45 }, this.at(-0.4, 3.55), BLOW.slam / speed);
+    const speed = PLAN[this.part].speed, w = this.warn({ shape: 'circle', radius: 2.45 }, this.at(-0.25, 3.6), BLOW.slam / speed);
     this.play('slam', {
       speed, aim: 0.72, end: [2.75, 2.5, 1.95][this.part],
-      follow: () => { w.at.copy(this.at(-0.4, 3.55 - this.travelled)); },
+      follow: () => { w.at.copy(this.at(-0.25, 3.6 - this.travelled)); },
       cues: [[BLOW.slam, () => {
         this.thud(w.at, 2.4, 1.9); this.tell('blow', 'slam', w.at);
         if (w.covers(this.s.hero.pos, 0.2)) this.strike('slam', 9, 1.8);
-        if (this.part === 2) this.ripple(w.at, 6.5, 1.0);
+        if (this.part === 2) this.after(0.6, () => { if (this.fighting) this.ripple(w.at, 6.5, 1.15); });
       }]],
     });
   }
@@ -164,7 +165,7 @@ export class Gatewarden implements Fighter {
     this.play('sweep', {
       speed, aim: 0.6, end: 1.7, follow: () => { w.at.copy(this.at(0, 0.5 - this.travelled * 0.6)); w.heading = this.heading; },
       cues: [[BLOW.sweep, () => {
-        this.s.fx.dust(this.at(0.6, 3), 1.8, 14); this.s.fx.jolt(V(1.6, 0, 0)); this.tell('blow', 'sweep', this.at(0, 3));
+        this.s.fx.billow(this.at(0.6, 3), 1.8, 14); this.s.fx.jolt(V(1.6, 0, 0)); this.tell('blow', 'sweep', this.at(0, 3));
         if (w.covers(this.s.hero.pos, 0.2)) this.strike('sweep', 11, 1.5);
       }]],
     });
@@ -175,7 +176,7 @@ export class Gatewarden implements Fighter {
     this.play('toss', {
       speed, aim: 1.1, end: 1.7,
       cues: [
-        [0.56, () => { if (held) { held.state = 'held'; held.mesh.visible = true; } this.s.fx.dust(this.at(1.1, 2.2), 0.9, 8); }],
+        [0.56, () => { if (held) { held.state = 'held'; held.mesh.visible = true; } this.s.fx.billow(this.at(1.1, 2.2), 0.9, 8); }],
         [0.75, () => {
           const lead = (BLOW.toss - 0.75) / speed;
           for (let i = 0; i < count; i++) {
@@ -204,11 +205,11 @@ export class Gatewarden implements Fighter {
   private stomp(rings: boolean) {
     const speed = PLAN[this.part].speed, w = this.warn({ shape: 'circle', radius: rings ? 2.6 : 3.3 }, this.at(0, 0), BLOW.stomp / speed);
     this.play('stomp', {
-      speed, aim: 0.3, end: rings ? 1.9 : 1.6,
+      speed, aim: 0.3, end: rings ? 2.0 : 1.7,
       cues: [[BLOW.stomp, () => {
         this.thud(this.at(-1.2, 1.9), 2, 1.6); this.thud(this.at(1.2, 1.9), 2, 1.6); this.tell('blow', 'stomp', this.pos);
         if (w.covers(this.s.hero.pos, 0.2)) this.strike('stomp', 10, 1.6);
-        if (rings) for (const [i, wait] of [0, 0.62, 1.24].entries()) this.after(wait, () => { if (this.fighting) this.ripple(this.pos, 11.5, 1.5 - i * 0.08); });
+        if (rings) for (const wait of [0.65, 1.55, 2.45]) this.after(wait, () => { if (this.fighting) this.ripple(this.pos, 11.5, 1.9); });
       }]],
     });
   }
@@ -230,7 +231,7 @@ export class Gatewarden implements Fighter {
     this.lane = w;
     this.play('brace', {
       speed, aim: 0.8, end: brace, follow: () => { w.at.copy(this.at(0, 0)); w.heading = this.heading; size.size.length = reach() + 1.4; },
-      then: () => { this.state = 'run'; this.struck = false; this.ran = reach(); this.ease(0.12); this.act = null; this.s.fx.dust(this.at(0, -0.6), 1.6, 14); this.tell('blow', 'charge', this.pos); },
+      then: () => { this.state = 'run'; this.struck = false; this.ran = reach(); this.ease(0.12); this.act = null; this.s.fx.billow(this.at(0, -0.6), 1.6, 14); this.tell('blow', 'charge', this.pos); },
     });
   }
 
@@ -239,7 +240,7 @@ export class Gatewarden implements Fighter {
     this.vel.set(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(v);
     this.pos.addScaledVector(this.vel, dt);
     this.ran -= v * dt;
-    if (rnd() < dt * 30) fx.dust(this.at((rnd() - 0.5) * 1.6, -0.5), 0.8, 3);
+    if (rnd() < dt * 30) fx.billow(this.at((rnd() - 0.5) * 1.6, -0.5), 0.8, 3);
     if (!this.struck && this.near(this.pos) < 1.9 && this.lane!.covers(hero.pos, 0.35)) { this.struck = true; this.strike('charge', 13, 1.9); }
     const nose = this.at(0, 1.3), rock = this.rocks.find((r) => r.state === 'down' && Math.hypot(r.mesh.position.x - nose.x, r.mesh.position.z - nose.z) < 1.5);
     const own = [...this.stones].find(([, b]) => Math.hypot(b.x - nose.x, b.z - nose.z) < 1.3);
@@ -250,7 +251,7 @@ export class Gatewarden implements Fighter {
       this.state = 'move'; this.vel.set(0, 0, 0);
       this.play('dazed', { end: 3.0 }, 0.06);
     } else if (this.ran <= 0) {
-      this.state = 'move'; fx.dust(this.at(0, 0.8), 2, 16);
+      this.state = 'move'; fx.billow(this.at(0, 0.8), 2, 16);
       this.play('skid', {}, 0.1);
     }
   }
@@ -293,7 +294,7 @@ export class Gatewarden implements Fighter {
 
   private lie(n: string) {
     const at = this.body.point(n);
-    this.s.fx.dust(at.setY(floorAt(at.x, at.z)), 1.1, 8);
+    this.s.fx.billow(at.setY(floorAt(at.x, at.z)), 1.1, 8);
     this.tell('blow', 'stone', at);
     this.after(0.5, () => { if (!this.body.loose.has(n) || this.state === 'calm') return; const p = this.body.point(n), b = { x: p.x, z: p.z, r: 0.42 }; this.unblock(n); this.stones.set(n, b); BLOCKERS.push(b); });
   }
@@ -368,6 +369,7 @@ export class Gatewarden implements Fighter {
     this.state = 'calm';
     this.vel.set(0, 0, 0); this.shake = 1;
     this.tell('calm');
+    this.s.opened();
     this.bar.show(false);
     for (const r of this.rocks) if (r.state !== 'free') this.shatter(r);
     for (const n of [...this.stones.keys()]) this.unblock(n);
@@ -380,9 +382,9 @@ export class Gatewarden implements Fighter {
       if (off > arena.r - 0.5) at.set(arena.x + ((at.x - arena.x) / off) * (arena.r - 0.5), 0, arena.z + ((at.z - arena.z) / off) * (arena.r - 0.5));
       reward(this.body.point('torso', 0, 0.6, 1.1), at.setY(floorAt(at.x, at.z) + 0.05), rarity);
     }));
-    this.after(3.2, () => { this.spot = { x: -54.3, z: 5.4, heading: 1.15 }; });
+    this.after(3.2, () => { this.spot = this.rested; });
     let t = 3.6;
-    const set = (n: string, time: number, lift: number) => { const g = this.gatePlace(n); this.after(t, () => this.body.carry(n, g.p, g.q, 0, time, lift, () => { fx.dust(g.p, 0.9, 7); fx.jolt(V(0, n === 'arch3' ? -4 : -0.9, 0)); this.tell('blow', 'stone', g.p); })); };
+    const set = (n: string, time: number, lift: number) => { const g = this.gatePlace(n); this.after(t, () => this.body.carry(n, g.p, g.q, 0, time, lift, () => { fx.billow(g.p, 0.9, 7); fx.jolt(V(0, n === 'arch3' ? -4 : -0.9, 0)); this.tell('blow', 'stone', g.p); })); };
     for (const n of PIER) for (const s of ['L', 'R']) { set(n + s, 1.0, 1.6); t += 0.2; }
     t += 0.7;
     for (const k of [0, 6, 1, 5, 2, 4]) { set(`arch${k}`, 1.1, 1.0); t += 0.2; }
@@ -418,12 +420,13 @@ export class Gatewarden implements Fighter {
   /** As it stands once everything is over, for coming back to the map. */
   private stand() {
     this.state = 'calm';
-    Object.assign(this.pos, { x: -54.3, z: 5.4 }); this.heading = 1.15; this.pos.y = floorAt(this.pos.x, this.pos.z);
+    this.pos.set(this.rested.x, 0, this.rested.z); this.heading = this.rested.heading; this.pos.y = floorAt(this.pos.x, this.pos.z);
     this.pose.set(REST); this.body.glow.tint.copy(GOLD);
     this.body.plant(this.pos, this.heading);
     this.body.solve(this.pose, this.pos, this.heading, [0, 0], 0, 0);
     for (const n of Object.keys(this.body.M)) if (n.startsWith('stone') || n.startsWith('arch')) { const g = this.gatePlace(n); this.body.carry(n, g.p, g.q, 0, 0.01, 0); }
     this.gateBlocks();
+    this.s.opened();
   }
 
   /** The hero fell or walked off: it goes back to its post, whole again. */
@@ -484,9 +487,9 @@ export class Gatewarden implements Fighter {
     if (this.rest > 0) return;
     this.closing += dt;
     let pick: MoveName | null = null;
-    if (this.hugged > 0.5) { pick = 'stomp'; this.hugged = 0; }
+    if (this.hugged > 0.8) { pick = 'stomp'; this.hugged = 0; }
     else {
-      const fits: Record<MoveName, boolean> = { slam: d < 4.9 && Math.abs(off) < 0.7, sweep: d < 4.3 && Math.abs(off) < 1.3, toss: d > 3.8 || this.closing > 1.6, charge: d > 4.4 && Math.abs(off) < 0.6, stomp: false, waves: d < 7 };
+      const fits: Record<MoveName, boolean> = { slam: d < 4.9 && Math.abs(off) < 0.7, sweep: d < 4.3 && Math.abs(off) < 1.3, toss: d > 2.4, charge: d > 2 && Math.abs(off) < 0.6, stomp: false, waves: d < 7 };
       const all = (Object.entries(P.moves) as [MoveName, number][]).filter(([m]) => fits[m] && !(m === this.lastMove && (this.again > 0 || m === 'toss' || m === 'waves' || m === 'charge')));
       // from a distance it rather walks up first, so the ranged moves do not crowd out the rest
       if (all.length && (d < 4.9 || this.closing > 0.9)) { let r = rnd() * all.reduce((n, [, w]) => n + w, 0); pick = all.find(([, w]) => (r -= w) <= 0)?.[0] ?? all[0][0]; }
@@ -607,6 +610,8 @@ export class Gatewarden implements Fighter {
     this.bar.update(dt, t);
   }
   private saluted = 0;
+  /** Where it settles beside the open gate. */
+  private readonly rested = PLACE.rested;
 
   /** Takes it off the map. */
   dispose() {

@@ -23,6 +23,9 @@ export const LAYOUT: Layout = {
 
 export const LAMPS: Lamp[] = [[-9.6, 6.6, 0.5], [-21.6, 2.4, 2.6], [-29.2, 9.6, 0.9], [-39.4, -3.6, 4.0]];
 
+/** Lamps that come into their own after dark. Kept off the first view, which is tuned to the reference by day. */
+export const LANTERNS: Lamp[] = [[-15.4, 7.4, 0.8], [-13.2, -11.4, 4.6], [-26.4, -10.6, 5.4], [-14.8, 13.0, 0.3], [-3.6, 14.2, 4.4], [-44.6, 11.4, 0.7], [-50.6, 0.0, 4.4]];
+
 /** Placed by hand so light leads along the road to the teleporter. */
 export const SUN_POOLS: SunPool[] = [
   // clearing and the crowns that frame it

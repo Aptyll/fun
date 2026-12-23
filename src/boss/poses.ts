@@ -55,7 +55,7 @@ const clip = (length: number, base: Pose, ...keys: [number, Spec | Pose, Ease?][
   length, keys: [{ t: 0, p: base, e: 'io' as Ease }, ...keys.map(([t, s, e]) => ({ t, p: s instanceof Float64Array ? s : pose(s, GUARD), e: e ?? 'io' }))],
 });
 
-const DOWN: Spec = { hip: [0, -0.42, 0.28], waist: [0.66, 0.16, 0], head: [-0.30, 0, 0], handR: [-0.55, 0.98, 2.2], wristR: [-0.92, 0, 0], handL: [1.7, 1.2, 0.2], travel: 1.0, brow: 1 };
+const DOWN: Spec = { hip: [0, -0.42, 0.28], waist: [0.66, 0.16, 0], head: [-0.30, 0, 0], handR: [-0.55, 0.78, 2.3], wristR: [-0.92, 0, 0], handL: [1.7, 1.2, 0.2], travel: 1.0, brow: 1 };
 /** Seconds into each move at which the blow lands. */
 export const BLOW = { slam: 1.10, sweep: 0.98, toss: 1.20, stomp: 1.0, pound: 1.62, burst: 1.0 };
 export const CLIPS = {
@@ -63,7 +63,7 @@ export const CLIPS = {
     [0.38, { hip: [0, -0.26, -0.18], waist: [-0.2, -0.4, 0], handR: [-1.7, 3.5, -0.5], wristR: [0.2, 0, 0], handL: [1.55, 1.9, 1.2], travel: -0.15, brow: 1 }],
     [0.90, { hip: [0, -0.20, -0.22], waist: [-0.30, -0.34, 0], head: [0.15, 0.2, 0], handR: [-1.0, 4.45, -0.35], wristR: [0.35, 0, 0], handL: [1.5, 2.0, 1.25], travel: -0.2, brow: 1 }, 'out'],
     [1.02, { hip: [0, -0.26, 0.05], waist: [0.18, -0.05, 0], handR: [-0.8, 3.3, 1.75], wristR: [-0.4, 0, 0], handL: [1.65, 1.6, 0.6], travel: 0.5, brow: 1 }, 'in'],
-    [1.10, DOWN, 'out'], [1.20, { ...DOWN, hip: [0, -0.36, 0.26], handR: [-0.55, 1.08, 2.18] }, 'out'], [1.32, DOWN],
+    [1.10, DOWN, 'out'], [1.20, { ...DOWN, hip: [0, -0.36, 0.26], handR: [-0.55, 0.9, 2.28] }, 'out'], [1.32, DOWN],
     // tugging at the hammer, furnace open to the air
     [1.75, { ...DOWN, doors: 1, head: [-0.1, -0.2, 0.05], waist: [0.56, 0.05, 0.03] }], [2.05, { ...DOWN, doors: 1, waist: [0.62, 0.1, -0.02], hip: [0, -0.38, 0.12] }], [2.4, { ...DOWN, doors: 0.8, waist: [0.5, 0.05, 0.02], handR: [-0.7, 1.05, 2.05] }],
     [3.0, { travel: 1.0 }]),
