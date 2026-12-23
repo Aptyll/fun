@@ -92,6 +92,7 @@ def clay(f, lo, hi, vox, mat, tris, smooth=2):
     v, fc, _, _ = marching_cubes(f(P).reshape(n), 0.0, spacing=(vox,) * 3)
     me = bpy.data.meshes.new("clay")
     me.from_pydata((v + lo).tolist(), [], fc.tolist())
+    me.validate()
     ob = bpy.data.objects.new("clay", me)
     bpy.context.collection.objects.link(ob)
     if smooth:

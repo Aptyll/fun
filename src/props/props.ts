@@ -65,7 +65,7 @@ export class Props {
     for (const [cx, cz, spread, what] of plan.clutter) for (const w of what.split(' ') as Clutter[]) {
       for (let k = 0; k < 40; k++) {
         const a = r() * 6.283, q = Math.sqrt(r()) * spread * (0.35 + 0.65 * (k / 40)), x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q, rad = MAKE[w].radius;
-        if (pathDist(x, z) < rad || edgeDist(x, z) < rad + 0.7 || BLOCKERS.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + rad * 0.92)) continue;
+        if (plan.dry?.(x, z) === false || pathDist(x, z) < rad || edgeDist(x, z) < rad + 0.7 || BLOCKERS.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + rad * 0.92)) continue;
         this.put(w, x, z, r() * 6.283, 0.9 + r() * 0.2, 0.86 + r() * 0.22);
         break;
       }
