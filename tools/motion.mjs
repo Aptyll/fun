@@ -1,6 +1,6 @@
 // Films the hero moving without a break: starting, stopping, turning, chaining blows. One strip of frames per scene, saved to shots/motion-<name>.jpg.
 // With --numbers it draws nothing and prints how far feet on the ground slip, and how sharply the body jumps (both should be small).
-// Usage: node tools/motion.mjs [--numbers] [--cell=300] [--zoom=0.24] [--every=3] [--studio] [--away] [--world] [--film] [--wear=cloak-rare,mail-rare] [name ...]
+// Usage: node tools/motion.mjs [--numbers] [--cell=300] [--zoom=0.24] [--every=3] [--studio] [--away] [--world] [--at=x,z] [--film] [--wear=cloak-rare,mail-rare] [name ...]
 // (--film keeps every frame in shots/motion-<name>/ for a video; needs playwright and a running `npm run dev`)
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -44,16 +44,16 @@ if (!('world' in flags)) await page.evaluate(() => { // bare floor
   const f = new THREE.Mesh(new THREE.CircleGeometry(60, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6b5f66, roughness: 0.95 }));
   f.position.y = 0.08; f.receiveShadow = true; scene.add(f, hero.effects); hero.effects.visible = true;
 });
-if (!('world' in flags)) await page.evaluate(async () => { const { BLOCKERS } = await import('/src/world/layout.ts'); BLOCKERS.length = 0; }); // nothing to run into
+if (!('world' in flags)) await page.evaluate(async () => { const { BLOCKERS } = window.places.layout; BLOCKERS.length = 0; }); // nothing to run into
 const slot = (l) => ({ cloak: 'cloak', mail: 'mail' })[l.split('-')[0]] ?? 'charm';
 for (const look of flags.wear?.split(',') ?? []) await page.evaluate(([s, l]) => window.fun.hero.worn.wear(s, l), [slot(look), look]);
 for (const name of names.length ? names : Object.keys(SCENES)) {
   const S = { ...SCENES[name] };
   if ('away' in flags) { S.h += Math.PI; S.go = S.go.map(([t, d]) => [t, d === null ? null : d + Math.PI]); if (S.face !== undefined) S.face += Math.PI; }
   const film = 'film' in flags, every = film ? 1 : +(flags.every ?? S.every ?? 3);
-  const { slip, jolt, frames, sheet } = await page.evaluate(({ S, cell, zoom, every, numbers, film }) => {
+  const { slip, jolt, frames, sheet } = await page.evaluate(({ S, cell, zoom, every, numbers, film, at: spot }) => {
     const { hero, THREE, frame } = window.fun, dt = 1 / 60, V = () => new THREE.Vector3();
-    hero.place(-7, 2, S.h);
+    hero.place(...spot, S.h);
     const go = [...S.go], acts = [...(S.acts ?? [])], want = V(), pics = [], frames = [];
     const J = ['head', 'chest', 'hips', 'handL', 'handR', 'footL', 'footR'], hist = [], feet = { L: V(), R: V() }, slip = { L: 0, R: 0 };
     let worst = { by: 0 }, first = true;
@@ -82,7 +82,7 @@ for (const name of names.length ? names : Object.keys(SCENES)) {
       }
     }
     return { slip, jolt: worst, frames, sheet: numbers || film ? null : c.toDataURL('image/jpeg', 0.88) };
-  }, { S, cell, zoom: +(flags.zoom ?? 0.24), every, numbers: 'numbers' in flags, film });
+  }, { S, cell, zoom: +(flags.zoom ?? 0.24), every, numbers: 'numbers' in flags, film, at: (flags.at ?? '-7,2').split(',').map(Number) });
   if (sheet) writeFileSync(`${out}/motion-${name}.jpg`, Buffer.from(sheet.split(',')[1], 'base64'));
   if (film) { mkdirSync(`${out}/motion-${name}`, { recursive: true }); frames.forEach((f, i) => writeFileSync(`${out}/motion-${name}/${String(i).padStart(4, '0')}.jpg`, Buffer.from(f, 'base64'))); }
   console.log(name.padEnd(9), `feet slip ${((slip.L + slip.R) * 100).toFixed(0).padStart(4)} cm   sharpest jolt ${jolt.by.toFixed(1).padStart(5)} m/s in a frame (${jolt.joint}, ${jolt.at?.toFixed(2)} s, ${jolt.doing ?? 'no move'})`);
