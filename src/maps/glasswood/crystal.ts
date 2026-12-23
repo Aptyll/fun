@@ -6,13 +6,20 @@ import { rng } from '../../world/layout';
  * Everything made of crystal: prisms, trees and the shader that makes them look like glass.
  * All faces are flat. `aGem` holds the distance along the crystal (0 root, 1 tip) and a random number per face;
  * `aEdge` is zero along the real edges of a face, so the shader can draw bright bevels.
+ * Leaves share the geometry: there `aGem` starts at 2 (2 deep in the crown, 3 on top), `aEdge` is the place on the leaf
+ * (along, across), and the normal is mostly the crown's own, so a crown is shaded as one round thing.
  */
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const C = (h: string) => new THREE.Color(h);
 export interface Tint { root: THREE.Color; tip: THREE.Color }
-export const GLASS: Tint = { root: C('#0f6a7c'), tip: C('#c6faec') };
-export const FROST: Tint = { root: C('#27529c'), tip: C('#cfe3ff') };
-export const MINT: Tint = { root: C('#1c7a5e'), tip: C('#dcfbd0') };
+export const GLASS: Tint = { root: C('#0b5f78'), tip: C('#9ff5e6') };
+export const VIOLET: Tint = { root: C('#30309c'), tip: C('#b0b8ff') };
+export const AMBER: Tint = { root: C('#a8480c'), tip: C('#ffd98a') };
+/** Leaf colours: deep inside the crown, on its sides, and where the light lands. */
+export type Foliage = [deep: THREE.Color, side: THREE.Color, crown: THREE.Color];
+const TEAL_LEAF: Foliage = [C('#06384c'), C('#139a94'), C('#8ff2d2')], DUSK_LEAF: Foliage = [C('#1f1a5c'), C('#5a50c8'), C('#c0c4ff')], GOLD_LEAF: Foliage = [C('#6e2408'), C('#e27a14'), C('#ffd46a')];
+
+const RIB = [0.46, 0, 0.2], LEAF = [[0, 0, 0], [0.24, -0.40, 0], [0.56, -0.42, 0.02], [1.08, 0, -0.14], [0.56, 0.42, 0.02], [0.24, 0.40, 0]] as const;
 
 class Facets {
   private p: number[] = []; private n: number[] = []; private c: number[] = []; private g: number[] = []; private s: number[] = []; private h: number[] = []; private e: number[] = [];
@@ -29,6 +36,16 @@ class Facets {
       this.col.copy(tint.root).lerp(tint.tip, at[k]);
       this.p.push(q.x, q.y, q.z); this.n.push(nor.x, nor.y, nor.z); this.c.push(this.col.r, this.col.g, this.col.b);
       this.g.push(at[k], id); this.s.push(sway); this.h.push(phase);
+    }
+  }
+  /** One leaf: rounded, folded along its rib. `round` is the crown's normal there. */
+  leaf(at: THREE.Vector3, dir: THREE.Vector3, up: THREE.Vector3, L: number, W: number, round: THREE.Vector3, color: THREE.Color, t: number, phase: number, sway: number) {
+    const side = dir.clone().cross(up).normalize(), top = side.clone().cross(dir).normalize(), id = this.r(), nor = top.clone().multiplyScalar(0.35).add(round).normalize();
+    const q = ([l, w, h]: readonly number[]) => at.clone().addScaledVector(dir, l * L).addScaledVector(side, w * W).addScaledVector(top, h * W);
+    for (let i = 0; i < LEAF.length; i++) for (const k of [RIB, LEAF[i], LEAF[(i + 1) % LEAF.length]]) {
+      const v = q(k);
+      this.p.push(v.x, v.y, v.z); this.n.push(nor.x, nor.y, nor.z); this.c.push(color.r, color.g, color.b);
+      this.g.push(2 + t, id); this.e.push(k[0], Math.abs(k[1]) * 2, 1); this.s.push(sway); this.h.push(phase);
     }
   }
   geo() {
@@ -55,16 +72,6 @@ function prism(f: Facets, root: THREE.Vector3, dir: THREE.Vector3, L: number, ra
     f.face([rings[0][i], rings[0][j], rings[1][j], rings[1][i]], [t0, t0, m, m], tint, phase, sway, away);
     f.face([rings[1][i], rings[1][j], tip], [m, m, t1], tint, phase, sway, away);
   }
-}
-
-/** Glass leaf: a kite folded along its rib. */
-function blade(f: Facets, at: THREE.Vector3, dir: THREE.Vector3, up: THREE.Vector3, L: number, W: number, tint: Tint, t: number, phase: number, sway: number) {
-  const side = dir.clone().cross(up).normalize(), top = side.clone().cross(dir).normalize();
-  const q = (l: number, w: number, h: number) => at.clone().addScaledVector(dir, l * L).addScaledVector(side, w * W).addScaledVector(top, h * W);
-  const root = q(0, 0, 0), l = q(0.44, -0.5, 0), r = q(0.40, 0.5, 0), tip = q(1, 0.04, -0.12), rib = q(0.46, 0.03, 0.26);
-  const e = 0.35 + t * 0.65;
-  f.face([root, rib, l], [t * 0.4, t, t], tint, phase, sway, top); f.face([l, rib, tip], [t, t, e], tint, phase, sway, top);
-  f.face([root, r, rib], [t * 0.4, t, t], tint, phase, sway, top); f.face([r, tip, rib], [t, e, t], tint, phase, sway, top);
 }
 
 /** Faceted limb: few sides and few joints, so it reads as grown crystal and not as wood. */
@@ -102,20 +109,37 @@ export function cluster(seed: number, n: number, tint: Tint, spread = 0.75): THR
   return f.geo();
 }
 
+/** One great crystal: foot, direction, length, radius, colour. */
+export interface Shaft { at: THREE.Vector3; dir: THREE.Vector3; L: number; rad: number; tint: Tint }
+/** Many crystals in one shape, placed where they stand. */
+export function shafts(seed: number, list: Shaft[]): THREE.BufferGeometry {
+  const f = new Facets(rng(seed));
+  for (const s of list) prism(f, s.at, s.dir, s.L, s.rad, s.tint, { sides: 6, waist: 0.86 });
+  return f.geo();
+}
+
+/** A single fallen leaf, lying flat. */
+export function fallenLeaf(): THREE.BufferGeometry {
+  const f = new Facets(rng(5));
+  f.leaf(V(-0.5, 0, 0), V(1, 0, 0), V(0, 1, 0), 1, 0.85, V(0, 1, 0), C('#ffffff'), 0.7, 0, 0);
+  return f.geo();
+}
+
 /** x, y, z, radius, thickness of one plate of leaves */
 type Plate = [number, number, number, number, number];
-export interface TreeShape { h: number; r: number; lean: [number, number]; plates: Plate[]; seed: number; leaf: number; tint: Tint }
+export interface TreeShape { h: number; r: number; lean: [number, number]; plates: Plate[]; seed: number; leaf: number; tint: Tint; foliage: Foliage }
 export const SHAPES: Record<'glassA' | 'glassB' | 'glassC' | 'elder', TreeShape> = {
-  glassA: { h: 3.9, r: 0.40, lean: [0.3, -0.2], seed: 3, leaf: 0.62, tint: GLASS, plates: [[0.3, 5.7, -0.3, 1.5, 0.7], [-1.9, 4.7, -0.5, 1.45, 0.55], [1.9, 4.5, 0.4, 1.55, 0.55], [-0.6, 4.0, 1.9, 1.35, 0.5], [0.9, 4.9, -1.9, 1.25, 0.5], [-2.3, 3.5, 1.3, 0.85, 0.35]] },
-  glassB: { h: 2.8, r: 0.30, lean: [-0.25, 0.1], seed: 5, leaf: 0.54, tint: FROST, plates: [[-0.2, 4.3, -0.1, 1.2, 0.6], [1.35, 3.5, 0.4, 1.1, 0.42], [-1.5, 3.3, 0.3, 1.1, 0.42], [0.1, 3.0, 1.35, 0.95, 0.36], [-0.3, 3.6, -1.4, 0.95, 0.36]] },
-  glassC: { h: 1.7, r: 0.20, lean: [0.15, 0.1], seed: 7, leaf: 0.46, tint: MINT, plates: [[0.1, 2.7, 0, 0.8, 0.45], [0.8, 2.1, 0.3, 0.7, 0.3], [-0.75, 2.0, 0.35, 0.7, 0.3], [-0.1, 2.2, -0.75, 0.6, 0.28]] },
-  elder: { h: 5.6, r: 0.86, lean: [0.4, -0.3], seed: 11, leaf: 0.74, tint: GLASS, plates: [
-    [0.4, 9.2, -0.6, 2.2, 1.0], [-2.6, 8.0, -1.2, 2.1, 0.8], [3.0, 7.8, -0.4, 2.2, 0.8], [0.4, 7.4, -3.4, 2.1, 0.75], [-3.9, 6.4, 1.2, 1.9, 0.65], [1.6, 6.5, 2.6, 2.0, 0.7], [4.7, 6.2, 1.8, 1.5, 0.55], [-1.6, 6.0, 3.4, 1.6, 0.55], [-4.4, 6.9, -3.0, 1.5, 0.55], [3.9, 6.6, -3.4, 1.5, 0.55]] },
+  glassA: { h: 3.7, r: 0.38, lean: [0.3, -0.2], seed: 3, leaf: 0.36, tint: GLASS, foliage: TEAL_LEAF, plates: [[0.3, 5.3, -0.3, 1.5, 1.0], [-1.7, 4.4, -0.5, 1.3, 0.8], [1.8, 4.2, 0.4, 1.35, 0.8], [-0.5, 3.7, 1.6, 1.2, 0.7], [0.9, 4.5, -1.7, 1.15, 0.7], [-2.2, 3.3, 1.2, 0.75, 0.5]] },
+  glassB: { h: 2.8, r: 0.30, lean: [-0.25, 0.1], seed: 5, leaf: 0.32, tint: VIOLET, foliage: DUSK_LEAF, plates: [[-0.2, 4.1, -0.1, 1.2, 0.85], [1.3, 3.3, 0.4, 1.05, 0.65], [-1.45, 3.1, 0.3, 1.0, 0.6], [0.1, 2.8, 1.3, 0.85, 0.5], [-0.3, 3.5, -1.35, 0.9, 0.55]] },
+  glassC: { h: 1.7, r: 0.18, lean: [0.15, 0.1], seed: 7, leaf: 0.27, tint: AMBER, foliage: GOLD_LEAF, plates: [[0.1, 2.6, 0, 0.8, 0.6], [0.75, 2.0, 0.3, 0.62, 0.42], [-0.7, 1.9, 0.35, 0.6, 0.4], [-0.1, 2.1, -0.7, 0.55, 0.38]] },
+  // the oldest tree stands open: gaps between the boughs show the trunk and the water it stands in
+  elder: { h: 5.4, r: 0.86, lean: [0.4, -0.5], seed: 11, leaf: 0.41, tint: AMBER, foliage: GOLD_LEAF, plates: [
+    [0.3, 8.8, -1.6, 2.2, 1.45], [-2.9, 7.5, -2.0, 1.9, 1.15], [3.3, 7.4, -1.4, 2.0, 1.2], [0.5, 7.2, -4.2, 1.9, 1.1], [-4.6, 5.7, 0.3, 1.6, 0.95], [5.0, 5.6, 0.9, 1.6, 0.95], [-4.5, 6.5, -3.8, 1.35, 0.8], [4.2, 6.1, -4.2, 1.4, 0.85], [-2.2, 6.0, 1.7, 1.15, 0.7], [2.3, 6.1, 1.6, 1.25, 0.75]] },
 };
 
 /** A tree of living glass: twisted trunk, limbs that lift flat plates of leaves, and long drops hanging from their rims. */
 export function tree(s: TreeShape): THREE.BufferGeometry {
-  const r = rng(s.seed * 97), f = new Facets(r), R = s.r, wood: Tint = { root: s.tint.root.clone().lerp(C('#8fd8d0'), 0.35), tip: s.tint.tip.clone().lerp(s.tint.root, 0.3) };
+  const r = rng(s.seed * 97), f = new Facets(r), R = s.r, wood: Tint = { root: s.tint.root.clone().lerp(C('#8fd8d0'), 0.2), tip: s.tint.tip.clone().lerp(s.tint.root, 0.45) };
   const top = V(s.lean[0], s.h, s.lean[1]);
   const spine = [V(0, -0.5, 0), V(0, 0.25, 0), V(-s.lean[0] * 0.6, s.h * 0.22, 0.12 * R), V(-s.lean[0] * 0.2, s.h * 0.45, -0.3 * R), V(s.lean[0] * 0.5, s.h * 0.72, 0.2 * R), top];
   limb(f, spine, [R * 2.1, R * 1.35, R * 0.95, R * 0.82, R * 0.78, R * 0.6], 7, wood, 0, 0.55, 0.34);
@@ -127,7 +151,6 @@ export function tree(s: TreeShape): THREE.BufferGeometry {
     const a = r() * 6.283, q = R * (1.6 + r() * 1.6), l = 0.3 + r() * 0.5;
     prism(f, V(Math.cos(a) * q, -0.1, Math.sin(a) * q), V(Math.cos(a) * l, 1, Math.sin(a) * l), R * (1.2 + r() * 2.0), R * (0.16 + r() * 0.2), s.tint);
   }
-  const up = V(0, 1, 0);
   for (const [px, py, pz, pr, ph] of s.plates) {
     const end = V(px, py - ph * 0.45, pz), from = spine[4].clone().lerp(top, r()), run = end.clone().sub(from), rr = R * (0.36 + 0.12 * pr);
     const elbow = from.clone().add(V(run.x * 0.5, run.y * 0.28, run.z * 0.5)).add(V(-run.z, 0, run.x).multiplyScalar((r() - 0.5) * 0.35));
@@ -136,53 +159,71 @@ export function tree(s: TreeShape): THREE.BufferGeometry {
       const a = (k / 5) * 6.283 + r(), tip = V(px + Math.cos(a) * pr * 0.85, py - ph * 0.25, pz + Math.sin(a) * pr * 0.85);
       limb(f, [end.clone().lerp(elbow, 0.15), end.clone().lerp(tip, 0.5).add(V(0, -0.06, 0)), tip], [rr * 0.3, rr * 0.22, rr * 0.06], 4, wood, 0.6, 0.9);
     }
-    const n = Math.round((pr * pr * 25) / (s.leaf * s.leaf * 2.4)), hue = r() * 0.25;
+    // leaves shingle over a dome, tips hanging outward; a darker lining behind them closes the gaps
+    const n = Math.round((pr * pr * 11) / (s.leaf * s.leaf)), hue = (r() - 0.5) * 0.24, tone = new THREE.Color(), [deep, flank, crown] = s.foliage;
     for (let i = 0; i < n; i++) {
-      // leaves shingle outward from the middle of the plate, steeper toward the rim
-      const q = Math.sqrt((i + r()) / n), a = i * 2.39996 + r() * 0.5, y = Math.sqrt(1 - q * q * 0.96), out = V(Math.cos(a), 0, Math.sin(a)), under = r() < 0.18;
-      const at = V(px + out.x * q * pr, py + (under ? -0.35 : 1) * y * ph * (0.75 + r() * 0.35), pz + out.z * q * pr);
-      const dir = out.clone().multiplyScalar(0.55 + q).add(V((r() - 0.5) * 0.45, 0.85 * (1 - q) + (r() - 0.6) * 0.35 - q * 0.30, (r() - 0.5) * 0.45)).normalize();
-      const L = s.leaf * (0.55 + 0.5 * q + r() * 0.5), face = up.clone().addScaledVector(out, 0.5 * q).add(V((r() - 0.5) * 0.4, 0, (r() - 0.5) * 0.4)).normalize();
-      blade(f, at, dir, face, L, L * (0.46 + r() * 0.2), s.tint, Math.max(0, Math.min(1, (under ? -0.1 : 0.06) + 0.86 * q ** 1.6 + hue * 0.6 + (r() - 0.5) * 0.2)), r() * 6.28, 0.25);
+      const lining = i % 5 === 4, y = 1 - ((i + r()) / n) * 1.42, a = i * 2.39996 + r() * 0.6, q = Math.sqrt(Math.max(0, 1 - y * y)), out = V(Math.cos(a), 0, Math.sin(a));
+      const lump = 1 + 0.16 * Math.sin(a * 3 + px * 5) * q + 0.10 * Math.sin(a * 7 + y * 6 + pz * 3) + (r() - 0.5) * 0.10, k = lining ? 0.72 : lump;
+      const round = V(out.x * q / pr, y / ph, out.z * q / pr).normalize();
+      const at = V(px + out.x * q * pr * k, py + y * (y > 0 ? ph : ph * 0.75) * k, pz + out.z * q * pr * k);
+      const fall = V(out.x * (0.4 + y), -q, out.z * (0.4 + y)).normalize(), dir = fall.addScaledVector(round, 0.42 + r() * 0.35).add(V((r() - 0.5) * 0.7, (r() - 0.5) * 0.5, (r() - 0.5) * 0.7)).normalize();
+      const L = s.leaf * (0.75 + r() * 0.5), t = Math.max(0, Math.min(1, lining ? r() * 0.12 : 0.50 + 0.52 * y + hue + (r() - 0.5) * 0.22));
+      if (t < 0.5) tone.copy(deep).lerp(flank, t * 2); else tone.copy(flank).lerp(crown, (t - 0.5) * 2);
+      f.leaf(at, dir, round.clone().add(V((r() - 0.5) * 0.3, 0.1, (r() - 0.5) * 0.3)).normalize(), L, L * (0.80 + r() * 0.2), round, tone, t, r() * 6.28, 0.25);
     }
-    for (let i = 0; i < pr * 5; i++) { // drops
+    for (let i = 0; i < pr * 3; i++) { // drops
       const a = r() * 6.283, q = pr * (0.55 + r() * 0.5), L = s.leaf * (0.5 + r() * 1.0);
-      prism(f, V(px + Math.cos(a) * q, py - ph * 0.15, pz + Math.sin(a) * q), V((r() - 0.5) * 0.15, -1, (r() - 0.5) * 0.15), L, L * 0.09, s.tint, { sides: 4, phase: r() * 6.28, sway: 0.2, t0: 0.5, waist: 0.3 });
+      prism(f, V(px + Math.cos(a) * q, py - ph * 0.55, pz + Math.sin(a) * q), V((r() - 0.5) * 0.15, -1, (r() - 0.5) * 0.15), L, L * 0.09, s.tint, { sides: 4, phase: r() * 6.28, sway: 0.2, t0: 0.5, waist: 0.3 });
     }
   }
   return f.geo();
 }
 
 /**
- * Glass without transparency: each face bends the view inward, bounces it off an imagined far face and asks what it would see
- * there. Looking down finds the light rising from below, looking up finds the dark of the cave.
+ * Glass without transparency, because the mist and contact shading need depth: each crystal face bends the view inward, bounces it off
+ * an imagined far face and asks what it would see there. Looking down finds the light rising from below, looking up the dark of the cave.
  */
 export function crystalMaterial(o: { open?: boolean; glow?: number } = {}) {
   return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 1.5 }), {
     wind: 'leaf', open: o.open,
     vertexHead: 'attribute vec2 aGem; attribute vec3 aEdge; varying vec2 vGem; varying vec3 vEdge;', vertexBody: 'vGem = aGem; vEdge = aEdge;',
     fragHead: 'varying vec2 vGem; varying vec3 vEdge;',
-    color: /* glsl */ `{
+    color: /* glsl */ `if (vGem.x > 1.5) {
+      // --- a leaf: stained glass, brightest where it is thin, with its own flat glint
+      float t = vGem.x - 2.0, id = vGem.y;
+      vec3 look = normalize(vWPos - cameraPosition), flatN = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
+      if (dot(flatN, look) > 0.0) flatN = -flatN;
+      float thin = smoothstep(0.35, 0.95, vEdge.y) + smoothstep(0.75, 1.0, vEdge.x)*0.6, rib = smoothstep(0.10, 0.0, vEdge.y);
+      float breath = 0.90 + 0.10*sin(uTime*0.8 + vWPos.x*0.5 + vWPos.z*0.4);
+      vec3 tint = diffuseColor.rgb, rich = tint*sqrt(tint);
+      float facing = 0.55 + 0.45*dot(flatN, normalize(vec3(0.35, 0.85, 0.40)));
+      totalEmissiveRadiance += breath*rich*(0.16 + 0.62*t)*(0.62 + 0.55*thin + 0.35*id)*facing*1.15;
+      float glint = pow(max(0.0, dot(reflect(look, flatN), normalize(vec3(0.42, 0.80, 0.42) + 0.10*vec3(sin(uTime*0.6 + id*30.0), 0.0, cos(uTime*0.5 + id*50.0))))), 60.0);
+      totalEmissiveRadiance += (tint*0.6 + 0.4)*glint*t*1.6;
+      diffuseColor.rgb = tint*(0.55 + 0.35*id)*(1.0 + 0.35*rib)*(0.75 + 0.35*facing);
+    } else {
+      // --- crystal: a deep saturated body with light pooled in its root and core, dark where it is thin, clean bevels
       vec3 look = normalize(vWPos - cameraPosition), face = normalize(inverseTransformDirection(normalize(vNormal), viewMatrix));
       if (dot(face, look) > 0.0) face = -face;
-      vec3 bent = refract(look, face, 0.66);
-      // an imagined far side, one per face, split once where two of its facets meet
-      vec3 h = fract(vGem.y*vec3(17.31, 53.77, 91.13)), far = normalize(h*2.0 - 1.0 + vec3(0.0, 0.5, 0.0));
+      vec3 bent = refract(look, face, 0.66), h = fract(vGem.y*vec3(17.31, 53.77, 91.13)), far = normalize(h*2.0 - 1.0 + vec3(0.0, 0.5, 0.0));
+      // what the far side shows: the light below or the dark above, split where two of its facets meet
       float split = dot(vEdge, vec3(h.x, h.y, 1.0 - h.x)) + dot(bent.xz, vec2(1.3, 0.9))*0.35 - 0.42 - 0.3*h.z;
       vec3 seen = reflect(bent, split > 0.0 ? far : normalize(far.zxy*vec3(1.0,-1.0,1.0) + vec3(0.0, 0.4, 0.0)));
-      float below = smoothstep(0.7, -0.8, seen.y), rise = 1.0 - vGem.x;
-      // bevels: a crisp bright line with a soft glow inside it, and one healed crack where the far facets meet
+      float below = smoothstep(0.75, -0.75, seen.y), rise = 1.0 - vGem.x, inside = min(vEdge.x, min(vEdge.y, vEdge.z));
       vec3 w = fwidth(vEdge) + 1e-5; vec3 near = vEdge/w;
-      float bevel = 1.0 - smoothstep(0.5, 1.7, min(near.x, min(near.y, near.z)));
-      float soft = 1.0 - smoothstep(0.0, 0.22, min(vEdge.x, min(vEdge.y, vEdge.z)));
-      float cloud = texture2D(uNoise, vWPos.xz*0.07 + vWPos.y*0.09 + bent.xz*0.05, 3.0).r;
-      vec3 tint = diffuseColor.rgb, sea = mix(vec3(0.02, 0.46, 0.50), tint*tint, 0.35);
-      float breath = 0.88 + 0.12*sin(uTime*0.7 + vWPos.x*0.35 + vWPos.z*0.27);
-      // the light comes from below, so it thins out toward the crown
-      float well = ${o.open ? 'mix(0.55, 1.5, smoothstep(0.0, -26.0, vWPos.y))' : 'mix(1.45, 0.72, smoothstep(0.0, 7.0, vWPos.y))'};
-      vec3 inner = mix(sea, tint, 0.10 + 0.60*vGem.x)*(0.04 + below*below*(0.45 + 0.60*rise)*(0.35 + h.y*1.1))*(0.4 + 1.2*cloud);
-      totalEmissiveRadiance += ${(o.glow ?? 1).toFixed(2)}*breath*well*(inner*1.25 + mix(sea*1.5, vec3(0.62,1.05,1.0), vGem.x)*(bevel*0.26 + soft*soft*0.12 + 0.12*(1.0 - smoothstep(0.0, 0.03, abs(split)))));
-      diffuseColor.rgb = tint*mix(0.07, 0.78, vGem.x*vGem.x)*(0.6 + 0.7*h.x);
+      float bevel = (1.0 - smoothstep(0.4, 1.5, min(near.x, min(near.y, near.z))))*smoothstep(0.35, 0.05, max(w.x, max(w.y, w.z)));
+      float veil = texture2D(uNoise, vec2(vWPos.x + vWPos.z, vWPos.y)*0.16 + bent.xz*0.35, 1.5).r, frost = smoothstep(0.52, 0.78, veil);
+      vec3 tint = diffuseColor.rgb, body = tint*tint*(1.25 - 0.45*vGem.x);
+      float breath = 0.90 + 0.10*sin(uTime*0.7 + vWPos.x*0.35 + vWPos.z*0.27);
+      float well = ${o.open ? 'mix(0.55, 1.5, smoothstep(0.0, -26.0, vWPos.y))' : 'mix(1.3, 0.85, smoothstep(0.0, 7.0, vWPos.y))'};
+      float shine = 0.10 + below*(0.30 + 0.85*h.y) + 0.75*rise*rise*rise + 0.35*frost;
+      vec3 glow = body*shine*(0.62 + 0.9*smoothstep(0.0, 0.33, inside)) + mix(body, tint, 0.7)*(bevel*(${o.open ? '0.06 + 0.22*h.z' : '0.14 + 0.45*h.z'}) + 0.16*vGem.x*vGem.x);
+      totalEmissiveRadiance += ${(o.glow ?? 1).toFixed(2)}*breath*well*glow*1.15;
+      // some faces mirror the cold daylight whole, most stay dark: that contrast is what reads as glass
+      float sky = pow(max(0.0, dot(reflect(look, face), normalize(vec3(0.35, 0.85, 0.35)))), 7.0);
+      totalEmissiveRadiance += mix(tint, vec3(0.75, 0.95, 1.0), 0.5)*sky*0.55;
+      diffuseColor.rgb = tint*mix(0.10, 0.42, vGem.x)*(0.5 + 0.8*h.x);
     }`,
+    surface: 'if (vGem.x > 1.5) { normal = normalize(vNormal); roughnessFactor = 0.42; }',
   });
 }

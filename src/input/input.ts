@@ -14,8 +14,8 @@ export interface Source {
   steer(out: Vector3, hero: Vector3): boolean;
   /** Writes which way to face and returns true, or returns false while this device is not aiming. */
   aim?(out: Vector3): boolean;
-  /** Writes the point on the ground attacks should go to and returns true, for devices that point at things. Unlike `aim` it does not turn a walking hero. */
-  spot?(out: Vector3): boolean;
+  /** Writes the point on the ground attacks should go to and returns true, for devices that point at things. `a` is what it is for: an attack may already have a target. Unlike `aim` it does not turn a walking hero. */
+  spot?(out: Vector3, a?: Action): boolean;
   /** Lets go of everything: the hero travelled, a menu opened or the window lost focus. */
   reset(): void;
 }
@@ -55,17 +55,18 @@ export class Input {
   }
 
   /** Where the device in use points, or null when it cannot. */
-  spot(): Vector3 | null { return this.sources.some((s) => s.device === this.device && s.spot?.(this.pointed)) ? this.pointed : null; }
+  spot(a?: Action): Vector3 | null { return this.sources.some((s) => s.device === this.device && s.spot?.(this.pointed, a)) ? this.pointed : null; }
 
   /** Whether anything answers to this action, so on-screen buttons and hints can leave out empty slots. */
   has(a: Action) { return !!this.bound.get(a)?.size; }
   /** Whether an action is held, and has been for at least `ms`: a short press is one request, not the start of a run of them. */
   isHeld(a: Action, ms = 0) { return performance.now() - (this.down.get(a) ?? Infinity) >= ms; }
 
-  press(a: Action, from: Device) {
+  /** `held`: whoever presses also decides when it ends, so it never starts attacks that go on by themselves. */
+  press(a: Action, from: Device, held = false) {
     this.use(from);
     if (this.stopped && !MENU.has(a)) return;
-    if (a === 'attack' && settings.pressToAttack) {
+    if (a === 'attack' && settings.pressToAttack && !held) {
       if (this.going) { this.release(a, true); return; }
       this.going = true;
     }
