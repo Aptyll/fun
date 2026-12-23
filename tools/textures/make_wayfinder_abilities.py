@@ -10,8 +10,8 @@ from scipy import ndimage as nd
 
 from make_abilities import N, X, Y, draw, glow, ground, noise, over, paint, pts, ramp, rgb, sparks, sweep
 
-LIGHT = [(0, "#a8540c"), (0.25, "#ee9a22"), (0.6, "#ffd264"), (1, "#fff8dc")]
-LEAF = [(0, "#1f4a22"), (0.5, "#4f8a34"), (1, "#b4d65a")]
+LIGHT = [(0, "#8a3606"), (0.3, "#dd6f12"), (0.7, "#ffa42e"), (1, "#ffd27a")]
+LEAF = [(0, "#1a3a22"), (0.5, "#3c6a38"), (1, "#86a556")]
 
 
 def turned(shape, x, y, angle, size=1.0):
@@ -48,19 +48,19 @@ def leaf(base, x, y, angle, size, seed=0):
     side = draw(lambda d: d.polygon(turned([(0, -0.6), (0.4, -0.6), (0.4, 0.6), (0, 0.6)], x, y, angle, size), fill=255))
     base = over(base, rgb("#0a1408"), np.clip(nd.gaussian_filter(m, 7) * 1.5, 0, 1) * 0.8)
     base = over(base, ramp(np.clip(0.75 - 0.35 * side + 0.35 * (noise(seed + 70, 60, 2) - 0.5) - (Y - y) * 0.7, 0, 1), LEAF), nd.gaussian_filter(m, 1.1))
-    return over(base, rgb("#e2ec9a"), nd.gaussian_filter(rib, 1) * 0.8)
+    return over(base, rgb("#c2cf8c"), nd.gaussian_filter(rib, 1) * 0.8)
 
 
 def around():
-    b = ground(21, "#0c160e", "#3f7034")
+    b = ground(21, "#0a120e", "#1c3a26")
     for i in range(8):
         a = math.radians(i * 45)
-        b = arrow(b, 0.5 + math.sin(a) * 0.43, 0.5 - math.cos(a) * 0.43, i * 45, 0.27, 0.9)
+        b = arrow(b, 0.5 + math.sin(a) * 0.43, 0.5 - math.cos(a) * 0.43, i * 45, 0.27, 1.1)
     return sparks(b, 5, 10, ((0.4, 0.4), (0.6, 0.6)), 0.05)
 
 
 def arrive():
-    b = ground(22, "#0d1512", "#4a7a3a", (0.5, 0.75))
+    b = ground(22, "#0a120f", "#22422a", (0.5, 0.75))
     # over and away, with an arrow left for whoever follows
     b = light(b, draw(lambda d: d.polygon(sweep(0.44, 0.74, 0.34, 185, 345, 0.13, 1.45, 0.9), fill=255)), 0.05)
     b = light(b, draw(lambda d: d.polygon(turned([(0, -0.20), (0.17, 0.05), (0, 0.0), (-0.17, 0.05)], 0.775, 0.66, 172), fill=255)), 0.05)
@@ -71,31 +71,31 @@ def arrive():
 
 
 def ahead():
-    b = ground(23, "#0f1410", "#6a7a2c", (0.65, 0.35))
+    b = ground(23, "#0a120e", "#26402a", (0.65, 0.35))
     # straight through three rings of air
     for k, (x, y, r) in enumerate(((0.33, 0.67, 0.20), (0.50, 0.50, 0.155), (0.65, 0.35, 0.11))):
         def ring(d, x=x, y=y, r=r):
             for s, f in ((r, 255), (r - 0.022, 0)):
                 d.polygon(turned([(math.cos(t) * s, math.sin(t) * s * 0.42) for t in np.linspace(0, 2 * math.pi, 60)], x, y, 45), fill=f)
         m = draw(ring)
-        b = over(glow(b, m, 0.02, "#c8e06a", 0.9), rgb("#e6f0a4"), nd.gaussian_filter(m, 1.5) * 0.8)
+        b = over(glow(b, m, 0.02, "#c08a3a", 0.6), rgb("#d8b878"), nd.gaussian_filter(m, 1.5) * 0.8)
     b = arrow(b, 0.90, 0.10, 45, 0.80, 1.75, 0.3)
     return sparks(b, 7, 18, ((0.12, 0.7), (0.5, 0.9)), 0.08, (0.7, -0.7))
 
 
 def guard():
-    b = ground(24, "#081009", "#2c5a30")
+    b = ground(24, "#070e0a", "#1c3a26")
     b = b * (1 - 0.65 * np.exp(-((X - 0.5) ** 2 + (Y - 0.5) ** 2) / 0.05))[..., None]
     for i in range(11):
         a = math.radians(i * 360 / 11)
         b = leaf(b, 0.5 + math.sin(a) * 0.335, 0.5 - math.cos(a) * 0.335, i * 360 / 11 + 62, 0.30 + 0.05 * (i % 3), i)
     # someone looks out of them
-    eye = [(-0.085, -0.040), (-0.01, -0.045), (0.070, 0.020), (0.03, 0.055), (-0.05, 0.040)]
+    eye = [(0.055 * math.cos(t), 0.046 * math.sin(t) - 0.016 * math.cos(t)) for t in np.linspace(0, 2 * math.pi, 40)]
     return light(b, draw(lambda d: [d.polygon(pts([(0.5 + s * (0.105 - u), 0.5 + v) for u, v in eye]), fill=255) for s in (1, -1)]), 0.035, 1.8)
 
 
 def call():
-    b = ground(25, "#0c1218", "#3c6a4a", (0.5, 0.8))
+    b = ground(25, "#0a1016", "#1e3c34", (0.5, 0.8))
     def ring(d):
         for s, f in ((1, 255), (0.86, 0)):
             d.ellipse(pts([(0.5 - 0.42 * s, 0.80 - 0.135 * s), (0.5 + 0.42 * s, 0.80 + 0.135 * s)]), fill=f)
@@ -106,7 +106,7 @@ def call():
 
 
 def dodge():
-    b = ground(26, "#0c1614", "#3a7050", (0.62, 0.5))
+    b = ground(26, "#0a1312", "#1f4034", (0.62, 0.5))
     for y, l, w in ((0.27, 0.42, 0.026), (0.50, 0.52, 0.036), (0.73, 0.42, 0.026)):
         b = light(b, draw(lambda d: d.polygon(pts([(0.06, y), (0.06 + l, y - w), (0.06 + l, y + w)]), fill=255)), 0.03, 0.9)
     chev = [(0.46, 0.15), (0.62, 0.15), (0.90, 0.5), (0.62, 0.85), (0.46, 0.85), (0.67, 0.5)]

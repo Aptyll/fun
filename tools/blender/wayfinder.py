@@ -81,10 +81,10 @@ def fox_head():
     out.append(tube([V(0, -0.176, 0.296), V(0, -0.11, 0.334), V(0, 0.04, 0.386), V(0, 0.16, 0.335), V(0, 0.240, 0.20)], [0.004, 0.009, 0.010, 0.009, 0.004], "gold", 6, subdiv=4))
     dark = blend(0.04, ball(V(0, 0.045, 0.17), (0.150, 0.135, 0.145)), ball(V(0, 0.0, 0.10), (0.125, 0.105, 0.115)))
     out.append(clay(dark, V(-0.18, -0.18, -0.06), V(0.18, 0.22, 0.36), 0.015, "void", 700))
-    for s in (1, -1):  # large slanted eyes that float just in front of the dark
-        shape = [(-0.036, -0.016), (-0.020, -0.028), (0.004, -0.030), (0.027, -0.018), (0.044, 0.006), (0.054, 0.036), (0.030, 0.027), (0.004, 0.015), (-0.022, 0.000)]
+    for s in (1, -1):  # round, friendly eyes that float just in front of the dark
+        shape = [(0.034 * math.cos(a) + 0.004 * math.sin(a), 0.027 * math.sin(a) + 0.010 * math.cos(a)) for a in (2 * math.pi * i / 14 for i in range(14))]
         bm = bmesh.new()
-        R = [[bm.verts.new(Vector(surface(dark, s * (0.058 + x * k * 1.18), -0.004 + z * k * 1.22)) + Vector(D) * off) for x, z in shape] for off, k in ((0.030, 1.0), (0.042, 0.70))]
+        R = [[bm.verts.new(Vector(surface(dark, s * (0.054 + x * k), -0.004 + z * k)) + Vector(D) * off) for x, z in shape] for off, k in ((0.030, 1.0), (0.042, 0.70))]
         for i in range(len(shape)):
             j = (i + 1) % len(shape)
             bm.faces.new((R[0][i], R[0][j], R[1][j], R[1][i]))
@@ -273,6 +273,7 @@ if __name__ == "__main__":
     draft, prev = args()
     reset()
     mats()
+    paint("eye", dark="#c8741a", mid="#f09a2c", light="#ffc860", emit="#e8861c", bump=0, wear=0)  # softer than the Emberblade's
     o = [group(k, v, (0, 0, 0) if prev else (3 * i, 0, 0)) for i, (k, v) in enumerate(parts().items())]
     for ob in o:
         ob.data.validate()
