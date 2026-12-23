@@ -117,7 +117,18 @@ const SKIP_DARK = (() => {
   const src = THREE.ShaderChunk.lights_fragment_begin, call = 'RE_Direct( directLight,', sun = src.indexOf('getDirectionalLightInfo(');
   const at = src.indexOf(call, src.indexOf('getPointLightInfo(')), end = src.indexOf(call, sun), shade = src.slice(sun, end), asks = '( directLight.visible && receiveShadow )';
   if (at < 0 || at > sun || end < 0 || !shade.includes(asks)) return src; // three has changed: slower, but still right
-  return `${src.slice(0, at)}if ( directLight.visible ) ${src.slice(at, sun)}${shade.replace(asks, '( facing && receiveShadow )')}if ( facing && directLight.color != vec3( 0.0 ) ) ${src.slice(end)}`;
+  // the test for reach comes before the square roots and powers that fading a lamp takes
+  const lamps = src.slice(0, at).replace('getPointLightInfo( pointLight,', 'directLight.visible = false; if ( reaches( pointLight.position - geometryPosition, pointLight.distance ) ) getPointLightInfo( pointLight,');
+  return `${lamps}if ( directLight.visible ) ${src.slice(at, sun)}${shade.replace(asks, '( facing && receiveShadow )')}if ( facing && directLight.color != vec3( 0.0 ) ) ${src.slice(end)}`;
+})();
+
+/** The five shadow reads sit on a disc that is turned for every pixel. three works out each angle again; turning the whole disc once gives the same places. */
+const SHADOW_READS = (() => {
+  const src = THREE.ShaderChunk.shadowmap_pars_fragment, from = src.indexOf('float getShadow( sampler2DShadow'), to = src.indexOf('SHADOWMAP_TYPE_VSM', from);
+  const phi = 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;', part = src.slice(from, to);
+  if (from < 0 || to < 0 || !part.includes(phi)) return src;
+  const spot = (_: string, k: string) => { const r = Math.sqrt((+k + 0.5) / 5), a = +k * 2.399963229728653; return `turn * vec2( ${(Math.cos(a) * r).toFixed(9)}, ${(Math.sin(a) * r).toFixed(9)} )`; };
+  return src.slice(0, from) + part.replace(phi, `${phi} vec2 way = vec2( cos( phi ), sin( phi ) ); mat2 turn = mat2( way.x, way.y, - way.y, way.x );`).replace(/vogelDiskSample\( (\d), 5, phi \)/g, spot) + src.slice(to);
 })();
 
 /** Adds drifting canopy shade, wind, translucency and a painter's rim light to a standard material. */
@@ -159,7 +170,9 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         vec4 mvPosition = viewMatrix * wp;
         gl_Position = projectionMatrix * mvPosition;`);
     sh.fragmentShader = sh.fragmentShader
+      .replace('#include <shadowmap_pars_fragment>', SHADOW_READS)
       .replace('#include <common>', `#include <common>
+        bool reaches(vec3 to, float reach){ return reach <= 0.0 || dot(to, to) < reach*reach; }
         varying vec3 vWPos; uniform float uTime, uWet; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
         uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam, uLit, uFlameCol; uniform vec4 uFlame, uKindle; uniform float uSoilMean, uHush, uThin, uLife, uCover; float sunlit = 1.0, seen = 1.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
         ${lit ? 'uniform sampler2D uGlowMap;' : ''}

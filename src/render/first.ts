@@ -62,10 +62,10 @@ const make = (hides: Hides, m: THREE.MeshStandardMaterial) => {
 const plain = new Map<string, THREE.ShaderMaterial>(), crowns = new WeakMap<THREE.Material, THREE.ShaderMaterial>();
 
 /** What to lay down for things painted with `m`, or null when that would not be worth it or not be safe: grass, cloth, small flowers. */
-export function firstOf(m: THREE.Material): THREE.ShaderMaterial | null {
+export function firstOf(m: THREE.Material, single = false): THREE.ShaderMaterial | null {
   const hides = m.userData.hides as Hides | undefined;
   if (!hides) return null;
-  const crown = hides === 'crown', key = `${hides} ${m.side}`;
+  const crown = hides === 'crown', key = `${hides} ${m.side} ${single}`; // copies and single things need different shaders, and one material for both would switch back and forth
   let f = crown ? crowns.get(m) : plain.get(key);
   if (!f) {
     f = make(hides, m as THREE.MeshStandardMaterial);

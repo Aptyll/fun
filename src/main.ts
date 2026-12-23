@@ -76,7 +76,7 @@ const keep = !previewFx && !still; // practice never touches saved progress
 
 const renderer = (() => {
   try {
-    return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
+    return new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
   } catch (e) {
     loading.fail('This browser could not start 3D graphics (WebGL 2). Try an up to date Chrome, Edge, Firefox or Safari with hardware acceleration on.');
     throw e;

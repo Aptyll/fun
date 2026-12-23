@@ -72,7 +72,7 @@ export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, dress?
   mesh.receiveShadow = true;
   mesh.renderOrder = 3; // mostly hidden under everything else
   root.add(mesh);
-  const depth = firstOf(mat);
+  const depth = firstOf(mat, true);
   if (depth) root.add(asFirst(new THREE.Mesh(g, depth)));
   root.add(buildPaving(A.paving));
   return root;

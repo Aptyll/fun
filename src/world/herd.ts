@@ -27,8 +27,19 @@ export interface Placement { m: THREE.Matrix4; c?: THREE.Color }
 const CELL = 2;
 /** Wind and the hero push plants this far out of the bounds they were made with, in metres. */
 const LEAN = 0.8;
-/** Radius in metres from which a solid model hides enough behind it to be worth a second, depth-only draw. */
-const BIG = 1.2;
+/** What a solid model needs to be worth a second, depth-only draw, in square metres: enough surface to hide something, and triangles that are not tiny. */
+const COVERS = 6, COARSE = 0.01;
+const surfaces = new WeakMap<THREE.BufferGeometry, number>();
+/** The area of all triangles of a model at scale 1. */
+function surface(g: THREE.BufferGeometry) {
+  let sum = surfaces.get(g);
+  if (sum !== undefined) return sum;
+  const p = g.getAttribute('position'), at = (k: number, v: THREE.Vector3) => v.fromBufferAttribute(p, g.index ? g.index.getX(k) : k), t = new THREE.Triangle();
+  sum = 0;
+  for (let k = 0, n = (g.index ?? p).count; k < n; k += 3) { at(k, t.a); at(k + 1, t.b); at(k + 2, t.c); sum += t.getArea(); }
+  surfaces.set(g, sum);
+  return sum;
+}
 /** Cells this far outside the picture are drawn too, so that walking does not refill the buffer every step. */
 const SPARE = 1.2;
 /**
@@ -118,7 +129,11 @@ export class Herd {
     whole.instanceMatrix.array.set(this.mats);
     if (this.tints) whole.instanceColor!.array.set(this.tints);
     whole.count = n;
-    const depth = covers && this.cells.some((c) => c.scale * geo.boundingSphere!.radius > BIG) ? firstOf(mat) : null;
+    let depth = covers ? firstOf(mat) : null;
+    if (depth) {
+      const area = surface(geo) * Math.max(...this.cells.map((c) => c.scale)) ** 2;
+      if (area < COVERS || area / ((geo.index ?? geo.getAttribute('position')).count / 3) < COARSE) depth = null;
+    }
     if (depth) for (const m of this.meshes) {
       const f = asFirst(new THREE.InstancedMesh(m.geometry, depth, 0));
       f.instanceMatrix = m.instanceMatrix;
