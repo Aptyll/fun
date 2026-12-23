@@ -31,6 +31,18 @@ const PLACES = {
     west: { x: -44, z: 9.6, h: 1.4, zoom: 1.2 },
     aqueduct: { x: -21.6, z: -6.6, h: 0.5, zoom: 1.3 },
   },
+  reach: {
+    arch: { x: 2.8, z: -2.2, h: -0.8, fx: 1, fz: -1.6, zoom: 1.2 },
+    ship: { x: -18, z: 5.4, h: 2.8, fx: -17, fz: -1.5, zoom: 1.2 },
+    bow: { x: -8, z: 4.6, h: 2.6, fx: -8, fz: -2, zoom: 1.1 },
+    camp: { x: -20, z: 1.4, h: 2.4, fx: -18, fz: -0.6, zoom: 0.62 },
+    break: { x: -24.2, z: -6, h: 3.1, zoom: 0.8 },
+    oasis: { x: -43.6, z: 5.4, h: -0.4, fx: -45, fz: 9, zoom: 1.12 },
+    dunes: { x: -52.6, z: 0.4, h: 2.4, fx: -49, zoom: 1.2 },
+    north: { x: -21, z: -19.4, h: 2.6, zoom: 1.2 },
+    hoodoos: { x: -46, z: -15.4, h: 2.2, zoom: 1.2 },
+    sand: { x: -6, z: 5.6, h: 0.7, zoom: 0.4 },
+  },
 };
 const AUTUMN = {
   key: { x: 2.6, z: -1.2, h: 2.0, fx: 3.6, fz: -0.6, zoom: 1.12 },
