@@ -20,7 +20,7 @@ Shift stands still, so left click attacks toward the mouse. Right click spins, 1
 Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
 To try the light and weather, add `?debug` to the address: U hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
 
-Stand on the glowing teleporter to travel to the next map. Add `?map=bellfrost` or `?map=moonwater` to the address to start there.
+Stand on the glowing teleporter to open the travel map, and choose any place you have reached or the next one along the road. Add `?map=bellfrost` or `?map=moonwater` to the address to start there.
 
 Add `?fx` to the address for the combat effects preview: practice targets that break and drop loot. It plays itself until you take over
 (5 drops one of each rarity). `node tools/fx.mjs` renders each effect moment by moment.
@@ -37,7 +37,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/maps/bellfrost/` | Bellfrost. `plan.ts` holds the outline, lanterns, far crags and the lit road below; `sky.ts` its day, with northern lights in the ice at night. Its cliffs and the snow lying on every stone, roof and rail are models from `tools/blender/peaks.py`; run `peaks.py caps` again after changing the stone, frost or machines kit |
 | `src/maps/moonwater/` | Moonwater Gardens. `plan.ts` holds terraces, pools and stairs on the garden's own axes; `water.ts` draws the mirror water and falls, and can be reused with other pools |
 | `src/sky/` | Time of day and weather: blends a map's moods in place. A map lists its hours and weather in `sky`; `?time=night&weather=rain,fog` holds them. Read `world.sky.weather` and `world.sky.share('night')` to follow along |
-| `src/world/world.ts` | Builds the current map and frees it on travel. Standing on the teleporter goes to the next map in `src/maps/index.ts` |
+| `src/world/world.ts` | Builds the current map and frees it on travel. The road runs in the order of `src/maps/index.ts` |
 | `src/world/tracks.ts` | Footprints pressed into snow (or sand) |
 | `src/world/layout.ts` | Ground questions for the current map: edge distance, path distance, height |
 | `src/world/dress.ts` | Shared prop placing: cliff skirt, teleporter terrace, walls, machinery |
@@ -81,6 +81,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/ui/skillrow.ts` | The three abilities beside the health bar, filling up as they become ready |
 | `src/items/art.ts` | Item art by kind and rarity, such as `greatsword-rare`: icon address, blade for the hero's hand, model lying on the ground |
 | `src/ui/screens.ts`, `theme.css` | Opening, closing and pausing for anything that covers the world, and its look. `docs/MENUS.md` has the markup |
+| `src/ui/atlas.ts`, `src/game/journey.ts` | The travel map a teleporter opens, and which places have been reached |
 | `src/ui/title.ts`, `pause.ts`, `options.ts`, `credits.ts` | The title over the living world, the pause menu, settings and credits. The name is in `src/game/name.ts`; `?play` skips the title |
 | `src/game/settings.ts` | What the player chose, such as picture quality, remembered in the browser |
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
@@ -98,6 +99,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/textures/` | Scripts that paint the ground and noise textures, and the leaf sprays tree crowns are built from |
 | `tools/ambience.mjs` | Renders each map's ambience to a WAV and measures its loudness |
 | `tools/check.mjs` | The automatic check on every pull request: starts, walks, attacks, crosses every map, download size. Rules live in `tools/checks/` |
+| `tools/atlas/` | Paints the travel map from the running game: `node tools/atlas/render.mjs [place]` with the dev server up, then `python3 tools/atlas/paint.py`. Run it again when a place changes much |
 | `tools/look.mjs` | Guards the look: compares fixed views of all maps with the accepted pictures in `docs/look/` and fails if one got darker, greyer, softer or lost a light. Run it before merging anything visible; `--accept` keeps a new look that is better |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison; `--map=bellfrost` for another map |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
@@ -137,6 +139,7 @@ Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps
   (for example `snow`) and to the ground, `skin.own` loads kits only this map uses, `skin.textures` loads its data textures.
 - `build`: scenery. `air`: glow drawn after the mist. `live`: runs every frame.
 - `pools`: places without a sun pool are in deep shade. `fires`, `lanterns` and `glowPools` add warm or coloured light. Add viewpoints for the map in `tools/shots.mjs`.
+- The travel map needs an island: add the place to `VIEWS` in `tools/atlas/render.mjs`, `ISLANDS` in `tools/atlas/paint.py` and `SPOTS` in `src/ui/atlas.ts`.
 
 ## Music
 
