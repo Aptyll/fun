@@ -41,7 +41,7 @@ def garment(v, B, mat, arms=None, off=0.012, z=(0.6, 1.2), gap=(), tris=2400, ba
         if G_ is not None:
             a, r = _angle(B, p)
             w = np.radians(np.abs(a) - np.interp(p[:, 2], G_[:, 0], G_[:, 1])) * r
-            d = np.maximum(d, np.minimum(-w, B.volume(p) - (inner if inner is not None else off - 0.022)))
+            d = np.maximum(d, np.minimum(-w, B.volume(p) - (min(inner, -0.014) if inner is not None else off - 0.022)))  # well below the shirt, or its dark bottom shows through in splinters
         return d
     if arms:
         return v.top(body, arms, mat, tris, vox, (min(z[0], v.at("handL").z - 0.06) - 0.02, max(z[1], v.at("armL").z + 0.14) + 0.02), x, k, cut=cut)

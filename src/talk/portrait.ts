@@ -29,7 +29,7 @@ void main(){
 }`;
 
 const DARK = new THREE.Color(0, 0, 0);
-const KEY = new THREE.Color(1.0, 0.80, 0.56), ABOVE = new THREE.Color('#8f7f9c'), BELOW = new THREE.Color('#6a4a3a'), EDGE = new THREE.Color(0.30, 0.42, 0.62);
+const KEY = new THREE.Color(1.0, 0.80, 0.56), ABOVE = new THREE.Color('#8f7f9c'), BELOW = new THREE.Color('#6a4a3a'), EDGE = new THREE.Color(0.42, 0.56, 0.80);
 
 /**
  * Light for a portrait: warm from the upper left, cool along the far edge, the same in every land and at night. It borrows the lamps of the world and only
@@ -49,7 +49,7 @@ function studio(scene: THREE.Scene, who: THREE.Object3D, camera: THREE.Camera) {
       const at = o.position.clone(), shade = o.shadow.intensity;
       o.position.copy(o.target.position).addScaledVector(side, -0.62).addScaledVector(up, 0.62).addScaledVector(back, 0.75);
       o.updateMatrixWorld(); o.target.updateMatrixWorld();
-      o.shadow.intensity = 0; l.color.copy(KEY); l.intensity = 2.3;
+      o.shadow.intensity = 0; l.color.copy(KEY); l.intensity = 1.6;
       undo.push(() => { o.position.copy(at); o.updateMatrixWorld(); o.shadow.intensity = shade; });
     } else if (l.groundColor) { l.color.copy(ABOVE); l.groundColor.copy(BELOW); l.intensity = 1.5; }
     else if (!who.getObjectById(o.id)) l.intensity = 0; // their own lantern still shines on them

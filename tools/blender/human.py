@@ -133,6 +133,23 @@ def weigh(ob, order, W):
     return ob
 
 
+def evened(ob, W, times):
+    """Shares passed round between neighbours, so that no point is pulled away from the ones beside it when an arm swings back."""
+    me = ob.data
+    n = len(me.vertices)
+    e = np.empty(len(me.edges) * 2, int)
+    me.edges.foreach_get("vertices", e)
+    a, b = np.r_[e[::2], e[1::2]], np.r_[e[1::2], e[::2]]
+    many = np.maximum(np.bincount(a, minlength=n), 1)
+    out = {}
+    for k, w in W.items():
+        w = np.broadcast_to(np.asarray(w, float), n).copy()
+        for _ in range(times):
+            w = 0.5 * w + 0.5 * np.bincount(a, w[b], n) / many
+        out[k] = w
+    return out
+
+
 # ------------------------------------------------------------------ paint
 
 def toned(name, warm="#7a2c22", deep="#2c1830", light="#fff0d8", lift=0.16, ao=0.10, rough=0.75, speck=0.0, speck_col="#8a4a30", bump=0.05, grain=(40, 40, 40), fleck=0.22):
@@ -254,7 +271,7 @@ class Human(Villager):
         c = np.tile(base, (len(q), 1))
         c = to(c, light * (1.02, 1.0, 0.90), 0.60 * g((0, -0.34, 0.22), (0.22, 0.2, 0.16)))
         c = to(c, light, 0.45 * g((0, -0.46, -0.06), (0.035, 0.1, 0.12)) + 0.40 * g((0, -0.38, -0.45), (0.08, 0.1, 0.05)))
-        c = to(c, red, 0.62 * g((0.175, -0.29, -0.155), (0.095, 0.12, 0.075)) + 0.62 * g((0.02, -0.50 - F.nose_out, nz), (0.065, 0.07, 0.055)) + 0.60 * S2((np.abs(q[:, 0]) - (F.ear_x + 0.005) * max(1, F.face_w)) / 0.03)[:, None] * g((0.36, 0.05, -0.05), (0.2, 0.15, 0.16)))
+        c = to(c, red, 0.62 * g((0.175, -0.29, -0.155), (0.095, 0.12, 0.075)) + 0.62 * g((0.02, -0.50 - F.nose_out, nz), (0.065, 0.07, 0.055)) + 0.38 * S2((np.abs(q[:, 0]) - (F.ear_x + 0.005) * max(1, F.face_w)) / 0.03)[:, None] * g((0.36, 0.05, -0.05), (0.2, 0.15, 0.16)))
         c = to(c, round_eyes, 0.70 * g(F.eye + (0.0, -0.06, -0.035), (0.085, 0.07, 0.045)) + 0.55 * g(F.eye + (0.0, -0.06, 0.055), (0.085, 0.07, 0.035)))
         c = to(c, base * (0.90, 0.92, 0.98), 0.35 * g((0.14, -0.22, -0.40), (0.14, 0.2, 0.09)))
         # lips, the lower one lighter
@@ -267,7 +284,7 @@ class Human(Villager):
         c = to(c, lips * np.where(q[:, 2:3] > line[:, None], 0.86, 1.08), F.k.get('lip', 0.50) * lip)
         # the room behind the lips is dark
         lipfront = -0.440 + 0.085 * np.clip(x, 0, 1) ** 2
-        deep = S2((q[:, 1] - lipfront - 0.018) / 0.012) * (np.abs(q[:, 2] - line) < 0.0085) * S2((0.90 - x) / 0.15) * (q[:, 1] < -0.30)
+        deep = S2((q[:, 1] - lipfront - 0.030) / 0.010) * (np.abs(q[:, 2] - line) < 0.0085) * S2((0.90 - x) / 0.15) * (q[:, 1] < -0.30)
         c = to(c, HEX("#30101a"), deep[:, None])
         # the edge of the lids, dark with lashes above, moist and pink below
         th, ph, r = F.lid_angles(q)
@@ -355,11 +372,15 @@ class Human(Villager):
         """Teeth, which hang behind the upper lip and show when the jaw drops, and the tongue."""
         F, h, C = self.F, self.h, self.C
         mz, mw = F.mouth_z, F.mouth_w
-        def row(a, b):
-            x = (a - 0.5) * 1.5 * mw
-            return C + V((x, -0.408 + 0.95 * x * x / mw * 0.55, mz + 0.022 - 0.034 * b + 0.10 * x * x)) * h
-        self.still.append(weigh(sheet(row, 14, 2, "teeth", 0.010 * h), self.order, {"head": 1.0}))
-        self.still.append(weigh(ball(C + V((0, -0.352, mz - 0.026)) * h, (mw * 0.55 * h, 0.055 * h, 0.014 * h), "tongue", sides=14), self.order, {"jaw": 1.0}))
+        def lip(x):  # where the skin of the upper lip lies: thin lips lie further back
+            ok, hit, _, _ = self.skull.ray_cast(C + V((x, -0.9, float(F.seam(np.array([x]))[0]) + 0.011)) * h, V((0, 1, 0)))
+            return (hit - C).y / h if ok else -0.40
+
+        def row(a, b):  # one calm row, wholly behind the lip and ending just under its edge, so that nothing shows between closed lips
+            x = (a - 0.5) * 1.12 * mw
+            return C + V((x, lip(x) + 0.036, float(F.seam(np.array([x]))[0]) + 0.030 - 0.031 * b)) * h
+        self.still.append(weigh(sheet(row, 14, 2, "teeth", 0.008 * h), self.order, {"head": 1.0}))
+        self.still.append(weigh(ball(C + V((0, -0.345, mz - 0.030)) * h, (mw * 0.55 * h, 0.050 * h, 0.012 * h), "tongue", sides=14), self.order, {"jaw": 1.0}))
 
     closer = {"skin": 2.1, "eye": 2.4, "hair": 1.3, "teeth": 1.5}
     iris = ("#241a14", "#6a4a2c", "#a87c48")
@@ -371,7 +392,7 @@ class Human(Villager):
 
     def brows(self, col, light=None, thick=1.0, arch=0.012, z=0.0, x0=0.050, x1=0.225, tilt=0.0, cocked=0.006, tris=420, shag=1.0):
         """One soft shape grown from the brow bone, combed outwards in strands, full at the nose and thin at the temple. It moves with the skin under it."""
-        col, light, h, C = HEX(col), HEX(light or col), self.h, np.array(self.C)
+        col, light, h, C = HEX(col), HEX(col) + (HEX(light or col) - HEX(col)) * 0.45, self.h, np.array(self.C)  # hairs, not frost
         for m, s in SIDES:
             N, P = 12, []
             for i in range(N + 1):
@@ -478,7 +499,7 @@ class Human(Villager):
             c = A + (B - A) * np.clip(k, 0, 1)[:, None]
             g = turned_[i] * S2(np.minimum(t, 1 - t) / 0.10 + 0.25)
             c = c + (W - c) * np.clip(g * (0.80 + 0.2 * np.sin(t * fine)), 0, 1)[:, None]
-            thin_ = np.exp(-(np.maximum(-hairline(p), 0) / (0.42 * rise)) ** 2) * S2((-0.10 - p[:, 1]) / 0.12) * (0.60 + 0.25 * np.sin(t * fine * w[i]))  # skin shines through at the roots
+            thin_ = np.exp(-(np.maximum(-hairline(p), 0) / (0.70 * rise)) ** 2) * S2((-0.10 - p[:, 1]) / 0.12) * (0.60 + 0.25 * np.sin(t * fine * w[i]))  # skin shines through at the roots
             c = c + (under * 0.82 - c) * np.clip(0.80 * thin_, 0, 1)[:, None]
             if curls:
                 (d1, d2), _ = (x.T for x in tree.query(p + 0.012 * np.sin(p[:, [1, 2, 0]] * 40), k=2))
@@ -628,13 +649,13 @@ class Human(Villager):
         if fs:
             t = body(p)
             for n, s in SIDES:
-                own = S2((t - fs[n](p)) / 0.060 + 0.42) * (p[:, 0] * s > 0)
+                own = S2((t - fs[n](p)) / 0.095 + 0.42) * (p[:, 0] * s > 0)
                 L = self.limb_np(n, p)
                 a = own * (1 - L["chest"])
                 W = {b: w * (1 - a) for b, w in W.items()}
                 for b in ("arm" + n, "fore" + n, "hand" + n):
                     W[b] = own * L[b]
-        self.still.append(weigh(ob, self.order, W))
+        self.still.append(weigh(ob, self.order, evened(ob, W, 10)))
         return ob
 
     def torso_np(self, p):

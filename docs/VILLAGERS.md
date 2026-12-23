@@ -14,7 +14,7 @@ morning. Nobody explains what it means.
 | **Linden**, at the Boot | The postman, all legs, a letter in the band of his cap. Ran first and never knocked | Pulled to one side by his bag |
 | **Maren** | The old keeper, white-haired. Gave her hood away and walked on with one small lamp | Small, upright, brisk |
 | **Orla** | The smith. The largest hands in the village, and the most careful | Heavy and gentle |
-| **Pim** | The trader, small, with large ears. Never sells the last of anything | Quick, a paw on his belly |
+| **Pim** | The trader, small and round-faced, with a proud moustache. Never sells the last of anything | Quick, a hand on his belly |
 | **Hale** | The builder. Lets people hang their lanterns on the frame he carries on his back | Tall, ducks under doors that are high enough |
 | **Nib** | Tiny, measures and sews, and corrects Hale | Runs, never quite arrives |
 | **Moss** | Round, bald, keeps the Warm Kettle. Hums, badly | Rolls from side to side |

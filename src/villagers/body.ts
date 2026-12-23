@@ -126,6 +126,13 @@ export class Body {
     }
   }
 
+  /** Upper arms swing without turning round themselves, or a sleeve tears at the shoulder when the elbow goes far back; what turn a pose asks for is mostly left to the elbow. */
+  private untwist(arm: Joint, fore: Joint, chest: THREE.Quaternion) {
+    const rest = a1.copy(fore.at).normalize(), now = a2.copy(fore.pos).sub(arm.pos).applyQuaternion(q1.copy(chest).invert()).normalize();
+    const swung = q2.copy(chest).multiply(q1.setFromUnitVectors(rest, now)), turn = q1.copy(swung).invert().multiply(arm.q);
+    arm.q.copy(swung).multiply(q1.setFromAxisAngle(rest, 0.5 * Math.sin(2 * Math.atan2(turn.x * rest.x + turn.y * rest.y + turn.z * rest.z, turn.w))));
+  }
+
   /** Works out every bone in the body's own space, then places them in the world with `world`. */
   solve(p: Pose, f: Face, world: THREE.Matrix4) {
     const J = this.joints, { hips, chest, head } = J, turn = (v: ArrayLike<number>, k = 1) => q1.setFromEuler(e1.set(v[0] * k, v[1] * k, v[2] * k));
@@ -146,6 +153,7 @@ export class Body {
       // elbows hang down, out and a little back; `elbow` lifts them outwards
       const lift = p.elbow[s > 0 ? 0 : 1], pole = a8.set(s * (0.35 + lift), -0.75 + lift * 0.6, -0.55).applyQuaternion(chest.q).normalize();
       this.bend(`arm${n}`, `fore${n}`, `hand${n}`, goal, pole, BACK);
+      this.untwist(arm, J[`fore${n}`], chest.q);
       const w = p[`wrist${n}`];
       hand.q.copy(J[`fore${n}`].q).multiply(q1.setFromEuler(e1.set(w[0], w[1] * s, w[2] * s)));
 

@@ -40,7 +40,7 @@ def knot(c, r, turns=2.0, deep=0.012, lean=0.6):
 # ------------------------------------------------------------------ Hearthwick
 
 def nell(v):
-    v.iris = ("#24130b", "#74451f", "#b87c44")
+    v.iris = ("#1e100a", "#55331b", "#8a5c36")
     v.head()
     v.brows("#4a3834", "#8a7870", thick=0.66, arch=0.034, z=0.036, x0=0.066, x1=0.262, tilt=-0.020, shag=0.8)
     v.hair(cap(((0, 0.045, 0.115), (0.385, 0.420, 0.330)), ((0.270, 0.02, 0.060), (0.160, 0.250, 0.215)), ((0, 0.26, -0.05), (0.27, 0.19, 0.22))), hairline((-0.45, 0.265), (-0.33, 0.225), (-0.20, 0.100), (-0.08, 0.000), (0.02, -0.06), (0.10, -0.30)),
@@ -144,7 +144,7 @@ def nib(v):
 def moss(v):
     v.iris = ("#14180e", "#4c5a30", "#828e52")
     v.head(paint=stubble("#6a6050", 0.40))
-    v.brows("#3a302c", "#6a5c52", thick=1.0, arch=0.020, z=0.012, x0=0.060, x1=0.250, tilt=-0.006, shag=1.3)
+    v.brows("#3a302c", "#6a5c52", thick=0.95, arch=0.030, z=0.024, x0=0.062, x1=0.250, tilt=-0.030, shag=1.1)
     v.hair(cap(((0.27, 0.10, -0.01), (0.140, 0.260, 0.165)), ((0, 0.27, -0.04), (0.29, 0.16, 0.18)), k=0.04), hairline((-0.45, 0.60), (-0.15, 0.26), (-0.08, 0.06), (0.02, -0.04), (0.10, -0.26)),
            (-0.52, -0.36, -0.36), (0.52, 0.56, 0.36), "#38302e", "#786c60", pole=(0, 0.0, 0.40), n=21, seed=5, depth=0.022, grey=0.35, edge=0.035)
 
@@ -168,11 +168,13 @@ def bean(v):
 def thistle(v):
     v.iris = ("#1a1e24", "#566270", "#8e9ca8")
     v.head()
-    v.brows("#a49a90", "#e4dccf", thick=1.10, arch=0.022, z=0.010, x0=0.048, x1=0.250, tilt=-0.012, shag=2.2)
+    v.brows("#a49a90", "#e4dccf", thick=1.15, arch=0.020, z=0.012, x0=0.052, x1=0.250, tilt=0.030, shag=1.8)
     v.hair(cap(((0.24, 0.13, -0.02), (0.110, 0.200, 0.175)), ((0, 0.29, -0.05), (0.24, 0.13, 0.19)), k=0.04), hairline((-0.45, 0.60), (-0.10, 0.22), (-0.03, 0.02), (0.06, -0.06), (0.12, -0.28)),
            (-0.44, -0.30, -0.40), (0.44, 0.56, 0.34), "#8c847c", "#ece4d8", pole=(0, 0.0, 0.36), n=16, seed=3, depth=0.032, edge=0.04)
-    beard(v, "#9c948a", "#f0e8dc", length=0.58, width=0.115, side=0.0, n=9, seed=8)
-    whiskers(v, "#9c948a", "#f0e8dc", drop=0.075, out=0.125, thick=0.022, up=-0.05)
+    beard(v, "#9c948a", "#f0e8dc", length=0.30, width=0.165, side=1.0, n=17, seed=8)
+    tufts = [([(s * 0.300, y, z), (s * (0.340 + 0.02 * k), y + 0.025, z + 0.030 * k), (s * (0.375 + 0.03 * k), y + 0.075, z + 0.035 * k + 0.012), (s * (0.390 + 0.045 * k), y + 0.130, z + 0.060 * k)], w)
+             for s in (-1, 1) for y, z, k, w in ((0.10, 0.125, 0.3, 1.0), (0.15, 0.190, 0.9, 1.0), (0.20, 0.140, 0.4, 1.1), (0.23, 0.060, 0.0, 1.1))]
+    v.strands(tufts, "#9c948a", "#ece4d8", width=0.062, thick=0.034, root=1.0)
 
 
 # ------------------------------------------------------------------ on the road and in the later lands
@@ -190,7 +192,7 @@ def barnaby(v):
 def ansel(v):
     v.iris = ("#120e0c", "#3e2c22", "#745640")
     v.head()
-    v.brows("#3a302e", "#7e7470", thick=1.30, arch=0.010, z=0.014, x0=0.048, x1=0.262, tilt=-0.004, shag=1.6)
+    v.brows("#3a302e", "#7e7470", thick=1.10, arch=0.010, z=0.014, x0=0.048, x1=0.262, tilt=-0.044, shag=1.6)
     v.hair(cap(((0, 0.05, 0.130), (0.375, 0.420, 0.315)), ((0.29, 0.07, 0.00), (0.140, 0.24, 0.22)), ((0, 0.28, -0.08), (0.30, 0.18, 0.24))), hairline((-0.45, 0.31), (-0.33, 0.265), (-0.21, 0.13), (-0.12, -0.02), (-0.03, -0.20), (0.10, -0.38)),
            (-0.52, -0.46, -0.48), (0.52, 0.62, 0.58), "#332a2a", "#7a6e6a", pole=(-0.05, 0.05, 0.47), n=20, seed=5, depth=0.034, grey=0.40, swirl=0.6)
     beard(v, "#362c2c", "#8c807a", length=0.36, width=0.310, side=1.25, n=17, seed=6)
@@ -277,8 +279,17 @@ def beard(v, col, light, length, width, side=1.0, n=11, seed=1):
         return A + (B - A) * np.clip(0.10 + 0.55 * g + 0.45 * S2((-0.40 - p[:, 2]) / max(length, 0.1)), 0, 1)[:, None]
 
     def weights(q):
+        # on the cheeks it goes wherever the skin under it goes, or a gap opens when they smile; what hangs goes with the jaw
         j = S2((-0.10 - q[:, 1]) / 0.20)
-        return {"jaw": 0.92 * j, "head": 1 - 0.92 * j}
+        k = S2((-0.40 + F.chin_z - q[:, 2]) / 0.10)
+        d, i = tree.query(q, k=6)
+        w = 1 / (d + 0.01)
+        w /= w.sum(1, keepdims=True)
+        W = {n: (1 - k) * (np.asarray(a)[i] * w).sum(1) for n, a in v.act.items() if n in ("jaw", "head", "neck", "mouthL", "mouthR")}
+        W["jaw"], W["head"] = W["jaw"] + k * 0.92 * j, W["head"] + k * (1 - 0.92 * j)
+        return W
+    from scipy.spatial import cKDTree
+    tree = cKDTree((points(v.skull) - np.array(v.C)) / v.h)
     v.mass(f, (-0.46, -0.66, -0.50 - length - 0.12), (0.46, 0.12, -0.06), 2400, rgb, 0.0085, weights)
 
 
@@ -348,20 +359,20 @@ WHO = dict(nell=nell, corin=corin, posy=posy, linden=linden, maren=maren, orla=o
 
 FACES = {
     "nell": Face(skull=(0.318, 0.365, 0.262), crown=-0.030, forehead=(0.265, 0.20, 0.17), face_w=1.16, jaw_w=0.336, jaw_z=-0.29, cheek=0.155, cheek_z=-0.030, cheekbone=0.100, jowl=1.55, under=1.55, chin=(0.088, 0.075, 0.052), chin_z=0.022,
-                 eye_x=0.158, eye_y=-0.262, eye_r=0.112, up=27, low=17, wide=51, slant=-2.0, hood=1.15, bag=1.05, iris=43, brow=0.048, brow_z=0.140, brow_out=0.016, nose_w=0.060, nose_l=-0.030, nose_out=-0.026, tip=0.080, tip_z=0.030, wing=0.050, bridge=0.036, hump=-0.022,
-                 mouth_w=0.138, mouth_z=-0.278, corner=0.014, lip_up=0.016, lip_low=0.028, muzzle=0.150, muzzle_y=-0.018, fold=1.3, ear=0.90, ear_z=-0.06, neck=0.235, neck_y=0.09, bend=dict(nose=0.010, side=0.007, mouth=-0.006, smirk=0.010)),
+                 eye_x=0.158, eye_y=-0.262, eye_r=0.112, up=23, low=15, wide=51, slant=-2.0, hood=1.15, bag=1.05, iris=43, brow=0.048, brow_z=0.140, brow_out=0.016, nose_w=0.060, nose_l=-0.030, nose_out=-0.026, tip=0.080, tip_z=0.030, wing=0.050, bridge=0.036, hump=-0.022,
+                 mouth_w=0.138, mouth_z=-0.278, corner=0.022, lip_up=0.016, lip_low=0.028, muzzle=0.150, muzzle_y=-0.018, fold=1.3, ear=0.90, ear_z=-0.06, neck=0.235, neck_y=0.09, bend=dict(nose=0.010, side=0.007, mouth=-0.006, smirk=0.010)),
     "corin": Face(skull=(0.280, 0.365, 0.325), forehead=(0.220, 0.20, 0.25), face_w=0.90, jaw_w=0.208, jaw_z=-0.33, cheek=0.070, cheekbone=0.092, chin=(0.072, 0.070, 0.070), chin_z=-0.045, eye_x=0.124, eye_y=-0.268, eye_r=0.087, up=21, low=17, slant=-8, hood=1.25, bag=1.15, iris=42,
                   brow=0.046, brow_z=0.112, brow_out=0.018, nose_w=0.040, nose_l=0.040, nose_out=0.050, tip=0.052, wing=0.036, bridge=0.034, hump=0.034, mouth_w=0.118, mouth_z=-0.345, corner=-0.010, lip_up=0.012, lip_low=0.019, muzzle=0.105, fold=1.25, ear=1.02, ear_z=-0.03, ear_out=13, neck=0.135, bend=dict(nose=-0.014, side=-0.006, mouth=0.006)),
     "posy": Face(skull=(0.350, 0.385, 0.300), crown=0.005, forehead=(0.285, 0.215, 0.20), face_w=1.05, jaw_w=0.270, jaw_z=-0.26, cheek=0.150, cheek_z=-0.010, cheekbone=0.080, chin=(0.066, 0.062, 0.045), chin_z=0.060, eye_x=0.162, eye_y=-0.258, eye_r=0.114, up=25, low=20, slant=2, iris=46,
                  brow=0.034, brow_z=0.135, nose_w=0.034, nose_l=-0.030, nose_out=-0.055, tip=0.050, tip_z=0.012, wing=0.028, bridge=0.026, hump=-0.034, mouth_w=0.108, mouth_z=-0.272, corner=0.016, lip_up=0.013, lip_low=0.020, muzzle=0.120, muzzle_y=-0.02, fold=0.3, ear=0.85, ear_z=-0.05, ear_out=16, neck=0.130, bend=dict(nose=0.006, mouth=0.008, smirk=0.016)),
     "linden": Face(skull=(0.332, 0.360, 0.268), forehead=(0.262, 0.20, 0.18), face_w=1.0, jaw_w=0.218, jaw_z=-0.30, cheek=0.085, cheekbone=0.094, chin=(0.064, 0.060, 0.050), chin_z=0.015, chin_y=0.022, eye_x=0.160, eye_y=-0.262, eye_r=0.116, up=28, low=20, slant=-2, iris=43, hood=0.4, brow=0.040, brow_z=0.125,
                    nose_w=0.050, nose_l=0.004, nose_out=0.004, tip=0.058, tip_z=0.008, wing=0.044, bridge=0.036, hump=0.004, mouth_w=0.130, mouth_z=-0.312, corner=-0.004, lip_up=0.021, lip_low=0.030, muzzle=0.125, muzzle_y=0.012, fold=0.5, ear=1.15, ear_out=20, ear_z=-0.04, neck=0.125, bend=dict(nose=0.006, side=0.006, mouth=-0.010)),
-    "maren": Face(skull=(0.315, 0.365, 0.275), forehead=(0.255, 0.205, 0.20), face_w=0.98, jaw_w=0.212, jaw_z=-0.27, cheek=0.084, cheek_z=-0.040, cheekbone=0.118, jowl=1.25, under=0.8, chin=(0.060, 0.062, 0.044), chin_z=0.062, chin_y=-0.040, eye_x=0.138, eye_y=-0.246, eye_r=0.094, up=19, low=13, slant=-5, hood=1.6, bag=2.0, iris=44,
-                  brow=0.042, brow_z=0.118, brow_out=0.008, nose_w=0.040, nose_l=0.022, nose_out=0.030, tip=0.050, tip_z=0.008, wing=0.032, bridge=0.028, hump=-0.012, mouth_w=0.112, mouth_z=-0.292, corner=0.012, lip_up=0.006, lip_low=0.011, muzzle=0.108, muzzle_y=-0.022, fold=2.2, ear=1.50, ear_z=-0.05, neck=0.130, bend=dict(nose=0.008, side=-0.006, smirk=0.012)),
+    "maren": Face(skull=(0.315, 0.365, 0.275), forehead=(0.255, 0.205, 0.20), face_w=0.98, jaw_w=0.212, jaw_z=-0.27, cheek=0.11, cheek_z=-0.040, cheekbone=0.118, jowl=0, under=0.8, chin=(0.060, 0.062, 0.044), chin_z=0.062, chin_y=-0.040, eye_x=0.138, eye_y=-0.246, eye_r=0.094, up=25, low=15, slant=-5, hood=0.8, bag=1.1, iris=44,
+                  brow=0.042, brow_z=0.118, brow_out=0.008, nose_w=0.046, nose_l=0.022, nose_out=0.008, tip=0.062, tip_z=0.02, wing=0.038, bridge=0.028, hump=-0.012, mouth_w=0.112, mouth_z=-0.292, corner=0.012, lip_up=0.01, lip_low=0.018, muzzle=0.108, muzzle_y=-0.006, fold=1.3, ear=1.05, ear_z=-0.05, neck=0.130, bend=dict(nose=0.008, side=-0.006, smirk=0.012)),
     "orla": Face(skull=(0.322, 0.375, 0.282), forehead=(0.265, 0.205, 0.19), face_w=1.12, jaw_w=0.300, jaw_z=-0.32, cheek=0.130, cheekbone=0.112, under=0.5, chin=(0.098, 0.080, 0.062), chin_z=0.000, eye_x=0.160, eye_y=-0.266, eye_r=0.098, up=23, low=17, slant=2, hood=0.8, bag=0.4, iris=43, brow=0.050, brow_z=0.120, brow_out=0.018,
                  nose_w=0.066, nose_l=0.000, nose_out=-0.010, tip=0.068, wing=0.056, bridge=0.046, hump=-0.004, mouth_w=0.150, mouth_z=-0.312, corner=0.006, lip_up=0.024, lip_low=0.034, muzzle=0.150, fold=0.7, ear=0.90, neck=0.195, neck_y=0.09, bend=dict(nose=0.012, side=0.005, smirk=0.008)),
-    "pim": Face(skull=(0.320, 0.370, 0.290), forehead=(0.260, 0.205, 0.215), face_w=0.98, jaw_w=0.215, jaw_z=-0.28, cheek=0.105, cheek_z=0.010, cheekbone=0.098, chin=(0.056, 0.058, 0.046), chin_z=0.035, chin_y=0.015, eye_x=0.140, eye_y=-0.266, eye_r=0.104, up=27, low=17, slant=3, hood=0.7, bag=0.8, iris=42, brow=0.040, brow_z=0.128,
-                nose_w=0.040, nose_l=0.014, nose_out=0.052, tip=0.050, tip_z=0.012, wing=0.034, bridge=0.029, hump=0.006, mouth_w=0.112, mouth_z=-0.318, corner=0.016, lip_up=0.012, lip_low=0.020, muzzle=0.105, fold=1.0, ear=1.62, ear_out=30, ear_z=0.000, neck=0.120, bend=dict(nose=0.010, side=0.006, smirk=0.016)),
+    "pim": Face(skull=(0.320, 0.370, 0.290), forehead=(0.260, 0.205, 0.215), face_w=1.07, jaw_w=0.268, jaw_z=-0.28, cheek=0.14, cheek_z=-0.02, cheekbone=0.098, chin=(0.056, 0.058, 0.046), chin_z=0.035, chin_y=0.015, eye_x=0.140, eye_y=-0.266, eye_r=0.104, up=27, low=17, slant=3, hood=0.6, bag=0.8, iris=42, brow=0.040, brow_z=0.128,
+                nose_w=0.048, nose_l=-0.014, nose_out=-0.012, tip=0.062, tip_z=0.02, wing=0.04, bridge=0.029, hump=-0.014, mouth_w=0.112, mouth_z=-0.318, corner=0.016, lip_up=0.012, lip_low=0.020, muzzle=0.105, fold=0.6, ear=1.08, ear_out=18, ear_z=-0.03, neck=0.135, jowl=0.6, under=0.6, bend=dict(nose=0.010, side=0.006, smirk=0.016)),
     "hale": Face(skull=(0.305, 0.370, 0.290), forehead=(0.245, 0.20, 0.20), face_w=1.0, jaw_w=0.262, jaw_z=-0.37, cheek=0.085, cheekbone=0.106, chin=(0.105, 0.080, 0.070), chin_z=-0.055, eye_x=0.138, eye_y=-0.262, eye_r=0.090, up=21, low=16, slant=-3, hood=1.0, bag=0.6, iris=42, brow=0.056, brow_z=0.106, brow_out=0.026,
                  nose_w=0.054, nose_l=0.046, nose_out=0.018, tip=0.064, wing=0.046, bridge=0.044, hump=0.014, mouth_w=0.128, mouth_z=-0.352, corner=0.004, lip_up=0.015, lip_low=0.024, muzzle=0.125, fold=0.8, ear=1.0, ear_out=10, neck=0.185, bend=dict(nose=-0.010, side=0.006)),
     "nib": Face(skull=(0.312, 0.345, 0.245), crown=-0.03, forehead=(0.262, 0.205, 0.16), face_w=1.0, jaw_w=0.182, jaw_z=-0.27, cheek=0.112, cheek_z=0.012, cheekbone=0.106, chin=(0.050, 0.056, 0.046), chin_z=0.030, chin_y=-0.012, eye_x=0.166, eye_y=-0.250, eye_r=0.100, up=24, low=16, slant=10, iris=45, hood=0.3, brow=0.034, brow_z=0.138,
@@ -372,8 +383,8 @@ FACES = {
                   nose_w=0.056, nose_l=-0.008, nose_out=-0.022, tip=0.060, wing=0.048, bridge=0.036, hump=-0.018, mouth_w=0.136, mouth_z=-0.302, corner=0.014, lip_up=0.023, lip_low=0.032, muzzle=0.135, fold=0.8, ear=0.88, neck=0.150, bend=dict(nose=-0.006, side=0.006, smirk=0.008)),
     "bean": Face(skull=(0.362, 0.390, 0.300), crown=0.005, forehead=(0.300, 0.22, 0.205), face_w=1.10, jaw_w=0.292, jaw_z=-0.25, cheek=0.165, cheek_z=-0.020, cheekbone=0.070, chin=(0.060, 0.056, 0.040), chin_z=0.085, under=0.7, eye_x=0.170, eye_y=-0.262, eye_r=0.117, up=26, low=21, slant=0, iris=47, brow=0.030, brow_z=0.140,
                  nose_w=0.038, nose_l=-0.040, nose_out=-0.075, tip=0.046, tip_z=0.000, wing=0.032, bridge=0.026, hump=-0.040, mouth_w=0.092, mouth_z=-0.262, corner=0.004, lip_up=0.018, lip_low=0.024, muzzle=0.115, muzzle_y=-0.028, fold=0.2, ear=0.80, ear_out=14, neck=0.120, bend=dict(nose=0.004, mouth=0.006)),
-    "thistle": Face(skull=(0.300, 0.375, 0.305), forehead=(0.240, 0.205, 0.225), face_w=0.94, jaw_w=0.205, jaw_z=-0.32, cheek=0.060, cheekbone=0.104, jowl=0.8, chin=(0.068, 0.066, 0.060), chin_z=-0.010, chin_y=-0.024, eye_x=0.134, eye_y=-0.256, eye_r=0.088, up=17, low=13, slant=-5, hood=1.9, bag=1.6, iris=42, brow=0.054, brow_z=0.100, brow_out=0.030,
-                    nose_w=0.052, nose_l=0.044, nose_out=0.042, tip=0.066, tip_z=-0.012, wing=0.046, bridge=0.038, hump=0.026, mouth_w=0.112, mouth_z=-0.345, corner=-0.012, lip_up=0.009, lip_low=0.017, muzzle=0.105, fold=1.7, ear=1.35, ear_out=17, neck=0.115, bend=dict(nose=0.016, side=0.008, mouth=-0.008)),
+    "thistle": Face(skull=(0.300, 0.375, 0.305), forehead=(0.240, 0.205, 0.225), face_w=1.06, jaw_w=0.268, jaw_z=-0.32, cheek=0.115, cheekbone=0.104, jowl=0.6, chin=(0.085, 0.072, 0.060), chin_z=-0.010, chin_y=-0.024, eye_x=0.134, eye_y=-0.256, eye_r=0.096, up=24, low=15, slant=1, hood=0.8, bag=1.0, iris=42, brow=0.054, brow_z=0.100, brow_out=0.030,
+                    nose_w=0.056, nose_l=0.004, nose_out=-0.004, tip=0.07, tip_z=0.012, wing=0.046, bridge=0.04, hump=-0.006, mouth_w=0.112, mouth_z=-0.345, corner=-0.012, lip_up=0.012, lip_low=0.017, muzzle=0.105, fold=0.9, ear=1.1, ear_out=14, neck=0.135, bend=dict(nose=0.016, side=0.008, mouth=-0.008)),
     "barnaby": Face(skull=(0.345, 0.375, 0.300), forehead=(0.290, 0.21, 0.21), face_w=1.14, jaw_w=0.318, jaw_z=-0.29, cheek=0.160, cheek_z=-0.005, cheekbone=0.106, jowl=1.4, under=1.5, chin=(0.082, 0.070, 0.050), chin_z=0.030, eye_x=0.158, eye_y=-0.258, eye_r=0.100, up=20, low=11, slant=-3, hood=1.3, bag=1.5, iris=43, brow=0.050, brow_z=0.118, brow_out=0.016,
                     nose_w=0.066, nose_l=-0.014, nose_out=0.004, tip=0.090, tip_z=0.006, wing=0.056, bridge=0.036, hump=-0.020, mouth_w=0.140, mouth_z=-0.312, corner=0.020, lip_up=0.011, lip_low=0.024, muzzle=0.145, fold=1.3, ear=1.12, ear_out=12, neck=0.215, neck_y=0.09, bend=dict(nose=-0.008, side=0.006, smirk=0.010)),
     "ansel": Face(skull=(0.330, 0.375, 0.280), forehead=(0.275, 0.205, 0.18), face_w=1.18, jaw_w=0.345, jaw_z=-0.32, cheek=0.140, cheek_z=0.000, cheekbone=0.122, chin=(0.115, 0.080, 0.062), chin_z=-0.010, eye_x=0.158, eye_y=-0.252, eye_r=0.090, up=19, low=13, slant=-3, hood=1.4, bag=1.0, iris=43, brow=0.062, brow_z=0.106, brow_out=0.034,

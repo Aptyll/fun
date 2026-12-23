@@ -164,7 +164,7 @@ def moss():
     for s in (-1, 1):
         v.by(ball((s * 0.036, -0.124, 1.052), (0.030, 0.012, 0.019), "berry", (0, s * 14, 0), 12), "chest")
     v.hands(slim=1.12, claw=0.42, rough=0.95, tris=620)
-    flatcap(v, "trouser", rx=0.330, ry=0.350, y=0.045, z=0.285, tilt=-9)
+    flatcap(v, "trouser", rx=0.362, ry=0.410, y=0.050, z=0.232, tilt=-10)
     return v
 
 

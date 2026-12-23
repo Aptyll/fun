@@ -33,9 +33,9 @@ def corin():
     B = Trunk([(0.46, 0.165, 0.150, 0.0), (0.80, 0.168, 0.148, 0.0), (0.94, 0.160, 0.132, 0.002), (1.08, 0.150, 0.120, 0.002), (1.22, 0.172, 0.126, 0.004), (1.33, 0.160, 0.108, 0.010), (1.42, 0.080, 0.080, 0.006)])
     v.boots("boot", high=0.34, w=1.0, long=1.12)
     trousers(v, "trouser", (0.092, 0.070, 0.060), low=0.31, seed=3, baggy=0.012)
-    garment(v, B, "linen", None, 0.006, (0.86, 1.43), tris=700)
-    garment(v, B, "lining", None, 0.018, (0.86, 1.30), gap=[(0.86, 0), (1.05, 0), (1.31, 34)], tris=900, inner=0.004)
-    studs(v, B, [(2, h) for h in (0.90, 0.97, 1.04)], 0.022, 0.011)
+    garment(v, B, "linen", None, 0.002, (0.86, 1.43), tris=700)
+    garment(v, B, "lining", None, 0.014, (0.86, 1.28), gap=[(0.86, 0), (1.05, 0), (1.31, 34)], tris=1500, inner=0.004)
+    studs(v, B, [(2, h) for h in (0.90, 0.97, 1.04)], 0.012, 0.011)
     # the coat: wide in the shoulders, sleeves over the knuckles
     arms = sleeves(v, [0.086, 0.074, 0.066, 0.064, 0.068], 0.0, 1.03, crease=0.012, bunch=0.010, seed=2)
     garment(v, B, "coat", arms, 0.042, (0.90, 1.44), gap=[(0.88, 20), (1.06, 20), (1.24, 27), (1.36, 46), (1.45, 70)], tris=3600, wrinkle=0.008, inner=-0.004, seed=5)

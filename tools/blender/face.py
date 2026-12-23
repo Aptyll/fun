@@ -139,11 +139,11 @@ class Face:
         nose = blend(0.022, nose, both(ball((k.nose_w * 1.12, -0.418 - k.nose_out * 0.7, nz - 0.014), (k.wing * 0.90, k.wing * 1.35, k.wing * 0.92))), ball((0, -0.430 - k.nose_out * 0.6, nz - 0.032), (0.020, 0.050, 0.020)))
         head = blend(0.048, head, nose)
         head = carve(0.010, head, both(ball((k.nose_w * 0.66, -0.440 - k.nose_out * 0.8, nz - 0.046), (0.0145, 0.026, 0.017))))
-        # mouth: two lips with volume, corners which sink into the cheek
+        # mouth: two lips with volume, corners which sink into the cheek; thin ones lie closer together, or there would be a hole between them
         mz, mw = k.mouth_z, k.mouth_w
         yl, yc = -0.424, -0.350
-        up = blend(0.016, both(limb((0.022, yl - 0.004, mz + 0.022), (mw * 0.96, yc + 0.004, mz + k.corner + 0.002), k.lip_up, 0.006)), ball((0, yl, mz + 0.016), k.lip_up * 0.92))
-        low = both(limb((0.012, yl + 0.004, mz - 0.026), (mw * 0.88, yc + 0.004, mz + k.corner - 0.006), k.lip_low, 0.009))
+        up = blend(0.016, both(limb((0.022, yl - 0.004, mz + min(0.022, k.lip_up + 0.004)), (mw * 0.96, yc + 0.004, mz + k.corner + 0.002), k.lip_up, 0.006)), ball((0, yl, mz + min(0.016, k.lip_up * 0.92 - 0.001)), k.lip_up * 0.92))
+        low = both(limb((0.012, yl + 0.004, mz - min(0.026, k.lip_low + 0.002)), (mw * 0.88, yc + 0.004, mz + k.corner - 0.006), k.lip_low, 0.009))
         head = blend(0.020, head, up)
         head = blend(0.018, head, low)
         head = carve(0.030, head, both(ball((mw * 1.07, front(head, mw * 1.07, mz + k.corner) - 0.007, mz + k.corner), (0.013, 0.011, 0.012))), limb((0, yl - 0.020, mz + 0.062), (0, yl - 0.022, mz + 0.090), 0.010 * k.philtrum, 0.008 * k.philtrum), ball((0, -0.442, mz - 0.072), (0.070, 0.026, 0.016)))
