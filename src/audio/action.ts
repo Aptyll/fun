@@ -7,7 +7,10 @@ import { pathDist, TELEPORTER } from '../world/layout';
 import { mixer } from './mixer';
 import { sounds, type SoundName } from './sounds';
 
-const SWINGS: Record<string, SoundName> = { slash: 'swing.light', backslash: 'swing.light', slam: 'swing.heavy', whirl: 'swing.spin', leap: 'swing.heavy', wave: 'swing.heavy' };
+const SWINGS: Record<string, SoundName> = { slash: 'swing.light', backslash: 'swing.light', slam: 'swing.heavy', whirl: 'swing.spin', leap: 'swing.heavy', wave: 'swing.heavy',
+  reap: 'swing.heavy', fell: 'swing.heavy', nick: 'swing.light', flick: 'swing.light', flurry: 'swing.light', pierce: 'swing.light' };
+/** Semitones. A slim blade whistles, a broad one drones. */
+const PITCH: Record<string, number> = { backslash: 1.5, reap: -4, fell: -3, nick: 4, flick: 5.5, flurry: 5, pierce: 7 };
 const BREAKS: Record<Surface, SoundName> = { metal: 'break.metal', stone: 'break.stone', leaf: 'break.leaf', ember: 'break.wood', arcane: 'break.arcane', wood: 'break.wood', clay: 'break.pot' };
 const SPARED = new Set(['gatewarden']); // beaten without breaking
 const LANDING = 0.38; // seconds into a dodge when the feet are down again
@@ -51,6 +54,7 @@ export class ActionSounds {
     });
     fight.on('swing', ({ move, at }) => { 
       if (move === 'slam' || move === 'leap') sounds.play('slam', { at });
+      if (move === 'fell') sounds.play('slam', { at, pitch: -3, gain: 1.5 });
       if (move === 'wave') sounds.play('wave');
     });
     fight.on('evade', ({ target }) => { if (target === hero && this.rolled >= 0 && !this.slipped) { this.slipped = true; sounds.play('swing.light', { pitch: 7, gain: 2 }); } });
@@ -76,7 +80,7 @@ export class ActionSounds {
 
     // the rush of air belongs to the moving edge, so it follows the blade and not the button, at any attack speed
     const cutting = hero.swing > 0.02;
-    if (cutting && !this.cutting && hero.doing && SWINGS[hero.doing]) sounds.play(SWINGS[hero.doing], { pitch: hero.doing === 'backslash' ? 1.5 : 0 });
+    if (cutting && !this.cutting && hero.doing && SWINGS[hero.doing]) sounds.play(SWINGS[hero.doing], { pitch: PITCH[hero.doing] ?? 0 });
     this.cutting = cutting;
 
     if (this.rolled >= 0 && (this.rolled += dt) >= LANDING) { this.rolled = -1; sounds.play('land'); this.step(map, 3); }
