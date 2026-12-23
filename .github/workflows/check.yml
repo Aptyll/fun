@@ -1,4 +1,5 @@
-# Builds every pull request and plays the result: see tools/check.mjs. Pushes to main run the same check in pages.yml, before publishing.
+# A first look at every pull request: it builds, starts and plays. The whole check (tools/check.mjs) runs in the merge line, before anything gets into main,
+# because running it for every push too took all of GitHub's machines and the line had to wait for one. Started by hand, this runs the whole check.
 name: Check
 on:
   pull_request:
@@ -24,7 +25,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm install --no-save --ignore-scripts playwright-core@1.63.0 # drives the Chrome that GitHub's machines come with
-      - run: npm run check
+      - run: npm run check -- ${{ github.event_name == 'pull_request' && 'live' || '' }}
         env:
           CHECK_BROWSER: chrome
       - uses: actions/upload-artifact@v7
