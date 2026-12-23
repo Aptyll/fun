@@ -46,3 +46,6 @@ export const PLACE = {
   /** Metres from `home` at which it wakes, and from the arena's middle at which it gives up. */
   wake: 9.5, leash: 17,
 };
+
+/** Its name among the finds, once the hero has freed it. */
+export const FREED = 'boss/snuffer';
