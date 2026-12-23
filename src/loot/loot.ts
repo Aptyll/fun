@@ -20,6 +20,7 @@ export interface DropOptions {
   /** At least this good. */ best?: Rarity;
   /** Exactly this. */ rarity?: Rarity;
   slot?: Slot;
+  /** Land right on the spot instead of somewhere beside it. */ exact?: boolean;
   /** Where it flies out from, such as an open lid. Default: just above the landing spot. */ from?: THREE.Vector3;
   /** A finished item instead of a random one. */ item?: Item;
 }
@@ -65,7 +66,8 @@ export class Loot {
     gear.sinceDrop = 0;
     // land beside the spot, never inside a wall or over the edge, and apart from what already lies there
     const spot = new THREE.Vector3();
-    for (let n = 0; n < 8; n++) {
+    if (o.exact) spot.set(at.x, floorAt(at.x, at.z), at.z);
+    else for (let n = 0; n < 8; n++) {
       const a = Math.random() * 6.283, d = 0.7 + Math.random() * 0.5 + n * 0.12, p = { x: at.x, z: at.z };
       for (let k = 0; k < 6; k++) glide(p, (Math.sin(a) * d) / 6, (Math.cos(a) * d) / 6);
       spot.set(p.x, floorAt(p.x, p.z), p.z);

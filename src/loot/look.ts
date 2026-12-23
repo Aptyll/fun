@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { iconUrl, lying } from '../items/art';
+import { iconUrl, loadBlades, lying } from '../items/art';
 import { patch } from '../render/material';
-import type { Assets, Kit } from '../world/assets';
+import { loadGear, type Assets, type Kit } from '../world/assets';
 import type { Rarity } from '../world/combatfx';
 import { slotOf, type Item, type Kind, type Slot } from './items';
 
@@ -44,17 +44,28 @@ export class Look {
   private studio?: { scene: THREE.Scene; camera: THREE.OrthographicCamera; target: THREE.WebGLRenderTarget };
   private groundMats = new Map<string, THREE.Material>();
 
-  /** `blades` holds finished looks by kind and rarity (src/items/art.ts); `kit` holds one plain shape per kind for everything else. */
-  constructor(private A: Assets, private kit: Kit, private blades: Kit, private renderer: THREE.WebGLRenderer, private outfit: Outfit) {
+  /** Finished looks by kind and rarity (src/items/art.ts), and one plain shape per kind for everything else. They arrive after play has begun. */
+  private blades?: Kit; private kit?: Kit;
+  private arrival?: Promise<void>;
+
+  constructor(private A: Assets, private renderer: THREE.WebGLRenderer, private outfit: Outfit) {
     const opts = { abyss: true, hero: true }, cloth = dyeable(A.hero.mat, this.wornPaint, 'dye', opts), plate = dyeable(A.hero.mat, this.wornPaint, 'plate', opts);
     outfit.cloth.forEach((m) => { m.material = cloth; });
     outfit.plates.forEach((m) => { m.material = plate; });
   }
 
+  /** Downloads the models, once. Until it is done the hero keeps the ember sword and drops show only their light. */
+  ready(): Promise<void> {
+    this.arrival ??= Promise.all([loadGear(), loadBlades()]).then(([kit, blades]) => { this.kit = kit; this.blades = blades; });
+    this.arrival.catch(() => { this.arrival = undefined; }); // tried again the next time something needs it
+    return this.arrival;
+  }
+
   private model({ kind, rarity }: { kind: Kind; rarity?: Rarity }): { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial } {
-    const made = this.blades.geo[`${kind}-${rarity}`];
-    if (made) return { geo: made, mat: this.blades.mat };
-    return kind === 'greatsword' ? { geo: this.A.hero.geo.sword, mat: this.A.hero.mat } : { geo: this.kit.geo[kind], mat: this.kit.mat };
+    const made = this.blades?.geo[`${kind}-${rarity}`];
+    if (made) return { geo: made, mat: this.blades!.mat };
+    const plain = this.kit?.geo[kind];
+    return plain ? { geo: plain, mat: this.kit!.mat } : { geo: this.A.hero.geo.sword, mat: this.A.hero.mat };
   }
 
   /** Shows what the hero wears. */
@@ -67,6 +78,13 @@ export class Look {
 
   /** A model to lie on the ground, about life size. */
   lying(item: Item): THREE.Object3D {
+    if (this.kit) return this.pose(item);
+    const g = new THREE.Group();
+    this.ready().then(() => g.add(this.pose(item)), () => {});
+    return g;
+  }
+
+  private pose(item: Item): THREE.Object3D {
     const finished = lying(`${item.kind}-${item.rarity}`);
     if (finished) return finished;
     const { geo, mat } = this.model(item), slot = slotOf(item), g = new THREE.Group();
@@ -87,18 +105,18 @@ export class Look {
 
   /** The small lamp that keeps the hero company. */
   companion() {
-    const m = new THREE.Mesh(this.kit.geo.lantern, this.kit.mat);
-    m.scale.setScalar(0.62);
-    m.castShadow = true;
-    return m;
+    const o = new THREE.Group();
+    o.scale.setScalar(0.62);
+    this.ready().then(() => { const m = new THREE.Mesh(this.kit!.geo.lantern, this.kit!.mat); m.castShadow = true; o.add(m); }, () => {});
+    return o;
   }
 
-  /** Address of a square picture of the item. Drawn from its model the first time it is asked for. */
+  /** Address of a square picture of the item, or '' while its model is still on the way. Drawn from the model the first time it is asked for. */
   picture(item: Item): string {
     const key = `${item.kind}-${item.rarity}`;
-    let url = this.pictures.get(key);
-    if (!url) this.pictures.set(key, (url = iconUrl(key) ?? this.draw(item)));
-    return url;
+    let url = this.pictures.get(key) ?? iconUrl(key);
+    if (!url && this.kit) this.pictures.set(key, (url = this.draw(item)));
+    return url ?? '';
   }
 
   private draw(item: Item) {

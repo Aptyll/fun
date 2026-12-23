@@ -82,10 +82,13 @@ export class GearScreen {
     root.append(head, this.worn, this.totals, this.bag, this.card);
     root.addEventListener('contextmenu', (e) => e.preventDefault());
     root.addEventListener('keydown', (e) => { if (/^Arrow/.test(e.code)) { e.preventDefault(); this.step(e.code); } else if (e.code === 'Delete' || e.code === 'KeyX') this.melt(this.shown); });
-    gear.watch(() => { if (this.open) this.draw(); });
+    gear.watch(() => this.refresh());
   }
 
   get open() { return isOpen(this.root); }
+
+  /** Draws again if open, for example once pictures have arrived. */
+  refresh() { if (this.open) this.draw(); }
 
   /** Share of the window it covers, or 0 where it covers everything. */
   get cover() { const w = this.root.offsetWidth / innerWidth; return w < 0.75 ? w : 0; }
@@ -144,7 +147,7 @@ export class GearScreen {
     const i = this.at(place);
     if (!i) return;
     this.shown = place;
-    if (typeof place === 'number') { this.shown = slotOf(i); this.gear.wear(i); } else this.gear.temper(i);
+    if (typeof place === 'number') this.gear.wear(i); else this.gear.temper(i); // the card stays with the same place, where the old item now lies
   }
 
   private melt(place: Slot | number) {
@@ -171,7 +174,7 @@ export class GearScreen {
       if (!i) { b.setAttribute('aria-label', typeof place === 'number' ? 'Empty' : `${SLOT_NAME[place]}: empty`); continue; }
       const img = el('img');
       img.src = this.look.picture(i); img.alt = '';
-      b.append(img);
+      if (img.getAttribute('src')) b.append(img);
       if (i.temper) b.append(el('b', '', `+${i.temper}`));
       b.setAttribute('aria-label', `${nameOf(i)}, ${i.rarity}`);
     }

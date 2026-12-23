@@ -31,13 +31,3 @@ export function any() {
 export function wipe() {
   try { for (const k of Object.keys(localStorage)) if (k.startsWith(PREFIX)) localStorage.removeItem(k); } catch { /* nothing stored */ }
 }
-
-/** Things that happened once and stay so, by text id: 'autumn/chest-3', 'autumn/gatewarden'. */
-export const marks = (() => {
-  let set: Set<string> | undefined;
-  const all = () => (set ??= new Set([read('marks')].flat().filter((s): s is string => typeof s === 'string')));
-  return {
-    has: (id: string) => all().has(id),
-    add(id: string) { if (!all().has(id)) { all().add(id); write('marks', [...all()]); } },
-  };
-})();

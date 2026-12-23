@@ -15,6 +15,9 @@ import { mixer } from './audio/mixer';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { setupLoot } from './loot';
+import { type Find, Props } from './props/props';
+import { read, write } from './game/save';
+import { found } from './props/found';
 import { Fall } from './game/fall';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
@@ -30,6 +33,8 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
 const previewFx = query.has('fx') || import.meta.env.VITE_FX === '1'; // practice targets for combat effects
 const still = query.has('still'); // frames are requested one at a time by tools/shots.mjs
+
+const keep = !previewFx && !still; // practice never touches saved progress
 
 const renderer = (() => {
   try {
@@ -132,6 +137,11 @@ async function start() {
   });
   fx.add(hero.effects);
 
+  const find = (f: Find) => { loot.loot.drop(f.to, { chance: f.chance, best: f.best, from: f.from, exact: true }); }; // what breakables and chests let go
+  if (keep) { const ids = read('found'); if (Array.isArray(ids)) found.fill(ids.filter((id) => typeof id === 'string')); found.keep = (all) => write('found', all); }
+  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find) : null);
+  let props = await furnish();
+
   resize();
   addEventListener('resize', resize);
 
@@ -142,7 +152,7 @@ async function start() {
   input.add(new Desktop(input, canvas, camera));
   onScreens(() => { input.paused = busy(); });
   input.on('pause', back);
-  const loot = await setupLoot({ A, renderer, scene, camera, fight, combat, hero, input, keep: !previewFx && !still }), { screen } = loot;
+  const loot = setupLoot({ A, renderer, scene, camera, fight, combat, hero, input, keep }), { screen } = loot;
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero, loot.loot) : null;
   // attacks go where the device points; left alone, the hero picks what is in front. A dodge goes the way he is walking
   const strike = (m: Move | 'attack') => {
@@ -184,6 +194,7 @@ async function start() {
     const dt = THREE.MathUtils.clamp(t - ticked, 0, 0.05);
     ticked = t;
     preview?.update(dt, t);
+    props?.update(dt, t, hero);
     combat.update(dt, t);
     warnings.update(t);
     kick.copy(combat.kick);
@@ -201,11 +212,14 @@ async function start() {
   let armed = true, travelling = false; // armed: the hero has been off the pad since the last jump
   const travel = async (next: MapDef) => {
     await loadAssets(next.skin); // download before letting go of the old map, so a lost connection leaves it standing
-    warnings.clear();
     loot.leave();
+    props?.dispose();
+    combat.clear();
+    warnings.clear();
     world.dispose();
     world = await World.load(next, pipe);
     enter();
+    props = await furnish();
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     home = next.arrive;
     input.reset(); armed = false;
@@ -243,9 +257,10 @@ async function start() {
   };
 
   if (still) {
+    await loot.look.ready(); // test pictures must not depend on the download
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, skills, fall, input, combat, warnings, fight, loot, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, loot, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -286,7 +301,7 @@ async function start() {
 
   mixer.listen();
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, mixer, music, input, get map() { return world.map.id; } } });
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, loot, hero, fight, mixer, music, input, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false, drawn = 0;
@@ -302,7 +317,7 @@ async function start() {
     const held = screen.open ? 0 : dt; // the fight and the day wait while the gear screen is open
     portal(held);
     input.update(hero.pos);
-    if (input.isHeld('attack')) strike('attack');
+    if (input.isHeld('attack', 260)) strike('attack');
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     loot.update(held, t);
     healthBar.update(dt, t);

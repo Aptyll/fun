@@ -58,7 +58,7 @@ export class Powers {
         this.waves.push({ at: at.clone(), way, left: POWER.wave.range, damage: POWER.wave.damage * this.has.wave, struck: new Set() });
       }
       if (move === 'whirl' && this.has.gather) {
-        fx.burst(hero.pos.clone(), POWER.gather.range * 0.8);
+        fx.nova(hero.pos.clone(), POWER.gather.range * 0.8);
         for (const f of fight.within('enemy', hero.pos, POWER.gather.range)) {
           const d = Math.hypot(f.pos.x - hero.pos.x, f.pos.z - hero.pos.z);
           if (d > 1.8) this.strike(f, 'gale', POWER.gather.damage * this.has.gather, 0.7, -Math.min(14, d * 4.2)); // a negative push pulls
@@ -69,7 +69,7 @@ export class Powers {
       if (h.target.side !== 'enemy' || !this.has.measure) return;
       const { pos } = h.target, s = this.has.measure;
       this.later.push({ at: this.time + 0.16, run: () => { // a beat later, so a chain can be followed by eye
-        fx.burst(pos.clone(), POWER.measure.range);
+        fx.nova(pos.clone(), POWER.measure.range);
         for (const f of fight.within('enemy', pos, POWER.measure.range)) this.strike(f, 'burst', POWER.measure.damage * s, 1.1, 4, pos);
       } });
     });
@@ -106,7 +106,7 @@ export class Powers {
     if (this.has.answer && this.time - this.answered > POWER.answer.wait && !hero.health.dead) {
       this.answered = this.time;
       const at = hero.pos.clone(), s = this.has.answer;
-      this.later.push({ at: this.time + 0.05, run: () => { fx.burst(at, POWER.answer.range); for (const f of this.fight.within('enemy', at, POWER.answer.range)) this.strike(f, 'answer', POWER.answer.damage * s, 1.5, 8); } });
+      this.later.push({ at: this.time + 0.05, run: () => { fx.nova(at, POWER.answer.range); for (const f of this.fight.within('enemy', at, POWER.answer.range)) this.strike(f, 'answer', POWER.answer.damage * s, 1.5, 8); } });
     }
   }
 

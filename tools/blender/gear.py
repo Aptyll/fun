@@ -1,52 +1,9 @@
-"""Things the hero can find: two more blades to swing, and cloak, mail and keepsakes as they lie on the ground or show on the gear screen.
+"""Cloak, mail and keepsakes as they lie on the ground or show on the gear screen. Blades are in weapons.py.
 
-Blades share the greatsword's frame (grip at the origin, edge along X, point up at about 1.66) so any of them fits the hand and the sword trail.
 Everything uses the hero's own paints, so found gear belongs to the same set.
 Usage: gear.py [--draft] [--preview=out.png]
 """
 from hero import *
-
-
-def grip(wrap="leather", band="crimson", end=-0.40):
-    n = int((-0.02 - end - 0.06) / 0.031)
-    p = [cyl(0.0205, -end + 0.09, wrap, 10, 0.003, loc=(0, 0, end))]
-    p += [lathe([(0.021, -0.004), (0.0262, 0.0), (0.0262, 0.010), (0.021, 0.014)], band, 10, loc=(0, 0, end + 0.06 + 0.031 * i), rot=(9, 0, 0)) for i in range(n)]
-    return p
-
-
-def cleaver():
-    """Broad and heavy: one long belly of an edge, a thick spine and a clipped end."""
-    p = [blade([(0.13, -0.060, 0.070, 0.026, 0.60), (0.22, -0.066, 0.078, 0.026, 0.60), (0.30, -0.070, 0.100, 0.025, 0.55), (0.36, -0.074, 0.168, 0.024, 0.50), (0.60, -0.080, 0.186, 0.024, 0.50),
-                (0.95, -0.086, 0.206, 0.023, 0.50), (1.25, -0.092, 0.222, 0.022, 0.50), (1.42, -0.092, 0.214, 0.020, 0.48), (1.54, -0.086, 0.150, 0.017, 0.42), (1.64, -0.070, -0.010, 0.010, 0.35)], "blade")]
-    # steel spine riveted along the back, and a glowing channel beside it
-    p.append(prism([(-0.108, 0.20), (-0.052, 0.17), (-0.052, 1.40), (-0.080, 1.52), (-0.114, 1.44)], 0.064, "steel", 0.008))
-    p += [cyl(0.015, 0.078, "gold", 8, 0.004, loc=(-0.082, 0.039, z), rot=(90, 0, 0)) for z in (0.32, 0.62, 0.92, 1.22)]
-    z = 0.44
-    for l in (0.26, 0.26, 0.26):
-        p.append(prism([(0.012, z + 0.02), (0.032, z), (0.052, z + 0.02), (0.052, z + l - 0.02), (0.032, z + l), (0.012, z + l - 0.02)], 0.055, "glow", 0.0025, 1))
-        z += l + 0.03
-    p.append(prism([(-0.150, 0.075), (-0.120, 0.045), (0.120, 0.045), (0.205, 0.095), (0.190, 0.150), (0.100, 0.125), (-0.110, 0.135), (-0.165, 0.120)], 0.068, "gold", 0.012))
-    p.append(prism([(0, 0.128), (0.030, 0.090), (0, 0.052), (-0.030, 0.090)], 0.094, "glow", 0.005))
-    p += grip("leather", "gold", -0.42)
-    p += [lathe([(0.020, -0.452), (0.050, -0.440), (0.056, -0.405), (0.030, -0.385)], "steel", 6), lathe([(0.001, -0.468), (0.020, -0.455), (0.020, -0.440)], "glow", 6)]
-    return p
-
-
-def longblade():
-    """Slim and quick: a gently curved single edge with a swept guard."""
-    bow = lambda z: 0.115 * max(0.0, (z - 0.25) / 1.4) ** 2
-    rows = [(0.12, 0.034, 0.016, 0.6), (0.22, 0.040, 0.016, 0.6), (0.27, 0.052, 0.015, 0.5), (0.34, 0.044, 0.014, 0.45), (0.62, 0.043, 0.013, 0.45), (0.92, 0.042, 0.012, 0.45), (1.20, 0.040, 0.011, 0.42), (1.42, 0.034, 0.010, 0.4), (1.56, 0.022, 0.008, 0.35), (1.67, 0.002, 0.003, 0.3)]
-    p = [blade([(z, -bow(z) - w, -bow(z) + w * 1.15, t, f) for z, w, t, f in rows], "blade")]
-    pts = lambda a, b, n: [(z, -bow(z) - 0.006) for z in np.linspace(a, b, n)]
-    for a, b in ((0.34, 0.74), (0.77, 1.02), (1.05, 1.24)):  # thin ember line that follows the curve
-        q = pts(a, b, 6)
-        p.append(prism([(x + 0.0065, z) for z, x in q] + [(x - 0.0065, z) for z, x in q[::-1]], 0.0335 - 0.004 * a, "glow", 0.0015, 1))
-    for s in (1, -1):  # one wing sweeps up to the point, the other down over the hand
-        p.append(tube([(s * 0.012, 0, 0.075), (s * 0.075, 0, 0.082), (s * 0.125, 0, 0.082 + s * 0.050), (s * 0.140, 0, 0.082 + s * 0.120)], [0.022, 0.018, 0.013, 0.004], "gold", 8))
-    p += [box((0.080, 0.052, 0.080), "gold", 0.012, 2, 0.85, loc=(0, 0, 0.045)), prism([(0, 0.118), (0.019, 0.088), (0, 0.058), (-0.019, 0.088)], 0.068, "glow", 0.004)]
-    p += grip("trouser", "ivory", -0.36)
-    p += [lathe([(0.012, -0.405), (0.027, -0.392), (0.031, -0.370), (0.022, -0.345)], "gold", 8), lathe([(0.001, -0.450), (0.010, -0.425), (0.014, -0.400)], "crimson", 6)]
-    return p
 
 
 def cloak():
@@ -116,7 +73,7 @@ def leaf():
 def build():
     reset()
     mats()
-    kinds = (cleaver, longblade, cloak, mail, lantern, acorn, leaf)
+    kinds = (cloak, mail, lantern, acorn, leaf)
     out = [group(f.__name__, f(), (i * 1.2, 0, 0)) for i, f in enumerate(kinds)]
     for o in out:
         o.data.validate()
@@ -129,7 +86,7 @@ if __name__ == "__main__":
     o = build()
     if prev:
         for i, ob in enumerate(o):
-            ob.location = (i * 0.62 - 1.85, 0, -0.55 if i < 2 else 0)
+            ob.location = (i * 0.72 - 1.4, 0, 0)
         preview("gear", o, prev, cam=(0.6, -7, 2.2), look=(0, 0, 0.05), fov=36, res=(1500, 620), spp=8)
     else:
         bake("gear", o, 1024, spp=10, emissive=True, margin=0.002, draft=draft)
