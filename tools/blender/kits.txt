@@ -33,6 +33,7 @@ errands
 town
 market
 supper
+hearth
 wayfinder
 bows
 sage
