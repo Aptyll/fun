@@ -102,7 +102,7 @@ void main(){
   float in_ = smoothstep(-px, px, d);
   float grain = texture2D(uNoise, (p.xz + vAt.xz)*0.21 + vTime.w).r*0.6 + texture2D(uNoise, (p.xz + vAt.xz)*0.63).g*0.4;
   float after = clamp((uTime - vTime.y)/${FADE.toFixed(2)}, 0.0, 1.0), stop = clamp((uTime - vTime.z)/0.16, 0.0, 1.0);
-  float on = smoothstep(0.0, 0.10, uTime - vTime.x)*(1.0-after)*(1.0-stop)*low;
+  float on = smoothstep(0.0, 0.10, uTime - vTime.x)*pow(1.0-after, 2.5)*(1.0-stop)*low; // gone fast: from the hit on, the blow itself has the stage
   float line = in_*smoothstep(0.10 + px, 0.05, d), glow = exp(-max(d, 0.0)*3.2)*in_, halo = exp(-max(-d, 0.0)*9.0)*(1.0-in_);
   float rim = (1.0-in_)*smoothstep(-0.12, -0.03, d); // dark, so warnings that overlap keep their own outlines
   float fill = in_*smoothstep(-px, px, e), lip = in_*exp(-abs(e)*7.0)*step(0.02, k);

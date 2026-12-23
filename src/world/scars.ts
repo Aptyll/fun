@@ -39,9 +39,9 @@ export class Scars {
           // the cracks open outward at once, then cool from their tips inward
           float heat = d.r*vLook.w*smoothstep(r - 0.15, r + 0.05, a*7.0)*exp(-a*(0.9 + 1.5*r))*(0.75 + 0.5*grain);
           float soot = d.g*smoothstep(0.0, 0.08, a)*smoothstep(1.0, 0.55, k + (grain - 0.5)*0.5);
-          float cut = d.r*smoothstep(1.0, 0.6, k)*0.85;
+          float cut = d.r*smoothstep(r - 0.15, r + 0.05, a*7.0)*smoothstep(1.0, 0.6, k)*mix(0.42, 0.85, step(0.01, vLook.w)); // in cold stone only a hint: the crooked paving tells the rest
           vec3 ink = vec3(0.020, 0.012, 0.016);
-          float cover = max(soot*0.62, cut);
+          float cover = max(soot*mix(0.30, 0.62, step(0.01, vLook.w)), cut); // plain broken stone is dusty, not burnt
           vec3 lit = burn(heat, vTint.rgb);
           gl_FragColor = vec4((ink*cover + lit*smoothstep(0.02, 0.25, heat))*low, cover*low);
         }`,
