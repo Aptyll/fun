@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { sounds } from '../audio/sounds';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import type { Telegraph } from '../world/telegraph';
@@ -76,7 +75,6 @@ export class Nightbloom extends Enemy {
           this.firm = false;
           this.go('open');
           this.brew(OPEN);
-          sounds.play('break.leaf', { at: this.pos, pitch: -5 });
         }
         break;
       }
@@ -85,23 +83,22 @@ export class Nightbloom extends Enemy {
         break;
       case 'bloom':
         this.next -= dt;
-        if (this.left && !this.brewed && this.next < BREW) this.brew(this.next);
+        if (this.left && !this.brewed && this.next < BREW) { this.brew(this.next); this.voice.say('warn.nightbloom.ring'); }
         if (this.left && this.next <= 0) {
           this.left--; this.next = GAP; this.pulse = 1; this.warning = null; this.brewed = false;
           this.rings.push({ warning: warnings.start({ shape: 'wave', radius: RING.radius, width: RING.width, from: RING.from }, this.pos, 0, RING.time), end: time + RING.time, hit: false });
           this.arena.fx.burst(this.body.point('fx_pollen', Q), POLLEN, 0.35, this.pos.y);
-          sounds.play('hit.arcane', { at: this.pos, pitch: 5 });
+          this.voice.say('enemy.nightbloom.ring');
         } else if (!this.left && this.next <= GAP - LINGER) {
           this.go('snap');
           this.warning = warnings.start({ shape: 'circle', radius: SNAPS * this.body.root.scale.x * 0.8 }, this.pos, 0, SNAP);
-          sounds.play('hit.leaf', { at: this.pos, pitch: -6, gain: 3 });
         }
         break;
       case 'snap':
         if (this.age >= SNAP) {
           this.blow('snap', 10, 1.5);
           this.arena.fx.billow(this.pos, 1.8, 12);
-          sounds.play('hit.heavy', { at: this.pos, pitch: 5 });
+          this.voice.say('enemy.nightbloom.snap');
           this.wait = 2.2 + rnd() * 1.4;
           this.go('stalk');
         }

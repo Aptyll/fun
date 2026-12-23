@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { sounds } from '../audio/sounds';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
@@ -57,7 +56,7 @@ export class Padcroak extends Enemy {
           this.hop -= dt;
           this.want.copy(this.dir); this.pace = 5.4;
           this.air = Math.sin(Math.PI * Math.max(0, this.hop / HOP)) * 0.55;
-          if (this.hop <= 0) { this.air = 0; this.feet.plant(); this.squash = 0.5; this.pause = 0.25 + rnd() * 0.5; sounds.play('land', { at: this.pos, pitch: 5, gain: -6 }); }
+          if (this.hop <= 0) { this.air = 0; this.feet.plant(); this.squash = 0.5; this.pause = 0.25 + rnd() * 0.5; this.voice.say('enemy.step.padcroak'); }
           break;
         }
         this.pause -= dt;
@@ -67,7 +66,6 @@ export class Padcroak extends Enemy {
           if (Math.abs(hero.pos.y - this.pos.y) < 0.7 && clearWay(this.pos, hero.pos, 0.2) && this.arena.turn(this)) {
             this.go('swell');
             this.warning = warnings.start({ shape: 'lane', length: LONG, width: 1.05 }, this.pos, facing, SWELL);
-            sounds.play('chest.creak', { at: this.pos, pitch: -9 });
             break;
           }
           this.wait = 0.2;
@@ -84,7 +82,7 @@ export class Padcroak extends Enemy {
       case 'swell':
         if (this.age < AIM) { this.face = facing; if (this.warning) { this.warning.heading = this.heading; this.warning.at.copy(this.pos); } }
         if (this.age >= SWELL) {
-          sounds.play('swing.light', { at: this.pos, pitch: -6, gain: 4 });
+          this.voice.say('enemy.padcroak.tongue');
           this.caught = !!this.warning?.covers(hero.pos, hero.radius * 0.5);
           this.warning = null;
           // the shove dies away at 9 per second, so nine times the distance brings the hero right up to its chin
@@ -102,7 +100,7 @@ export class Padcroak extends Enemy {
         break;
       case 'squat':
         if (this.age < FOLLOW) { this.face = facing; this.aim(); this.warning?.at.copy(this.to); }
-        if (this.age >= SQUAT) { this.from.copy(this.pos); this.go('flop'); sounds.play('swing.heavy', { at: this.pos, pitch: 2 }); }
+        if (this.age >= SQUAT) { this.from.copy(this.pos); this.go('flop'); }
         break;
       case 'flop': {
         const k = Math.min(1, this.age / FLIGHT);
@@ -115,7 +113,6 @@ export class Padcroak extends Enemy {
           this.feet.plant(1.25);
           this.blow('flop', 7, 1.6);
           this.arena.fx.billow(this.pos, 1.7, 14);
-          sounds.play('slam', { at: this.pos, pitch: 4 });
           this.splash(9);
           this.go('splat');
         }
@@ -135,7 +132,6 @@ export class Padcroak extends Enemy {
     this.aim();
     this.go('squat');
     this.warning = this.arena.warnings.start({ shape: 'circle', radius: 1.35 * this.body.root.scale.x }, this.to, 0, SQUAT + FLIGHT);
-    sounds.play('hit.leaf', { at: this.pos, pitch: -7 });
   }
 
   /** On top of the hero, but never through a wall. */

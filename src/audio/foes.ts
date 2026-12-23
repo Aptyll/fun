@@ -10,7 +10,7 @@ interface Cue {
   /** Seconds after the state begins. */ delay?: number;
 }
 interface Lines { /** By the name of the state, as passed to `go`. */ [state: string]: SoundName | Cue | undefined }
-interface Foe { says: Lines; hit: SoundName; step?: SoundName }
+interface Foe { says: Lines; hit: SoundName; /** When its shield or shell turned the blow aside. */ turned?: SoundName; step?: SoundName }
 
 /** Every enemy by its kind. A new one needs a line here and recipes in tools/sounds/foes.py. */
 const FOES: Record<string, Foe> = {
@@ -21,6 +21,39 @@ const FOES: Record<string, Foe> = {
   scrapjaw: {
     says: { wake: 'enemy.scrapjaw.wake', bite: 'warn.scrapjaw.bite', chewed: 'enemy.scrapjaw.bite', load: 'warn.scrapjaw.mortar', recoil: 'enemy.scrapjaw.fire', beaten: 'enemy.scrapjaw.end' },
     hit: 'enemy.scrapjaw.hit', step: 'enemy.step.scrapjaw',
+  },
+  drumlin: { // it says for itself when it runs into something
+    says: { wake: 'enemy.drumlin.wake', curl: 'warn.drumlin.roll', roll: { play: 'enemy.drumlin.roll', held: true }, beaten: 'enemy.drumlin.end' },
+    hit: 'enemy.drumlin.hit', step: 'enemy.step.drumlin',
+  },
+  floeguard: {
+    says: { wake: 'enemy.floeguard.wake', swing: 'warn.floeguard.smash', stuck: 'enemy.floeguard.smash', shove: 'warn.floeguard.shove', stagger: 'enemy.floeguard.open', beaten: 'enemy.floeguard.end' },
+    hit: 'enemy.floeguard.hit', turned: 'enemy.floeguard.block', step: 'enemy.step.floeguard',
+  },
+  padcroak: { // it says for itself when its tongue flies and when a hop lands
+    says: {
+      wake: 'enemy.padcroak.wake', swell: 'warn.padcroak.tongue', reel: { play: 'enemy.padcroak.catch', delay: 0.08 }, stuck: { play: 'enemy.padcroak.stuck', delay: 0.15 },
+      squat: 'warn.padcroak.flop', splat: 'enemy.padcroak.flop', beaten: 'enemy.padcroak.end',
+    },
+    hit: 'enemy.padcroak.hit',
+  },
+  nightbloom: { // rings gather and leave while it stays in one state, so it says those itself
+    says: { wake: 'enemy.nightbloom.wake', open: 'warn.nightbloom.open', snap: 'warn.nightbloom.snap', beaten: 'enemy.nightbloom.end' },
+    hit: 'enemy.nightbloom.hit', turned: 'enemy.nightbloom.shut',
+  },
+  dunedelver: {
+    says: {
+      wake: 'enemy.dunedelver.wake', dive: 'enemy.dunedelver.dive', tunnel: { play: 'enemy.dunedelver.tunnel', every: 0.32 }, tremble: 'warn.dunedelver.burst',
+      burst: 'enemy.dunedelver.burst', shake: 'enemy.dunedelver.shake', beaten: 'enemy.dunedelver.end',
+    },
+    hit: 'enemy.dunedelver.hit',
+  },
+  galewing: {
+    says: {
+      wake: 'enemy.galewing.wake', stalk: { play: 'enemy.step.galewing', every: 0.62 }, lift: 'warn.galewing.gust', blown: 'enemy.galewing.gust', tuck: 'warn.galewing.swoop',
+      swoop: 'enemy.galewing.swoop', rundown: 'enemy.galewing.down', rewind: 'enemy.galewing.wake', beaten: 'enemy.galewing.end',
+    },
+    hit: 'enemy.galewing.hit',
   },
   prismsnail: {
     says: {
@@ -57,7 +90,7 @@ export class FoeVoice {
   private get size() { return this.who.elite ? -2.5 : 0; }
 
   /** One of its sounds, for a moment that is not a state. */
-  say(name: SoundName) { sounds.play(name, { at: this.who.pos, pitch: this.size }); }
+  say(name: SoundName) { sounds.play(name, { at: this.who.pos, pitch: name.startsWith('warn.') ? 0 : this.size }); }
 
   /** It begins to do something else. */
   turn(state: string) {
@@ -67,7 +100,7 @@ export class FoeVoice {
     if (cue) this.stop = sounds.play(cue.play, { at: this.who.pos, delay: cue.delay, pitch: cue.play.startsWith('warn.') || cue.held ? 0 : this.size });
   }
 
-  hurt(hit: Hit) { if (this.foe && !hit.fatal) sounds.play(this.foe.hit, { at: hit.at, pitch: this.size, gain: hit.echo ? -6 : 0 }); }
+  hurt(hit: Hit) { if (this.foe && !hit.fatal) sounds.play((hit.turned && this.foe.turned) || this.foe.hit, { at: hit.at, pitch: this.size, gain: hit.echo ? -6 : 0 }); }
 
   /** It leaves without falling, for example to another map. */
   hush() { this.stop?.(); this.stop = this.cue = undefined; }

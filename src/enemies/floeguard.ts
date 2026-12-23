@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { sounds } from '../audio/sounds';
 import type { Blow, Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
@@ -33,7 +32,7 @@ export class Floeguard extends Enemy {
     this.spin = arena.rnd() < 0.5 ? -1 : 1;
     this.wait = 0.6 + arena.rnd() * 0.6;
     this.feet = new Feet(this.body, [['leg_l'], ['leg_r']], floorAt);
-    this.feet.onStep = (at) => { this.thud = 1; if (this.hunting) sounds.play('step.snow', { at, pitch: -7, gain: 2 }); };
+    this.feet.onStep = () => { this.thud = 1; };
     this.settle();
     this.feet.plant();
     this.settle();
@@ -62,7 +61,6 @@ export class Floeguard extends Enemy {
   protected stagger() {
     if (this.open || this.dents < 2) return false;
     this.dents = 0;
-    sounds.play('break.stone', { at: this.pos, pitch: 3 });
     return true;
   }
 
@@ -89,11 +87,9 @@ export class Floeguard extends Enemy {
           this.bored = 0;
           this.warning = warnings.start({ shape: 'fan', radius: 3 * size, arc: 0.85 }, this.pos, this.heading, SHOVE);
           this.go('shove');
-          sounds.play('step.stone', { at: this.pos, pitch: -6, gain: 4 });
         } else if (near && off < 0.7 && this.wait < 0 && this.arena.turn(this)) {
           this.warning = warnings.start({ shape: 'circle', radius: WIDE * size }, this.landing(), 0, LIFT);
           this.go('swing');
-          sounds.play('chest.creak', { at: this.pos, pitch: -7 });
         }
         break;
       }
@@ -104,7 +100,6 @@ export class Floeguard extends Enemy {
           this.blow('swing', 9, 1.7);
           fx.impact(at.clone().setY(at.y + 0.2), { dir: new THREE.Vector3(0, 1, 0), surface: 'ice', power: 1.7, floor: at.y });
           fx.billow(at, 2, 16); fx.jolt(new THREE.Vector3(0, -1.2, 0));
-          sounds.play('slam', { at, pitch: -3 });
           this.go('stuck');
         }
         break;
@@ -114,7 +109,7 @@ export class Floeguard extends Enemy {
       case 'shove':
         this.travel(Q.set(Math.sin(this.heading), 0, Math.cos(this.heading)), this.age > SHOVE * 0.7 ? 4 : 0);
         if (this.warning) this.warning.at.copy(this.pos);
-        if (this.age >= SHOVE) { sounds.play('swing.heavy', { at: this.pos, pitch: -5 }); this.blow('shove', 15, 1.5, 0.45); fx.billow(this.pos, 1.6, 10); this.wait = Math.max(this.wait, 0.7); this.go('stalk'); }
+        if (this.age >= SHOVE) { this.voice.say('enemy.floeguard.shove'); this.blow('shove', 15, 1.5, 0.45); fx.billow(this.pos, 1.6, 10); this.wait = Math.max(this.wait, 0.7); this.go('stalk'); }
         break;
       case 'stagger':
         if (this.age > 1.8) { this.wait = 0.8; this.go('stalk'); }

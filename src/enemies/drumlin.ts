@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { sounds } from '../audio/sounds';
 import type { Blow, Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { BLOCKERS, edgeDist } from '../world/layout';
@@ -70,7 +69,6 @@ export class Drumlin extends Enemy {
         if (clearWay(this.pos, hero.pos, this.radius * 0.7) && this.arena.turn(this)) {
           this.way.copy(to);
           this.go('curl');
-          sounds.play('step.snow', { at: this.pos, pitch: -4, gain: 5 });
           this.warning = warnings.start({ shape: 'lane', length: FAR, width: this.radius * 2 + 0.25 }, this.pos, facing, CURL);
         } else this.wait = 0.2;
         break;
@@ -84,7 +82,6 @@ export class Drumlin extends Enemy {
           this.warning = null; // the paint fades by itself; the ball is the danger now
           this.run = 0; this.hitHero = false;
           this.go('roll');
-          sounds.play('swing.heavy', { at: this.pos, pitch: -5 });
         }
         break;
       }
@@ -128,7 +125,7 @@ export class Drumlin extends Enemy {
     fx.billow(this.pos, crash ? 1.6 : 0.9, crash ? 14 : 7);
     if (!crash) return;
     fx.impact(at.setY(this.pos.y + 0.6), { dir: new THREE.Vector3(-this.way.x, 0.6, -this.way.z), surface: 'ice', power: 1.5, floor: this.pos.y });
-    sounds.play('hit.stone', { at, pitch: -3, gain: 3 });
+    this.voice.say('enemy.drumlin.crash');
   }
 
   hurt(hit: Hit) {
