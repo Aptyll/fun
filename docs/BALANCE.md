@@ -9,11 +9,11 @@ Someone new is probably between weak and average.
 | Fight | Average player loses | Weak player falls | What it is for |
 | --- | --- | --- | --- |
 | 1 Lone Rustling | about 5% of full health | never | See one leap |
-| 2 Road pack | 10 to 15% | never | The first crowd |
-| 3 South Scrapjaw | 10 to 20% | never | The first machine |
-| 4 North path | 20 to 30% | up to 0.3 times | Both kinds together, with a chest behind |
-| 5 Plaza | 35 to 50% | about once | The test before the boss |
-| 6 Gatewarden | falls 0.2 to 0.5 times | about twice | The end of the map |
+| 2 Road pack | 5 to 15% | never | The first crowd |
+| 3 South Scrapjaw | 5 to 20% | never | The first machine |
+| 4 North path | 15 to 30% | up to 0.3 times | Both kinds together, with a chest behind |
+| 5 Plaza | 35 to 60% | about once | The test before the boss |
+| 6 Gatewarden | falls up to 0.5 times | about twice | The end of the map |
 
 - Each fight should cost more than the one before, for all three players.
 - Gear: something to wear after nearly every fight, and about 1.6 times the damage and 1.4 times the staying power at the boss.

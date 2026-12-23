@@ -21,7 +21,7 @@ export const MERCY = 30;
 /** Share of its full health it loses for good each time the hero falls to it, and the most that adds up to. Those who keep losing get through; nobody else notices. */
 export const WORN = { each: 0.1, most: 0.3 };
 
-export const DAMAGE = { slam: 18, sweep: 14, stone: 10, charge: 20, stomp: 12, wave: 8 };
+export const DAMAGE = { slam: 22, sweep: 17, stone: 12, charge: 24, stomp: 15, wave: 10 };
 export type MoveName = 'slam' | 'sweep' | 'toss' | 'charge' | 'stomp' | 'waves';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */
