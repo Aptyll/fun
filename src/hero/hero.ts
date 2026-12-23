@@ -36,6 +36,7 @@ export class Hero implements Fighter {
   /** 0 to 1 while the edge is cutting; 0 through wind-up and recovery. */
   swing = 0;
   private sword: THREE.Mesh;
+  private body: THREE.Mesh;
   private cloth: Cloth[] = [];
   private clothBone: string[] = [];
   private solids: Record<string, Capsule & { from: [string, number, number, number]; to: [string, number, number, number] }> = {};
@@ -84,7 +85,7 @@ export class Hero implements Fighter {
     for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, src.getAttribute(k));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(src.getAttribute('_joints').array), 4));
     g.setAttribute('skinWeight', src.getAttribute('_weights'));
-    const body = new THREE.SkinnedMesh(g, A.hero.mat);
+    const body = (this.body = new THREE.SkinnedMesh(g, A.hero.mat));
     body.bind(this.rig.skeleton, new THREE.Matrix4());
     this.sword = new THREE.Mesh(A.hero.geo.sword, A.hero.mat);
     this.sword.matrixAutoUpdate = false;
@@ -119,6 +120,12 @@ export class Hero implements Fighter {
     this.waves = new EmberWave(pipe);
     this.eyes = A.rig.eyes.map((e) => new THREE.Vector3(...e));
     this.effects.add(this.trail.mesh, this.impact.group, this.fire.group, this.waves.mesh);
+  }
+
+  /** The parts gear can change. src/loot/look.ts decides how. */
+  get outfit() {
+    const [cape, tailL, tailR, tabard] = this.cloth.map((c) => c.mesh);
+    return { cloth: [cape, tabard], plates: [this.body, tailL, tailR], blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; } };
   }
 
   static floor(x: number, z: number) { return floorAt(x, z); }
