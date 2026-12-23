@@ -35,18 +35,18 @@ export function buildSigns(pipe: Pipeline, lamp: THREE.Vector3, homes: readonly 
   const g = copies(new THREE.PlaneGeometry(1, 1), { aAt: [at, 4], aOwn: [own, 4], aFrom: [from, 4], aOpens: [opens, 2], aGround: [ground, 3] }), shown = new THREE.InstancedBufferAttribute(on, 1);
   g.setAttribute('aOn', shown);
   const tSigns = { value: drawn(marked, rows) };
-  const mesh = roaming(g, painted(pipe, /* glsl */ `attribute vec4 aAt, aOwn, aFrom; attribute float aOn; attribute vec2 aOpens; attribute vec3 aGround; uniform float uNow, uDay; uniform vec4 uFront; uniform vec3 uHero; varying vec2 vQ, vIn; varying vec4 vK; varying float vA, vPale, vLow, vLies;
-    void main(){ vPale=aOpens.y; vLies=aGround.x*step(0.7,viewMatrix[0][0]); vLow=smoothstep(0.60,0.15,viewMatrix[1][2]); // 1 for a camera that looks along the ground
-      vQ=position.xy; vK=aOwn;
+  const mesh = roaming(g, painted(pipe, /* glsl */ `attribute vec4 aAt, aOwn, aFrom; attribute float aOn; attribute vec2 aOpens; attribute vec3 aGround; uniform float uNow, uDay; uniform vec4 uFront; uniform vec3 uHero; varying vec2 vQ, vIn; varying vec4 vK; varying float vA, vPale, vLow, vLies; varying vec4 vCome; // for a sign seen from the side: whether it is one, how far it has grown, and where its board is, counted in signs
+    void main(){ vPale=aOpens.y; vLies=aGround.x*step(0.7,viewMatrix[0][0]); vCome=vec4(aGround.x-vLies,smoothstep(0.0,1.5,uNow-aOpens.x),0.0,0.0); vLow=smoothstep(0.60,0.15,viewMatrix[1][2]); // 1 for a camera that looks along the ground
+      vQ=position.xy*(1.0+0.7*vCome.x*(1.0-aOwn.w)); vK=aOwn;
       float come=uFront.z-distance(aAt.xz,uFront.xy);
       vA=aOn*aFrom.w*(1.0-uDay)*(aOpens.x<${NEVER}.0?smoothstep(0.0,1.6,uNow-aOpens.x):smoothstep(0.5,7.0,come))*mix(0.35,1.0,smoothstep(1.5,5.0,distance(aAt.xz,uHero.xz)));
       // drawn flat to the camera, so it never leans, but with the depth of something that stands upright, so its house is never in front of it by mistake
       float some=vA>0.003?1.0:0.0;
       float size=aAt.w*mix(1.0,0.67,vLow); // seen from the ground it would be as big as its house
-      vec2 q=vec2(position.x,position.y+0.42)*size*1.5*some, k=vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+      vec2 q=vec2(vQ.x,vQ.y+0.42)*size*1.5*some, k=vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
       vec4 foot=projectionMatrix*viewMatrix*vec4(aAt.xyz,1.), board=projectionMatrix*viewMatrix*vec4(aFrom.xyz,1.);
       vec2 b=board.xy/board.w*foot.w/k, m=foot.xy/k+vec2(0.0,size*0.5*(1.0-vLies)), way=m-b; // the board and the middle of the sign, both in metres across the picture
-      vIn=normalize(way+1e-4);
+      vIn=normalize(way+1e-4); vCome.zw=(b-foot.xy/k)/size-vec2(0.0,0.63);
       if (aOwn.w>0.5) { // the beam: narrow at the lamp, as wide as the sign where it meets the mist
         float t=position.y+0.5; vec4 over=projectionMatrix*viewMatrix*vec4(aAt.xyz+vec3(0.0,2.4*vLies,0.0),1.); q=b+way*t*mix(1.05,1.22,vLies)+vec2(-vIn.y,vIn.x)*position.x*mix(0.7,size*0.9,t*t)*some;
         gl_Position=vec4(q*k,mix(board.z/board.w,over.z/over.w,t)*foot.w,foot.w);
@@ -57,13 +57,24 @@ export function buildSigns(pipe: Pipeline, lamp: THREE.Vector3, homes: readonly 
         vec4 stood=projectionMatrix*viewMatrix*vec4(aAt.xyz+vec3(q.x,q.y*1.45,0.0),1.);
         gl_Position=vec4(foot.xy+q*k,stood.z/stood.w*foot.w,foot.w);
       } }`,
-  /* glsl */ `varying vec2 vQ, vIn; varying vec4 vK; varying float vA, vPale, vLow, vLies; uniform sampler2D tSigns;
+  /* glsl */ `varying vec2 vQ, vIn; varying vec4 vK, vCome; varying float vA, vPale, vLow, vLies; uniform sampler2D tSigns;
+    vec2 cut(vec2 q){ return texture2D(tSigns,vec2((vK.x+clamp(q.x+0.5,0.004,0.996))/${COLS}.0,1.0-(vK.y+1.0-clamp(q.y+0.5,0.004,0.996))/${rows}.0)).rg*smoothstep(0.58,0.50,max(abs(q.x),abs(q.y))); }
     void main(){
       vec2 drift=vec2(vK.z-uTime*0.010,uTime*0.016);
       if (vK.w>0.5) {
         float t=vQ.y+0.5, streak=texture2D(uNoise,vec2(vQ.x*0.30+vK.z,t*0.04-uTime*0.006)).g, puff=texture2D(uNoise,vQ*vec2(0.4,0.6)+drift).r;
         float a=smoothstep(0.03,0.16,t)*smoothstep(1.0,mix(0.84-0.12*vPale,0.86,vLies),t)*mix(1.0,mix(0.80-0.25*vPale,0.85,vLies),t)*smoothstep(0.5,0.05,abs(vQ.x))*(0.25+0.9*streak)*(0.55+0.7*puff)*vA*mix(softDepth(0.8),1.0,vLies*smoothstep(0.55,0.8,t));
         gl_FragColor=vec4(mix(vec3(1.0,0.41,0.11),vec3(0.42,0.50,0.74),vPale)*a*0.52,a*0.10); return;
+      }
+      if (vCome.x>0.5) { // from the side one sees the light on its way: it leaves the board, spreads, and takes the family's shape where the mist is thick
+        vec2 b=vCome.zw, q=vQ*1.5, w=vec2(texture2D(uNoise,q*0.9+drift).r,texture2D(uNoise,q*0.8-drift*1.6).g)-0.5;
+        float n=texture2D(uNoise,q*0.32+drift*1.2,1.5).r*0.65+texture2D(uNoise,q*0.8-drift*1.8,1.5).g*0.35, open=mix(0.25,1.0,vCome.y), up=clamp(dot(q-b,-b)/dot(b,b),0.0,1.5), ray=0.0;
+        vec2 s=cut(b+(q+w*0.045-b)/open);
+        for (int i=0;i<9;i++) ray+=cut(b+(q+w*0.05-b)/(open*(0.28+0.08*float(i)))).g*(0.4+0.075*float(i));
+        float high=smoothstep(0.62,1.28,up), edge=smoothstep(0.10+0.30*n,0.72+0.30*n,s.r*0.50+s.g*0.62), core=smoothstep(0.45,0.95,s.g)*edge;
+        edge=max(edge,0.45*smoothstep(0.45,0.8,s.g)); // eyes are only darker places in it
+        float torn=mix(1.0,smoothstep(0.30,0.60,n),0.25+0.30*high), shape=edge*mix(1.05,0.62,high)*torn, shaft=ray/6.3*smoothstep(0.05,0.40,up)*smoothstep(1.30,0.70,up)*(0.35+1.0*n), dim=smoothstep(0.0,0.6,s.g)*0.30, origin=exp(-dot(q-b,q-b)*7.0)*(0.5+0.8*n);
+        gl_FragColor=vec4((mix(vec3(0.95,0.26,0.04),vec3(1.10,0.50,0.13),core)*shape*0.80+vec3(1.0,0.42,0.12)*(shaft*1.15+origin*0.20))*vA,(dim+shape*mix(0.45,0.32,core)+shaft*0.22)*vA); return;
       }
       // the sign fills the middle two thirds, the mist it lies on reaches further
       float n1=texture2D(uNoise,vQ*vec2(0.22,0.40)+drift,2.0).r, n2=texture2D(uNoise,vQ*vec2(0.5,0.9)-drift*1.7,2.0).g, n3=texture2D(uNoise,vQ*2.9+drift*2.3).r;
