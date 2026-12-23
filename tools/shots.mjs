@@ -3,7 +3,7 @@
 // --soft=1 with --url=<a built game> shows the first seconds of a visit, before full textures arrive.
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
+const require = createRequire(import.meta.url), { chromium } = (() => { try { return require('playwright'); } catch { return require('playwright-core'); } })();
 
 // name: hero x, z and heading h, zoom, and optionally where to look (fx, fz) instead of at the hero
 const PLACES = {
@@ -88,7 +88,7 @@ const [width, height] = (flags.size ?? '1280x720').split('x').map(Number);
 const out = flags.out ?? 'shots';
 mkdirSync(out, { recursive: true });
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel: process.env.CHECK_BROWSER, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
