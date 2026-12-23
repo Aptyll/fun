@@ -1,6 +1,6 @@
 import type { VillagerLook } from './villager';
 
-/** The first four of Hearthwick. Who they are and what they remember: docs/VILLAGERS.md. */
+/** The people of Hearthwick. Who they are and what they remember: docs/VILLAGERS.md. */
 export const PEOPLE = {
   /** The baker, who stayed. Planted, broad, always about to do something; hands on her apron. */
   nell: { name: 'Nell', model: 'nell', height: 1.62, manner: { walk: 1.15, run: 2.4, sway: 0.13, bounce: 1.2, wide: 0.10, hip: 0, skirt: true, lean: -0.03, stride: 0.95, lively: 0.7, hands: { armL: 'belly', armR: 'belly' } } },
@@ -10,5 +10,11 @@ export const PEOPLE = {
   posy: { name: 'Posy', model: 'posy', height: 1.38, manner: { walk: 1.3, run: 3.3, sway: 0.08, bounce: 2.0, lean: 0.16, toes: 0.26, hip: 0.1, awake: 1.22, stride: 0.9, lively: 1.6, hands: { armL: [0.42, -0.80, -0.12], armR: [0.42, -0.80, -0.12] } } },
   /** The postman. Narrow, pulled to one side by his bag, ears half down. */
   linden: { name: 'Linden', model: 'linden', height: 1.98, manner: { walk: 1.5, run: 5, sway: 0.03, bounce: 1.7, lean: 0.05, stoop: 0.08, hip: 0.8, tug: -0.12, awake: 1.1, stride: 1.12, ears: 0.55, lively: 1.2, hands: { armL: [0.42, -0.72, 0.20] } } },
+  /** The keeper who gave her hood away. Small, upright, brisk: nothing about her asks for pity. */
+  maren: { name: 'Maren', model: 'maren', height: 1.36, manner: { walk: 1.1, run: 2.2, sway: 0.05, bounce: 0.8, lean: 0.04, hip: 0.1, skirt: true, stride: 0.9, ears: 0.1, lively: 0.5 } },
+  /** The smith. The largest hands in the village, and the most careful. */
+  orla: { name: 'Orla', model: 'orla', height: 2.25, manner: { walk: 1.05, run: 2.8, sway: 0.09, bounce: 0.9, wide: 0.05, hip: 0.2, lean: 0.04, stride: 0.95, ears: 0.1, lively: 0.6 } },
+  /** The trader. All ears; stands on a crate behind his stall. */
+  pim: { name: 'Pim', model: 'pim', height: 1.26, manner: { walk: 1.35, run: 3, sway: 0.05, bounce: 1.7, toes: 0.12, hip: 0.6, awake: 1.18, lively: 1.8, hands: { armR: 'belly' } } },
 } satisfies Record<string, VillagerLook>;
 export type Person = keyof typeof PEOPLE;

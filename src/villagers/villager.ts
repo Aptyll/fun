@@ -72,6 +72,9 @@ export class Villager {
   private way: { x: number; z: number }[] = [];
   private running = false; private led = false;
   private want: number;
+  /** How far each foot is from under the body, forward, in leg lengths; `home` runs from 0 to 1 while it steps back there. */
+  private feet = { footL: { z: 0, from: 0, down: true, home: 1 }, footR: { z: 0, from: 0, down: true, home: 1 } };
+  private lastX = NaN; private lastZ = 0;
   private v = 0; private phase = 0; private stir = 0; private lastTurn = 0;
   // doing
   private seat = 0.3; // metres: how high what they sit on is
@@ -134,7 +137,8 @@ export class Villager {
   place(x: number, z: number, heading = this.heading) {
     this.pos.set(x, floorAt(x, z), z);
     this.heading = this.want = heading;
-    this.way = []; this.v = 0; this.stir = 0;
+    this.way = []; this.v = 0; this.stir = 0; this.lastX = NaN;
+    for (const f of Object.values(this.feet)) { f.z = 0; f.down = true; f.home = 1; }
     this.act = this.last = undefined;
     this.release();
     this.root.position.copy(this.pos);
@@ -426,26 +430,43 @@ export class Villager {
     p.footL[3] = mix(p.footL[3], 0.25 * loose, w); p.footR[3] = mix(p.footR[3], 0.25 * loose, w);
   }
 
-  /** Legs, hips and swinging arms. A planted foot goes back exactly as fast as the body goes forward, so feet never slide. */
+  /** Legs, hips and swinging arms. A planted foot goes back exactly as far as the body went forward, so feet never slide, not even while braking. */
   private walk(p: Pose, dt: number) {
     const b = this.body!, { m, v } = this, L = b.leg, pace = v / sqrt(9.8 * L), run = soft((pace - 0.75) / 0.5), w = soft(v / 0.45), stir = this.stir;
-    if (w < 0.01 && stir < 0.01) return;
+    const moved = this.lastX === this.lastX ? hypot(this.pos.x - this.lastX, this.pos.z - this.lastZ) : 0, gone = moved < 0.8 ? moved : 0, feet = this.feet;
+    this.lastX = this.pos.x; this.lastZ = this.pos.z;
+    if (w < 0.01 && stir < 0.01 && gone === 0 && !feet.footL.z && !feet.footR.z) return;
     // a foot stays down no longer than the leg can reach
     const stride = L * (1.25 + 2.5 * min(pace, 1.6)) * m.stride, duty = min(mix(0.62, 0.36, run), (mix(2, 1.05, run) * L) / stride), half = (stride * duty) / 2 / L;
-    this.phase += w > 0.01 ? (v * dt) / stride : dt * 1.7 * stir;
+    this.phase += gone > 0 || w > 0.01 ? gone / stride : dt * 1.7 * stir;
     const a = this.phase * TAU, roll = sin(a - 0.5), kid = 0.20 / max(L, 0.25);
     for (const [part, off] of [['footL', 0], ['footR', 0.5]] as const) {
       const q = (this.phase + off) % 1, o = p[part];
-      let z: number, y = 0, pitch: number;
-      if (q < duty) { const k = q / duty; z = half * (1 - 2 * k); pitch = mix(-0.24, -0.08, run) * (1 - soft(k / 0.2)) + mix(0.55, 0.85, run) * soft((k - 0.55) / 0.45); }
-      else {
+      const f = feet[part], other = feet[part === 'footL' ? 'footR' : 'footL'];
+      let y = 0, lift = 0, pitch: number;
+      if (q < duty) {
+        const k = q / duty;
+        f.down = true; f.z -= gone / L;
+        pitch = mix(-0.24, -0.08, run) * (1 - soft(k / 0.2)) + mix(0.55, 0.85, run) * soft((k - 0.55) / 0.45);
+      } else {
         const s = (q - duty) / (1 - duty);
-        z = mix(-half, half, soft(s)) - 0.10 * sin(PI * s) * (1 - s);
+        if (f.down) { f.down = false; f.from = f.z; }
+        // swings through, reaches a little too far, and is already going back when it lands
+        const back = -min((2 * half * (1 - duty)) / duty, 1.6 * half);
+        if (gone > 0) f.z = f.from * (2 * s ** 3 - 3 * s * s + 1) + half * (3 * s * s - 2 * s ** 3) + back * (2 * s ** 3 - 3 * s * s + s);
         y = mix(0.11, 0.36, run) * sin(PI * s ** 0.8);
         pitch = s < 0.3 ? mix(mix(0.55, 0.85, run), mix(0.65, 1.2, run), s / 0.3) : mix(mix(0.65, 1.2, run), mix(-0.24, -0.08, run), soft((s - 0.3) / 0.65));
       }
-      o[0] = mix(o[0], m.wide * 0.5 - 0.03 * run, w); o[2] = mix(o[2], z, w); o[3] = mix(o[3], pitch, w);
-      o[1] = mix(o[1], y + max(0, pitch) * 0.10, w) + stir * (1 - w) * 0.10 * max(0, sin((this.phase + off) * TAU));
+      // once the body rests, one foot after the other steps back under it
+      if (gone > 0) f.home = 1;
+      else if (f.z && (f.home < 1 || other.home >= 1)) {
+        if (f.home >= 1) { f.home = 0; f.from = f.z; }
+        f.home = min(1, f.home + dt / 0.24);
+        f.z = f.home < 1 ? f.from * (1 - soft(f.home)) : 0;
+        lift = 0.10 * sin(PI * f.home) * min(1, abs(f.from) * 5);
+      }
+      o[0] = mix(o[0], m.wide * 0.5 - 0.03 * run, w); o[2] = o[2] * (1 - w) + f.z; o[3] = mix(o[3], pitch, w);
+      o[1] = mix(o[1], y + max(0, pitch) * 0.10, w) + lift + stir * (1 - w) * 0.10 * max(0, sin((this.phase + off) * TAU));
     }
     const bob = cos(a * 2 - mix(0.2, 1.4, run)), swing = cos(a);
     p.hip[0] = mix(p.hip[0], roll * (0.03 + m.sway * 0.9), max(w, stir * 0.6));

@@ -14,7 +14,7 @@ export default {
       v.walkTo(x, z + 6, { run: fast, heading: 1 });
       let slid = 0, steps = 0, last = null;
       run(v, 0.8);
-      run(v, 0.9, () => { const p = at(v, 'footL'), low = p.y - v.pos.y < foot * 1.05; if (low && last) { slid = Math.max(slid, Math.abs(p.z - last)); steps++; } last = low ? p.z : null; });
+      run(v, 1.5, () => { const p = at(v, 'footL'), low = p.y - v.pos.y < foot * 1.05; if (low && last) { slid = Math.max(slid, Math.abs(p.z - last)); steps++; } last = low ? p.z : null; });
       if (!steps) wrong.push(`${id} never puts a foot down`);
       if (slid > 0.012) wrong.push(`${id} slides ${(slid * 100).toFixed(1)} cm a frame ${fast ? 'running' : 'walking'}`);
       run(v, 7);
