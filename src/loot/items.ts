@@ -20,7 +20,7 @@ export interface Item {
   power?: PowerId;
   /** The set it belongs to, in place of a power. See sets.ts. */
   set?: SetId;
-  /** Times it was strengthened with embers. */
+  /** Times its place was strengthened with embers. Gear keeps this in step, so an item in the bag already counts what wearing it would give. */
   temper: number;
   /** Properties this version of the game does not know. They do nothing, but stay with the item for a version that does. */
   unknown?: { power?: string; set?: string; extra?: [string, number][] };
@@ -75,7 +75,7 @@ export const bonusesFor = (i: Item) => EXTRA[slotOf(i)].filter((s) => !KINDS[i.k
 export const liftWorks = (i: Item) => lines(i).some((l) => STATS[l.stat].grows);
 
 export const slotOf = (i: Item) => KINDS[i.kind].slot;
-export const meltValue = (i: Item) => TIER[i.rarity].melt + Math.round((i.temper * (i.temper + 1)) / 2 * 4 * 0.75); // most of what was put in comes back
+export const meltValue = (i: Item) => TIER[i.rarity].melt;
 export const temperCost = (i: Item) => (i.temper + 1) * 4;
 /** How strongly an item's power works. A shared power on a legendary item is half again as strong; a signature power is already written at full strength. */
 export const powerScale = (i: Item) => (i.rarity === 'legendary' && !(i.power && POWERS[i.power].kind) ? 1.5 : 1) * (1 + i.temper * 0.05);

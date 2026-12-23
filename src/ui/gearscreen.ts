@@ -246,7 +246,7 @@ export class GearScreen {
       if (!i) { b.replaceChildren(carried ? '' : SLOT_NAME[place]); b.style.removeProperty('--c'); b.setAttribute('aria-label', carried ? 'Empty' : `${SLOT_NAME[place]}: empty`); continue; }
       const src = this.look.picture(i);
       if (img.getAttribute('src') !== src) img.src = src;
-      plus.textContent = i.temper ? `+${i.temper}` : '';
+      plus.textContent = i.temper && !carried ? `+${i.temper}` : '';
       gems.textContent = (i.set ? '❖' : '') + (settings.marks ? '◆'.repeat(RARITY[i.rarity].tier) : ''); // part of a set, and rarity without its colour
       if (img.parentNode !== b) b.replaceChildren(img, plus, gems);
       b.style.setProperty('--c', RARITY[i.rarity].css);
@@ -294,6 +294,7 @@ export class GearScreen {
       power();
       const full = i.temper >= MAX_TEMPER;
       card.append(el('p', 'says', full ? 'As strong as it can be' : `Strengthen, ${i.temper} of ${MAX_TEMPER} done`), this.table(strengthened(i, stats)));
+      if (i.temper || gear.canTemper(i)) card.append(el('p', 'kind', 'It stays here for whatever you wear next.'));
       if (!full && !gear.canTemper(i)) card.append(el('p', 'kind', `Needs ${count(temperCost(i), 'ember')}. Melt gear from your bag to get them.`));
     }
     this.legend();

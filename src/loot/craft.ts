@@ -7,7 +7,7 @@ import { bonusesFor, liftWorks, type Item } from './items';
 export interface Rework { what: 'bonus' | 'level'; cost: number; /** The item as it would be. */ after: Item; /** For a bonus: which one goes, and what comes. */ at?: number; stat?: Stat }
 
 const SWAP: Record<Item['rarity'], number> = { common: 0, magic: 6, rare: 12, legendary: 20 };
-const PER_LEVEL = 5;
+const PER_LEVEL = 10; // for a favourite: a new find should usually be the cheaper way up
 
 /** Everything that can be done to an item. `reach` is the highest level of anything the player has found. */
 export function reworks(item: Item, reach: number): Rework[] {

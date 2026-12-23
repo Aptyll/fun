@@ -116,11 +116,11 @@ export default {
     if (gear.embers !== 0) return `${gear.embers} embers left of 12`;
     if (choices().length !== n) return `${choices().length} choices after, ${n} before`;
     if (!say.startsWith('Change to ')) return `The card said "${say}"`;
-    gear.reach = 4; gear.gain(30);
-    const lift = choices().find((b) => b.textContent.startsWith('Level 4'));
+    gear.reach = item.level + 3; gear.gain(30);
+    const lift = choices().find((b) => b.textContent.startsWith('Level '));
     if (gear.worn.cloak.extra.some(([s]) => ['health', 'armour'].includes(s)) !== !!lift) return 'Raising the level should be offered only when it helps';
     await later();
-    if (lift) { lift.click(); if (item.level !== 4 || gear.embers !== 15) return `Raised to ${item.level} with ${gear.embers} embers left of 30`; }
+    if (lift) { lift.click(); if (item.level !== gear.reach || gear.embers !== 0) return `Raised to ${item.level} with ${gear.embers} embers left of 30`; }
     root.querySelector('[data-back]').click();
     if (root.classList.contains('making') || root.hidden) return 'Back did not return to the bag first';
     if (button('Done')) return 'The bag did not come back';

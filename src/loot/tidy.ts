@@ -20,5 +20,5 @@ export function sorted({ bag, worn }: Gear, stats: Stats, order: Order): Item[] 
 /** Good items ask before they are melted. */
 export const precious = (i: Item) => RARITY[i.rarity].tier >= 2;
 
-/** What nobody would miss: no better than what is worn, no power, and nothing precious or strengthened. */
-export const spare = ({ bag, worn }: Gear, stats: Stats): Item[] => bag.filter((i) => !precious(i) && !i.power && !i.temper && ['worse', 'same'].includes(compare(i, worn, stats).verdict));
+/** What nobody would miss: no better than what is worn, no power, and nothing precious. */
+export const spare = ({ bag, worn }: Gear, stats: Stats): Item[] => bag.filter((i) => !precious(i) && !i.power && ['worse', 'same'].includes(compare(i, worn, stats).verdict));
