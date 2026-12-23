@@ -8,6 +8,7 @@ import { buildFoliage, thinGrass } from './world/foliage';
 import { buildProps, lampHead, LAMPS } from './world/props';
 import { buildFallingLeaves, buildFx } from './world/fx';
 import { Hero } from './game/hero';
+import { HealthBar } from './ui/healthbar';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
@@ -85,6 +86,7 @@ async function start() {
   scene.add(buildTerrain(A), buildProps(A), buildFoliage(A), buildFallingLeaves());
   const hero = new Hero(A);
   scene.add(hero.root);
+  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);
   const fx = buildFx(pipe);
 
   const tp = new THREE.Vector3(TELEPORTER[0], heightAt(...TELEPORTER) + 1.5, TELEPORTER[1]);
@@ -113,7 +115,11 @@ async function start() {
   addEventListener('pointerup', () => { held = false; });
   addEventListener('blur', () => { keys.clear(); held = false; });
   const fps = document.querySelector<HTMLElement>('#fps')!;
-  addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'KeyF') fps.hidden = !fps.hidden; });
+  addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'KeyF') fps.hidden = !fps.hidden;
+    // stand-ins until enemies and potions exist: H takes a hit, J heals
+    if (e.code === 'KeyH' && !e.repeat) hero.health.hit(8 + Math.random() * 14);
+    if (e.code === 'KeyJ' && !e.repeat) hero.health.heal(25);
+  });
   addEventListener('keyup', (e) => keys.delete(e.code));
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
   let zoomTo = 1;
@@ -152,7 +158,7 @@ async function start() {
   if (still) {
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, hero, camera, sun, U,
+        THREE, renderer, scene, pipe, hero, healthBar, camera, sun, U,
         /** Renders one deterministic frame: hero at (x,z) facing `h`, running for `run` seconds first. */
         shot(o: { x: number; z: number; h?: number; run?: number; t?: number; zoom?: number; fx?: number; fz?: number }) {
           const t = o.t ?? 12, dir = new THREE.Vector3(Math.sin(o.h ?? 2.2), 0, Math.cos(o.h ?? 2.2));
@@ -183,6 +189,7 @@ async function start() {
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw);
     last = now; t += dt;
     hero.update(dt, t, steer());
+    healthBar.update(dt, t);
     follow(dt);
     tick(t);
     acc += raw; frames++;
