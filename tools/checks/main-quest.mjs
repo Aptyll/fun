@@ -105,7 +105,9 @@ export default {
     if (!speak('Barnaby').includes('West')) return 'Barnaby does not say where to go';
     free(); note();
     if (!speak('Barnaby').includes('gate open')) return 'Barnaby does not notice the open gate';
-    await go('hearthwick'); note();
+    await go('hearthwick'); wait(1);
+    if (quests.goal || quests.talk.shout) return 'Somebody talks before the player has looked at the dark village';
+    wait(6); note();
     const v = places.world.village;
     hero.place(v.lamp.x + 1, v.lamp.z + 1, 0); press();
     if (!villages.villageLit('hearthwick')) return 'The lamp did not take the flame';
@@ -145,7 +147,7 @@ export default {
     if (!document.querySelector('#talk').textContent.includes('wick, love')) return 'The words about the wick are hidden behind the label of the lamp';
     wait(5);
     if (!speak('Nell', 'What happened here?', 'I’ve come to light the lamp.', 'Accept').includes('Gatewarden') || p().step !== 1) return 'Nell does not say who has the wick';
-    wait(0.1);
+    wait(6);
     if (!quests.goal.why.includes('Amber Cliffs')) return `The guide says "${quests.goal.aim}"`;
     free();
     atLamp();
