@@ -44,7 +44,7 @@ const results = await page.evaluate(async () => {
   performance.now = () => now; input.on('pause', () => paused++); input.on('inventory', () => bag++); input.add(src);
   const hero0 = { x: 0, y: 0, z: 0 }, step = (ms = 16) => { now += ms; input.update(hero0); }, tap = (b, p = X) => { set(p, b); step(); set(p, b, 0); step(); };
   X.buttons.forEach((_, i) => set(X, i, 0)); pads = [X]; step(); step();
-  ok('mouse and keyboard keep their hints', $('#hint').textContent.includes('WASD to walk, Right click to attack'), $('#hint').textContent);
+  ok('mouse and keyboard keep their hints', $('#hint').textContent.includes('Left click to walk and attack'), $('#hint').textContent);
   set(X, 2); step(); step(); ok('attack is pressed once and stays held', log.join() === '+attack', log); set(X, 2, 0); step(); ok('and is let go', log.join() === '+attack,-attack', log);
   ok('hints switch to the controller', $('#hint svg[aria-label=X]') && !$('#hint').textContent.includes('WASD'));
   tap(9); tap(8); ok('Start pauses and View opens the inventory', paused === 1 && bag === 1);

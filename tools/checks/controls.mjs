@@ -4,11 +4,11 @@ export default {
     const { input, keys } = fun, wrong = [];
     const tap = (code, then) => { dispatchEvent(new KeyboardEvent('keydown', { code, key: '', bubbles: true })); then(); dispatchEvent(new KeyboardEvent('keyup', { code, key: '', bubbles: true })); };
     try {
-      const moved = keys.give('dodge', 0, 'KeyQ');
-      if (moved !== 'skill1') wrong.push(`giving Q to dodge moved ${moved}, not the first ability`);
-      tap('KeyQ', () => { if (!input.isHeld('dodge') || input.isHeld('skill1')) wrong.push('Q did not dodge'); });
-      tap('Space', () => { if (!input.isHeld('skill1') || input.isHeld('dodge')) wrong.push('Space did not take over the first ability'); });
-      if (input.isHeld('dodge')) wrong.push('letting go of Q did not end the dodge');
+      const moved = keys.give('dodge', 0, 'Digit1');
+      if (moved !== 'skill2') wrong.push(`giving 1 to dodge moved ${moved}, not the second ability`);
+      tap('Digit1', () => { if (!input.isHeld('dodge') || input.isHeld('skill2')) wrong.push('1 did not dodge'); });
+      tap('Space', () => { if (!input.isHeld('skill2') || input.isHeld('dodge')) wrong.push('Space did not take over the second ability'); });
+      if (input.isHeld('dodge')) wrong.push('letting go of 1 did not end the dodge');
       keys.reset();
       tap('Space', () => { if (!input.isHeld('dodge')) wrong.push('after a reset Space did not dodge'); });
     } finally { keys.reset(); input.reset(); }

@@ -14,7 +14,7 @@ export function buildHalos(pipe: Pipeline): THREE.Mesh {
   g.instanceCount = B.length;
   const o = new THREE.Mesh(g, additive(pipe, /* glsl */ `attribute vec4 aAt; attribute vec3 aC; varying vec2 vUv; varying vec3 vC; uniform float uTime;
     void main(){ vUv=uv; vC=aC*(0.8+0.2*sin(uTime*1.3+aAt.x*2.0+aAt.z*1.7)); vec4 v=viewMatrix*vec4(aAt.xyz,1.); v.xyz+=normalize(-v.xyz)*0.4; v.xy+=position.xy*aAt.w; gl_Position=projectionMatrix*v; }`,
-  /* glsl */ `varying vec2 vUv; varying vec3 vC; void main(){ float r=length(vUv-0.5)*2.0; gl_FragColor=vec4(vC*(exp(-r*r*14.0)*0.34+pow(max(0.,1.-r),2.2)*0.16)*softDepth(0.4),1.0); }`));
+  /* glsl */ `varying vec2 vUv; varying vec3 vC; void main(){ float r=length(vUv-0.5)*2.0; gl_FragColor=vec4(vC*(exp(-r*r*14.0)*0.22+pow(max(0.,1.-r),2.2)*0.16)*softDepth(0.4),1.0); }`));
   o.frustumCulled = false;
   return o;
 }
