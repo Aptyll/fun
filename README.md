@@ -81,8 +81,16 @@ Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps
 
 ## Music
 
-Two original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
-one, built on the same call upside down. To change them, edit `tools/music/amber_road.py` or `above_the_mist.py`, then:
+Four original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
+one, built on the same call upside down. *Sparks on the Road* is the fight theme: Amber Road's waltz at a gallop, in two layers that the game
+fades between as a fight grows. *The Gatewarden* is the boss: the upside-down call as something heavy and sad, in three parts, with an ending
+where both forms of the tune meet.
+
+`src/audio/music.ts` moves between them. Fights start on the next beat of the exploration piece and leave at the end of a bar. The game calls
+`music.fight(heat)` every frame while the hero is hunted (blows count by themselves), `music.won()` when the last enemy falls, and
+`music.gatewarden(step)` for the boss. `src/audio/score.json` holds the beat and cue times and is written by `build.py`.
+
+To change a piece, edit its file in `tools/music/`, then:
 
 ```sh
 sudo apt-get install fluidsynth musescore-general-soundfont-lossless ffmpeg
@@ -90,10 +98,11 @@ pip install numpy scipy soundfile mido
 tools/music/fetch_samples.sh                                   # recorded instruments, kept outside the repository
 python3 tools/music/build.py --wav /tmp/music --stems /tmp/stems
 python3 tools/music/check.py /tmp/stems /tmp/music amber_road  # balance, clashing notes, tuning, clicks
+node tools/music/rehearse.mjs fight                            # with `npm run dev` running: a whole scene through the game's own code, as WAV
 ```
 
 Credits for the recorded instruments: piano from Salamander Grand Piano by Alexander Holm
-([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), strings, horn, winds and harp from VSCO 2 Community Edition by Versilian Studios
+([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), strings, brass, winds, harp and drums from VSCO 2 Community Edition by Versilian Studios
 (CC0), guitar and celesta from the MuseScore_General soundfont by S. Christian Collins, Frank Wen and others (MIT).
 Fonts: Alegreya and Fondamento, both SIL OFL (`public/fonts/OFL.txt`).
 The loading screen and `public/credits.html` carry these credits for players: update them when the instruments change.

@@ -1,9 +1,9 @@
-Amber Road and Above the Mist are original pieces written for this game.
+Amber Road, Above the Mist, Sparks on the Road and The Gatewarden are original pieces written for this game.
 They are performed with these recorded instruments, edited and mixed:
 
 Piano: Salamander Grand Piano V3 by Alexander Holm
   CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
-Strings, horn, winds, harp: VSCO 2 Community Edition by Versilian Studios
+Strings, brass, winds, harp, drums: VSCO 2 Community Edition by Versilian Studios
   CC0
 Guitar, celesta: MuseScore_General soundfont by S. Christian Collins, Frank Wen and others
   MIT

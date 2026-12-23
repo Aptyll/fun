@@ -263,6 +263,7 @@ async function start() {
 
   mixer.listen();
   const music = new Music();
+  music.follow(fight);
   if (query.has('debug')) Object.assign(window, { fun: { hero, mixer, music, input, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
@@ -280,6 +281,7 @@ async function start() {
     healthBar.update(dt, t);
     follow(dt);
     world.sky.advance(dt);
+    music.update(dt);
     tick(t);
     acc += raw; frames++;
     if (acc > 0.75) {
