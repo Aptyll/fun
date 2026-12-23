@@ -22,7 +22,7 @@ const LINES = {
   ask: [
     'Ahoy! A flame, a real one! Log it: one flame, very small, hood too big. I know the feeling.',
     'Captain says nobody gets left behind. So we turned back for the last family, and the wind put us down here, and that was that.',
-    'The launch still flies! She only wants her fan and her sail. The crew carried them off to mend, and then the sand came. Their footprints are still out there if you bring a light close.',
+    'The launch still flies! She only wants her fan and her sail.', 'The crew carried them off to mend, and then the sand came. Their footprints are still out there if you bring a light close.',
   ],
   going: ['Two trails: one toward the tall stones, one toward the palms. Bring your light close and the sand will own up.'],
   half: ['One aboard, one to go! There’s still a trail out there. Bring your light close.'],
