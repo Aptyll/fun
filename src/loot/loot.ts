@@ -62,8 +62,9 @@ export class Loot {
   drop(at: { x: number; z: number }, o: DropOptions = {}): Item | null {
     const { gear } = this;
     if (Math.random() >= (o.chance ?? 1)) return null;
-    const item = o.item ?? makeItem(o.level ?? 1, o.rarity ?? this.luck(o.best), o.slot ?? this.wanted());
+    const item = o.item ?? this.make(o);
     gear.sinceDrop = 0;
+    gear.lay(item);
     // land beside the spot, never inside a wall or over the edge, and apart from what already lies there
     const spot = new THREE.Vector3();
     if (o.exact) spot.set(at.x, floorAt(at.x, at.z), at.z);
@@ -85,13 +86,24 @@ export class Loot {
     return item;
   }
 
+  private make(o: DropOptions) { return makeItem(o.level ?? 1, o.rarity ?? this.luck(o.best), o.slot ?? this.wanted()); }
+
+  /** For rewards given only once: makes and stores them all now, so closing the game before they have landed loses none. Returns one throw for each. */
+  owe(list: DropOptions[]) {
+    return list.map((o) => {
+      const item = this.make(o);
+      this.gear.lay(item);
+      return (from: THREE.Vector3, at: THREE.Vector3) => { if (this.gear.ground.includes(item)) this.drop(at, { item, from, exact: true }); };
+    });
+  }
+
   /** Nothing found yet, in this game or on the ground. */
-  private get empty() { return !Object.keys(this.gear.worn).length && !this.gear.bag.length && !this.lying.length; }
+  private get empty() { return !Object.keys(this.gear.worn).length && !this.gear.bag.length && !this.gear.ground.length; }
 
   /** The first find is a blade with a power, so the best part of the game shows early. After that, places still empty come up more often. */
   private wanted(): Slot | undefined {
     if (this.empty) return 'blade';
-    const open = SLOTS.filter((s) => !this.gear.worn[s] && !this.lying.some((l) => slotOf(l.item) === s));
+    const open = SLOTS.filter((s) => !this.gear.worn[s] && !this.gear.ground.some((i) => slotOf(i) === s));
     return open.length && Math.random() < 0.6 ? open[Math.floor(Math.random() * open.length)] : undefined;
   }
 
@@ -112,6 +124,7 @@ export class Loot {
 
   private leave(l: Lying, now = false) {
     this.lying.splice(this.lying.indexOf(l), 1);
+    this.gear.lift(l.item);
     this.group.remove(l.model);
     l.beam.take(now ? undefined : this.hero.pos.clone().setY(this.hero.pos.y + 1.1));
     if (now) l.label.remove(); else setTimeout(() => l.label.remove(), 1500);
@@ -122,6 +135,7 @@ export class Loot {
     let got = gear.take(l.item), note = '';
     if (got === 'full') {
       if (l.item.rarity !== 'common') { if (!l.full) { l.full = true; l.label.append(small('Your bag is full')); } return; }
+      gear.lift(l.item);
       gear.gain(meltValue(l.item)); // plain things are not worth a trip to the bag
       note = 'Melted into embers';
     } else if (got === 'worn') note = 'Now wearing';
@@ -135,7 +149,22 @@ export class Loot {
 
   /** Before leaving a map: anything worth keeping comes along, as far as the bag has room. */
   pack() {
-    for (const l of [...this.lying]) { if (l.item.rarity !== 'common') this.gear.take(l.item); this.leave(l, true); }
+    this.gather();
+    for (const l of [...this.lying]) this.leave(l, true);
+    for (const i of [...this.gear.ground]) this.gear.lift(i);
+  }
+
+  /** What was left lying when the game was closed: packed as above, and what the bag cannot hold lands at the hero's feet. */
+  resume() { for (const item of this.gather()) this.drop(this.hero.pos, { item }); }
+
+  /** Takes in what lies around, except plain things there is no need for. Returns what did not fit. */
+  private gather() {
+    const { gear } = this;
+    return [...gear.ground].filter((i) => {
+      if (i.rarity !== 'common' || !gear.worn[slotOf(i)]) return gear.take(i) === 'full';
+      gear.lift(i);
+      return false;
+    });
   }
 
   update(dt: number, t: number, camera: THREE.Camera) {

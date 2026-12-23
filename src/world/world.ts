@@ -82,7 +82,7 @@ export class World {
     });
     this.lampGlow = this.fires.slice(0, 3).map((p) => ({ pos: p.position, color: new THREE.Color(0.9, 0.34, 0.10), power: 0.035 }));
     pipe.glows.push(...this.lampGlow);
-    pipe.setMood(mood);
+    pipe.setMood(mood); pipe.setMist(map.mist);
   }
 
   static async load(map: MapDef, pipe: Pipeline) {
