@@ -35,6 +35,7 @@ def build():
         put(f"block{i}", [chisel(s, "mossy", 80 + i, cuts=5, depth=(0.80, 0.94), bevel=0.03, nicks=9)], 3)
 
     # broken wall runs
+    x += 3  # walls reach left of their origin; touching a neighbour would bake it black
     for w in range(2):
         parts = []
         r = random.Random(300 + w)

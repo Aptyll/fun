@@ -12,7 +12,7 @@ export const DUSTY: PatchOptions = {
     float edge = texture2D(uPathMap, guv).r;
     vec3 n1 = texture2D(uNoise, vWPos.xz*0.11).rgb, n2 = texture2D(uNoise, vWPos.zx*0.47).rgb;
     float relief = texture2D(roughnessMap, vRoughnessMapUv).r;
-    float level = 0.30 + smoothstep(0.42, 0.78, n1.r*0.6 + n2.g*0.4)*0.62 + smoothstep(-1.5, 0.1, edge + (n1.g-0.5)*1.6)*0.60;
+    float level = 0.50 + smoothstep(0.42, 0.78, n1.r*0.6 + n2.g*0.4)*0.62 + smoothstep(-1.5, 0.1, edge + (n1.g-0.5)*1.6)*0.60;
     float dust = smoothstep(-0.07, 0.13, level - relief - (n2.b-0.5)*0.22);
     vec3 soil = texture2D(uGroundTex, vec2(vWPos.x, -vWPos.z)/7.0).rgb;
     float mx = max(soil.r,max(soil.g,soil.b)), mn = min(soil.r,min(soil.g,soil.b));
@@ -45,7 +45,7 @@ export function buildPaving(K: Kit): THREE.Group {
     if (x < -66 || z < -30 || x > 18 || z > 28) return false;
     return edgeDist(x, z) > 0.4 && pathDist(x, z) + (noise2(x * 0.55, z * 0.55, 3) - 0.5) * 2.8 < 0.1;
   };
-  const tone = () => { const v = 0.66 + r() * 0.36; return new THREE.Color(v * (0.98 + r() * 0.06), v * 0.97, v * (0.94 + r() * 0.08)); };
+  const tone = () => { const v = 0.56 + r() * 0.34; return new THREE.Color(v * (0.98 + r() * 0.06), v * 0.97, v * (0.94 + r() * 0.08)); };
   const rubble = (x: number, z: number, n: number, spread: number) => {
     for (let q = 0; q < n; q++) {
       const px = x + (r() - 0.5) * spread, pz = z + (r() - 0.5) * spread;
@@ -89,6 +89,6 @@ export function buildPaving(K: Kit): THREE.Group {
       break;
     }
   }
-  for (const [n, l] of Object.entries(lists)) root.add(instanced(K.geo[n], K.mat, l, { cast: false }));
+  for (const [n, l] of Object.entries(lists)) root.add(instanced(K.geo[n], K.mat, l, { cell: 30, cast: false }));
   return root;
 }
