@@ -7,8 +7,8 @@ import type { Errand, Here } from './quests';
 export const ID = 'road'; // name in the save
 enum Step { Unasked, Lighting, Done }
 const NEAR = 2.3, WARM = 1.1; // metres from a lamp, and seconds it takes to catch
-/** Lamps nobody has lit already glow, because their warm pools are half of how the road looks. Lighting one makes it burn well above that. */
-const EMBER = 1, BURN = 1.6;
+/** The ground around unlit lamps stays warm, because those pools are half of how the road looks. The lamp itself shows only an ember, so it is plain which ones are left. */
+const EMBER = 1, BURN = 1.6, COALS = 0.06;
 const CROWDED = 7; // no lamp catches while an enemy stands this close
 
 /** Light the road: Barnaby asks the hero to share their fire with the four dead lamps of the Amber Cliffs. */
@@ -22,7 +22,10 @@ export function lightTheRoad({ world, hero, fight, log, sparks, talk }: Here): E
   const danger = () => fight.within('enemy', hero.pos, 9).some((f) => !(f as { asleep?: boolean }).asleep); // hidden ones do not count, or the light would give them away
   const reward = () => hero.stats.set('quest:road', { add: { health: 20 } });
 
-  world.lit.forEach((l, i) => { l.value = i < heads.length ? smoulder(warm[i]) : rest; });
+  /** From coals to a full flame. */
+  const kindle = (i: number, v: number) => { world.flame[i].value = COALS + (1 - COALS) * v; };
+  const own = world.lit.length - 1; // the last lantern is the hero's own: it never waits
+  world.lit.forEach((l, i) => { if (i === own) return; l.value = i < heads.length ? smoulder(warm[i]) : rest; kindle(i, i < heads.length ? warm[i] : +!left()); });
   if (p.step === Step.Done) { barnaby.flame = 1; reward(); }
 
   const step = (s: Step) => { p.step = s; log.save(); };
@@ -50,16 +53,18 @@ export function lightTheRoad({ world, hero, fight, log, sparks, talk }: Here): E
         warm[i] = THREE.MathUtils.clamp(warm[i] + (close && !crowded ? dt / WARM : -dt * 1.5), 0, 1);
         if (close) sparks.pour(chest, h, dt, t, crowded ? 7 : 55);
         world.lit[i].value = crowded ? EMBER * (0.75 + 0.35 * Math.max(0, Math.sin(t * 17) * Math.sin(t * 5))) : smoulder(0.35 * warm[i] ** 2); // sputters, but will not catch
+        kindle(i, crowded ? 0 : 0.5 * warm[i] ** 2);
         if (warm[i] < 1) return;
         p.found.push(i);
         log.save();
         sparks.burst(h, t);
+        kindle(i, 1);
         world.lit[i].value = 2.6; // flares up, then settles
       });
       for (const i of p.found) world.lit[i].value += (BURN - world.lit[i].value) * (1 - Math.exp(-2.5 * dt));
 
       rest += ((left() ? EMBER : BURN) - rest) * (1 - Math.exp(-0.9 * dt));
-      for (let i = heads.length; i < world.lit.length - 1; i++) world.lit[i].value = rest; // the last one is the hero's own and never waits
+      for (let i = heads.length; i < own; i++) { world.lit[i].value = rest; kindle(i, (rest - EMBER) / (BURN - EMBER)); }
 
       if (sharing > 0 && p.step !== Step.Done) {
         sharing += dt;
