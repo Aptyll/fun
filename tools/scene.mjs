@@ -1,30 +1,39 @@
 // Plays a story scene step by step and saves pictures or a film of it, lines and frame included.
-// Usage: node tools/scene.mjs opening [--at=2,8,14.5] [--film=1] [--fps=24] [--from=0] [--to=end] [--size=1280x720] [--out=shots/scene] [--sheet=1]   (needs playwright, ffmpeg and a running `npm run dev`)
+// Usage: node tools/scene.mjs opening|ending|autumn/meet|autumn/free [--at=2,8,14.5] [--film=1] [--fps=24] [--from=0] [--to=end] [--size=1280x720] [--out=shots/scene] [--sheet=1]   (needs playwright, ffmpeg and a running `npm run dev`)
+// A boss's scenes are called by its map and their name in the boss's `scenes`.
 import { createRequire } from 'node:module';
 import { mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), name = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'opening';
+const [map, act] = name.includes('/') ? name.split('/') : [name === 'ending' ? 'glasswood' : '', ''];
 const [width, height] = (flags.size ?? '1280x720').split('x').map(Number), out = `${flags.out ?? 'shots/scene'}/${name}`, FPS = +(flags.fps ?? 24), STEP = 1 / 48;
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 page.on('console', (m) => { if (m.type() === 'error') console.log('[error]', m.text().slice(0, 1200)); });
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${name === 'ending' ? '&map=glasswood' : ''}`);
+await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${map && `&map=${map}`}${flags.time ? `&time=${flags.time}` : ''}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
 await page.addStyleTag({ content: '#stage *, #stage { transition: none !important; } #hud { visibility: hidden; }' });
-const length = await page.evaluate(async (name) => {
+const length = await page.evaluate(async ({ name, act }) => {
   const { fun } = window;
   await fun.quests?.everyone();
   if (name === 'ending') await fun.openLamp();
   Object.assign(window, { clock: 5, film: 0 });
-  const s = fun.scenes[name];
+  if (act) { // the boss as it is just before the scene, and the hero where they would stand
+    await fun.boss.load();
+    const b = fun.boss.now, none = new fun.THREE.Vector3(), a = act === 'meet' ? 7.7 : 3.2;
+    fun.hero.place(b.pos.x + Math.sin(b.heading) * a, b.pos.z + Math.cos(b.heading) * a, b.heading + Math.PI);
+    window.move = (dt) => { fun.combat.update(dt, clock); fun.warnings.update(clock); b.update(dt, clock); for (const w of fun.ways) w.update(dt, fun.hero.pos, false, true); };
+    if (act === 'free') { b.wake(true); for (let i = 0; i < 260; i++) { clock += 1 / 60; fun.hero.health.heal(1000); fun.hero.update(1 / 60, clock, none); move(1 / 60); } b.s.perform = () => true; b.health.current = 0; b.soften(); } // the rewards wait for the scene to end
+  }
+  const s = act ? fun.boss.now.scenes[act]() : fun.scenes[name];
   let length = 0;
   void fun.stage.play((set) => { const it = s(set); length = it.length; return it; });
   await new Promise((r) => setTimeout(r, 800)); // pictures shown inside a scene
   return length;
-}, name);
+}, { name, act });
 const times = flags.at ? flags.at.split(',').map(Number) : Array.from({ length: Math.ceil((+(flags.to ?? length) - +(flags.from ?? 0)) * (flags.film ? FPS : 0.5)) }, (_, i) => +(flags.from ?? 0) + i / (flags.film ? FPS : 0.5));
 let n = 0;
 for (const at of times) {
@@ -34,6 +43,7 @@ for (const at of times) {
       film += STEP; clock += STEP; fun.U.uTime.value = clock;
       fun.hero.update(STEP, clock, fun.stage.steer ?? none);
       fun.world.sky.advance(STEP);
+      window.move?.(STEP);
       if (fun.stage.on) fun.stage.update(STEP, clock);
     }
     const dt = Math.max(1e-3, at - film);

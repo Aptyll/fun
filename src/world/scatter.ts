@@ -11,13 +11,27 @@ export function place(x: number, y: number, z: number, ry = 0, s: number | [numb
   return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q, sc);
 }
 
+/** A group whose children never move by themselves. Their places are worked out once, and again only if the group or its parent has moved: a map has hundreds of them. */
+class Planted extends THREE.Group {
+  private own = new THREE.Matrix4(); private above = new THREE.Matrix4(); private known = false;
+  override add(...o: THREE.Object3D[]) { this.known = false; return super.add(...o); }
+  override updateMatrixWorld(force?: boolean) {
+    const { parent, own, above } = this;
+    this.updateMatrix();
+    if (this.known && own.equals(this.matrix) && (!parent || above.equals(parent.matrixWorld))) return;
+    own.copy(this.matrix); if (parent) above.copy(parent.matrixWorld);
+    this.known = true;
+    super.updateMatrixWorld(force);
+  }
+}
+
 /**
  * Places many still copies of a model. What is seen comes from a herd, which draws only the copies in view. What casts
  * comes from map tiles that only the sun sees, so the kept shadows do not change as the camera moves.
  * `cell` is the size of those tiles in metres.
  */
 export function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, items: Placement[], opt: { cell?: number; cast?: boolean; receive?: boolean; order?: number } = {}): THREE.Group {
-  const { cell = 18, cast = true, receive = true, order = 0 } = opt, g = new THREE.Group();
+  const { cell = 18, cast = true, receive = true, order = 0 } = opt, g = new Planted();
   if (!items.length) return g;
   const herd = new Herd(geo, mat, items, order === 0) /* what has a later place lies flat or far below, and hides little */;
   g.userData.herd = herd;

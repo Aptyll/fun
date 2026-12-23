@@ -1,6 +1,8 @@
 import { own } from '../classes/who';
 import type { Hidden } from '../maps/map';
 import { HIDDEN, PLACES } from '../story/lines';
+import { addStyle } from './dom';
+import { Noted } from './noted';
 import { busy } from './screens';
 
 const CSS = `
@@ -8,13 +10,11 @@ const CSS = `
   font: italic 500 20px/1.45 Georgia, serif; letter-spacing: .02em; text-align: center; text-wrap: balance;
   text-shadow: 0 1px 3px #000, 0 2px 14px #000c; transition: opacity .8s; pointer-events: none; }
 `;
-const KEY = own('story-seen'), FADE = 0.8;
+const FADE = 0.8;
 
-const seen = new Set<string>(); // shown before, or waiting its turn
-if (!new URLSearchParams(location.search).has('story')) {
-  try { for (const id of JSON.parse(localStorage.getItem(KEY) ?? '[]')) seen.add(id); } catch { /* private window or damaged: start afresh */ }
-}
-const shown = new Set(seen);
+/** Stored when a line is shown, not when it is waiting, so leaving on the title screen does not lose the opening. */
+const shown = new Noted(own('story-seen'), new URLSearchParams(location.search).has('story'));
+const waiting = new Set<string>(); // its turn will come
 /** The arrival line of a place, named by its map, has been shown: the hero was there. */
 export const visited = (place: string) => shown.has(place);
 
@@ -25,9 +25,7 @@ export class Caption {
   private left = 1.6; // seconds until the next line: first the loading screen clears, later the line on screen fades
 
   constructor() {
-    const style = document.createElement('style');
-    style.textContent = CSS;
-    document.head.append(style);
+    addStyle(CSS);
     this.view.id = 'caption';
     this.view.setAttribute('role', 'status');
     document.body.append(this.view);
@@ -43,12 +41,12 @@ export class Caption {
 
   /** Call every frame with where the hero is. */
   find(places: Hidden[] | undefined, x: number, z: number) {
-    for (const { id, at, r } of places ?? []) if (!seen.has(id) && HIDDEN[id] && Math.hypot(x - at[0], z - at[1]) < r) this.once(id, [HIDDEN[id]]);
+    for (const { id, at, r } of places ?? []) if (!shown.has(id) && !waiting.has(id) && HIDDEN[id] && Math.hypot(x - at[0], z - at[1]) < r) this.once(id, [HIDDEN[id]]);
   }
 
   private once(id: string, lines: string[]) {
-    if (seen.has(id)) return;
-    seen.add(id);
+    if (shown.has(id) || waiting.has(id)) return;
+    waiting.add(id);
     this.queue.push(...lines.map((line) => ({ id, line })));
   }
 
@@ -61,16 +59,9 @@ export class Caption {
     if (busy()) { this.left = FADE; return; } // let the title screen or a conversation finish first
     const next = this.queue.shift();
     if (!next) return;
-    this.remember(next.id);
+    if (next.id) shown.add(next.id);
     this.view.textContent = next.line;
     this.view.style.opacity = '1';
     this.left = 2.4 + next.line.length * 0.045 + FADE; // time to read it without hurry
-  }
-
-  /** Saved when a line is shown, not when it is waiting, so leaving on the title screen does not lose the opening. */
-  private remember(id: string) {
-    if (!id || shown.has(id)) return;
-    shown.add(id);
-    try { localStorage.setItem(KEY, JSON.stringify([...shown])); } catch { /* private window: lasts for this visit */ }
   }
 }

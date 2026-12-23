@@ -65,7 +65,10 @@ export abstract class Power {
   /** Nothing of it is left. */
   over = false;
 
-  constructor(readonly name: PowerName, protected me: Enemy, protected arena: Arena, protected fx: EliteFx) {}
+  constructor(readonly name: PowerName, protected me: Enemy, protected arena: Arena, protected fx: EliteFx) { sounds.need(name); }
+
+  /** Ends the sound of a warning whose blow will not come. */
+  protected hush?: () => void;
 
   /** Every frame, also after its owner has fallen, until `over`. */
   update(dt: number) {
@@ -105,7 +108,7 @@ class Ringing extends Power {
       this.due = 0;
       const at = me.pos.clone();
       this.drop = { at, mark: arena.warnings.start({ shape: 'circle', radius: 1.7 }, at, 0, glow), t: 0 }; // the same glow that announces the Gatewarden's rings
-      sounds.play('puzzle.bell', { at, pitch: -5, gain: -5 });
+      this.hush = sounds.play('warn.ringing.ring', { at });
     }
     this.run(dt);
   }
@@ -115,16 +118,17 @@ class Ringing extends Power {
     if (drop && (drop.t += dt) >= glow) {
       this.rings.push({ warning: arena.warnings.start({ shape: 'wave', radius, width }, drop.at, 0, seconds), hit: false });
       this.flash(drop.at, 1.1, 0.15);
-      sounds.play('boss.wave', { at: drop.at, pitch: 3, gain: -4 });
+      sounds.play('enemy.ringing.ring', { at: drop.at });
       this.drop = null;
     }
     for (const r of this.rings) if (!r.hit && !arena.hero.down && r.warning.progress > 0.06 && r.warning.covers(arena.hero.pos, 0.12)) { r.hit = true; this.hurt('ring', POWER.ringing.share, r.warning.at, 4, 1.2); }
     this.rings = this.rings.filter((r) => r.warning.progress < 1);
   }
 
+  private unring() { if (this.drop) { this.drop.mark.cancel(); this.hush?.(); } this.drop = null; }
   /** A ring on its way runs to its end whatever happens to the one that sent it, so the paint never lies. */
-  protected override fallen(dt: number) { this.drop?.mark.cancel(); this.drop = null; this.run(dt); if (!this.rings.length && this.lit < 0.02) this.over = true; }
-  protected override rest() { this.drop?.mark.cancel(); this.drop = null; for (const r of this.rings) r.warning.cancel(); this.rings = []; this.busy = false; this.due = 0; }
+  protected override fallen(dt: number) { this.unring(); this.run(dt); if (!this.rings.length && this.lit < 0.02) this.over = true; }
+  protected override rest() { this.unring(); for (const r of this.rings) r.warning.cancel(); this.rings = []; this.busy = false; this.due = 0; }
 
   protected override show() {
     const { me, hoop, drop } = this, t = this.arena.time, k = drop ? Math.min(1, drop.t / POWER.ringing.glow) : 0;
@@ -143,7 +147,7 @@ class Smouldering extends Power {
   protected act(dt: number) {
     const { me, arena, fx } = this, { step, wide, waits, lasts, share } = POWER.smouldering, gone = flat(me.pos, this.last);
     if (gone > step * 3) this.last.copy(me.pos); // it was moved, not walking
-    else if (gone > step) { fx.scorch(this.last, me.pos, wide, waits, lasts, me.might * share); this.last.copy(me.pos); }
+    else if (gone > step) { fx.scorch(this.last, me.pos, wide, waits, lasts, me.might * share); sounds.play('enemy.smouldering.trail', { at: this.last }); this.last.copy(me.pos); }
     if ((this.spark -= dt) < 0) {
       this.spark = 0.09;
       const { rnd } = arena, a = rnd() * 6.28;
@@ -176,21 +180,22 @@ class Brimming extends Power {
       if (!arena.hero.down && burst.warning.covers(arena.hero.pos, arena.hero.radius * 0.5)) this.hurt('burst', share, burst.warning.at, 9, 1.6);
       this.flash(burst.warning.at, 1.8, 0.7);
       arena.fx.billow(burst.warning.at, 2, 16);
-      sounds.play('break.arcane', { at: burst.warning.at, pitch: -2 });
+      sounds.play('enemy.brimming.burst', { at: burst.warning.at });
       this.burst = null;
     } else if (this.waiting && (me.health.dead || !me.hidden) && arena.turn(me, [seconds], true)) {
       this.waiting = false;
       this.burst = { warning: arena.warnings.start({ shape: 'circle', radius }, me.pos, 0, seconds), seconds, t: 0 };
-      sounds.play('boss.burst', { at: me.pos, pitch: 5, gain: -5 });
+      this.hush = sounds.play(me.health.dead ? 'warn.brimming.last' : 'warn.brimming.burst', { at: me.pos });
     }
   }
 
   protected override fallen(dt: number) {
-    if (!this.ended) { this.ended = true; this.burst?.warning.cancel(); this.burst = null; this.waiting = true; }
+    if (!this.ended) { this.ended = true; this.unburst(); this.waiting = true; }
     this.run(dt, POWER.brimming.last);
     if (!this.waiting && !this.burst) this.over = true;
   }
-  protected override rest() { this.burst?.warning.cancel(); this.burst = null; this.waiting = false; }
+  protected override rest() { this.unburst(); this.waiting = false; }
+  private unburst() { if (this.burst) { this.burst.warning.cancel(); this.hush?.(); } this.burst = null; }
 
   protected override show(dt: number) {
     const { me, bubble, burst } = this, fill = this.left.length ? 1 - (me.health.ratio - this.left[0]) / ((POWER.brimming.at[POWER.brimming.at.length - this.left.length - 1] ?? 1) - this.left[0]) : 1 - me.health.ratio / POWER.brimming.at.at(-1)!;
@@ -215,21 +220,23 @@ class Tethered extends Power {
     if (this.other?.health.dead) { // the tie snaps back: the moment to strike
       this.other = null;
       this.wait = rest + stun;
-      sounds.play('break.metal', { at: me.pos, pitch: 4 });
+      this.hush?.();
+      sounds.play('enemy.tethered.snap', { at: me.pos });
       this.flash(me.pos, 1.6, me.height * 0.6);
       me.reel(stun);
       arena.fight.strike(me, { from: null, kind: 'snap', damage: me.health.max * loses, power: 1.5, echo: true });
       return;
     }
-    if (this.other && (!this.other.hunting || flat(me.pos, this.other.pos) > reach)) { this.other = null; this.wait = 1.5; }
+    if (this.other && (!this.other.hunting || flat(me.pos, this.other.pos) > reach)) { this.other = null; this.wait = 1.5; this.hush?.(); }
     if (!this.other) {
       this.age = 0;
       if (this.wait > 0 || me.hidden) return;
       const near = arena.crowd.filter((e) => e !== me && e.hunting && !e.hidden && !e.power && flat(e.pos, me.pos) < reach - 1).sort((a, b) => flat(a.pos, me.pos) - flat(b.pos, me.pos))[0];
       if (!near) return;
       this.other = near;
-      sounds.play('puzzle.lantern', { at: me.pos, pitch: -2 });
+      this.hush = sounds.play('warn.tethered.line', { at: hero.pos }); // it is the hero it may come to lie across
     }
+    if (this.age < waits && this.age + dt >= waits) sounds.play('enemy.tethered.lit', { at: hero.pos });
     this.age += dt;
     if (this.age < waits || this.burn > 0 || hero.down || hero.safe || me.hidden || this.other!.hidden) return;
     const { from: a, to: b } = this.line, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, along = ((hero.pos.x - a.x) * dx + (hero.pos.z - a.z) * dz) / l, side = ((hero.pos.x - a.x) * dz - (hero.pos.z - a.z) * dx) / l;
@@ -237,7 +244,7 @@ class Tethered extends Power {
     this.burn = again;
     this.hurt('tether', share, { x: hero.pos.x - (dz / l) * Math.sign(side || 1), z: hero.pos.z + (dx / l) * Math.sign(side || 1) }, 2.5, 0.8);
   }
-  protected override rest() { this.other = null; this.age = 0; this.wait = 0.6; }
+  protected override rest() { this.other = null; this.age = 0; this.wait = 0.6; this.hush?.(); this.hush = undefined; }
 
   protected override show(dt: number) {
     const { me, other, line, hoops } = this, t = this.arena.time, on = other && !me.hidden && !other.hidden, goal = !on ? 0 : this.age < POWER.tethered.waits ? 0.12 + 0.16 * (this.age / POWER.tethered.waits) : 0.85 + 0.1 * Math.sin(t * 13);
@@ -271,12 +278,12 @@ class Drawing extends Power {
       if (this.wait > 0 || hero.down || !me.idle || d > from || !arena.turn(me, [seconds], true)) return;
       this.pull = { warning: arena.warnings.start({ shape: 'circle', radius }, me.pos, 0, seconds), t: 0 };
       me.channel(seconds + 0.3);
-      sounds.play('boss.charge', { at: me.pos, pitch: 4, gain: -4 });
+      this.hush = sounds.play('warn.drawing.pull', { at: me.pos });
       return;
     }
     const { pull } = this;
     pull.t += dt;
-    if (me.reeling) { pull.warning.cancel(); this.pull = null; this.wait = every * 0.6; return; } // a heavy blow breaks it off
+    if (me.reeling) { this.unpull(); this.wait = every * 0.6; return; } // a heavy blow breaks it off
     if (pull.t < seconds) {
       if (hero.down || d > from + 1.5 || d < me.radius + hero.radius + 0.15) return;
       const k = speed * Math.min(1, pull.t / 0.3) * dt / d;
@@ -286,11 +293,12 @@ class Drawing extends Power {
     if (!hero.down && pull.warning.covers(hero.pos, hero.radius * 0.5)) this.hurt('crush', share, me.pos, 9, 1.6);
     this.flash(me.pos, 1.7, 0.3);
     arena.fx.billow(me.pos, 2, 14);
-    sounds.play('slam', { at: me.pos, pitch: -1 });
+    sounds.play('enemy.drawing.crush', { at: me.pos });
     this.pull = null;
     this.wait = every;
   }
-  protected override rest() { this.pull?.warning.cancel(); this.pull = null; this.wait = POWER.drawing.first; }
+  protected override rest() { this.unpull(); this.wait = POWER.drawing.first; }
+  private unpull() { if (this.pull) { this.pull.warning.cancel(); this.hush?.(); } this.pull = null; }
   protected override fallen() { this.rest(); if (this.lit < 0.02) this.over = true; }
 
   /** Rings that run inward: slow and small at rest, fast and wide while it pulls. */

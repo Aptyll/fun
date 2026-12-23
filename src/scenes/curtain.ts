@@ -13,6 +13,13 @@ const CSS = `
 #stage p { position: absolute; left: 50%; bottom: calc(9.5vh + 5.5vh); transform: translateX(-50%); margin: 0; width: min(780px, calc(100vw - 48px)); opacity: 0; transition: opacity 1.1s;
   font: 400 clamp(20px, 3.3vh, 38px)/1.35 var(--text); text-align: center; text-wrap: balance; text-shadow: 0 1px 3px #000, 0 0 22px #000d, 0 0 44px #000a; }
 #stage p.on { opacity: 1; }
+#stage p.told { transition-duration: .35s; }
+#stage p b { display: block; margin-bottom: .25em; color: #ffd68c; font-size: .74em; font-weight: 600; letter-spacing: .1em; }
+#stage p b:empty { display: none; }
+#stage h2 { position: absolute; left: 0; right: 0; bottom: calc(9.5vh + 5vh); margin: 0; opacity: 0; transition: opacity .5s; text-align: center; color: var(--ink);
+  font: 500 clamp(38px, 7.6vh, 92px)/1.1 var(--text); letter-spacing: .06em; text-shadow: 0 1px 4px #000, 0 2px 14px #000, 0 0 40px #000c; }
+#stage h2.on { opacity: 1; }
+#stage h2 small { display: block; margin-top: .3em; color: #ffd68c; font-size: .4em; letter-spacing: .08em; }
 #stage button { position: absolute; right: 26px; bottom: 0; height: 9.5vh; min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--ink-soft); font: 500 17px/1 var(--text); opacity: 0; transition: opacity .3s; cursor: pointer; }
 #stage button.on { opacity: 1; pointer-events: auto; }
 #stage button:hover { color: var(--gold); }
@@ -23,7 +30,7 @@ const ASK = 4000; // ms the way to skip stays on screen
 /** What a scene puts in front of the picture: the wide frame, the lines, black, and the way to skip. */
 export class Curtain {
   private root = document.createElement('div');
-  private words: HTMLElement; private night: HTMLElement; private skip: HTMLButtonElement;
+  private words: HTMLElement; private night: HTMLElement; private title: HTMLElement; private skip: HTMLButtonElement;
   private text = ''; private depth = 0;
   private timer = 0;
   asking = false;
@@ -34,8 +41,8 @@ export class Curtain {
     document.head.append(style);
     this.root.id = 'stage';
     this.root.hidden = true;
-    this.root.innerHTML = '<div class="bar"></div><div class="bar"></div><div class="dark"></div><p role="status"></p><button tabindex="-1">Press again to skip</button>';
-    this.night = this.root.querySelector('.dark')!; this.words = this.root.querySelector('p')!; this.skip = this.root.querySelector('button')!;
+    this.root.innerHTML = '<div class="bar"></div><div class="bar"></div><div class="dark"></div><h2><span></span><small></small></h2><p role="status"><b></b><span></span></p><button tabindex="-1">Press again to skip</button>';
+    this.night = this.root.querySelector('.dark')!; this.words = this.root.querySelector('p')!; this.title = this.root.querySelector('h2')!; this.skip = this.root.querySelector('button')!;
     this.skip.onclick = skip;
     document.body.append(this.root);
   }
@@ -51,10 +58,21 @@ export class Curtain {
     this.root.classList.add('open');
   }
 
-  show(text: string, dark: number, over: boolean) {
-    if (text !== this.text) { this.text = text; if (text) this.words.textContent = text; this.words.classList.toggle('on', text !== ''); }
+  /** `who` is written above the words, for lines that somebody says. */
+  show(text: string, who: string, dark: number, over: boolean) {
+    if (text !== this.text) {
+      this.text = text;
+      if (text) { this.words.firstElementChild!.textContent = who; this.words.lastElementChild!.textContent = text; this.words.classList.toggle('told', who !== ''); }
+      this.words.classList.toggle('on', text !== '');
+    }
     if (dark !== this.depth && !this.night.classList.contains('cut')) { this.depth = dark; this.night.style.opacity = dark.toFixed(3); }
     if (over && this.root.classList.contains('open')) this.root.classList.remove('open');
+  }
+
+  /** Writes a name large, or takes it away. */
+  name(card: { name: string; under: string } | null) {
+    if (card) { this.title.firstElementChild!.textContent = card.name; this.title.lastElementChild!.textContent = card.under; }
+    this.title.classList.toggle('on', card !== null);
   }
 
   /** Says how to skip, for a few seconds. */
@@ -70,6 +88,7 @@ export class Curtain {
   async blackout() {
     this.hush();
     this.words.classList.remove('on');
+    this.name(null);
     this.night.classList.add('cut');
     this.night.style.opacity = '1';
     await new Promise((r) => setTimeout(r, 420));
@@ -89,6 +108,7 @@ export class Curtain {
   drop() {
     this.hush();
     this.words.classList.remove('on');
+    this.name(null);
     this.root.classList.remove('open');
     this.night.classList.add('cut');
     this.night.style.opacity = '0';
