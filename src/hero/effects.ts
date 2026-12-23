@@ -26,6 +26,7 @@ export class SpiritFire {
   private go = new THREE.InstancedBufferAttribute(new Float32Array(EMBERS * 4), 4).setUsage(THREE.DynamicDrawUsage); // velocity, life
   private eyes = new THREE.InstancedBufferAttribute(new Float32Array(6), 3).setUsage(THREE.DynamicDrawUsage);
   private heat = { value: 0 };
+  private life = { value: 1 };
   private next = 0;
   private owed: number[] = [];
   private seed = 1;
@@ -48,7 +49,7 @@ export class SpiritFire {
     const glow = new THREE.Mesh(quads(2, { aAt: this.eyes }), additive(pipe,
       /* glsl */ `attribute vec3 aAt; varying vec2 vQ; uniform float uHeat; void main(){ vQ=position.xy*2.0; vec4 v=viewMatrix*vec4(aAt,1.); v.xyz-=normalize(v.xyz)*0.05;
         v.xy+=position.xy*(0.30+0.16*uHeat); gl_Position=projectionMatrix*v; }`,
-      /* glsl */ `varying vec2 vQ; uniform float uHeat; void main(){ float r=length(vQ); gl_FragColor=vec4(vec3(1.0,0.56,0.12)*(exp(-r*r*34.0)*0.7+pow(max(0.,1.-r),3.0)*0.10)*(0.6+uHeat*1.0)*softDepth(0.03),1.0); }`, { uHeat: this.heat }));
+      /* glsl */ `varying vec2 vQ; uniform float uHeat, uLife; void main(){ float r=length(vQ); gl_FragColor=vec4(vec3(1.0,0.56,0.12)*(exp(-r*r*34.0)*0.7+pow(max(0.,1.-r),3.0)*0.10)*(0.6+uHeat*1.0)*uLife*softDepth(0.03),1.0); }`, { uHeat: this.heat, uLife: this.life }));
     embers.frustumCulled = glow.frustumCulled = false;
     this.group.add(embers, glow);
   }
@@ -70,7 +71,7 @@ export class SpiritFire {
     this.owed[slot] = n;
   }
 
-  update(heat: number) { this.heat.value = heat; }
+  update(heat: number, life = 1) { this.heat.value = heat; this.life.value = life; }
 
   clear() { this.at.array.fill(-99); this.at.needsUpdate = true; this.owed = []; this.seed = 1; }
 }

@@ -16,6 +16,7 @@ import { ease, stepLegs, strideLength, swingArms } from './gait';
 import { COMBO, GUARD, MOVES, REST, TRAIL, type Move } from './moves';
 import { AT, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
+import { U } from '../render/material';
 import { Worn, type Sheet } from './worn';
 
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -37,6 +38,10 @@ export class Hero implements Fighter {
   /** The forms the player gave the abilities. */
   readonly forms = new Forms();
   heading = 2.2;
+  /** For scenes: may change the pose the hero is about to take. */
+  staged: ((pose: Pose) => void) | null = null;
+  /** The hero's own fire: 1 as always, 0 dark. */
+  life = 1;
   private shove = new THREE.Vector3(); // sliding from a blow
   readonly rig: Rig;
   /** 0 to 1 while the edge is cutting; 0 through wind-up and recovery. */
@@ -381,6 +386,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
 
     this.pos.y = damp(this.pos.y, Hero.floor(this.pos.x, this.pos.z), 16, dt);
     this.swing = Math.min(1, Math.max(0, trail));
+    this.staged?.(this.out);
     this.settle(dt, t, trail);
     this.sweep(dt, t);
     this.play.update(dt, t);
@@ -455,8 +461,9 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     const heat = Math.min(1, this.alert * 0.65 + this.swing * 0.6), p = new THREE.Vector3(), drift = this.vel.clone().multiplyScalar(0.25), hot = this.alert;
     const { fire, rig } = this;
     this.eyes.forEach((e, i) => fire.setEye(i, rig.point('head', p, e.x, e.y, e.z)));
-    fire.update(heat);
-    fire.shed(0, 4 + 44 * hot, dt, t, rig.point('head', p, 0, 0.2, 0.05), 0.17, drift);
+    fire.update(heat, this.life);
+    U.uLife.value = this.life;
+    fire.shed(0, (4 + 44 * hot) * this.life, dt, t, rig.point('head', p, 0, 0.2, 0.05), 0.17, drift);
     fire.shed(1, 24 * hot, dt, t, rig.point('padL', p, 0.05, 0.12, 0), 0.13, drift);
     fire.shed(2, 24 * hot, dt, t, rig.point('padR', p, -0.05, 0.12, 0), 0.13, drift);
     fire.shed(3, 110 * this.swing, dt, t, p.set(0, 0.9 + 0.6 * Math.sin(t * 37), 0).applyMatrix4(this.sword.matrix), 0.12, drift);
