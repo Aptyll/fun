@@ -229,7 +229,7 @@ export class GearScreen {
   /** A low window, or large text, gets smaller slots so that the comparison stays in view. */
   private fit() {
     const { root } = this, high = innerHeight / (parseFloat(getComputedStyle(root).getPropertyValue('--text-size')) || 1);
-    root.classList.toggle('low', high < 760);
+    root.classList.toggle('low', high < 860);
     root.classList.toggle('tiny', high < 560);
   }
 
@@ -277,16 +277,12 @@ export class GearScreen {
     card.style.setProperty('--c', RARITY[i.rarity].css);
     card.append(el('h3', '', nameOf(i)), el('p', 'kind', `${RARITY_NAME[i.rarity]}, level ${i.level}. ${aboutOf(i)}`));
     if (this.making) { this.offer(i); this.legend(); return; }
-    const power = () => {
-      if (!i.power) return;
-      card.append(el('p', 'power', POWERS[i.power].text(powerScale(i))));
-      if (i.rarity === 'legendary') card.append(el('p', 'lore', POWERS[i.power].lore ?? ''));
-    };
-    if (i.set) this.kit(i.set);
+    const power = () => { if (i.power) card.append(el('p', 'power', POWERS[i.power].text(powerScale(i)))); };
+    // the answer comes first, so that a long description never pushes it out of a low window
     if (typeof this.shown === 'number') {
       const c = compare(i, gear.worn, stats), old = gear.worn[slotOf(i)];
-      power();
       card.append(el('p', `says ${c.verdict}`, c.says), this.table(c.changes));
+      power();
       if (c.broken) card.append(el('p', 'down', `Gives up: ${SETS[c.broken].three}`));
       if (c.lost && old) card.append(el('p', 'down', `Gives up: ${POWERS[c.lost].text(powerScale(old))}`));
     } else {
@@ -297,6 +293,8 @@ export class GearScreen {
       if (i.temper || gear.canTemper(i)) card.append(el('p', 'kind', 'It stays here for whatever you wear next.'));
       if (!full && !gear.canTemper(i)) card.append(el('p', 'kind', `Needs ${count(temperCost(i), 'ember')}. Melt gear from your bag to get them.`));
     }
+    if (i.set) this.kit(i.set);
+    if (i.power && i.rarity === 'legendary') card.append(el('p', 'lore', POWERS[i.power].lore ?? ''));
     this.legend();
   }
 

@@ -3,6 +3,7 @@ import { DIFFICULTY } from '../game/difficulty';
 import type { Pipeline } from '../render/pipeline';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import type { Surface } from '../world/combatfx';
+import { damp, wrap } from '../game/ease';
 import { floorAt } from '../game/ground';
 import type { Health } from '../game/health';
 import type { Hero } from '../hero/hero';
@@ -12,10 +13,9 @@ import type { CombatFx, Rarity } from '../world/combatfx';
 import type { Telegraph, Telegraphs, Warning } from '../world/telegraph';
 import { type BossMoment, tellBoss } from './events';
 import { type Clip, mix, type Pose, sample } from './keys';
-import { wrap } from './puppet';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
+export { damp };
 
 /** What a fight needs from the game around it. */
 export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Scene; /** Effects drawn after the mist. */ glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;

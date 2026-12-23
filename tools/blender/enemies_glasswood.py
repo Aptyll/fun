@@ -196,14 +196,5 @@ def geodling():
     return f
 
 
-def _with(fn):
-    def go():
-        mats()
-        return fn()
-    return go
-
-
-ALL = {"prismsnail": _with(prismsnail), "geodling": _with(geodling)}
-
 if __name__ == "__main__":
-    main(ALL)
+    main({"prismsnail": prismsnail, "geodling": geodling}, mats)

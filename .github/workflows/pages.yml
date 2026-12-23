@@ -30,6 +30,7 @@ jobs:
         run: npm run check # a broken game is never published; the last good one stays up
         env:
           CHECK_BROWSER: chrome
+      - run: node tools/keep-old.mjs # so a publish does not break the game of whoever is playing
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

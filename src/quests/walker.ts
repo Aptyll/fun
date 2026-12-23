@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
 import { type Light, type PropGlow, Shine } from '../props/glow';
 import type { P2 } from '../world/layout';
@@ -6,8 +7,6 @@ import { type Lit, Parts } from './parts';
 
 const FLAME = new THREE.Color(1.0, 0.50, 0.16);
 const TALL = [1.62, 1.40, 1.02]; // the three shapes in the model file
-const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** One of the lost: a small cloaked figure with a lantern, who follows a route while someone shows the way and waits when nobody does. */
 export class Walker {

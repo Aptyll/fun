@@ -7,5 +7,10 @@ for k in ${@:-$(cat kits.txt)}; do
   "${PY:-python3}" "$k.py" || exit 1
 done
 
-# Gear on the hero's body fits the skeleton in hero.py. It builds last when no kit is named, or by name like the others.
-[ $# -gt 0 ] || "${PY:-python3}" worn.py || exit 1
+# The rest builds only when no kit is named; run one by its own name to build it alone.
+[ $# -eq 0 ] || exit 0
+"${PY:-python3}" worn.py || exit 1 # gear on the hero's body, last because it fits the skeleton in hero.py
+"${PY:-python3}" enemies.py --play || exit 1
+for f in enemies_*.py; do
+  "${PY:-python3}" "$f" || exit 1
+done
