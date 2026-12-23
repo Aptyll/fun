@@ -62,9 +62,12 @@ export interface PatchOptions {
 }
 
 /** Snow or not, by how much a surface faces up, ragged at the border. Adds a thin shade under the edge so the cover looks thick. */
-const settle = (amount: number) => /* glsl */ `{
+const settle = (amount: number, far = false) => /* glsl */ `{
   float up = (vec4(normalize(vNormal), 0.0)*viewMatrix).y;
   float r1 = texture2D(uNoise, vWPos.xz*0.21 + vWPos.y*0.07).r, r2 = texture2D(uNoise, vWPos.xz*1.1 + vWPos.y*0.5).g;
+  ${far ? `// far rock has big flat faces: break the cover into drifts and streaks so it never fills one face edge to edge
+  float r3 = texture2D(uNoise, vec2(vWPos.x + vWPos.z, vWPos.y*0.35)*0.16).b, r4 = texture2D(uNoise, vWPos.xz*0.45 + vWPos.y*0.6).r;
+  r1 = mix(r1, r3, 0.6) + (r4 - 0.5)*2.4 + (r3 - 0.5)*1.6;` : ''}
   float s = up + (r1-0.5)*0.55 + (r2-0.5)*0.40, a = ${(1.12 - 0.78 * amount).toFixed(3)} + 0.9*(1.0 - smoothstep(2.7, 4.3, length(vWPos.xz - uPad.xz)));
   snowK = smoothstep(a, a + 0.10, s);
   diffuseColor.rgb *= 1.0 - 0.5*smoothstep(a - 0.22, a, s)*(1.0 - snowK);
@@ -136,7 +139,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           float k = (1.0 - smoothstep(0.0, ${o.ground.toFixed(2)}, vWPos.y - (gm.a*4.0-2.0) + (n-0.5)*0.35)) * step(-1.2, vWPos.y);
           diffuseColor.rgb = mix(diffuseColor.rgb, gm.rgb*0.85, k*0.7);
         }` : ''}
-        ${o.snow ? settle(o.snow) : ''}`)
+        ${o.snow ? settle(o.snow, o.open) : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${o.snow || o.surface ? `
           normal = normalize(mix(normal, nonPerturbedNormal, snowK*0.75));
