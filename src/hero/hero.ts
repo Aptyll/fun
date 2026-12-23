@@ -161,8 +161,8 @@ export class Hero implements Fighter {
       cut: (move, target, how) => this.cut(move, target, how),
       hasten: (seconds) => this.hasten(seconds),
     });
-    this.guard = new EmberGuard(pipe, this, combat, this.forms, (target, how) => this.cut('guard', target, how));
-    this.star = new FallingStar(pipe, this, combat, this.forms, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
+    this.guard = new EmberGuard(pipe, this, combat, this.forms, this.play.show, (target, how) => this.cut('guard', target, how));
+    this.star = new FallingStar(pipe, this, combat, this.forms, this.play.show, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
     this.craft = CLASS.craft?.(pipe, this, combat);
     if (this.craft) this.effects.add(this.craft.group);
@@ -296,6 +296,8 @@ export class Hero implements Fighter {
     this.move = m; this.moveT = 0; this.traveled = 0; this.queued = null;
     this.again[m] = this.clock + this.wait(m);
     this.play.begin(m);
+    const tone = this.play.show.edge(m), look = TRAILS[this.style.trail];
+    this.trail.restyle(tone ? { ...look, edge: tone } : look);
     this.craft?.begin?.(m, aim, far);
     if (m === 'guard') this.guard.begin();
     this.forms.tried(m);
@@ -338,6 +340,7 @@ export class Hero implements Fighter {
       this.combat.fx.thrust(tip.clone().addScaledVector(along, -2.3), tip.clone().addScaledVector(along, 0.9), this.pos.y);
     }
     if (move === 'wave') { this.play.send(this.waves, now.reach); return; }
+    this.play.struck(move, A.reach * now.reach);
     for (const side of ['enemy', 'prop'] as const) for (const target of this.combat.within(side, at, A.reach * now.reach, this.heading, A.arc)) this.cut(move, target, A);
   }
 
@@ -455,7 +458,8 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
       if (M.impact && this.moveT >= M.impact && was < M.impact) {
         const at = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(1.75).add(this.pos);
         at.y = Hero.floor(at.x, at.z);
-        this.combat.fx.slam(at, this.move === 'leap' ? 1.15 * this.play.landed(at, t) : 0.85 * (ATTACKS[this.move!]?.crack ?? 1));
+        if (this.move === 'leap') { const { size, tone } = this.play.landed(at, t); this.combat.fx.slam(at, 1.15 * size, tone); }
+        else this.combat.fx.slam(at, 0.85 * (ATTACKS[this.move!]?.crack ?? 1));
       }
     } else { this.legs = 1; out.set(base); }
 
