@@ -9,11 +9,11 @@ Checked by `node tools/budget.mjs --map=<id>` (needs `npm run dev`), standing st
 
 | What | Limit | Amber Cliffs, heaviest view | Bellfrost, heaviest view |
 | --- | --- | --- | --- |
-| Triangles in a frame | 2.4 M | 2.2 M | 0.8 M |
-| Draw calls in a frame | 300 | 212 | 152 |
-| Depth laid down first (see below), not counted above | 0.6 M triangles | 0.4 M | 0.3 M |
-| Real lamps (`PointLight`) on a map | 6 | 5 | 6 |
-| Moving things that cast shadows, near one view | 300 k triangles | 290 k | 78 k |
+| Triangles in a frame | 2.4 M | 2.3 M | 1.8 M |
+| Draw calls in a frame | 300 | 200 | 228 |
+| Depth laid down first (see below), not counted above | 0.6 M triangles | 0.4 M | 0.55 M |
+| Real lamps (`PointLight`) on a map | 6 | 7 | 6 |
+| Moving things that cast shadows, near one view | 300 k triangles | 373 k | 359 k |
 
 The hero alone is about 67 k. Aim for 15 k triangles or fewer for an enemy that comes in groups, and 50 k for a boss.
 
