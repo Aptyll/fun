@@ -53,14 +53,14 @@ const color = (pale: number, before: string) => /* glsl */ `${before}
 const surface = /* glsl */ `{
   // tilt the normal by the slope of the height just laid out
   vec3 P = -vViewPosition, dx = dFdx(P), dy = dFdy(P), r1 = cross(dy, normal), r2 = cross(normal, dx);
-  float det = dot(dx, r1);
+  vec3 face = cross(dx, dy); float det = dot(dx, r1);
   // rockWall scales the slope, not the height: it changes across worn edges, which would stitch them with dots
   float hx = dFdx(rockH)*rockWall + dFdx(rockJoint), hy = dFdy(rockH)*rockWall + dFdy(rockJoint);
   vec3 g = sign(det)*(hx*r1 + hy*r2);
   // worn edges and faces seen almost edge on have too few pixels to measure a slope, and the bake already rounds them
-  float sure = (1.0 - smoothstep(0.06, 0.25, length(fwidth(normalize(vNormal)))))*smoothstep(0.06, 0.30, abs(dot(normalize(cross(dx, dy)), normalize(P))));
+  float sure = (1.0 - smoothstep(0.06, 0.25, length(fwidth(normalize(vNormal)))))*smoothstep(0.06, 0.30, abs(dot(face/max(length(face), 1e-12), normalize(P))));
   g *= sure*min(1.0, 1.1*abs(det)/max(length(g), 1e-9));
-  normal = normalize(abs(det)*normal - g);
+  normal = normalize(normal - g/max(abs(det), 1e-9)); // a face seen exactly edge on has no slope at all, and stays as it is
   roughnessFactor = max(roughnessFactor, 0.82);
 }`;
 

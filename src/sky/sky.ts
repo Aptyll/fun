@@ -39,6 +39,8 @@ export class Sky {
   touch: ((mood: FullMood, weather: typeof now) => void) | null = null;
   /** What lies over a map for a long time, such as a village without its light. Runs before `touch`. */
   veil: ((mood: FullMood) => void) | null = null;
+  /** The light of a world event passing over, such as a storm of stars: changes the mood in place, before `touch`. Rain and fog keep away while it is set. */
+  event: ((mood: FullMood) => void) | null = null;
   private hours: { name: string; mood: FullMood; hold: number; turn: number }[];
   private spells: Partial<Record<Weather, Spell>>;
   private time = asked.get('time');
@@ -99,6 +101,7 @@ export class Sky {
   private settle() { for (const w of KINDS) now[w] = this.want(w); now.wet = now.rain; }
 
   private want(w: Weather): number {
+    if (this.event && w !== 'gust') return 0;
     if (this.kinds) return this.kinds.includes(w) ? 1 : 0;
     const s = this.spells[w], t = clock - CALM;
     if (!s || t < 0) return 0;
@@ -124,6 +127,7 @@ export class Sky {
     mixMood(live, h.mood, next.mood, k);
     this.cloud();
     this.veil?.(live);
+    this.event?.(live);
     this.touch?.(live, now);
   }
 

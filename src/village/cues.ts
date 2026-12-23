@@ -10,6 +10,8 @@ export interface Cues {
   /** Doors begin to open, and chimneys to smoke a little after each. */
   doors: number;
   end: number;
+  /** Homes whose sign opens in the mist at a time of its own, even before the light has come that far. The others open as the light passes. */
+  signs?: [home: string, second: number][];
 }
 
 /** One window lights and nobody comes. Then a lantern on the road answers it, and the rest lights up as they walk in. */

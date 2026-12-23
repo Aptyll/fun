@@ -7,7 +7,7 @@ export default {
     const log = { began: 0, ended: 0, updates: 0 };
     const e = { id: 'test', title: 'Test', line: 'It begins', ending: { won: 'It is won' }, length: 50, linger: 5, outcome: null, at: hero.pos.clone(), radius: 5, progress: 0.5,
       place: () => hero.pos.clone(), begin() { log.began++; this.outcome = null; }, update() { log.updates++; }, goals: () => [], fighters: () => [foe], worth: (n) => (log.worth = n, 'rare'), end() { log.ended++; } };
-    const kept = events.g.gift, gifts = [], run = (s) => { for (let i = 0; i < s * 20; i++) events.update(0.05, true); };
+    const kept = events.g.gift, { quiet } = events.g; let hush = true; events.g.quiet = () => hush; const gifts = [], run = (s) => { for (let i = 0; i < s * 20; i++) events.update(0.05, true); };
     events.g.gift = (at, from, best) => gifts.push(best);
     for (const n of ['announced', 'began', 'ended']) events.on(n, (d) => told.push([n, d]));
     fight.add(foe);
@@ -29,8 +29,9 @@ export default {
       e.outcome = null; events.begin('test'); run(52); see(!events.now && gifts.length === 1, 'It outlasted its length, or thanked a player who did nothing');
       run(6); events.begin('test'); events.update(0.05, true, true); see(!events.now && log.ended === 3, 'A scene did not send it away');
       events.wait = 1; for (let i = 0; i < 100; i++) events.update(0.05, false); see(!events.now, 'It began while the player had no control');
-      run(2); see(events.now, 'It never began by itself');
-    } finally { events.leave(); events.all.splice(0, events.all.length, ...all); events.g.gift = kept; fight.remove(foe); events.wait = 1e9; }
+      run(5); see(!events.now, 'It began during the first hour, which is kept quiet');
+      hush = false; run(2); see(events.now, 'It never began by itself');
+    } finally { events.leave(); events.all.splice(0, events.all.length, ...all); events.g.gift = kept; events.g.quiet = quiet; fight.remove(foe); events.wait = 1e9; }
     return wrong.join('; ');
   },
   'places near portals, bosses and the edge are kept free': () => {

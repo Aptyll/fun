@@ -9,11 +9,11 @@ Checked by `node tools/budget.mjs --map=<id>` (needs `npm run dev`), standing st
 
 | What | Limit | Amber Cliffs, heaviest view | Bellfrost, heaviest view |
 | --- | --- | --- | --- |
-| Triangles in a frame | 2.4 M | 2.2 M | 0.8 M |
-| Draw calls in a frame | 300 | 212 | 152 |
-| Depth laid down first (see below), not counted above | 0.6 M triangles | 0.4 M | 0.3 M |
-| Real lamps (`PointLight`) on a map | 6 | 5 | 6 |
-| Moving things that cast shadows, near one view | 300 k triangles | 290 k | 78 k |
+| Triangles in a frame | 2.4 M | 2.3 M | 1.8 M |
+| Draw calls in a frame | 300 | 200 | 228 |
+| Depth laid down first (see below), not counted above | 0.6 M triangles | 0.4 M | 0.55 M |
+| Real lamps (`PointLight`) on a map | 6 | 7 | 6 |
+| Moving things that cast shadows, near one view | 300 k triangles | 373 k | 359 k |
 
 The hero alone is about 67 k. Aim for 15 k triangles or fewer for an enemy that comes in groups, and 50 k for a boss.
 
@@ -105,3 +105,16 @@ Part of the mean is that one freeze, so the steady gain is smaller: the median f
 Add `?bench` to the address, leave the tab in front, then press Copy result. The numbers are milliseconds a frame at up to four places: 16.7 is 60 frames a second.
 "high, tiny" draws the same world in a very small picture. If it is nearly as slow as "high", shapes or the processor are the limit, otherwise pixels are.
 F3 in the game shows frame rate, picture size, level and, in browsers that tell, the graphics card's own time.
+
+## Download size
+
+Commit plain `.glb` files from Blender. `npm run build` packs everything in `public/models` by itself (`tools/pack.ts`): shapes are compressed, and
+each large texture is split into a small copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play, compressed on the
+graphics card to save memory (see docs/PERFORMANCE.md).
+The build prints the totals. `npm run dev` skips all of this and loads the plain files.
+
+- Load models with `kit()` from `src/world/assets.ts`, or `openModel()` from `src/world/model.ts` for anything with its own structure. Published models are packed,
+  so a separate `GLTFLoader` cannot read them; the build stops if it finds one.
+- Load other files in `public/models` and `public/textures` through `url()` from `src/world/files.ts`, so a new release never mixes with old cached files.
+- Models and textures only one map uses belong in that map's `skin`. They load with the map, or quietly beforehand while the hero is next door.
+- Anything not needed for the first picture (weapons, bosses, music) should load after play starts.

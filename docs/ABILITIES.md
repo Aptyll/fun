@@ -15,9 +15,11 @@ confusing and hard to navigate." The design below is Claude's.
 | Step | From level | The player is asked | Choices |
 | --- | --- | --- | --- |
 | 1 Shape | 2 | How does it move? | 2, own to the ability |
-| 2 Touch | 7 | What does it leave on enemies? | 3, shared: Alight, Held, Marked |
+| 2 Touch | 6 | What does it leave on enemies? | 3, shared: Alight, Held, Marked |
 | 3 Follow-up | 12 | What does it set off? | 3, shared: one answer to each touch |
 | 4 Mastery | 20 | How do you master it? | 2, shared: both shapes at once / two uses before it must rest |
+
+Touch opens at level 6 because that is what a hero reaches at the end of the first map: beating its boss brings something new to do in the next one.
 
 A seventh tile, the **Heart**, holds passives: five steps, from levels 4, 9, 14, 19 and 25, each one of three. Same screen, same spark, same rules.
 

@@ -108,10 +108,10 @@ export function nell(wick: () => boolean): Conversation {
       say: ['Tallow came and asked for our light. To keep it safe, he said. He built that lamp. You’d have given it to him too.', { text: 'I heard them knock. All night. I couldn’t shift that gate.', face: 'sad' }],
       replies: about,
     },
-    barnaby: { say: [{ text: 'Barnaby? Alive?', face: 'surprised' }, { text: 'Right. That’s one. Thirty-nine more, and I can put the soup on.', face: 'glad' }], replies: about },
+    barnaby: { say: [{ text: 'Barnaby? Alive?', face: 'surprised' }, { pause: 1.6, face: 'sad' }, { text: 'Right. That’s one. Thirty-nine more, and I can put the soup on.', face: 'glad' }], replies: about },
     oswin: { say: ['Oswin. My husband. He took a sack of bread up to Bellfrost, because they’d none. Two days, he said.', 'So I bake him one, every morning. He likes the crust.'], replies: about },
     lamp: { say: ['Not without its wick. A long plaited thing. It’s the part that burns.', 'Tallow gave it to the Gatewarden, so nobody could light it again. Go and get it.'], quest: LAMP.id },
-    ours: { say: [{ text: 'Is that ours? Give it here.', face: 'surprised' }, 'No. You do it. I’m all flour.'], remember: 'nell.met' },
+    ours: { say: [{ text: 'Is that ours? Give it here.', face: 'surprised' }, { pause: 1.2, face: 'sad' }, 'No. You do it. I’m all flour.'], remember: 'nell.met' },
   } };
 }
 
