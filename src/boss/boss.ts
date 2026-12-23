@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import type { Pipeline } from '../render/pipeline';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import type { Surface } from '../world/combatfx';
@@ -129,7 +130,7 @@ export abstract class Boss<C extends string = string> implements Fighter {
   }
 
   protected blow(kind: string, damage: number, push: number, power: number) {
-    return this.s.fight.strike(this.s.hero, { from: this, kind, damage, push, power });
+    return this.s.fight.strike(this.s.hero, { from: this, kind, damage: damage * DIFFICULTY.bossHarm, push, power });
   }
 
   /** The ground takes the blow whether or not the hero does. */

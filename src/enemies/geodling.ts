@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import { sounds } from '../audio/sounds';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
@@ -51,7 +52,7 @@ export class Geodling extends Enemy {
   protected think(dt: number) {
     const { hero, warnings } = this.arena, to = this.toHero(P), d = to.length(), facing = Math.atan2(to.x, to.z);
     if (d > 1e-3) to.divideScalar(d);
-    this.wait -= dt; this.firm -= dt;
+    this.wait -= dt * DIFFICULTY.tempo; this.firm -= dt;
     switch (this.state) {
       case 'wake':
         this.face = facing;
@@ -169,7 +170,7 @@ class Half extends Enemy {
   protected think(dt: number) {
     const { hero, warnings, rnd } = this.arena, to = this.toHero(P), d = to.length(), facing = Math.atan2(to.x, to.z), twin = this.twin && !this.twin.health.dead ? this.twin : null;
     if (d > 1e-3) to.divideScalar(d);
-    this.wait -= dt; this.apart -= dt;
+    this.wait -= dt * DIFFICULTY.tempo; this.apart -= dt;
     switch (this.state) {
       case 'tumble':
         this.pace = 0;

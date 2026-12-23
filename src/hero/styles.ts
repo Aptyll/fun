@@ -1,3 +1,4 @@
+import type { TRAILS } from '../world/combatfx';
 import type { Attack } from './attacks';
 import { GUARD, MOVES, REST } from './moves';
 import { clip, pose, type Clip, type Pose } from './pose';
@@ -111,12 +112,14 @@ export interface Style {
   guard: Pose;
   /** Pressing attack repeatedly walks through these. */
   chain: (keyof typeof CLIPS)[];
+  /** How the blade cuts the air (TRAILS in combatfx.ts). */
+  trail: keyof typeof TRAILS;
 }
 export type StyleName = 'greatsword' | 'cleaver' | 'longblade';
 export const STYLES: Record<StyleName, Style> = {
-  greatsword: { guard: GUARD, chain: ['slash', 'backslash', 'slam'] },
-  cleaver: { guard: HEFT, chain: ['reap', 'fell'] },
-  longblade: { guard: WARD, chain: ['nick', 'flick', 'flurry', 'pierce'] },
+  greatsword: { guard: GUARD, chain: ['slash', 'backslash', 'slam'], trail: 'greatsword' },
+  cleaver: { guard: HEFT, chain: ['reap', 'fell'], trail: 'cleaver' },
+  longblade: { guard: WARD, chain: ['nick', 'flick', 'flurry', 'pierce'], trail: 'longblade' },
 };
 /** The style for a kind of blade. The ember sword he starts with, and any kind without a style of its own, are used like a greatsword. */
 export const styleFor = (kind?: string): Style => (kind && Object.hasOwn(STYLES, kind) ? STYLES[kind as StyleName] : STYLES.greatsword);
