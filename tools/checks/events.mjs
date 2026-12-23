@@ -43,4 +43,13 @@ export default {
     for (let i = 0; i < 400; i++) if (open({ x: map.bounds[0] + Math.random() * map.bounds[2], z: map.bounds[1] + Math.random() * map.bounds[3] })) free++;
     if (free < 20) return `Only ${free} of 400 places are free, so events would hardly ever happen`;
   },
+  'the first hour is quiet, and it ends': () => {
+    const { events, found, villages } = fun, { keep } = found; let all = [];
+    if (places.ROUTE.some((m) => m.id === 'hearthwick')) return events.g.quiet() === villages.villageLit('hearthwick') ? 'Events do not go by the lamp of Hearthwick' : '';
+    found.keep = (ids) => { all = ids; }; found.add('check'); // tells what was found so far, to put it back
+    try {
+      found.fill([]); if (!events.g.quiet()) return 'Something may begin in a new game';
+      found.fill(['boss/gatewarden']); if (events.g.quiet()) return 'Hearthwick is not on the road yet, the Gatewarden is free, and still nothing ever begins';
+    } finally { found.fill(all.filter((id) => !id.startsWith('check'))); found.keep = keep; }
+  },
 };

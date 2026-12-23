@@ -249,5 +249,13 @@
   "wake.village.home": {"takes": [[7.5753, 1.769, -20.9], [9.4041, 1.777, -21.2], [11.2413, 1.784, -21.7]], "spread": 0, "most": 3, "near": 20},
   "wake.village.loaf": {"takes": [[13.0853, 1.337, -2.3]], "most": 1, "near": 20},
   "wake.village.kettle": {"takes": [[14.4823, 1.436, -6.2]], "most": 1, "near": 20},
-  "wake.village.foxes": {"takes": [[15.9786, 1.443, -9.6]], "most": 1, "near": 20}
+  "wake.village.foxes": {"takes": [[15.9786, 1.443, -9.6]], "most": 1, "near": 20},
+  "event.caravan.come": {"takes": [[0.2, 3.487, -9.0]], "most": 1, "near": 16},
+  "event.caravan.hoof": {"takes": [[3.7474, 0.2, -17.7], [4.0072, 0.197, -17.6], [4.2643, 0.191, -17.2], [4.5152, 0.2, -16.9]], "spread": 0.05, "most": 3},
+  "event.caravan.roll": {"takes": [[4.775, 1.038, -21.2], [5.8727, 1.135, -20.8], [7.0676, 1.04, -21.0], [8.1681, 1.134, -20.8]], "spread": 0.04, "most": 2},
+  "event.caravan.hit": {"takes": [[9.3617, 0.842, -7.7], [10.2633, 0.831, -9.6], [11.1542, 0.858, -9.4]], "spread": 0.04, "most": 2, "gap": 0.08},
+  "event.caravan.stop": {"takes": [[12.0717, 1.687, -5.3]], "most": 1},
+  "event.caravan.lamp": {"takes": [[13.8191, 1.257, -12.5]], "most": 4, "gap": 0.05},
+  "event.caravan.rise": {"takes": [[15.1358, 1.999, -7.1]], "most": 1},
+  "event.caravan.market": {"takes": [[17.1947, 3.644, -9.3]], "most": 1}
 }

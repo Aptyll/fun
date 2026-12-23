@@ -59,7 +59,7 @@ them another day, `pause()` lends them to a scene, `settle()` puts them in the m
 - Their days are in `AWAKE` and `ASLEEP`. On the evening the lamp is lit they get up from the long table one after another (`SUPPER_ENDS`), and the last come up the road (`LATER`).
 - `node tools/hearthwick.mjs [--asleep | --evening]` photographs it and says who gets stuck. The unfinished house has no rope seat yet: once it hangs, set `SEAT` to its height and Nib climbs up to sew.
 
-**What they cost.** One draw each and no lights. They cast the shadow of a plainer shape, about 3,000 triangles (`shade.ts`). Beyond 14 metres from the hero they are posed every other frame, beyond 30 not at all.
+**What they cost.** One draw each and no lights. They cast the shadow of a plainer shape at most 6 mm off, 3,000 to 10,000 triangles (`src/render/shade.ts`). Beyond 14 metres from the hero they are posed every other frame, beyond 30 not at all.
 
 ## Making one
 

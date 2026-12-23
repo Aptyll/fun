@@ -148,7 +148,7 @@ export class WorldEvents {
   update(dt: number, free: boolean, scene = false) {
     const { live, g } = this, boss = !!g.boss.now?.fighting;
     if (scene) { if (live || this.stays.length || this.coming) this.leave(); return; }
-    for (const s of this.stays) { s.left -= dt; s.event.update(dt); if (s.left <= 0) s.event.end(); }
+    for (const s of this.stays) { s.left -= dt; s.event.update(dt); if (s.event.over) s.left = 0; if (s.left <= 0) s.event.end(); }
     if (this.stays.length) this.stays = this.stays.filter((s) => s.left > 0);
     if (live) {
       live.age += dt;
