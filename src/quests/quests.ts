@@ -11,10 +11,12 @@ import type { CombatFx } from '../world/combatfx';
 import { ringTheBell } from './bell';
 import { oneMoreFlight } from './flight';
 import { sendTheLight } from './glass';
+import { type Goal, goalOf } from './goals';
 import { QuestLog } from './log';
 import type { Parts } from './parts';
 import { lightTheRoad } from './road';
 import { Sparks } from './sparks';
+import { keepVillages } from './villages';
 
 /** What a quest may touch while its map is the one being played. */
 export interface Here {
@@ -39,14 +41,17 @@ export class Quests {
   readonly talk: Talk;
   private errands: Errand[] = [];
   private sparks?: Sparks;
+  private map = '';
 
   constructor(private pipe: Pipeline, private fx: THREE.Scene, private hero: Hero, private fight: Combat, private combat: CombatFx, input: Input, view: HTMLCanvasElement, camera: THREE.Camera) {
+    keepVillages(this.log);
     this.talk = new Talk(input, view, camera, hero);
   }
 
   /** Call once a new map stands. */
   enter(world: World) {
     this.leave();
+    this.map = world.map.id;
     const make = ERRANDS[world.map.id];
     if (!make) return;
     const { hero, fight, log, talk, pipe, fx, combat } = this, sparks = (this.sparks = new Sparks(this.pipe));
@@ -68,6 +73,9 @@ export class Quests {
 
   /** Scenes hide everyone for a while. */
   show(on: boolean) { for (const e of this.errands) for (const f of e.folk) f.root.visible = on; }
+
+  /** What to do next here, for the line on screen. */
+  get goal(): Goal | null { return goalOf(this.map, this.log); }
 
   update(dt: number, t: number) { for (const e of this.errands) e.update(dt, t); }
 }

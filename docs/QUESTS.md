@@ -3,7 +3,7 @@
 A quest is a short errand someone asks for in person. It sends the hero to look around, fight or find something, and it changes
 something in the world that stays changed.
 
-- **No quest list.** The person asking waves and shows a small bubble. A single ember then leads the way around water and walls (`route.ts`), and hides during a fight.
+- **One step at a time, no quest list.** Two short lines at the upper right say what to do next and why (`goals.ts`). The person asking waves and shows a small bubble. A single ember then leads the way around water and walls (`route.ts`), and hides during a fight.
 - **Short.** One or two sentences a bubble, five bubbles at most. The hero never speaks. The story behind it is in `STORY.md`.
 - **Never in the way.** Talking does not stop the game. Walk off and it ends; a quest only starts or finishes after the last line.
 - **Forgiving.** Things done before being asked count. Progress is saved at each step.
@@ -35,6 +35,18 @@ One quest each, and each is a different kind of thing to do. All four end with t
 - `quests.log.restored(map)` answers whether a map's main quest is finished, from any map.
 - Quest models are in `errands.glb` (`tools/blender/errands.py`). `Parts` hangs them in the world, and `talk.offer` gives something to do by hand.
 
+## The next step on screen
+
+`src/quests/goals.ts` holds the lines, worked out from saved progress alone: one `aim` and one `why` for every step of every land. The first step has a line too, because
+a player may walk past the person who would explain it. `why` names who needs it. `src/ui/tracker.ts` shows them, steps back in a fight, and can be switched off in Settings.
+A quest that gains or loses a step needs its line there; `tools/checks/main-quest.mjs` fails without one.
+
+## Villages and people who came home
+
+`src/quests/villages.ts` is the only record, and answers for every land without loading its map:
+`villageLit(map)`, `onVillageLit(f)`, `isHome(person)`, `onHome(f)`. Only the main quest calls `lightVillage`. It saves first and tells everyone after, so a scene
+that is skipped or cut short loses nothing. No village can be lit yet; the first will be Hearthwick.
+
 ## Adding a character
 
 1. Model it like `tools/blender/barnaby.py`: parts named `body`, `head`, `lids`, `arm` and `lantern`, each around its own joint, facing -Y.
@@ -62,3 +74,11 @@ The later four share paint, eyes, clothes and lanterns from `tools/blender/folkp
 Write a function `(here: Here) => Errand` like `lightTheRoad` in `src/quests/road.ts` and list it under its map in `src/quests/quests.ts`.
 It runs again each time the hero arrives on the map, so set the world up from `log.of(id)` first. `talk.add` gives a character
 something to say, `sparks.lead` shows the way on foot to any place someone can stand beside, `world.lit` turns road lamps up and down, `world.flame` only what burns in their glass, and `fight` tells who was beaten.
+
+A small favour, asked for and finished in conversation, needs no steps of its own. `quest(log, plan, gain)` in `src/quests/quest.ts` keeps it:
+
+```ts
+const letters = quest(log, { id: 'letters', title: 'Undelivered', why: 'Three people are still waiting for a letter.', aim: 'Bring three letters to their doors', reward: '5 armour' },
+  () => hero.stats.set('quest:letters', { add: { armour: 5 } }));
+letters.accept(); letters.finish(); // saved; `gain` runs once now, and again on each visit, so it sets and never adds
+```
