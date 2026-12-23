@@ -10,7 +10,7 @@ export default {
     };
     const later = async (test) => { for (let i = 0; i < 200 && !test(); i++) await new Promise((r) => setTimeout(r, 100)); return test(); };
     show('autumn', ['autumn']);
-    const drawn = [...root().querySelectorAll('.atlas-place')].map((b) => b.dataset.place), missing = Object.keys(places.MAPS).filter((id) => !drawn.includes(id));
+    const drawn = [...root().querySelectorAll('.atlas-place')].map((b) => b.dataset.place), missing = places.ROUTE.map((m) => m.id).filter((id) => !drawn.includes(id));
     const pictures = [...root().querySelectorAll('img')], loaded = await later(() => pictures.every((i) => i.complete)) && pictures.every((i) => i.naturalWidth > 0);
     root().querySelector('[data-back]').click();
     return missing.length ? `No island for ${missing.join(', ')}. See SPOTS in src/ui/atlas.ts` : loaded ? '' : 'A picture in public/atlas is missing';

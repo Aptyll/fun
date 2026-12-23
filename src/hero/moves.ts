@@ -1,6 +1,6 @@
 import type { ClassMove } from '../classes/moves';
 import type { StyleMove } from './styles';
-import { guardClip, starClip } from './callings';
+import { guardClip, plantClip, starClip } from './callings';
 import { AT, clip, pose, type Clip } from './pose';
 
 const TURN = Math.PI * 2;
@@ -131,6 +131,6 @@ const rise = clip('rise', fall.keys[fall.keys.length - 1].p, [
   [1.35, { hip: [0, -0.11, 0], hipR: [0.06, -0.42, 0], spine: [0.14, 0.16, 0], head: [0.05, 0.14, 0], footR: [-0.07, 0, -0.25, 0.12, -0.6], grip: [-0.06, 1.1, 0.35], blade: [0.16, 0.66, 0.73], flat: [1, 0, -0.2], two: 1, knees: 0.12 }],
 ], { free: 1.15 });
 
-export const MOVES = { slash: slashRight, backslash: slashLeft, slam, whirl, leap, wave, guard: guardClip(GUARD), star: starClip(GUARD), roll, hit, fall, rise } satisfies Record<string, Clip>;
+export const MOVES = { slash: slashRight, backslash: slashLeft, slam, whirl, leap, wave, guard: guardClip(GUARD), star: starClip(GUARD), watchfire: plantClip(GUARD), roll, hit, fall, rise } satisfies Record<string, Clip>;
 /** These, the blows only some blades have (styles.ts), and the moves only some classes have. */
 export type Move = keyof typeof MOVES | StyleMove | ClassMove;

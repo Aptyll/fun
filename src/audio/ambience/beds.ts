@@ -47,6 +47,17 @@ export const BEDS: Record<string, Bed> = {
       { play: 'pebble', every: [28, 70], db: [-38, -31], speed: [0.7, 1] },
     ],
   },
+  /** Sheltered ground: softer wind than on the open cliffs, and the same deep drop far off. The fire and the forge are heard from close by. */
+  hearthwick: {
+    space: 'open',
+    layers: [
+      { of: 'wind', pass: 'lowpass', hz: [320, 760], q: 0, db: [-32, -20] },
+      { of: 'brown', pass: 'lowpass', hz: [140, 200], db: [-28, -22], rim: [-14, 0] },
+      { of: 'pink', pass: 'bandpass', hz: [146.8, 148], q: 16, db: [-20, -13], rim: [-20, 0], swell: 19 },
+      { of: 'crickets', pass: 'bandpass', hz: [2300, 2300], q: 0.7, db: [-54, -38], by: 'night', rim: [0, -5] },
+    ],
+    events: [],
+  },
   /** Thin cold wind, powder snow, ice singing on the lake, and once in a while the bell. */
   bellfrost: {
     space: 'canyon',

@@ -16,6 +16,10 @@ morning. Nobody explains what it means.
 | **Pim** | Mouse, trader. Never sells the last of anything | Quick, a paw on his belly |
 | **Hale** | Elk, builds. Lets people hang their lanterns on his antlers | Tall, ducks under doors that are high enough |
 | **Nib** | Squirrel, measures and sews, and corrects Hale | Runs, never quite arrives |
+| **Moss** | Toad, keeps the Warm Kettle. Hums, badly | Rolls from side to side |
+| **Wenna** | Ewe. Everything on her belt belongs to somebody else | Calm, short steps |
+| **Bean** | Wenna's youngest. Asks why | Bounces |
+| **Thistle** | Goat, old. Complains, and counts heads at every supper | Bent, a hand on the hip |
 
 ## Putting one in the world
 
@@ -39,6 +43,7 @@ nell.update(dt, hero.pos);        // every frame; scenes leave the hero out
 | `work(name)` | The hands, for as long as it takes, also while walking or sitting: `WORKS` in `poses.ts`. `onStrike` hears each blow or stitch |
 | `embrace(other)`, `release()` | Face to face, `Villager.closeness(a, b)` apart. The taller kneels to a child and opens both arms; from up to 3 m away the smaller one comes the last steps alone |
 | `carry(await thing('duck'), 'under' \| 'both' \| 'hang')`, `drop(object)` | Something carried, upright whatever the hands do: a duck, a lantern, a basket from `things.ts`. Called again it moves to the new place without a jump |
+| `new Pair(first, second, await thing('rib'))` | Two people with something long between them, from `pair.ts`. Send the first; the second follows in the same steps |
 | `hold(object, joint, at)` | Something fixed to one joint |
 | `aside` | Where they look while a talk makes them sad |
 

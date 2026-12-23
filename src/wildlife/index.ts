@@ -25,6 +25,7 @@ export class Wildlife {
   private flocks: Flock[]; private packs: Pack[];
   private who: Walker = { x: 0, z: 0, speed: 0 };
   private last = -1;
+  private quiet = false;
 
   constructor(private plan: WildlifePlan = {}, pipe: Pipeline) {
     this.flocks = (plan.flocks ?? []).map((f, i) => new Flock(f.kind, f.n, f.spots, f.r ?? 1.6, 500 + i, (at, n) => onTakeoff.forEach((hear) => hear({ kind: f.kind, at, n }))));
@@ -41,7 +42,16 @@ export class Wildlife {
     for (const g of [...this.flocks, ...this.packs]) g.startle(x, z, r);
   }
 
+  /** No animal stays in a village that sleeps. When it wakes, the birds are the first to come back. */
+  set asleep(on: boolean) {
+    if (on === this.quiet) return;
+    this.quiet = on;
+    this.solid.visible = this.glow.visible = !on;
+    if (!on && this.last >= 0) this.flocks.forEach((f) => f.flyIn());
+  }
+
   update(t: number) {
+    if (this.quiet) { this.last = t; return; }
     // the hero's own warmth in the mood says how dark it is: more fireflies then, and butterflies go to sleep in their shader
     const day = this.plan.fireflies?.strength ?? 0;
     this.sparks.value = day + (NIGHT - day) * Math.min(1, U.uEmber.value.r * 1.2);
