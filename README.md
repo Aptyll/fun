@@ -21,7 +21,7 @@ Click or hold to walk, or use WASD. Scroll zooms. F shows frame rate and resolut
 | `src/world/*` | Terrain, foliage, props and effects built from that layout |
 | `src/game/hero.ts` | Movement, collision and code-driven animation |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
-| `tools/textures/` | Script that paints the ground and noise textures |
+| `tools/textures/` | Scripts that paint the ground and noise textures, and the leaf sprays tree crowns are built from |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison |
 
 Rebuild models with Python 3.13 and `pip install bpy==5.3.1`, then `tools/blender/build_all.sh [kit ...]`.
