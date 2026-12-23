@@ -155,6 +155,34 @@ def escape():
     return lit(GOLD, b, poly(chevron(0.27, 0.10, 0.19), chevron(0.46, 0.10, 0.19)), 323, lick=0.015, thick=0.05, flow=(1, 0), k=1.6)
 
 
+def bowl(x, y, k):
+    """The iron fire bowl of the watchfire (make_abilities.py) from the side, its rim at `y`. Legs first, then the bowl."""
+    at = lambda l: [(x + u * k, y + v * k) for u, v in l]
+    return poly(at([(-0.30, 0.02), (-0.20, 0.02), (-0.33, 0.62), (-0.42, 0.62)]), at([(0.20, 0.02), (0.30, 0.02), (0.42, 0.62), (0.33, 0.62)]), at([(-0.05, 0.2), (0.05, 0.2), (0.04, 0.70), (-0.04, 0.70)])), \
+        poly(at([(-0.50, 0), (0.50, 0), (0.50, 0.075), (0.41, 0.11), (0.30, 0.28), (0.12, 0.36), (-0.12, 0.36), (-0.30, 0.28), (-0.41, 0.11), (-0.50, 0.075)]))
+
+
+def twin():
+    """Two of them, side by side, with room for one between."""
+    b = ground(47, *WARM)
+    for i, x in enumerate((0.265, 0.735)):
+        b = lit(GOLD, b, ring(x, 0.845, 0.215, 0.07, 0.028), 471 + i, lick=0.006, thick=0.02, k=0.8)
+        b = lit(GOLD, b, both(poly(flame(x, 0.57, 0.33, 0.50)), lambda d, x=x: d.ellipse(pts([(x - 0.17, 0.52), (x + 0.17, 0.60)]), fill=255)), 473 + i, lick=0.02, thick=0.08, k=1.8)
+        legs, body = bowl(x, 0.555, 0.42)
+        b = iron(iron(b, legs, "#3a2a34", "#a08088"), body)
+    return b
+
+
+def recall():
+    """The bowl stays behind, empty, and its fire is on the way."""
+    b = ground(48, *DEEP)
+    legs, body = bowl(0.70, 0.52, 0.52)
+    b = iron(iron(b, legs, "#3a2a34", "#a08088"), body)
+    path = lambda w: [(0.50 + math.cos(t) * (0.25 + w * u ** 0.8), 0.44 - math.sin(t) * (0.32 + w * u ** 0.8)) for u in np.linspace(0, 1, 40) for t in [0.35 + u * 2.75]]
+    b = lit(COAL, b, both(poly(path(0.095) + path(-0.095)[::-1]), lambda d: d.ellipse(pts([(0.10, 0.36), (0.40, 0.67)]), fill=255)), 481, lick=0.025, thick=0.10, flow=(0.2, -1), k=2)
+    return sparks(b, 48, 12, ((0.3, 0.2), (0.65, 0.12)), 0.06)
+
+
 def alight():
     b = ground(33, *DUSK)
     b = lit(PLAIN, b, poly(flame(0.5, 0.90, 0.66, 0.82)), 331, thick=0.16)
@@ -272,7 +300,7 @@ def in_the_thick():
 
 
 CHOICES = {"sweep": sweeping, "unbroken": unbroken, "hearth": hearth, "twice": twice, "fan": fan, "homing": homing, "mend": mend, "carry": carry, "shower": shower, "draw": drawing,
-           "charge": charge, "escape": escape, "touch.alight": alight, "touch.held": held, "touch.marked": marked, "follow.burst": burst, "follow.break": snapped, "follow.quicken": quicken,
+           "twin": twin, "recall": recall, "charge": charge, "escape": escape, "touch.alight": alight, "touch.held": held, "touch.marked": marked, "follow.burst": burst, "follow.break": snapped, "follow.quicken": quicken,
            "heart.rhythm": rhythm, "heart.closecall": close_call, "heart.overflow": overflow, "heart.rooted": rooted, "heart.momentum": momentum, "heart.thick": in_the_thick}
 
 if __name__ == "__main__":

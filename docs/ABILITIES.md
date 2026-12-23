@@ -65,6 +65,8 @@ Saves (section `abilities`): `picked` holds the shapes, so versions before spark
 does not know are kept. **Never rename an id.** A lit step stays lit even if levels bring fewer sparks later.
 
 To add a second ability for a key: give the class a second entry with the same role in its list, after the first. Its level is in `LEARNED`.
+The Watchfire is the example: numbers and rules in `src/hero/watchfire.ts`, its look in `src/hero/watchfirefx.ts`, its scenes in `src/practice/shows.ts`, its pictures in
+`tools/textures/make_abilities.py` and `make_choices.py`, its checks in `tools/checks/watchfire.mjs`.
 
 ## Taken from other games (principles only)
 
