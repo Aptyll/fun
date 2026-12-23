@@ -5,10 +5,10 @@ export const ease = (a: number, b: number, x: number) => { const t = min(1, max(
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Share of a stride each foot spends on the ground. */
-export const standing = (v: number) => lerp(0.62, 0.34, ease(2, 4.4, v));
+export const standing = (v: number) => lerp(0.62, 0.34 - 0.05 * ease(5, 7, v), ease(2, 4.4, v));
 
 /** Ground covered by one full left-right cycle. */
-export const strideLength = (v: number, side: number) => lerp(0.85 + 0.42 * v, 3.05, ease(2, 4.6, v)) * (1 - 0.3 * side);
+export const strideLength = (v: number, side: number) => lerp(0.85 + 0.42 * v, 3.05 + 0.5 * ease(5, 7, v), ease(2, 4.6, v)) * (1 - 0.3 * side);
 
 /**
  * Hips and legs for any travel direction. A planted foot moves back exactly as fast as the

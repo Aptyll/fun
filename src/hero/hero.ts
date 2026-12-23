@@ -26,7 +26,9 @@ import { Worn, type Sheet } from './worn';
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const SAFE = 0.42; // clip seconds of a dodge in which blows pass through
-const SPEED = 5.6, SCALE = 1.06, STEP = 1 / 120;
+const OUT = 0.44; // clip seconds of a dodge after which he may run or strike: just past the safe part
+const GAIN = 24, BRAKE = 20; // how quickly he gets up to speed, and stops
+const SPEED = 7, SCALE = 1.06, STEP = 1 / 120;
 const buffer = (): Pose => new Float64Array(SIZE);
 
 /** The player figure: movement, the animation state machine, and the parts that swing. */
@@ -91,6 +93,7 @@ export class Hero implements Fighter {
   private pivot = false; // turning back on his heel while running
   private spinning = 0; // how fast the heading turns
   private stepping = 1; // speed his steps are made for: from standing, short quick ones first
+  private across = 0; private along = 1; // the way his steps go, in his own axes
   private onward = 1; // 1 travelling the way he faces, -1 backwards
   private free = 1; // share of his speed that nothing blocks
   private carry = 0; // how much the arms and blade are in their running pose; it follows the legs a little late
@@ -358,16 +361,18 @@ export class Hero implements Fighter {
       this.last[AT.spin] -= Math.PI * 2;
     }
 const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborne && this.move !== 'roll' && this.move !== 'rise'; // a dodge breaks off anything but a leap
-    const open = !M || cut || this.moveT >= M.free;
+    const early = this.move === 'roll' ? OUT : M?.free ?? 0, open = !M || cut || this.moveT >= early;
     if (Q && open && (Q.move === 'attack' || this.left(Q.move) <= 0)) { this.begin(Q.move, Q.aim, Q.far); M = CLIPS[this.move!]; was = 0; }
-    else if (M && !M.hold && (this.moveT >= M.length || (this.moveT > M.free && want.lengthSq() > 0.1))) { this.comboUntil = t + 0.45; this.blend(M.layered ? 0.3 : 0.32); this.move = this.aim = M = null; this.feet.mode = null; }
+    else if (M && !M.hold && (this.moveT >= M.length || (this.moveT > early && want.lengthSq() > 0.1))) { this.comboUntil = t + 0.45; if (this.move === 'roll') this.runOut(want); this.blend(want.lengthSq() > 0.1 ? 0.2 : 0.3); this.move = this.aim = M = null; this.feet.mode = null; }
     if (!M && !this.queued && t > this.comboUntil) this.combo = 0;
 
     // --- travel
-    const rooted = M && !M.layered ? 0 : M ? ATTACKS[this.move!]?.pace ?? 0.72 : 1;
+    const kept = M ? ATTACKS[this.move!]?.pace : 1; // share of his speed a move leaves him
+    const rooted = !M ? 1 : M.layered ? kept ?? 0.85 : this.moveT < (M.impact ?? 0) ? kept ?? 0 : 0;
     const pace = SPEED * (this.move === 'whirl' ? this.play.pace : this.move === 'guard' && this.guard.up ? this.guard.pace : rooted) * this.stats.now.moveSpeed;
-    this.vel.x = damp(this.vel.x, want.x * pace, rooted ? 11 : 16, dt);
-    this.vel.z = damp(this.vel.z, want.z * pace, rooted ? 11 : 16, dt);
+    const grip = M ? 11 : want.lengthSq() > 0.01 ? GAIN : BRAKE;
+    this.vel.x = damp(this.vel.x, want.x * pace, grip, dt);
+    this.vel.z = damp(this.vel.z, want.z * pace, grip, dt);
     const { x: x0, z: z0 } = this.pos;
     this.slide((this.vel.x + this.shove.x) * dt, (this.vel.z + this.shove.z) * dt);
     const pushing = Math.hypot(this.vel.x + this.shove.x, this.vel.z + this.shove.z), v = Math.hypot(this.vel.x, this.vel.z);
@@ -379,14 +384,15 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
       this.turn = damp(this.turn, 0, 8, dt);
     } else if ((v > 0.4 || face !== undefined) && rooted) {
       const d = wrap((face ?? Math.atan2(this.vel.x, this.vel.z)) - this.heading);
-      this.turnBy(d, v > 0.4 ? 22 : 16, dt);
+      this.turnBy(d, v > 0.4 ? 28 : 20, dt);
       this.turn = damp(this.turn, v > 0.4 ? d : 0, 8, dt);
     } else { this.turn = damp(this.turn, 0, 8, dt); this.spinning = 0; }
 
     // --- base pose: stance blended with the gait
     const gait = v * this.free;
     this.stepping = this.feet.mode === 'stand' ? 1.2 : damp(this.stepping, gait, gait > this.stepping ? 9 : 16, dt);
-    const base = this.a, dir = wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), mx = v > 0.05 ? Math.sin(dir) : 0, mz = v > 0.05 ? Math.cos(dir) : 1;
+    const base = this.a, dir = wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), sx = v > 0.05 ? Math.sin(dir) : 0, sz = v > 0.05 ? Math.cos(dir) : 1;
+    const mx = this.across = damp(this.across, sx, this.feet.mode === 'walk' ? 22 : 99, dt), mz = this.along = damp(this.along, sz, this.feet.mode === 'walk' ? 22 : 99, dt); // steps swing round to a new direction
     this.phase = (this.phase + (gait * dt) / SCALE / strideLength(this.stepping, Math.abs(mx))) % 1;
     this.alertFor = Math.max(0, this.alertFor - dt);
     this.alert = damp(this.alert, this.alertFor > 0 ? 1 : 0, this.alertFor > 0 ? 14 : 4, dt);
@@ -395,6 +401,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     const off = !M && asked && feet.mode !== 'walk' && !(this.pivot && onward < 1.6);
     if (off) {
       if (feet.mode === 'stand') { this.phase = feet.behind(want.x, want.z) ? 0.12 : 0.62; this.blend(0.17); } // the foot behind swings first
+      else { const o = this.out; this.phase = (o[AT.footL] - o[AT.footR]) * mx + (o[AT.footL + 2] - o[AT.footR + 2]) * mz > 0 ? 0.06 : 0.56; } // out of a move, on the foot in front
       this.pivot = false;
     }
     this.onward = damp(this.onward, mz, 14, dt);
@@ -413,7 +420,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
       base[AT.head + 1] += this.turn * 0.5 * go;
     }
     this.sway.update(base, dt, this.vel, this.heading, M ? (M.layered ? 0.5 : 0) : 1);
-    if (planted) feet.update(base, dt, this.pos, this.heading, this.coast.copy(this.vel).multiplyScalar(this.pivot ? 0 : 1 / 16));
+    if (planted) feet.update(base, dt, this.pos, this.heading, this.coast.copy(this.vel).multiplyScalar(this.pivot ? 0 : 1 / BRAKE));
     else {
       if (off) feet.go(this.out, base, this.heading);
       if (feet.mode === 'walk') feet.walk(base, dt, this.phase, standing(this.stepping), this.pos, this.heading);
@@ -434,7 +441,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
         const [a, b] = this.move === 'leap' ? AIRBORNE : [0, M.strikes?.[0] ?? 0.2], left = b - was;
         if (this.moveT > a && left > 0) { extra = Math.min(1, (this.moveT - Math.max(a, was)) / Math.max(1e-3, b - Math.max(a, was))) * this.lunge; this.lunge -= extra; }
       }
-      const speed = this.move === 'roll' ? this.rollSpeed() * dt : step + extra;
+      const speed = this.move === 'roll' ? this.rollSpeed(want) * dt : step + extra;
       this.slide(Math.sin(this.heading) * speed, Math.cos(this.heading) * speed);
       // when the legs keep running, the hip turn of the swing moves into the waist
       p[AT.spine + 1] += (p[AT.hipR + 1] - base[AT.hipR + 1]) * (1 - this.legs) * 0.8;
@@ -464,7 +471,18 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     }
   }
 
-  private rollSpeed() { return 8.2 * ease(0, 0.07, this.moveT) * (1 - 0.85 * ease(0.34, 0.6, this.moveT)); }
+  /** A dodge is quick at first, then slows to a walk, or to a run when he is asked to go on the same way. */
+  private rollSpeed(want: THREE.Vector3) {
+    const on = Math.max(0, want.x * Math.sin(this.heading) + want.z * Math.cos(this.heading));
+    return Math.max(9.6 * ease(0, 0.07, this.moveT) * (1 - 0.85 * ease(0.34, 0.6, this.moveT)), SPEED * this.stats.now.moveSpeed * on * ease(0.1, 0.3, this.moveT));
+  }
+
+  /** Comes out of a dodge already running instead of starting again from nothing. */
+  private runOut(want: THREE.Vector3) {
+    this.vel.set(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(Math.min(this.rollSpeed(want), SPEED * this.stats.now.moveSpeed));
+    this.sway.follow(this.vel);
+    this.stepping = this.vel.length();
+  }
 
   private breathe(p: Pose, t: number, w: number) {
     const br = Math.sin(t * 1.9), sway = Math.sin(t * 0.55), glance = ease(0.55, 0.8, Math.sin(t * 0.43 + 0.6)) - ease(0.6, 0.85, Math.sin(t * 0.31 + 3.9));
