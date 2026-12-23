@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import { LEFTY } from '../classes/who';
 import { AT, read, type Pose } from './pose';
 
 export interface RigData {
   grip: number;
+  /** How far a long robe stands out from the middle of the legs. Left out: no robe. */
+  robe?: number;
   eyes: [number, number, number][];
   bones: { name: string; parent: string | null; at: [number, number, number] }[];
   cloth: Record<string, { bone: string; cols: number; rows: number; rest: number[] }>;
@@ -18,6 +21,7 @@ const a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V();
 
 const euler = (p: Pose, i: number, k: number, out: THREE.Quaternion) => out.setFromEuler(e1.set(p[i] * k, p[i + 1] * k, p[i + 2] * k));
 
+const FULL = LEFTY ? 0.98 : 0; // a bow reaches this far to both sides of the hand
 /** Body parts that can touch the ground in a somersault: joint, offset up, offset forward, radius. */
 const TOUCH: [string, number, number, number][] = [['head', 0.26, 0, 0.285], ['chest', 0.05, -0.05, 0.17], ['padL', 0, 0, 0.17], ['padR', 0, 0, 0.15], ['hips', 0, -0.04, 0.16],
   ['shinL', 0, 0, 0.11], ['shinR', 0, 0, 0.11], ['footL', 0, 0, 0.12], ['footR', 0, 0, 0.12], ['toeL', 0, 0, 0.035], ['toeR', 0, 0, 0.035]];
@@ -118,7 +122,10 @@ export class Rig {
     // --- sword
     const toChest = (o: number, out: THREE.Vector3) => read(p, o === AT.grip ? 'grip' : 'free', out).sub(chest.rest).applyQuaternion(chest.q).add(chest.pos);
     const grip = toChest(AT.grip, V()), blade = read(p, 'blade', V()).normalize().applyQuaternion(chest.q), flat = read(p, 'flat', V()).applyQuaternion(chest.q);
-    if (!p[AT.flip]) { // the point rests on the ground instead of passing through it
+    if (FULL) {
+      const most = max(0.05, min(1, (grip.y - 0.04) / FULL)), y = max(-most, min(most, blade.y));
+      if (y !== blade.y && !p[AT.flip]) { const k = sqrt((1 - y * y) / max(1e-4, 1 - blade.y * blade.y)); blade.x *= k; blade.z *= k; blade.y = y; }
+    } else if (!p[AT.flip]) { // the point rests on the ground instead of passing through it
       const low = (-0.05 - grip.y) / 1.66;
       if (blade.y < low && low > -1) { const k = sqrt((1 - low * low) / max(1e-4, 1 - blade.y * blade.y)); blade.x *= k; blade.z *= k; blade.y = low; }
     }
@@ -128,8 +135,9 @@ export class Rig {
     const two = p[AT.two], free = toChest(AT.free, V());
     const hold = grip.clone().addScaledVector(blade, -0.185);
     for (const [n, side] of [['R', -1], ['L', 1]] as const) {
-      const fist = side < 0 ? grip : free.lerp(hold, two);
-      const axis = side < 0 ? blade.clone() : V(-0.15, 0.25, 1).applyQuaternion(chest.q).normalize().lerp(blade, two).normalize();
+      const armed = LEFTY ? side > 0 : side < 0;
+      const fist = armed ? grip : LEFTY ? free : free.lerp(hold, two); // on a bow, `two` says how much the free hand is on the string
+      const axis = armed ? blade.clone() : V(-0.15 * side, 0.25, 1).applyQuaternion(chest.q).normalize().lerp(blade, two).normalize();
       const clav = J['clav' + n];
       clav.pos.copy(clav.at).applyQuaternion(chest.q).add(chest.pos);
       const rel = a1.copy(fist).sub(clav.pos).applyQuaternion(qb.copy(chest.q).invert());
@@ -137,8 +145,9 @@ export class Rig {
       clav.q.setFromEuler(e1.set(0, -side * fore, side * lift)).premultiply(chest.q);
       const sh = J['arm' + n].at.clone().applyQuaternion(clav.q).add(clav.pos);
       // elbows hang down, out and a little back
-      const w = p[AT.elbow + (side < 0 ? 0 : 1)];
+      const w = p[AT.elbow + (armed ? 0 : 1)];
       const pole = V(side * (0.45 + w), -0.8, -0.5).applyQuaternion(chest.q);
+      if (LEFTY && !armed && two > 0) pole.lerp(a2.set(side * 0.55, 0.35, -0.8).applyQuaternion(chest.q), two); // drawing, the elbow is up and back
       const along = fist.clone().sub(sh), wrist = V();
       for (let i = 0; i < 3; i++) {
         // the fist sits square to the handle, facing away from the forearm
