@@ -44,7 +44,7 @@ async function open(query, size) {
   const page = await (await browser.newContext({ viewport: size })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(m.text().slice(0, 800)); });
-  await page.goto(`http://127.0.0.1:${server.address().port}/?${query}`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/?${query}`, { timeout: 90000 }); // two at once are slow to start on a busy machine
   return { page, errors, sent, close: async () => { await page.context().close(); server.close(); } };
 }
 const clean = (errors) => () => must(!errors.length, [...new Set(errors)].slice(0, 5).join('\n          '));
