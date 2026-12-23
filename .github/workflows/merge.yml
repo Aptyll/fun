@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false # when the failure turns out to be luck the group goes in, so every other part has to finish
       matrix:
-        part: [live, visits, maps, 'rules:1/5', 'rules:2/5', 'rules:3/5', 'rules:4/5', 'rules:5/5']
+        part: [live, visits, maps, 'rules:1/8', 'rules:2/8', 'rules:3/8', 'rules:4/8', 'rules:5/8', 'rules:6/8', 'rules:7/8', 'rules:8/8']
     steps:
       - uses: actions/checkout@v7
         with: { ref: '${{ needs.plan.outputs.sha }}', persist-credentials: false }

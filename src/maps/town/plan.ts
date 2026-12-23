@@ -1,8 +1,9 @@
+import * as THREE from 'three';
 import type { CanyonPlan } from '../../world/canyon';
 import { type Causeway, deck } from '../../world/causeway';
 import type { Lamp } from '../../world/dress';
 import { type Layout, type P2, smooth } from '../../world/layout';
-import { along, type SunPool } from '../../world/light';
+import { along, type GlowPool, type SunPool } from '../../world/light';
 import type { Haunt } from '../../social/haunts';
 import { CUES } from '../../village/cues';
 import type { Home, VillageDef } from '../../village/plan';
@@ -141,6 +142,11 @@ export const SUN_POOLS: SunPool[] = [
   ...HOLDS.flatMap((h): SunPool[] => [[...at(h, 0, h.d / 2 + 1.5), 3.6, 0.9], [...at(h, 0, -h.d / 2 - PICTURE / 2), 3.6, 0.7]]),
   ...along([[[8, 1.4], [28, 0]], [[-6, 0], [-22, -2.6]]], 3, 0.6),
 ];
+
+/** What the open rooms throw out onto the ground before them: the fire's colour, brightest at the sill. */
+export const ROOM_LIGHT: GlowPool[] = HOLDS.filter((h) => h.id !== 'unfinished').flatMap((h): GlowPool[] => [
+  [...at(h, h.warm * 2.5, 0.5), 4.4, new THREE.Color(1.0, 0.41, 0.12).multiplyScalar(6.5)], [...at(h, h.warm * -1.8, 0), 2.6, new THREE.Color(1.0, 0.42, 0.13).multiplyScalar(3)],
+]);
 
 const SOUTH = 0, seat = (b: { x: number; z: number; ry: number }, x: number, z: number, kind: Haunt['kind'], turn = 0): Haunt => { const [px, pz] = at(b, x, z); return { x: px, z: pz, heading: b.ry + turn, kind }; };
 const towards = (x: number, z: number, [tx, tz]: P2, kind: Haunt['kind']): Haunt => ({ x, z, heading: Math.atan2(tx - x, tz - z), kind });
