@@ -14,8 +14,8 @@ Every merge to `main` is built and published to https://aptyll.github.io/fun/ by
 switched on with "GitHub Actions" as its source. That page is public.
 
 These are the keys at first; the Controls screen changes them, for controllers too, and Settings, Comfort has text size, less shaking and more.
-Click or hold to walk, or use WASD. Scroll zooms. M turns all sound off and on. F shows frame rate, resolution and quality level. Add `?bench` to the address for a speed test you can copy.
-With a controller: left stick or d-pad walks, right stick aims, X or right trigger attacks, A dodges, Y, B and RB are abilities, View is the inventory and Menu pauses (same places on PlayStation and Nintendo).
+Click or hold to walk, or use WASD. T talks to someone nearby, and so does clicking them. Scroll zooms. M turns all sound off and on. F shows frame rate, resolution and quality level. Add `?bench` to the address for a speed test you can copy.
+With a controller: left stick or d-pad walks, right stick aims, X or right trigger attacks, A dodges, Y, B and RB are abilities, LB talks, View is the inventory and Menu pauses (same places on PlayStation and Nintendo).
 Right mouse button or 1 attacks toward the mouse; hold it to keep swinging. Space dodges. Q spins, E leaps and slams, R sends a wave of embers.
 Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
 To try the light and weather, for now: U hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
@@ -53,6 +53,9 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging tail of the hood |
 | `src/hero/cloth.ts` | Cape, coat tails and tabard simulation |
 | `src/hero/effects.ts` | Slam burst, eye glow and the embers the hero sheds in a fight |
+| `src/folk/` | Friendly characters: `folk.ts` moves them, one file each for their looks and their lines |
+| `src/quests/` | Quests by map. `road.ts` is the first one; `log.ts` remembers progress. How to add one: `docs/QUESTS.md` |
+| `src/ui/talk.ts` | Speech bubbles, in the world and never in the way |
 | `src/game/combat.ts` | Who can be hurt (`Fighter`), landing blows (`strike`), and events for everyone who reacts: `before`, `hit`, `death`, `evade`, `act`, `swing`, `revive` |
 | `src/game/stats.ts` | The hero's numbers: base values plus named bonuses from gear and upgrades |
 | `src/game/ground.ts` | Walking: standing height, and moving around props, bodies and the cliff edge |
@@ -86,6 +89,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/check.mjs` | The automatic check on every pull request: starts, walks, attacks, crosses every map, download size. Rules live in `tools/checks/` |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison; `--map=bellfrost` for another map |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
+| `tools/quest.mjs` | Plays the first quest from start to finish, checks each step and takes pictures |
 | `tools/fight.mjs` | Plays and photographs fights with a scripted hero, or prints how they went |
 | `tools/boss.mjs`, `bossbot.mjs` | Contact sheets of each boss move, and a test player that fights it many times and prints how it went |
 | `tools/gamepad.mjs` | Checks controller support with a simulated controller |
@@ -121,14 +125,14 @@ Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps
 
 ## Music
 
-Four original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
+Five original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
 one, built on the same call upside down. *Sparks on the Road* is the fight theme: Amber Road's waltz at a gallop, in two layers that the game
 fades between as a fight grows. *The Gatewarden* is the boss: the upside-down call as something heavy and sad, in three parts, with an ending
-where both forms of the tune meet.
+where both forms of the tune meet. *One Flame* is the ending, written second by second to its scene.
 
 `src/audio/music.ts` moves between them. Fights start on the next beat of the exploration piece and leave at the end of a bar. The game calls
 `music.fight(heat)` every frame while the hero is hunted (blows count by themselves), `music.won()` when the last enemy falls, and
-`music.gatewarden(step)` for the boss. `src/audio/score.json` holds the beat and cue times and is written by `build.py`.
+`music.gatewarden(step)` for the boss. Staged scenes call `music.scene(name)`, and `music.scene(null)` when cut short. `src/audio/score.json` holds the beat and cue times and is written by `build.py`.
 
 To change a piece, edit its file in `tools/music/`, then:
 

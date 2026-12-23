@@ -52,7 +52,7 @@ button.ui-key { min-height: 34px; margin: 2px 4px 2px 0; border: 0; font: inheri
 button.ui-key:hover { background: #f6e6d038; }
 button.ui-key:focus-visible, button.ui-key[data-asking] { background: linear-gradient(#f0c878, #b8713a); color: #24141a; }
 .ui-keys .ui-row { grid-template-columns: 124px 1fr; min-height: 40px; }
-.ui-note { min-height: 2.8em; margin: 0 0 8px; text-align: center; text-wrap: balance; }
+.ui-note { position: sticky; bottom: -24px; min-height: 2.8em; margin: 0 0 8px; padding: 4px 0; background: #1b1320; text-align: center; text-wrap: balance; }
 [data-screen='comfort'] .ui-panel { width: min(100%, 540px); }
 [data-screen='comfort'] .ui-row { grid-template-columns: 1fr 268px; min-height: 58px; line-height: 1.2; }
 [data-screen='title'] .ui-list, #hint, #sign, #caption, #boss, #says { zoom: var(--text-size, 1); }
