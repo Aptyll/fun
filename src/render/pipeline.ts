@@ -192,6 +192,8 @@ const LEVELS = 6;
 export class Pipeline {
   private mood?: Mood;
   aoEnabled = true;
+  /** Set on the low level: scenery may leave out what a slow machine can do without, such as reflections. */
+  lean = false;
   glows: { pos: THREE.Vector3; color: THREE.Color; power: number }[] = [];
   private world!: THREE.WebGLRenderTarget;
   private ao!: THREE.WebGLRenderTarget;
