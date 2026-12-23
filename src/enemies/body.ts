@@ -3,11 +3,12 @@ import { patch } from '../render/material';
 import { facing } from '../world/closed';
 import { casts, joinShade } from '../render/shade';
 import { openModel } from '../world/model';
+import { type Ending, HIDDEN, Remains } from './remains';
 
 // The jointed body every enemy shares: rigid parts from a model's node tree, two-bone limbs that reach for a point,
 // feet that stay planted until they step, and falling apart into those same parts when beaten.
 
-interface Joint { name: string; parent: number; at: THREE.Vector3; mid: THREE.Vector3; size: number; low: THREE.Vector3; faces: [number, number] }
+interface Joint { name: string; parent: number; at: THREE.Vector3; mid: THREE.Vector3; box: THREE.Box3; low: THREE.Vector3; faces: [number, number] }
 export interface Model { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; joints: Joint[]; marks: Record<string, { bone: string; at: THREE.Vector3 }>; reach: number }
 
 const models = new Map<string, Promise<Model>>();
@@ -31,7 +32,7 @@ async function download(name: string): Promise<Model> {
       let n = 0;
       for (let i = 0; i < P.count; i++) if (v.fromBufferAttribute(P, i).y < box.min.y + 0.05) { low.add(v); n++; }
       low.divideScalar(n).setY(box.min.y);
-      joints.push({ name: o.name, parent, at, mid: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()).length(), low, faces: [0, 0] });
+      joints.push({ name: o.name, parent, at, mid: box.getCenter(new THREE.Vector3()), box, low, faces: [0, 0] });
       meshes.push(o);
       parent = joints.length - 1;
     } else if (o.name.startsWith('fx_') && parent >= 0) marks[o.name] = { bone: joints[parent].name, at: at.sub(joints[parent].at) };
@@ -77,12 +78,16 @@ async function download(name: string): Promise<Model> {
 }
 
 /** The shared look of an enemy, plus a flash and a glow that belong to one body. */
-function skin(model: Model, flash: { value: number }, tint: { value: THREE.Vector4 }) {
+function skin(model: Model, flash: { value: number }, tint: { value: THREE.Vector4 }, warmth: { value: number }, spent: { value: number }) {
   const m = patch(model.mat.clone(), { hero: true }), base = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = (sh, r) => {
     base.call(m, sh, r);
-    sh.uniforms.uFlash = flash; sh.uniforms.uTint = tint;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFlash; uniform vec4 uTint;')
+    sh.uniforms.uFlash = flash; sh.uniforms.uTint = tint; sh.uniforms.uWarmth = warmth; sh.uniforms.uSpent = spent;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFlash, uWarmth, uSpent; uniform vec4 uTint;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      if (uSpent > 0.0) { vec3 c = diffuseColor.rgb; diffuseColor.rgb = mix(c, vec3(0.10, 0.075, 0.09), uSpent*smoothstep(0.12, 0.3, c.r - c.g*1.4)*smoothstep(0.04, 0.16, c.b - c.g)); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1.0, 0.42, 0.07)*max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)), uWarmth);`)
       // an elite keeps its light and shade, takes on the colour of its power, and shines with it around the rim
       .replace('#include <opaque_fragment>', `if (uTint.a > 0.0) {
         float lum = dot(outgoingLight, vec3(0.30, 0.59, 0.11)), rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5);
@@ -116,11 +121,9 @@ function outline(strength: { value: number }, wide: { value: number }) {
 
 export interface Part { bone: THREE.Bone; rest: THREE.Vector3; joint: Joint }
 interface Limb { upper: Part; lower: Part; a: THREE.Vector3; b: THREE.Vector3; pole: THREE.Vector3; la: number; lb: number }
-interface Chunk { part: Part; p: THREE.Vector3; v: THREE.Vector3; w: THREE.Vector3; mid: THREE.Vector3; r: number; brief: boolean; hidden: boolean }
 
 const alone = new WeakMap<Joint, THREE.BufferGeometry>(); // one part of a model, sharing its data
 
-const HIDDEN = 1e-3; // scale of a part nobody should see; 0 would break its matrix
 export const GLOW = 3.2; // brightness of eyes and lights at rest
 
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler();
@@ -147,8 +150,8 @@ export class Body {
   private tint = { value: new THREE.Vector4(1, 1, 1, 0) }; private dyed = 0;
   private line: THREE.SkinnedMesh; private lineIs = new THREE.Color(); private golden = 0;
   private mat: THREE.MeshStandardMaterial;
-  private chunks: Chunk[] = [];
-  private broken = 0;
+  /** Its loose parts, once it has fallen. */
+  remains: Remains | null = null;
 
   constructor(readonly model: Model) {
     const list = model.joints.map((j) => {
@@ -159,7 +162,7 @@ export class Body {
       return (this.parts[j.name] = { bone, rest, joint: j });
     });
     list.forEach((p) => (p.joint.parent >= 0 ? list[p.joint.parent].bone : this.root).add(p.bone));
-    this.mat = skin(model, this.flash, this.tint);
+    this.mat = skin(model, this.flash, this.tint, this.warmth, this.spent);
     this.mesh = new THREE.SkinnedMesh(model.geo, this.mat);
     casts(this.mesh).receiveShadow = true;
     this.root.add(this.mesh);
@@ -213,6 +216,10 @@ export class Body {
   }
 
   set glow(k: number) { this.mat.emissiveIntensity = GLOW * k; }
+  /** 0 to 1: its lights burn in the gold of a lamp instead of their own colour. */
+  readonly warmth = { value: 0 };
+  /** 0 to 1: the pink of the Glare has left it, so nothing that lies on the ground looks like a danger. */
+  readonly spent = { value: 0 };
 
   /** Turns and shifts a part from its rest pose. */
   pose(name: string, rx = 0, ry = 0, rz = 0, dx = 0, dy = 0, dz = 0, scale = 1) {
@@ -251,50 +258,11 @@ export class Body {
   /** Shrinks a part and everything on it out of sight. It stays hidden when the body falls apart. */
   hide(name: string) { this.parts[name]?.bone.scale.setScalar(HIDDEN); }
 
-  /** Lets every part go. They fly along `push`, bounce, lie still and shrink away. With `lasting`, all other parts vanish at once. */
-  burst(push: THREE.Vector3, power: number, rnd: () => number, lasting?: readonly string[]) {
+  /** Lets every part go along `way`, the direction of the blow over the ground. See remains.ts. */
+  burst(way: THREE.Vector3, force: number, end: Ending, rnd: () => number) {
     this.glow = 0;
     this.outlined = 0;
-    this.root.updateMatrixWorld(true);
-    const s = this.root.scale.x, all = Object.values(this.parts), world = all.map((p) => p.bone.matrixWorld.clone()), base = this.root.position;
-    this.root.rotation.set(0, 0, 0);
-    this.broken = 1e-4;
-    this.chunks = all.map((part, i) => {
-      const { bone, joint } = part, pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
-      world[i].decompose(pos, q, sc);
-      this.root.add(bone);
-      bone.quaternion.copy(q);
-      bone.scale.setScalar(1);
-      const mid = joint.mid, p = pos.sub(base).divideScalar(s).add(A.copy(mid).applyQuaternion(q));
-      const v = new THREE.Vector3(p.x, 0, p.z).multiplyScalar(2.2).add(A.set(rnd() - 0.5, 0, rnd() - 0.5).multiplyScalar(2)).multiplyScalar(power).addScaledVector(push, 0.45 + rnd() * 0.4);
-      v.y = (2.0 + rnd() * 2.6) * Math.sqrt(power);
-      const w = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(16);
-      return { part, p, v, w, mid, r: Math.min(0.3, joint.size * 0.18), brief: !!lasting && !lasting.includes(joint.name), hidden: sc.x < s * HIDDEN * 2 };
-    });
-  }
-
-  /** Moves the loose parts. True once nothing is left to see. */
-  scatter(dt: number, floor: (x: number, z: number) => number): boolean {
-    this.broken += dt;
-    const long = 1 - THREE.MathUtils.smoothstep(this.broken, 1.3, 2.0), short = 1 - THREE.MathUtils.smoothstep(this.broken, 0.02, 0.2), base = this.root.position, s = this.root.scale.x;
-    for (const c of this.chunks) {
-      const k = c.hidden ? 0 : c.brief ? short : long;
-      c.v.y -= 15 * dt;
-      c.p.addScaledVector(c.v, dt);
-      const ground = (floor(base.x + c.p.x * s, base.z + c.p.z * s) - base.y) / s + c.r;
-      if (c.p.y < ground) {
-        c.p.y = ground;
-        c.v.y = c.v.y < -1.2 ? -c.v.y * 0.36 : 0;
-        const drag = Math.exp(-(c.v.y > 0 ? 3 : 9) * dt - 0.25);
-        c.v.x *= drag; c.v.z *= drag; c.w.multiplyScalar(drag);
-      }
-      const turn = c.w.length() * dt, { bone } = c.part;
-      if (turn > 1e-5) bone.quaternion.premultiply(Q.setFromAxisAngle(A.copy(c.w).normalize(), turn));
-      bone.scale.setScalar(Math.max(1e-3, k));
-      bone.position.copy(c.p).sub(A.copy(c.mid).multiplyScalar(k).applyQuaternion(bone.quaternion));
-      bone.position.y -= (1 - k) * c.r;
-    }
-    return this.broken > 2;
+    return (this.remains = new Remains(this.root, this.parts, way, force, end, rnd));
   }
 
   /** Runs when one of its feet comes down. */

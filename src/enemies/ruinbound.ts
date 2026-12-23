@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
+import type { Ending } from './remains';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
 
 export const RUINBOUND: Nature = {
@@ -16,13 +17,27 @@ const DRAG = 1.15, DRAG_HOLD = 0.6, LONG = 8.5, NARROW = 1.7, RIDGE_SPENT = 1.4;
 const AGAIN = 0.75; // an elite slams twice, this many seconds after the first
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
+/** Too heavy to be thrown: its light goes out, its knees give way, and it comes down where it stood, block upon block. Only the top leans over with the blow. */
+const END: Ending = {
+  lasting: ['body', 'chest', 'sapling', 'slab_l', 'slab_r', 'arm_l', 'hand_l', 'arm_r', 'hand_r', 'leg_l', 'leg_r', 'shin_l', 'shin_r', 'rubble', 'head'], fan: 0.5, go: [0.5, 1], up: [0, 0.4], lies: 2.2,
+  parts: {
+    shin_l: { wait: 0, go: 0.3, up: 0, aside: 1.5, spin: 0.6 }, shin_r: { wait: 0, go: 0.3, up: 0, aside: -1.5, spin: 0.6 },
+    leg_l: { wait: 0.02, go: 0.8, up: 0.3, aside: 0.9, spin: 2 }, leg_r: { wait: 0.02, go: 0.8, up: 0.3, aside: -0.9, spin: 2 }, rubble: { wait: 0.05, go: 0.2, up: 0, spin: 0.5 },
+    body: { wait: 0.06, go: 0.2, up: 0, spin: 0.4 },
+    slab_l: { wait: 0.12, go: 1.3, up: 0.6, aside: 0.8, spin: 2 }, slab_r: { wait: 0.12, go: 1.3, up: 0.6, aside: -0.8, spin: 2 },
+    arm_l: { wait: 0.16, go: 1.1, up: 0.2, aside: 1.0, spin: 1 }, hand_l: { wait: 0.12, go: 0.9, up: 0, aside: 1.2, spin: 1 },
+    chest: { wait: 0.18, go: 0.7, up: 0, spin: 0.7, bed: 0.42, holds: ['sapling'], stays: 0.2 },
+    arm_r: { wait: 0.2, go: 1.2, up: 0.2, aside: -1.0, spin: 1 }, hand_r: { wait: 0.24, go: 1.4, up: 0.4, aside: -0.8, spin: 1.2 },
+    head: { wait: 0.26, go: 2.6, up: 1.2, aside: 0.1, spin: 5 },
+  },
+};
+
 /**
  * Slow heavy of tumbled blocks. Closed, its stone takes much of every blow. After a slam its chest falls open for a moment: that is when to strike.
  * It is too slow to catch anyone, so it holds ground, sweeps those who stand beside it and throws a ridge of stone at those who keep away.
  */
 export class Ruinbound extends Enemy {
-  protected lasting = ['body', 'chest', 'slab_l', 'slab_r', 'arm_l', 'hand_l', 'arm_r', 'hand_r', 'leg_l', 'leg_r', 'shin_l', 'shin_r', 'rubble']; // the light goes out first
-  protected puffs = 4;
+  protected override ending = END;
   private feet: Feet;
   private wait: number; private ridge = 3; private slams = 0;
   // eased pose values. The drum goes round its shoulder: angle from hanging (0) over ahead (90) to overhead (180), and distance

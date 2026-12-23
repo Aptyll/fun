@@ -3,6 +3,7 @@ import { DIFFICULTY } from '../game/difficulty';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
+import type { Ending } from './remains';
 import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
 
 export const RUSTLING: Nature = {
@@ -13,9 +14,15 @@ const WAKE = 0.4, AIM = 0.36, COIL = 0.62, FLIGHT = 0.36, REST = 0.85; // second
 const NEAR = 2.4, FAR = 5.2; // leap distances, in metres
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), LAND = new THREE.Vector3();
 
+/** It comes apart into leaves and nothing else: tufts of its coat roll away in a gust, and settle. */
+const END: Ending = {
+  lasting: ['crown', 'back_l', 'back_r', 'tail'], fan: 0.34, go: [5.2, 7], up: [2.2, 3.4], lies: 1.7,
+  parts: { crown: { skids: true, spin: 9 }, tail: { skids: true, spin: 11 } },
+};
+
 /** Pack ambusher. Hides as a shrub, circles just out of reach, and leaps when its turn comes. */
 export class Rustling extends Enemy {
-  protected lasting = ['crown', 'back_l', 'back_r', 'tail']; // it comes apart into leaves and nothing else
+  protected override ending = END;
   private feet: Feet;
   private spin: number; // which way it circles
   private range = 4; private rethink = 0; private wait: number;
