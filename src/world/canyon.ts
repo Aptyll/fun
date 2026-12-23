@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { patch } from '../render/material';
 import type { Assets, Kit } from './assets';
 import { edgeDist, heightAt, LEDGES, noise2, OUTLINE, rimDist, rng } from './layout';
+import { pebbles } from './probe';
 import { instanced, place, type Placement } from './scatter';
 
 /**
@@ -59,12 +60,11 @@ export function buildCanyon(A: Assets, plan: CanyonPlan): THREE.Group {
   const trees: Placement[][] = [[], [], []];
 
   // --- drop trees onto whatever shelves the rock offers
-  const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), probes = new Map<string, THREE.Mesh>();
+  const probes = new Map<string, ReturnType<typeof pebbles>>();
   const shelf = (k: string, x: number, z: number) => {
-    let m = probes.get(k);
-    if (!m) probes.set(k, (m = new THREE.Mesh(R.geo[k], new THREE.MeshBasicMaterial())));
-    ray.set(new THREE.Vector3(x, 20, z), down);
-    const h = ray.intersectObject(m)[0];
+    let drop = probes.get(k);
+    if (!drop) probes.set(k, (drop = pebbles(R.geo[k])));
+    const h = drop(x, 20, z);
     return h?.face && h.face.normal.y > 0.8 ? h.point : null;
   };
   for (const c of plan.crags) {
