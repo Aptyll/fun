@@ -113,11 +113,11 @@ export class Bellwether extends Boss<ClipName> {
     if (hit.from === this.s.hero && !hit.echo && !hit.lingering) this.tap();
   }
 
-  /** Down on its forelegs, as if the ice had given way under it. */
+  /** Sinks down on the ice with its head low, out of breath. */
   protected topple() {
     this.calmDown(); this.clear();
     this.vel.set(0, 0, 0); this.up = 0; this.shake = 1; this.state = 'move';
-    this.play('stuck', { end: this.balance.opens }, 0.08);
+    this.play('pant', { end: this.balance.opens }, 0.08);
   }
 
   /** A blow from in front while its head hangs: ice comes off the bell. */
