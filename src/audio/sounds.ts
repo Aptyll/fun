@@ -1,10 +1,11 @@
 import bank from './bank/effects.json';
 import tape from './bank/effects.mp3?url';
+import { FIGHT, type Place, placeOf } from './mix';
 import { mixer, type Group } from './mixer';
 
 // Plays short sounds. `sounds.play('hit.metal', { at: enemy.pos })` is all most callers need; it never throws and never waits.
 // Before the player's first key or click, and while muted or still loading, it does nothing.
-// The sounds themselves are made by tools/sounds. The list is in effects.json, and sounds.html plays every one.
+// How loud each family is, what gives way and how many may sound at once is in mix.ts. The sounds themselves are made by tools/sounds. The list is in effects.json, and sounds.html plays every one.
 
 export type SoundName = keyof typeof bank;
 interface Entry {
@@ -24,7 +25,7 @@ export interface PlayOptions {
   /** Seconds from now. */ delay?: number;
   /** A certain recording instead of a random one. */ take?: number;
 }
-interface Voice { name: SoundName; src: AudioBufferSourceNode; amp: GainNode; level: number }
+interface Voice { name: SoundName; place: Place; src: AudioBufferSourceNode; amp: GainNode; level: number }
 
 const VOICES = 28; // at once, over all sounds
 const NEAR = 7, FAR = 32; // metres: half as loud at NEAR, silent from FAR
@@ -39,6 +40,7 @@ export class Sounds {
   private lag = 0; // silence some browsers leave in front of an mp3
   private voices: Voice[] = [];
   private last = new Map<SoundName, { time: number; take: number }>();
+  private heat = { level: 0, at: 0 }; // how thick the fight is, from blows heard lately
   private loading: Promise<void> | null = null;
 
   constructor() { mixer.onReady(() => void this.load()); }
@@ -56,35 +58,40 @@ export class Sounds {
   play(name: SoundName, o: PlayOptions = {}) {
     const { ctx } = mixer, s = bank[name] as Entry;
     if (!ctx || !this.buffer || mixer.muted || ctx.state !== 'running') return;
-    const when = ctx.currentTime + Math.max(0, o.delay ?? 0), before = this.last.get(name);
-    if (before && Math.abs(when - before.time) < (s.gap ?? 0.02)) return;
+    const when = ctx.currentTime + Math.max(0, o.delay ?? 0), before = this.last.get(name), place = placeOf(name);
+    if (before && Math.abs(when - before.time) < Math.max(s.gap ?? 0.02, place.gap ?? 0)) return;
 
     const dx = o.at ? o.at.x - this.ear.x : 0, d = o.at ? Math.hypot(dx, o.at.z - this.ear.z) : 0;
     if (d >= FAR) return;
     const n = s.takes.length, take = o.take ?? (before && n > 1 ? (before.take + 1 + Math.floor(Math.random() * (n - 1))) % n : Math.floor(Math.random() * n));
     const [start, length, gain] = s.takes[take % n];
-    const level = 10 ** ((gain + (o.gain ?? 0)) / 20) * (1 - d / FAR) / (1 + (d / (s.near ?? NEAR)) ** 2);
-    if (!this.room(name, s.most ?? 4, level)) return;
+    const heat = this.heat.level * Math.exp(-Math.max(0, when - this.heat.at) / FIGHT.calm);
+    const level = 10 ** ((gain + (o.gain ?? 0) + (place.trim ?? 0) - (place.shy ?? 0) * heat) / 20) * (1 - d / FAR) / (1 + (d / (s.near ?? NEAR)) ** 2);
+    if (!this.room(name, place, s.most ?? 4, level)) return;
     this.last.set(name, { time: when, take });
+    if (place.fight) { this.heat = { level: Math.min(1, heat + 1 / FIGHT.blows), at: when }; mixer.fight(this.heat.level); }
 
     const rate = 2 ** ((o.pitch ?? 0) / 12) * (1 + (s.spread ?? 0) * (Math.random() * 2 - 1));
     const src = new AudioBufferSourceNode(ctx, { buffer: this.buffer, playbackRate: rate }), amp = new GainNode(ctx, { gain: level });
     const pan = new StereoPannerNode(ctx, { pan: Math.max(-0.7, Math.min(0.7, dx / WIDE)) });
-    src.connect(amp).connect(pan).connect(mixer.out(s.group ?? 'effects'));
-    const v: Voice = { name, src, amp, level };
+    src.connect(amp).connect(pan).connect(place.front ? mixer.ahead : mixer.out(s.group ?? 'effects'));
+    if (place.clears) mixer.clear(Math.max(0, when - ctx.currentTime) + length / rate * 0.8);
+    const v: Voice = { name, place, src, amp, level };
     this.voices.push(v);
     src.onended = () => { pan.disconnect(); this.voices = this.voices.filter((o) => o !== v); };
     src.start(when, start + this.lag, length);
   }
 
-  /** Makes space for one more, by ending the oldest of its kind or the softest of all. False when the new one is the softest. */
-  private room(name: SoundName, most: number, level: number) {
+  /** Makes space for one more, by ending the oldest of its kind, or the least important of all. False when that is the new one. */
+  private room(name: SoundName, place: Place, most: number, level: number) {
     const same = this.voices.filter((v) => v.name === name);
     if (same.length >= most) this.end(same[0]);
+    const family = this.voices.filter((v) => v.place === place);
+    if (family.length >= (place.most ?? VOICES)) this.end(family[0]);
     if (this.voices.length < VOICES) return true;
-    const softest = this.voices.reduce((a, b) => (b.level < a.level ? b : a));
-    if (softest.level > level) return false;
-    this.end(softest);
+    const least = this.voices.reduce((a, b) => (b.place.rank - a.place.rank || b.level - a.level) < 0 ? b : a);
+    if ((least.place.rank - place.rank || least.level - level) > 0) return false;
+    this.end(least);
     return true;
   }
 

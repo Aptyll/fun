@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { keys, type KeyUse } from './bindings';
+import type { Fighter } from '../game/combat';
 import type { Action, Input, Source } from './input';
+import { LeftClick, pointedAt } from './leftclick';
 
 const BUTTONS = [[1, 'Mouse0'], [2, 'Mouse2'], [4, 'Mouse1'], [8, 'Mouse3'], [16, 'Mouse4']] as const; // bits of `buttons`
 const WALK: ReadonlySet<KeyUse> = new Set<KeyUse>(['up', 'down', 'left', 'right', 'walkTo', 'stand', 'mute']); // read elsewhere, not actions
 
-/** Keyboard and mouse. What each key and mouse button does is in bindings.ts; attacks and abilities go towards the mouse. */
+const STILL: readonly KeyUse[] = ['stand', 'up', 'down', 'left', 'right'];
+
+/** Keyboard and mouse. What each key and mouse button does is in bindings.ts; attacks and abilities go towards the mouse, and the left button is in leftclick.ts. */
 export class Desktop implements Source {
   readonly device = 'desktop';
   private down = new Set<string>(); // keys and mouse buttons
@@ -13,9 +17,12 @@ export class Desktop implements Source {
   private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private mouse = new THREE.Vector2();
   private seen = false; // the mouse has been somewhere, so it can aim
-  private goal: THREE.Vector3 | null = null;
+  private left: LeftClick;
+  private last = 0;
 
-  constructor(private input: Input, view: HTMLElement, private camera: THREE.Camera) {
+  constructor(private input: Input, private view: HTMLElement, private camera: THREE.Camera, private fighters: ReadonlySet<Fighter>) {
+    this.left = new LeftClick(() => this.point(), fighters, (on) => { if (on) input.press('attack', 'desktop', true); else if (!this.holds('attack')) input.release('attack'); });
+    input.onDevice((d) => { if (d !== 'desktop') this.left.reset(); }); // another device took over mid-walk
     // while one mouse button is down, another going down or up arrives as a move
     const mouse = (e: PointerEvent) => {
       this.mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
@@ -52,7 +59,7 @@ export class Desktop implements Source {
     const { input } = this, use = keys.use(code);
     if (!use || (input.paused && ((use !== 'inventory' && use !== 'map') || code === 'Tab'))) return false;
     this.down.add(code);
-    if (use === 'walkTo') this.pick();
+    if (use === 'walkTo') this.left.press(this.still());
     if (!WALK.has(use)) input.press(use as Action, 'desktop');
     return true;
   }
@@ -60,32 +67,34 @@ export class Desktop implements Source {
   private up(code: string) {
     if (!this.down.delete(code)) return;
     const use = keys.use(code);
+    if (use === 'walkTo') this.left.release();
     if (use && !WALK.has(use) && !this.holds(use)) this.input.release(use as Action);
   }
 
   private holds(use: KeyUse) { return keys.of(use).some((c) => this.down.has(c)); }
 
-  spot(out: THREE.Vector3) {
+  private point() { this.ray.setFromCamera(this.mouse, this.camera); return this.ray.ray; }
+  /** The left button attacks from where he is: Shift is down, or the keys do the walking. */
+  private still() { return STILL.some((use) => this.holds(use)); }
+
+  spot(out: THREE.Vector3, a?: Action) {
+    const prey = a === 'attack' && this.left.target;
+    if (prey) { out.copy(prey.pos); return true; }
     if (!this.seen) return false;
-    this.ray.setFromCamera(this.mouse, this.camera);
-    return this.ray.ray.intersectPlane(this.ground, out) !== null;
+    return this.point().intersectPlane(this.ground, out) !== null;
   }
 
-  private pick() { this.ray.setFromCamera(this.mouse, this.camera); this.goal = this.ray.ray.intersectPlane(this.ground, new THREE.Vector3()); }
-
   steer(out: THREE.Vector3, hero: THREE.Vector3) {
-    const k = (use: KeyUse) => +this.holds(use);
-    out.set(k('right') - k('left'), 0, k('down') - k('up'));
-    if (out.lengthSq() > 0) { this.goal = null; out.normalize(); return true; }
-    if (this.input.device !== 'desktop') this.goal = null; // another device took over mid-walk
-    if (this.holds('walkTo')) this.pick();
-    if (!this.goal) return false;
-    out.set(this.goal.x - hero.x, 0, this.goal.z - hero.z);
-    const d = out.length();
-    if (d < 0.25) { this.goal = null; return false; }
-    out.multiplyScalar(Math.min(1, d / 0.8) / d);
+    const k = (use: KeyUse) => +this.holds(use), now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    const cursor = this.seen && (this.left.target || pointedAt(this.point(), this.fighters)) ? 'crosshair' : '';
+    if (this.view.style.cursor !== cursor) this.view.style.cursor = cursor;
+    const walks = this.left.steer(out, hero, this.still(), dt), x = k('right') - k('left'), z = k('down') - k('up');
+    if (this.holds('stand')) return false;
+    if (!x && !z) return walks;
+    out.set(x, 0, z).normalize();
     return true;
   }
 
-  reset() { this.down.clear(); this.goal = null; }
+  reset() { this.down.clear(); this.left.reset(); }
 }
