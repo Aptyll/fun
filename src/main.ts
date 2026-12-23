@@ -11,6 +11,7 @@ import type { FullMood } from './sky/blend';
 import { CombatFx } from './world/combatfx';
 import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
+import { mixer } from './audio/mixer';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { Hero } from './hero/hero';
@@ -251,8 +252,9 @@ async function start() {
     return;
   }
 
+  mixer.listen();
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { hero, music, input } });
+  if (query.has('debug')) Object.assign(window, { fun: { hero, mixer, music, input } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false;
