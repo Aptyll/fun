@@ -10,9 +10,8 @@ import type { Look } from './look';
 
 const FLIGHT = 0.52, REACH = 1.0, NEAR = 3.4; // seconds in the air (as combatfx draws it), metres to pick up, metres to show the name
 
-/** How likely each kind of foe leaves something. Packs are low, so one drop never hides another. */
-const CHANCE: Record<string, number> = { rustling: 0.15, scrapjaw: 0.35, lampwright: 0.5, ruinbound: 0.8 };
-const USUAL = 0.2;
+/** How likely a foe leaves something: the tougher it is, the likelier. A Rustling gives 15%, a Scrapjaw 35%. Packs are low, so one drop never hides another. */
+const chanceOf = (health: number) => Math.min(0.5, 0.1 + health * 0.0021);
 const SHARE: Record<Rarity, number> = { common: 0.44, magic: 0.37, rare: 0.155, legendary: 0.035 };
 
 export interface DropOptions {
@@ -53,7 +52,7 @@ export class Loot {
       const from = t.pos.clone().setY(t.pos.y + Math.min(1.2, t.height * 0.6)), level = t.level ?? 1;
       if (t.elite) { this.drop(t.pos, { level: level + 1, best: 'magic', from }); return; }
       // luck builds with every foe that leaves nothing, so a dry spell always ends
-      const chance = this.empty ? 1 : (CHANCE[t.kind] ?? USUAL) + gear.sinceDrop * 0.045; // and the very first foe always leaves something
+      const chance = this.empty ? 1 : chanceOf(t.health.max) + gear.sinceDrop * 0.045; // and the very first foe always leaves something
       gear.sinceDrop++;
       this.drop(t.pos, { level, chance, from });
     });
