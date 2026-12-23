@@ -18,6 +18,7 @@ export default {
     if (boss.now.state !== 'asleep') return `It was ${boss.now.state} with the hero far away`;
     hero.place(-47, 0, -1.6);
     if (!snufferRun(8, () => boss.now.state === 'ready')) return `It never finished waking (${boss.now.state})`;
+    hero.stats.set('check', { add: { health: 1000 } }); // its heaviest blow fells a hero without gear at once
   },
   'it puts the lamps out and shuts, and lighting all three again throws it open': () => {
     const { boss, hero, fight } = fun, b = boss.now;
@@ -59,6 +60,7 @@ export default {
     if (b.state !== 'calm') return `After the fight it was ${b.state}`;
     if (b.body.flame > 0.01) return 'Its light did not go out, so the hero has nothing to give';
     if (hero.health.ratio < 1) return 'It hurt the hero after being freed';
+    hero.stats.set('check');
     const got = fun.loot.loot.lying.map((l) => l.item.rarity);
     fun.loot.leave(); fun.loot.gear.reset(); // the checks after this one start without gear
     if (got.length !== 7 || !got.includes('legendary')) return `Its rewards were ${got.join(', ') || 'missing'}`;

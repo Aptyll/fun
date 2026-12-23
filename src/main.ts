@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from './game/difficulty';
 import { Pipeline } from './render/pipeline';
 import { U } from './render/material';
 import { CHOICES } from './render/governor';
@@ -174,15 +175,16 @@ async function start() {
   fx.add(hero.effects);
 
   quality.hold(CHOICES.high); // the test viewpoints always show the best
-  const find = (f: Find) => { loot.loot.drop(f.to, { chance: f.chance, best: f.best, from: f.from, exact: true }); }; // what breakables and chests let go
+  const tier = () => Object.keys(MAPS).indexOf(world.map.id) * DIFFICULTY.climb; // levels this map adds
+  const find = (f: Find) => { loot.loot.drop(f.to, { level: 1 + tier(), chance: f.chance, best: f.best, from: f.from, exact: true }); }; // what breakables and chests let go
   if (keep) { const ids = read('found'); if (Array.isArray(ids)) found.fill(ids.filter((id) => typeof id === 'string')); found.keep = (all) => write('found', all); }
-  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, (best) => loot.loot.owe(best.map((b) => ({ best: b }))), propSounds) : null);
+  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, (best) => loot.loot.owe(best.map((b) => ({ best: b, level: 1 + tier() }))), propSounds) : null);
   let props = await furnish();
   combat.visit(world.map.id);
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings, camera);
   if (still) enemies.luck = () => 1;
   enemies.onBeaten = ({ opens }) => { if (opens) props?.unseal(opens); };
-  if (!previewFx) await enemies.enter(world.map.encounters);
+  if (!previewFx) await enemies.enter(world.map.encounters, tier());
   const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level, piece: i === rarities.indexOf('rare') /* the first rare one belongs to the map's set */ }))), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
   let lamp: GreatLamp | null = null, owed = false;
@@ -292,7 +294,7 @@ async function start() {
     combat.visit(next.id);
     loot.loot.here = next.id;
     props = await furnish();
-    await enemies.enter(next.encounters);
+    await enemies.enter(next.encounters, tier());
     quests?.enter(world);
     meet();
     await pipe.warm(scene, fx, camera);
@@ -354,6 +356,7 @@ async function start() {
         // For the tools. One name to a line, in order: a shared line clashes in every merge
         abilities,
         boss,
+        difficulty: DIFFICULTY,
         buttons,
         camera,
         combat,

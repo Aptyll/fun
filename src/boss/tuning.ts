@@ -21,10 +21,8 @@ export const MERCY = 30;
 /** Item level of what it drops. */
 export const REWARD = 3;
 
-/** Share of its full health it loses for good each time the hero falls to it, and the most that adds up to. Those who keep losing get through; nobody else notices. */
-export const WORN = { each: 0.1, most: 0.3 };
-
-export const DAMAGE = { slam: 22, sweep: 17, stone: 12, charge: 24, stomp: 15, wave: 10 };
+/** Before `bossHarm` in src/game/difficulty.ts. What is easy to see coming hits hardest; rings and stomps, which catch careful players too, cost little. */
+export const DAMAGE = { slam: 21, sweep: 16, stone: 9, charge: 24, stomp: 9, wave: 6 };
 export type MoveName = 'slam' | 'sweep' | 'toss' | 'charge' | 'stomp' | 'waves';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */
