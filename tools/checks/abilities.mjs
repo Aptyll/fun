@@ -25,7 +25,7 @@ export default {
     dummy(4.4, 0, Infinity);
     hero.act('whirl'); run(1.2);
     const wide = blows.length;
-    hero.forms.take('around', 'sweep'); hero.place(x, z, 0); blows.length = 0;
+    hero.forms.back('around'); hero.place(x, z, 0); blows.length = 0;
     hero.act('whirl'); run(1.2);
     if (!wide || blows.length) return `At 4.4 m it struck ${wide} times, and a plain spin ${blows.length}`;
   }),
@@ -34,7 +34,7 @@ export default {
     hero.act('whirl'); run(2.6);
     const long = blows.length;
     if (hero.doing) return `The hero was still busy after 2.6 s (${hero.doing})`;
-    hero.forms.take('around', 'unbroken'); hero.place(hero.pos.x, hero.pos.z, 0); blows.length = 0;
+    hero.forms.back('around'); hero.place(hero.pos.x, hero.pos.z, 0); blows.length = 0;
     hero.act('whirl'); run(2.6);
     if (blows.length !== 2 || long !== 6) return `A plain spin struck ${blows.length} times and an unbroken one ${long}, instead of 2 and 6`;
   }),
