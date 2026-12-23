@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import type { Combat, Fighter } from '../game/combat';
 import type { Pipeline } from '../render/pipeline';
 import { ATTACKS, type Attack } from './attacks';
-import { GroundFire, SwirlRing } from './formfx';
+import { AbilityFx } from './abilityfx';
+import { GroundFire } from './formfx';
 import type { EmberWave } from './effects';
 import type { Forms } from './forms';
 import type { Hero } from './hero';
 import { MOVES, type Move } from './moves';
 import { AT, sample, SIZE } from './pose';
+import { TONE } from './tones';
 
 /** Every number the forms use. Damage is a share of the plain ability's own unless noted. */
 export const FORM = {
@@ -47,7 +49,8 @@ interface Blaze { at: THREE.Vector3; until: number; next: number }
 export class FormPlay {
   readonly group = new THREE.Group();
   readonly fire: GroundFire;
-  private ring: SwirlRing;
+  /** What the player sees of it all. */
+  readonly show: AbilityFx;
   private turns = 0; // of the spin, still to add
   private again = -99; private second = false; // until when a second leap may follow, and whether this is it
   private rolled = new Set<Fighter>(); private escaped = false;
@@ -56,14 +59,14 @@ export class FormPlay {
 
   constructor(pipe: Pipeline, private hero: Hero, private combat: Combat, private forms: Forms, private reins: Reins) {
     this.fire = new GroundFire(pipe);
-    this.ring = new SwirlRing(pipe);
-    this.group.add(this.ring.mesh, this.fire.group);
+    this.show = new AbilityFx(pipe, hero, combat.fx, forms);
+    this.group.add(this.show.group, this.fire.group);
     combat.on('evade', ({ target, blow }) => {
       if (target !== hero || hero.doing !== 'roll' || this.escaped || (blow.power ?? 1) < 0.5 || !forms.has('escape')) return; // standing mist does not count as a blow
       this.escaped = true;
       reins.hasten(FORM.escape.seconds);
       combat.linger(0.35);
-      this.ring.start('flare', 3.2, 0.6);
+      this.show.escaped();
     });
   }
 
@@ -76,19 +79,19 @@ export class FormPlay {
 
   begin(move: Move) {
     const { forms, hero } = this;
-    if (this.turns) this.ring.stop(); // broken off
+    if (this.turns) this.show.endSpin(); // broken off
     this.turns = 0;
     if (move === 'whirl') {
       const { attackSpeed, reach } = hero.stats.now;
-      const wide = forms.has('sweep') ? ATTACKS.whirl!.reach * FORM.sweep.reach * 1.08 * reach : 3.0 * reach;
-      if (forms.has('unbroken')) { this.turns = FORM.unbroken.turns; this.ring.start('wheel', wide, 1.5 / attackSpeed); }
-      else if (forms.has('sweep')) this.ring.start('gust', wide, 0.7 / attackSpeed);
+      if (forms.has('unbroken')) this.turns = FORM.unbroken.turns;
+      this.show.spin(this.shape('whirl').reach * reach, 0.7 / attackSpeed, 1.5 / attackSpeed);
     }
     if (move === 'leap') {
       this.second = this.encore;
       this.again = !this.second && forms.has('twice') ? this.clock + FORM.twice.within : -99;
+      this.show.jump(this.second);
     }
-    if (move === 'roll') { this.rolled.clear(); this.escaped = false; }
+    if (move === 'roll') { this.rolled.clear(); this.escaped = false; this.show.roll(); }
   }
 
   /** Winds the spin back by one turn when it should go on. Returns how far, in clip seconds. */
@@ -111,19 +114,23 @@ export class FormPlay {
     return A;
   }
 
+  /** The blow of `move` lands, reaching this far. */
+  struck(move: Move, reach: number) { if (move === 'whirl') this.show.spun(reach, !this.turns); }
+
   send(waves: EmberWave, reach: number) {
-    const { pos, heading } = this.hero, met = new Set<unknown>(); // shared, so standing close does not mean being burnt three times
-    for (const side of this.forms.has('fan') ? [-1, 0, 1] : [0]) waves.send(pos, heading + side * FORM.fan.spread, reach, met, this.forms.has('homing'));
+    const { pos, heading } = this.hero, { forms } = this, met = new Set<unknown>(); // shared, so standing close does not mean being burnt three times
+    for (const side of this.forms.has('fan') ? [-1, 0, 1] : [0]) waves.send(pos, heading + side * FORM.fan.spread, reach, met, forms.has('homing'), this.show.waveTone, forms.lit('ahead'));
   }
 
-  /** The leap came down at `at`. Returns how large the burst should be. */
+  /** The leap came down at `at`. Returns how large the burst should be, and its colour. */
   landed(at: THREE.Vector3, t: number) {
     if (this.forms.has('hearth')) {
       const { radius, seconds, every } = FORM.hearth;
-      this.fire.light(at.x, at.z, radius, seconds, t);
+      this.fire.light(at.x, at.z, radius, seconds, t, 1 + 0.12 * this.forms.lit('arrive'));
       this.blazes.push({ at: at.clone(), until: this.clock + seconds * 0.9, next: this.clock + every });
     }
-    return this.second ? 1.4 : 1;
+    const reach = ATTACKS.leap!.reach * this.hero.stats.now.reach;
+    return { size: this.second ? 1.4 : 1, tone: this.show.landed(at, reach, this.second, Math.max(0, this.again - this.clock)) };
   }
 
   update(dt: number, t: number) {
@@ -131,7 +138,7 @@ export class FormPlay {
     this.clock += dt;
     if (hero.doing === 'roll' && forms.has('charge') && hero.moveAge < 0.46) for (const side of ['enemy', 'prop'] as const) for (const f of combat.within(side, hero.pos, CHARGE.reach)) {
       if (this.rolled.has(f)) continue;
-      if (!this.rolled.size) this.ring.start('flare', 2.2, 0.45);
+      this.show.bumped(!this.rolled.size, CHARGE.reach);
       this.rolled.add(f);
       this.reins.cut('roll', f, CHARGE);
     }
@@ -140,12 +147,12 @@ export class FormPlay {
       b.next += FORM.hearth.every;
       for (const f of combat.within('enemy', b.at, FORM.hearth.radius)) combat.strike(f, { from: hero, kind: 'leap', damage: hero.stats.now.damage * FORM.hearth.damage, power: 0.4, echo: true, lingering: true, dir: new THREE.Vector3(0, 1, 0) });
     }
-    this.ring.update(dt, hero.pos);
+    this.show.update(dt);
     this.fire.update(t);
   }
 
   /** Marks a newly earned choice around the hero. */
-  flare() { this.ring.start('flare', 4, 1); }
+  flare() { this.show.swirls.start('flare', 4, 1, TONE.gold); }
 
-  clear() { this.turns = 0; this.again = -99; this.second = false; this.blazes = []; this.ring.clear(); this.fire.clear(); }
+  clear() { this.turns = 0; this.again = -99; this.second = false; this.blazes = []; this.show.clear(); this.fire.clear(); }
 }

@@ -197,20 +197,6 @@ export class Forms {
     return a && this.lights.get(a.role)?.has(step) ? this.chosen.get(move)?.get(step) : undefined;
   }
 
-  // --- by the id of a shape alone, for tools and until the ability screen asks for steps
-
-  get spare() { return this.carried.some((a) => this.path(a.role)[0].state === 'open') ? this.sparks : 0; }
-  of(move: Ability) { return this.choice(move, 'shape') as FormId | undefined; }
-  /** Gives an ability this shape. One it has already is let go. */
-  pick(id: FormId) {
-    const a = this.carried.find((o) => o.forms.some((f) => f.id === id));
-    if (!a) return false;
-    if (this.of(a.move) !== id) return this.take(a.role, id);
-    this.lights.delete(a.role); // the steps after it cannot stay without it
-    this.changed(false);
-    return true;
-  }
-
   // --- keeping it
 
   /** Everything worth remembering, as plain data. */

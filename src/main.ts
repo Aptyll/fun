@@ -58,6 +58,8 @@ import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { AbilityScreen } from './ui/abilities';
+import { Practice } from './practice';
+import { Look } from './loot/look';
 import { Quests } from './quests/quests';
 import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
@@ -117,10 +119,12 @@ async function start() {
   scene.add(hero.root);
   const hud = new Hud(hero, slots(hero.forms.list), document.querySelector('#hint')!), caption = new Caption();
   if (!still && !previewFx) { remember(hero.forms); rememberClock(); hero.forms.watch((up) => { if (up) reached(hero.forms.level); }); }
+  const practice = new Practice({ A, pipe, scene, fx, camera, eye, hero, world: () => world, shine: () => light.shine(world.sky.live), company: (on) => { enemies.show(on); quests?.show(on); },
+    dress: (h) => { new Look(A, h.outfit).wear(loot.gear.worn); h.wield(loot.gear.worn.blade?.kind); } });
   const carry = () => carries(hero.forms.list);
   carry();
   hero.forms.watch(carry);
-  const abilities = new AbilityScreen(hero.forms);
+  const abilities = new AbilityScreen(hero.forms, practice);
   fight.on('death', ({ target }) => {
     const chief = target === boss.now;
     if (target.side === 'enemy' && (chief || !(target as { noLoot?: boolean }).noLoot)) hero.forms.learn(worth(target.health.max, chief, walk.times(place()).health)); // helpers someone called bring nothing
@@ -198,6 +202,7 @@ async function start() {
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move()));
   hud.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
+  if (quests) quests.talk.danger = () => enemies.heat > 0 || !!boss.now?.fighting;
   quests?.enter(world);
   const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
   const fps = document.querySelector<HTMLElement>('#fps')!;
@@ -211,7 +216,7 @@ async function start() {
     if (e.code === 'KeyO') events.begin();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); eye.scroll(e.deltaY); }, { passive: false });
-  const follow = (dt: number) => eye.follow(dt, hero, boss.lean(), screen);
+  const follow = (dt: number) => { eye.partner = quests?.talk.close?.pos ?? null; eye.follow(dt, hero, boss.lean(), screen); };
   let ticked = 0, waited = 0; // seconds the fight stood still behind the gear screen, so that its own clock never jumps
   const tick = (t: number) => {
     const dt = THREE.MathUtils.clamp(t - ticked, 0, 0.05);
@@ -232,6 +237,7 @@ async function start() {
     eye.aim();
     quests?.talk.update(dt);
     quality.clock.start();
+    quests?.talk.paint(renderer, scene);
     pipe.render(scene, fx, camera, eye.look);
     quality.clock.stop();
   };
@@ -370,6 +376,7 @@ async function start() {
         U,
         walk,
         warnings,
+        practice,
         get props() { return props; },
         get ways() { return ways; },
         get world() { return world; },
@@ -484,6 +491,7 @@ async function start() {
     music.visit(world.map.id);
     ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') });
     if (travelling) { quality.pause(); return; }
+    if (practice.on) { quality.pause(); input.update(hero.pos); practice.frame(raw); return; }
     if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250 && !mapOpen()) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));
     t += dt;

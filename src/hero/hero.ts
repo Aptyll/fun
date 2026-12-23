@@ -20,6 +20,7 @@ import { FallingStar, STAR } from './fallingstar';
 import { FormPlay } from './formplay';
 import { Forms } from './forms';
 import { ease, standing, stepLegs, strideLength, swingArms } from './gait';
+import { Heart } from './heart';
 import { MOVES, REST, TRAIL, type Move } from './moves';
 import { AT, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
@@ -87,6 +88,8 @@ export class Hero implements Fighter {
   private play: FormPlay;
   /** What abilities leave on enemies and set off. */
   readonly touches: Touches;
+  /** The passives. */
+  readonly heart: Heart;
   /** What the class being played adds, when it does more than swing a blade. */
   readonly craft: Craft | undefined;
   private guard: EmberGuard;
@@ -171,13 +174,14 @@ export class Hero implements Fighter {
       cut: (move, target, how) => this.cut(move, target, how),
       hasten: (seconds) => this.hasten(seconds),
     });
-    this.guard = new EmberGuard(pipe, this, combat, this.forms, (target, how) => this.cut('guard', target, how));
-    this.star = new FallingStar(pipe, this, combat, this.forms, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
+    this.guard = new EmberGuard(pipe, this, combat, this.forms, this.play.show, (target, how) => this.cut('guard', target, how));
+    this.star = new FallingStar(pipe, this, combat, this.forms, this.play.show, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
     this.watch = new Watchfire(pipe, this, combat, this.forms, (target, how, from) => this.cut('watchfire', target, how, from));
     this.root.add(this.watch.solid); this.effects.add(this.watch.light);
     this.touches = new Touches(this, combat);
-    if (!new URLSearchParams(location.search).has('build')) this.touches.chosen = { touch: (m) => this.forms.touch(m as Move), follow: (m) => this.forms.follow(m as Move) };
+    if (!new URLSearchParams(location.search).has('build')) this.touches.chosen = { touch: (m) => this.forms.touch(m as Move), follow: (m) => this.forms.follow(m as Move), has: (id) => this.forms.has(id) };
+    this.heart = new Heart(this, combat);
     this.craft = CLASS.craft?.(pipe, this, combat);
     if (this.craft) this.effects.add(this.craft.group);
     this.held = new Set(this.forms.list.map((a) => a.move));
@@ -232,7 +236,7 @@ export class Hero implements Fighter {
   /** Seconds between two uses of a move. */
   lasts(m: Move) { return this.wait(m); }
   /** Whether there is energy for a move. The second of two leaps is part of the first. */
-  affords(m: Move) { return (m === 'leap' && this.play.encore) || (m === 'watchfire' && this.watch.waiting) || this.energy.enough(m); }
+  affords(m: Move) { return (m === 'leap' && this.play.encore) || (m === 'watchfire' && this.watch.waiting) || this.energy.enough(m) || this.heart.affords(m); }
 
   /** Brings every ability back this much sooner, or every other one. */
   hasten(seconds: number, but?: Move) { for (const { move: m } of this.forms.list) if (m !== 'roll' && m !== but && this.again[m]) this.again[m] -= seconds; }
@@ -286,7 +290,7 @@ export class Hero implements Fighter {
     this.lunge = 0;
     this.waves.clear();
     this.play.clear();
-    this.guard.clear(); this.star.clear(); this.watch.clear(); this.craft?.clear(); this.touches.clear();
+    this.guard.clear(); this.star.clear(); this.watch.clear(); this.craft?.clear(); this.touches.clear(); this.heart.clear();
     this.again = {};
     this.energy.fill();
     this.struck.value = 0;
@@ -337,10 +341,12 @@ export class Hero implements Fighter {
     }
     this.slipped = false;
     this.move = m; this.moveT = 0; this.traveled = 0; this.queued = null;
-    const second = m === 'leap' && this.play.encore, rested = this.again[m] ?? 0; // the second of two leaps is part of the first
-    this.energy.spend(m, second);
+    const second = m === 'leap' && !!this.play.encore, rested = this.again[m] ?? 0; // the second of two leaps is part of the first, and was paid with it
+    this.energy.spend(m, second || this.heart.begin(m));
     this.again[m] = second ? Math.max(rested, this.clock + this.wait(m)) : Math.max(rested, this.clock) + this.wait(m);
     this.play.begin(m);
+    const tone = this.play.show.edge(m), look = TRAILS[this.style.trail];
+    this.trail.restyle(tone ? { ...look, edge: tone } : look);
     this.craft?.begin?.(m, aim, far);
     if (m === 'guard') this.guard.begin();
     this.forms.tried(m);
@@ -362,6 +368,7 @@ export class Hero implements Fighter {
     this.hurtAt = this.clock;
     this.struck.value = (hit.power > 1.4 ? 0.8 : 0.55) * (settings.calm ? 0.4 : 1); // seen on every blow, also when it does not break the swing
     if (hit.fatal) { this.shove.copy(hit.shove); this.begin('fall'); return; }
+    if (this.heart.steady) return;
     if (this.airborne || (this.move && ATTACKS[this.move]?.firm && this.moveT < CLIPS[this.move].strikes![0])) return;
     // light blows do not break an attack, and a crowd cannot keep him reeling
     const heavy = hit.power > 1.4;
@@ -385,6 +392,7 @@ export class Hero implements Fighter {
       this.combat.fx.thrust(tip.clone().addScaledVector(along, -2.3), tip.clone().addScaledVector(along, 0.9), this.pos.y);
     }
     if (move === 'wave') { this.play.send(this.waves, now.reach); return; }
+    this.play.struck(move, A.reach * now.reach);
     for (const side of ['enemy', 'prop'] as const) for (const target of this.combat.within(side, at, A.reach * now.reach, this.heading, A.arc)) this.cut(move, target, A);
   }
 
@@ -504,7 +512,8 @@ export class Hero implements Fighter {
       if (M.impact && this.moveT >= M.impact && was < M.impact) {
         const at = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(1.75).add(this.pos);
         at.y = Hero.floor(at.x, at.z);
-        this.combat.fx.slam(at, this.move === 'leap' ? 1.15 * this.play.landed(at, t) : 0.85 * (ATTACKS[this.move!]?.crack ?? 1));
+        if (this.move === 'leap') { const { size, tone } = this.play.landed(at, t); this.combat.fx.slam(at, 1.15 * size, tone); }
+        else this.combat.fx.slam(at, 0.85 * (ATTACKS[this.move!]?.crack ?? 1));
       }
     } else { this.legs = 1; out.set(base); }
 
@@ -522,6 +531,7 @@ export class Hero implements Fighter {
     this.star.update(dt, t);
     this.watch.update(dt);
     this.touches.update(dt);
+    this.heart.update(dt);
     this.craft?.update(dt, t);
     for (const s of M?.strikes ?? []) if (this.moveT >= s && was < s) {
       this.land(this.move!, t);
