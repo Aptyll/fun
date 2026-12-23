@@ -30,7 +30,7 @@ export interface Encounter {
 export interface Spot { kind: Kind; x: number; z: number; elite?: boolean; noLoot?: boolean }
 
 const FORGET = 21; // metres from the fight at which enemies give up the chase
-const REST = 90; // seconds until a beaten fight fills again, once the hero is far away
+const REST = 240; // seconds until a beaten fight fills again, once the hero is far away
 
 interface Fight { plan: Encounter; level: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number }
 

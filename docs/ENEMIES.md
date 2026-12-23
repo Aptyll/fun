@@ -22,7 +22,7 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
 - **Scrapjaw:** walks backwards to keep its distance and lobs a shell that leaves mist for three seconds. Below half health, or as an elite, it fires three.
   Close up it bites in a fan, then its jaw is stuck for a second. Only heavy blows (the slam) stagger it.
 - **Turns:** one attacks at a time, two once four are awake, three with eight, and never two within 0.4 s, so every warning can be read (`turn` in `src/enemies/enemies.ts`).
-- **Leaving or falling:** those still standing walk home, mend and hide again. Beaten ones stay beaten. A cleared fight refills one level higher after 90 s with the hero far away.
+- **Leaving or falling:** those still standing walk home, mend and hide again. Beaten ones stay beaten. A cleared fight refills one level higher after four minutes with the hero far away.
 
 - **Prismsnail:** shows a line, then turns its beam toward the hero for two seconds and never back (an elite turns once more). Roll through it, run round
   behind, or stand where rock stops it. Close up it gathers light and bursts in a circle. After either it droops for 1.7 s. Only one beam shines at a time.
