@@ -11,8 +11,8 @@ export const setup = [() => {
       if (o.isInstancedMesh) s += ` copies ${o.count} ${sum(o.instanceMatrix.array)}`;
       out.push(s);
     });
-    for (const k of ['uGroundMap', 'uSunMap', 'uGlowMap', 'uPathMap']) out.push(`${k} ${U[k].value ? sum(U[k].value.image.data) : 'none'}`);
-    for (const k of ['uGroundRect', 'uSunRect', 'uSunDir', 'uPad', 'uTrackRect', 'uEdgeDir', 'uSoilMean', 'uThrough', 'uLit']) out.push(`${k} ${JSON.stringify(U[k].value)}`);
+    for (const k of ['uGroundMap', 'uSunMap', 'uGlowMap', 'uPathMap', 'uLampMap']) out.push(`${k} ${U[k].value ? sum(U[k].value.image.data) : 'none'}`);
+    for (const k of ['uGroundRect', 'uSunRect', 'uSunDir', 'uPad', 'uTrackRect', 'uEdgeDir', 'uSoilMean', 'uThrough', 'uLit', 'uFront', 'uAsleepSun', 'uMurk', 'uFirst', 'uShut', 'uLamp', 'uLampRect']) out.push(`${k} ${JSON.stringify(U[k].value)}`);
     out.push(`stops ${JSON.stringify(L.BLOCKERS)}`, `rim ${JSON.stringify(L.OUTLINE)}`, `ledges ${L.LEDGES.length}`, `heights ${[-30, -12, 0, 6].flatMap((x) => [-8, 0, 9].map((z) => L.heightAt(x, z)))}`);
     return out;
   };
@@ -21,7 +21,7 @@ export const setup = [() => {
 export default {
   'a map built in passing is the map built behind the veil, and the one being played does not notice': async () => {
     const World = fun.world.constructor, here = fun.world, wrong = [];
-    for (const id of ['bellfrost', 'moonwater', 'reach', 'glasswood']) {
+    for (const id of ['bellfrost', 'moonwater', 'reach', 'glasswood', 'hearthwick']) {
       const before = landPrint(here).join('\n'), next = await World.prepare(places.MAPS[id], fun.pipe), a = next.within(() => landPrint(next));
       if (landPrint(here).join('\n') !== before) wrong.push(`Building ${id} changed ${here.map.id}`);
       next.dispose();
