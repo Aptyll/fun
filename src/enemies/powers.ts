@@ -17,7 +17,7 @@ export const TOUGH = { health: 150, damage: 1.1, size: 1.36 };
 /** All numbers of the powers. `share` is damage as a part of the enemy's own. */
 export const POWER = {
   /** After each of its attacks a ring runs out along the ground. Roll through it. */
-  ringing: { glow: 0.55, radius: 7, width: 0.75, seconds: 1.05, share: 0.85 },
+  ringing: { glow: 0.55, radius: 7, width: 0.75, seconds: 1.05, share: 0.59 },
   /** The ground burns where it has walked. Don't let it draw a circle around you. */
   smouldering: { step: 0.8, wide: 0.52, waits: 0.45, lasts: 4.2, share: 0.22, again: 0.7 },
   /** Lets out a burst at these shares of its health, and a last one after it falls. Back away in time. */

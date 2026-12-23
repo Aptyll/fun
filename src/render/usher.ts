@@ -13,6 +13,16 @@ export function openHouse(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam
 
 const breath = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const GAP = 34; // ms between two textures, so that no frame has to take both
+const EASE = 3; // while someone plays, the graphics card rests this many times as long as a texture took it
+
+/** Resolves when the graphics card has done everything it was asked for so far. Without this, a slow one collects a queue, and the next picture waits for all of it. */
+async function caughtUp(gl: WebGL2RenderingContext) {
+  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!mark) return; // the card was taken away
+  gl.flush();
+  do await breath(GAP); while (!gl.isContextLost() && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED);
+  gl.deleteSync(mark);
+}
 
 function texturesOf(things: THREE.Object3D[]) {
   const all = new Set<THREE.Texture>();
@@ -26,15 +36,18 @@ function texturesOf(things: THREE.Object3D[]) {
   return all;
 }
 
-/** Sends the textures that `things` use to the graphics card, one after another. */
-export async function send(things: THREE.Object3D[]) {
+/** Sends the textures that `things` use to the graphics card, one after another. `ease`: how long it rests after each, in times of what the last one took. */
+export async function send(things: THREE.Object3D[], ease = EASE) {
   if (!house) return;
-  const { renderer } = house;
+  const { renderer } = house, gl = renderer.getContext() as WebGL2RenderingContext;
   for (const t of texturesOf(things)) {
     const { image } = t, seen = () => (renderer.properties.get(t) as { __version?: number }).__version === t.version;
     if (t.version === 0 || seen() || !image) continue;
+    await caughtUp(gl); // with the picture being drawn, so that only the texture is timed
+    const from = performance.now();
     renderer.initTexture(t);
-    await breath(GAP);
+    await caughtUp(gl);
+    if (ease) await breath((performance.now() - from - GAP) * ease);
   }
 }
 
@@ -45,5 +58,5 @@ export async function prepare(things: THREE.Object3D[]) {
   renderer.setRenderTarget(lobby);
   const built = things.map((o) => renderer.compileAsync(o, camera, scene));
   renderer.setRenderTarget(was);
-  await Promise.all([...built, send(things)]);
+  await Promise.all([...built, send(things, 0)]);
 }

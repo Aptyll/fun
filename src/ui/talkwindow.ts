@@ -1,4 +1,5 @@
 import './theme';
+import './frame';
 import css from './talkwindow.css?inline'; // as text, because a strict host allows no style files
 import { sounds } from '../audio/sounds';
 import { keys } from '../input/bindings';
@@ -8,7 +9,7 @@ import { Portrait, type Sitter } from '../talk/portrait';
 import { close, open } from './screens';
 
 /** Someone the window can show. */
-export interface Partner extends Sitter { def: Sitter['def'] & { name: string }; mood?(m: Mood): void }
+export interface Partner extends Sitter { def: Sitter['def'] & { name: string; /** Where people know them from, such as "at the Loaf". Stands beside the name. */ from?: string }; mood?(m: Mood): void }
 
 const PATIENCE = 280; // ms: whoever taps through the pages must not answer a question they have not seen
 
@@ -22,6 +23,8 @@ export class TalkWindow {
   private who: Partner | null = null;
   private chat: Chat | null = null;
   private since = 0;
+  private quiet = 0; // the timer of a pause
+  private woke = false; // the page came by itself, so a key pressed right now was meant for the one before
 
   /** `moved`: something was answered, or the player wants to leave. */
   constructor(private moved: () => void) {
@@ -31,7 +34,7 @@ export class TalkWindow {
     const { root } = this;
     root.id = 'converse';
     root.dataset.screen = 'talk';
-    const box = el('div', 'box', root);
+    const box = el('div', 'box ui-frame', root);
     el('div', 'face', box).append(this.portrait.view);
     this.portrait.view.setAttribute('aria-hidden', 'true');
     this.name = el('h2', 'name', box);
@@ -40,7 +43,7 @@ export class TalkWindow {
     leave.onclick = () => this.leave();
     this.words = el('p', 'words', box);
     this.words.setAttribute('aria-live', 'polite');
-    this.card = el('div', 'card', box);
+    this.card = el('div', 'card ui-paper', box);
     this.replies = el('div', 'replies', box);
     // a click anywhere turns the page, as long as there is nothing to choose
     root.addEventListener('click', (e) => { if (!(e.target as Element).closest('button') && this.chat?.choices.length === 1) this.press(); });
@@ -63,25 +66,29 @@ export class TalkWindow {
   show(who: Partner, chat: Chat) {
     this.who = who; this.chat = chat;
     this.name.textContent = who.def.name;
+    if (who.def.from) el('small', '', this.name, `, ${who.def.from}`);
     this.root.setAttribute('aria-label', who.def.name);
     this.portrait.sit(who);
+    this.woke = false;
     this.fill();
     open(this.root, { pauses: false, back: () => this.leave() });
+    this.select(); // open() would choose the first button it finds, which is the one that leaves
   }
 
   /** Answers what is selected, or the first choice. */
   press() {
     const all = [...this.replies.children], i = all.indexOf(document.activeElement as Element);
-    if (all.length > 1 && performance.now() - this.since < PATIENCE) return;
+    if ((all.length > 1 || this.woke) && performance.now() - this.since < PATIENCE) return;
     this.pick(Math.max(0, i));
   }
 
   /** Gives the nth answer. */
-  pick(i: number) {
+  pick(i: number, byItself = false) {
     const { chat } = this, choice = chat?.choices[i];
     if (!chat || !choice) return;
-    if (this.root.isConnected) sounds.play(choice.soft ? 'ui.move' : 'ui.select');
+    if (this.root.isConnected && !byItself) sounds.play(choice.soft ? 'ui.move' : 'ui.select');
     choice.pick();
+    this.woke = byItself;
     if (!chat.over) this.fill();
     this.moved();
   }
@@ -90,6 +97,7 @@ export class TalkWindow {
 
   hide() {
     if (!this.chat) return;
+    clearTimeout(this.quiet);
     this.who?.mood?.('plain');
     this.chat = null; this.who = null;
     this.portrait.sit(null);
@@ -101,6 +109,9 @@ export class TalkWindow {
     const { chat, words, card, replies } = this;
     if (!chat) return;
     this.since = performance.now();
+    clearTimeout(this.quiet);
+    const { pause } = chat.page;
+    if (pause) this.quiet = window.setTimeout(() => this.pick(0, true), pause * 1000);
     this.who?.mood?.(chat.page.face);
     words.textContent = chat.page.text;
     words.classList.remove('new'); void words.offsetWidth; words.classList.add('new');
@@ -115,20 +126,22 @@ export class TalkWindow {
       el('span', '', r, done ? 'You receive' : 'Reward'); r.append(` ${q.reward}`);
     }
     const all = chat.choices;
-    replies.className = `replies${all.length === 1 ? ' one' : task ? ' two' : ''}`;
+    replies.className = `replies${all.length === 1 ? ' one' : task ? ' two' : ''}${pause ? ' quiet' : ''}`;
     replies.replaceChildren(...all.map((c, i) => {
       const b = document.createElement('button');
-      b.className = `reply${c.soft && all.length > 1 ? ' asked' : ''}`;
+      b.className = `reply${task && !task.done && !i ? ' accept' : ''}${c.soft && all.length > 1 ? ' asked' : ''}`;
       b.dataset.sound = ''; // pick() plays its own
       if (all.length > 1) el('i', '', b, `${i + 1}`);
       el('span', '', b, c.text);
       if (all.length === 1) b.insertAdjacentHTML('beforeend', '<kbd><button-hint for="interact"></button-hint></kbd>');
-      b.onclick = (e) => { if (all.length > 1 && performance.now() - this.since < PATIENCE) return; e.stopPropagation(); this.pick(i); };
+      b.onclick = (e) => { if ((all.length > 1 || this.woke) && performance.now() - this.since < PATIENCE) return; e.stopPropagation(); this.pick(i); };
       return b;
     }));
-    if (this.root.isConnected) (replies.firstElementChild as HTMLElement).focus({ preventScroll: true });
+    if (this.root.isConnected) this.select();
   }
 
+  private select() { (this.replies.firstElementChild as HTMLElement).focus({ preventScroll: true }); }
+
   /** Right before the game is drawn. */
-  paint(r: Parameters<Portrait['draw']>[0], scene: Parameters<Portrait['draw']>[1]) { if (this.chat) this.portrait.draw(r, scene, 190); }
+  paint(r: Parameters<Portrait['draw']>[0], scene: Parameters<Portrait['draw']>[1]) { if (this.chat) this.portrait.draw(r, scene, 236); }
 }

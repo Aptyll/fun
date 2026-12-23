@@ -29,6 +29,7 @@ import { Ambience } from './audio/ambience';
 import { mixer } from './audio/mixer';
 import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
+import { carries } from './classes/classes';
 import { eager } from './classes/who';
 import { Combat } from './game/combat';
 import { setupLoot } from './loot';
@@ -132,6 +133,9 @@ async function start() {
   if (!still && !previewFx) { remember(hero.forms); rememberClock(); hero.forms.watch((up) => { if (up) reached(hero.forms.level); }); }
   const practice = new Practice({ A, pipe, scene, fx, camera, eye, hero, world: () => world, shine: () => light.shine(world.sky.live), company: (on) => { enemies.show(on); quests?.show(on); adventurers.show(on); },
     dress: (h) => { new Look(A, h.outfit).wear(loot.gear.worn); h.wield(loot.gear.worn.blade?.kind); } });
+  const carry = () => carries(hero.forms.list);
+  carry();
+  hero.forms.watch(carry);
   const abilities = new AbilityScreen(hero.forms, practice);
   fight.on('death', ({ target }) => {
     const chief = target === boss.now;
@@ -200,6 +204,8 @@ async function start() {
   tameWindow();
   input.on('forms', () => abilities.toggle());
   const help = new HelpLine(input);
+  hero.meetings.first = ({ name, does }) => help.say(`<b>${name}</b> &nbsp;${does}`);
+  if (!still && !previewFx) hero.meetings.remember();
   fight.on('act', ({ hero: h, move }) => { if (h === hero && move === 'roll') help.did('dodge'); });
   fight.on('swing', () => help.did('attack'));
   const loot = setupLoot({ A, pipe, scene, glow: fx, camera, fight, combat, hero, input, help, keep }), { screen } = loot;
@@ -213,8 +219,8 @@ async function start() {
   input.on('attack', () => strike('attack'));
   input.on('dodge', () => hero.act('roll'));
   fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
-  const SKILLS = hero.forms.list.filter((a) => a.role !== 'dodge').map((a, i) => [`skill${i + 1}` as Action, a.move] as const);
-  for (const [slot, move] of SKILLS) input.on(slot, () => strike(move));
+  const SKILLS = hero.forms.list.flatMap((a, i) => (a.role === 'dodge' ? [] : [[`skill${i + 1}` as Action, () => hero.forms.list[i].move] as const])); // a key can change its ability
+  for (const [slot, move] of SKILLS) input.on(slot, () => strike(move()));
   hud.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
   if (quests) quests.talk.danger = () => enemies.heat > 0 || !!boss.now?.fighting;
@@ -559,7 +565,7 @@ async function start() {
     if (owed && !stage.on && !busy() && Math.hypot(hero.pos.x + 50, hero.pos.z + 3) < 7) void playEnding();
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
-    for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move) && hero.affords(move)) strike(move);
+    for (const [slot, on] of SKILLS) { const move = on(); if (input.isHeld(slot, 260) && hero.ready(move) && hero.affords(move)) strike(move); }
     social.move(dt);
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     const balm = world.map.balm?.(hero.pos.x, hero.pos.z);
