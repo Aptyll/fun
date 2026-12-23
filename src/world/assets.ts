@@ -15,8 +15,8 @@ export interface Assets {
   pads: Pads; rig: RigData; ground: THREE.Texture; groundN: THREE.Texture; noise: THREE.Texture; leaves: THREE.Texture;
 }
 
-/** How a map changes the shared kits: extra material options for each, and kits of its own. */
-export interface Skin { dress?: Partial<Record<Shared, PatchOptions>>; own?: Record<string, PatchOptions> }
+/** How a map changes the shared kits: extra material options for each and for the ground, and kits of its own. */
+export interface Skin { dress?: Partial<Record<Shared | 'ground', PatchOptions>>; own?: Record<string, PatchOptions> }
 
 const base = import.meta.env.BASE_URL;
 

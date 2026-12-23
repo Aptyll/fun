@@ -1,4 +1,5 @@
 import { OPENING, PLACES } from '../story/lines';
+import { busy } from './screens';
 
 const CSS = `
 #caption { position: fixed; left: 50%; bottom: 13%; transform: translateX(-50%); width: min(620px, calc(100vw - 48px)); color: #f6e6d0; opacity: 0;
@@ -46,6 +47,7 @@ export class Caption {
       if (this.left <= FADE) this.view.style.opacity = '0';
       return;
     }
+    if (busy()) return; // let a conversation finish first
     const line = this.queue.shift();
     if (!line) return;
     this.view.textContent = line;
