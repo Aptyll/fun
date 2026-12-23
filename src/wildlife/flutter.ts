@@ -59,9 +59,9 @@ function homes(patches: readonly Patch[], r: () => number) {
 export function flutter(kind: FlutterKind, patches: readonly Patch[], seed: number): THREE.InstancedMesh {
   const F = FLUTTER[kind], r = rng(seed), at = homes(patches, r), g = wings(F.slim, F.edge), n = at.length;
   g.setAttribute('iR', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: n * 4 }, () => r())), 4));
-  const e = F.edge, head = /* glsl */ `attribute float aWing; attribute vec4 iR; varying float vWing; ${PATH}`;
+  const e = F.edge, head = /* glsl */ `attribute float aWing; attribute vec4 iR; varying float vWing; uniform vec3 uEmber; ${PATH}`;
   const move = /* glsl */ `
-    float awake = ${F.slim ? '1.0' : 'smoothstep(-0.75, -0.35, sin(uTime*(0.10 + 0.05*iR.z) + iR.x*50.0))'};
+    float awake = ${F.slim ? '1.0' : 'smoothstep(-0.75, -0.35, sin(uTime*(0.10 + 0.05*iR.z) + iR.x*50.0))'}${kind === 'moth' ? '' : '*(1.0 - smoothstep(0.3 + 0.2*iR.y, 0.5 + 0.2*iR.y, uEmber.r))'}; // settled for the night
     vec3 home = instanceMatrix[3].xyz, o = roam(uTime, iR, awake, ${F.slim ? '1.7' : '1.0'}), ahead = roam(uTime + 0.08, iR, awake, ${F.slim ? '1.7' : '1.0'});
     o.y = mix(0.42, o.y, awake); ahead.y = mix(0.42, ahead.y, awake);
     vec3 off = shy(home + o, uHero); o += off; ahead += shy(home + ahead, uHero);
@@ -85,7 +85,6 @@ export function flutter(kind: FlutterKind, patches: readonly Patch[], seed: numb
   return mesh;
 }
 
-/** `strength` can be changed at any time, for instance as evening falls. */
 export function fireflies(pipe: Pipeline, patches: readonly Patch[], strength: { value: number }, tone: [number, number, number]): THREE.Mesh {
   const r = rng(77), at = homes(patches, r), plane = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry();
   g.index = plane.index; g.setAttribute('position', plane.getAttribute('position')); g.setAttribute('uv', plane.getAttribute('uv'));
@@ -94,7 +93,7 @@ export function fireflies(pipe: Pipeline, patches: readonly Patch[], strength: {
   g.instanceCount = at.length;
   const mesh = new THREE.Mesh(g, additive(pipe, /* glsl */ `attribute vec3 iHome; attribute vec4 iR; uniform float uTime, uStrength; uniform vec3 uHero; varying vec2 vUv; varying float vA; ${PATH}
     void main(){ vUv = uv; vec3 p = iHome + roam(uTime*0.55, iR, 1.0, 1.0); p += shy(p, uHero)*0.6;
-      float s = sin(uTime*(0.7 + 0.5*iR.x) + iR.y*40.0); vA = smoothstep(0.0, 0.9, s)*uStrength; // slow glow, then a pause in the dark
+      float s = sin(uTime*(0.7 + 0.5*iR.x) + iR.y*40.0); vA = smoothstep(-0.25, 0.8, s)*uStrength; // slow glow, then a pause in the dark
       vec4 v = viewMatrix*vec4(p, 1.0); v.xy += position.xy*0.42*step(0.001, vA); gl_Position = projectionMatrix*v; }`,
   /* glsl */ `varying vec2 vUv; varying float vA; uniform vec3 uTone; void main(){ float r = length(vUv - 0.5)*2.0;
       gl_FragColor = vec4((uTone*(exp(-r*r*26.0)*3.2 + pow(max(0.0, 1.0 - r), 2.5)*0.30) + exp(-r*r*120.0)*2.0)*vA*softDepth(0.15), 1.0); }`, { uHero: U.uHero, uStrength: strength, uTone: { value: new THREE.Vector3(...tone) } }));

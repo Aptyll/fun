@@ -13,6 +13,6 @@ export interface WildlifePlan {
   beasts?: { kind: BeastKind; n?: number; haunts: P2[] }[];
   /** Small winged things that drift around flowers. */
   flutter?: { kind: FlutterKind; patches: Patch[] }[];
-  /** Sparks of soft light for shaded places. `strength` 0 to 1 suits full day to night. */
+  /** Sparks of soft light for shaded places. `strength` 0 to 1 is for daytime; after dark they glow in full. */
   fireflies?: { patches: Patch[]; strength: number; tone?: [number, number, number] };
 }

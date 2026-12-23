@@ -12,6 +12,9 @@ export class Health {
   /** Restores health and returns how much was really gained. */
   heal(amount: number) { return this.shift(Math.max(0, amount)); }
 
+  /** Changes the maximum and keeps the same share of it filled. */
+  resize(max: number) { const r = this.ratio; this.max = Math.max(1, max); this.current = r * this.max; }
+
   private shift(by: number) {
     const before = this.current;
     this.current = Math.min(this.max, Math.max(0, before + by));

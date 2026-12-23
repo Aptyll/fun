@@ -21,8 +21,8 @@ Choosing places:
 
 For other systems:
 - `onTakeoff` in `src/wildlife/index.ts` reports every flock that takes off: kind, place and number of birds. Meant for sound.
-- `world.wildlife.startle(x, z, r)` frightens everything within `r` metres. Meant for heavy blows and explosions.
-- `world.wildlife.fireflies.value`, 0 to 1, brings fireflies out. Meant for the time of day.
+- `world.wildlife.startle(x, z, r)` frightens everything within `r` metres. Every swing of the hero already does this within 7 m.
+- Evening is read from the map's mood (`ember`): fireflies brighten and butterflies settle for the night. Nothing to call.
 
 Cost: shapes are built in code when the map loads, so there is nothing to download. Each kind is one draw call plus one for its shadow, and only animals within 34 m of the
 hero are moved or drawn. Butterflies and fireflies move entirely on the graphics card.
