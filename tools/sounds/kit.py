@@ -134,3 +134,21 @@ def _tail():
 def room(x, wet):
     """Echo of a stone court. `wet` is how much."""
     return np.concatenate([x, np.zeros(len(_tail()) - 1)]) + wet * 1.6 * signal.fftconvolve(x, _tail())
+
+
+def swell(x, peak=.85):
+    """Fades a sound in until `peak` of its length and quickly out after, like something being wound up."""
+    t = np.linspace(0, 1, len(x))
+    return x * np.where(t < peak, (t / peak) ** 1.4, np.cos((t - peak) / (1 - peak) * np.pi / 2))
+
+
+def motor(seconds, start, end, seed, teeth=11):
+    """An old heavy machine: a low growl that slides in pitch, with the uneven bite of worn gears."""
+    n = int(seconds * SR)
+    t = np.linspace(0, 1, n)
+    wobble = low(np.random.default_rng(seed).normal(size=n), 9)
+    turn = np.cumsum(start * (end / start) ** t * (1 + .05 * wobble / np.abs(wobble).max())) / SR
+    y = sum(np.sin(2 * np.pi * turn * h + h * h) / h ** 1.1 for h in range(1, 14))
+    gears = .6 + .4 * np.sin(2 * np.pi * turn / teeth * 2) ** 2
+    y = high(low(np.tanh(1.6 * y * gears), 3200), 130)  # small speakers can't play its lowest notes, so its overtones carry it
+    return y / np.abs(y).max()

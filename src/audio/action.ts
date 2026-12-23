@@ -9,6 +9,7 @@ import { sounds, type SoundName } from './sounds';
 
 const SWINGS: Record<string, SoundName> = { slash: 'swing.light', backslash: 'swing.light', slam: 'swing.heavy', whirl: 'swing.spin', leap: 'swing.heavy', wave: 'swing.heavy' };
 const BREAKS: Record<Surface, SoundName> = { metal: 'break.metal', stone: 'break.stone', leaf: 'break.leaf', ember: 'break.wood', arcane: 'break.arcane', wood: 'break.wood', clay: 'break.pot' };
+const SPARED = new Set(['gatewarden']); // beaten without breaking
 const LANDING = 0.38; // seconds into a dodge when the feet are down again
 
 const CALL = [0, 5, 7]; // semitones from A to D and E: the call that opens Amber Road
@@ -55,15 +56,15 @@ export class ActionSounds {
     fight.on('hit', (h) => this.blow(h));
   }
 
-  private blow({ target, at, power, fatal, crit, echo }: Hit) {
-    if (target === this.hero) { sounds.play('hurt', { gain: power > 1.4 ? 2 : 0 }); return; }
+  private blow({ target, at, power, fatal, crit, echo, lost }: Hit) {
+    if (target === this.hero) { if (lost > 0) sounds.play('hurt', { gain: power > 1.4 ? 2 : 0 }); return; } // nothing lost: a shield took it
     // a sweep through a crowd should sound wide, not five times as loud
     this.together = this.clock - this.lastBlow < 0.06 ? this.together + 1 : 0;
     this.lastBlow = this.clock;
     const prop = target.side === 'prop', gain = (echo ? -6 : 0) - (prop ? 4 : 0) - Math.min(9, this.together * 3);
     sounds.play(`hit.${target.surface}`, { at, gain });
     if (crit) sounds.play('hit.crit', { at, gain });
-    if (fatal && !prop) sounds.play(BREAKS[target.surface], { at, gain, delay: 0.03 });
+    if (fatal && !prop && !SPARED.has(target.kind)) sounds.play(BREAKS[target.surface], { at, gain, delay: 0.03 });
     if ((fatal && !prop) || power > 1.4) sounds.play('hit.heavy', { at, gain: gain + Math.min(3, (power - 1.4) * 3) });
   }
 
