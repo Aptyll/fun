@@ -3,6 +3,7 @@ import type { Combat } from '../game/combat';
 import type { Hero } from '../hero/hero';
 import type { Input } from '../input/input';
 import type { Pipeline } from '../render/pipeline';
+import { Counter } from '../ui/counter';
 import { GearScreen } from '../ui/gearscreen';
 import type { HelpLine } from '../ui/helpline';
 import type { Assets } from '../world/assets';
@@ -25,17 +26,18 @@ export function setupLoot({ A, pipe, scene, glow, camera, fight, combat, hero, i
   const loot = new Loot(fight, combat, hero, gear, look, (html) => help.say(html));
   const art = new LegendFx(pipe), legends = new Legends(fight, combat, hero, gear, art), sets = new SetPlay(fight, combat, hero, gear, art);
   const light = new MakeFx(pipe), makes = new MakePowers(fight, combat, hero, gear, light);
-  const powers = new Powers(fight, combat, hero, gear, lamp), screen = new GearScreen(gear, hero.stats, look);
+  const powers = new Powers(fight, combat, hero, gear, lamp), screen = new GearScreen(gear, hero.stats, look), counter = new Counter(gear, hero.stats, look);
   const dress = () => { look.wear(gear.worn); hero.wield(gear.worn.blade?.kind); };
   gear.watch(dress);
   dress();
   hero.health.heal(hero.health.max);
   scene.add(loot.group, lamp);
   glow.add(art.mesh, light.mesh);
+  fight.on('death', ({ target }) => { if (gear.stock && target.side === 'enemy') gear.stock.beaten++; }); // goods change with what the hero does, not with a clock
   input.on('inventory', () => screen.toggle());
   screen.onOpen = () => { help.hush(); };
   return {
-    gear, look, loot, powers, legends, makes, sets, screen,
+    gear, look, loot, powers, legends, makes, sets, screen, counter,
     /** `dt` is game time and is 0 while the screen is open. */
     update(dt: number, t: number) { powers.update(dt, t); art.begin(); legends.update(dt); sets.update(dt); art.end(); makes.update(dt); loot.update(dt, t, camera); },
     /** Before the map changes. */

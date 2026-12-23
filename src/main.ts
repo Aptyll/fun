@@ -14,8 +14,6 @@ import { loadAssets, prefetch, spare } from './world/assets';
 import { Press } from './world/squeeze';
 import { hurry, letGo, refine, survive } from './world/refine';
 import * as layout from './world/layout';
-import { TELEPORTER } from './world/layout';
-import { WayOn } from './world/way';
 import { World } from './world/world';
 import { CombatFx } from './world/combatfx';
 import { Enemies } from './enemies/enemies';
@@ -35,11 +33,11 @@ import { Ambience } from './audio/ambience';
 import { mixer } from './audio/mixer';
 import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
-import { carries } from './classes/classes';
+import { CLASSES, carries } from './classes/classes';
 import { eager } from './classes/who';
 import { Combat } from './game/combat';
 import { setupLoot } from './loot';
-import { BossFights, freedAt, freedOf } from './boss';
+import { BossFights, freedAt } from './boss';
 import { bossEvents, type BossEvent } from './boss/events';
 import { scoreBoss } from './boss/score';
 import { soundBoss } from './boss/sounds';
@@ -50,14 +48,13 @@ import { found } from './props/found';
 import { type Encounter } from './enemies/enemies';
 import { roam } from './enemies/roam';
 import { TOTAL, worth } from './game/levels';
-import { levels, walk, WALKS } from './game/walk';
+import { levels, walk } from './game/walk';
 import { clock, reached, rememberClock } from './game/clock';
 import { Eye } from './game/eye';
 import { Explored } from './game/explored';
 import { Fall } from './game/fall';
-import * as journey from './game/journey';
+import { Portals } from './game/portals';
 import { atlas, loadAtlas, mapOpen } from './ui/atlas';
-import { visited } from './ui/caption';
 import { Chart } from './ui/chart';
 import { onSetting, set, settings } from './game/settings';
 import { Hero } from './hero/hero';
@@ -134,7 +131,7 @@ async function start() {
   canvas.addEventListener('webglcontextrestored', () => light.reflect(world.map)); // baked on the graphics card, so it goes when the card is taken away
   const beginning = still ? undefined : world.map.spawn; // pictures and tests want every enemy at once
   void Enemies.fetch(beginning ? Enemies.close(world.map.encounters, beginning) : world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
-  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
+  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, ROUTE, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
@@ -150,13 +147,7 @@ async function start() {
     const chief = target === boss.now;
     if (target.side === 'enemy' && (chief || !(target as { noLoot?: boolean }).noLoot)) hero.forms.learn(worth(target.health.worth, chief, walk.times(place()).health)); // helpers someone called bring nothing
   });
-  let home = spawn; // where the hero comes back after falling
-  const fall = new Fall(fight, hero, () => {
-    hero.place(home.x, home.z, home.heading);
-    hero.lie();
-    input.reset(); armed = false;
-    eye.jump(hero.pos.x, hero.pos.z);
-  });
+  const fall = new Fall(fight, hero, () => portals.carry());
   fx.add(hero.effects);
 
   quality.hold(CHOICES.high); // the test viewpoints always show the best
@@ -187,12 +178,17 @@ async function start() {
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
   let lamp: GreatLamp | null = null, owed = false;
   const openLamp = async () => { lamp = await boss.finale(); };
-  let ways: WayOn[] = [];
-  const openGate = () => { const { gate: g } = world.map; if (g) ways.push(new WayOn(world, pipe, { x: g.x, z: g.z, gate: g.heading })); };
+  const portals = new Portals({
+    pipe, hero, eye, boss, caption,
+    get world() { return world; },
+    get quests() { return quests; },
+    get input() { return input; },
+    travel: (next) => travel(next),
+    lifted: () => void send([scene, fx]), // what stands further on, before the hero gets there
+  });
   const meet = () => {
     boss.enter(world.map.id);
-    ways = world.map.way ? [new WayOn(world, pipe, world.map.way)] : [];
-    if (found.has(freedOf(world.map.id))) openGate();
+    portals.raise();
     const here = world, last = world.map.id === 'glasswood';
     owed = last && found.has(FREED) && !seen.has('ending');
     if (last && found.has(FREED) && seen.has('ending')) void openLamp().then(() => { if (here === world) afterwards({ A, world, pipe }, lamp); });
@@ -233,7 +229,7 @@ async function start() {
   const SKILLS = hero.forms.list.flatMap((a, i) => (a.role === 'dodge' ? [] : [[`skill${i + 1}` as Action, () => hero.forms.list[i].move] as const])); // a key can change its ability
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move()));
   hud.follow(input);
-  const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
+  const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera, { forge: () => screen.toggle(true), market: (name) => loot.counter.market(name), store: () => loot.counter.store(), gain: (n) => loot.gear.gain(n) });
   world.village?.recall();
   if (quests) quests.talk.danger = () => enemies.heat > 0 || !!boss.now?.fighting;
   quests?.enter(world);
@@ -244,7 +240,7 @@ async function start() {
   const explored = new Explored(keep);
   explored.enter(world.map);
   const chart = new Chart({ pipe, scene, fx, hero, explored, world: () => world, hush: (on) => enemies.show(!on), people: () => (quests?.folk ?? []).filter((f) => f.root.visible).map((f) => ({ name: f.def.name, x: f.pos.x, z: f.pos.z })) });
-  input.on('map', () => { if (!travelling && !stage.on) chart.toggle(); });
+  input.on('map', () => { if (!portals.travelling && !stage.on) chart.toggle(); });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
     if (busy() || e.ctrlKey || e.metaKey || e.altKey) return; // keys belong to the open screen, or to the browser
@@ -288,10 +284,7 @@ async function start() {
     quality.clock.stop();
   };
 
-  // --- travel: stand on the teleporter until it fires, then step off it somewhere else
-  const sign = document.querySelector<HTMLElement>('#sign')!;
-  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  let armed = true, travelling = false; // armed: the hero has been off the pad since the last jump
+  // --- travel: one map goes and the next one comes. The portals decide when and where to
   const travel = async (next: MapDef) => {
     await Promise.all([loadAssets(next.skin), Enemies.fetch(next.encounters)]); // download before letting go of the old map, so a lost connection leaves it standing
     loot.leave();
@@ -312,69 +305,15 @@ async function start() {
     meet();
     letGo([scene, fx], (kit) => ['weapons', 'wear'].includes(kit) || kit.startsWith('worn/')); // what the hero may put on at any moment stays
     spare(next.skin);
-    if (!still) await hurry(Promise.race([refine(), wait(2500)])); // sharpen what this map brought while the veil is down
+    if (!still) await hurry(Promise.race([refine(), new Promise((r) => setTimeout(r, 2500))])); // sharpen what this map brought while the veil is down
     await pipe.warm(scene, fx, camera);
-    hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
-    home = next.arrive;
+    portals.land(next.arrive);
     explored.enter(next);
-    input.reset(); armed = false;
-    eye.jump(hero.pos.x, hero.pos.z);
     if (!still) void prefetch(after(next).skin);
   };
   const tracker = new Tracker();
-  journey.arrive(FIRST.id); // the road starts there, whatever map the address asked for
   loot.loot.here = world.map.id;
-  journey.arrive(world.map.id);
-  for (const m of ROUTE) if (visited(m.name)) journey.arrive(m.id); // places seen before the game kept this list
-  const jump = async (next: MapDef) => {
-    travelling = true;
-    sign.style.opacity = '0';
-    loading.lower(next.loading);
-    try {
-      await wait(450); // the veil closes first
-      await travel(next);
-      journey.arrive(next.id, true);
-      sign.textContent = walk.now > 1 ? `${next.name}, walk ${walk.now}` : next.name;
-      caption.arrive(next.name);
-      sign.style.opacity = '1';
-      setTimeout(() => { sign.style.opacity = '0'; }, 3200);
-    } catch (e) {
-      console.warn('Travel failed', e);
-      sign.textContent = 'The way is closed. Check your connection, then step on again.';
-      sign.style.opacity = '1';
-      armed = false;
-    }
-    world.charge = 0;
-    travelling = false;
-    loading.lift();
-    void send([scene, fx]); // what stands further on, before the hero gets there
-  };
-  /** The furthest walk open: one more than the last boss was freed on. */
-  const furthest = () => { let n = 1; while (n < WALKS && found.has(FREED, n)) n++; return n; };
-  /** Opens the travel map with the next place already picked. Every portal does the same, and none is ever locked. */
-  const consult = () => {
-    const last = after(world.map) === FIRST, open = furthest();
-    atlas({
-      route: ROUTE, here: world.map.id, been: journey.been, ahead: journey.ahead(ROUTE), next: last ? undefined : after(world.map).id,
-      restored: (id) => !!quests && journey.restored(quests.log, id), go: (id, n) => { if (n) walk.start(n); void jump(MAPS[id]); },
-      walks: open > 1 ? { now: walk.now, open, all: WALKS, level: (n) => 1 + levels(n, 0), offer: last && found.has(FREED) && walk.now < open ? walk.now + 1 : walk.now } : undefined,
-    });
-  };
-  bossEvents.addEventListener('end', (e) => {
-    if ((e as BossEvent).detail.boss === 'snuffer' && walk.now < WALKS) caption.say(walk.now === 1 ? 'The road can be walked again now. It will be harder, and it will give more. Any portal leads there.' : `Walk ${walk.now + 1} of ${WALKS} lies open. Any portal leads there.`);
-  });
-  bossEvents.addEventListener('end', (e) => { if (freedOf(world.map.id) === `boss/${(e as BossEvent).detail.boss}`) openGate(); });
-  const portal = (dt: number) => {
-    if (preview) return;
-    for (const w of ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting, boss.now?.fighting ? 1 : boss.dread)) consult();
-    const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7 && !hero.down;
-    if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
-    if (on && world.charge === 0) loadAtlas();
-    world.charge = THREE.MathUtils.clamp(world.charge + (on ? dt / 0.9 : -dt * 2), 0, 1);
-    if (world.charge < 1 || busy()) return;
-    armed = false; // whoever stays has to step off before the map opens again
-    consult();
-  };
+  portals.begin();
 
   soundBoss(() => boss.place);
   if (still) {
@@ -383,6 +322,7 @@ async function start() {
       fun: {
         // For the tools. One name to a line, in order: a shared line clashes in every merge
         abilities,
+        classes: CLASSES,
         clock,
         climb: { levels, TOTAL },
         fights: () => fights(world.map),
@@ -439,7 +379,7 @@ async function start() {
         warnings,
         practice,
         get props() { return props; },
-        get ways() { return ways; },
+        get ways() { return portals.ways; },
         get world() { return world; },
         travel: (id: string) => travel(MAPS[id]).then(refine),
         atlas,
@@ -458,7 +398,7 @@ async function start() {
         }),
       },
     });
-    loading.remove(); sign.remove(); document.querySelector('#hint')!.remove();
+    loading.remove(); portals.hide(); document.querySelector('#hint')!.remove();
     document.documentElement.dataset.ready = '1';
     return;
   }
@@ -507,7 +447,7 @@ async function start() {
     walk,
     warnings,
     get props() { return props; },
-    get ways() { return ways; },
+    get ways() { return portals.ways; },
     get world() { return world; },
     get map() { return world.map.id; },
   } });
@@ -538,7 +478,7 @@ async function start() {
   /** Runs once the player has control. Anything that greets a new game belongs here, not at load time. */
   const begin = () => {
     loot.loot.resume();
-    onMenuKey(() => { if (stage.on) stage.nudge(); else if (!travelling) pauseMenu(input, () => abilities.open(), () => chart.open()); });
+    onMenuKey(() => { if (stage.on) stage.nudge(); else if (!portals.travelling) pauseMenu(input, () => abilities.open(), () => chart.open()); });
     if (query.get('scene') === 'ending') void playEnding(false); // with ?map=glasswood, to see it without the fight
     else if (query.get('scene') === 'example') void quests?.everyone().then(() => stage.play(example));
     else if (title && !seen.has('opening')) { seen.add('opening'); void playOpening(); }
@@ -563,8 +503,8 @@ async function start() {
     last = now;
     requestAnimationFrame(loop);
     music.visit(world.map.id, world.village?.lit === false);
-    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night'), still: boss.dread });
-    if (travelling) { quality.pause(); return; }
+    ambience?.update(t, world.map.id, hero.pos, world.charge, portals.travelling, { ...world.sky.weather, night: world.sky.share('night'), still: boss.dread });
+    if (portals.travelling) { quality.pause(); return; }
     if (practice.on) { quality.pause(); input.update(hero.pos); practice.frame(raw); return; }
     if (chart.on) { quality.pause(); input.update(hero.pos); chart.draw(now); return; }
     if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250 && !mapOpen()) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
@@ -572,7 +512,7 @@ async function start() {
     t += dt;
     if (!title) clock.seconds += Math.min(0.25, raw); // time in the world, for the pace of levels
     const held = screen.open ? 0 : dt; // the fight and the day wait while the gear screen is open
-    portal(held);
+    if (!preview) portals.update(held);
     if (owed && !stage.on && !busy() && Math.hypot(hero.pos.x + 50, hero.pos.z + 3) < 7) void playEnding();
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');

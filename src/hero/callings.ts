@@ -22,3 +22,12 @@ export const starClip = (guard: Pose) => clip('star', guard, [
   [0.76, { hip: [0, -0.2, 0.06] }],
   [1.0, { hip: [0, -0.11, 0], hipR: [0.06, -0.42, 0], spine: [0.14, 0.16, 0], head: [0.05, 0.14, 0], grip: [-0.06, 1.1, 0.35], blade: [0.16, 0.66, 0.73], two: 1, footR: [-0.07, 0, -0.25, 0.12, -0.6], knees: 0.12 }],
 ], { free: 0.62, layered: true, strikes: [0.3] });
+
+/** Stoops and sets the fire down with the left hand, then straightens. He can walk meanwhile. */
+export const plantClip = (guard: Pose) => clip('watchfire', guard, [
+  [0, {}],
+  [0.1, { hip: [0, -0.2, 0], hipR: [0.2, -0.3, 0], spine: [0.3, -0.3, 0], head: [-0.05, 0.25, 0], two: 0, free: [0.34, 1.3, 0.3], grip: [-0.4, 1.06, 0.06], blade: [-0.7, 0.1, -0.7], flat: [0.2, 0.95, 0], knees: 0.2 }],
+  [0.22, { hip: [0.02, -0.42, 0.1], hipR: [0.42, 0.25, 0], spine: [0.62, 0.35, 0], head: [-0.35, -0.2, 0], free: [0.16, 1.0, 0.66], grip: [-0.48, 1.02, -0.06], blade: [-0.72, 0.16, -0.66], footL: [0.08, 0, 0.4, 0, 0.15], knees: 0.3 }],
+  [0.32, { hip: [0.02, -0.4, 0.08], free: [0.22, 1.04, 0.6] }],
+  [0.62, { hip: [0, -0.11, 0], hipR: [0.06, -0.42, 0], spine: [0.14, 0.16, 0], head: [0.05, 0.14, 0], two: 1, grip: [-0.06, 1.1, 0.35], blade: [0.16, 0.66, 0.73], flat: [1, 0, -0.2], footL: [0.05, 0, 0.27, 0, 0.1], knees: 0.12 }],
+], { free: 0.32, layered: true, strikes: [0.22] });
