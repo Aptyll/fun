@@ -294,7 +294,7 @@ async function start() {
     t += dt;
     portal(dt);
     input.update(hero.pos);
-    if (input.isHeld('attack')) strike('attack');
+    if (input.isHeld('attack', 260)) strike('attack');
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     healthBar.update(dt, t);
     skills.update(dt);
