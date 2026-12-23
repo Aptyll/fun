@@ -174,6 +174,7 @@ export class Village {
     U.uMurk.value = share * z.murk;
     U.uLull.value = share;
     const sun = m.sunPower * (0.21 * m.sun.r + 0.72 * m.sun.g + 0.07 * m.sun.b); // about 4.2 in full day, 3 at dusk, 1.4 by moonlight
+    U.uEvening.value = (1 - smoothstep(sun, 2, 3.5)) * (1 - share);
     this.signs.day(smoothstep(sun, 3.1, 4.1) * (1 - share));
     this.farAway(m, share);
     if (share <= 0) return;
