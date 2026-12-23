@@ -14,6 +14,7 @@ All models and textures are original.
 - [x] Hero: hooded ember spirit with a dark face, gold eyes and drifting embers; one bending body, layered armour, cloth cape and coat, full move set
 - [x] Trees: small painted leaves on spray cards, clumped crowns around an open middle, dark creases, visible boughs
 - [x] Surfaces: worn and cracked flagstones, grass in the joints, chisel marks, flaked paint, seams and stencils
+- [x] Golden Reach (`?map=reach`): dunes with worked-out ripples, layered sandstone arches, a broken sky-ship with a camp in its lee, an oasis. Sand and rock bands are shader-made (`src/maps/reach/sand.ts`), so they need no textures
 
 - [x] Glasswood (`src/maps/glasswood/`): crystal cave lit from below. `crystal.ts` grows every crystal in code and fakes glass without transparency, `deep.ts` is the
   rising light with ripples, `tools/blender/glasswood.py` models mushrooms, dripstone and geodes

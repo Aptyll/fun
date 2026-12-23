@@ -27,8 +27,8 @@ const server = await createServer({ server: { port: 5198 }, logLevel: 'error' })
 await server.listen();
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
-for (const [name, scene] of Object.entries(SCENES)) {
-  if (only.length && !only.includes(name)) continue;
+const queue = Object.entries(SCENES).filter(([name]) => !only.length || only.includes(name)).sort((a, b) => b[1].seconds - a[1].seconds);
+const record = async ([name, scene]) => {
   const page = await browser.newPage({ viewport: { width: 64, height: 40 }, acceptDownloads: true });
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 600)); });
   page.on('pageerror', (e) => { console.log('[pageerror]', e.stack); process.exitCode = 1; });
@@ -154,6 +154,7 @@ for (const [name, scene] of Object.entries(SCENES)) {
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', '48000', '-ac', '12', '-i', `${out}/${name}.f32`, '-af', 'pan=stereo|c0=c0|c1=c1', `${out}/${name}.wav`]);
   console.log(`${name}: ${scene.seconds} s, ${log.filter((l) => l.played).length} sounds, ${log.filter((l) => l.watched).length} of them watched, at most ${Math.max(0, ...log.map((l) => l.busy))} at once`);
   await page.close();
-}
+};
+await Promise.all([0, 1, 2].map(async () => { while (queue.length) await record(queue.shift()); }));
 await browser.close();
 await server.close();
