@@ -34,10 +34,10 @@ const LINES = {
   after: ['Still warm. Go on, little ember. The light is ahead of you now.'],
 };
 
-/** The three glasses, what the last one must point at, and how many pushes each is off at first. */
+/** The three glasses, what the last one must point at, and how many pushes each is off at first: few, because looking at the light is the fun and pushing is not. */
 const GLASSES: P2[] = [[-5, 4], [-18, 1], [-25, 6]];
 const DEEP: P2 = [-49.5, -1];
-const OFF = [3, 6, 5];
+const OFF = [1, 2, 3];
 
 /** The dark cave: bend the last daylight from glass to glass, down to the one who took all the others. */
 export function sendTheLight({ world, hero, fight, log, sparks, talk, pipe, fx }: Here): Errand {
@@ -53,7 +53,6 @@ export function sendTheLight({ world, hero, fight, log, sparks, talk, pipe, fx }
 
   const spots = GLASSES.map(([x, z]) => new THREE.Vector3(x, heightAt(x, z), z));
   first.to.value.copy(spots[0]).setY(spots[0].y + EYE);
-  let idle = 0;
   const glasses = spots.map((foot, i) => {
     const [nx, nz] = GLASSES[i + 1] ?? DEEP, aim = Math.atan2(nx - foot.x, nz - foot.z), last = i === spots.length - 1;
     const stand = Parts.group(world.solid, foot.x, foot.y, foot.z, i), head = Parts.group(world.solid, foot.x, foot.y, foot.z), shine = { value: 0 };
@@ -66,13 +65,12 @@ export function sendTheLight({ world, hero, fight, log, sparks, talk, pipe, fx }
     g.at = aim + g.off * TURN;
     talk.offer({
       at: foot, height: 2.1, reach: 2.2,
-      label: () => (p.step >= Step.Lit || fight.within('enemy', hero.pos, 6).length ? '' : 'Turn the glass'),
+      label: () => (!g.off || p.step >= Step.Lit || fight.within('enemy', hero.pos, 6).length ? '' : 'Turn the glass'), // one that is right stays right
       run() {
-        idle = 0;
         g.off = (g.off + 7) % 8;
         p.found = glasses.flatMap((o, k) => (o.off ? [] : [k]));
         log.save();
-        sounds.play('puzzle.bell', { at: foot, pitch: g.off || !g.fed ? 14 : 5 + i * 4, gain: g.off || !g.fed ? -14 : 0 });
+        sounds.play('puzzle.bell', { at: foot, pitch: g.off ? 14 : 5 + i * 4, gain: g.off ? -14 : 0 });
         if (p.step === Step.Unasked) step(Step.Asked); // sending the light before anyone asked is just as welcome
       },
     });
@@ -142,10 +140,8 @@ export function sendTheLight({ world, hero, fight, log, sparks, talk, pipe, fx }
       umber.speaking = talk.with === umber;
       umber.update(dt, t, hero.pos);
 
-      // the light itself shows the way; the ember only helps someone who is stuck
-      if (p.step === Step.Asked) idle += dt;
-      const fighting = fight.within('enemy', hero.pos, 9).some((f) => !(f as { asleep?: boolean }).asleep), stuck = glasses.find((g) => g.off);
-      const to = talk.with || fighting ? null : p.step === Step.Lit ? umber.pos : p.step === Step.Asked && idle > 60 && stuck ? stuck.foot : null;
+      const fighting = fight.within('enemy', hero.pos, 9).some((f) => !(f as { asleep?: boolean }).asleep), next = glasses.find((g) => g.off);
+      const to = talk.with || fighting ? null : p.step === Step.Lit ? umber.pos : p.step === Step.Asked && next ? next.foot : null;
       sparks.lead(hero.pos, to, dt, t);
       parts.update(dt);
       glow.update();

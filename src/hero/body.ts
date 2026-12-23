@@ -7,6 +7,7 @@ const clamp = (x: number, m: number) => min(m, max(-m, x));
 const smooth = (a: number, b: number, x: number) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const FEET = [AT.footL, AT.footR];
+const LEG = 0.6; // how far from under him a foot can stand without pulling the hips down
 
 /**
  * Joins one move to the next. The new move plays from its first frame, and whatever the body was doing before
@@ -67,6 +68,9 @@ export class Momentum {
   private share = 1;
 
   clear(vel: Vector3) { this.lean.clear(); this.drag.clear(); this.last.copy(vel); this.share = 1; }
+
+  /** Takes a new speed without leaning into it, when a move has already shown the change. */
+  follow(vel: Vector3) { this.last.copy(vel); }
 
   /** `share` is how much of it shows, less during attacks, which have weight of their own. */
   update(p: Pose, dt: number, vel: Vector3, heading: number, share: number) {
@@ -144,7 +148,11 @@ export class Feet {
       f.down = down;
       const e = exp(-24 * dt);
       f.y *= e; f.pitch *= e;
-      p[o] += (f.x * c - f.z * s) / k; p[o + 2] += (f.x * s + f.z * c) / k; p[o + 1] = max(0, p[o + 1] + f.y); p[o + 3] += f.pitch; p[o + 4] += f.yaw;
+      const wx = p[o], wz = p[o + 2], most = max(LEG, hypot(wx, wz));
+      p[o] += (f.x * c - f.z * s) / k; p[o + 2] += (f.x * s + f.z * c) / k;
+      const long = hypot(p[o], p[o + 2]) / most; // out of a deep lunge into walking backwards: drag the foot rather than drop the hips to reach it
+      if (long > 1) { p[o] /= long; p[o + 2] /= long; if (down) { f.hx = gx + ((p[o] - wx) * c + (p[o + 2] - wz) * s) * k; f.hz = gz + ((p[o + 2] - wz) * c - (p[o] - wx) * s) * k; } }
+      p[o + 1] = max(0, p[o + 1] + f.y); p[o + 3] += f.pitch; p[o + 4] += f.yaw;
     });
   }
 

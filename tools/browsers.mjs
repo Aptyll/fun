@@ -58,7 +58,7 @@ async function call(method, path, body) {
 const get = (path) => call('GET', `/session/${session}${path}`), post = (path, body = {}) => call('POST', `/session/${session}${path}`, body);
 /** Runs a function in the page and waits for what it returns. */
 async function run(f, ...args) {
-  const r = await post('/execute/async', { args, script: `const a=[...arguments],done=a.pop();Promise.resolve().then(()=>(${f})(...a)).then((v)=>done({v}),(e)=>done({e:String(e&&e.stack||e)}));` });
+  const r = await post('/execute/async', { args, script: `const a=[...arguments],done=a.pop();Promise.resolve().then(()=>(${f})(...a)).then((v)=>done({v}),(e)=>done({e:String(e)+' '+(e&&e.stack||'')}));` });
   if (r.e) throw new Error(r.e);
   return r.v;
 }
@@ -72,7 +72,9 @@ async function until(what, test, arg = null, seconds = 60) {
 const act = (type, id, actions, more = {}) => post('/actions', { actions: [{ type, id, actions, ...more }] });
 const KEY = { enter: '\uE007', escape: '\uE00C', space: ' ', down: '\uE015' };
 const key = { down: (k) => act('key', 'keys', [{ type: 'keyDown', value: KEY[k] ?? k }]), up: (k) => act('key', 'keys', [{ type: 'keyUp', value: KEY[k] ?? k }]) };
-key.press = async (k) => { await key.down(k); await key.up(k); };
+/** In one go, because Safari's driver seems to lose a release that comes in a call of its own. */
+key.hold = (k, ms) => act('key', 'keys', [{ type: 'keyDown', value: KEY[k] ?? k }, { type: 'pause', duration: ms }, { type: 'keyUp', value: KEY[k] ?? k }]);
+key.press = (k) => key.hold(k, 60);
 const pointer = (...actions) => act('pointer', 'mouse', actions, { parameters: { pointerType: 'mouse' } });
 /** WebKitGTK's driver lets go of the left button whichever was down, so there the X server moves the mouse (needs xdotool). */
 const xmouse = async (...actions) => {
@@ -102,6 +104,7 @@ async function resize(w, h) {
 const WATCH = `(()=>{const w=window.__wrong=[],say=(x)=>w.push((x&&x.stack?x.message+' '+x.stack:String(x&&x.message||x)).slice(0,600));window.__warned=[];
 addEventListener('error',(e)=>say(e.error||e.message||'a file did not load: '+(e.target.src||e.target.href)),true);addEventListener('unhandledrejection',(e)=>say(e.reason));
 for(const [k,to] of [['error',w],['warn',window.__warned]]){const real=console[k];console[k]=(...a)=>{to.push(a.map((x)=>x&&x.stack||String(x)).join(' ').slice(0,600));real.apply(console,a);};}
+window.__keys=[];for(const k of ['keydown','keyup'])addEventListener(k,(e)=>window.__keys.push(k+' '+e.code+(e.repeat?' again':'')),true);
 window.__menus=0;addEventListener('contextmenu',(e)=>{if(!e.defaultPrevented)window.__menus++;});})();`;
 /** Everything but the drawing itself: shaders still compile and the game still runs. */
 const BLIND = `for(const f of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','drawRangeElements'])WebGL2RenderingContext.prototype[f]=()=>{};`;
@@ -118,7 +121,7 @@ const light = () => run(() => { const { shadow } = places.sun; shadow.mapSize.se
 /** As a player gets it: title, keys, mouse, sound, saving, full screen, controller. */
 async function play() {
   await visit('debug');
-  await run(() => { localStorage.clear(); localStorage.setItem('fun.settings', '{"quality":"low"}'); });
+  await run(() => { localStorage.clear(); localStorage.setItem('fun.settings', '{"quality":"low","moveWith":"mouse"}'); }); // so that clicking the ground is tested too
   await resize(560, 320);
   await visit('debug');
   if (!await check('the game starts', loaded)) return;
@@ -128,6 +131,11 @@ async function play() {
   await check('Enter leads from the title into the game', async () => {
     await key.press('enter');
     await until('The title stayed', () => !document.querySelector('.ui-screen:not([hidden]):not([inert])'), null, 20);
+  });
+  await check('two key presses skip the opening', async () => {
+    await until('No opening scene began', () => fun.stage.on, null, 20);
+    for (let i = 0; i < 12 && await run(() => fun.stage.on); i++) { await key.press('space'); await wait(1500); }
+    await until('The opening went on after pressing Space again and again', () => !fun.stage.on && !fun.input.paused, null, 20);
   });
   if (env.NO_SPEAKERS) await check('sound left out, as this machine has no sound device', () => run(async () => `${(await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput').length} outputs, sound is ${fun.mixer.ctx?.state}`));
   else await check('sound starts with the first key', async () => {
@@ -145,8 +153,8 @@ async function play() {
     const { ctx } = fun.mixer, ear = ctx.createAnalyser(), d = new Float32Array(ear.fftSize);
     fun.mixer.out('effects').connect(ear);
     // drawing without a graphics card leaves seconds between two looks at the sound, so it waits meanwhile
-    const real = window.requestAnimationFrame; let held = null, loud = 0;
-    window.requestAnimationFrame = (f) => { held = f; return 0; };
+    const real = window.requestAnimationFrame; const held = []; let loud = 0;
+    window.requestAnimationFrame = (f) => { held.push(f); return 0; };
     for (let i = 0, end = performance.now() + 25000; performance.now() < end && loud < 0.003; i++) {
       if (i % 20 === 0) { fun.sounds.play('ui.open'); fun.sounds.play('break.wood'); }
       await new Promise((r) => setTimeout(r, 50));
@@ -154,18 +162,20 @@ async function play() {
       loud = Math.max(loud, ...d.map(Math.abs));
     }
     window.requestAnimationFrame = real;
-    if (held) real(held);
+    held.forEach((f) => real(f));
     if (loud < 0.003) throw new Error('A sound effect was played, but nothing came out');
     return `peak ${loud.toFixed(3)}`;
   }));
 
   const at = () => run(() => [fun.hero.pos.x, fun.hero.pos.z]), idle = () => until('The hero never stopped', () => !fun.hero.doing && fun.input.move.lengthSq() === 0, null, 40);
   await run(() => { document.querySelector('#sign').remove(); });
+  const heard = async (e) => { throw new Error(`${e.message}. The page heard: ${await run(() => window.__keys.join(', '))}. Open: ${await run(() => [...document.querySelectorAll('.ui-screen:not([hidden])')].map((s) => s.dataset.screen).join() || 'nothing')}`); };
   await check('D walks right', async () => {
     const [x] = await at();
-    await key.down('d');
-    await until('Holding D did not move the hero', (x) => fun.hero.pos.x > x + 0.3, x).finally(() => key.up('d'));
-    await until('The hero kept walking after D was let go', () => fun.input.move.lengthSq() === 0, null, 10);
+    if (name === 'safari') await key.hold('d', 1500); // real graphics there, so this is long enough
+    else await key.down('d');
+    await until('Holding D did not move the hero', (x) => fun.hero.pos.x > x + 0.3, x).catch(heard).finally(() => name !== 'safari' && key.up('d'));
+    await until('The hero kept walking after D was let go', () => fun.input.move.lengthSq() === 0, null, 10).catch(heard);
   });
   const [w, h] = await run(() => [innerWidth, innerHeight]);
   await check('a click walks there', async () => {
@@ -185,14 +195,15 @@ async function play() {
   const home = () => run(() => { const { spawn } = places.world.map; fun.hero.place(spawn.x, spawn.z, spawn.heading); });
   await check('Space dodges, F attacks', async () => {
     await home();
+    await run(() => { window.__acts = []; fun.fight.on('act', (a) => { if (a.hero === fun.hero) window.__acts.push(a.move); }); }); // a short move is easily over before a slow machine looks
     await key.press('space');
-    await until('No dodge', () => fun.hero.doing === 'roll');
+    await until('No dodge', () => window.__acts.includes('roll')).catch(heard);
     await until('The dodge never ended', () => !fun.hero.doing, null, 40);
     await key.press('f');
-    await until('No attack', () => fun.hero.doing === 'slash');
+    await until('No attack', () => window.__acts.includes('slash')).catch(heard);
     await until('The swing never ended', () => !fun.hero.doing, null, 40);
   });
-  await check('keys are let go when the window loses focus', async () => {
+  if (name !== 'safari') await check('keys are let go when the window loses focus', async () => {
     await home();
     await key.down('d');
     await until('Holding D did nothing', () => fun.input.move.x > 0);

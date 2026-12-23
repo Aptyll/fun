@@ -70,8 +70,9 @@ export class Talk {
     document.body.append(this.box);
     input.on('interact', () => this.press());
     this.box.addEventListener('pointerdown', (e) => { if (!input.paused) { e.stopPropagation(); this.press(true); } });
+    input.people.push((e) => this.people.some((s) => s.who.here && this.over(s, e)));
     view.addEventListener('pointerdown', (e) => {
-      if (input.paused || e.button) return; // the right button attacks
+      if (input.paused || e.button) return;
       this.wanted = this.people.find((s) => s.who.here && this.over(s, e)) ?? null;
     });
   }

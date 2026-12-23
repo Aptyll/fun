@@ -1,9 +1,12 @@
-import type { Device, Input } from '../input/input';
+import { settings } from '../game/settings';
+import type { Input } from '../input/input';
 
 // One control at a time, when the player needs it and has not used it yet. Someone who knows the controls sees almost nothing.
 
 type Lesson = 'walk' | 'attack' | 'dodge';
-const TEXT: Record<Device, Record<Lesson, string>> = {
+type Way = 'keys' | 'desktop' | 'gamepad'; // `desktop` walks with the mouse; the name is the one saves already hold
+const TEXT: Record<Way, Record<Lesson, string>> = {
+  keys: { walk: '<button-hint for="move"></button-hint> to walk', attack: '<button-hint for="walkTo"></button-hint> to attack', dodge: '<button-hint for="dodge"></button-hint> to dodge' },
   desktop: { walk: '<button-hint for="walkTo"></button-hint> or <button-hint for="move"></button-hint> to walk', attack: '<button-hint for="walkTo"></button-hint> an enemy to attack', dodge: '<button-hint for="dodge"></button-hint> to dodge' },
   gamepad: { walk: '<button-hint for="move"></button-hint> to walk', attack: '<button-hint for="attack"></button-hint> to attack', dodge: '<button-hint for="dodge"></button-hint> to dodge' },
 };
@@ -12,7 +15,7 @@ const KEY = 'fun.learned', WAIT = 2, STAY = 4, SAID = 9; // seconds: before the 
 /** The quiet line above the display. */
 export class HelpLine {
   private view = document.querySelector<HTMLElement>('#hint')!;
-  private learned = new Set<string>(); // per device: knowing the keys says nothing about a controller
+  private learned = new Set<string>(); // per way to play: knowing the keys says nothing about a controller
   private now: string | null = null;
   private left = 0;  // seconds the line stays at least
   private walked = 0;
@@ -22,9 +25,11 @@ export class HelpLine {
     try { for (const id of JSON.parse(localStorage.getItem(KEY) ?? '[]')) this.learned.add(id); } catch { /* private window or damaged: teach again */ }
   }
 
+  private get way(): Way { return this.input.device === 'desktop' && settings.moveWith === 'keyboard' ? 'keys' : this.input.device; }
+
   /** The player did it, so it need not be said again. */
   did(what: Lesson) {
-    const id = `${this.input.device}.${what}`;
+    const id = `${this.way}.${what}`;
     if (this.learned.has(id)) return;
     this.learned.add(id);
     try { localStorage.setItem(KEY, JSON.stringify([...this.learned])); } catch { /* lasts for this visit */ }
@@ -39,7 +44,7 @@ export class HelpLine {
 
   /** Once a frame while the player has control. `hunted`: an enemy is after the hero. `danger`: a blow is announced close by. */
   update(dt: number, hunted: boolean, danger: boolean) {
-    const { input, learned } = this, { device } = input, knows = (l: Lesson) => learned.has(`${device}.${l}`);
+    const { input, learned, way: device } = this, knows = (l: Lesson) => learned.has(`${device}.${l}`);
     if (input.move.lengthSq() > 0 && (this.walked += dt) > 0.6) this.did('walk');
     this.wait -= dt; this.left -= dt;
     if (this.now === 'news') { if (this.left <= 0) this.hide(); return; }

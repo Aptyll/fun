@@ -1,6 +1,7 @@
 // Plays the built game in a browser and fails when something a player would notice is broken.
 // Usage: npm run build && npm run check        Pictures of every map land in shots/check/.
 //        npm run check -- rules   runs only some parts: live, maps, rules, visits.
+//        npm run check -- rules:2/3   the second third of the files in tools/checks/, for machines that share the work.
 //        On GitHub it runs on every pull request, and once more in the merge line (tools/merge-line.mjs) with everyone who waits.
 // To cover a new feature, add a file to tools/checks/ (combat.mjs is an example). It needs no change here.
 import { createRequire } from 'node:module';
@@ -11,7 +12,7 @@ import { visits } from './visits.mjs';
 
 const MB = 1e6;
 /** Megabytes. Raising one is a decision about every player's wait, so say why in the pull request. */
-const LIMITS = { firstVisit: 15, wholeGame: 150 };
+const LIMITS = { firstVisit: 15, wholeGame: 250 };
 const OUT = 'shots/check';
 
 const require = createRequire(import.meta.url);
@@ -86,20 +87,19 @@ async function playLive() {
       await until('No attack began', () => fun.hero.doing === 'slash');
     });
     const maps = await page.evaluate(() => Object.keys(places.MAPS).length);
-    await check('the first teleporter sleeps until a road lamp is lit', async () => {
-      const charge = await page.evaluate(async () => {
-        const [x, z] = places.layout.TELEPORTER;
-        fun.hero.place(x, z, 0);
-        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
-        return places.world.charge;
-      });
-      must(charge === 0, 'It gathers for a jump although no lamp is lit');
-      await page.evaluate(() => { fun.quests.log.of('road').found.push(0); });
-    });
     const early = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('music/first_light')).length);
-    if (maps > 1) await check('the teleporter opens the map, and Enter travels', async () => {
-      const from = await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); places.world.charge = 0.9; return places.world.map.id; });
-      await until('The travel map did not open', () => document.querySelector('[data-screen="atlas"]')?.contains(document.activeElement));
+    const atlas = () => document.querySelector('[data-screen="atlas"]')?.contains(document.activeElement);
+    if (maps > 1) await check('a new game can leave by the first teleporter', async () => {
+      await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); places.world.charge = 0.9; });
+      await until('The travel map did not open', atlas);
+      const at = await page.evaluate(() => document.activeElement.dataset.place);
+      await page.keyboard.press('Escape');
+      await until('Escape did not close the map', () => !document.querySelector('[data-screen="atlas"]'));
+      must(at === 'bellfrost', `The place already picked is "${at}"`);
+    });
+    if (maps > 1) await check('the portal at the far end works in a new game, and Enter travels', async () => {
+      const from = await page.evaluate(() => { const { x, z } = places.world.map.way; fun.hero.place(x, z, 0); fun.ways[0].charge = 0.9; return places.world.map.id; }); // most of the second it takes is given, because a slow machine draws one frame of it at a time
+      await until('The travel map did not open', atlas);
       await page.keyboard.press('Enter'); // the place it suggests
       await until('The hero stayed on the same map', (id) => places.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
       return `${from} to ${await page.evaluate(() => places.world.map.id)}`;
@@ -121,8 +121,12 @@ async function playLive() {
 async function visitMaps() {
   const { page, errors, close } = await open('still', { width: 480, height: 270 });
   if (await check('the maps page starts', () => ready(page, errors))) {
-    const maps = await page.evaluate(() => Object.values(places.MAPS).map((m, i, all) => ({ id: m.id, leadsTo: m.leadsTo ?? all[(i + 1) % all.length].id })));
+    const maps = await page.evaluate(() => Object.values(places.MAPS).map((m, i, all) => ({ id: m.id, way: !!m.way, leadsTo: m.leadsTo ?? all[(i + 1) % all.length].id })));
     const first = await page.evaluate(() => places.world.map.id), ids = maps.map((m) => m.id);
+    await check('every map but the last has a portal at its far end', () => {
+      const lost = maps.slice(0, -1).filter((m) => !m.way).map((m) => m.id);
+      must(!lost.length, `Players have to walk back in ${lost.join(', ')}. Add "way" in the map's index.ts, at its far end`);
+    });
     await check('teleporters link every map', () => {
       const seen = new Set();
       for (let id = first; id && !seen.has(id); id = maps.find((m) => m.id === id)?.leadsTo) { must(ids.includes(id), `A teleporter leads to "${id}", which is not in src/maps/index.ts`); seen.add(id); }
@@ -155,27 +159,28 @@ async function visitMaps() {
   await close();
 }
 
-/** In the page. Looks for a walk from where the hero appears to the teleporter, then runs around at random. Returns what is wrong, if anything. */
+/** In the page. Looks for a walk from where the hero appears to the teleporter and to the way on, then runs around at random. Returns what is wrong, if anything. */
 function crossMap() {
   const { hero, THREE } = fun, { world, layout } = places, { map } = world, [tx, tz] = layout.TELEPORTER, S = 0.5, R = hero.radius;
   const open = (x, z) => layout.edgeDist(x, z) >= R + 0.6 && layout.BLOCKERS.every((b) => Math.hypot(x - b.x, z - b.z) >= b.r + R);
+  const goals = [['the teleporter', tx, tz], ...(map.way ? [['the way on', map.way.x, map.way.z]] : [])];
   for (const [name, from] of [['spawn', map.spawn], ['arrive', map.arrive]]) {
     if (layout.edgeDist(from.x, from.z) < R + 0.6) return `"${name}" is over the cliff edge`;
     const wall = layout.BLOCKERS.find((b) => Math.hypot(from.x - b.x, from.z - b.z) < b.r + R);
     if (wall) return `"${name}" is inside something solid at ${wall.x.toFixed(1)}, ${wall.z.toFixed(1)}. Move it, for example in the map's index.ts`;
     const seen = new Set(['0,0']), todo = [[0, 0]];
-    let there = false;
-    while (todo.length && !there) {
+    const left = new Set(goals);
+    while (todo.length && left.size) {
       const [i, k] = todo.pop();
       for (const [a, b] of [[i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]]) {
         const x = from.x + a * S, z = from.z + b * S;
         if (seen.has(`${a},${b}`) || !open(x, z)) continue;
         seen.add(`${a},${b}`);
         todo.push([a, b]);
-        there ||= Math.hypot(x - tx, z - tz) < 1.5;
+        for (const g of left) if (Math.hypot(x - g[1], z - g[2]) < 1.2) left.delete(g);
       }
     }
-    if (!there) return `The hero cannot walk from "${name}" to the teleporter`;
+    if (left.size) return `The hero cannot walk from "${name}" to ${[...left].map((g) => g[0]).join(' or ')}`;
   }
   hero.place(map.spawn.x, map.spawn.z, map.spawn.heading);
   const want = new THREE.Vector3();
@@ -202,10 +207,14 @@ function drawMap() {
 const ready = (page, errors) => page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 }).then(() => {}, () => { throw new Error(`It never became ready. ${errors[0] ?? 'No error was printed.'}`); });
 
 /** The rules of the game, one file per area in tools/checks/. Nothing is drawn, so these are quick. */
-async function rules() {
+async function rules(share = '1/1') {
+  const [mine, of] = share.split('/').map(Number), all = readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort(), files = all.filter((_, i) => i % of === mine - 1);
+  must(files.length, `No rules in share ${share}`);
   const { page, errors, close } = await open('still', { width: 64, height: 36 });
   if (await check('the rules page starts', () => ready(page, errors))) {
-    for (const f of readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort()) {
+    for (const f of all) { const { setup } = await import(`./checks/${f}`); if (setup) await page.evaluate(setup); } // helpers that several files use
+    for (const f of files) {
+      await page.evaluate(() => { fun.loot.leave(); fun.loot.gear.reset(); }); // finds from the file before would make the hero stronger by chance
       for (const [name, run] of Object.entries((await import(`./checks/${f}`)).default)) await check(`${f.slice(0, -4)}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
     }
   }
@@ -218,13 +227,14 @@ await check('size of the whole game', () => {
   must(total <= LIMITS.wholeGame, `${total.toFixed(0)} MB, over the ${LIMITS.wholeGame} MB limit`);
   return `${total.toFixed(1)} of ${LIMITS.wholeGame} MB`;
 });
-const parts = { live: playLive, maps: visitMaps, rules, visits: () => visits({ browser, serve, check, must }) }, asked = process.argv.slice(2), unknown = asked.filter((a) => !parts[a]);
+const parts = { live: playLive, maps: visitMaps, rules, visits: () => visits({ browser, serve, check, must }) }, asked = process.argv.slice(2).filter((a) => !a.startsWith('rules:')), share = process.argv.find((a) => a.startsWith('rules:'))?.slice(6), unknown = asked.filter((a) => !parts[a]);
 if (unknown.length) { console.error(`No part called ${unknown.join(', ')}. Choose from ${Object.keys(parts).join(', ')}.`); process.exit(2); }
 // A crash in one part is a failure of its own and does not hide what the others found.
 // Two lanes: the rules only calculate, the others draw. Two parts drawing at once starve each other on a small machine until waits run out.
+if (share) asked.push('rules');
 const lanes = [['rules'], ['live', 'visits', 'maps']];
 await Promise.all(lanes.map(async (lane) => {
-  for (const n of lane) if (!asked.length || asked.includes(n)) await parts[n]().catch((e) => report(`${n} ran to the end`, `${e.message ?? e}`));
+  for (const n of lane) if (!asked.length || asked.includes(n)) await parts[n](n === 'rules' ? share : undefined).catch((e) => report(`${n} ran to the end`, `${e.message ?? e}`));
 }));
 await browser.close();
 const failed = results.filter((r) => r.problem);

@@ -1,6 +1,6 @@
 // Films the hero moving without a break: starting, stopping, turning, chaining blows. One strip of frames per scene, saved to shots/motion-<name>.jpg.
 // With --numbers it draws nothing and prints how far feet on the ground slip, and how sharply the body jumps (both should be small).
-// Usage: node tools/motion.mjs [--numbers] [--cell=300] [--zoom=0.24] [--every=3] [--studio] [--away] [--world] [--film] [--wear=cloak-rare,mail-rare] [name ...]
+// Usage: node tools/motion.mjs [--numbers] [--cell=300] [--zoom=0.24] [--every=3] [--studio] [--away] [--world] [--at=x,z] [--film] [--wear=cloak-rare,mail-rare] [name ...]
 // (--film keeps every frame in shots/motion-<name>/ for a video; needs playwright and a running `npm run dev`)
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -12,9 +12,13 @@ const SCENES = {
   stop: { h: 0.9, go: [[0, 0.9], [1, null]], from: 0.95, to: 1.75 },
   stop2: { h: 0.9, go: [[0, 0.9], [1.17, null]], from: 1.12, to: 1.9 },
   corner: { h: 0, go: [[0, 0], [1, 1.57]], from: 0.95, to: 1.65 },
+  flow: { h: 0.9, go: [[0, 0.9], [1.0, 2.6]], acts: [[0.35, 'roll'], [1.3, 'attack'], [1.5, 'attack'], [1.8, 'attack']], from: 0.2, to: 2.9 },
   back: { h: 1.57, go: [[0, 1.57], [1, -1.57]], from: 0.95, to: 1.75 },
   circle: { h: 0, go: Array.from({ length: 60 }, (_, i) => [i * 0.05, i * 0.13]), from: 1, to: 2.4, every: 6 },
   steer: { h: 0.9, face: 0.9, go: [[0, 0.9], [0.8, 2.5], [1.5, 4.0], [2.2, null]], from: 0.7, to: 2.6, every: 6 },
+  backstep: { h: 0.9, face: 0.9, go: [[0, 4.04]], acts: [[0.8, 'attack'], [1.0, 'attack'], [1.3, 'attack']], from: 0.6, to: 2.4, every: 4 },
+  sidestep: { h: 0.9, face: 0.9, go: [[0, 2.47]], acts: [[0.8, 'attack'], [1.0, 'attack'], [1.3, 'attack']], from: 0.6, to: 2.4, every: 4 },
+  aim: { h: 0.9, face: 3.5, go: [], from: 0, to: 0.8 },
   tap: { h: 0.9, go: [[0.2, 0.9], [0.35, null], [0.9, 2.5], [1.05, null]], from: 0.15, to: 1.6, every: 5 },
   combo: { h: 0.9, go: [], acts: [[0.2, 'attack'], [0.4, 'attack'], [0.7, 'attack']], from: 0.2, to: 2.2 },
   runcombo: { h: 0.9, go: [[0, 0.9]], acts: [[0.8, 'attack'], [1.0, 'attack'], [1.3, 'attack']], from: 0.75, to: 2.6 },
@@ -40,16 +44,16 @@ if (!('world' in flags)) await page.evaluate(() => { // bare floor
   const f = new THREE.Mesh(new THREE.CircleGeometry(60, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6b5f66, roughness: 0.95 }));
   f.position.y = 0.08; f.receiveShadow = true; scene.add(f, hero.effects); hero.effects.visible = true;
 });
-if (!('world' in flags)) await page.evaluate(async () => { const { BLOCKERS } = await import('/src/world/layout.ts'); BLOCKERS.length = 0; }); // nothing to run into
+if (!('world' in flags)) await page.evaluate(async () => { const { BLOCKERS } = window.places.layout; BLOCKERS.length = 0; }); // nothing to run into
 const slot = (l) => ({ cloak: 'cloak', mail: 'mail' })[l.split('-')[0]] ?? 'charm';
 for (const look of flags.wear?.split(',') ?? []) await page.evaluate(([s, l]) => window.fun.hero.worn.wear(s, l), [slot(look), look]);
 for (const name of names.length ? names : Object.keys(SCENES)) {
   const S = { ...SCENES[name] };
   if ('away' in flags) { S.h += Math.PI; S.go = S.go.map(([t, d]) => [t, d === null ? null : d + Math.PI]); if (S.face !== undefined) S.face += Math.PI; }
   const film = 'film' in flags, every = film ? 1 : +(flags.every ?? S.every ?? 3);
-  const { slip, jolt, frames, sheet } = await page.evaluate(({ S, cell, zoom, every, numbers, film }) => {
+  const { slip, jolt, frames, sheet } = await page.evaluate(({ S, cell, zoom, every, numbers, film, at: spot }) => {
     const { hero, THREE, frame } = window.fun, dt = 1 / 60, V = () => new THREE.Vector3();
-    hero.place(-7, 2, S.h);
+    hero.place(...spot, S.h);
     const go = [...S.go], acts = [...(S.acts ?? [])], want = V(), pics = [], frames = [];
     const J = ['head', 'chest', 'hips', 'handL', 'handR', 'footL', 'footR'], hist = [], feet = { L: V(), R: V() }, slip = { L: 0, R: 0 };
     let worst = { by: 0 }, first = true;
@@ -58,7 +62,7 @@ for (const name of names.length ? names : Object.keys(SCENES)) {
     for (let i = 0, k = 0; i * dt < S.to; i++) {
       const at = i * dt, t = 12 + at;
       while (go.length && at >= go[0][0] - 1e-6) { const d = go.shift()[1]; d === null ? want.set(0, 0, 0) : want.set(Math.sin(d), 0, Math.cos(d)); }
-      while (acts.length && at >= acts[0][0] - 1e-6) hero.act(acts.shift()[1]);
+      while (acts.length && at >= acts[0][0] - 1e-6) hero.act(acts.shift()[1], S.face);
       hero.update(dt, t, want, S.face);
       if (at >= S.from - 1e-6) {
         for (const n of ['L', 'R']) { // the ball of the foot: how far it moves while it stays on the ground
@@ -78,7 +82,7 @@ for (const name of names.length ? names : Object.keys(SCENES)) {
       }
     }
     return { slip, jolt: worst, frames, sheet: numbers || film ? null : c.toDataURL('image/jpeg', 0.88) };
-  }, { S, cell, zoom: +(flags.zoom ?? 0.24), every, numbers: 'numbers' in flags, film });
+  }, { S, cell, zoom: +(flags.zoom ?? 0.24), every, numbers: 'numbers' in flags, film, at: (flags.at ?? '-7,2').split(',').map(Number) });
   if (sheet) writeFileSync(`${out}/motion-${name}.jpg`, Buffer.from(sheet.split(',')[1], 'base64'));
   if (film) { mkdirSync(`${out}/motion-${name}`, { recursive: true }); frames.forEach((f, i) => writeFileSync(`${out}/motion-${name}/${String(i).padStart(4, '0')}.jpg`, Buffer.from(f, 'base64'))); }
   console.log(name.padEnd(9), `feet slip ${((slip.L + slip.R) * 100).toFixed(0).padStart(4)} cm   sharpest jolt ${jolt.by.toFixed(1).padStart(5)} m/s in a frame (${jolt.joint}, ${jolt.at?.toFixed(2)} s, ${jolt.doing ?? 'no move'})`);
