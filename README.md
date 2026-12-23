@@ -69,6 +69,8 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/hero/body.ts` | Weight and footing: leaning into every change of speed, feet that hold the ground, and smooth joins between moves |
 | `src/hero/gait.ts` | Walk, run, sidestep and backpedal, driven by real speed so planted feet stay put |
 | `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging tail of the hood |
+| `src/hero/emberguard.ts`, `fallingstar.ts`, `callings.ts` | The two abilities learned on the way (`LEARNED` in `src/game/levels.ts` says when): what they do and how they look, and their clips |
+| `src/hero/forms.ts`, `paths.ts`, `formplay.ts`, `formfx.ts` | How abilities grow (`docs/ABILITIES.md`): the rules of sparks and steps; the steps all abilities share; what the shapes do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K, or the right stick pressed in) |
 | `src/hero/emberguard.ts`, `fallingstar.ts`, `callings.ts` | The two abilities learned on the way (`GIFTS` in `src/game/levels.ts` says when): what they do and how they look, and their clips |
 | `src/hero/forms.ts`, `formplay.ts`, `formfx.ts` | Ability forms: the two ways each ability can grow and when choices open; what they do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K, or the right stick pressed in), see `docs/ABILITY_SCREEN.md` |
 | `src/practice/` | The yard where the hero shows an ability on straw targets while that screen is open |

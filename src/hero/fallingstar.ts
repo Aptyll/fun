@@ -122,7 +122,7 @@ export class FallingStar {
       const { stars, over, spread, size, damage } = FORM.shower, turn = Math.random() * 6.283;
       for (let i = 0; i < stars; i++) { // the first where it was asked for, the others around it
         const a = turn + i * 2.4, r = i ? spread * Math.sqrt(0.35 + (0.65 * i) / stars) : 0;
-        add(i ? this.ground(middle.x + Math.cos(a) * r, middle.z + Math.sin(a) * r) : middle, wide * size, A.damage * damage, (over * i) / (stars - 1), false);
+        add(i ? this.ground(middle.x + Math.cos(a) * r, middle.z + Math.sin(a) * r) : middle, wide * size, A.damage * damage, (over * i) / (stars - 1), !i && forms.has('draw')); // with both forms the first one pulls them under the others
       }
     } else add(middle, wide, A.damage * (forms.has('draw') ? FORM.draw.damage : 1), 0, forms.has('draw'));
     sounds.play('wave', { pitch: -5 });

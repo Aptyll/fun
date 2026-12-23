@@ -9,9 +9,9 @@ within seconds and the world cannot show it.
 - **Health**, the red glass on the left, and **energy**, the blue one on the right. The liquid takes up as much of the glass as is left. What a blow or an
   ability cost stays pale for a moment. Exact numbers appear when the mouse rests on it, and so do the words for everything else.
 - **Abilities**, in the order of their keys, the dodge apart at the end. Dark with a number: seconds until it is ready. Blue: not enough energy.
-  "Level 3": what comes with that level. The plate shows the player's own key, or the button of the controller in use.
-- **Experience**, the golden bar, and the level in its middle. Every level adds health and damage, and the first ones also bring
-  an ability or a form (`GIFTS` in `src/game/levels.ts`, and `docs/LEVELS.md`). Resting the mouse on it shows the time played. At level 30 the bar is full and stays so.
+  "Level 3": what comes with that level. A small number in the corner: uses left, for an ability mastered to be used twice. The plate shows the player's own key, or the button of the controller in use.
+- **Experience**, the golden bar, and the level in its middle. Every level adds health and damage and also brings
+  a spark or an ability (`LEARNED` in `src/game/levels.ts`, and `docs/ABILITIES.md`). Resting the mouse on it shows the time played. At level 30 the bar is full and stays so.
 
 Energy lives in `src/hero/energy.ts`: what each ability costs, how fast it returns, and what a plain attack that lands brings back. The dodge is always free.
 The display shows the abilities of the class being played, and energy costs go by an ability's role, so both fit every class. The frame is modelled in `tools/blender/hud.py` and the ability pictures are
@@ -31,7 +31,7 @@ painted by `tools/textures/make_abilities.py`. Look at it with `node tools/hud.m
 | Near someone friendly | A bubble over their head with their name; a conversation opens a window in place of this display (`DIALOGUE.md`) | Remarks never stop the hero, and a story gets the whole attention |
 | When someone has something to say | A small flame over their head | Tells from afar whom it is worth walking to |
 | From learning an ability until its first use | One line above the display with its name and key | Teaches at the moment it helps, and never again |
-| While an ability form is waiting to be chosen | One line above the display with the key to press | A choice the player has earned and can make now |
+| While a spark is waiting to be placed | One line above the display with the key to press | A choice the player has earned and can make now |
 | Near other adventurers | Their name and level over their head, with a small lantern: the game plays them | Says who is who, and that nobody here is mistaken for a real person |
 | When someone speaks nearby | A bubble over their head, and the line at the lower left, at most five, each gone after nine seconds | Company is the point; what was missed can be read back by opening the chat |
 
