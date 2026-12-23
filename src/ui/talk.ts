@@ -224,8 +224,8 @@ export class Talk {
   update(dt = 0) {
     if (this.with && (this.far(this.with) > LEAVE || this.hero.down)) this.stop();
     if (!this.with && !this.shout && !this.input.paused && !this.hero.down) this.greet();
-    const near = this.near(), task = this.with ? undefined : this.chore();
-    this.marks.update(this.input.paused ? [] : this.people, (w) => w === this.with || w === this.shout?.who || (!task && w === near?.who));
+    const near = this.near(), task = this.with || this.shout ? undefined : this.chore(); // what is called out is there for a moment, a label can wait; its key works all the while
+    this.marks.update(this.input.paused ? [] : this.people, (w) => w === this.with || w === this.shout?.who || (!task && !this.shout && w === near?.who));
     if (this.shout && (this.shout.left -= dt) <= 0) this.shout = null;
     if (this.wanted && near === this.wanted && !this.with) { this.input.reset(); this.start(near); }
     if (this.wanted && this.input.move.lengthSq() === 0 && !near) this.wanted = null; // stopped short: they changed their mind
@@ -233,12 +233,12 @@ export class Talk {
     if (!who || this.chat || this.input.paused) { this.show('', ''); return; }
     const { key } = this;
     if (this.with) this.show(`<b>${who.def.name}</b>${this.said[0]}${this.note && this.said.length === 1 ? `<em>${key}${this.note}</em>` : key}`, '');
-    else if (!task && this.shout) this.show(`<b>${who.def.name}</b>${this.shout.line}`, 'call');
+    else if (this.shout) this.show(`<b>${who.def.name}</b>${this.shout.line}`, 'call');
     else this.show(`<b>${who.def.name}</b>${key}`, 'brief');
     // sits above the head, and stays on screen while someone is speaking
     const { w, h } = this.size, { w: W, h: H } = this.page, p = this.project(who.pos, who.def.height + 0.75);
     if (!this.with && !this.shout && (p.x < 0 || p.x > W || p.y < 0 || p.y > H)) { this.show('', ''); return; }
-    const side = this.project(this.hero.pos, 1).x - p.x, lean = !this.with && (task || !this.shout) ? 0.5 : side > 0 ? 0.86 : 0.14; // speech leans away from the hero, so it does not cover them
+    const side = this.project(this.hero.pos, 1).x - p.x, lean = !this.with && !this.shout ? 0.5 : side > 0 ? 0.86 : 0.14; // speech leans away from the hero, so it does not cover them
     const x = THREE.MathUtils.clamp(p.x - w * lean, 10, W - w - 10), y = THREE.MathUtils.clamp(p.y - h - 8, 10, H - h - 80);
     this.box.style.setProperty('--tail', `${THREE.MathUtils.clamp(p.x - x, 22, w - 22).toFixed(1)}px`);
     this.box.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
