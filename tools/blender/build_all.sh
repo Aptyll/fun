@@ -2,6 +2,6 @@
 # Rebuild every model kit. Needs Python 3.13 with `pip install bpy==5.3.1 scikit-image`.
 # Usage: PY=/path/to/python tools/blender/build_all.sh [kit ...]
 cd "$(dirname "$0")" || exit 1
-for k in ${@:-stone paving cliffs canyon trees machines props hero worn weapons garden waterworks wear reach skyship gatewarden}; do
+for k in ${@:-stone paving cliffs canyon trees machines props hero worn weapons garden waterworks wear reach skyship gatewarden peaks}; do
   "${PY:-python3}" "$k.py" || exit 1
 done
