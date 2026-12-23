@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
 import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const PADCROAK: Nature = {
-  kind: 'padcroak', surface: 'lily', health: 58, damage: 15, radius: 0.6, height: 1.05, weight: 1.6, scale: 1.18, nimble: 16, turning: 10, menace: 0.34, skittish: true,
+  kind: 'padcroak', surface: 'lily', health: 58, damage: 27, radius: 0.6, height: 1.05, weight: 1.6, scale: 1.18, nimble: 16, turning: 10, menace: 0.34, skittish: true,
 };
 
 const AIM = 0.55, SWELL = 0.95, SHOOT = 0.12, LONG = 7.6; // tongue: follows the hero, whole warning, time in flight, metres
@@ -52,7 +53,7 @@ export class Padcroak extends Enemy {
         break;
       case 'stalk': {
         this.face = facing;
-        this.wait -= dt; this.flopWait -= dt;
+        this.wait -= dt * DIFFICULTY.tempo; this.flopWait -= dt * DIFFICULTY.tempo;
         if (this.hop > 0) { // in the air
           this.hop -= dt;
           this.want.copy(this.dir); this.pace = 5.4;

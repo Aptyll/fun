@@ -140,7 +140,8 @@ function install() {
         to.normalize();
         if (t > until) { busy = Math.random() < P.busy; until = t + 0.4 + Math.random() * 0.8; }
         if (P.patient && (!busy || warnings.live.some((w) => seen.get(w) && t < w.end && Math.hypot(pos.x - w.at.x, pos.z - w.at.z) < 3))) {
-          if (d < 3.5) { // backs off, but neither out of the fight nor into mist
+          if (foe.kind === 'nightbloom') { if (d > 1.6) want.copy(to); } // its rings rise further out, so close to it is the safe place
+          else if (d < 3.5) { // backs off, but neither out of the fight nor into mist
             want.copy(to).negate();
             const off = Math.hypot(pos.x + want.x * 2 - home[0], pos.z + want.z * 2 - home[1]) > 5 || bad().some((p) => Math.hypot(p.at.x - pos.x - want.x, p.at.z - pos.z - want.z) < p.radius + 0.5);
             if (off) want.set(to.z, 0, -to.x);
