@@ -1,20 +1,21 @@
 // Rules of the pose before a blow. See combat.mjs for how a check works, and `node tools/windups.mjs` for pictures.
 export default {
-  'the Amber Cliffs enemies take one clear pose early in an attack and hold it': async () => {
+  'enemies take one clear pose early in an attack and hold it': async () => {
     const { hero, enemies, combat, warnings, THREE, U } = fun, { spawn } = places.world.map, wrong = [], x = -24, z = 3, way = 1.2, t0 = U.uTime.value;
     // attack: kind, metres from the hero, what keeps it from choosing another one, seconds until it strikes, metres its parts must move on average
-    const attacks = { leap: ['rustling', 3.2, {}, 0.62, 0.1], bite: ['scrapjaw', 2.8, { reload: 99, hunger: 0 }, 0.55, 0.25], mortar: ['scrapjaw', 6, { reload: 0, hunger: 99 }, 0.95, 0.2], toss: ['lampwright', 5, { reload: 0, scared: 99 }, 0.7, 0.2], flash: ['lampwright', 2.2, { reload: 99, scared: 0 }, 0.71, 0.12] };
-    await enemies.bring(['rustling', 'scrapjaw', 'lampwright']);
+    const attacks = { leap: ['rustling', 3.2, {}, 0.62, 0.1], bite: ['scrapjaw', 2.8, { reload: 99, hunger: 0 }, 0.55, 0.25], mortar: ['scrapjaw', 6, { reload: 0, hunger: 99 }, 0.95, 0.2], toss: ['lampwright', 5, { reload: 0, scared: 99 }, 0.7, 0.2], flash: ['lampwright', 2.2, { reload: 99, scared: 0 }, 0.71, 0.12],
+      tongue: ['padcroak', 5, { flopWait: 99 }, 0.8, 0.12], flop: ['padcroak', 2.2, { flopWait: 0 }, 0.7, 0.1], stomp: ['geodling', 2, {}, 0.66, 0.2] };
+    await enemies.bring(['rustling', 'scrapjaw', 'lampwright', 'padcroak', 'geodling']);
     let t = 1900;
     hero.place(x, z, way);
     for (const [name, [kind, far, set, until, least]] of Object.entries(attacks)) {
       const e = enemies.spawn(kind, x + Math.sin(way) * far, z + Math.cos(way) * far, { level: 1, elite: false }, true), home = e.pos.clone();
       e.heading = way + Math.PI; e.rouse(0);
       const tick = () => { t += 1 / 120; U.uTime.value = t; hero.health.current = hero.health.max; warnings.update(t); enemies.update(1 / 120, t); };
-      const look = () => { e.body.root.updateMatrixWorld(true); return Object.values(e.body.parts).map((p) => new THREE.Vector3(0, 0.3, 0.3).applyMatrix4(p.bone.matrixWorld)); };
+      const look = () => { e.body.root.updateMatrixWorld(true); return Object.values(e.body.parts).map((p) => new THREE.Vector3(0, 0.3, 0.3).applyMatrix4(p.bone.matrixWorld).sub(e.pos)); }; // the body alone: something beside it may push it a little
       const apart = (a, b) => a.reduce((n, v, i) => n + v.distanceTo(b[i]), 0) / a.length;
       for (let i = 0; i < 1500 && !e.attacking; i++) {
-        Object.assign(e, i > 150 ? set : { reload: 9, hunger: 9, scared: 9, wait: 9 }); if (i === 151) e.wait = 0;
+        Object.assign(e, i > 150 ? set : { reload: 9, hunger: 9, scared: 9, wait: 9, flopWait: 9 }); if (i === 151) e.wait = 0;
         e.pos.x = home.x; e.pos.z = home.z; e.vel.set(0, 0, 0);
         tick();
       }
