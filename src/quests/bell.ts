@@ -20,7 +20,7 @@ enum Step { Unasked, Asked, Calling, Home, Done }
 const CRUST = 3; // blows until the ice is off
 const CARRY = 7.5; // seconds a ring is heard out in the snow
 const LIGHT = 5.5; // the hero's own light also leads anyone this close
-const GOLD = new THREE.Color(1.0, 0.62, 0.26), FROST = new THREE.Color(0.30, 0.52, 0.72);
+const GOLD = new THREE.Color(0.72, 0.38, 0.14), FROST = new THREE.Color(0.30, 0.52, 0.72);
 
 // Ansel whispers, in very short sentences, and is sorry about the noise.
 const LINES = {

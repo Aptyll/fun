@@ -78,6 +78,33 @@ const PLAYS = {
     await load(); await go(0.5);
     ok('it is all still there next time', (await quest('bell')).step === 4 && (await stats()).armour === before + 10, await quest('bell'));
   },
+  async moonwater() {
+    const at = (u, v) => [u * Math.cos(0.3) + v * Math.sin(0.3), -u * Math.sin(0.3) + v * Math.cos(0.3)];
+    await go(0.5);
+    const [hx, hz] = await person();
+    await walk(at(0, 0), at(-9, 0.2), [hx + 1.6, hz + 0.8]);
+    await press(); await go(0.3); await picture('1-asked', 0.75);
+    const said = [await bubble(), ...await listen()];
+    ok('the gardener asks', said.length === 3 && (await quest('water')).step === 1, [said, await quest('water')]);
+    await walk(at(-7.6, -0.9)); await go(0.2);
+    ok('the lily gate offers itself', (await bubble()).includes('Turn the wheel'), await bubble());
+    await press(); await go(1.0); await picture('2-wrong', 0.8); await go(1);
+    ok('the wrong gate shuts again', (await quest('water')).found.length === 0 && (await bubble()).includes('Lowest first'), [await quest('water'), await bubble()]);
+    await walk(at(-9, 1.5), at(-9, 5), at(-9, 10.8), at(-12, 13.6), at(-16.4, 13.9)); await go(0.2); await picture('3-lowest', 0.8);
+    await press(); await go(3.1); await picture('4-open', 0.9);
+    ok('the lowest gate opens', (await quest('water')).found.length === 1, await quest('water'));
+    await walk(at(-12, 13.6), at(-9, 10.8), at(-9, 5), at(-9, 1), at(-16.6, -1.2)); await go(0.2); await picture('5-canal', 0.8);
+    await press(); await go(3.1); await picture('6-canal-open', 0.9);
+    ok('the canal gate opens', (await quest('water')).found.length === 2, await quest('water'));
+    await walk(at(-7.6, -0.9)); await go(0.2); await press(); await go(3.1); await picture('7-lilies', 0.9);
+    ok('the last gate opens', (await quest('water')).step === 2, await quest('water'));
+    await walk([hx + 1.6, hz + 0.8]);
+    const before = (await stats()).healthOnKill ?? 0, told = await listen();
+    ok('the thanks and the reward', (await quest('water')).step === 3 && (await stats()).healthOnKill === before + 3, [told, await quest('water'), await stats()]);
+    await load(); await go(0.5);
+    ok('it is all still there next time', (await quest('water')).step === 3 && (await stats()).healthOnKill === before + 3, await quest('water'));
+    await walk(at(0, 0), at(-9, 0.2)); await picture('8-later', 1.3);
+  },
 };
 for (map of only.length ? only : Object.keys(PLAYS)) {
   page = await browser.newPage({ viewport: { width, height } });
