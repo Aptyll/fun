@@ -202,21 +202,84 @@ def the_heart():
     b = M.glow(b, g, 0.09, "#ff9a3a", 0.75)
     b = over(b, M.ramp(np.clip(1.15 - np.hypot(X - 0.5, (Y - 0.60) * 0.9) * 3.4, 0, 1), [(0, "#6e2a10"), (0.5, "#c8691e"), (1, "#ffc65a")]), M.nd.gaussian_filter(g, 1.5))
     b = lit(GOLD, b, poly(flame(0.5, 0.715, 0.17, 0.27)), 391, lick=0.008, thick=0.06, k=1.2)
-    iron = lambda f, c: over(over(b, rgb("#120a0c"), np.clip(M.nd.gaussian_filter(draw(f), 6) * 1.5, 0, 1) * 0.9), M.ramp(1.1 - Y * 0.75, [(0, c[0]), (1, c[1])]), M.nd.gaussian_filter(draw(f), 1))
     bars = [[(x0 - 0.022, 0.33), (x0 + 0.022, 0.33), (x1 + 0.024, 0.75), (x1 - 0.024, 0.75)] for x0, x1 in ((0.345, 0.29), (0.655, 0.71))]
-    b = iron(poly(*bars), ("#6a4426", "#d9a55c"))
-    b = iron(both(poly([(0.24, 0.35), (0.76, 0.35), (0.64, 0.225), (0.36, 0.225)], [(0.23, 0.73), (0.77, 0.73), (0.73, 0.83), (0.27, 0.83)]), ring(0.5, 0.165, 0.085, 0.085, 0.036)), ("#5c3a22", "#e8b564"))
+    b = iron(b, poly(*bars), "#6a4426", "#d9a55c")
+    b = iron(b, both(poly([(0.24, 0.35), (0.76, 0.35), (0.64, 0.225), (0.36, 0.225)], [(0.23, 0.73), (0.77, 0.73), (0.73, 0.83), (0.27, 0.83)]), ring(0.5, 0.165, 0.085, 0.085, 0.036)))
     return b
 
 
+def iron(b, f, dark="#5c3a22", light="#e8b564"):
+    """Lays a drawing down as lamp iron, lit from above, with a dark edge."""
+    return over(over(b, rgb("#120a0c"), np.clip(M.nd.gaussian_filter(draw(f), 6) * 1.5, 0, 1) * 0.9), M.ramp(1.1 - Y * 0.75, [(0, dark), (1, light)]), M.nd.gaussian_filter(draw(f), 1))
+
+
+# The passives. They belong to the hero and not to a key, so they stand on the brown of the lamp (the_heart) and burn orange.
+LAMP = ("#140d14", "#553624")
+stroke = lambda x, y, l, w, a: turn([(x + (t - 0.5) * l, y - w * math.sin(math.pi * t ** 1.5)) for t in np.linspace(0, 1, 24)] + [(x + (t - 0.5) * l, y + w * 0.35 * math.sin(math.pi * t ** 1.5)) for t in np.linspace(1, 0, 24)], a, (x, y))
+
+
+def rhythm():
+    """One, two, three: each stroke of the chain larger, the last one alight."""
+    b = ground(41, *LAMP)
+    b = over(b, rgb("#c9a184"), M.nd.gaussian_filter(draw(poly(stroke(0.21, 0.60, 0.46, 0.055, -1.0))), 1.5) * 0.75)
+    b = over(b, rgb("#efcfa6"), M.nd.gaussian_filter(draw(poly(stroke(0.40, 0.55, 0.62, 0.070, -1.0))), 1.5) * 0.95)
+    return sparks(lit(PLAIN, b, poly(stroke(0.66, 0.49, 0.90, 0.135, -1.0)), 411, lick=0.03, thick=0.06), 41, 10, ((0.6, 0.3), (0.95, 0.15)), 0.08)
+
+
+def close_call():
+    """A blade goes through, and the flame has bent out of its way."""
+    b = ground(42, *LAMP)
+    b = lit(PLAIN, b, poly([(x / N, y / N) for x, y in sweep(0.60, 0.52, 0.33, 100, 285, 0.21, 1.0, 0.75)]), 421, lick=0.035, thick=0.07)
+    cut = lambda l: turn(l, 0.30, (0.62, 0.5))
+    return M.steel(b, cut([(0.62, 0.95), (0.55, 0.80), (0.55, 0.03), (0.69, 0.03), (0.69, 0.80)]), cut([(0.62, 0.95), (0.62, 0.03), (0.70, 0.03), (0.70, 0.82)]))
+
+
+def overflow():
+    """A bowl so full that the fire runs over its rim."""
+    b = ground(43, *LAMP)
+    b = lit(PLAIN, b, both(poly(flame(0.5, 0.56, 0.46, 0.48), flame(0.30, 0.56, 0.26, 0.28), flame(0.70, 0.56, 0.26, 0.30)), lambda d: d.ellipse(pts([(0.15, 0.47), (0.85, 0.61)]), fill=255)), 431, lick=0.035, thick=0.10)
+    b = iron(b, poly([(0.17, 0.555), (0.83, 0.555), (0.76, 0.74), (0.62, 0.85), (0.38, 0.85), (0.24, 0.74)], [(0.36, 0.84), (0.64, 0.84), (0.70, 0.92), (0.30, 0.92)]))
+    drop = lambda x, y, h, w: [(x - w, y), (x + w, y), (x + w * 0.8, y + h * 0.7), (x + w * 1.1, y + h * 0.88), (x, y + h), (x - w * 1.1, y + h * 0.88), (x - w * 0.8, y + h * 0.7)]
+    return lit(PLAIN, b, poly(drop(0.25, 0.53, 0.24, 0.035), drop(0.42, 0.53, 0.36, 0.042), drop(0.71, 0.53, 0.29, 0.038)), 433, lick=0.006, thick=0.035)
+
+
+def rooted():
+    """A flame that has grown roots."""
+    b = ground(44, *LAMP)
+    root = lambda l, w: [(x + o * w * (1 - i / (len(l) - 1)) , y) for o, way in ((-1, 1), (1, -1)) for i, (x, y) in list(enumerate(l))[::way]]
+    b = iron(b, poly(root([(0.5, 0.50), (0.50, 0.64), (0.47, 0.78), (0.51, 0.95)], 0.075), root([(0.47, 0.52), (0.38, 0.62), (0.25, 0.68), (0.20, 0.80), (0.08, 0.86)], 0.06), root([(0.53, 0.52), (0.62, 0.62), (0.75, 0.68), (0.80, 0.80), (0.92, 0.86)], 0.06),
+                     root([(0.42, 0.60), (0.36, 0.74), (0.30, 0.80), (0.29, 0.94)], 0.045), root([(0.58, 0.60), (0.64, 0.74), (0.70, 0.80), (0.71, 0.94)], 0.045)))
+    return lit(PLAIN, b, poly(flame(0.5, 0.60, 0.40, 0.54)), 441, lick=0.03, thick=0.11)
+
+
+def momentum():
+    """Speed gathered into one heavy head."""
+    b = ground(45, *LAMP)
+    head = lambda x, y, r, l: [(x + math.cos(t) * r, y + math.sin(t) * r) for t in np.linspace(-1.75, 1.75, 30)] + [(x - l * 0.45, y + r * 0.42), (x - l, y + r * 0.62), (x - l * 0.62, y), (x - l * 0.9, y - r * 0.55), (x - l * 0.45, y - r * 0.42)]
+    b = over(b, rgb("#efcfa6"), M.nd.gaussian_filter(draw(poly([(0.04, 0.215), (0.50, 0.19), (0.50, 0.225)], [(0.10, 0.80), (0.54, 0.775), (0.54, 0.81)])), 1.5) * 0.8)
+    return lit(PLAIN, b, poly(head(0.66, 0.5, 0.255, 0.58)), 451, lick=0.045, thick=0.12)
+
+
+def in_the_thick():
+    """They close in, and the fire between them burns higher."""
+    b = ground(46, *LAMP)
+    for a, near, w in ((0.7, 0.25, 0.27), (2.0, 0.27, 0.24), (3.05, 0.31, 0.25), (4.2, 0.26, 0.28), (5.6, 0.28, 0.24)):  # bent claws, no two alike
+        along = [(near + t * 0.42, a + 0.42 * t * t, w * 0.5 * t ** 0.75) for t in np.linspace(0, 1, 16)]
+        edge = lambda side: [(0.5 + math.sin(q) * r + side * h * math.cos(q), 0.52 - math.cos(q) * r + side * h * math.sin(q)) for r, q, h in along]
+        m = draw(poly(edge(1) + edge(-1)[::-1]))
+        b = over(over(b, rgb("#0c0810"), np.clip(M.nd.gaussian_filter(m, 7) * 1.4, 0, 1)), M.ramp(np.clip(1.25 - np.hypot(X - 0.5, Y - 0.5) * 2.2, 0, 1), [(0, "#3c3654"), (0.5, "#776c96"), (1, "#f0b890")]), M.nd.gaussian_filter(m, 1.5))
+    return lit(PLAIN, b, poly(flame(0.5, 0.70, 0.36, 0.42)), 461, lick=0.025, thick=0.10, k=2)
+
+
 CHOICES = {"sweep": sweeping, "unbroken": unbroken, "hearth": hearth, "twice": twice, "fan": fan, "homing": homing, "mend": mend, "carry": carry, "shower": shower, "draw": drawing,
-           "charge": charge, "escape": escape, "touch.alight": alight, "touch.held": held, "touch.marked": marked, "follow.burst": burst, "follow.break": snapped, "follow.quicken": quicken}
+           "charge": charge, "escape": escape, "touch.alight": alight, "touch.held": held, "touch.marked": marked, "follow.burst": burst, "follow.break": snapped, "follow.quicken": quicken,
+           "heart.rhythm": rhythm, "heart.closecall": close_call, "heart.overflow": overflow, "heart.rooted": rooted, "heart.momentum": momentum, "heart.thick": in_the_thick}
 
 if __name__ == "__main__":
     folder = os.path.join(ROOT, "public", "hud", "choices")
     os.makedirs(folder, exist_ok=True)
     every = {**{k: (os.path.join(folder, k + ".webp"), f) for k, f in CHOICES.items()}, "heart": (os.path.join(ROOT, "public", "hud", "heart.webp"), the_heart)}
-    sheet = Image.new("RGB", (10 * 180, 2 * 300), (60, 46, 44))
+    sheet = Image.new("RGB", (10 * 180, 3 * 300), (60, 46, 44))
     for i, (path, f) in enumerate(every.values()):
         a = np.clip(f(), 0, 1)
         a *= (1 - 0.55 * np.clip(np.maximum(abs(X - 0.5), abs(Y - 0.5)) * 2 - 0.72, 0, 1) / 0.28)[..., None]
