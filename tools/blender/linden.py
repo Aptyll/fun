@@ -8,6 +8,7 @@ from wardrobe import *
 
 
 def paints():
+    stuff("wheat", "#97784a", "#c2a268", "#dcc48e", "#f2e4ba", "#523e2c", bump=0.10, wear=0.35)
     stuff("coat", "#36424e", "#53626e", "#7a8a94", "#b4c4c8", "#1e2630")
     stuff("cap", "#36424e", "#53626e", "#7a8a94", "#b4c4c8", "#1e2630")
     paint("capband", dark="#2a2c38", mid="#40444f", light="#606874", cavity="#181a24", rough=.6, wear=.4, wear_r=.01, scale=5)
@@ -17,7 +18,7 @@ def paints():
 
 
 def linden():
-    v = Human("linden", 1.70, 0.310, FACES["linden"], SKIN["linden"], shoulder=(0.162, 1.235), hip=0.90, leg=(0.086, 0.098), arm=(0.290, 0.270), hand=1.06, head_y=-0.040)
+    v = Human("linden", 1.685, 0.310, FACES["linden"], SKIN["linden"], shoulder=(0.162, 1.235), hip=0.90, leg=(0.086, 0.098), arm=(0.290, 0.270), hand=1.06, head_y=-0.040)
     WHO["linden"](v)
     B = Trunk([(0.56, 0.150, 0.132, 0.0), (0.78, 0.152, 0.134, 0.0), (0.90, 0.146, 0.122, 0.0), (1.00, 0.136, 0.110, 0.0), (1.12, 0.156, 0.116, 0.004), (1.22, 0.144, 0.098, 0.010), (1.315, 0.066, 0.070, 0.006)])
     T, K, F = v.at("thighL"), v.at("shinL"), v.at("footL")
@@ -43,7 +44,7 @@ def linden():
     studs(v, B, [(s * 17, h) for s in (-1, 1) for h in (0.975, 1.035)], 0.043, 0.013)
     cuffs(v, "rust", 0.80, 0.062, 0.040)
     v.hands(slim=0.92, claw=0.40, rough=1.1)
-    shawl(v, (0, -0.010, 1.320), 0.096, 0.094, 0.029, "rust", 1500, knot=((0.030, -0.118, 1.288), (0.030, 0.026, 0.030)), tail=(tail_on(B, 13, 1.10, 1.27, 0.060, 0.056), 7))
+    shawl(v, (0, -0.012, 1.338), 0.088, 0.088, 0.034, "wheat", 1500, knot=((0.030, -0.118, 1.288), (0.030, 0.026, 0.030)), tail=(tail_on(B, 13, 1.10, 1.27, 0.060, 0.056), 7))
     # the bag, stuffed with letters
     local, c, X, N = satchel(v, B, 82, 0.735, 0.085, (0.300, 0.115, 0.235), "bag", strap=(-30, 1.265, 40), strap_r=0.015)
     for i, (x, r, h) in enumerate(((-0.10, -14, 0.105), (-0.03, 7, 0.135), (0.055, 15, 0.100), (0.10, -8, 0.080))):

@@ -40,7 +40,7 @@ const loaf = home('loaf'), kettle = home('kettle'), foxes = home('foxes'), hare 
 
 /** The fortieth plate. It stays empty until somebody brings Linden in. */
 const HIS_PLACE = place(1, 13);
-/** Before that he stands on the south bridge with his back to its wall and his ears over it, and never gets further than a few steps. */
+/** Before that he stands on the south bridge with his back to its wall and his cap over it, and never gets further than a few steps. */
 const BRIDGE = { x: -1.95, z: 31.5, heading: 1.5 }, HEARS = { x: 1, y: 1.6, z: 4 };
 const OUTSIDE: Chore[] = [
   { at: BRIDGE, long: 26, watch: HEARS, mood: 'listening' },

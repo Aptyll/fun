@@ -71,7 +71,6 @@ export class Body {
   /** How far the fingers of each hand are closed, 0 to 1. */
   readonly grip = { L: 0, R: 0 };
   private order: Joint[] = [];
-  private tail: Joint[] = [];
   private inv = new THREE.Matrix4();
 
   constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly data: BodyData) {
@@ -84,7 +83,6 @@ export class Body {
       const j: Joint = { at: V(...at), rest, pos: rest.clone(), q: new THREE.Quaternion(), bone, up };
       this.joints[name] = j;
       this.order.push(j);
-      if (name.startsWith('tail')) this.tail.push(j);
     }
     const J = this.joints;
     this.arm = J.foreL.at.length() + J.handL.at.length();
@@ -155,8 +153,6 @@ export class Body {
       const { curl, human, shut = 0 } = this.data;
       if (curl) this.hang(`curl${n}`, q2.copy(hand.q).multiply(q1.setFromAxisAngle(a1.set(curl[0], curl[1] * s, curl[2] * s), s * this.grip[n] * 1.25)));
 
-      this.hang(`ear${n}`, q2.copy(head.q).multiply(q1.setFromEuler(e1.set(f.ears[s > 0 ? 0 : 1], 0, -s * f.splay))));
-      this.hang(`tip${n}`, q2.copy(J[`ear${n}`].q).multiply(q1.setFromEuler(e1.set(f.tips[s > 0 ? 0 : 1], 0, -s * f.splay * 0.6))));
       // the face
       const r = this.data.eye, wink = s > 0 ? f.winkL : f.winkR, eyeQ = q1.setFromEuler(e1.set(f.look[1], f.look[0], 0));
       this.hang(`eye${n}`, q2.copy(head.q).multiply(eyeQ));
@@ -172,7 +168,6 @@ export class Body {
       mouth.pos.add(a1.set(s * Math.max(0, f.smile) * r * 0.55 * wide, f.smile * r * (f.smile > 0 ? 0.95 : 0.7) * wide, Math.max(0, f.smile) * r * 0.06).applyQuaternion(head.q));
     }
     this.hang('jaw', q2.copy(head.q).multiply(q1.setFromEuler(e1.set(f.jaw * (this.data.human ? 0.30 : 0.42), 0, 0))));
-    this.tail.forEach((_, i) => this.hang(`tail${i}`, q2.copy(this.tail[i].up!.q).multiply(q1.setFromEuler(e1.set(p.tail[0] * (i ? 1 : 0.5), p.tail[1] * (0.4 + i * 0.35), 0)))));
 
     m3.copy(world);
     for (const j of this.order) j.bone.matrixWorld.compose(j.pos, j.q, ONE).premultiply(m3);

@@ -166,7 +166,7 @@ export class HeroActor implements Actor {
   }
 }
 
-/** One of the first five characters, who are built from stiff parts: they turn, look, talk, nod and wave, but have no walk. */
+/** One of the first five characters, who stay where they are met: they turn, look, talk, nod and wave, but have no walk. */
 export class FolkActor implements Actor {
   readonly walking = false;
   private left = 0; private long = 1; private what: GestureName | null = null;

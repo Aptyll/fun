@@ -2,7 +2,7 @@
 export interface Pose {
   hip: number[]; hipR: number[]; spine: number[]; head: number[];
   armL: number[]; armR: number[]; wristL: number[]; wristR: number[]; elbow: number[];
-  footL: number[]; footR: number[]; knees: number[]; tail: number[];
+  footL: number[]; footR: number[]; knees: number[];
   /** 0 to 1 for each hand (left, right): goes along with the head instead of the chest, for hands on a face. */
   ride: number[];
 }
@@ -10,7 +10,7 @@ export type Part = keyof Pose;
 const REST: Pose = {
   hip: [0, 0, 0], hipR: [0, 0, 0], spine: [0.02, 0, 0], head: [0, 0, 0],
   armL: [0.30, -0.88, 0.10], armR: [0.30, -0.88, 0.10], wristL: [0, 0, 0], wristR: [0, 0, 0], elbow: [0, 0],
-  footL: [0, 0, 0, 0], footR: [0, 0, 0, 0], knees: [0], tail: [0, 0], ride: [0, 0],
+  footL: [0, 0, 0, 0], footR: [0, 0, 0, 0], knees: [0], ride: [0, 0],
 };
 export const PARTS = Object.keys(REST) as Part[];
 export const rest = (): Pose => Object.fromEntries(PARTS.map((k) => [k, [...REST[k]]])) as unknown as Pose;

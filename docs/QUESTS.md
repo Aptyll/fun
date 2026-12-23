@@ -67,10 +67,10 @@ that is skipped or cut short loses nothing. No village can be lit yet; the first
 
 ## Adding a character
 
-1. Model it like `tools/blender/barnaby.py`: parts named `body`, `head`, `lids`, `arm` and `lantern`, each around its own joint, facing -Y.
+1. Model it as a function in `tools/blender/roadfolk.py` (`docs/VILLAGERS.md`, "Making one"). What it holds upright goes into `lights.py`.
 2. Describe it in `src/folk/<name>.ts` with its lines, naming the model file. It is fetched just after play starts on a map that needs it, so it adds nothing to the first wait.
-3. Give it a `manner`: its own wave, habits and moment of joy, on top of the breathing, blinking and turning everyone shares. Extra parts, such as
-   ears or a tail, are listed in `more`. `folk.cheer()` plays the joy. `node tools/folk.mjs bellfrost --sheet=9` photographs all of it.
+3. A `Folk` wears a `Villager` as its `body`, with the same faces, gestures and hands. Its `habit` is called every frame with what is going on: that is where Ansel hushes and
+   Umber listens. `greets` is how it hails the hero, `folk.cheer()` plays the joy. `node tools/folk.mjs bellfrost --sheet=9` photographs all of it.
 4. With no quest yet, list it as `meet(LOOK, LINES, STAND)` in `src/quests/quests.ts`: it waves until greeted, then has small talk. A quest replaces that line.
 
 ## Who lives where
@@ -79,13 +79,13 @@ that is skipped or cut short loses nothing. No village can be lit yet; the first
 | --- | --- | --- | --- |
 | Barnaby | Amber Cliffs | Old pedlar with his shop on his back | Unhurried, dry, always about the kettle |
 | Ansel | Bellfrost, by the cabin | A very large man, the bell-ringer. Told to silence the bell, he obeyed and regrets it | Whispers. Very short sentences. Sorry about the noise |
-| Hester | Moonwater Gardens, by the lily pool | Heron, head gardener. Still lays the table for twelve | Exact numbers. Corrects herself. Never rounds |
+| Hester | Moonwater Gardens, by the lily pool | Tall, silver-haired, the head gardener. Still lays the table for twelve | Exact numbers. Corrects herself. Never rounds |
 | Tamsin | Golden Reach, by the awning at the ship | Young, the last hand of the sky-ship, in her captain's coat | A rush of ship's words. "Captain says." "Log it" |
 | Umber | Glasswood, by the spring | Old glassblower. Taught Tallow and is still fond of him. Nearly blind | Asks more than she tells, trails off. Light is warm or cold, glass rings true or flat |
 
 Keep fights further off than anyone stands to talk, so saying hello never wakes one; `tools/checks/company.mjs` checks it. Each has met Maren, always a little too late to keep her. Their lanterns are dark until a quest lights them through `flame`.
-Once their quest is done they have three things to say in turn (`folk.next`), and `manner` gets `glad`, so a habit can change too: Ansel stops hushing and swings his own bell.
-The later four share paint, eyes, clothes and lanterns from `tools/blender/folkparts.py`; `python ansel.py --preview=FILE --turn=25` shows one in seconds.
+Once their quest is done they have three things to say in turn (`folk.next`), and `habit` is told, so a habit can change too: Ansel stops hushing and swings his own bell.
+`python roadfolk.py ansel --preview=FILE --turn=25` shows one of them.
 
 ## Adding a quest
 

@@ -26,8 +26,6 @@ export interface Manner {
   awake?: number;
   /** Brows higher or lower than they were modelled, in eye radii. */
   brow?: number;
-  /** Ears back, 0 to 1, when nothing is the matter, and how lively ears and tail are. */
-  ears?: number; lively?: number;
   /** Where the hands are when they have nothing to do. */
   hands?: { armL?: [number, number, number] | Place; armR?: [number, number, number] | Place; wristL?: number[]; wristR?: number[]; elbow?: number[] };
 }
@@ -120,19 +118,18 @@ export class Villager {
   private blinkAt = 1; private glance = 0; private glanceAt = 0; private talk = 0; private jaw = 0;
   private waveAt = 0;
   private held?: { who: Villager; k: number; to: number; low: boolean; near?: boolean; comes?: boolean; open?: number };
-  private flick = [0, 0]; private flickAt = 2;
   private where = new Map<string, [number, number, number]>();
   private things: { o: THREE.Object3D; bone: string; at: THREE.Matrix4; how?: Carry; k?: number; was?: THREE.Matrix4 }[] = [];
   private m: Required<Omit<Manner, 'hands'>> & Pick<Manner, 'hands'>;
 
   constructor(readonly def: VillagerLook, x: number, z: number, heading = 0) {
-    this.m = { walk: 1.25, run: 3.2, stride: 1, sway: 0.04, bounce: 1, lean: 0, stoop: 0, wide: 0, toes: 0, hip: 0.4, tug: 0, skirt: false, awake: 1, brow: 0, ears: 0, lively: 1, ...def.manner };
+    this.m = { walk: 1.25, run: 3.2, stride: 1, sway: 0.04, bounce: 1, lean: 0, stoop: 0, wide: 0, toes: 0, hip: 0.4, tug: 0, skirt: false, awake: 1, brow: 0, ...def.manner };
     this.heading = this.want = heading;
     // nobody breathes or blinks in step with anyone else
     let seed = 7;
     for (const c of def.name) seed = (seed * 31 + c.charCodeAt(0)) % 997;
     this.t = seed;
-    this.blinkAt = this.t + 1; this.flickAt = this.t + 2; this.waveAt = this.t;
+    this.blinkAt = this.t + 1; this.waveAt = this.t;
     this.root.userData.folk = def.name;
     this.place(x, z, heading);
   }
@@ -391,7 +388,7 @@ export class Villager {
   private shiver(p: Pose, shake: Move['shake'], t: number, w: number) { for (const [part, i, far, often] of shake ?? []) p[part][i] += sin(t * often * TAU) * far * w; }
 
   private show(dt: number, hero?: THREE.Vector3) {
-    const b = this.body!, { m, t } = this, p = this.pose, f = this.face, still = t * 1.0;
+    const b = this.body!, { m, t } = this, p = this.pose, f = this.face;
     reset(p);
     // ---- feelings, eased
     const feel = MOODS[this._mood], F = this.feels;
@@ -466,19 +463,6 @@ export class Villager {
     const say = max(0, sin(t * 17.3 + 2 * sin(t * 4.1))) * (0.55 + 0.45 * drift(t * 5.3, 2)) * (drift(t * 1.4, 8) > -0.52 ? 1 : 0);
     this.jaw = damp(this.jaw, say, 28, dt);
     f.jaw = max(F.jaw * (1 - this.talk * 0.6), this.talk * this.jaw * 0.85);
-    if (t > this.flickAt) { this.flick[drift(t * 9, 2) > 0 ? 0 : 1] = 1; this.flickAt = t + 2.5 + 2.5 * abs(drift(t * 7, 5)); }
-    const run = this.v / m.run;
-    for (let i = 0; i < 2; i++) {
-      this.flick[i] = max(0, this.flick[i] - dt * 4);
-      const tw = sin(this.flick[i] * PI * 2) * this.flick[i] * 0.30 * m.lively, hang = m.ears * (1 - F.perk), back = F.ear + hang * 0.6 + run * 0.35;
-      f.ears[i] = -back + tw * 0.6 + 0.02 * breath;
-      f.tips[i] = -back * 0.7 + tw + run * 0.16 * sin(this.phase * TAU * 2 - 0.9) * m.bounce + hang * 0.9;
-    }
-    f.splay = F.splay + m.ears * (1 - F.perk) * 0.15;
-
-    // ---- the tail follows late and wags when glad
-    p.tail[0] += 0.05 * sin(still * 1.2) - run * 0.30 + F.slouch * 0.8 + 0.08 * run * sin(this.phase * TAU * 2);
-    p.tail[1] += 0.10 * drift(t * 0.9, 7) + F.wag * (F.wag > 0.6 ? 0.22 * sin(t * 9) : 0.10 * sin(t * 2.2)) * m.lively - clamp(this.lastTurn * 0.10, -0.4, 0.4) + 0.12 * sin(this.phase * TAU) * min(1, this.v);
 
     this.root.updateWorldMatrix(true, false);
     b.solve(p, f, this.root.matrixWorld);

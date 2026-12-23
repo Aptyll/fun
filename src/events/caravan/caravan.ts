@@ -374,7 +374,7 @@ class Caravan implements WorldEvent {
     if (on) {
       const ground = (p: THREE.Vector3) => p.clone().setY(floorAt(p.x, p.z) + 0.10);
       LAMPS.forEach((n, i) => { const f = b.flame(n); L.halo(f, 0.85, lit[i] * (0.5 + 0.5 * dark), i); L.pool(ground(f), 2.3, lit[i] * 0.34 * day, i); });
-      const g = b.flame('great'), o = b.flame('otterArm');
+      const g = b.flame('great'), o = b.flame('guideArm');
       L.halo(g, 0.8, lit[4] * 0.85, 6); L.halo(g, 2.1, lit[4] * (0.42 + 0.5 * dark), 7); L.pool(ground(g), 5.2, lit[4] * 0.42 * day, 7);
       L.halo(o, 0.9, 0.5 + 0.5 * dark, 9); L.pool(ground(o), 2.1, 0.30 * day, 9);
       if (this.mood === 'dark') L.circle(ground(b.root), RAISE.reach, Math.min(1, this.since), Math.min(1, this.raising));

@@ -9,11 +9,12 @@ Usage: python caravan.py [--draft] [--preview=FILE.png] [--turn=DEGREES] [--rise
 """
 import json
 
+import caravanfolk as folk
 from folkparts import *
 from jointed import lay, lighten, lock
 
-LIGHT = {"wagon": 9500, "shaft": 380, "awning": 1100, "counter": 3000, "wheel": 820, "lamp": 640, "driver": 2500, "driverHead": 2000, "child": 1700, "childHead": 1400, "ox": 5200, "oxHead": 3900,
-         "oxTail": 260, "otter": 2700, "otterHead": 2000, "otterArm": 1500, "otterL": 260, "otterR": 260, "goose": 2700, "gooseHead": 1700, "thigh": 560, "shin": 560, "candle": 620}  # triangles, by the longest name that fits
+LIGHT = {"wagon": 9500, "shaft": 380, "awning": 1100, "counter": 3000, "wheel": 820, "lamp": 640, "driver": 2700, "child": 2000, "ox": 5200, "oxHead": 3900,
+         "oxTail": 260, "guide": 2900, "guideArm": 1700, "guideL": 420, "guideR": 420, "cook": 3200, "cookL": 380, "cookR": 380, "thigh": 560, "shin": 560, "candle": 620}  # triangles, by the longest name that fits
 
 J = {  # joint: (parent, position)
     "wagon": (None, (0, 0, 0)), "shaft": ("wagon", (0, -1.22, 0.58)), "awning": ("wagon", (0.74, 0.12, 1.98)), "counter": ("wagon", (1.10, 0.12, 0)),
@@ -22,9 +23,9 @@ J = {  # joint: (parent, position)
     "driver": ("wagon", (0.10, -0.98, 1.06)), "driverHead": ("driver", (0.10, -1.06, 1.70)),
     "child": ("wagon", (-0.26, 1.14, 1.42)), "childHead": ("child", (-0.26, 1.12, 1.74)),
     "ox": (None, (0, -2.95, 0.80)), "oxHead": ("ox", (0, -3.62, 1.26)), "oxTail": ("ox", (0, -2.14, 1.22)),
-    "otter": (None, (2.6, -1.4, 0.46)), "otterHead": ("otter", (2.6, -1.46, 1.20)), "otterArm": ("otter", (2.32, -1.46, 1.06)),
-    "otterL": ("otter", (2.71, -1.40, 0.46)), "otterR": ("otter", (2.49, -1.40, 0.46)),
-    "goose": (None, (-2.6, 1.0, 0.42)), "gooseHead": ("goose", (-2.6, 0.74, 0.98)), "gooseL": ("goose", (-2.47, 1.02, 0.42)), "gooseR": ("goose", (-2.73, 1.02, 0.42)),
+    "guide": (None, (2.6, -1.4, 0.62)), "guideHead": ("guide", (2.6, -1.42, 1.27)), "guideArm": ("guide", (2.42, -1.42, 1.13)),
+    "guideL": ("guide", (2.69, -1.40, 0.62)), "guideR": ("guide", (2.51, -1.40, 0.62)),
+    "cook": (None, (-2.6, 1.0, 0.42)), "cookHead": ("cook", (-2.6, 1.0, 1.10)), "cookL": ("cook", (-2.47, 1.02, 0.42)), "cookR": ("cook", (-2.73, 1.02, 0.42)),
 }
 for a, y in (("F", -3.42), ("B", -2.44)):
     for s, b in ((1, "L"), (-1, "R")):
@@ -41,16 +42,11 @@ def paints():
     paint("board", dark="#15505a", mid="#25787e", light="#4aa19e", edge="#a6d8cc", cavity="#122a38", wear=0.75, wear_r=0.014, bump=0.35, ao_dist=0.2, scale=2.6,
           streak=(1.8, 0.35, 1.8), rough=0.75, island=0.3, chips=0.35, chip_col="#8a6448")
     paint("trim", dark="#a8742c", mid="#dfa748", light="#ffd98a", edge="#fff2c8", cavity="#5a3028", wear=0.6, wear_r=0.01, bump=0.15, ao_dist=0.1, scale=4, rough=0.55)
+    cloth("trouser", "#4a4440", "#686058", "#8e8478", "#b8aea0", "#26222a", calm=0.4)
     fur("wool", "#b08e66", "#dcc29a", "#f4e4c4", "#fffaea", "#6a4a40", scale=3.2, bump=0.5)
     fur("muzzle", "#a87a68", "#cf9f8a", "#ecc6b0", "#ffe6d6", "#6a4048")
     paint("horn", dark="#8a6a4c", mid="#d2b484", light="#f6e6c2", edge="#fffbe8", cavity="#4a3230", wear=0.4, wear_r=0.012, bump=0.12, ao_dist=0.1, scale=3, rough=0.45)
     paint("hoof", dark="#3c2c30", mid="#574348", light="#7a6462", cavity="#1e141c", wear=0.4, wear_r=0.01, bump=0.15, ao_dist=0.1, scale=4, rough=0.6)
-    fur("otterfur", "#5c3f30", "#85604a", "#ac866a", "#dcba98", "#2c1a20")
-    fur("pale", "#c4a684", "#e6cfae", "#f8ead0", "#ffffff", "#7a5a4c")
-    fur("goat", "#8d8b90", "#bab7b8", "#dedad6", "#ffffff", "#4c4656")
-    fur("down", "#c8c4cc", "#efecea", "#ffffff", "#ffffff", "#82788e", bump=0.25)
-    fur("dormouse", "#a06a34", "#cf9452", "#ecbe80", "#ffe2b4", "#54301f")
-    paint("bill", dark="#c0601c", mid="#ee8c30", light="#ffb860", edge="#ffe0a8", cavity="#6a3020", wear=0.3, bump=0.08, ao_dist=0.08, scale=4, rough=0.5)
     paint("bread", dark="#9a5a24", mid="#d08e44", light="#f0bf78", edge="#ffe2ac", cavity="#54301f", wear=0.4, wear_r=0.01, bump=0.3, ao_dist=0.08, scale=5, rough=0.8)
 
 
@@ -303,148 +299,92 @@ def cloak(o, r, z0, z1, mat, trim, gap=24, deep=0.92, folds=9, fold=0.022, flare
     return [xf(q, o) for q in parts]
 
 
-def foot(o, mat, s, size=(0.075, 0.125, 0.05), leg=0.055):
-    """One foot and the leg down to it, from a hip at `o`."""
-    o = V(o)
-    return [melt([tube([o, V((o.x, o.y, 0.07))], [leg * 1.25, leg], mat, 10), ball((o.x + s * 0.01, o.y - 0.05, size[2]), size, mat)], 0.016, 3, 0.4)]
+def boot(o, s, hem="trouser", size=(0.066, 0.122, 0.055)):
+    """One leg and its boot, from a hip at `o`."""
+    x, y, z = o
+    return [melt([tube([(x, y, z + 0.02), (x + s * 0.004, y - 0.004, 0.24)], [0.078, 0.062], hem, 10)], 0.016, 3, 0.4),
+            melt([tube([(x, y, 0.29), (x, y, 0.08)], [0.064, 0.058], "leather", 10), ball((x + s * 0.008, y - 0.050, size[2]), size, "leather")], 0.014, 3, 0.4),
+            tube([(x + 0.070 * math.cos(a), y + 0.070 * math.sin(a), 0.285) for a in [TAU * k / 10 for k in range(11)]], 0.013, "leather", 6, subdiv=1)]
 
 
-def otter():
+def guide():
+    """Long and light, in a mustard cloak: he walks ahead in the dark and is seen from far away."""
     o = V((2.6, -1.4, 0))
-    r = curve([(0.30, 0.235), (0.62, 0.225), (0.95, 0.175), (1.18, 0.115)])
-    p = [xf(trunk(r, 0.32, 1.20, 0.9, "otterfur"), o), xf(wrap(r, 0.40, 1.10, -26, 26, 0.004, 0.9, "pale", thick=0.012, nu=8, nv=6), o)]
-    p += cloak(o, r, 0.30, 1.12, "mustard", "trim")
-    # a hood lying on the shoulders, a clasp, and the tail out behind
-    p.append(tube([o + V((0.185 * math.cos(a), 0.02 + 0.165 * math.sin(a), 1.13 + 0.035 * math.sin(a))) for a in [TAU * k / 12 for k in range(13)]], 0.066, "mustard", 10, ridges=5, ridge=0.10, twist=0.4))
-    p.append(ball(o + V((0, -0.205, 1.09)), 0.036, "brass", sides=10))
-    p.append(tube([o + V((0, 0.12, 0.42)), o + V((0, 0.34, 0.26)), o + V((0.03, 0.58, 0.12)), o + V((0.08, 0.80, 0.09))], [0.12, 0.105, 0.075, 0.025], "otterfur", 12))
+    r = curve([(0.42, 0.170), (0.70, 0.162), (0.98, 0.172), (1.14, 0.150), (1.24, 0.085)])
+    p = [xf(trunk(r, 0.42, 1.24, 0.82, "cream"), o), xf(arc(0.158, 0.184, 0.700, 0.750, 0, 360, "leather", 24, 0.004, 0.006), o)]
+    p += cloak(o, r, 0.36, 1.18, "mustard", "trim", gap=34, deep=0.86, folds=8, fold=0.028, flare=0.10)
+    p.append(tube([o + V((0.150 * math.cos(a), 0.012 + 0.135 * math.sin(a), 1.205 + 0.028 * math.sin(a))) for a in [TAU * k / 12 for k in range(13)]], 0.048, "mustard", 10, ridges=5, ridge=0.12, twist=0.4))
+    p.append(ball(o + V((0, -0.175, 1.165)), 0.028, "brass", sides=10))
     # left hand holds a coil of rope at the hip
-    p.append(melt([tube([o + V((0.18, -0.03, 1.04)), o + V((0.29, -0.09, 0.84)), o + V((0.25, -0.24, 0.72))], [0.075, 0.062, 0.050], "mustard", 10)], 0.018, 3, 0.45))
-    p.append(ball(o + V((0.245, -0.27, 0.71)), 0.052, "otterfur", sides=12))
+    p.append(melt([tube([o + V((0.17, 0.0, 1.13)), o + V((0.275, -0.03, 0.90)), o + V((0.235, -0.20, 0.755))], [0.074, 0.060, 0.050], "cream", 10)], 0.018, 3, 0.45))
+    p.append(folk.fist(o + V((0.228, -0.245, 0.735)), (1, 0, 0), "guide", 0.043))
     for k in range(3):
-        p.append(xf(arc(0.075, 0.100, -0.013, 0.013, 0, 360, "sack", 16, 0.002, 0.005), o + V((0.25 + 0.022 * k, -0.27, 0.62)), (0, 78 + 8 * k, 0)))
+        p.append(xf(arc(0.098, 0.118, -0.011, 0.011, 0, 360, "leather", 18, 0.002, 0.004), o + V((0.200 + 0.024 * k, -0.245, 0.640)), (0, 78 + 8 * k, 0)))
     return p
 
 
-def otter_head():
-    c = V((2.6, -1.50, 1.335))
-    p = [melt([ball(c, (0.165, 0.165, 0.145), "otterfur"), tube([V((2.6, -1.42, 1.12)), c], [0.115, 0.12], "otterfur", 12)], 0.018, 5, 0.42),
-         melt([ball(c + V((s * 0.052, -0.150, -0.050)), (0.066, 0.058, 0.050), "pale") for s in (-1, 1)] + [ball(c + V((0, -0.125, -0.085)), (0.075, 0.060, 0.045), "pale")], 0.015, 4, 0.5),
-         ball(c + V((0, -0.208, -0.012)), (0.036, 0.024, 0.025), "pupil", sides=12)]
-    for s in (-1, 1):
-        p += eye(c + V((s * 0.078, -0.128, 0.040)), (s * 0.42, -1, 0.16), 0.034)
-        p.append(ball(c + V((s * 0.140, 0.015, 0.088)), (0.042, 0.026, 0.040), "otterfur", sides=12))
-        for k in range(3):
-            q = c + V((s * 0.085, -0.165, -0.050 - 0.012 * k))
-            p.append(spike([q, q + V((s * 0.09, -0.02, 0.012 - 0.022 * k)), q + V((s * 0.17, 0.015, 0.0 - 0.040 * k))], 0.006, "white", 5))
-    # a flat cap
-    p += [xf(lathe([(0.02, 0.0), (0.150, 0.0), (0.180, 0.030), (0.165, 0.070), (0.09, 0.098), (0.01, 0.102)], "teal", 18), c + V((0, 0.015, 0.105)), (-7, 0, 0)), xf(ball((0, 0, 0), (0.105, 0.075, 0.014), "teal", sides=14), c + V((0, -0.155, 0.118)), (14, 0, 0)), ball(c + V((0, 0.03, 0.208)), 0.020, "trim", sides=8)]
-    return p
-
-
-def otter_arm():
+def guide_arm():
     """The arm that carries a lamp on a long crook."""
-    a = V(J["otterArm"][1])
+    a = V(J["guideArm"][1])
     g = a + V((-0.10, -0.32, -0.06))
-    p = [melt([tube([a + V((0.04, 0, 0.0)), a + V((-0.09, -0.10, -0.15)), g], [0.080, 0.066, 0.054], "mustard", 10)], 0.018, 3, 0.45), ball(g + V((0, -0.03, 0.01)), 0.056, "otterfur", sides=12)]
+    p = [melt([tube([a + V((0.04, 0, 0.0)), a + V((-0.09, -0.10, -0.17)), g + V((0, 0.035, -0.01))], [0.080, 0.064, 0.050], "cream", 10)], 0.018, 3, 0.45)]
     x, y = g.x, g.y - 0.035
+    p.append(folk.fist((x, y, g.z + 0.01), (0, 0, 1), "guide", 0.043, -1))
     p.append(tube([(x, y, 0.05), (x + 0.01, y, 0.9), (x - 0.01, y, 1.62), (x - 0.01, y - 0.06, 1.86), (x - 0.01, y - 0.22, 1.92), (x - 0.01, y - 0.30, 1.83)], [0.022, 0.024, 0.024, 0.022, 0.019, 0.013], "wood", 9))
     p += [cyl(0.034, 0.07, "brass", 10, 0.006, loc=(x, y, 0.03)), cyl(0.034, 0.05, "brass", 10, 0.006, loc=(x, y, 1.50))]
     return p + lamp(V((x - 0.01, y - 0.30, 1.81)), 0.86)
 
 
-def goose():
+def cook():
+    """Round and quick, a red shawl crossed on her chest and the day's bread on her back."""
     o = V((-2.6, 1.0, 0))
-    p = [melt([ball(o + V((0, 0.03, 0.62)), (0.235, 0.335, 0.235), "down"), ball(o + V((0, -0.20, 0.72)), (0.175, 0.17, 0.20), "down"), tube([o + V((0, 0.26, 0.66)), o + V((0, 0.44, 0.76)), o + V((0, 0.54, 0.84))], [0.14, 0.085, 0.02], "down", 12)], 0.024, 6, 0.42)]
-    for s in (-1, 1):  # folded wings, layered
-        for k, (L, z) in enumerate(((0.50, 0.70), (0.44, 0.62), (0.36, 0.54))):
-            p.append(sheet(lambda u, v, s=s, L=L, z=z: o + V((s * (0.215 + 0.034 * math.sin(math.pi * v) - 0.05 * v), -0.18 + (L + 0.10) * v, z + 0.07 * v + (u - 0.5) * 0.20 * math.sin(math.pi * min(1, 0.18 + v * 0.80)))), 4, 7, "down", 0.028))
-    # shawl crossed on the breast, and a basket of bread on her back
-    p.append(sheet(lambda u, v: o + V((math.sin((u - 0.5) * TAU * 0.98) * (0.150 + 0.115 * v), 0.0 - 0.16 - 0.0 + 0.06 * v - math.cos((u - 0.5) * TAU * 0.98) * (0.145 + 0.10 * v), 0.90 - 0.23 * v - 0.05 * v * math.cos((u - 0.5) * TAU))), 24, 6, "red", 0.024))
-    p.append(tube([o + V((math.sin((k / 24 - 0.5) * TAU * 0.98) * 0.268, -0.10 - math.cos((k / 24 - 0.5) * TAU * 0.98) * 0.248, 0.668 - 0.05 * math.cos((k / 24 - 0.5) * TAU))) for k in range(25)], 0.014, "cream", 6, subdiv=1))
-    b = o + V((0, 0.16, 0.82))
-    p += [lathe([(0.02, 0.0), (0.125, 0.0), (0.150, 0.08), (0.172, 0.17), (0.150, 0.17), (0.125, 0.09), (0.02, 0.09)], "sack", 16, 0.004, loc=b), arc(0.148, 0.182, 0.155, 0.190, 0, 360, "leather", 18, 0.004, 0.006, loc=b)]
-    for k, (x, y, t) in enumerate(((-0.05, -0.03, 20), (0.06, 0.02, -30), (0.0, 0.08, 80))):
-        p.append(ball(b + V((x, y, 0.17 + 0.02 * k)), (0.060, 0.095, 0.050), "bread", (0, 0, t), 12))
-    p.append(tube([b + V((0.16, 0, 0.16)), b + V((0.12, 0, 0.34)), b + V((-0.12, 0, 0.34)), b + V((-0.16, 0, 0.16))], 0.014, "leather", 7))
-    return p
-
-
-def goose_head():
-    a = V(J["gooseHead"][1])
-    c = a + V((0, -0.15, 0.40))
-    p = [melt([tube([a + V((0, 0.02, -0.16)), a + V((0, -0.045, 0.02)), a + V((0, -0.05, 0.22)), c], [0.125, 0.085, 0.070, 0.085], "down", 14), ball(c, (0.108, 0.125, 0.105), "down")], 0.016, 4, 0.42)]
-    p += [xf(ball((0, 0, 0), (0.060, 0.110, 0.030), "bill", (6, 0, 0), 14), c + V((0, -0.175, -0.010))), xf(ball((0, 0, 0), (0.050, 0.095, 0.020), "bill", (10, 0, 0), 12), c + V((0, -0.160, -0.042)))]
+    r = curve([(0.10, 0.285), (0.34, 0.255), (0.62, 0.205), (0.76, 0.190), (0.92, 0.195), (1.03, 0.150), (1.09, 0.085)])
+    p = [xf(trunk(r, 0.60, 1.09, 0.88, "teal"), o), xf(wrap(r, 0.11, 0.72, 0, 360, 0.004, 0.88, "teal", thick=0.026, folds=11, fold=0.020, flare=0.045, nu=44, nv=8), o),
+         xf(wrap(r, 0.20, 0.74, -46, 46, 0.034, 0.90, "cream", thick=0.016, folds=9, fold=0.014, flare=0.045, nu=20, nv=8), o), xf(arc(0.188, 0.212, 0.715, 0.755, 0, 360, "cream", 24, 0.004, 0.006, ), o)]
+    # the shawl: over both shoulders, its ends crossed and tucked in at the waist
+    p.append(sheet(lambda u, v: o + V((math.sin((u - 0.5) * TAU * 0.97) * (0.105 + 0.150 * v), 0.012 - math.cos((u - 0.5) * TAU * 0.97) * (0.100 + 0.115 * v), 1.10 - 0.25 * v ** 1.5 - 0.03 * v * math.cos((u - 0.5) * TAU) + 0.008 * math.sin(u * 60) * v)), 34, 7, "red", 0.024))
     for s in (-1, 1):
-        p += eye(c + V((s * 0.078, -0.070, 0.028)), (s * 0.85, -0.60, 0.12), 0.026)
-    # headscarf tied under the bill
-    p.append(lathe([(0.01, 0.128), (0.06, 0.120), (0.105, 0.075), (0.124, 0.010), (0.112, -0.055), (0.104, -0.055), (0.112, 0.008), (0.01, 0.100)], "mustard", 18, loc=c + V((0, 0.030, 0.004)), rot=(-34, 0, 0)))
-    p += [ball(c + V((0, 0.055, -0.115)), (0.040, 0.035, 0.030), "mustard", sides=10), spike([c + V((0.02, 0.07, -0.12)), c + V((0.06, 0.13, -0.17)), c + V((0.07, 0.16, -0.26))], 0.036, "mustard", 7), spike([c + V((-0.02, 0.07, -0.12)), c + V((-0.05, 0.14, -0.18)), c + V((-0.05, 0.16, -0.24))], 0.034, "mustard", 7)]
-    return p
-
-
-def goose_leg(o, s):
-    o = V(o)
-    p = [tube([o + V((0, 0, 0.02)), V((o.x, o.y - 0.01, 0.04))], [0.045, 0.028], "bill", 8, subdiv=1)]
-    p.append(sheet(lambda u, v: V((o.x + (u - 0.5) * 0.19 * (0.25 + 0.75 * v), o.y + 0.04 - 0.21 * v * (1 - 0.18 * abs(math.sin((u - 0.5) * TAU))), 0.040 - 0.018 * v)), 8, 4, "bill", 0.024))
+        p.append(tube([o + V((s * 0.115, -0.150, 1.03)), o + V((s * 0.020, -0.215, 0.90)), o + V((-s * 0.085, -0.205, 0.77))], [0.050, 0.055, 0.036], "red", 10, ridges=4, ridge=0.12, subdiv=3))
+        # sleeves pushed up, one hand on the strap of the basket, the other holding up her apron
+        elbow, hand = (V((s * 0.285, -0.02, 0.80)), V((s * 0.150, -0.215, 0.925))) if s > 0 else (V((s * 0.300, 0.0, 0.78)), V((s * 0.200, -0.215, 0.660)))
+        p.append(melt([tube([o + V((s * 0.17, 0.010, 0.995)), o + elbow, o + elbow.lerp(hand, 0.42)], [0.076, 0.070, 0.062], "teal", 10)], 0.018, 3, 0.45))
+        p.append(folk.flesh(tube([o + elbow.lerp(hand, 0.35), o + hand], [0.044, 0.034], "skin", 10, subdiv=2), "cook"))
+        p.append(folk.fist(o + hand, (0, 0.2, 1) if s > 0 else (1, 0, 0), "cook", 0.040, s))
+        p.append(tube([o + V((s * 0.110, 0.17, 0.98)), o + V((s * 0.135, 0.02, 1.085)), o + V((s * 0.150, -0.165, 0.985)), o + V((s * 0.165, -0.190, 0.88)), o + V((s * 0.19, 0.02, 0.77))], 0.016, "leather", 7, subdiv=4))
+    b = o + V((0, 0.300, 0.70))
+    p += [lathe([(0.02, 0.0), (0.125, 0.0), (0.158, 0.14), (0.182, 0.30), (0.160, 0.30), (0.140, 0.20), (0.02, 0.20)], "sack", 18, 0.004, loc=b), arc(0.158, 0.194, 0.282, 0.320, 0, 360, "leather", 18, 0.004, 0.006, loc=b), arc(0.150, 0.168, 0.110, 0.135, 0, 360, "leather", 18, 0.003, 0.005, loc=b)]
+    for k, (x, y, t) in enumerate(((-0.06, -0.04, 20), (0.07, 0.01, -30), (0.0, 0.08, 80), (-0.02, -0.01, 55))):
+        p.append(ball(b + V((x, y, 0.29 + 0.026 * k)), (0.062, 0.105, 0.054), "bread", (0, 0, t), 12))
     return p
 
 
 def driver():
     o = V((0.10, -0.94, 1.06))
-    r = curve([(0.0, 0.225), (0.20, 0.225), (0.46, 0.165), (0.62, 0.105)])
-    p = [xf(trunk(r, 0.0, 0.64, 0.88, "cream"), o)]
-    p += [xf(wrap(r, 0.02, 0.60, 34, 326, 0.018, 0.88, "teal", thick=0.022, folds=6, fold=0.008, flare=0.02, nu=26, nv=7), o)]
-    p += buttons([(o + V((0, -0.205 + 0.05 * k, 0.16 + 0.15 * k)), (0, -1, 0.25)) for k in range(3)])
+    r = curve([(0.0, 0.205), (0.20, 0.195), (0.42, 0.185), (0.54, 0.155), (0.62, 0.090)])
+    p = [xf(trunk(r, 0.0, 0.63, 0.86, "cream"), o)]
+    p += [xf(wrap(r, 0.02, 0.60, 30, 330, 0.018, 0.86, "teal", thick=0.022, folds=6, fold=0.010, flare=0.03, nu=28, nv=7), o)]
+    p += buttons([(o + V((0, -0.185 + 0.03 * k, 0.14 + 0.14 * k)), (0, -1, 0.25)) for k in range(3)])
     for s in (-1, 1):  # knees over the edge of the bench, hands on the reins
-        p.append(melt([tube([o + V((s * 0.11, -0.04, 0.09)), o + V((s * 0.13, -0.28, 0.10)), o + V((s * 0.13, -0.32, -0.14))], [0.105, 0.088, 0.070], "wood", 10)], 0.02, 3, 0.45))
-        p.append(ball(o + V((s * 0.13, -0.355, -0.175)), (0.062, 0.095, 0.050), "leather", sides=12))
-        p.append(melt([tube([o + V((s * 0.15, 0.0, 0.50)), o + V((s * 0.25, -0.10, 0.31)), o + V((s * 0.10, -0.30, 0.27))], [0.070, 0.062, 0.048], "teal", 10)], 0.018, 3, 0.45))
-        p.append(ball(o + V((s * 0.09, -0.325, 0.27)), 0.048, "goat", sides=10))
-    p.append(tube([o + V((0.155 * math.cos(a), 0.145 * math.sin(a), 0.60 + 0.02 * math.sin(a))) for a in [TAU * k / 12 for k in range(13)]], 0.055, "red", 10, ridges=5, ridge=0.1, twist=0.4))
-    p.append(tube([o + V((0.10, -0.15, 0.58)), o + V((0.13, -0.20, 0.44)), o + V((0.12, -0.21, 0.32))], [0.040, 0.050, 0.052], "red", 8, ridges=4, ridge=0.1))
-    return p
-
-
-def driver_head():
-    c = V((0.10, -1.03, 1.835))
-    p = [melt([ball(c, (0.130, 0.145, 0.135), "goat"), tube([c + V((0, -0.05, -0.02)), c + V((0, -0.22, -0.085))], [0.105, 0.072], "goat", 12), tube([V((0.10, -0.96, 1.62)), c], [0.09, 0.10], "goat", 12)], 0.017, 5, 0.42),
-         ball(c + V((0, -0.285, -0.080)), (0.040, 0.022, 0.026), "muzzle", sides=10)]
-    for s in (-1, 1):
-        p += eye(c + V((s * 0.082, -0.105, 0.028)), (s * 0.62, -0.80, 0.12), 0.029)
-        p.append(tube([c + V((s * 0.055, 0.02, 0.11)), c + V((s * 0.105, 0.10, 0.21)), c + V((s * 0.16, 0.22, 0.20)), c + V((s * 0.175, 0.28, 0.09))], [0.036, 0.032, 0.024, 0.008], "horn", 9, ridges=0))
-        p.append(sheet(lambda u, v, s=s: c + V((s * (0.115 + 0.17 * v), 0.02 + (u - 0.5) * 0.075 * math.sin(math.pi * min(1, 0.15 + v * 0.83)), 0.03 - 0.07 * v)), 3, 5, "goat", 0.020))
-    for k in range(5):  # beard
-        q = c + V(((k - 2) * 0.026, -0.215, -0.125))
-        p.append(spike([q, q + V((0, -0.02, -0.09)), q + V(((k - 2) * -0.006, 0.01, -0.20 + 0.03 * abs(k - 2)))], 0.026, "white", 7))
-    # a wide straw hat, pushed back so the face shows from above
-    p += [xf(lathe([(0.02, 0.0), (0.24, -0.020), (0.255, -0.012), (0.16, 0.012), (0.115, 0.028), (0.105, 0.095), (0.05, 0.118), (0.01, 0.12)], "sack", 20), c + V((0, 0.055, 0.105)), (-20, 0, 0)), xf(arc(0.108, 0.124, 0.022, 0.050, 0, 360, "red", 20, 0.002, 0.003), c + V((0, 0.055, 0.105)), (-20, 0, 0))]
+        p.append(melt([tube([o + V((s * 0.10, -0.02, 0.09)), o + V((s * 0.135, -0.29, 0.12)), o + V((s * 0.135, -0.32, -0.10))], [0.100, 0.082, 0.066], "trouser", 10)], 0.02, 3, 0.45))
+        p.append(melt([tube([o + V((s * 0.135, -0.32, -0.02)), o + V((s * 0.135, -0.325, -0.17))], [0.066, 0.058], "leather", 10), ball(o + V((s * 0.140, -0.375, -0.195)), (0.060, 0.112, 0.050), "leather", sides=12)], 0.014, 3, 0.4))
+        p.append(melt([tube([o + V((s * 0.17, 0.0, 0.50)), o + V((s * 0.265, -0.08, 0.30)), o + V((s * 0.120, -0.285, 0.275))], [0.076, 0.064, 0.050], "teal", 10)], 0.018, 3, 0.45))
+        p.append(tube([o + V((s * 0.140, -0.255, 0.28)), o + V((s * 0.118, -0.290, 0.275))], [0.056, 0.056], "cream", 9, subdiv=1))
+        p.append(folk.fist(o + V((s * 0.098, -0.330, 0.275)), (0.25 * s, 0.35, 1), "driver", 0.042, s))
+    p.append(tube([o + V((0.125 * math.cos(a), 0.115 * math.sin(a), 0.590 + 0.02 * math.sin(a))) for a in [TAU * k / 12 for k in range(13)]], 0.046, "red", 10, ridges=5, ridge=0.12, twist=0.4))
     return p
 
 
 def child():
-    """A dormouse, small enough to ride on the chest, wrapped in a blanket with a lamp of its own."""
+    """Small enough to ride on the chest, wrapped in a blanket, with a lamp of its own in both hands."""
     o = V((-0.26, 1.10, 1.08))
-    r = curve([(0.0, 0.17), (0.12, 0.175), (0.32, 0.12), (0.40, 0.08)])
-    p = [xf(trunk(r, 0.0, 0.40, 0.92, "red"), o), xf(wrap(r, -0.01, 0.38, 20, 340, 0.022, 0.92, "red", thick=0.026, folds=7, fold=0.012, flare=0.05, nu=26, nv=6), o)]
-    p.append(tube([o + V((0.115 * math.cos(a), 0.105 * math.sin(a), 0.37)) for a in [TAU * k / 10 for k in range(11)]], 0.040, "cream", 9))
-    p.append(tube([o + V((0.10, 0.14, 0.05)), o + V((0.20, 0.24, 0.03)), o + V((0.31, 0.20, 0.06)), o + V((0.33, 0.08, 0.13))], [0.05, 0.062, 0.070, 0.040], "dormouse", 10))
+    r = curve([(0.0, 0.17), (0.12, 0.172), (0.30, 0.125), (0.38, 0.07)])
+    p = [xf(trunk(r, 0.0, 0.38, 0.92, "cream"), o), xf(wrap(r, -0.01, 0.37, 24, 336, 0.022, 0.92, "red", thick=0.026, folds=7, fold=0.014, flare=0.05, nu=30, nv=6), o)]
+    p.append(tube([o + V((0.100 * math.cos(a), 0.092 * math.sin(a), 0.365)) for a in [TAU * k / 10 for k in range(11)]], 0.036, "cream", 9))
     for s in (-1, 1):
-        p.append(ball(o + V((s * 0.055, -0.185, 0.20)), 0.034, "dormouse", sides=10))
-        p.append(ball(o + V((s * 0.075, -0.19, 0.02)), (0.040, 0.062, 0.034), "dormouse", sides=10))
-    return p + lamp(o + V((0, -0.225, 0.225)), 0.50)
-
-
-def child_head():
-    c = V((-0.26, 1.07, 1.60))
-    p = [melt([ball(c, (0.135, 0.130, 0.120), "dormouse"), ball(c + V((0, -0.095, -0.030)), (0.070, 0.070, 0.055), "dormouse")], 0.015, 4, 0.45), ball(c + V((0, -0.168, -0.015)), (0.018, 0.013, 0.014), "muzzle", sides=8)]
-    for s in (-1, 1):
-        p += eye(c + V((s * 0.068, -0.096, 0.020)), (s * 0.55, -0.85, 0.15), 0.034)
-        p.append(aim(ball((0, 0, 0), (0.066, 0.062, 0.018), "dormouse", sides=14), c + V((s * 0.112, 0.020, 0.105)), (s * 0.30, -1, 0.25)))
-        p.append(aim(ball((0, 0, 0), (0.044, 0.042, 0.010), "muzzle", sides=12), c + V((s * 0.110, 0.002, 0.106)), (s * 0.30, -1, 0.25)))
-    p.append(xf(lathe([(0.118, 0.0), (0.128, 0.018), (0.110, 0.070), (0.055, 0.115), (0.01, 0.120)], "teal", 16), c + V((0, 0.022, 0.050)), (-14, 0, 0)))
-    p.append(ball(c + V((0, 0.052, 0.175)), 0.032, "cream", sides=10))
-    return p
+        p.append(melt([tube([o + V((s * 0.125, -0.02, 0.27)), o + V((s * 0.140, -0.13, 0.19)), o + V((s * 0.060, -0.185, 0.215))], [0.050, 0.044, 0.036], "red", 9)], 0.014, 3, 0.45))
+        p.append(folk.fist(o + V((s * 0.040, -0.205, 0.222)), (1, 0, 0.2 * s), "child", 0.028, s))
+        p.append(melt([tube([o + V((s * 0.065, -0.10, 0.03)), o + V((s * 0.075, -0.20, 0.035))], [0.052, 0.046], "leather", 9), ball(o + V((s * 0.078, -0.215, 0.055)), (0.040, 0.040, 0.062), "leather", sides=10)], 0.012, 3, 0.4))
+    return p + lamp(o + V((0, -0.235, 0.225)), 0.50)
 
 
 def candle():
@@ -455,8 +395,8 @@ def candle():
 
 
 def build():
-    P = {"wagon": wagon(), "shaft": shaft(), "awning": awning(), "counter": counter(), "ox": ox(), "oxHead": ox_head(), "oxTail": ox_tail(), "otter": otter(), "otterHead": otter_head(), "otterArm": otter_arm(),
-         "goose": goose(), "gooseHead": goose_head(), "driver": driver(), "driverHead": driver_head(), "child": child(), "childHead": child_head()}
+    P = {"wagon": wagon(), "shaft": shaft(), "awning": awning(), "counter": counter(), "ox": ox(), "oxHead": ox_head(), "oxTail": ox_tail(), "guide": guide(), "guideHead": folk.guide_head((2.6, -1.44), 1.625, 0.300), "guideArm": guide_arm(),
+         "cook": cook(), "cookHead": folk.cook_head((-2.6, 0.985), 1.450, 0.290), "driver": driver(), "driverHead": folk.driver_head((0.10, -0.995), 2.100, 0.290), "child": child(), "childHead": folk.child_head((-0.26, 1.075), 1.755, 0.270)}
     for n in J:
         if n.startswith("wheel"):
             P[n] = wheel(J[n][1][2], J[n][1], 1 if n[-1] == "L" else -1)
@@ -464,17 +404,17 @@ def build():
             P[n] = hanging(n)
     for k in ("FL", "FR", "BL", "BR"):
         P["thigh" + k], P["shin" + k] = ox_leg(k)
-    for n, s in (("otterL", 1), ("otterR", -1)):
-        P[n] = foot(J[n][1], "otterfur", s)
-    for n, s in (("gooseL", 1), ("gooseR", -1)):
-        P[n] = goose_leg(J[n][1], s)
+    for n, s in (("guideL", 1), ("guideR", -1)):
+        P[n] = boot(J[n][1], s)
+    for n, s in (("cookL", 1), ("cookR", -1)):
+        P[n] = boot(J[n][1], s, "teal", (0.060, 0.112, 0.052))
     P["candle"] = candle()
     return {n: P[n] for n in [*J, "candle"]}
 
 
 def join(n, parts):
     """One object per joint, thinned to what it is worth on screen."""
-    fits = [k for k in LIGHT if n.startswith(k)]
+    fits = [k for k in LIGHT if n.startswith(k) and "Head" not in n or n == k]  # the travellers' heads are light already, and a face spoils easily
     return lighten(group(n, parts), LIGHT[max(fits, key=len)]) if fits else group(n, parts)
 
 
@@ -485,6 +425,7 @@ def three(v):
 if __name__ == "__main__":
     draft, prev = args()
     reset()
+    folk.basics()
     mats()
     paints()
     P = build()
