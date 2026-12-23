@@ -11,6 +11,7 @@ Checked by `node tools/budget.mjs --map=<id>` (needs `npm run dev`), standing st
 | --- | --- | --- | --- |
 | Triangles in a frame | 2.4 M | 2.2 M | 0.8 M |
 | Draw calls in a frame | 300 | 212 | 152 |
+| Depth laid down first (see below), not counted above | 0.6 M triangles | 0.4 M | 0.3 M |
 | Real lamps (`PointLight`) on a map | 6 | 5 | 6 |
 | Moving things that cast shadows, near one view | 300 k triangles | 290 k | 78 k |
 
@@ -19,7 +20,12 @@ The hero alone is about 67 k. Aim for 15 k triangles or fewer for an enemy that 
 ## Rules that keep it cheap
 
 - **Place still scenery with `instanced()`.** Only the copies in view are drawn, and one model is one draw call however often it appears (`src/world/herd.ts`). Its shadow is drawn once and kept. Anything else that casts a shadow is redrawn into the sun map every frame.
+- **Let things that stand still be skipped off screen.** `roaming()` in `src/world/cards.ts` is only for effects that follow the view. For one that stands in a place but is moved about by its shader, give its shape a `boundingSphere` that covers how far it gets (`src/world/fx.ts`).
   Changing the count, visibility or matrices of still scenery is noticed, but costs one full redraw, so do not do it every frame.
+- **Hidden surfaces are not painted.** Big solid models and tree crowns are drawn twice: first only their depth, then the paint, and whatever turns out to be hidden is
+  skipped (`src/render/first.ts`). Before this every pixel was painted 1.8 to 3.6 times, now 1.2 to 1.5. `Herd` picks what is worth it: models with at least 6 square metres
+  of surface whose triangles are not tiny. A material that moves its vertices, or cuts holes with `discard`, is left out by itself if it says so in its `patch()` options.
+  If you change vertices by wrapping `onBeforeCompile` instead, clear `userData.hides`, or the depth will not match. `sunk: true` opts out what mostly lies behind the ground.
 - **Lighter models are made for you.** `tools/lod.ts` works out simpler versions of every scenery model, and medium and low draw them where the difference is under
   0.6 of a pixel. High never does, so it looks exactly as modelled. For shapes built in code, attach your own with `lighten()`, as `tuft()` does.
 - **Lamps:** a lamp costs work only for pixels in its reach, so keep `distance` short. For more lights use `lanterns` in the map plan (baked, nearly free) or a glow sprite.
