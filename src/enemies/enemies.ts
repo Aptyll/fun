@@ -81,6 +81,9 @@ export class Enemies {
     this.fights = plans.map((plan) => this.fill(plan, plan.level ?? 1));
   }
 
+  /** Scenes hide everyone for a while. */
+  show(on: boolean) { for (const e of this.all) e.body.root.visible = on; }
+
   clear() {
     for (const e of this.all) e.dispose();
     this.due = []; this.all = []; this.standing = []; this.fights = [];
