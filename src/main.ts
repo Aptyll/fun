@@ -14,6 +14,7 @@ import { CombatFx, type LootDrop } from './world/combatfx';
 import { Enemies } from './enemies/enemies';
 import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
+import { Ambience } from './audio/ambience';
 import { mixer } from './audio/mixer';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
@@ -25,6 +26,7 @@ import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { Touch } from './input/touch';
+import { Caption } from './ui/caption';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
 import * as loading from './ui/loading';
@@ -138,7 +140,7 @@ async function start() {
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
-  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);
+  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
   const skills = new SkillRow(hero, [{ move: 'whirl', key: 'Q' }, { move: 'leap', key: 'E' }, { move: 'wave', key: 'R' }], document.querySelector('#health')!);
   let home = spawn; // where the hero comes back after falling
   const fall = new Fall(fight, hero, () => {
@@ -253,6 +255,7 @@ async function start() {
       await wait(450); // the veil closes first
       await travel(next);
       sign.textContent = next.name;
+      caption.arrive(next.name);
       sign.style.opacity = '1';
       setTimeout(() => { sign.style.opacity = '0'; }, 3200);
     } catch (e) {
@@ -320,6 +323,8 @@ async function start() {
 
   mixer.listen();
   const music = new Music();
+  let ambience: Ambience | null = null;
+  mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
   gamepad.onPress = () => mixer.wake();
   if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, mixer, music, input, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
@@ -345,6 +350,7 @@ async function start() {
     const dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
     last = now;
     requestAnimationFrame(loop);
+    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling);
     if (travelling) return;
     if (paused()) { input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));
@@ -356,6 +362,7 @@ async function start() {
     enemies.update(dt, t);
     healthBar.update(dt, t);
     skills.update(dt);
+    caption.update(dt);
     follow(dt);
     if (title) {
       const view = title.update(Math.min(0.1, raw), t);
@@ -378,6 +385,7 @@ async function start() {
     }
   };
   await Promise.all([scene, fx].map((s) => renderer.compileAsync(s, camera))); // every shader at once: drivers do that in parallel, but one by one if the first frame asks for them
+  if (!preview) caption.arrive(world.map.name);
   requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); void refine().then(() => prefetch(after(world.map).skin)); });
 }
 
