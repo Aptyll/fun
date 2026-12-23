@@ -482,7 +482,10 @@ async function start() {
     loot.loot.resume();
     onMenuKey(() => { if (stage.on) stage.nudge(); else if (!travelling) pauseMenu(input, () => abilities.open()); });
     if (query.get('scene') === 'ending') void playEnding(false); // with ?map=glasswood, to see it without the fight
-    else if (title && !ORCHARD && !seen.has('opening')) { seen.add('opening'); void stage.play(opening); }
+    else if (title && !seen.has('opening')) {
+      if (ORCHARD) { hero.place(spawn.x, spawn.z, spawn.heading); eye.jump(hero.pos.x, hero.pos.z); } // the title showed the hero by the teleporter
+      else { seen.add('opening'); void stage.play(opening); }
+    }
     begun = true;
   };
   // `?map=`, `?play` and the effects preview go straight in
