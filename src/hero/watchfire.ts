@@ -46,7 +46,7 @@ export class Watchfire {
   }
 
   /** Pressing again would call the fire back. */
-  get waiting() { return this.forms.has('recall') && this.fires.some((f) => this.clock - f.born > WATCH.recall.after); }
+  get waiting() { return this.forms.has('homefire') && this.fires.some((f) => this.clock - f.born > WATCH.recall.after); }
 
   /** Sets the fire down in front of the hero, or one on each side of him. */
   plant() {

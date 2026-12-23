@@ -37,7 +37,7 @@ export const SPECIAL: Record<string, Partial<Show>> = {
   unbroken: { length: 3.6 },
   watchfire: { acts: [{ at: 0.5 }, { at: 1.3, move: 'attack' }, { at: 1.7, move: 'attack' }, { at: 2.1, move: 'attack' }], targets: [[1.9, -0.4], [2.7, 1.5], [-0.4, 2.2], [0.4, -2.1]], length: 3.8, wide: 1.15 },
   twin: { targets: [[1.6, 0.3], [0.9, 3.4], [0.9, -3.4], [-0.9, 1.6]], wide: 1.3 },
-  recall: { acts: [{ at: 0.5 }, { at: 1.3, move: 'attack' }, { at: 2.7 }], walk: [1.9, 2.6, -0.9], targets: [[2.0, -0.4], [-0.7, 0.95], [-0.2, -1.1]], length: 4, wide: 1.35 },
+  homefire: { acts: [{ at: 0.5 }, { at: 1.3, move: 'attack' }, { at: 2.7 }], walk: [1.9, 2.6, -0.9], targets: [[2.0, -0.4], [-0.7, 0.95], [-0.2, -1.1]], length: 4, wide: 1.35 },
   hearth: { length: 5 },
   twice: { acts: [{ at: 0.5, far: 2.8 }, { at: 1.55, far: 2.8 }], targets: [[3.2, 0.7], [2.9, -1.0], [6.3, 0.3], [6.0, -1.3]], length: 3.4, wide: 1.25 },
   fan: { targets: [[4.6, 0.1], [4.4, 1.9], [4.4, -1.9], [2.6, 0]] },

@@ -50,7 +50,7 @@ export default {
     blow(left); run(0.2);
     if (on(left) !== 2 || on(right) !== 1) return `A blow on the left was answered ${on(left) - 1} times on the left and ${on(right) - 1} on the right`;
   }),
-  'a homeward fire strikes what is between, costs nothing, and comes once': rule('recall', ({ hero, dummy, run, on }) => {
+  'a homeward fire strikes what is between, costs nothing, and comes once': rule('homefire', ({ hero, dummy, run, on }) => {
     hero.act('watchfire'); run(1);
     hero.pos.z -= 6;
     const between = dummy(0, -2.6), energy = (hero.energy.current = 10), waits = 8;

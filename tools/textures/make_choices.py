@@ -173,7 +173,7 @@ def twin():
     return b
 
 
-def recall():
+def homefire():
     """The bowl stays behind, empty, and its fire is on the way."""
     b = ground(48, *DEEP)
     legs, body = bowl(0.70, 0.52, 0.52)
@@ -300,7 +300,7 @@ def in_the_thick():
 
 
 CHOICES = {"sweep": sweeping, "unbroken": unbroken, "hearth": hearth, "twice": twice, "fan": fan, "homing": homing, "mend": mend, "carry": carry, "shower": shower, "draw": drawing,
-           "twin": twin, "recall": recall, "charge": charge, "escape": escape, "touch.alight": alight, "touch.held": held, "touch.marked": marked, "follow.burst": burst, "follow.break": snapped, "follow.quicken": quicken,
+           "twin": twin, "homefire": homefire, "charge": charge, "escape": escape, "touch.alight": alight, "touch.held": held, "touch.marked": marked, "follow.burst": burst, "follow.break": snapped, "follow.quicken": quicken,
            "heart.rhythm": rhythm, "heart.closecall": close_call, "heart.overflow": overflow, "heart.rooted": rooted, "heart.momentum": momentum, "heart.thick": in_the_thick}
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@ const SETS = {
   draw: { acts: [[0, 'star', 4]], times: [0.4, 0.7, 1.0, 1.2], ahead: 3, zoom: 0.62 },
   watchfire: { acts: [[0, 'watchfire'], [0.7, 'attack'], [1.0, 'attack']], times: [0.1, 0.17, 0.24, 0.4, 0.95, 1.02, 1.3, 2.4], zoom: 0.5 },
   twin: { acts: [[0, 'watchfire'], [0.7, 'attack']], times: [0.17, 0.24, 0.5, 0.95], zoom: 0.55 },
-  recall: { acts: [[0, 'watchfire'], [1.2, 'watchfire']], times: [0.6, 1.24, 1.3, 1.36], back: 0.35, zoom: 0.62, ahead: 0 },
+  homefire: { acts: [[0, 'watchfire'], [1.2, 'watchfire']], times: [0.6, 1.24, 1.3, 1.36], back: 0.35, zoom: 0.62, ahead: 0 },
   charge: { acts: [[0, 'roll']], times: [0.12, 0.22, 0.34, 0.5] },
   escape: { acts: [[0, 'roll']], times: [0.15, 0.22, 0.32, 0.45], dodged: 0.1 },
 };

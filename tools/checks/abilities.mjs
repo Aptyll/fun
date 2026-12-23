@@ -218,6 +218,14 @@ export default {
     const long = count(12);
     if (long < 2 || long > 4) return `In the next twelve seconds it was used ${long} times`;
   }),
+  'no two classes give the same id to different shapes, since saves and pictures go by it': () => {
+    const names = {};
+    for (const { name, abilities } of Object.values(fun.classes)) for (const { id, name: shape } of abilities.flatMap((a) => a.forms)) {
+      names[id] ??= shape;
+      if (names[id] !== shape) return `"${id}" is ${names[id]}, and for the ${name} it is ${shape}`;
+    }
+    return names.homefire && names.recall ? undefined : 'The list of shapes is empty or incomplete';
+  },
   // Texts below are saves as earlier versions wrote them. Never edit one: add a new one when the format changes.
   'ability choices saved by earlier versions still load in full': () => {
     const { forms } = fun.hero;
