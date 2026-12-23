@@ -5,6 +5,7 @@ import { Builder, canopy, col, grassMaterial, leafMaterial, shuffle, tagged, tuf
 import { block, edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth, TELEPORTER } from '../../world/layout';
 import { instanced, place, type Placement } from '../../world/scatter';
 import { barkMaterial, needleMaterial, pine, trunk } from './pines';
+import { trodden } from './finds';
 import { BELL, CABIN, FALL, ICE, lakeDist, LAMPS } from './plan';
 
 /** Kind, x, z, size, turn. */
@@ -37,7 +38,7 @@ function growth(A: Assets): THREE.Object3D[] {
   const r = rng(610), low: Placement[][] = [[], [], []];
   for (let i = 0; i < 5200; i++) {
     const x = -37 + r() * 75, z = -19 + r() * 38, e = edgeDist(x, z), p = pathDist(x, z), l = lakeDist(x, z);
-    if (e < 0.9 || p < 0.6 || l < 0.9 || Math.hypot(x - CABIN.x, z - CABIN.z) < 4.6) continue;
+    if (e < 0.9 || p < 0.6 || l < 0.9 || trodden(x, z) > 0.1 || Math.hypot(x - CABIN.x, z - CABIN.z) < 4.6) continue;
     const want = smooth(0.56, 0.72, fbm2(x * 0.28, z * 0.28, 255)) * 0.30 + smooth(2.2, 0.9, l) * 0.05 + smooth(2.4, 0.8, e) * 0.05;
     if (r() > want * 0.5) continue;
     low[r() < 0.48 ? 0 : r() < 0.6 ? 1 : 2].push({ m: place(x, heightAt(x, z) - 0.08, z, r() * 6.28, 0.7 + r() * 0.55) });
@@ -51,7 +52,7 @@ function growth(A: Assets): THREE.Object3D[] {
   const straw: Placement[] = [], reeds: Placement[] = [], c1 = col('#a98d62'), c2 = col('#7d6a58'), frost = col('#c9d2df');
   for (let x = -37; x < 38; x += 0.34) for (let z = -19; z < 19; z += 0.34) {
     const wx = x + (r() - 0.5) * 0.4, wz = z + (r() - 0.5) * 0.4, l = lakeDist(wx, wz), p = pathDist(wx, wz);
-    if (edgeDist(wx, wz) < 0.4 || l < 0.15) continue;
+    if (edgeDist(wx, wz) < 0.4 || l < 0.15 || trodden(wx, wz) > 0.5) continue;
     const n = fbm2(wx * 0.32, wz * 0.32, 261), c = c1.clone().lerp(c2, r()).lerp(frost, r() * 0.55);
     if (l < 2.4 && r() < smooth(2.4, 0.3, l) * smooth(0.45, 0.6, noise2(wx * 0.5, wz * 0.5, 262)) * 0.75) reeds.push({ m: place(wx, heightAt(wx, wz) - 0.05, wz, r() * 6.28, 0.85 + r() * 0.6), c });
     else if (p > -0.4 && r() < smooth(0.54, 0.74, n) * 0.5 + smooth(1.6, 0.2, p) * 0.10) straw.push({ m: place(wx, heightAt(wx, wz) - 0.06, wz, r() * 6.28, 0.7 + r() * 0.6), c });
