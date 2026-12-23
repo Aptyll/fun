@@ -32,14 +32,16 @@ import { type Find, Props } from './props/props';
 import { read, write } from './game/save';
 import { found } from './props/found';
 import { Fall } from './game/fall';
-import { onSetting } from './game/settings';
+import { onSetting, set, settings } from './game/settings';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
+import { buttons, keys } from './input/bindings';
 import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { Input } from './input/input';
 import { Quests } from './quests/quests';
-import { Caption } from './ui/caption';
+import { ID as ROAD } from './quests/road';
+import { Caption, travelled } from './ui/caption';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
 import * as loading from './ui/loading';
@@ -139,7 +141,7 @@ async function start() {
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
-  const skills = new SkillRow(hero, [{ move: 'whirl', key: 'Q' }, { move: 'leap', key: 'E' }, { move: 'wave', key: 'R' }], document.querySelector('#health')!);
+  const skills = new SkillRow(hero, [{ move: 'whirl' }, { move: 'leap' }, { move: 'wave' }], document.querySelector('#health')!);
   let home = spawn; // where the hero comes back after falling
   const fall = new Fall(fight, hero, () => {
     hero.place(home.x, home.z, home.heading);
@@ -188,7 +190,7 @@ async function start() {
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
     if (busy()) return; // keys belong to the open screen
-    if (e.repeat) return;
+    if (e.repeat || keys.use(e.code)) return; // a key the player chose does only that
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
     if (!query.has('debug')) return;
     if (e.code === 'KeyU') world.sky.nextHour(); // to try the light and weather
@@ -277,10 +279,19 @@ async function start() {
     travelling = false;
     loading.lift();
   };
+  // in a new game the first teleporter sleeps until a road lamp burns, so the road is seen before the way out
+  const free = still || preview !== null || query.has('map') || travelled();
+  const woken = () => free || world.map !== FIRST || quests!.log.of(ROAD).found.length > 0;
   const portal = (dt: number) => {
     if (preview || after(world.map) === world.map) return;
+    const wake = woken();
+    world.awake = THREE.MathUtils.clamp(world.awake + (wake || title?.share === 1 ? dt : -dt) / 2.5, 0, 1); // still bright behind the title
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7 && !hero.down;
     if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
+    if (!wake) {
+      if (d < 1.7 && !hero.down && !title) { sign.textContent = 'Light a lamp on the road to wake it'; sign.style.opacity = '1'; } else if (d > 1.7) sign.style.opacity = '0';
+      return;
+    }
     if (on && world.charge === 0) { sign.textContent = `To ${after(world.map).name}`; sign.style.opacity = '1'; }
     if (!on && armed && world.charge > 0) sign.style.opacity = '0';
     world.charge = THREE.MathUtils.clamp(world.charge + (on ? dt / 1.5 : -dt * 2), 0, 1);
@@ -291,7 +302,7 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, loot, enemies, boss, preview, camera, sun, quality, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, loot, enemies, boss, preview, camera, sun, quality, U, tick, keys, buttons, settings, set,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -344,6 +355,7 @@ async function start() {
   menuSounds();
   const action = new ActionSounds(hero, fight);
   const music = new Music();
+  music.visit(world.map.id); // before the first sound, so another map's music isn't fetched for nothing
   scoreBoss(music);
   soundBoss(() => boss.place);
   music.follow(fight);
@@ -364,7 +376,7 @@ async function start() {
   let title: Title | null = null;
   if (preview || query.has('map') || query.has('play')) begin();
   else {
-    title = new Title(begin);
+    title = new Title(begin, input);
     hero.place(Title.hero.x, Title.hero.z, Title.hero.heading);
     focus.set(hero.pos.x, 0.8, hero.pos.z);
   }
@@ -378,7 +390,7 @@ async function start() {
     last = now;
     requestAnimationFrame(loop);
     music.visit(world.map.id);
-    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') });
+    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') }, world.awake);
     if (travelling) { quality.pause(); return; }
     if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));
