@@ -359,15 +359,14 @@ export class Snuffer extends Boss<ClipName> {
     return { wick: V(rested.x, floorAt(rested.x, rested.z) + WICK, rested.z), setLight: (k) => { light = THREE.MathUtils.clamp(k, 0, 1); }, setRound: (k) => { round = k; } };
   }
 
-  /** The hero fell or walked off: it goes back to its post, whole again. */
+  /** The hero fell or walked off: it goes back to its post and mends. */
   leave() {
     if (!this.fighting) return;
     this.calmDown();
     this.act = null; this.ease(0.4);
     this.state = 'leave'; this.shut = false;
     this.bar.show(false);
-    this.health.heal(this.health.max);
-    this.part = 0;
+    this.mend();
     for (const l of this.lamps) l.lit = true;
     this.tell('reset');
   }

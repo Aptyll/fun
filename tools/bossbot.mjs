@@ -21,7 +21,9 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
     }
     Object.assign(log, { hits: {}, moves: {} });
     hero.health.heal(1000);
+    b.felled = false; // every fight here starts from the beginning
     if (b.state !== 'asleep') { b.leave(); hero.place(...far, -1.6); for (let i = 0; i < 1500 && b.state !== 'asleep'; i++) { clock += dt; b.update(dt, clock); } b.wary = false; }
+    b.part = 0; b.health.heal(1e9);
     hero.place(...near, -1.6);
     const from = clock, parts = [], fears = {};
     let openTime = 0, part = -1, low = 100, stuck = 0;

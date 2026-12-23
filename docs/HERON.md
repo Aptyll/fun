@@ -19,7 +19,7 @@ The Gatewarden is about dodging big swings and the Great Snuffer about light. Th
 | Drink | its bill goes under | hit it hard, or it mends. Hit hard enough, it chokes and stands open |
 
 Part 1 is dry. In part 2 (70% health) every stone stays above the flood. In part 3 (36%) the water is deeper and only the tall pair is dry, it dives twice and
-the jet comes back. If the hero falls it mends in full.
+the jet comes back. If the hero falls it mends, but a beaten part stays beaten.
 
 ## Where things are
 

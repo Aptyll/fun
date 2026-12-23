@@ -64,7 +64,7 @@ export default {
     sheepRun(3);
     hero.place(-1, 17, 0);
     if (!sheepRun(40, () => b.state === 'asleep')) return `It never went back to rest (${b.state})`;
-    if (b.health.ratio < 1) return 'It rested without mending';
+    if (Math.abs(b.health.ratio - (b.part ? b.parts[b.part - 1] : 1)) > 0.001) return `It rested in part ${b.part + 1} with ${Math.round(b.health.ratio * 100)}% health`;
     if (BLOCKERS.length !== before) return `${BLOCKERS.length - before} holes were left in the way`;
     sheepRun(10);
     if (hero.down) return 'The hero stayed down';
