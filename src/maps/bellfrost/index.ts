@@ -5,6 +5,7 @@ import { dusty } from '../../world/paving';
 import { Tracks } from '../../world/tracks';
 import { GROUND_COLOR, type GroundPaint, type Rect } from '../../world/terrain';
 import type { MapDef } from '../map';
+import { FIND_POOLS, FINDS } from './finds';
 import { buildLake, ICE_LOOK } from './ice';
 import { BELL, CABIN, CRAGS, LAMPS, LAYOUT, ROADS, SUN_POOLS } from './plan';
 import { buildProps, farPine } from './props';
@@ -37,7 +38,7 @@ export const bellfrost: MapDef = {
   spawn: { x: -27.4, z: -1.4, heading: 1.4 }, arrive: { x: -27.6, z: -1.5, heading: 1.4 },
   lamps: LAMPS, lampReach: [0.76, 1.95],
   fires: [[BELL[0] - 0.3, 2.5, BELL[1] + 2.5], [CABIN.x + 0.4, 1.5, CABIN.z + 3.5]],
-  pools: SUN_POOLS, ground, edgeFrom: [-0.66, 0.42, -0.62],
+  pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, edgeFrom: [-0.66, 0.42, -0.62],
   mood: {
     sunDir: [-0.66, 0.80, -0.36], sun: rgb(1.0, 0.68, 0.42), sunPower: 5.4,
     sky: rgb(0.19, 0.37, 1.05), bounce: rgb(0.20, 0.29, 0.62), skyPower: 1.05,
@@ -61,7 +62,7 @@ export const bellfrost: MapDef = {
           normal = normalize(normal + (viewMatrix*vec4(g.x, 0.0, g.y, 0.0)).xyz*0.9);
         }`,
       },
-      stone: { snow: 0.80, color: cool(0.55) }, cliffs: { snow: 0.78, color: cool(0.40) + 'diffuseColor.rgb *= 1.45;' }, machines: { snow: 0.62 }, trees: { snow: 0.7 },
+      stone: { snow: 0.80, color: cool(0.55) }, cliffs: { snow: 0.78, color: cool(0.40) + 'diffuseColor.rgb *= 1.45;' }, machines: { snow: 0.62 }, trees: { snow: 0.7 }, props: { snow: 0.5 },
       canyon: { snow: 0.70, color: `{
         vec2 q = vec2(vWPos.x + vWPos.z*0.8, vWPos.y*0.55 + (vWPos.z - vWPos.x)*0.5);
         float d1 = texture2D(uNoise, q*0.11).r, d2 = texture2D(uNoise, q.yx*0.27).g, d3 = texture2D(uNoise, q*0.75).r;
