@@ -145,6 +145,9 @@ export class Telegraphs {
     return w;
   }
 
+  /** Whether a blow is announced within `reach` metres of a point. */
+  near(p: THREE.Vector3, reach: number) { return this.live.some((w) => this.time < w.end && w.gone > this.time && w.at.distanceTo(p) < reach); }
+
   /** Removes all of them at once, for example on travel. */
   clear() { this.live.length = 0; }
 
