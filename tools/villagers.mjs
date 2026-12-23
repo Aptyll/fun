@@ -1,5 +1,5 @@
 // Contact sheets of the villagers in the game, close up: how they stand, walk, feel and gesture. Needs a running `npm run dev`.
-// Usage: node tools/villagers.mjs line|faces|gestures|walk|carry|pair|embrace|poses [--who=nell,posy] [--map=amber] [--out=shots] [--size=420x420] [--grey]
+// Usage: node tools/villagers.mjs line|faces|gestures|walk|carry|sew|pair|embrace|poses [--who=nell,posy] [--map=amber] [--out=shots] [--size=420x420] [--grey]
 import { flags, names, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
 
 const kinds = names.length ? names : ['line'], out = flags.out ?? 'shots';
@@ -99,6 +99,13 @@ const make = {
     only('linden'); linden.carry(lamp, 'hang'); linden.work('lantern'); show(5, linden, 'lantern'); linden.drop(lamp);
     only('nell'); nell.carry(apples, 'both'); nell.work('basket'); show(6, nell, 'basket');
     nell.walkTo(nell.pos.x, nell.pos.z + 5); show(7, nell, 'walking with it');
+  },
+  /** Nib sews with a needle as long as her arm: eight moments of one stitch. */
+  sew: async () => {
+    const { cast, open, snap, run, look, only } = window.kit, { thing } = await import('/src/villagers/things.ts'), { nib } = cast;
+    open(8, 4); only('nib');
+    nib.carry(await thing('needle'), 'along'); nib.be('sit', 0.3); nib.work('sew'); run(1.2);
+    for (let i = 0; i < 8; i++) { run(0.4); look(nib.pos.clone().setY(nib.pos.y + 0.5), 3.6, 1.0, 0.15); snap(i); }
   },
   /** Hale and Nib with a roof rib between them, straight on and round a corner. */
   pair: async () => {
