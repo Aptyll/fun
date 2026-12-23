@@ -5,6 +5,7 @@ import { Tracks } from '../../world/tracks';
 import type { MapDef } from '../map';
 import { buildAir } from './air';
 import { ENCOUNTERS } from './encounters';
+import { FIND_POOLS, FINDS } from './finds';
 import { CRAGS, LAMPS, LAYOUT, SUN_POOLS } from './plan';
 import { buildPlants } from './plants';
 import { buildRocks } from './rocks';
@@ -21,7 +22,7 @@ export const reach: MapDef = {
   id: 'reach', name: 'Golden Reach', loading: 'Waiting for the wind to drop',
   layout: LAYOUT, edgeFrom: [0.78, 0.4, 0.1], bounds: BOUNDS, sunRect: [-72, -36, 112, 72],
   spawn: { x: 3.2, z: -2.6, heading: -0.8 }, arrive: { x: 4.5, z: -3.7, heading: -0.8 },
-  lamps: LAMPS, pools: SUN_POOLS, ground, footing: { open: 'sand' }, wildlife: WILDLIFE, encounters: ENCOUNTERS,
+  lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS], props: FINDS, ground, footing: { open: 'sand' }, wildlife: WILDLIFE, encounters: ENCOUNTERS,
   mood: {
     sunDir: [0.78, 0.56, 0.30], sun: rgb(1.0, 0.76, 0.48), sunPower: 5.7,
     sky: rgb(0.38, 0.42, 0.98), bounce: rgb(0.50, 0.27, 0.20), skyPower: 0.74,
