@@ -25,8 +25,7 @@ jobs:
         browser: [edge, chrome, firefox]
         part: [play, sizes, maps] # these machines have no graphics card, so the three parts share the wait
         include: # Mac machines have one, but there are few of them
-          - { on: macos, browser: safari, part: '' }
-          - { on: macos, browser: safari, part: '', label: macos-15-intel }
+          - { on: macos, browser: safari, part: '', label: macos-15-intel } # a second kind of Mac, which is free more often
           - { on: macos, browser: chrome, part: '' }
           - { on: macos, browser: firefox, part: '' }
     runs-on: ${{ matrix.label || format('{0}-latest', matrix.on) }}
@@ -45,8 +44,6 @@ jobs:
           NO_DRAW: ${{ matrix.on == 'windows' && '1' || '' }}
           NO_SPEAKERS: ${{ matrix.on == 'windows' && matrix.browser == 'firefox' && '1' || '' }}
           SOFTWARE_GL: ${{ matrix.on == 'windows' && matrix.browser == 'firefox' && '1' || '' }}
-      - run: for f in title settings size-1280x720 map-autumn map-glasswood; do for g in shots/browsers/safari/$f.*; do sips -s format jpeg -s formatOptions 60 -Z 900 "$g" --out /tmp/p.jpg >/dev/null; echo "PIC $f $(base64 -i /tmp/p.jpg | tr -d '\n')"; done; done # temporary
-        if: always() && matrix.browser == 'safari'
       - uses: actions/upload-artifact@v7
         if: always()
         with:
