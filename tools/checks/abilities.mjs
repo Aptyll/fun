@@ -106,4 +106,30 @@ export default {
       if (forms.spare !== 1) return 'A damaged save gave the wrong number of choices';
     } finally { forms.keep = () => {}; forms.fill(null); }
   },
+  // Texts below are saves as earlier versions wrote them. Never edit one: add a new one when the format changes.
+  'ability choices saved by earlier versions still load in full': () => {
+    const { forms } = fun.hero;
+    try {
+      for (const text of [
+        '{"earned":1500,"picked":{"whirl":"sweep","leap":"twice","roll":"escape"}}',
+        '{"version":1,"earned":1500,"picked":{"whirl":"sweep","leap":"twice","roll":"escape"}}',
+        '{"earned":100,"picked":{"whirl":"sweep","leap":"twice","roll":"escape"}}', // earned when choices opened sooner
+      ]) {
+        forms.fill(JSON.parse(text));
+        if (!['sweep', 'twice', 'escape'].every((id) => forms.has(id)) || forms.spare !== 0) return `${text} came back incomplete`;
+      }
+    } finally { forms.fill(null); }
+  },
+  'ability choices from a newer version wait until it is back': () => {
+    const { forms } = fun.hero, { keep } = forms;
+    try {
+      let saved;
+      forms.keep = (all) => { saved = all; };
+      forms.fill({ version: 2, earned: 5000, picked: { whirl: 'sweep', wave: 'spiral', shield: 'wide' } });
+      forms.learn(10);
+      if (saved.picked.wave !== 'spiral' || saved.picked.shield !== 'wide' || saved.earned !== 5010) return `Saving dropped them: ${JSON.stringify(saved)}`;
+      forms.pick('fan');
+      if (saved.picked.wave !== 'fan' || saved.picked.shield !== 'wide') return `A new choice did not take its place: ${JSON.stringify(saved)}`;
+    } finally { forms.keep = keep; forms.fill(null); }
+  },
 };
