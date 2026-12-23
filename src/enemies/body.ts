@@ -5,7 +5,7 @@ import { openModel } from '../world/model';
 // The jointed body every enemy shares: rigid parts from a model's node tree, two-bone limbs that reach for a point,
 // feet that stay planted until they step, and falling apart into those same parts when beaten.
 
-interface Joint { name: string; parent: number; at: THREE.Vector3; mid: THREE.Vector3; size: number; low: THREE.Vector3 }
+interface Joint { name: string; parent: number; at: THREE.Vector3; mid: THREE.Vector3; size: number; low: THREE.Vector3; faces: [number, number] }
 export interface Model { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; joints: Joint[]; marks: Record<string, { bone: string; at: THREE.Vector3 }>; reach: number }
 
 const models = new Map<string, Promise<Model>>();
@@ -29,7 +29,7 @@ async function download(name: string): Promise<Model> {
       let n = 0;
       for (let i = 0; i < P.count; i++) if (v.fromBufferAttribute(P, i).y < box.min.y + 0.05) { low.add(v); n++; }
       low.divideScalar(n).setY(box.min.y);
-      joints.push({ name: o.name, parent, at, mid: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()).length(), low });
+      joints.push({ name: o.name, parent, at, mid: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()).length(), low, faces: [0, 0] });
       meshes.push(o);
       parent = joints.length - 1;
     } else if (o.name.startsWith('fx_') && parent >= 0) marks[o.name] = { bone: joints[parent].name, at: at.sub(joints[parent].at) };
@@ -53,6 +53,7 @@ async function download(name: string): Promise<Model> {
       reach = Math.max(reach, Math.hypot(x, y, z));
     }
     for (let i = 0; i < I.count; i++) index[i0 + i] = I.getX(i) + v0;
+    joints[b].faces = [i0, I.count];
     v0 += P.count; i0 += I.count;
     G.dispose();
   });
@@ -101,6 +102,8 @@ function outline(strength: { value: number }) {
 export interface Part { bone: THREE.Bone; rest: THREE.Vector3; joint: Joint }
 interface Limb { upper: Part; lower: Part; a: THREE.Vector3; b: THREE.Vector3; pole: THREE.Vector3; la: number; lb: number }
 interface Chunk { part: Part; p: THREE.Vector3; v: THREE.Vector3; w: THREE.Vector3; mid: THREE.Vector3; r: number; brief: boolean; hidden: boolean }
+
+const alone = new WeakMap<Joint, THREE.BufferGeometry>(); // one part of a model, sharing its data
 
 const HIDDEN = 1e-3; // scale of a part nobody should see; 0 would break its matrix
 export const GLOW = 3.2; // brightness of eyes and lights at rest
@@ -151,6 +154,19 @@ export class Body {
   /** 0 blends into the scenery, 1 has a thin light line around it. */
   get outlined() { return this.awake.value; }
   set outlined(k: number) { this.awake.value = k; this.line.visible = k > 0.02; }
+
+  /** Draws nothing but this part, at a fraction of the cost, for a disguise that shows no more. Null draws everything again. */
+  only(name: string | null) {
+    const { geo } = this.model;
+    if (!name) { this.mesh.geometry = geo; return; }
+    const { joint } = this.parts[name];
+    let g = alone.get(joint);
+    if (!g) {
+      alone.set(joint, (g = new THREE.BufferGeometry()));
+      g.setIndex(geo.index); Object.assign(g.attributes, geo.attributes); g.setDrawRange(...joint.faces);
+    }
+    this.mesh.geometry = g;
+  }
 
   set glow(k: number) { this.mat.emissiveIntensity = GLOW * k; }
 

@@ -34,6 +34,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/render/shadow.ts` | Sun shadows: still scenery is drawn once and kept, moving things every frame |
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
 | `src/maps/` | One folder per map. `map.ts` says what a map consists of; `autumn/plan.ts` holds the outline, paths, sun pools, lamps and crags |
+| `src/maps/bellfrost/` | Bellfrost. `plan.ts` holds the outline, lanterns, far crags and the lit road below; `sky.ts` its day, with northern lights in the ice at night. Its cliffs and the snow lying on every stone, roof and rail are models from `tools/blender/peaks.py`; run `peaks.py caps` again after changing the stone, frost or machines kit |
 | `src/maps/moonwater/` | Moonwater Gardens. `plan.ts` holds terraces, pools and stairs on the garden's own axes; `water.ts` draws the mirror water and falls, and can be reused with other pools |
 | `src/sky/` | Time of day and weather: blends a map's moods in place. A map lists its hours and weather in `sky`; `?time=night&weather=rain,fog` holds them. Read `world.sky.weather` and `world.sky.share('night')` to follow along |
 | `src/world/world.ts` | Builds the current map and frees it on travel. Standing on the teleporter goes to the next map in `src/maps/index.ts` |
@@ -52,6 +53,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |
 | `src/hero/gait.ts` | Walk, run, sidestep and backpedal, driven by real speed so planted feet stay put |
 | `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging tail of the hood |
+| `src/hero/forms.ts`, `formplay.ts`, `formfx.ts` | Ability forms: the two ways each ability can grow and when choices open; what they do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K, or the right stick pressed in) |
 | `src/hero/cloth.ts` | Cape, coat tails and tabard simulation |
 | `src/hero/effects.ts` | Slam burst, eye glow and the embers the hero sheds in a fight |
 | `src/folk/` | Friendly characters: `folk.ts` moves them, one file each for their looks and their lines |
@@ -63,7 +65,8 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/loot/gear.ts` | What the hero wears and carries, melting and strengthening, saved between visits |
 | `src/loot/loot.ts` | Drops: chances by foe, luck that builds up, names on approach, pickup. Anything can call `loot.drop(at, { best: 'rare' })` |
 | `src/loot/look.ts` | How gear looks on the ground, on the hero (blade, cape dye, plate tint) and as a picture |
-| `src/ui/gearscreen.ts` | The gear screen: compare, wear, melt, strengthen |
+| `src/loot/compare.ts`, `tidy.ts` | Whether an item is better for the hero, and the bag's order and what in it can go |
+| `src/ui/gearscreen.ts` | The gear screen: compare, try on, wear, melt one or several, sort, strengthen |
 | `src/game/save.ts` | Saved progress, one named section per part of the game |
 | `src/game/stats.ts` | The hero's numbers: base values plus named bonuses from gear and upgrades |
 | `src/game/ground.ts` | Walking: standing height, and moving around props, bodies and the cliff edge |
@@ -97,10 +100,12 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/check.mjs` | The automatic check on every pull request: starts, walks, attacks, crosses every map, download size. Rules live in `tools/checks/` |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison; `--map=bellfrost` for another map |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
+| `tools/abilities.mjs` | Contact sheets of every ability form among enemies |
 | `tools/quest.mjs` | Plays the first quest from start to finish, checks each step and takes pictures |
 | `tools/fight.mjs` | Plays and photographs fights with a scripted hero, or prints how they went |
 | `tools/boss.mjs`, `bossbot.mjs` | Contact sheets of each boss move, and a test player that fights it many times and prints how it went |
 | `tools/gamepad.mjs` | Checks controller support with a simulated controller |
+| `tools/gear.mjs` | The gear screen with a full bag, in several states and sizes |
 | `tools/arms.mjs` | Each item held, shouldered and lying under its loot beam |
 | `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |
 
@@ -133,10 +138,12 @@ Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps
 
 ## Music
 
-Five original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
+Six original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
 one, built on the same call upside down. *Sparks on the Road* is the fight theme: Amber Road's waltz at a gallop, in two layers that the game
 fades between as a fight grows. *The Gatewarden* is the boss: the upside-down call as something heavy and sad, in three parts, with an ending
 where both forms of the tune meet. *One Flame* is the ending, written second by second to its scene.
+*First Light* is Bellfrost's own theme, a slow carol on the same call. Maps are given their pieces in `WALKS` at the top of `src/audio/music.ts`, and a
+map's theme downloads only on that map. Maps without one share Amber Road and Above the Mist.
 
 `src/audio/music.ts` moves between them. Fights start on the next beat of the exploration piece and leave at the end of a bar. The game calls
 `music.fight(heat)` every frame while the hero is hunted (blows count by themselves), `music.won()` when the last enemy falls, and

@@ -9,6 +9,7 @@ export const PADCROAK: Nature = {
 };
 
 const AIM = 0.55, SWELL = 0.95, SHOOT = 0.12, LONG = 7.6; // tongue: follows the hero, whole warning, time in flight, metres
+const CLIMB = 1.5; // metres up or down its tongue still reaches, so nobody is safe on the bridge
 const REEL = 0.3, STUCK = 1.4; // seconds to pull in, and to get an empty tongue back
 const SQUAT = 0.72, FOLLOW = 0.3, FLIGHT = 0.36, SPLAT = 1.05; // belly flop
 const HOP = 0.36;
@@ -20,7 +21,7 @@ export class Padcroak extends Enemy {
   protected puffs = 3;
   private feet: Feet;
   private spin: number; private wait: number; private flopWait = 0.5; private pause = 0.3; private hop = 0; private dir = new THREE.Vector3();
-  private from = new THREE.Vector3(); private to = new THREE.Vector3(); private air = 0; private caught = false;
+  private from = new THREE.Vector3(); private to = new THREE.Vector3(); private air = 0; private caught = false; private slope = 0;
   // eased pose values
   private hide = 1; private swell = 0; private gape = 0; private squash = 0; private tilt = 0; private long = 0; private bright = 0;
 
@@ -63,7 +64,7 @@ export class Padcroak extends Enemy {
         if (hero.down) { this.wait = 1; break; }
         if (d < 2.6 && this.flopWait < 0 && this.arena.turn(this, [SQUAT + FLIGHT])) { this.squat(); break; }
         if (d > 3 && d < LONG - 0.6 && this.wait < 0) {
-          if (Math.abs(hero.pos.y - this.pos.y) < 0.7 && clearWay(this.pos, hero.pos, 0.2) && this.arena.turn(this, [SWELL])) {
+          if (Math.abs(hero.pos.y - this.pos.y) < CLIMB && clearWay(this.pos, hero.pos, 0.2) && this.arena.turn(this, [SWELL])) {
             this.go('swell');
             this.warning = warnings.start({ shape: 'lane', length: LONG, width: 1.05 }, this.pos, facing, SWELL);
             break;
@@ -80,7 +81,7 @@ export class Padcroak extends Enemy {
         break;
       }
       case 'swell':
-        if (this.age < AIM) { this.face = facing; if (this.warning) { this.warning.heading = this.heading; this.warning.at.copy(this.pos); } }
+        if (this.age < AIM) { this.face = facing; this.slope = (hero.pos.y - this.pos.y) / Math.max(1, d); if (this.warning) { this.warning.heading = this.heading; this.warning.at.copy(this.pos); } }
         if (this.age >= SWELL) {
           this.voice.say('enemy.padcroak.tongue');
           this.caught = !!this.warning?.covers(hero.pos, hero.radius * 0.5);
@@ -154,6 +155,9 @@ export class Padcroak extends Enemy {
     const swell = state === 'swell' ? ease(0, SWELL * 0.75, age) : 0, squat = state === 'squat' ? ease(0, 0.35, age) : 0, flop = state === 'flop', flat = state === 'splat' ? 1 - ease(SPLAT - 0.3, SPLAT, age) : 0;
     const out = state === 'reel' || state === 'stuck', hit = state === 'stagger' ? 1 - ease(0.1, 0.5, age) : 0;
     this.hide = damp(this.hide, asleep ? 1 : 0, asleep ? 4 : 13, dt);
+    const flatPad = asleep && this.hide > 0.97; // no more than its pad to see, and no shadow to speak of
+    body.only(flatPad ? 'pad' : null);
+    body.mesh.castShadow = !flatPad;
     this.swell = damp(this.swell, swell, swell ? 10 : 22, dt);
     this.gape = damp(this.gape, out ? 1 : (state === 'swell' && age > SWELL - SHOOT ? 1 : 0) + (flop ? 0.5 : 0) + hit * 0.4, 32, dt);
     this.squash = damp(this.squash, squat * 0.8 + flat + hit * 0.3, 20, dt);
@@ -176,7 +180,7 @@ export class Padcroak extends Enemy {
     const shot = state === 'swell' ? ease(SWELL - SHOOT, SWELL, age) * LONG : state === 'reel' ? this.long * (1 - ease(0, REEL, age)) : state === 'stuck' ? LONG * (1 - ease(STUCK - 0.35, STUCK, age)) : 0;
     if (shot > 0.3) {
       body.root.updateMatrixWorld(true);
-      const m = body.root.worldToLocal(body.point('fx_mouth', Q)).add(P.set(0, 0, -0.2)), limp = state === 'stuck' ? ease(0.05, 0.4, age) : 0, len = shot / s, drop = Math.min(m.y - 0.08, 0.2 + limp), pitch = Math.asin(Math.min(1, drop / len)), wave = limp * Math.sin(t * 9) * 0.03;
+      const m = body.root.worldToLocal(body.point('fx_mouth', Q)).add(P.set(0, 0, -0.2)), limp = state === 'stuck' ? ease(0.05, 0.4, age) : 0, len = shot / s, drop = Math.min(m.y - 0.08, 0.2 + limp) - this.slope * len, pitch = Math.asin(THREE.MathUtils.clamp(drop / len, -1, 1)), wave = limp * Math.sin(t * 9) * 0.03;
       const T = body.parts.tongue, E = body.parts.tongue_tip;
       body.pose('tongue', pitch, wave); T.bone.position.copy(m); T.bone.scale.set(1 - limp * 0.2, 1, len);
       body.pose('tongue_tip', pitch * (1 - limp), wave); E.bone.position.set(m.x + Math.sin(wave) * len, m.y - drop, m.z + Math.cos(pitch) * len - 0.05);

@@ -9,10 +9,10 @@ import { instanced, place, type Placement } from '../../world/scatter';
 import { trodden } from './finds';
 import { at, type Bloom, built, CYAN, drained, GATE, LOWER, ROSE, pool, POOLS, RUNS, TURN, UPPER, URNS, uv, VIOLET, waterLevel } from './plan';
 
-const BLOSSOM: Palette = { gap: col('#1b1230'), deep: col('#54306e'), mid: col('#a765ad'), top: col('#e9aedb'), accent: col('#fff0fb') };
-const WILLOW: Palette = { gap: col('#06141a'), deep: col('#12424a'), mid: col('#2c7a74'), top: col('#79c4ae'), accent: col('#c6f2dc') };
-const HEDGE: Palette = { gap: col('#05120f'), deep: col('#123a33'), mid: col('#276a50'), top: col('#58a076'), accent: col('#a4d8a4') };
-const WISTERIA: Palette = { gap: col('#140d2c'), deep: col('#3a2a80'), mid: col('#7258c8'), top: col('#b7a2f4'), accent: col('#ece4ff') };
+export const BLOSSOM: Palette = { gap: col('#1b1230'), deep: col('#54306e'), mid: col('#a765ad'), top: col('#e9aedb'), accent: col('#fff0fb') };
+export const WILLOW: Palette = { gap: col('#06141a'), deep: col('#12424a'), mid: col('#2c7a74'), top: col('#79c4ae'), accent: col('#c6f2dc') };
+export const HEDGE: Palette = { gap: col('#05120f'), deep: col('#123a33'), mid: col('#276a50'), top: col('#58a076'), accent: col('#a4d8a4') };
+export const WISTERIA: Palette = { gap: col('#140d2c'), deep: col('#3a2a80'), mid: col('#7258c8'), top: col('#b7a2f4'), accent: col('#ece4ff') };
 
 interface Tree { k: 'treeA' | 'treeB' | 'treeC'; u: number; v: number; s: number; ry: number; willow?: boolean }
 export const TREES: Tree[] = [
@@ -173,7 +173,7 @@ function star(): THREE.BufferGeometry {
 }
 
 /** Curtains of leaves or blossom hanging below a crown: cards from the spray atlas, chained tip to tail. */
-function strands(pads: Pad[], pal: Palette, seed: number, per: number, len: [number, number], wide: number, arch = 0.26): THREE.BufferGeometry {
+export function strands(pads: Pad[], pal: Palette, seed: number, per: number, len: [number, number], wide: number, arch = 0.26): THREE.BufferGeometry {
   const b = new Builder(), r = rng(seed), c = new THREE.Color(), side = new THREE.Vector3(), down = new THREE.Vector3();
   for (const [px, py, pz, pr, ph] of pads) {
     const n = Math.round(pr * per);
@@ -287,7 +287,7 @@ export function buildPlants(A: Assets): THREE.Group {
   root.add(instanced(canopy(box, HEDGE, 71, 150, 0.2), leafMat, hedges), instanced(canopy([[0, 0.55, 0, 0.68, 0.6]], HEDGE, 72, 150, 0.18), leafMat, balls));
 
   // --- grass and reeds
-  const geos = [flat(tuft(1, 8, 0.42, 0.05, 0.24)), flat(tuft(2, 8, 0.66, 0.045, 0.2)), flat(tuft(3, 9, 0.26, 0.05, 0.28))], lists: Placement[][] = [[], [], []], tall: Placement[] = [];
+  const geos = [flat(tuft(1, 7, 0.42, 0.054, 0.24)), flat(tuft(2, 7, 0.66, 0.049, 0.2)), flat(tuft(3, 9, 0.26, 0.05, 0.28))], lists: Placement[][] = [[], [], []], tall: Placement[] = [];
   const c1 = col('#3c7f74'), c2 = col('#2a5f66'), c3 = col('#6fae8e'), c4 = col('#3a4a78');
   for (let u = -57; u < 15; u += 0.27) for (let v = -21; v < 21; v += 0.27) {
     const [x, z] = at(u + (r() - 0.5) * 0.3, v + (r() - 0.5) * 0.3), e = edgeDist(x, z);

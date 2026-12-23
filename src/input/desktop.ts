@@ -54,10 +54,10 @@ export class Desktop implements Source {
     });
   }
 
-  /** Returns true when the game used it. Menus keep the keys for their own buttons, apart from the ones that open and close the inventory and the map. */
+  /** Returns true when the game used it. Menus keep the keys for their own buttons, apart from the ones that open and close the inventory, the map and the ability forms. */
   private press(code: string) {
     const { input } = this, use = keys.use(code);
-    if (!use || (input.paused && ((use !== 'inventory' && use !== 'map') || code === 'Tab'))) return false;
+    if (!use || (input.paused && ((use !== 'inventory' && use !== 'map' && use !== 'forms') || code === 'Tab'))) return false;
     this.down.add(code);
     if (use === 'walkTo') this.left.press(this.still());
     if (!WALK.has(use)) input.press(use as Action, 'desktop');
