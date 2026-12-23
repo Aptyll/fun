@@ -30,16 +30,20 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/world/layout.ts` | Ground questions for the current map: edge distance, path distance, height |
 | `src/world/dress.ts` | Shared prop placing: cliff skirt, teleporter terrace, walls, machinery |
 | `src/world/combatfx.ts` | Hits, sword trails and loot beams, with one colour table for item rarity. `src/dev/fxpreview.ts` shows how to call it |
+| `src/world/telegraph.ts` | Pink warnings on the ground before an enemy's blow: circle, fan, lane and travelling ring |
 | `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees, from the map's plan. Scenery only, no collision or shadows |
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
 | `src/world/*` | Terrain, foliage and effects shared by all maps |
-| `src/hero/hero.ts` | Movement, collision and which animation plays; `act()` starts a move, `blade()`, `swing` and `onStrike` feed combat |
+| `src/hero/hero.ts` | Movement, collision and which animation plays; `act()` starts a move, `attacks.ts` says what each attack does |
 | `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |
 | `src/hero/gait.ts` | Walk, run, sidestep and backpedal, driven by real speed so planted feet stay put |
 | `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging tail of the hood |
 | `src/hero/cloth.ts` | Cape, coat tails and tabard simulation |
 | `src/hero/effects.ts` | Slam burst, eye glow and the embers the hero sheds in a fight |
-| `src/game/health.ts` | Hit points, for the hero and later for enemies |
+| `src/game/combat.ts` | Who can be hurt (`Fighter`), landing blows (`strike`), and events for everyone who reacts: `before`, `hit`, `death`, `evade`, `act`, `swing`, `revive` |
+| `src/game/stats.ts` | The hero's numbers: base values plus named bonuses from gear and upgrades |
+| `src/game/ground.ts` | Walking: standing height, and moving around props, bodies and the cliff edge |
+| `src/game/health.ts` | Hit points, for the hero and enemies |
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
 | `src/audio/music.ts` | Plays the score: starts on the first key or click, rests between pieces, remembers M |

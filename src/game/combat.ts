@@ -1,0 +1,140 @@
+import * as THREE from 'three';
+import type { CombatFx, Surface } from '../world/combatfx';
+import type { Health } from './health';
+
+// Who can be hit, what a blow does, and who hears about it. The hero, enemies and loot only meet here.
+
+export type Side = 'hero' | 'enemy';
+
+/** Anything that can be hurt. Add it to the fight with `combat.add`. */
+export interface Fighter {
+  readonly side: Side;
+  /** What it is, such as 'rustling'. Loot and others decide by it. */
+  readonly kind: string;
+  /** Where it stands: the point between its feet. */
+  readonly pos: THREE.Vector3;
+  /** Width and height of the part that can be hit, in metres. */
+  readonly radius: number; readonly height: number;
+  readonly health: Health;
+  /** Decides sparks, leaves or chips when struck. */
+  readonly surface: Surface;
+  /** 1 is a person; pushes are divided by it. Infinity never moves. */
+  readonly weight: number;
+  readonly armour?: number;
+  /** True while blows pass through, such as in a dodge. */
+  readonly safe?: boolean;
+  /** Runs after a blow took health, also for the last one. React here: flinch, slide along `hit.push`, fall apart when `hit.fatal`. */
+  hurt?(hit: Hit): void;
+}
+
+/** An attack about to land. */
+export interface Blow {
+  from: Fighter | null;
+  /** Before armour. */
+  damage: number;
+  /** Name of the attack, such as 'slash', 'mortar' or 'spark'. */
+  kind: string;
+  /** True when another blow caused this one, such as a spark jumping on. Effects that answer to blows must ignore echoes, or they never end. */
+  echo?: boolean;
+  crit?: boolean;
+  /** Way the blow travels. Left out: from attacker to target. */
+  dir?: THREE.Vector3;
+  /** Speed in m/s given to a target of weight 1. */
+  push?: number;
+  /** 1 is a light hit, 1.5 and up a heavy one. Sets the size of the effect and the pause. */
+  power?: number;
+}
+
+/** A blow that landed. */
+export interface Hit extends Blow {
+  target: Fighter;
+  /** Health really lost. */
+  lost: number;
+  fatal: boolean;
+  at: THREE.Vector3;
+  dir: THREE.Vector3;
+  power: number;
+  /** Velocity to start sliding at, on the ground plane, weight already counted. */
+  shove: THREE.Vector3;
+}
+
+interface Events {
+  /** A blow is about to land. Listeners may change it, for example raise `damage`. */
+  before: { target: Fighter; blow: Blow };
+  /** Every blow that landed, also the fatal one. */
+  hit: Hit;
+  /** Health reached zero. `target.side` tells whether an enemy was beaten or the hero fell. */
+  death: Hit;
+  /** A blow met a target that was `safe`. */
+  evade: { target: Fighter; blow: Blow };
+  /** The hero begins a move: 'slash', 'backslash', 'slam', 'whirl', 'roll' and so on. */
+  act: { hero: Fighter; move: string };
+  /** The moment a hero's attack lands, hit or miss. `at` is the middle of the area it covers. */
+  swing: { hero: Fighter; move: string; at: THREE.Vector3; heading: number };
+  /** The hero is back on their feet after falling. Enemies should be calm and at home again. */
+  revive: Fighter;
+}
+
+export class Combat {
+  readonly fighters = new Set<Fighter>();
+  private heard: { [K in keyof Events]?: ((e: Events[K]) => void)[] } = {};
+  private hold = 0;
+
+  constructor(private fx: CombatFx) {}
+
+  add(f: Fighter) { this.fighters.add(f); }
+  remove(f: Fighter) { this.fighters.delete(f); }
+
+  on<K extends keyof Events>(what: K, run: (e: Events[K]) => void) { ((this.heard[what] ??= []) as ((e: Events[K]) => void)[]).push(run); }
+  tell<K extends keyof Events>(what: K, e: Events[K]) { for (const run of this.heard[what] ?? []) (run as (e: Events[K]) => void)(e); }
+
+  /** Living fighters of one side whose body is within `reach` of a point, nearest first. `arc` is half the opening in radians, around `heading`. */
+  within(side: Side, at: THREE.Vector3, reach: number, heading = 0, arc = Math.PI): Fighter[] {
+    const found: { f: Fighter; d: number }[] = [];
+    for (const f of this.fighters) {
+      if (f.side !== side || f.health.dead) continue;
+      const x = f.pos.x - at.x, z = f.pos.z - at.z, d = Math.hypot(x, z);
+      if (d - f.radius > reach) continue;
+      const off = Math.abs(wrap(Math.atan2(x, z) - heading)), wide = Math.asin(Math.min(1, f.radius / Math.max(d, 1e-3))); // a body counts as soon as its side is in the arc
+      if (off - wide <= arc) found.push({ f, d });
+    }
+    return found.sort((a, b) => a.d - b.d).map((o) => o.f);
+  }
+
+  /** Lands a blow: takes health, plays the effect, pauses the action briefly, and tells everyone. Null when nothing was hit. */
+  strike(target: Fighter, blow: Blow): Hit | null {
+    if (target.health.dead || !this.fighters.has(target)) return null;
+    if (target.safe) { this.tell('evade', { target, blow }); return null; }
+    blow = { ...blow };
+    this.tell('before', { target, blow });
+    const away = new THREE.Vector3();
+    if (blow.from) away.subVectors(target.pos, blow.from.pos).setY(0);
+    else if (blow.dir) away.copy(blow.dir).setY(0);
+    if (away.lengthSq() < 1e-6) away.set(0, 0, 1);
+    away.normalize();
+    const lost = target.health.hit((blow.damage * 100) / (100 + (target.armour ?? 0))), power = (blow.power ?? 1) * (blow.crit ? 1.35 : 1);
+    const at = target.pos.clone().addScaledVector(away, -target.radius * 0.8).setY(target.pos.y + Math.min(1.1, target.height * 0.6));
+    const hit: Hit = {
+      ...blow, target, lost, power, at, fatal: target.health.dead, dir: (blow.dir ?? away).clone().normalize(),
+      shove: away.multiplyScalar((blow.push ?? 0) / target.weight),
+    };
+    this.fx.impact(at, { dir: hit.dir, surface: target.surface, power, floor: target.pos.y });
+    this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.045);
+    target.hurt?.(hit);
+    this.tell('hit', hit);
+    if (hit.fatal) this.tell('death', hit);
+    return hit;
+  }
+
+  /** Holds the action almost still for a moment, so a blow has weight. Several at once do not add up. */
+  pause(seconds: number) { this.hold = Math.max(this.hold, seconds); }
+
+  /** Turns real time into game time. Call once a frame and give the result to everything that moves. */
+  pace(dt: number) {
+    const held = Math.min(this.hold, dt);
+    this.hold -= held;
+    return dt - held * 0.94;
+  }
+}
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
