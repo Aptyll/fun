@@ -20,13 +20,5 @@ export const PEOPLE = {
   hale: { name: 'Hale', model: 'hale', height: 2.5, manner: { walk: 1.1, run: 2.9, sway: 0.05, bounce: 0.8, stoop: 0.12, hip: 0.4, stride: 0.95, ears: 0.15, lively: 0.7, awake: 1.1 } },
   /** Measures and sews, and corrects Hale. Has never finished walking anywhere: she runs. */
   nib: { name: 'Nib', model: 'nib', height: 0.92, manner: { walk: 1.5, run: 3.4, sway: 0.03, bounce: 1.9, toes: 0.10, hip: -0.3, awake: 1.25, lively: 2, hands: { armL: 'hip', elbow: [0.9, 0] } } },
-  /** Keeps the Warm Kettle, and hums, badly. */
-  moss: { name: 'Moss', model: 'moss', height: 1.24, manner: { walk: 0.95, run: 2, sway: 0.13, bounce: 1.1, wide: 0.10, hip: 0, lean: -0.05, awake: 1, lively: 0.4 } },
-  /** Keeps what others leave with her, and her youngest close by. */
-  wenna: { name: 'Wenna', model: 'wenna', height: 1.5, manner: { walk: 1.05, run: 2.2, sway: 0.08, bounce: 0.9, hip: 0.3, skirt: true, stride: 0.9, awake: 1.08, lively: 0.8 } },
-  /** Her youngest. Asks why, and then why again. */
-  bean: { name: 'Bean', model: 'bean', height: 0.86, manner: { walk: 1.15, run: 2.9, sway: 0.09, bounce: 1.8, toes: 0.06, hip: 0.5, awake: 1.25, lively: 2 } },
-  /** Old, complains about everything, and counts heads at every supper. */
-  thistle: { name: 'Thistle', model: 'thistle', height: 1.7, manner: { walk: 0.9, run: 1.7, sway: 0.05, bounce: 0.6, lean: 0.16, stoop: 0.16, wide: 0.05, stride: 0.8, awake: 0.95, ears: 0.3, lively: 0.6, hands: { armR: 'hip', elbow: [0, 0.5] } } },
 } satisfies Record<string, VillagerLook>;
 export type Person = keyof typeof PEOPLE;

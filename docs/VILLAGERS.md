@@ -16,10 +16,6 @@ morning. Nobody explains what it means.
 | **Pim** | Mouse, trader. Never sells the last of anything | Quick, a paw on his belly |
 | **Hale** | Elk, builds. Lets people hang their lanterns on his antlers | Tall, ducks under doors that are high enough |
 | **Nib** | Squirrel, measures and sews, and corrects Hale | Runs, never quite arrives |
-| **Moss** | Toad, keeps the Warm Kettle. Hums, badly | Rolls from side to side |
-| **Wenna** | Ewe. Everything on her belt belongs to somebody else | Calm, short steps |
-| **Bean** | Wenna's youngest. Asks why | Bounces |
-| **Thistle** | Goat, old. Complains, and counts heads at every supper | Bent, a hand on the hip |
 
 ## Putting one in the world
 
