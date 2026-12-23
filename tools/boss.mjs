@@ -1,4 +1,4 @@
-// Contact sheet of the boss, moment by moment. Usage: node tools/boss.mjs OUT.jpg [move|wake|burst|dazzle|calm|walk|snag] [--part=0] [--times=.2,.6,1] [--zoom=.7] [--size=640x400] [--low=47] [--map=glasswood]
+// Contact sheet of the boss, moment by moment. Usage: node tools/boss.mjs OUT.jpg [move|wake|burst|dazzle|calm|walk|snag] [--part=0] [--times=.2,.6,1] [--zoom=.7] [--size=640x400] [--low=47] [--map=glasswood] [--time=night]
 // Needs playwright and a running `npm run dev`. Time runs in small fixed steps, and only the frames asked for are drawn.
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${flags.map ?? 'autumn'}`);
+await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${flags.map ?? 'autumn'}${flags.time ? `&time=${flags.time}` : ''}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
 const data = await page.evaluate(async ({ move, part, times, zoom, w, h, hx, hz }) => {
   const f = window.fun, { boss, hero } = f;

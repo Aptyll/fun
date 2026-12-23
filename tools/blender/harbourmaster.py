@@ -2,10 +2,10 @@
 
 It has a captain's cap over two lamps, a winch drum on its back with a long chain, a boom that throws the anchor, a pincer for close work and two fans
 that once held ships steady. The kit also has the chain's link and the mooring posts that stand round its ground.
-Every moving part is its own rigid mesh, as in gatewarden.py: written in rest-pose space (Z up, facing -Y), joints go to harbour.json.
+Every moving part is its own rigid mesh, as in gatewarden.py: written in rest-pose space (Z up, facing -Y), joints go to harbourmaster.json.
 Glowing paint is white: the game tints it.
 
-Usage: python harbour.py [--draft] [--preview=FILE.png [--back]]
+Usage: python harbourmaster.py [--draft] [--preview=FILE.png [--back]]
 """
 import json
 
@@ -330,13 +330,13 @@ if __name__ == "__main__":
                 xf(o, (3.6, -1.6 + 1.8 * i, 0))
         obs = [group(k, v) for k, v in {**P, "post": extra["post"], "stump": extra["stump"]}.items()]
         print({o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in obs}, sum(len(p.vertices) - 2 for o in obs for p in o.data.polygons), "tris")
-        preview("harbour", obs, prev, cam=(6, 14, 11) if "--back" in sys.argv else (-4, -14, 11), look=(0, 0, 1.7), fov=30, res=(1000, 850), spp=8)
+        preview("harbourmaster", obs, prev, cam=(6, 14, 11) if "--back" in sys.argv else (-4, -14, 11), look=(0, 0, 1.7), fov=30, res=(1000, 850), spp=8)
     else:
         obs = []
         for i, (k, v) in enumerate([*P.items(), *extra.items()]):  # spread out, so no part shades another in the bake
             for o in v:
                 xf(o, tuple(-c for c in J[k][1]) if k in J else (0, 0, 0))
             obs.append(group(k, v, ((i % 7) * 7, (i // 7) * 7, 0)))
-        bake("harbour", obs, 2048, spp=8, emissive=True, draft=draft)
-        with open(os.path.join(OUT, "harbour.json"), "w") as f:
+        bake("harbourmaster", obs, 2048, spp=8, emissive=True, draft=draft)
+        with open(os.path.join(OUT, "harbourmaster.json"), "w") as f:
             json.dump({k: {"parent": p, "at": three(at)} for k, (p, at) in J.items()}, f, separators=(",", ":"))

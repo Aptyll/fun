@@ -75,7 +75,7 @@ export class Harbourmaster extends Boss<ClipName> {
   /** Downloads the machine and puts it at its post. */
   static async arrive(stage: Stage) {
     const look = { hero: true, rim: 0.4, color: 'diffuseColor.rgb *= 1.0 - 0.9*texture2D(emissiveMap, vEmissiveMapUv).r;' }; // the light's own colour only, no white paint under it
-    const [k, still, j] = await Promise.all([kit('harbour', look), kit('harbour', look), fetch(url('models/harbour.json')).then((r) => r.json() as Promise<Joints>)]);
+    const [k, still, j] = await Promise.all([kit('harbourmaster', look), kit('harbourmaster', look), fetch(url('models/harbourmaster.json')).then((r) => r.json() as Promise<Joints>)]);
     return new Harbourmaster(stage, new CrabBody(k, j, k.geo.link, still.mat), still);
   }
 
