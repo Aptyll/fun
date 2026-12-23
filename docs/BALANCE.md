@@ -20,6 +20,9 @@ single number, and change `PLAYERS` once real people have played.
 - Bosses never get weaker. The Gatewarden keeps its beaten parts beaten after a fall, but each part has to be beaten in one go. Someone stuck needs better dodging or better gear.
 - No blow should take more than about 70% of the health of a hero with the usual gear for that place. Without gear, the last boss fells a hero in one or two blows.
 
+- One move of a boss should leave a healthy hero standing, not only one blow, and rings cost little. The Great Snuffer's glare, sweep and rings broke that until 11:45 UTC. It rests less instead: 1.7 falls for
+  the average player (12 runs), none for the careful one.
+
 ## Where to change it
 `src/game/difficulty.ts` holds the numbers for all enemies and bosses together. Single enemies: the first lines of their files in `src/enemies/`.
 No boss takes more than 70% of the hero's full health with one blow (`most`), whatever the gear.
@@ -57,8 +60,11 @@ Straight along the road (`--mode=road`), so with the least gear and hero level 4
 | Weak, harder draft (8 runs) | 14, gave up | 15, gave up | 14, gave up |
 | Weak, now (8 runs) | 11 | 9 | 13 |
 
-So it is hard but fair: watching it is enough. Weak players do better after the side paths, which bring gear and levels. A weak archer still falls 6 times in the plaza, mostly to Scrapjaw shells;
-their damage is three quarters of its bite for that reason (`SHELL`).
+**Help from the third fall on** (`src/boss/patience.ts`, 11:45 UTC, 12 runs each): the weak player now always gets through, after 5 falls with the Emberblade (measured with slightly less help),
+5 with the Lantern Sage and 8 with the Wayfinder, about half of whose damage there came from enemies met on the way back. First tries are unchanged.
+
+So it is hard but fair: watching it is enough. Weak players do better after the side paths, which bring gear and levels. A weak archer fell 6 times in the plaza, mostly to Scrapjaw shells;
+they do three quarters of its bite (`SHELL`) and come less often at someone far off (`FAR`). Now it is 3 to 4 times.
 
 ### Parties
 Average player, Golden Reach, falls on the whole way (`--party=N`, 8 to 10 runs each).
