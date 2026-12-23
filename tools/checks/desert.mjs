@@ -25,8 +25,38 @@ export default {
     else if (!seen.has('burst')) wrong = 'It came up under a hero who stood still and did not hurt them';
     else if (!fight.strike(foe, { from: hero, damage: 5, kind: 'test' })) wrong = 'A blow missed it while it shook off the sand';
     else { run(6, () => foe.state === 'tunnel'); foe.calm(); run(15, () => foe.asleep); if (!foe.asleep || !fight.fighters.has(foe)) wrong = 'After giving up it did not come home where it can be struck'; }`),
-  'a Galewing gusts, swoops, and then lies still long enough to strike': check('galewing', `
-    if (!run(25, () => foe.state === 'rundown')) wrong = 'It never ran down';
-    else if (!seen.has('gust') || !seen.has('swoop')) wrong = 'A hero who stood still only met: ' + ([...seen].join(', ') || 'nothing');
+  'a Galewing opens with its swoop': check('galewing', `
+    let first = '';
+    if (!run(12, () => (first ||= foe.state === 'tuck' ? 'swoop' : foe.state === 'lift' ? 'gust' : ''))) wrong = 'It never attacked';
+    else if (first !== 'swoop') wrong = 'It opened with a ' + first;`),
+  'the paint of a warning lies on the ground, up and down the dunes too': async () => {
+    const { hero, warnings, travel, THREE } = fun, start = places.world.map.id, wrong = [];
+    await travel('reach');
+    let t = 50, steepest = 0;
+    for (const [x, z] of [[-20.6, -18.4], [-22, 5.6], [-35, 4], [-9.6, 5.8]]) for (let heading = 0; heading < 6; heading += 1) {
+      hero.place(x, z, 0);
+      const w = warnings.start({ shape: 'fan', radius: 4.6, arc: 0.5 }, new THREE.Vector3(x, hero.pos.y, z), heading, 1);
+      warnings.update(t += 0.01);
+      const [a, b, low, high, c, d, e] = w.lie;
+      let bare = 0, all = 0;
+      for (let r = 0.6; r <= 4.4; r += 0.6) for (const side of [-0.4, -0.2, 0, 0.2, 0.4]) {
+        const X = Math.sin(heading + side) * r, Z = Math.cos(heading + side) * r;
+        if (places.layout.edgeDist(x + X, z + Z) < 0.8) continue;
+        hero.place(x + X, z + Z, 0);
+        const rise = hero.pos.y - w.at.y, over = rise - (a * X + b * Z + c * X * X + d * X * Z + e * Z * Z);
+        steepest = Math.max(steepest, Math.abs(rise)); all++;
+        if (over < low - 0.85 || over > high + 0.7) bare++;
+      }
+      if (bare > all * 0.25) wrong.push(`${bare} of ${all} places without paint at ${x}, ${z}, heading ${heading}`);
+      if (high > 0.41) wrong.push(`At ${x}, ${z} the paint would climb ${high.toFixed(1)} m up whoever stands there`);
+      w.cancel(); warnings.update(t += 1);
+    }
+    if (steepest < 1.2) wrong.push(`The steepest ground tried was only ${steepest.toFixed(1)} m high, so this proves nothing`);
+    await travel(start);
+    return wrong.slice(0, 5).join('\n          ');
+  },
+  'a Galewing gusts, swoops again, and then lies still long enough to strike': check('galewing', `
+    if (!run(35, () => foe.state === 'rundown' && seen.has('gust'))) wrong = 'It never ran down after gusts, only met: ' + [...seen].join(', ');
+    else if (!seen.has('swoop')) wrong = 'No swoop reached a hero who stood still';
     else { const from = t; run(5, () => foe.state !== 'rundown'); if (t - from < 1.5) wrong = 'It was up again after ' + (t - from).toFixed(1) + ' s'; }`),
 };

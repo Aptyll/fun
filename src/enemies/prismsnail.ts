@@ -27,13 +27,13 @@ export class Prismsnail extends Enemy {
   private aim: number; private way = 1; private left = 0; // where the prism points, which way it turns, sweeps still to come
   private lane: Extract<Warning, { shape: 'lane' }> = { shape: 'lane', length: REACH, width: WIDE };
   private beam: Beam;
-  private reload: number; private flashIn = 0.8; private firm = 0; private burn = 0;
+  private reload: number; private flashIn = 3.5; /* the beam comes first */ private firm = 4; /* its first beam holds */ private burn = 0;
   private tucked = 1; private droop = 0; private bright = 0; private rear = 0; private glide = 0; private squash = 0;
 
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
     super(PRISMSNAIL, model, arena, x, z, heading, rank);
     this.aim = heading;
-    this.reload = 0.5 + arena.rnd() * 0.7;
+    this.reload = arena.rnd() * 0.4;
     this.beam = arena.beams.light(WIDE);
     this.settle();
   }
@@ -57,7 +57,7 @@ export class Prismsnail extends Enemy {
     switch (this.state) {
       case 'wake':
         this.face = facing;
-        if (this.age > 1) this.go('stalk');
+        if (this.age > 0.7) this.go('stalk');
         break;
       case 'stalk':
         this.face = facing;
