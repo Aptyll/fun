@@ -22,7 +22,6 @@ import { type Clip, mix, type Pose, sample } from './keys';
 import { GOLD, type Joints } from './puppet';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-export { damp };
 
 /** What a fight needs from the game around it. */
 export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Object3D; /** Effects drawn after the mist. */ glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
