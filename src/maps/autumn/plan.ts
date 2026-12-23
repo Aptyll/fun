@@ -59,23 +59,20 @@ export const CRAGS: CanyonPlan['crags'] = beyond([
   { k: 'crag0', x: 24, y: -31, z: -19, ry: -0.35, s: 0.7, trees: 3, top: 'court', ts: 0.5, tr: -0.5 },
   { k: 'crag1', x: 60, y: -24, z: -52, ry: -0.4, trees: 9 },
   { k: 'needle', x: 12, y: -34, z: -52, ry: 1.0, s: 0.8, trees: 2 },
-  { k: 'crag0', x: -20, y: -36, z: -66, ry: 0.2, s: 0.8, trees: 7, top: 'court', ts: 0.48, tr: 0.35 },
-  { k: 'crag2', x: -62, y: -32, z: -58, ry: 0.3, s: 0.9, trees: 7, top: 'tower1', ts: 0.55, tr: 0.2 },
+  { k: 'crag0', x: -20, y: -36, z: -66, ry: 0.2, s: 0.8, trees: 3 },
+  { k: 'crag2', x: -62, y: -32, z: -58, ry: 0.3, s: 0.9 },
   // far: silhouettes joined by the causeway
   { k: 'crag0', x: 25, y: -48, z: -88, ry: 0.4, s: 0.8, trees: 9, top: 'tower0', ts: 0.5, tr: 0.4 },
   { k: 'crag2', x: 38.5, y: -48, z: -56, ry: -0.2, s: 0.7, trees: 6, top: 'tower1', ts: 0.5, tr: 0.45 },
   { k: 'crag1', x: 50, y: -46, z: -92, ry: 0.3, trees: 12 },
-  { k: 'crag2', x: -46, y: -47, z: -92, ry: -0.3, s: 0.8, trees: 7, top: 'tower0', ts: 0.5, tr: 0.1 },
-  { k: 'crag1', x: -84, y: -42, z: -94, ry: 0.2, trees: 12, top: 'court', ts: 0.5, tr: -0.2 },
-  { k: 'needle', x: -4, y: -46, z: -100, ry: 0.2, trees: 3 },
+  { k: 'crag2', x: -46, y: -47, z: -92, ry: -0.3, s: 0.8, trees: 2 },
+  { k: 'crag1', x: -108, y: -46, z: -92, ry: 0.2, trees: 3 },
+  { k: 'needle', x: -4, y: -46, z: -100, ry: 0.2 },
   { k: 'crag0', x: 4, y: -62, z: -74, ry: 1.2, s: 0.8, trees: 6 },
 ]);
 
 export const ROADS: CanyonPlan['roads'] = roadsBeyond([
   { a: [27.5, -48.6, -83], b: [37, -48.6, -60] },
   { a: [41, -49, -52.5], b: [50, -53, -36], gap: [0.45, 0.62] },
-  { a: [20, -49, -86], b: [-15, -38, -70], gap: [0.38, 0.58] },
-  { a: [-26, -37.5, -68], b: [-43, -47.5, -89] },
-  { a: [-51, -48, -91], b: [-76, -43.5, -93], gap: [0.5, 0.6] },
   { a: [27, -32.5, -23], b: [44, -36, -36], gap: [0.42, 0.75] },
 ]);
