@@ -21,19 +21,27 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
   0.6 s before it lands, which is the moment to step aside, and is off balance for 0.85 s after. Any hit interrupts it on the ground.
 - **Scrapjaw:** walks backwards to keep its distance and lobs a shell that leaves mist for three seconds. Below half health, or as an elite, it fires three.
   Close up it bites in a fan, then its jaw is stuck for a second. Only heavy blows (the slam) stagger it.
+- **Drumlin:** lies in the snow as a ball, keeps its distance, then curls up (0.85 s) and rolls down the painted line. Rolled up it takes a third of the damage unless the
+  blow is heavy. It is dizzy for 1.15 s when it misses and 2.1 s when it hits a post, a rock or a big enemy, and takes 40% more then. Lead it into something.
+- **Floeguard:** its shield turns blows from the front aside. Go around it, wait until its fist is stuck after the slam (1.7 s), knock the shield away with two heavy
+  blows, or let a Drumlin roll into it. Whoever keeps hitting the shield is pushed off.
+- **Padcroak:** hides in water as a lily pad and hops. Its tongue follows the hero for 0.55 s, shoots 0.4 s later and drags the hero in for a belly flop. A miss leaves the tongue out for 1.4 s.
+- **Nightbloom:** shut, it takes an eighth of the damage. It opens to send out two rings (three when hurt or elite). A dodge goes through a ring, and right beside the
+  flower they do not reach; but it snaps shut on whoever is still there 0.85 s after the next warning. One heavy blow per opening stuns it.
 - **Turns:** one attacks at a time, two once four are awake, three with eight, and never two within 0.4 s, so every warning can be read (`turn` in `src/enemies/enemies.ts`).
 - **Leaving or falling:** those still standing walk home, mend and hide again. Beaten ones stay beaten. A cleared fight refills one level higher after 90 s with the hero far away.
 
 ## Adding fights and enemies
+- `guard` on a Fighter decides how much of a blow gets through; below a half it clangs and `hit.turned` is true. `jar` runs when something heavy is rolled into.
 - Fights are data: `encounters` on a map, see `src/maps/autumn/encounters.ts`. Keep them out from under trees on the camera's side, where they are hard to see.
 - A new enemy is a model at `public/models/enemies/<name>.glb`, a class like `src/enemies/rustling.ts` with `think` and `animate`, and a line in `KINDS` in `src/enemies/enemies.ts`.
 - The model is a node tree of rigid parts, each with its origin at the joint and unrotated at rest, facing -Y in Blender with its feet at 0. Limbs are named in pairs,
   `leg_x` with `shin_x` or `arm_x` with `hand_x`, slightly bent. `src/enemies/body.ts` merges the parts into one draw call and makes limbs, planted feet and falling apart from the names.
-- `node tools/fight.mjs --at=x,z` photographs a fight; with `--stats` it only plays it and prints who won and what hurt. 
+- `node tools/fight.mjs --map=bellfrost --at=x,z` photographs a fight; with `--stats` it only plays it and prints who won and what hurt. 
 
 ## Enemies for the other maps
-Two for each map, each asking something different of the player. The models are finished and jointed; **how they fight below is a proposal**, and none of
-them is in play until someone writes its class. Colours are chosen against the ground they stand on: warm on snow, violet on sand.
+Two for each map, each asking something different of the player. The Bellfrost and Moonwater pairs are in play (`src/enemies/drumlin.ts` and so on);
+for the others, how they fight below is a proposal until someone writes their class. Colours are chosen against the ground they stand on: warm on snow, violet on sand.
 
 | Enemy | Map | Role | Attack idea | Opening |
 | --- | --- | --- | --- | --- |

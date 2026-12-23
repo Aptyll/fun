@@ -63,7 +63,7 @@ export class Drumlin extends Enemy {
           this.range = 5 + rnd() * 2.2;
           if (rnd() < 0.35) this.spin *= -1;
         }
-        const far = d - this.range, dir = Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * ease(3.5, 0.5, Math.abs(far)) * 0.7).addScaledVector(to, THREE.MathUtils.clamp(far * 0.7, -1, 1));
+        const far = d - this.range, dir = Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * (1 - ease(0.5, 3.5, Math.abs(far))) * 0.7).addScaledVector(to, THREE.MathUtils.clamp(far * 0.7, -1, 1));
         this.travel(dir, d > 8 ? 4.8 : 3.2);
         if (hero.down) { this.wait = 1; break; }
         if (this.wait > 0 || d < 2.2 || d > 9) break;

@@ -20,7 +20,8 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3();
  * two heavy blows. A Drumlin that rolls into it does the same.
  */
 export class Floeguard extends Enemy {
-  protected puffs = 3;
+  protected lasting = ['shield']; // it is gone in a flurry of snow, and the slab falls over
+  protected puffs = 4;
   private feet: Feet;
   private spin: number; private wait: number; private bored = 0; private dents = 0; private dented = 0;
   // eased pose values
