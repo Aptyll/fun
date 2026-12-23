@@ -28,7 +28,7 @@ export const frostSky = (dawn: Mood): SkyPlan => {
     shadowTint: rgb(0.0028, 0.0010, 0.0090), lightTint: rgb(1.05, 0.97, 0.95),
     through: rgb(1.1, 0.5, 0.35), rim: rgb(1.0, 0.72, 0.86),
     edge: rgb(5.2, 2.7, 2.0), edgeBack: rgb(0.65, 0.60, 1.6), airlit: rgb(0.95, 0.72, 0.80),
-    lampPower: 36, lanternPower: 3.2, ember: rgb(0.28, 0.12, 0.05), fog: rgb(0.42, 0.30, 0.50),
+    lampPower: 36, lanternPower: 3.7, ember: rgb(0.28, 0.12, 0.05), fog: rgb(0.42, 0.30, 0.50),
     glimmer: { mote: rgb(1.0, 0.66, 0.66), shaft: rgb(1.0, 0.38, 0.28), lamp: rgb(1.0, 0.45, 0.14) },
   };
   const night: Mood = {
@@ -40,7 +40,7 @@ export const frostSky = (dawn: Mood): SkyPlan => {
     shadowTint: rgb(0.0004, 0.0022, 0.0080), lightTint: rgb(0.98, 1.01, 1.02), exposure: 0.64,
     through: rgb(0.08, 0.14, 0.22), rim: rgb(0.34, 0.58, 0.92),
     edge: rgb(2.4, 3.5, 5.2), edgeBack: rgb(0.35, 0.80, 1.1), airlit: rgb(0.22, 0.32, 0.44),
-    lampPower: 46, lanternPower: 6.0, ember: rgb(0.80, 0.34, 0.12), fog: rgb(0.08, 0.15, 0.22),
+    lampPower: 46, lanternPower: 6.8, ember: rgb(0.80, 0.34, 0.12), fog: rgb(0.08, 0.15, 0.22),
     glimmer: { mote: rgb(0.40, 0.75, 0.85), shaft: rgb(0.05, 0.10, 0.17), lamp: rgb(1.15, 0.52, 0.16) },
   };
   return {

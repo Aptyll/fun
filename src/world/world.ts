@@ -78,8 +78,8 @@ export class World {
     this.glow.add((this.rain = buildRain(pipe)));
     for (const c of roads) this.glow.add(causewayMist(pipe, c, mood.pale));
     if (map.air) this.glow.add(...map.air(A, pipe));
-    this.village = map.village ? new Village(map.id, map.village, pipe, this.sky) : null;
-    if (this.village) { this.solid.add(this.village.light); this.glow.add(this.village.glow); }
+    this.village = map.village ? new Village(map.id, map.village, pipe, this.sky, this.solid) : null;
+    if (this.village) this.glow.add(this.village.glow);
     this.wildlife = new Wildlife(map.wildlife, pipe);
     this.solid.add(this.wildlife.solid);
     this.glow.add(this.wildlife.glow);
@@ -125,6 +125,7 @@ export class World {
     if (!this.sweep) U.uLit.value.set(lastLight, first, lastLight > -999 ? this.lit[lamps.length + lanterns.length - 1].value : first);
     U.uWind.value.set(w.gust, w.run);
     U.uRain.value = w.rain; U.uWet.value = w.wet; U.uGleam.value.copy(m.pale); U.uFog.value = w.fog;
+    U.uVeil.value = Math.max(this.map.veil ?? 0, w.fog * (0.55 + 0.35 * this.sky.share('night')));
   }
 
   update(dt: number, t: number, hero: THREE.Vector3) {

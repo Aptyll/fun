@@ -17,7 +17,9 @@ frost
 ice
 glasswood
 gatewarden
+hill
 snuffer
+bellwether
 heron
 millstone
 harbourmaster
@@ -30,6 +32,7 @@ umber
 finds
 refuge
 errands
+hearth
 wayfinder
 bows
 sage

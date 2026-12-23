@@ -6,6 +6,7 @@ import type { Hero } from '../hero/hero';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
 import type { CombatFx } from '../world/combatfx';
+import { cards, changing, roaming } from '../world/cards';
 import { additive } from '../world/fx';
 import type { Telegraph, Telegraphs } from '../world/telegraph';
 
@@ -17,12 +18,11 @@ const BITE = 0.8; // seconds between the sting of standing in mist
 interface Shell { by: Fighter; from: THREE.Vector3; to: THREE.Vector3; start: number; time: number; damage: number; warning: Telegraph; radius: number; mist: boolean }
 interface Pool { by: Fighter; at: THREE.Vector3; radius: number; start: number; life: number; damage: number; next: number }
 
-const quads = (n: number, attrs: string[]) => {
-  const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), rows: Record<string, THREE.InstancedBufferAttribute> = {};
-  g.index = q.index;
-  g.setAttribute('position', q.getAttribute('position'));
-  for (const a of attrs) g.setAttribute(a, (rows[a] = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4, false, 1).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute));
-  return { g, rows };
+/** `each` cards for every one of `n` things, which share its numbers. */
+const quads = (n: number, each: number, attrs: string[]) => {
+  const rows = Object.fromEntries(attrs.map((a) => [a, changing(n)]));
+  for (const a of Object.values(rows)) a.meshPerAttribute = each;
+  return { g: cards(rows), rows };
 };
 
 const ARC = /* glsl */ `vec3 arc(float k){ vec3 p = mix(aFrom.xyz, aTo.xyz, k); p.y += k*(1.0-k)*4.0*(2.6 + 0.12*distance(aFrom.xz, aTo.xz)); return p; }`;
@@ -34,18 +34,16 @@ export class Hazards {
   private meshes: THREE.Mesh[];
 
   constructor(pipe: Pipeline, scene: THREE.Object3D, private fight: Combat, private fx: CombatFx, private warnings: Telegraphs, private hero: Hero) {
-    this.bolt = quads(SHELLS, ['aFrom', 'aTo']);
-    for (const a of Object.values(this.bolt.rows)) a.meshPerAttribute = TRAIL;
+    this.bolt = quads(SHELLS, TRAIL, ['aFrom', 'aTo']);
     // the shell and its tail: the same flight, drawn a little earlier for each bead
-    const bolts = new THREE.Mesh(this.bolt.g, additive(pipe, /* glsl */ `attribute vec4 aFrom, aTo; uniform float uTime; varying vec2 vQ; varying float vA, vI; ${ARC}
+    const bolts = roaming(this.bolt.g, additive(pipe, /* glsl */ `attribute vec4 aFrom, aTo; uniform float uTime; varying vec2 vQ; varying float vA, vI; ${ARC}
       void main(){ float i = float(gl_InstanceID % ${TRAIL}), k = (uTime - aFrom.w - i*0.022)/aTo.w; vQ = position.xy*2.0; vI = i/${TRAIL}.0; vA = step(0.0,k)*step((uTime-aFrom.w)/aTo.w, 1.0);
         vec4 v = viewMatrix*vec4(arc(clamp(k,0.0,1.0)),1.0); v.xy += position.xy*(i < 0.5 ? 1.5 : 0.62*(1.0-vI)+0.06)*vA; gl_Position = projectionMatrix*v; }`,
       /* glsl */ `varying vec2 vQ; varying float vA, vI; void main(){ float r = length(vQ); vec3 c = vec3(1.0,0.07,0.34);
         vec3 o = vI == 0.0 ? c*(exp(-r*r*7.0)*1.5) + vec3(1.0,0.72,0.86)*exp(-r*r*70.0)*5.0 : c*exp(-r*r*5.0)*1.5*(1.0-vI);
         gl_FragColor = vec4(o*vA*smoothstep(1.0,0.7,r)*softDepth(0.12),1.0); }`));
     // mist: slow puffs that hug the ground, with an alpha so it also shows over sunlit stone
-    this.mist = quads(POOLS, ['aAt', 'aLife']);
-    for (const a of Object.values(this.mist.rows)) a.meshPerAttribute = PUFFS;
+    this.mist = quads(POOLS, PUFFS, ['aAt', 'aLife']);
     const m = additive(pipe, /* glsl */ `attribute vec4 aAt, aLife; uniform float uTime; varying vec2 vQ; varying float vA, vS;
       void main(){ int i = gl_InstanceID % ${PUFFS}; float t = uTime-aLife.x, k = t/aLife.y, s = fract(aLife.z*17.3+float(i)*0.618), a = float(i)*2.4+aLife.z*20.0+t*(0.25+0.3*s), r = i == 0 ? 0.0 : aAt.w*0.62*sqrt(float(i)/${PUFFS}.0);
         vA = smoothstep(0.0,0.10,k)*smoothstep(1.0,0.72,k); vQ = position.xy*2.0; vS = s;
@@ -55,9 +53,9 @@ export class Hazards {
         float a = smoothstep(1.0,0.2,r)*smoothstep(0.30,0.66,n+0.25*(1.0-r))*vA*softDepth(0.35);
         vec3 c = mix(vec3(0.42,0.03,0.24), vec3(1.0,0.20,0.50), smoothstep(0.40,0.72,n)); gl_FragColor = vec4(c*a*0.62, a*0.42); }`);
     m.blendDst = THREE.OneMinusSrcAlphaFactor;
-    const clouds = new THREE.Mesh(this.mist.g, m);
+    const clouds = roaming(this.mist.g, m);
     this.meshes = [bolts, clouds];
-    for (const o of this.meshes) { o.frustumCulled = false; o.visible = false; scene.add(o); }
+    for (const o of this.meshes) { o.visible = false; scene.add(o); }
     clouds.renderOrder = 1; bolts.renderOrder = 3;
   }
 
