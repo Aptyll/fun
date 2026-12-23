@@ -5,6 +5,7 @@ export const U = {
   uTime: { value: 0 },
   uNoise: { value: null as THREE.Texture | null },
   uHero: { value: new THREE.Vector3(0, 0, 0) },
+  uShade: { value: 0 }, // 1: the hero is a dark figure with a lit edge, for a scene where something small has to be the brightest
   uFoes: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, // enemies to keep in view, and how much: see enemies/reveal.ts
   uGroundMap: { value: null as THREE.Texture | null },
   uGroundRect: { value: new THREE.Vector4() }, // minX, minZ, 1/width, 1/depth
@@ -195,7 +196,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
       .replace('#include <common>', `#include <common>
         bool reaches(vec3 to, float reach){ return reach <= 0.0 || dot(to, to) < reach*reach; }
         varying vec3 vWPos; uniform float uTime, uWet; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
-        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam, uLit, uFlameCol; uniform vec4 uFlame, uKindle; uniform float uSoilMean, uHush, uThin, uLife, uCover; float sunlit = 1.0, seen = 1.0, opened = 0.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
+        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam, uLit, uFlameCol; uniform vec4 uFlame, uKindle; uniform float uShade, uSoilMean, uHush, uThin, uLife, uCover; float sunlit = 1.0, seen = 1.0, opened = 0.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
         ${lit ? 'uniform sampler2D uGlowMap;' : ''}
         ${village ? 'uniform sampler2D uLampMap; uniform vec4 uLamp, uFront; uniform vec4 uLampRect; uniform vec3 uAsleepSun, uAsleepSky; uniform float uFade, uLull; float woke = 1.0, inside = 99.0;' : ''}
         ${village && o.hearth ? 'uniform vec4 uShut[4], uFirst;' : ''}
@@ -355,6 +356,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           vec3 wn = inverseTransformDirection(normal, viewMatrix);
           float side = dot(wn, uEdgeDir);
           outgoingLight += (diffuseColor.rgb*1.05+0.05) * (uEdge*pow(e, 2.6)*smoothstep(0.05,0.55,side) + uEdgeBack*pow(e, 2.4)*smoothstep(0.1,0.8,-wn.x));
+          outgoingLight *= 1.0 - 0.95*uShade*(1.0 - smoothstep(0.55, 1.0, e));
         }` : ''}
         ${o.snow || o.surface ? `{
           // snow throws back more of the light that falls straight on it, from sun or lamp. Its shade is left as painted

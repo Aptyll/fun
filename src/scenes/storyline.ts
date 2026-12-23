@@ -7,8 +7,10 @@ import { found } from '../props/found';
 import type { Pipeline } from '../render/pipeline';
 import type { Assets } from '../world/assets';
 import type { World } from '../world/world';
+import { villageLit } from '../quests/villages';
 import { afterwards, ending, type GreatLamp, LAMP } from './ending';
 import { fetchHearth, forgetHearth } from './hearth';
+import { homecoming } from './homecoming';
 import { opening } from './opening';
 import { seen } from './seen';
 import type { Stage } from './stage';
@@ -21,7 +23,7 @@ export interface Telling {
 
 const ofSnuffer = (e: Event) => (e as BossEvent).detail.boss === 'snuffer';
 
-/** When the opening and the ending play. The ending follows the last fight, and waits by the great lamp for a player who left before it. */
+/** When the opening, the lighting of a village's lamp and the ending play. The ending follows the last fight, and waits by the great lamp for a player who left before it. */
 export class Storyline {
   /** The great lamp at the end of the road, once it has been opened. */
   lamp: GreatLamp | null = null;
@@ -37,8 +39,9 @@ export class Storyline {
 
   /** Call when a map has its boss: whoever has seen the ending finds the lamp burning, and whoever missed it can still go there. */
   arrive() {
-    const { A, pipe, world: here } = this.telling, freed = here.map.id === 'glasswood' && found.has(FREED);
+    const { A, pipe, world: here, music } = this.telling, freed = here.map.id === 'glasswood' && found.has(FREED);
     this.owed = freed && !seen.has('ending');
+    if (here.map.id === 'hearthwick' && !villageLit('hearthwick')) music.prepare('relight');
     if (freed && !this.owed) void this.openLamp().then(() => { if (here === this.telling.world) afterwards({ A, world: here, pipe }, this.lamp); });
   }
 
@@ -53,6 +56,18 @@ export class Storyline {
     await music.scene('ending'); // so the first step falls on the first beat
     await stage.play(ending(() => this.lamp));
     if (remember) seen.add('ending');
+    void music.scene(null);
+  }
+
+  /** The hero lights the great lamp of the village here. A village without a scene of its own wakes by itself. */
+  async light() {
+    const { music, stage, world } = this.telling, village = world.village!;
+    if (world.map.id !== 'hearthwick') { village.relight(); return; }
+    village.at(0); // the scene keeps its time from here on
+    music.prepare('relight');
+    await stage.close();
+    await music.scene('relight');
+    await stage.play(homecoming);
     void music.scene(null);
   }
 

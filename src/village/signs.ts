@@ -61,7 +61,7 @@ export function buildSigns(pipe: Pipeline, lamp: THREE.Vector3, homes: readonly 
       // the sign fills the middle two thirds, the mist it lies on reaches further
       float n1=texture2D(uNoise,vQ*vec2(0.22,0.40)+drift,2.0).r, n2=texture2D(uNoise,vQ*vec2(0.5,0.9)-drift*1.7,2.0).g, n3=texture2D(uNoise,vQ*2.9+drift*2.3).r;
       vec2 q=vQ*1.5+(vec2(n2,n3)-0.5)*0.022, c=clamp(q+0.5,0.004,0.996), s=texture2D(tSigns,vec2((vK.x+c.x)/${COLS}.0,1.0-(vK.y+1.0-c.y)/${rows}.0)).rg;
-      float body=smoothstep(1.02,0.35,length(vQ)*2.0+(n1-0.5)*0.7), near=softDepth(0.25);
+      float body=smoothstep(1.02,0.35,length(vQ)*2.0+(n1-0.5)*0.7)*smoothstep(0.5,0.36,max(abs(vQ.x),abs(vQ.y))), near=softDepth(0.25);
       // where the beam comes in it is bright, and it tires on the way across
       float reach=dot(q,vIn)+0.5, veil=smoothstep(0.22,0.62,n1*0.6+n2*0.4), full=mix(1.25,0.55,smoothstep(0.0,1.0,reach))*(0.72+0.40*veil);
       float edge=smoothstep(0.12+0.34*n3,0.80+0.20*n3,mix(s.r*0.70+s.g*0.50,s.g*1.1,vPale)); // the mist frays it; an uncut board throws only a soft patch, since a crisp square looks like a fault
