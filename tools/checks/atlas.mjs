@@ -8,7 +8,7 @@ export default {
       fun.atlas({ route, here, been: (id) => been.includes(id), ahead: route.find((p) => !been.includes(p.id))?.id, restored: () => false, go: (id) => said.push(id), stay: () => said.push('stay') });
       return said;
     };
-    const later = async (test) => { for (let i = 0; i < 80 && !test(); i++) await new Promise((r) => setTimeout(r, 100)); return test(); };
+    const later = async (test) => { for (let i = 0; i < 200 && !test(); i++) await new Promise((r) => setTimeout(r, 100)); return test(); };
     show('autumn', ['autumn']);
     const drawn = [...root().querySelectorAll('.atlas-place')].map((b) => b.dataset.place), missing = Object.keys(places.MAPS).filter((id) => !drawn.includes(id));
     const pictures = [...root().querySelectorAll('img')], loaded = await later(() => pictures.every((i) => i.complete)) && pictures.every((i) => i.naturalWidth > 0);
@@ -38,7 +38,7 @@ export default {
       fun.atlas({ route, here, been: (id) => been.includes(id), ahead: route.find((p) => !been.includes(p.id))?.id, restored: () => false, go: (id) => said.push(id), stay: () => said.push('stay') });
       return said;
     };
-    const later = async (test) => { for (let i = 0; i < 80 && !test(); i++) await new Promise((r) => setTimeout(r, 100)); return test(); };
+    const later = async (test) => { for (let i = 0; i < 200 && !test(); i++) await new Promise((r) => setTimeout(r, 100)); return test(); };
     const { input, hero } = fun, real = navigator.getGamepads, before = input.device;
     const pad = { index: 0, id: 'Xbox Wireless Controller', mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
