@@ -31,7 +31,7 @@ export class Input {
   device: Device = matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'desktop';
   private sources: Source[] = [];
   private bound = new Map<Action, Set<() => void>>();
-  private down = new Set<Action>();
+  private down = new Map<Action, number>(); // and when each was pressed
   private watchers = new Set<(d: Device) => void>();
   private aimed = new Vector3(); private pointed = new Vector3();
   private stopped = false;
@@ -53,12 +53,13 @@ export class Input {
 
   /** Whether anything answers to this action, so on-screen buttons and hints can leave out empty slots. */
   has(a: Action) { return !!this.bound.get(a)?.size; }
-  isHeld(a: Action) { return this.down.has(a); }
+  /** Whether an action is held, and has been for at least `ms`: a short press is one request, not the start of a run of them. */
+  isHeld(a: Action, ms = 0) { return performance.now() - (this.down.get(a) ?? Infinity) >= ms; }
 
   press(a: Action, from: Device) {
     this.use(from);
     if (this.stopped && !MENU.has(a)) return;
-    this.down.add(a);
+    this.down.set(a, performance.now());
     for (const fn of [...this.bound.get(a) ?? []]) fn();
   }
 
