@@ -115,7 +115,9 @@ export function atlas(j: Journey) {
     const far = way.map((p, i) => (i ? Math.hypot(p[0] - way[i - 1][0], p[1] - way[i - 1][1]) : 0)), all = far.reduce((n, d) => n + d, 0);
     let gone = 0;
     const frames = way.map((p, i) => { gone += far[i]; return { transform: stand(p, i % 2 && i < way.length - 1 ? 7 : 0), offset: Math.min(1, gone / all) }; });
-    await hero.animate(frames, { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 800 + 250 * Math.abs(b - a), easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
+    const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 800 + 250 * Math.abs(b - a);
+    const walked = hero.animate(frames, { duration: ms, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
+    await Promise.race([walked, new Promise((done) => setTimeout(done, ms + 400))]); // a slow machine or a hidden tab can hold the walk back, but not the journey
   };
 
   let going = false;

@@ -13,6 +13,7 @@ const FLIGHT = 0.52, REACH = 1.0, NEAR = 3.4; // seconds in the air (as combatfx
 
 /** How likely a foe leaves something: the tougher it is, the likelier. A Rustling gives 15%, a Scrapjaw 35%. Packs are low, so one drop never hides another. */
 const chanceOf = (health: number) => Math.min(0.5, 0.1 + health * 0.0021);
+const ELITE = { legendary: 0.12, second: 0.6 }; // an elite with a power: how often its rare find is a legendary one, and how often there is a second
 const SHARE: Record<Rarity, number> = { common: 0.44, magic: 0.37, rare: 0.155, legendary: 0.035 };
 /** Share of rare finds that belong to the map's set: while pieces are missing, and once it is complete. */
 const PIECE = { missing: 0.45, more: 0.2 };
@@ -53,9 +54,14 @@ export class Loot {
     document.head.append(css);
     document.body.querySelector('#veil')?.before(this.layer);
     fight.on('death', ({ target }) => {
-      const t = target as typeof target & { level?: number; elite?: boolean; noLoot?: boolean };
+      const t = target as typeof target & { level?: number; elite?: boolean; power?: object | null; noLoot?: boolean };
       if (t.side !== 'enemy' || t.noLoot) return;
       const from = t.pos.clone().setY(t.pos.y + Math.min(1.2, t.height * 0.6)), level = t.level ?? 1;
+      if (t.power) { // worth the trouble: a rare one for sure with a better chance of a legendary, and something beside it
+        this.drop(t.pos, { level: level + 1, rarity: Math.random() < ELITE.legendary ? 'legendary' : 'rare', from });
+        this.drop(t.pos, { level: level + 1, best: 'magic', chance: ELITE.second, from });
+        return;
+      }
       if (t.elite) { this.drop(t.pos, { level: level + 1, best: 'magic', from }); return; }
       // luck builds with every foe that leaves nothing, so a dry spell always ends
       const chance = this.empty ? 1 : chanceOf(t.health.max) + gear.sinceDrop * 0.045; // and the very first foe always leaves something
