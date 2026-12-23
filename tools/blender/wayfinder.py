@@ -11,8 +11,8 @@ from hero import *
 def mats():
     H.mats()
     cloth = dict(wear=0.6, wear_r=0.012, bump=0.14, ao_dist=0.10, scale=3.5, streak=(1.4, 1.4, 0.2), rough=0.78)
-    paint("moss", dark="#26351c", mid="#4a6030", light="#76904a", edge="#c3cf86", cavity="#10160e", **cloth)
-    paint("fern", dark="#37461f", mid="#667c38", light="#98ab58", edge="#dbe0a0", cavity="#151c0c", **cloth)
+    paint("moss", dark="#26351c", mid="#4a6030", light="#76904a", edge="#93a75c", cavity="#10160e", **cloth)
+    paint("fern", dark="#37461f", mid="#667c38", light="#98ab58", edge="#b4c070", cavity="#151c0c", **cloth)
     paint("buff", dark="#7a5c40", mid="#ab8a62", light="#d6ba8c", edge="#f6e6c0", cavity="#33211c", **cloth)
     paint("wood", dark="#3a2219", mid="#6a4228", light="#98683f", edge="#d2a372", cavity="#180c0a", wear=0.8, wear_r=0.01, bump=0.25, ao_dist=0.06, scale=5, streak=(2, 2, 0.2), rough=0.7)
     paint("core", dark="#ffb040", mid="#ffc860", light="#ffe8a8", emit="#ffb93e", bump=0, wear=0)
@@ -38,27 +38,24 @@ def fox_head():
     fs = [ball(V(0, 0.04, 0.17), (0.180, 0.200, 0.170)), ball(V(0, -0.075, 0.14), (0.150, 0.140, 0.155)), limb(V(0, -0.12, 0.27), V(0, 0.05, 0.31), 0.045, 0.075),
           limb(V(0, 0.015, -0.13), V(0, 0.02, 0.06), 0.165, 0.150, (1.12, 0.92, 1)), limb(V(0, -0.13, 0.275), V(0, -0.225, 0.240), 0.050, 0.012)]
     for s in (1, -1):
-        fs.append(limb(V(s * 0.095, 0.05, 0.27), V(s * 0.185, 0.085, 0.50), 0.078, 0.010, (1, 0.62, 1)))
+        fs.append(limb(V(s * 0.100, 0.03, 0.265), V(s * 0.182, 0.055, 0.475), 0.112, 0.014, (1, 0.40, 1)))
     outer = blend(0.045, *fs)
     folded = ripple(outer, 0.006, lambda p: np.sin((p[:, 2] - o.z) * 70 + np.abs(p[:, 0]) * 26) * np.exp(-((p[:, 2] - o.z + 0.01) / 0.07) ** 2)
                     + 0.7 * np.sin(np.arctan2(p[:, 0], p[:, 2] - (o.z + 0.10)) * 8 + p[:, 1] * 9) * np.clip((p[:, 1] - o.y) / 0.12, 0, 1) * np.clip((o.z + 0.34 - p[:, 2]) / 0.05, 0, 1))
     tilt = math.radians(26)
     D, Up, mid = np.array((0, -math.cos(tilt), math.sin(tilt))), np.array((0, math.sin(tilt), math.cos(tilt))), np.array(V(0, 0, 0.135))
-    rows = ([-0.158, -0.10, -0.05, 0.0, 0.05, 0.10, 0.138], [0.0, 0.066, 0.104, 0.124, 0.124, 0.092, 0.0])
+    rows = ([-0.128, -0.09, -0.045, 0.0, 0.05, 0.090, 0.118], [0.0, 0.054, 0.096, 0.121, 0.126, 0.090, 0.0])
 
     def opening(p):  # wide at the eyes, pointed at the chin
         q = p - mid
         x, z, d = np.abs(q[:, 0]), q @ Up, q @ D
-        return np.maximum(np.maximum(x - np.interp(z, *rows), np.abs(z + 0.010) - 0.148) * 0.8, 0.02 - d)
+        return np.maximum(np.maximum(x - np.interp(z, *rows), np.abs(z + 0.005) - 0.123) * 0.8, 0.02 - d)
     inner = blend(0.05, ball(V(0, 0.04, 0.17), (0.156, 0.176, 0.150)), ball(V(0, -0.075, 0.14), (0.132, 0.150, 0.138)))
-    ears = [limb(V(s * 0.112, -0.012, 0.315), V(s * 0.182, 0.045, 0.468), 0.036, 0.006, (1, 0.6, 1)) for s in (1, -1)]
-    hood = clay(carve(0.006, folded, inner, opening, *ears), V(-0.28, -0.32, -0.26), V(0.28, 0.34, 0.56), 0.0085, "moss", 6000, smooth=1)
-    hood.data.materials.append(MATS["buff"])
+    hood = clay(carve(0.006, folded, inner, opening), V(-0.28, -0.32, -0.26), V(0.28, 0.34, 0.56), 0.0085, "moss", 6000, smooth=1)
     hood.data.materials.append(MATS["ink"])
     C = np.array([tuple(q.center) for q in hood.data.polygons])
-    e = np.minimum(ears[0](C), ears[1](C))
-    for q, a, b in zip(hood.data.polygons, inner(C), e):
-        q.material_index = 2 if a < 0.006 else 1 if b < 0.006 else 0
+    for q, a in zip(hood.data.polygons, inner(C)):
+        q.material_index = int(a < 0.006)
 
     def surface(f, x, z):  # first hit of f looking in along the opening
         p = mid + np.array((x, 0, 0)) + Up * z + D * 0.45
@@ -66,19 +63,28 @@ def fox_head():
             p = p - D * float(f(p[None])[0]) * 0.7
         return p
     # a rolled hem and a thin gold cord around the opening
-    zs = np.linspace(-0.152, 0.132, 18)
+    zs = np.linspace(-0.126, 0.114, 18)
     ring = [(float(np.interp(z, *rows)), float(z)) for z in zs]
     ring = ring + [(-x, z) for x, z in ring[::-1][1:-1]]
     edge = [Vector(surface(outer, x * 1.05, z * 1.05 + 0.002)) for x, z in ring]
-    out = [hood, tube([p + (p - Vector(mid)).normalized() * 0.014 - Vector(D) * 0.010 for p in edge + edge[:2]], 0.016, "fern", 7, subdiv=1), tube(edge + edge[:2], 0.0085, "gold", 6, subdiv=1)]
+    out = [hood, tube([p + (p - Vector(mid)).normalized() * 0.013 - Vector(D) * 0.012 for p in edge + edge[:2]], 0.0125, "moss", 7, subdiv=1), tube(edge + edge[:2], 0.0095, "gold", 6, subdiv=1)]
+    for s in (1, -1):  # pale lining laid into the front of each ear
+        a, b = Vector(V(s * 0.112, -0.2, 0.290)), Vector(V(s * 0.178, -0.2, 0.452))
+
+        def lining(u, v, s=s, a=a, b=b):
+            q = a.lerp(b, v) + (b - a).cross(Vector((0, 1, 0))).normalized() * (0.074 * (1 - 2 * u) * (1 - v) ** 0.8 * min(1, 0.55 + v * 3))
+            for _ in range(70):
+                q = q + Vector((0, 1, 0)) * float(outer(np.array(q)[None])[0]) * 0.6
+            return q
+        out += plate(lining, 6, 10, 0.005, "buff", None)
     # stitching over the crown, from the muzzle to the nape, and a leaf pinned at the brow
-    out.append(tube([V(0, -0.195, 0.272), V(0, -0.11, 0.335), V(0, 0.04, 0.388), V(0, 0.16, 0.335), V(0, 0.240, 0.20)], [0.004, 0.009, 0.010, 0.009, 0.004], "gold", 6, subdiv=4))
+    out.append(tube([V(0, -0.215, 0.256), V(0, -0.11, 0.330), V(0, 0.04, 0.386), V(0, 0.16, 0.335), V(0, 0.240, 0.20)], [0.004, 0.009, 0.010, 0.009, 0.004], "gold", 6, subdiv=4))
     dark = blend(0.04, ball(V(0, 0.045, 0.17), (0.150, 0.135, 0.145)), ball(V(0, 0.0, 0.10), (0.125, 0.105, 0.115)))
     out.append(clay(dark, V(-0.18, -0.18, -0.06), V(0.18, 0.22, 0.36), 0.015, "void", 700))
     for s in (1, -1):  # large slanted eyes that float just in front of the dark
         shape = [(-0.036, -0.016), (-0.020, -0.028), (0.004, -0.030), (0.027, -0.018), (0.044, 0.006), (0.054, 0.036), (0.030, 0.027), (0.004, 0.015), (-0.022, 0.000)]
         bm = bmesh.new()
-        R = [[bm.verts.new(Vector(surface(dark, s * (0.056 + x * k), 0.004 + z * k)) + Vector(D) * off) for x, z in shape] for off, k in ((0.030, 1.0), (0.042, 0.70))]
+        R = [[bm.verts.new(Vector(surface(dark, s * (0.058 + x * k * 1.18), -0.004 + z * k * 1.22)) + Vector(D) * off) for x, z in shape] for off, k in ((0.030, 1.0), (0.042, 0.70))]
         for i in range(len(shape)):
             j = (i + 1) % len(shape)
             bm.faces.new((R[0][i], R[0][j], R[1][j], R[1][i]))
@@ -90,9 +96,17 @@ def fox_head():
     skin(hood, along(("chest", None, 0), ("neck", 1.565, 0.05), ("head", 1.655, 0.09))(lambda q: q.z), ORDER)
     # a fox's brush hangs from the back of the cowl on the four tail bones
     h = [AT["tail%d" % i] for i in range(4)]
-    end = h[3] + Vector((0, 0.0, -0.15))
-    brush = [tube([Vector(V(0, 0.120, 0.215))] + h, [0.060, 0.058, 0.066, 0.074, 0.070], "fletch", 12, subdiv=5, ridges=6, ridge=0.10, twist=0.3), tube([h[3] + Vector((0, 0, 0.012)), h[3].lerp(end, 0.5), end], [0.071, 0.056, 0.006], "ivory", 12, subdiv=5, ridges=6, ridge=0.10, twist=0.3)]
-    brush.append(tube([h[0] + Vector((0, 0.02 * 0, 0.02)), h[0].lerp(h[1], 0.35)], [0.068, 0.068], "gold", 12, subdiv=1))
+    end = h[3] + Vector((0, 0.03, -0.20))
+    line = [Vector(V(0, 0.125, 0.225)), h[0], h[1], h[2], h[3], h[3].lerp(end, 0.45), end]
+    R = [0.048, 0.042, 0.058, 0.076, 0.082, 0.062, 0.006]
+    fur = blend(0.03, *[limb(p, q, r0, r1) for p, q, r0, r1 in zip(line, line[1:], R, R[1:])])
+    comb = lambda p: np.abs(np.sin(np.arctan2(p[:, 0], p[:, 1] - h[2].y) * 3.5 + np.sin(p[:, 2] * 23) * 0.9)) * np.clip((h[0].z - 0.05 - p[:, 2]) / 0.1, 0, 1)
+    lo, hi = end - Vector((0.13, 0.16, 0.03)), h[0] + Vector((0.13, 0.13, 0.10))
+    brush = [clay(ripple(fur, 0.008, comb), lo, hi, 0.0085, "fletch", 1900, smooth=1)]
+    brush[0].data.materials.append(MATS["ivory"])
+    for q in brush[0].data.polygons:
+        q.material_index = int(q.center.z < h[3].z - 0.045 + 0.022 * math.sin(math.atan2(q.center.x, q.center.y - h[3].y) * 5))
+    brush.append(tube([h[0].lerp(h[1], 0.05), h[0].lerp(h[1], 0.32)], [0.053, 0.056], "gold", 12, subdiv=1))
     skin(brush, along(("head", None, 0), ("tail0", -h[0].z + 0.01, 0.08), ("tail1", -h[1].z, 0.10), ("tail2", -h[2].z, 0.11), ("tail3", -h[3].z, 0.11))(lambda q: -q.z), ORDER)
     out += brush
     m = enlarge(out, (0, 0.01, 1.60), HEAD, 0.045)
@@ -114,7 +128,7 @@ def leaf(at, down, out, L, w, mat):
     def S(u, v):
         k = 1 - 2 * u
         return a + d * (L * v) + x * (k * w * math.sin(math.pi * min(1, v * 0.86 + 0.14)) ** 0.8) + n * (0.028 * (1 - abs(k)) + lift(v))
-    rib = tube([a + d * (L * v) + n * (0.036 + lift(v)) for v in (0.05, 0.35, 0.65, 0.97)], [0.007, 0.006, 0.005, 0.002], "gold", 5, subdiv=2)
+    rib = tube([a + d * (L * v) + n * (0.036 + lift(v)) for v in (0.05, 0.35, 0.65, 0.97)], [0.007, 0.006, 0.005, 0.002], "fern" if mat == "moss" else "moss", 5, subdiv=2)
     return plate(S, 6, 7, 0.010, mat, None) + [rib]
 
 
@@ -122,10 +136,10 @@ def leaf_mantle():
     out = []
     for row, (z, r, L, n, drop) in enumerate(((1.45, 0.205, 0.36, 13, 0.55), (1.535, 0.165, 0.27, 11, 0.42))):
         for i in range(n):
-            th = math.radians(-150 + 300 * (i + 0.5) / n + 180)
+            th = math.radians(-158 + 316 * (i + 0.5) / n + 180)
             o = Vector((math.sin(th), -math.cos(th) * 0.86, 0))
             side = abs(o.x) > 0.6
-            part = leaf(Vector((o.x * r * 0.92, 0.015 + o.y * r * 0.85, z + 0.02)), o * drop * (1.15 if side else 0.62) + Vector((0, 0, -1)), o, L * (1.12 if i % 2 else 1), 0.066, ("moss", "fern", "moss", "fletch" if row == 0 else "fern")[(i + row) % 4])
+            part = leaf(Vector((o.x * r * 0.92, 0.015 + o.y * r * 0.85, z + 0.02)), o * drop * (1.15 if side else 0.62) + Vector((0, 0, -1)), o, L * (1.12 if i % 2 else 1), 0.080, ("moss", "fern", "moss", "fletch" if row == 0 else "fern")[(i + row) % 4])
             n_ = "L" if o.x > 0 else "R"
             skin(part, (lambda q, n_=n_: {"chest": 0.45, "pad" + n_: 0.55}) if side else "chest", ORDER)  # over the arms they lift with them
             out += part
