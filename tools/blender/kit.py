@@ -182,18 +182,24 @@ def lathe(profile, mat, sides=24, bevel=0, loc=(0, 0, 0), rot=(0, 0, 0), scale=N
     return xf(_finish(bm, "lathe", mat, bevel, 2), loc, rot, scale)
 
 
-def chisel(size, mat, seed, cuts=14, depth=(0.70, 0.93), bevel=0.07, up_bias=0.0, loc=(0, 0, 0), rot=(0, 0, 0)):
-    """Chunky carved stone: a box repeatedly sliced by random planes. Base-centred."""
+def chisel(size, mat, seed, cuts=14, depth=(0.70, 0.93), bevel=0.07, up_bias=0.0, loc=(0, 0, 0), rot=(0, 0, 0), nicks=0):
+    """Chunky carved stone: a box repeatedly sliced by random planes. Base-centred.
+    `nicks` knocks small chips off corners and edges afterwards."""
     rnd = random.Random(seed)
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1)
     s = Vector(size)
     for v in bm.verts:
         v.co = Vector((v.co.x * s.x, v.co.y * s.y, v.co.z * s.z))
-    for _ in range(cuts):
+    for k in range(cuts + nicks):
         n = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(up_bias, 0.8))).normalized()
+        if k >= cuts:  # aim at a corner or along an edge, mostly the upper ones
+            n = Vector((rnd.choice((-1, 1)) * rnd.uniform(0.5, 1), rnd.choice((-1, 1)) * rnd.uniform(0.5, 1), rnd.choice((-1, 1, 1)) * rnd.uniform(0.4, 1)))
+            if rnd.random() < 0.35:
+                n[rnd.randrange(3)] *= 0.12
+            n.normalize()
         sup = max(v.co.dot(n) for v in bm.verts)
-        d = sup * rnd.uniform(*depth)
+        d = sup * rnd.uniform(*depth) if k < cuts else sup - min(s) * rnd.uniform(0.05, 0.13)
         geo = bm.verts[:] + bm.edges[:] + bm.faces[:]
         res = bmesh.ops.bisect_plane(bm, geom=geo, dist=1e-4, plane_co=n * d, plane_no=n, clear_outer=True)
         edges = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
@@ -203,6 +209,38 @@ def chisel(size, mat, seed, cuts=14, depth=(0.70, 0.93), bevel=0.07, up_bias=0.0
     bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(4), verts=bm.verts, edges=bm.edges)
     bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, s.z / 2))
     return xf(_finish(bm, "rock", mat, bevel, 2), loc, rot)
+
+
+def flag(outline, top, mat, seed=0, lip=0.03, skirt=0.16, loc=(0, 0, 0), rot=(0, 0, 0)):
+    """Worn paving stone from a counter-clockwise XY outline. Open underneath, since it always sits in soil."""
+    rnd = random.Random(seed)
+    n = len(outline)
+    P = [Vector((x, y, 0)) for x, y in outline]
+    inn = []
+    for i in range(n):
+        a, b = (P[i] - P[i - 1]).normalized(), (P[(i + 1) % n] - P[i]).normalized()
+        m = Vector((-(a + b).y, (a + b).x, 0))
+        inn.append(m.normalized() if m.length > 1e-4 else Vector((-a.y, a.x, 0)))
+    bm = bmesh.new()
+    rows = [[], [], []]
+    for p, m in zip(P, inn):
+        w = lip * rnd.uniform(0.6, 1.5)
+        if rnd.random() < 0.16:
+            w *= 2.0  # knocked edge
+        rows[0].append(bm.verts.new((*(p - m * 0.012).xy, top - skirt)))
+        rows[1].append(bm.verts.new((*p.xy, top - w * 0.85)))
+        rows[2].append(bm.verts.new((*(p + m * w).xy, top)))
+    for a, b in zip(rows, rows[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(rows[2])
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    ob = _finish(bm, "flag", mat, 0, 0)
+    # _finish recalculates normals; an open shell can come out inverted
+    if sum(p.normal.z * p.area for p in ob.data.polygons) < 0:
+        ob.data.flip_normals()
+    return xf(ob, loc, rot)
 
 
 def group(name, parts, at=(0, 0, 0)):
@@ -281,12 +319,19 @@ def srgb(h):
 
 def paint(name, dark, mid, light, edge=None, cavity="#2a1a2c", top=None, rough=0.85, metal=0.0,
           wear=0.5, wear_r=0.05, bump=0.25, ao_dist=0.6, scale=1.0, cracks=0.0, streak=None,
-          emit=None, emit_power=1.0, worn_metal=0.0, embers=None):
+          emit=None, emit_power=1.0, worn_metal=0.0, strokes=0.0, pits=0.0, island=0.0, chips=0.0,
+          chip_col="#2a2630", chip_metal=0.0, runs=0.0, run_col="#5a3226", scratches=0.0, lichen=0.0,
+          lichen_col="#c8b48a", crisp_top=False, height_out=False, embers=None):
     """Register a hand-painted looking material.
 
     dark/mid/light drive brushy patches, `edge` the worn edge highlight, `top`
-    tints upward faces (dust, moss), `streak` gives directional grain (x,y,z),
+    tints upward faces (dust, moss), `streak` gives directional grain (x,y,z).
     `embers` lights a net of glowing cracks in that colour.
+    Age: `strokes` chisel marks, `pits` pockmarks, `island` tone per loose part,
+    `chips` flaked edges showing `chip_col`, `runs` stains down walls,
+    `crisp_top` breaks the top tint into flecks that sit in the grain,
+    `scratches` thin bright scores, `lichen` pale crusts.
+    `height_out` stores surface height instead of occlusion, for shaders that settle dust into it.
     """
     mat = bpy.data.materials.new(name)
     if mat.node_tree is None:
@@ -310,6 +355,16 @@ def paint(name, dark, mid, light, edge=None, cavity="#2a1a2c", top=None, rough=0
     v = g.m("ADD", g.m("MULTIPLY", big, 0.55), g.m("MULTIPLY", pv, 0.32))
     v = g.m("ADD", v, g.m("MULTIPLY", pv2, 0.2))
     v = g.m("ADD", v, g.m("MULTIPLY", fine, 0.28))
+    if island:
+        v = g.m("ADD", v, g.m("MULTIPLY", g.m("SUBTRACT", geo.outputs["Random Per Island"], 0.5), island))
+    if strokes:
+        # every facet gets its own tool direction; a little of the warp keeps strokes hand-cut, more makes them swirl
+        sway = g.n("ShaderNodeVectorMath", {0: co, 1: g.n("ShaderNodeVectorMath", {0: off, 3: 0.2}, operation="SCALE").outputs[0]}, operation="ADD").outputs[0]
+        cut = g.n("ShaderNodeTexVoronoi", {"Vector": wco, "Scale": 1.9 * scale})
+        ang = g.n("ShaderNodeVectorMath", {0: cut.outputs["Color"], 3: TAU}, operation="SCALE").outputs[0]
+        turned = g.n("ShaderNodeVectorRotate", {"Vector": sway, "Rotation": ang}, rotation_type="EULER_XYZ").outputs[0]
+        grain = g.noise(g.scale(turned, (1.3 * scale, 13 * scale, 13 * scale)), 1.0, 4, 0.62)
+        v = g.m("ADD", v, g.m("MULTIPLY", g.m("SUBTRACT", grain, 0.5), 0.75 * strokes))
     col = g.mix(g.rng(v, 0.42, 0.66), srgb(dark), srgb(mid))
     col = g.mix(g.rng(v, 0.64, 0.9), col, srgb(light))
 
@@ -319,6 +374,8 @@ def paint(name, dark, mid, light, edge=None, cavity="#2a1a2c", top=None, rough=0
     col = g.mix(g.rng(nz, 0.1, -0.9, 0.0, 0.45), col, srgb(cavity))
     if top:
         f = g.m("MULTIPLY", g.rng(nz, 0.55, 0.95), g.rng(g.noise(wco, 1.6 * scale, 4), 0.42, 0.6))
+        if crisp_top:
+            f = g.m("MULTIPLY", g.rng(nz, 0.5, 0.9), g.rng(g.m("ADD", g.m("MULTIPLY", g.noise(co, 1.2 * scale, 3), 0.75), g.m("MULTIPLY", g.noise(wco, 11 * scale, 5, 0.7), 0.45)), 0.57, 0.65))
         col = g.mix(g.m("MULTIPLY", f, 0.8), col, srgb(top))
 
     height = g.m("ADD", g.m("MULTIPLY", patch.outputs["Distance"], 0.7), g.m("MULTIPLY", fine, 0.5))
@@ -329,6 +386,23 @@ def paint(name, dark, mid, light, edge=None, cavity="#2a1a2c", top=None, rough=0
         col = g.mix(g.m("MULTIPLY", line, cracks), col, srgb(cavity))
         height = g.m("SUBTRACT", height, g.m("MULTIPLY", line, 1.2))
 
+    if strokes:
+        height = g.m("ADD", height, g.m("MULTIPLY", grain, 1.1 * strokes))
+    if pits:
+        pit = g.n("ShaderNodeTexVoronoi", {"Vector": wco, "Scale": 13 * scale}).outputs["Distance"]
+        pit = g.m("MULTIPLY", g.rng(pit, 0.26, 0.12), g.rng(g.noise(co, 2.4 * scale, 3), 0.5, 0.62))
+        col = g.mix(g.m("MULTIPLY", pit, 0.55 * pits), col, srgb(cavity))
+        height = g.m("SUBTRACT", height, g.m("MULTIPLY", pit, 0.6 * pits))
+    if runs:
+        rn = g.noise(g.scale(co, (7 * scale, 7 * scale, 0.45 * scale)), 1.0, 4, 0.6)
+        wall = g.rng(g.m("ABSOLUTE", nz), 0.75, 0.3)
+        rn = g.m("MULTIPLY", g.rng(rn, 0.50, 0.68), g.m("MULTIPLY", wall, g.rng(g.noise(co, 0.9 * scale, 2), 0.4, 0.6)))
+        col = g.mix(g.m("MULTIPLY", rn, runs), col, srgb(run_col))
+    if lichen:
+        li = g.m("MULTIPLY", g.rng(g.noise(wco, 9 * scale, 5, 0.7), 0.56, 0.60), g.rng(g.noise(co, 1.1 * scale, 2), 0.5, 0.64))
+        col = g.mix(g.m("MULTIPLY", li, lichen), col, srgb(lichen_col))
+        height = g.m("ADD", height, g.m("MULTIPLY", li, 0.2))
+
     bev = g.n("ShaderNodeBevel", {"Radius": wear_r}, samples=6).outputs[0]
     dot = g.n("ShaderNodeVectorMath", {0: bev, 1: geo.outputs["Normal"]}, operation="DOT_PRODUCT").outputs[1]
     # convex only: a tight outside occlusion probe rejects concave creases
@@ -338,13 +412,38 @@ def paint(name, dark, mid, light, edge=None, cavity="#2a1a2c", top=None, rough=0
     ed = g.m("MULTIPLY", ed, wear, clamp=True)
     col = g.mix(ed, col, srgb(edge or light))
 
+    bare = 0.0
+    if scratches:
+        lines = 0.0
+        for k, turn in enumerate(((0.4, 0.9, 0.3), (1.9, 0.2, 1.4))):
+            q = g.n("ShaderNodeVectorRotate", {"Vector": co, "Rotation": turn}, rotation_type="EULER_XYZ").outputs[0]
+            sc_ = g.noise(g.scale(q, (0.9 * scale, 30 * scale, 30 * scale)), 1.0, 1, 0.4)
+            lines = g.m("MAXIMUM", lines, g.m("MULTIPLY", g.rng(sc_, 0.70, 0.74), g.rng(g.noise(co, 1.7 * scale + k, 2), 0.48, 0.6)))
+        col = g.mix(g.m("MULTIPLY", lines, scratches), col, srgb(edge or light))
+    if chips:
+        wide = g.n("ShaderNodeBevel", {"Radius": wear_r * 2.4}, samples=6).outputs[0]
+        curve = g.rng(g.n("ShaderNodeVectorMath", {0: wide, 1: geo.outputs["True Normal"]}, operation="DOT_PRODUCT").outputs[1], 0.995, 0.90)
+        rough_n = g.noise(wco, 8 * scale, 5, 0.65)
+        area = g.rng(g.noise(co, 1.5 * scale, 3), 0.40, 0.64)
+        lvl = g.m("ADD", g.m("MULTIPLY", g.m("MULTIPLY", curve, near), 0.5), g.m("MULTIPLY", area, 0.16))
+        lvl = g.m("ADD", lvl, g.m("MULTIPLY", rough_n, 0.8))
+        rim_ = g.rng(lvl, 0.665, 0.68)
+        bare = g.m("MULTIPLY", g.rng(lvl, 0.70, 0.715), chips)
+        # a pale lip of broken paint around the bare patch
+        col = g.mix(g.m("MULTIPLY", rim_, 0.55 * chips), col, srgb(edge or light))
+        col = g.mix(bare, col, srgb(chip_col))
+        height = g.m("SUBTRACT", height, g.m("MULTIPLY", bare, 0.35))
+
     ao = g.n("ShaderNodeAmbientOcclusion", {"Distance": ao_dist}, samples=12).outputs["AO"]
     cav = g.rng(g.m("ADD", ao, g.m("MULTIPLY", g.m("SUBTRACT", fine, 0.5), 0.25)), 0.85, 0.2)
     col = g.mix(g.m("MULTIPLY", cav, 0.85), col, srgb(cavity))
 
     rgh = g.m("ADD", rough, g.m("MULTIPLY", g.m("SUBTRACT", pv, 0.5), 0.25), clamp=True)
     met = g.m("MAXIMUM", metal, g.m("MULTIPLY", ed, worn_metal))
-    orm = g.n("ShaderNodeCombineColor", {0: ao, 1: rgh, 2: met}).outputs[0]
+    if chips and chip_metal:
+        met = g.m("MAXIMUM", met, g.m("MULTIPLY", bare, chip_metal))
+    first = g.rng(g.m("MULTIPLY", height, g.rng(ao, 0.3, 0.9, 0.3, 1.0)), 0.1, 1.15) if height_out else ao
+    orm = g.n("ShaderNodeCombineColor", {0: first, 1: rgh, 2: met}).outputs[0]
     bmp = g.n("ShaderNodeBump", {"Height": height, "Strength": bump, "Distance": 0.09 / scale, "Normal": bev}).outputs[0]
 
     em = (0, 0, 0)

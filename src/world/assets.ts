@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch, type PatchOptions } from '../render/material';
 import type { RigData } from '../hero/rig';
+import { DUSTY } from './paving';
 
 export type Pads = Record<string, [number, number, number, number, number][]>;
 
 export interface Kit { geo: Record<string, THREE.BufferGeometry>; mat: THREE.MeshStandardMaterial }
 export interface Assets {
-  stone: Kit; cliffs: Kit; canyon: Kit; trees: Kit; machines: Kit; hero: Kit;
+  stone: Kit; paving: Kit; cliffs: Kit; canyon: Kit; trees: Kit; machines: Kit; hero: Kit;
   pads: Pads; rig: RigData; ground: THREE.Texture; groundN: THREE.Texture; noise: THREE.Texture; leaves: THREE.Texture;
 }
 
@@ -45,8 +46,9 @@ export async function loadAssets(): Promise<Assets> {
     return t;
   };
   const json = async (f: string) => (await fetch(`${base}models/${f}`)).json();
-  const [stone, cliffs, canyon, trees, machines, hero, pads, rig, ground, groundN, noise, leaves] = await Promise.all([
+  const [stone, paving, cliffs, canyon, trees, machines, hero, pads, rig, ground, groundN, noise, leaves] = await Promise.all([
     kit('stone', { ground: 0.55, rim: 0.35 }),
+    kit('paving', DUSTY),
     kit('cliffs', { ground: 0.3, rim: 0.4 }),
     kit('canyon', {
       rim: 0.22, open: true,
@@ -64,5 +66,5 @@ export async function loadAssets(): Promise<Assets> {
     kit('hero', { abyss: true, hero: true }, (m) => { m.emissiveIntensity = 4; }),
     json('trees.json'), json('hero.json'), tex('ground.webp', true), tex('ground_n.webp', false), tex('noise.png', false), tex('leaves.webp', false),
   ]);
-  return { stone, cliffs, canyon, trees, machines, hero, pads, rig, ground, groundN, noise, leaves };
+  return { stone, paving, cliffs, canyon, trees, machines, hero, pads, rig, ground, groundN, noise, leaves };
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { patch } from '../render/material';
 import type { Assets } from './assets';
 import { block, edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth } from './layout';
+import { CRACKS } from './paving';
 import { instanced, place, type Placement } from './scatter';
 
 const col = (h: string) => new THREE.Color(h);
@@ -293,6 +294,12 @@ export function buildFoliage(A: Assets): THREE.Group {
     lists[k].push({ m: place(wx, heightAt(wx, wz) - 0.03, wz, r() * 6.28, 0.8 + r() * 0.55), c });
     if (r() < 0.05 * smooth(0.5, 0.7, noise2(wx * 0.4, wz * 0.4, 81)) + 0.004 * tall) fl.push({ m: place(wx, heightAt(wx, wz), wz, r() * 6.28, 0.8 + r() * 0.5) });
   }
+  // sprigs rooted in the paving joints
+  const sprig: Placement[] = CRACKS.map(([x, z, s]) => {
+    const c = c2.clone().lerp(c3, r() * 0.7).lerp(c4, r() * 0.4).multiplyScalar(0.8 + r() * 0.3);
+    return { m: place(x, heightAt(x, z), z, r() * 6.28, s), c };
+  });
+  root.add(tagged(instanced(tuft(4, 7, 0.24, 0.032, 0.09), grassMat, shuffle(sprig, r), { cell: 12, cast: false })));
   geos.forEach((g, i) => root.add(tagged(instanced(g, grassMat, shuffle(lists[i], r), { cell: 12, cast: false }))));
   root.add(instanced(flG, petalMat, fl, { cast: false }));
   return root;
