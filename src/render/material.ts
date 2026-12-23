@@ -48,6 +48,7 @@ export const U = {
   uFade: { value: 0 }, // how much colour is lost there, 0 to 1
   uMurk: { value: 0 }, // mist lying there, see src/render/mist.ts
   uVeil: { value: 0 }, // thinner, lower mist over a whole map: in caves and on some nights
+  uLull: { value: 0 }, // 1 while a village sleeps, even close to its lamp: white things keep back then, so the first lit window is the brightest
   uFirst: { value: new THREE.Vector4(0, 0, -1, 0) }, // the house whose windows light before the rest: x, z, radius, how brightly
   uShut: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, -1, 0)) }, // houses whose windows stay dark although the light has come: x, z, radius
   uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, // the great lamp's flame: place and strength. Worked out here and not by a real light, so that it can cast shadows
@@ -195,7 +196,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         varying vec3 vWPos; uniform float uTime, uWet; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
         uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam, uLit, uFlameCol; uniform vec4 uFlame, uKindle; uniform float uSoilMean, uHush, uThin, uLife, uCover; float sunlit = 1.0, seen = 1.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
         ${lit ? 'uniform sampler2D uGlowMap;' : ''}
-        ${village ? 'uniform sampler2D uLampMap; uniform vec4 uLamp, uFront; uniform vec4 uLampRect; uniform vec3 uAsleepSun, uAsleepSky; uniform float uFade; float woke = 1.0, inside = 99.0;' : ''}
+        ${village ? 'uniform sampler2D uLampMap; uniform vec4 uLamp, uFront; uniform vec4 uLampRect; uniform vec3 uAsleepSun, uAsleepSky; uniform float uFade, uLull; float woke = 1.0, inside = 99.0;' : ''}
         ${village && o.hearth ? 'uniform vec4 uShut[4], uFirst;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${thins ? 'uniform vec4 uFoes[4];' : ''}
@@ -232,7 +233,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           // It touches the ground first and climbs from there: walls, windows, roofs and crowns, one after the other
           inside = uFront.z - length(vWPos.xz - uFront.xy) - (texture2D(uNoise, vWPos.xz*0.09).r - 0.5)*3.0 - clamp(vWPos.y, 0.0, 9.0)*0.6;
           woke = smoothstep(0.0, 2.8, inside);
-          ${o.hero ? '' : `diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15))*vec3(0.74, 1.0, 1.30), uFade*(1.0 - woke)*${(1 - (o.keeps ?? 0)).toFixed(2)});`}
+          ${o.hero ? '' : `diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15))*vec3(0.74, 1.0, 1.30), uFade*(1.0 - woke)*${(1 - (o.keeps ?? 0)).toFixed(2)});\n          diffuseColor.rgb *= 1.0 - 0.52*uLull*smoothstep(0.42, 0.68, dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15)));`}
         }` : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${o.snow || o.surface ? `

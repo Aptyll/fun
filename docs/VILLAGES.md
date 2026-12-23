@@ -42,7 +42,7 @@ All times are in `src/village/cues.ts`. Nothing keeps a clock of its own, so cha
 
 ## What is remembered
 
-Nothing here is saved. `src/village/record.ts` asks two separate questions: does the lamp of a map burn, and is a person home. Whoever keeps the story's progress answers them.
+Nothing here is saved. `src/quests/villages.ts` keeps two separate things with the quests: whether the lamp of a map burns, and whether a person is home. When the story lights the lamp of the village one stands in, the waking starts by itself, unless a scene is leading it. Whoever comes back later finds the village awake.
 
 ## Cost
 

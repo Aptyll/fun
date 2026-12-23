@@ -40,3 +40,10 @@ wayfinder
 bows
 sage
 holds
+nell
+foxes
+linden
+maren
+keepers
+neighbours
+things
