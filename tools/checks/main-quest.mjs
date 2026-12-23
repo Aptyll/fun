@@ -56,8 +56,8 @@ const withVillage = (run) => fresh(`async (fun) => {
 
 export default {
   'somebody who calls from beyond the picture does not cover the next step': fresh(({ quests, hero }) => {
-    const { talk } = quests, guide = document.querySelector('#tracker'), had = guide.className, words = guide.innerHTML, box = document.querySelector('#talk');
-    if (!guide.textContent) guide.innerHTML = '<b>Follow the road west</b><span>Somebody is waiting there</span>';
+    const { talk } = quests, guide = document.querySelector('#tracker'), had = guide.className, lines = [...guide.children], words = lines.map((e) => e.textContent), box = document.querySelector('#talk');
+    lines.forEach((e) => { e.textContent = 'Somebody waits by the lamp'; });
     guide.classList.add('on');
     let wrong = '';
     for (const [x, z] of [[40, -40], [60, -20], [20, -60]]) {
@@ -68,7 +68,7 @@ export default {
       else if (a.right > b.left && a.left < b.right && a.top < b.bottom && a.bottom > b.top) wrong = `Called from ${x}, ${z}, it lies over the guide`;
     }
     talk.update(99); talk.update(0);
-    guide.className = had; guide.innerHTML = words;
+    guide.className = had; lines.forEach((e, i) => { e.textContent = words[i]; });
     return wrong;
   }),
   'every step of every land says what to do and why': fresh(({ quests }) => {
