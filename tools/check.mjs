@@ -213,7 +213,7 @@ const ready = (page, errors) => page.waitForFunction(() => document.documentElem
  */
 async function rules(share = '1/1') {
   const [mine, of] = share.split('/').map(Number), all = readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort();
-  const files = all.filter((f, i) => (of ? i % of === mine - 1 : share.split(',').includes(f.slice(0, -4)))), pages = new Map(), setups = [];
+  const files = all.filter((f, i) => (of ? i % of === mine - 1 : share.split(',').includes(f.slice(0, -4))));
   must(files.length, `No rules in share ${share}`);
   const setups = (await Promise.all(all.map((f) => import(`./checks/${f}`)))).flatMap((m) => m.setup ?? []); // helpers that several files use
   const next = async () => {
