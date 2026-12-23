@@ -29,6 +29,24 @@ const meet = (kind, blow, steps = 1) => `(async () => {
 
 export default {
   'a Drumlin rolls into a hero who stands still': meet('drumlin', 'roll'),
+  'a Drumlin rolls out of the snow first, even while it is being struck': async () => {
+    const { hero, fight, enemies, warnings, U, THREE } = fun, { map } = places.world, still = new THREE.Vector3(), x = -34, z = 2;
+    await enemies.enter([{ at: [x, z], wake: 9, waves: [[{ kind: 'drumlin', x: x + 1, z: z - 3 }]] }]);
+    hero.place(x, z, 0);
+    const [foe] = enemies.all, went = [];
+    let t = 200;
+    for (let i = 0; i < 300 && !went.includes('roll'); i++) {
+      t += 1 / 60; U.uTime.value = t;
+      warnings.update(t); hero.update(1 / 60, t, still); enemies.update(1 / 60, t);
+      if (i % 20 === 0) fight.strike(foe, { from: hero, damage: 0.01, kind: 'test', power: 1 });
+      if (went.at(-1) !== foe.state) went.push(foe.state);
+    }
+    warnings.clear();
+    hero.place(map.spawn.x, map.spawn.z, map.spawn.heading); hero.health.current = hero.health.max;
+    await enemies.enter(map.encounters);
+    if (!went.includes('roll')) return 'Struck three times a second it never rolled, only: ' + went.join(', ');
+    if (went.includes('stagger') || went.includes('stalk')) return 'It unrolled before its first roll: ' + went.join(', ');
+  },
   'a Floeguard swings at a hero who stands still': meet('floeguard', 'swing'),
   'a Padcroak pulls the hero close': meet('padcroak', 'tongue'),
   'a Nightbloom sends out rings': meet('nightbloom', 'ring', 2), // the band it rises from is painted first
