@@ -13,13 +13,18 @@ const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWit
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--')), out = flags.out ?? 'shots/mix';
 mkdirSync(out, { recursive: true });
 
-/** `from` is where in Amber Road the scene begins. `walk` is a list of places, `script` a list of [second, what, value]. */
+/** `from` is where in Amber Road the scene begins. `map` is where it plays, `hunt` goes from fight to fight there. `walk` is a list of places, `script` a list of [second, what, value]. */
 const SCENES = {
   explore: { seconds: 50, from: 30, peaceful: true, start: [-3, 0.6], walk: [[-9, 3.2], [-11.6, 7.4], [-17, 5.2], [-20.2, 1.6], [-26, 5.4], [-24.6, 8.6], [-34, 2], [-26, 5.4], [-17, 5.2]], breaks: true },
   rain: { seconds: 60, from: 60, weather: 'rain,gust', start: [-24, 5], fight: true, walk: [[-34, 2]], unhurt: true },
   boss: { seconds: 90, from: 60, start: [-43, 7.6], fight: true, boss: true, unhurt: true, script: [[30, 'boss', 0.67], [55, 'boss', 0.34], [80, 'boss', 0.01]] },
+  snuffer: { seconds: 90, from: 60, map: 'glasswood', start: [-43, -1], fight: true, boss: true, unhurt: true, script: [[30, 'boss', 0.67], [60, 'boss', 0.33], [84, 'boss', 0.01]] },
   travel: { seconds: 40, from: 90, peaceful: true, start: [-1, -0.4], walk: [[3, -2], [8.2, -3.9]], next: [[12, 1], [16, 3]] },
   menus: { seconds: 24, from: 40, peaceful: true, start: [-12, 4.2], script: [[5, 'play', 'ui.open'], [6, 'play', 'ui.move'], [6.4, 'play', 'ui.move'], [6.8, 'play', 'ui.move'], [7.6, 'play', 'ui.select'], [9, 'play', 'ui.equip'], [10, 'play', 'ui.upgrade'], [12.5, 'play', 'ui.deny'], [14, 'play', 'ui.back'], [15, 'play', 'ui.close']], still: [5, 15] },
+  snow: { seconds: 60, from: 60, map: 'bellfrost', fight: true, hunt: true, unhurt: true },
+  water: { seconds: 60, from: 60, map: 'moonwater', fight: true, hunt: true, unhurt: true },
+  desert: { seconds: 60, from: 60, map: 'reach', fight: true, hunt: true, unhurt: true },
+  crystal: { seconds: 60, from: 60, map: 'glasswood', fight: true, hunt: true, unhurt: true },
   loot: { seconds: 26, from: 40, peaceful: true, start: [-12, 4.2], script: [[3, 'loot', 'common'], [6, 'loot', 'magic'], [9, 'loot', 'rare'], [13, 'loot', 'legendary'], [18, 'loot', 'common'], [18.1, 'loot', 'common'], [18.2, 'loot', 'magic'], [18.3, 'loot', 'rare']] },
 };
 
@@ -53,7 +58,7 @@ const record = async ([name, scene]) => {
       return connect.call(this, to, ...rest);
     };
     const load = (p) => import(/* @vite-ignore */ `/src/audio/${p}.ts`);
-    const [{ mixer }, { sounds }, { Music }, { Ambience }, { ActionSounds }, { scoreBoss }, { soundBoss }] = await Promise.all([load('mixer'), load('sounds'), load('music'), load('ambience/index'), load('action'), import('/src/boss/score.ts'), import('/src/boss/sounds.ts')]);
+    const [{ mixer }, { sounds }, { Music }, { Ambience }, { ActionSounds }, { scoreBoss }] = await Promise.all([load('mixer'), load('sounds'), load('music'), load('ambience/index'), load('action'), import('/src/boss/score.ts')]);
     const until = async (ok) => { for (let i = 0; i < 1200 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)); if (!ok()) throw new Error(`gave up waiting for ${ok}`); };
     // Amber Road begins partway in
     const start = AudioBufferSourceNode.prototype.start;
@@ -63,15 +68,16 @@ const record = async ([name, scene]) => {
     sounds.play = function (what, o) {
       const before = this.voices.at(-1);
       watched = watch.some((w) => what.startsWith(w));
-      play.call(this, what, o);
+      const stop = play.call(this, what, o);
       watched = false;
       const v = this.voices.at(-1);
       log.push({ t: +(ctx.currentTime + (o?.delay ?? 0)).toFixed(3), name: what, watched: watch.some((w) => what.startsWith(w)), played: v !== before, db: v !== before ? +(20 * Math.log10(v.level)).toFixed(1) : null, busy: this.voices.length });
+      return stop;
     };
     mixer.wake();
     for (let g = 0; g < 4; g++) tap(mixer.outs[['music', 'ambience', 'effects', 'interface'][g]].level, g + 1);
     const music = new Music(), action = new ActionSounds(hero, fight), ambience = new Ambience(ctx, mixer.out('ambience'));
-    scoreBoss(music); soundBoss(() => fun.boss.place); music.follow(fight);
+    scoreBoss(music); music.follow(fight);
     await until(() => sounds.ready && music.walk?.voice);
     music.walk.from -= scene.from;
     await until(() => music.tapes.sparks_on_the_road);
@@ -79,8 +85,12 @@ const record = async ([name, scene]) => {
     fun.pipe.render = () => {};
     if (scene.peaceful) enemies.clear();
     if (scene.weather) fun.world.sky.hold('day', scene.weather);
+    if (scene.map) { await fun.travel(scene.map); sounds.needAll(); await until(() => sounds.ready); }
     if (scene.boss) { enemies.clear(); await fun.boss.load(); music.gatewarden('near'); await music.tapes.the_gatewarden; }
-    hero.place(...scene.start, -1.6);
+    /** Stands the hero a few steps from the nearest enemy still asleep. */
+    const next = () => { const foe = enemies.all.filter((e) => e.asleep).sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0]; if (foe) { hero.place(foe.pos.x + 3.5, foe.pos.z + 1, -1.6); foe.rouse(); } for (const e of enemies.all) if (e.asleep || e === foe) e.health.max = e.health.current = 400; }; // long lived, so that every attack is heard
+    let calm = 9;
+    if (!scene.hunt) hero.place(...scene.start, -1.6);
 
     const walk = [...(scene.walk ?? [])], script = [...(scene.script ?? [])], still = scene.still ?? [1e9, 0], V = THREE.Vector3;
     let t = 20, ready = 0, away = 0, charge = 0, turn = 0, stuck = 0, late = t + 6;
@@ -134,6 +144,7 @@ const record = async ([name, scene]) => {
         if (charge === 1) { away = 2.5; return; }
       }
       if (scene.unhurt && hero.health.ratio < 0.4) hero.health.heal(200);
+      if (scene.hunt) { calm = enemies.all.some((e) => e.hunting && !e.gone) ? 0 : calm + dt; if (calm > 2) { calm = 0; next(); } }
       const [want, act] = decide();
       fun.fall.update(1 / FPS);
       fun.step(dt, t, [want.x, want.z], act);
