@@ -50,5 +50,5 @@ const inGlasswood = (run) => `(async () => { const from = fun.world.map.id; awai
 export default {
   'the opening can be watched or skipped': both('opening'),
   'the ending can be watched or skipped': inGlasswood(both('ending')),
-  'the ending leaves the glass warm': inGlasswood(`(async () => fun.U.uKindle.value.w > 0 && places.layout.BLOCKERS.filter((b) => b.z < -7.9 && b.z > -10.1 && b.r > 0.9 && b.r < 1.2).length >= 4 ? '' : 'The glass went cold or the four crystals are gone')()`).replace("const why = await (async", "fun.stage.play(fun.scenes.ending); fun.stage.finish(true); const why = await (async"),
+  'the ending leaves the glass warm': inGlasswood(`(async () => fun.U.uKindle.value.w > 0 && [[-41.4, -8], [-46.4, -9.8], [-51.6, -10], [-56, -8]].every(([x, z]) => places.layout.BLOCKERS.filter((b) => b.x === x && b.z === z).length === 1) ? '' : 'The glass went cold or the four crystals are gone')()`).replace("const why = await (async", "fun.stage.play(fun.scenes.ending); fun.stage.finish(true); const why = await (async"),
 };
