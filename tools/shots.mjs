@@ -22,6 +22,19 @@ const SHOTS = {
   east: { x: 11, z: -1.5, h: 1.2, zoom: 1.3 },
   south: { x: -3, z: 16, h: 0.4, zoom: 1.1 },
 };
+const MAP_SHOTS = {
+  moonwater: {
+    key: { x: -3.4, z: 1.2, h: 2.2, fx: -1.4, fz: -0.2, zoom: 1.12 },
+    pool: { x: -8.6, z: 1.8, h: 3.4, fx: -9.4, fz: -1.6, zoom: 0.85 },
+    bridge: { x: -19, z: 6, h: -1.6, zoom: 1.05 },
+    plaza: { x: -31, z: 13.6, h: 0.4, fz: 10.6, zoom: 1.15 },
+    upper: { x: -14.5, z: -8.4, h: 1.2, zoom: 1.1 },
+    lawn: { x: -9, z: 16.5, h: -1.4, zoom: 1.1 },
+    brink: { x: -14, z: 22.6, h: 0.3, zoom: 1.15 },
+    east: { x: 7.4, z: 1.2, h: 1.2, zoom: 1.3 },
+    hero: { x: -3.4, z: 1.2, h: 0.7, zoom: 0.4 },
+  },
+};
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const [width, height] = (flags.size ?? '1280x720').split('x').map(Number);
@@ -34,11 +47,11 @@ page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${['map', 'time', 'weather'].map((k) => (flags[k] ? `&${k}=${flags[k]}` : '')).join('')}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
-for (const n of names.length ? names : Object.keys(SHOTS).filter((n) => !/\d$/.test(n))) {
+for (const n of names.length ? names : Object.keys(MAP_SHOTS[flags.map] ?? SHOTS).filter((n) => !/\d$/.test(n))) {
   const [info, data] = await page.evaluate((o) => {
     const i = window.fun.shot(o);
     return [i, document.querySelector('#view').toDataURL('image/jpeg', 0.93)];
-  }, SHOTS[n]);
+  }, (MAP_SHOTS[flags.map] ?? SHOTS)[n]);
   writeFileSync(`${out}/${n}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
   console.log(n, JSON.stringify(info));
 }
