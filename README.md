@@ -37,6 +37,10 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/render/shadow.ts` | Sun shadows: still scenery is drawn once and kept, moving things every frame |
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
 | `src/maps/` | One folder per map. `map.ts` says what a map consists of; `autumn/plan.ts` holds the outline, paths, sun pools, lamps and crags |
+| `src/maps/bellfrost/warmspring.ts` | The Warm Spring, Bellfrost's hidden cove: steaming mineral pools that heal (`balm` in a map's definition) and a chest frozen in ice |
+| `src/maps/moonwater/shelf.ts`, `shelfplan.ts` | The Gate Behind the Water, Moonwater's hidden shelf: a moon gate and a chest behind a waterfall that parts round the hero (`parts` in world/brook.ts) |
+| `src/world/pools.ts` | Mineral pools for any map: ground, rims, water and steam from a list of basins |
+| `src/props/frozen.ts` | A chest in a block of ice that blows crack open; `kind: 'ice'` in a map's puzzles |
 | `src/maps/autumn/ledge.ts` | Summer's Ledge, a hidden garden 6 m below the south rim: outline, stair, planting, spring, its fight and the chest that fight unseals. Pieces come from `tools/blender/refuge.py`. `hidden` in a map's definition gives such a place its line of story; `tools/checks/hidden.mjs` walks to it |
 | `src/maps/bellfrost/` | Bellfrost. `plan.ts` holds the outline, lanterns, far crags and the lit road below; `sky.ts` its day, with northern lights in the ice at night. Its cliffs and the snow lying on every stone, roof and rail are models from `tools/blender/peaks.py`; run `peaks.py caps` again after changing the stone, frost or machines kit |
 | `src/maps/moonwater/` | Moonwater Gardens. `plan.ts` holds terraces, pools and stairs on the garden's own axes; `water.ts` draws the mirror water and falls, and can be reused with other pools |
@@ -51,6 +55,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/props/` | Breakables, chests, and the bell and lantern puzzles. A map lists its own in `props` (see `plan.ts`; `src/maps/autumn/finds.ts` is an example). One draw call for all of them |
 | `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees, from the map's plan. Scenery only, no collision or shadows |
 | `src/game/flight.ts` | Everything that flies and strikes: arrows, bolts of light. Swept collision, piercing, homing, scenery in the way. Knows nothing about looks |
+| `src/classes/wayfinder/` | The archer: stances and moves (`moves.ts`), abilities and their numbers (`abilities.ts`), what flies and strikes (`craft.ts`), string and arrows (`bow.ts`), leaves. |
 | `src/world/ribbons.ts` | Streaks of light behind things that fly, all in one draw call |
 | `src/world/rock.ts` | Layered sandstone drawn over the baked cliffs. Used by the Amber Cliffs through `skin.dress`; another map can opt in with `bedded(1.4)` |
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
@@ -245,8 +250,9 @@ For a new sound, a good name is enough:
 To check a change, record real stretches of play and measure them. Nothing is drawn, so all six scenes take about a minute:
 
 ```sh
-node tools/mix.mjs --out=/tmp/mix                # or one scene: explore, rain, boss, travel, menus, loot. --watch=warn.,hurt picks sounds to follow
-python3 tools/mix_report.py /tmp/mix             # needs numpy and scipy
+node tools/mix.mjs --out=/tmp/mix                # or one scene: explore, rain, boss, harbour, heron, snuffer, snow, water, desert, crystal, travel, menus, loot. --watch=warn.,hurt picks sounds to follow
+python3 tools/mix_report.py /tmp/mix             # says TOO SHARP past the limits below. Needs numpy and scipy
+python3 tools/mix_report.py public/music/*.mp3   # the same limits for finished recordings, and where each is sharpest
 ```
 
 | What | Aim |

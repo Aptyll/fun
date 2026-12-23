@@ -13,6 +13,9 @@ const asked = new URLSearchParams(location.search).get('class');
 /** Stays the same until the page is loaded again. `?class=wayfinder` overrules the choice, for trying one out. */
 export const playing: ClassId = [asked, chosen()].find(known) ?? FIRST;
 
+/** Holds the weapon in the left hand. Poses always say where the weapon goes (`grip`) and where the free hand goes (`free`); see hero/rig.ts. */
+export const LEFTY = playing === 'wayfinder';
+
 /** The name under which something is stored for one hero. Everyone has their own gear, quests and places; settings are shared. */
 export const own = (key: string, id: ClassId = playing) => (id === FIRST ? key : `${id}:${key}`);
 
