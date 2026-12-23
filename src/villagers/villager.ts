@@ -262,6 +262,7 @@ export class Villager {
   update(dt: number, eye?: THREE.Vector3) {
     if (!this.root.visible) return;
     this.t += dt;
+    this.settled = min(1, this.settled + dt / 0.55); // here and not where they are drawn: far away people get up too
     this.comeClose();
     this.move(dt);
     if (this.act && (this.act.t += dt) >= this.act.move.length) this.act = undefined;
@@ -371,7 +372,6 @@ export class Villager {
     if (m.hands) this.lay(p, m.hands, 1);
 
     // ---- sitting, kneeling
-    this.settled = min(1, this.settled + dt / 0.55);
     const into = soft(this.settled);
     if (this.wasStance !== 'stand' && into < 1) this.lay(p, STANCES[this.wasStance as Exclude<Stance, 'stand'>], 1 - into);
     if (this.stance !== 'stand') this.lay(p, STANCES[this.stance], into);
