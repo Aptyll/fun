@@ -5,7 +5,7 @@ import { Dresser } from '../../world/dress';
 import { Builder, canopy, col, grassMaterial, leafMaterial, shuffle, tagged, tuft, type Palette } from '../../world/foliage';
 import { block, edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth, TELEPORTER } from '../../world/layout';
 import { instanced, place, type Placement } from '../../world/scatter';
-import { barkMaterial, needleMaterial, pine, trunk } from './pines';
+import { barkMaterial, heapMaterial, needleMaterial, pine, trunk } from './pines';
 import { trodden } from './finds';
 import { BELL, CABIN, FALL, ICE, lakeDist, LAMPS, LANTERNS } from './plan';
 
@@ -33,11 +33,11 @@ const ROWAN: Palette = { gap: col('#251416'), deep: col('#7a3a14'), mid: col('#c
 const ROWAN_CROWN: Palette = { gap: col('#30110f'), deep: col('#a42e12'), mid: col('#ec6218'), top: col('#ff9a3e'), accent: col('#ffc070') };
 
 function growth(A: Assets): THREE.Object3D[] {
-  const out: THREE.Object3D[] = [], needles = needleMaterial(A), bark = barkMaterial();
+  const out: THREE.Object3D[] = [], needles = needleMaterial(A), bark = barkMaterial(), heap = heapMaterial();
   const shape = [pine(3, HEIGHT[0], 3.1, 17), pine(7, HEIGHT[1], 2.8, 15), pine(12, HEIGHT[2], 2.2, 12, 0.08), pine(18, HEIGHT[3], 1.35, 8, 0.03)];
   shape.forEach((g, k) => {
     const at = PINES.filter((p) => p[0] === k).map(([, x, z, s, ry]): Placement => ({ m: place(x, heightAt(x, z) - 0.1, z, ry, s) }));
-    out.push(instanced(g, needles, at, { cell: 24 }), instanced(trunk(HEIGHT[k], TRUNK[k]), bark, at, { cell: 24 }));
+    out.push(instanced(g.boughs, needles, at, { cell: 24 }), instanced(g.heaps, heap, at, { cell: 34, cast: false }), instanced(trunk(HEIGHT[k], TRUNK[k]), bark, at, { cell: 24 }));
   });
   for (const [k, x, z, s] of PINES) block(x, z, [0.75, 0.65, 0.5, 0.45][k] * s);
 
