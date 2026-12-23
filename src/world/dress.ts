@@ -24,8 +24,9 @@ export class Dresser {
 
   pick(p: string, n: number) { return p + Math.floor(this.r() * n); }
 
-  /** Cliff faces all the way round the outline, each facing outward, with boulders and tumbled blocks on the lip. */
-  skirt() {
+  /** Cliff faces all the way round the outline, each facing outward, with boulders and tumbled blocks on the lip.
+   *  `clear` keeps the lip free of loose stone, for example where water runs over it. */
+  skirt(clear?: (x: number, z: number) => boolean) {
     const { A } = this;
     let carry = 0;
     for (let i = 0; i < OUTLINE.length; i++) {
@@ -38,7 +39,7 @@ export class Dresser {
         const ry = Math.atan2(nx, nz) + (this.r() - 0.5) * 0.3, s = 0.95 + this.r() * 0.25;
         this.put(A.cliffs, this.pick('cliff', 3), place(x - nx * 1.35, heightAt(x, z) - 0.05 - this.r() * 0.35, z - nz * 1.35, ry, [s, 1, s]), 0.86 + this.r() * 0.2);
         // rim dressing: boulders and tumbled blocks right on the lip
-        if (Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]) > 5.6) {
+        if (Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]) > 5.6 && !clear?.(x, z)) {
           if (this.r() < 0.55) this.put(A.stone, this.pick('rock', 5), place(x - nx * (0.4 + this.r()), heightAt(x, z) - 0.25, z - nz * (0.4 + this.r()), this.r() * 6.28, 0.8 + this.r() * 0.6), 0.95);
           if (this.r() < 0.3) this.put(A.stone, this.pick('block', 5), place(x - nx * (0.7 + this.r()), heightAt(x, z) - 0.2, z - nz * (0.7 + this.r()), this.r() * 6.28, 0.8 + this.r() * 0.3, (this.r() - 0.5) * 0.4, (this.r() - 0.5) * 0.4), 0.95);
         }

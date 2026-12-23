@@ -1,5 +1,6 @@
 // Renders fixed viewpoints to shots/<name>.jpg so visual passes can be compared like for like.
-// Usage: node tools/shots.mjs [--size=1280x720] [--out=shots] [--map=autumn] [--time=night] [name ...]   (needs playwright and a running `npm run dev`)
+// Usage: node tools/shots.mjs [--size=1280x720] [--out=shots] [--map=autumn] [--time=night] [--soft=1] [name ...]   (needs playwright and a running `npm run dev`)
+// --soft=1 with --url=<a built game> shows the first seconds of a visit, before full textures arrive.
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -15,6 +16,20 @@ const PLACES = {
     south: { x: -4, z: 13, h: 1.4, run: 0.8, zoom: 1.1 },
     ice: { x: 3, z: 2.6, h: 0.8, zoom: 0.5 },
     east: { x: 32, z: -2.4, h: 1.4, fx: 34, zoom: 1.3 },
+  },
+  moonwater: {
+    key: { x: -3.4, z: 1.2, h: 2.2, fx: -1.4, fz: -0.2, zoom: 1.12 },
+    pool: { x: -8.6, z: 1.8, h: 3.4, fx: -9.4, fz: -1.6, zoom: 0.85 },
+    bridge: { x: -19, z: 6, h: -1.6, zoom: 1.05 },
+    plaza: { x: -31, z: 13.6, h: 0.4, fz: 10.6, zoom: 1.15 },
+    upper: { x: -14.5, z: -8.4, h: 1.2, zoom: 1.1 },
+    lawn: { x: -9, z: 16.5, h: -1.4, zoom: 1.1 },
+    brink: { x: -14, z: 22.6, h: 0.3, zoom: 1.15 },
+    east: { x: 7.4, z: 1.2, h: 1.2, zoom: 1.3 },
+    hero: { x: -3.4, z: 1.2, h: 0.7, zoom: 0.4 },
+    wade: { x: -8.4, z: -1.8, h: 0.9, run: 0.4, go: 0.3, zoom: 0.42 },
+    west: { x: -44, z: 9.6, h: 1.4, zoom: 1.2 },
+    aqueduct: { x: -21.6, z: -6.6, h: 0.5, zoom: 1.3 },
   },
 };
 const AUTUMN = {
@@ -47,7 +62,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${['map', 'time', 'weather'].map((k) => (flags[k] ? `&${k}=${flags[k]}` : '')).join('')}`);
+await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${['map', 'time', 'weather', 'soft'].map((k) => (flags[k] ? `&${k}=${flags[k]}` : '')).join('')}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
 for (const n of names.length ? names : Object.keys(SHOTS).filter((n) => !/\d$/.test(n))) {
   const [info, data] = await page.evaluate((o) => {

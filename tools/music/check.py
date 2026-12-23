@@ -1,6 +1,7 @@
 """Listens by measurement. Reads stems written by build.py --stems and reports what an ear would notice first:
 loudness arc, balance of the parts, clashing notes, tuning, tone and clicks. Usage: check.py STEMS_DIR WAV_DIR piece"""
 import importlib
+import os
 import sys
 
 import numpy as np
@@ -16,7 +17,8 @@ name = lambda p: f'{N[int(p) % 12]}{int(p) // 12 - 1}'
 def main(stems, wavs, piece):
     m = importlib.import_module(piece)
     z = np.load(f'{stems}/{piece}.npz', allow_pickle=True)
-    x, _ = sf.read(f'{wavs}/{piece}.wav', dtype='float32')
+    whole = f'{wavs}/{piece}_whole.wav'  # fight music: every layer of every cue, in score order
+    x, _ = sf.read(whole if os.path.exists(whole) else f'{wavs}/{piece}.wav', dtype='float32')
     sec = lambda b: np.interp(b, z['b'], z['t'])
     marks = [(k, sec(b)) for k, b in m.at.items()] + [('end', len(x) / SR)]
     rms = lambda y: 10 * np.log10((y ** 2).mean() + 1e-12)
@@ -29,14 +31,14 @@ def main(stems, wavs, piece):
         i, j = int(a * SR), int(b * SR)
         print(f'{k:8}{a:6.0f}{rms(x[i:j]):7.1f} ' + ''.join((lambda r: f'{r:8.1f}' if r > -75 else f"{'.':>8}")(rms(v[i:j])) for v in S.values()))
 
-    print('\nCLASHES: a semitone or minor ninth between two parts for a beat or more')
+    print(f'\nCLASHES: a semitone or minor ninth between two parts for {getattr(m, "CLASH", 1)} beats or more')
     notes = [(n[0], float(n[1]), float(n[2]), int(n[3])) for n in z['notes']]
     seen = set()
     for i, a in enumerate(notes):
         for b in notes[i + 1:]:
             t0, t1 = max(a[1], b[1]), min(a[1] + a[2], b[1] + b[2])
             d = abs(a[3] - b[3])
-            if t1 - t0 >= 1 - 1e-6 and (d in (1, 13)) and 'celesta' not in (a[0], b[0]):
+            if t1 - t0 >= getattr(m, 'CLASH', 1) - 1e-6 and (d in (1, 13)) and 'celesta' not in (a[0], b[0]):
                 sct = [k for k, v in m.at.items() if v <= t0 + 1e-6][-1]
                 bar = getattr(m, 'BAR', 3)
                 key = (sct, int((t0 - m.at[sct]) // bar) + 1, *sorted((a[3], b[3])))

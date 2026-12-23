@@ -9,7 +9,7 @@ import { serve } from './serve.mjs';
 
 const MB = 1e6;
 /** Megabytes. Raising one is a decision about every player's wait, so say why in the pull request. */
-const LIMITS = { firstVisit: 32, wholeGame: 150 };
+const LIMITS = { firstVisit: 15, wholeGame: 150 };
 const OUT = 'shots/check';
 
 const require = createRequire(import.meta.url);
@@ -54,23 +54,24 @@ async function playLive() {
     await until('The loading screen never lifted', () => window.fun && document.querySelector('#veil')?.classList.contains('gone'), null, 90000);
   });
   if (up) {
+    // small shadows double the frame rate of software drawing; the maps part still draws them at full size
+    await page.evaluate(() => { const { shadow } = places.sun; shadow.mapSize.set(256, 256); shadow.map?.dispose(); shadow.map = null; });
     await check('download before play', () => {
       const total = sent.reduce((n, s) => n + s.bytes, 0) / MB, largest = [...sent].sort((a, b) => b.bytes - a.bytes).slice(0, 3).map((s) => `${s.path.split('/').pop()} ${(s.bytes / MB).toFixed(1)}`).join(', ');
       must(total <= LIMITS.firstVisit, `${total.toFixed(1)} MB, over the ${LIMITS.firstVisit} MB limit. Largest: ${largest}`);
       return `${total.toFixed(1)} of ${LIMITS.firstVisit} MB; largest: ${largest}`;
     });
+    await check('Enter leads from the title into the game', async () => {
+      let pages = 0;
+      for (; pages < 8 && await page.evaluate(() => !!document.querySelector('.ui-screen:not([hidden]):not([inert])')); pages++) { await page.keyboard.press('Enter'); await page.waitForTimeout(1500); }
+      const left = await page.evaluate(() => document.querySelector('.ui-screen:not([hidden]):not([inert])')?.dataset.screen);
+      must(!left, `The "${left}" screen was still open after pressing Enter ${pages} times`);
+      return `${pages} presses`;
+    });
     await check('D walks the hero to the right', async () => {
-      const x = await page.evaluate(() => fun.hero.pos.x), walked = (ms) => page.waitForFunction((x) => fun.hero.pos.x > x + 0.3, x, { timeout: ms, polling: 100 }).then(() => true, () => false);
+      const x = await page.evaluate(() => fun.hero.pos.x);
       await page.keyboard.down('KeyD');
-      let ok = await walked(25000);
-      for (let i = 0; i < 3 && !ok; i++) { // a title or story page may be in front: Enter must lead into the game
-        await page.keyboard.up('KeyD');
-        await page.keyboard.press('Enter');
-        await page.keyboard.down('KeyD');
-        ok = await walked(12000);
-      }
-      await page.keyboard.up('KeyD');
-      must(ok, 'Holding D did not move the hero, also not after pressing Enter');
+      await until('Holding D did not move the hero', (x) => fun.hero.pos.x > x + 0.3, x).finally(() => page.keyboard.up('KeyD'));
     });
     await check('1 swings the sword', async () => {
       await page.keyboard.press('Digit1');
@@ -115,7 +116,8 @@ async function visitMaps() {
         for (const id of ids.length > 1 ? [ids.find((i) => i !== first), first] : [first]) await page.evaluate(async (id) => { await fun.travel(id); fun.tick(12); }, id);
         return page.evaluate(() => ({ ...fun.renderer.info.memory }));
       };
-      const a = await lap(), b = await lap();
+      if (ids.length > 1) await page.evaluate(async (id) => { await fun.travel(id); fun.tick(12); }, first); // every kit is loaded by now, so what grows from here is a leak
+      const a = await page.evaluate(() => ({ ...fun.renderer.info.memory })), b = await lap();
       for (const k of ['geometries', 'textures']) must(b[k] <= a[k], `Each round trip leaves ${b[k] - a[k]} ${k} on the graphics card. Dispose them when the world is disposed`);
       return `${b.geometries} geometries, ${b.textures} textures`;
     });
