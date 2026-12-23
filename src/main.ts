@@ -59,12 +59,15 @@ import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { AbilityScreen } from './ui/abilities';
+import { quest } from './quests/quest';
 import { Practice } from './practice';
 import { Look } from './loot/look';
 import { Quests } from './quests/quests';
+import * as villages from './quests/villages';
 import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
 import { Hud, slots } from './ui/hud';
+import { Tracker } from './ui/tracker';
 import * as loading from './ui/loading';
 import { pauseMenu } from './ui/pause';
 import { elsewhere } from './ui/elsewhere';
@@ -284,6 +287,7 @@ async function start() {
     eye.jump(hero.pos.x, hero.pos.z);
     if (!still) void prefetch(after(next).skin);
   };
+  const tracker = new Tracker();
   journey.arrive(FIRST.id); // the road starts there, whatever map the address asked for
   loot.loot.here = world.map.id;
   journey.arrive(world.map.id);
@@ -372,6 +376,7 @@ async function start() {
         Press,
         preview,
         quality,
+        quest,
         quests,
         renderer,
         scene,
@@ -386,7 +391,9 @@ async function start() {
         THREE,
         tick,
         tier,
+        tracker,
         U,
+        villages,
         walk,
         warnings,
         practice,
@@ -530,6 +537,7 @@ async function start() {
     loot.update(held, t);
     hud.update(dt, t);
     action.update(dt, world.map);
+    tracker.update(begun && !busy() && !stage.on ? dt : 0, quests?.goal ?? null, enemies.heat > 0 || !!boss.now?.fighting);
     if (!stage.on) {
       caption.find(world.map.hidden, hero.pos.x, hero.pos.z);
       caption.update(dt);
