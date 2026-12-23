@@ -9,7 +9,10 @@ const STRAY = [0.008, 0.02];
 /** A version has to save this share of the one before it to be worth its download. */
 const WORTH = 0.15;
 /** What moves is drawn one at a time and seen up close, so it stays whole. */
-const WHOLE = /^(enemies\/|hero|weapons|wear|gatewarden)/;
+const WHOLE = /^(enemies\/|weapons|wear|gatewarden)/;
+/** Bodies the adventurers of src/adventurers/ share with the hero. There can be several of them, always further from the camera's middle than the hero, so they get
+ * one version of about a third. Folds and seams come from the normal map there, so turned normals count for less than on stone. */
+const BODY = /^hero(\.|$)/, BODY_STRAY = [0.01];
 
 interface Doc {
   accessors: { bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string; sparse?: unknown }[];
@@ -21,6 +24,7 @@ export interface LighterRef { index: number; off: number }
 /** Adds lighter versions to a plain .glb. Files that are not still scenery come back as they were. */
 export async function withLighter(name: string, file: Buffer): Promise<Buffer> {
   if (WHOLE.test(name)) return file;
+  const body = BODY.test(name);
   await Promise.all([S.ready, M.ready]);
   const length = file.readUInt32LE(12), j = JSON.parse(file.toString('utf8', 20, 20 + length)) as Doc, bin = file.subarray(28 + length, 28 + length + file.readUInt32LE(20 + length));
   const chunks: Uint8Array[] = [bin, Buffer.alloc(-bin.length & 3)];
@@ -40,10 +44,10 @@ export async function withLighter(name: string, file: Buffer): Promise<Buffer> {
     for (let i = 0; i < n; i++) { look.set(nor.subarray(i * 3, i * 3 + 3), i * 5); look.set(uv.subarray(i * 2, i * 2 + 2), i * 5 + 3); }
     const lighter: LighterRef[] = [];
     let last = index.length;
-    for (const stray of STRAY) {
+    for (const stray of body ? BODY_STRAY : STRAY) {
       // both weights are a share of the model's size. A normal turned by 1 counts like a surface moved by 30 cm, and a texture slid across its
       // whole width like 1 m. With less on the normals, bevels vanish and stone and metal catch the light differently.
-      const turn = 0.3 / scale, slide = 1 / scale, [out, error] = S.simplifyWithAttributes(index, pos, 3, look, 5, [turn, turn, turn, slide, slide], null, 0, stray / scale);
+      const turn = (body ? 0.05 : 0.3) / scale, slide = (body ? 0.6 : 1) / scale, [out, error] = S.simplifyWithAttributes(index, pos, 3, look, 5, [turn, turn, turn, slide, slide], null, 0, stray / scale);
       if (!out.length || out.length > last * (1 - WORTH)) continue;
       last = out.length;
       const order = Uint32Array.from(out), [map] = M.reorderMesh(order, true, true), back = new Uint32Array(n);
