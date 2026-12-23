@@ -105,10 +105,10 @@ body:has([data-screen='abilities']:not([hidden])) :is(#hud, #health, #skills, #h
 #newability .ui-key { text-shadow: none; background: var(--plate); color: #2a171c; border-radius: 4px; }
 #newability .ui-key:has(svg) { background: none; color: var(--ink); padding: 0; }
 #newability.on { opacity: 1; }
-#newability.fresh { animation: newability 4.5s ease-in-out; }
-@keyframes newability { 0% { transform: translateX(-50%) translateY(-60px) scale(1.2); opacity: 0; filter: brightness(2.4); } 9% { transform: translateX(-50%) translateY(-60px) scale(1.75); opacity: 1; } 18% { filter: none; } 84% { transform: translateX(-50%) translateY(-60px) scale(1.7); } 100% { transform: translateX(-50%); } }
+#newability.arrives { animation: arrives 4.5s ease-in-out; }
+@keyframes arrives { 0% { transform: translateX(-50%) translateY(-60px) scale(1.2); opacity: 0; filter: brightness(2.4); } 9% { transform: translateX(-50%) translateY(-60px) scale(1.75); opacity: 1; } 18% { filter: none; } 84% { transform: translateX(-50%) translateY(-60px) scale(1.7); } 100% { transform: translateX(-50%); } }
 body:has(#newability.on) #risen { bottom: calc(var(--hud, 150px) + 122px); } /* the level stands above what it brought */
 body:has(#newability.on) #hint { opacity: 0 !important; } /* both use the same line */
 [data-title] #newability { opacity: 0; animation: none; }
-[data-calm] #newability.fresh { animation: none; }
-@media (prefers-reduced-motion: reduce) { #newability.fresh { animation: none; } }
+[data-calm] #newability.arrives { animation: none; }
+@media (prefers-reduced-motion: reduce) { #newability.arrives { animation: none; } }

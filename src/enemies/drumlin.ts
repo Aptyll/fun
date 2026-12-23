@@ -11,6 +11,7 @@ export const DRUMLIN: Nature = {
 };
 
 const AIM = 0.5, CURL = 0.85; // seconds: follows the hero, then the line stays where it is
+const PATIENT = 1.6; // seconds it stays a snowball once it has noticed the hero, waiting for its turn to roll out
 const FAST = 14, FAR = 10.5; // roll: metres a second, and how long the painted line is
 const MISSED = 1.15, CRASHED = 2.1, STRUCK = 0.7; // seconds it is dizzy after stopping by itself, against something, or against the hero
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), SNOW = new THREE.Color(0.62, 0.70, 0.84);
@@ -21,7 +22,7 @@ export class Drumlin extends Enemy {
   private feet: Feet;
   private spin: number; private range = 6; private rethink = 0; private wait: number;
   private way = new THREE.Vector3(0, 0, 1); private run = 0; private hitHero = false; private daze = MISSED;
-  private turn = 0; private trail = 0;
+  private turn = 0; private trail = 0; private fresh = true; // it has not rolled yet
   // eased pose values
   private tuck = 1; private bristle = 0; private sag = 0; private bright = 0; private step = 0;
 
@@ -37,7 +38,7 @@ export class Drumlin extends Enemy {
   }
 
   get attacking() { return this.state === 'curl' || this.state === 'roll'; }
-  private get ball() { return this.asleep || this.state === 'roll' || (this.state === 'curl' && this.age > 0.2) || (this.state === 'wake' && this.age < 0.3); }
+  private get ball() { return this.asleep || this.state === 'roll' || (this.state === 'curl' && (this.fresh || this.age > 0.2)) || (this.state === 'wake' && (this.fresh || this.age < 0.3)); }
 
   /** Rolled up it is all shell. Dizzy, it is all belly. */
   lets(_: Blow, __: THREE.Vector3, power: number) { return this.state === 'daze' ? 1.4 : this.ball && !this.asleep && power <= 1.4 ? 0.35 : 1; }
@@ -46,12 +47,17 @@ export class Drumlin extends Enemy {
   protected stagger() { return this.state !== 'daze' && !this.ball; }
 
   protected think(dt: number) {
-    const { hero, warnings, rnd } = this.arena, to = this.toHero(P), d = to.length();
+    const { hero, rnd } = this.arena, to = this.toHero(P), d = to.length();
     if (d > 1e-3) to.divideScalar(d);
     const facing = Math.atan2(to.x, to.z);
     switch (this.state) {
       case 'wake':
         this.face = facing;
+        if (this.fresh) { // the first roll comes straight out of the snow, so that everyone gets to see it
+          if (!hero.down && d < 9 && this.curl(to, d, facing)) break;
+          if (this.age > PATIENT) { this.fresh = false; this.age = 0; }
+          break;
+        }
         if (this.age > 0.7) { if (this.eager) this.wait = 0; this.go('stalk'); }
         break;
       case 'stalk': {
@@ -66,11 +72,7 @@ export class Drumlin extends Enemy {
         this.travel(dir, d > 8 ? 4.8 : 3.2);
         if (hero.down) { this.wait = 1; break; }
         if (this.wait > 0 || d < 2.2 || d > 9) break;
-        if (clearWay(this.pos, hero.pos, this.radius * 0.7) && this.arena.turn(this, [CURL + d / FAST])) {
-          this.way.copy(to);
-          this.go('curl');
-          this.warning = warnings.start({ shape: 'lane', length: FAR, width: this.radius * 2 + 0.25 }, this.pos, facing, CURL);
-        } else this.wait = 0.2;
+        if (!this.curl(to, d, facing)) this.wait = 0.2;
         break;
       }
       case 'curl': {
@@ -81,7 +83,7 @@ export class Drumlin extends Enemy {
         if (this.age >= CURL) {
           this.warning = null; // the paint fades by itself; the ball is the danger now
           this.run = 0; this.hitHero = false;
-          this.go('roll');
+          this.go('roll'); this.fresh = false;
         }
         break;
       }
@@ -93,6 +95,16 @@ export class Drumlin extends Enemy {
         if (this.age > 0.45) { this.wait = Math.max(this.wait, 0.5); this.go('stalk'); }
         break;
     }
+  }
+
+  /** Shows its line, if the way is free and it is its turn. */
+  private curl(to: THREE.Vector3, d: number, facing: number) {
+    const { hero, warnings } = this.arena;
+    if (!clearWay(this.pos, hero.pos, this.radius * 0.7) || !this.arena.turn(this, [CURL + d / FAST])) return false;
+    this.way.copy(to);
+    this.go('curl');
+    this.warning = warnings.start({ shape: 'lane', length: FAR, width: this.radius * 2 + 0.25 }, this.pos, facing, CURL);
+    return true;
   }
 
   private roll(dt: number) {

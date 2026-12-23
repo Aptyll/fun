@@ -309,9 +309,9 @@ export class AbilityScreen {
     const fresh = forms.list.find((o) => o.move === forms.fresh && !(waits && forms.level > forms.levelOf(o.move))), a = fresh ?? (waits && forms.fresh ? undefined : forms.offered), line = a ? a.move : waits ? `spark${sparks}` : '';
     if (line && line !== this.line) {
       note.innerHTML = `${a ? `<img alt="" src="${art(this.icon(a))}">` : '<i class="spark"></i>'}<span>${a ? `New ability: ${a.name}` : sparks > 1 ? `${sparks} sparks to place` : 'A spark to place'}</span> <span class="ui-key"><button-hint for="${fresh ? this.slot(fresh).use : 'forms'}"></button-hint></span>`;
-      note.classList.remove('fresh');
+      note.classList.remove('arrives');
       void note.offsetWidth; // so that it starts over
-      note.classList.add('fresh');
+      note.classList.add('arrives');
     }
     this.line = line;
     note.classList.toggle('on', !!line);

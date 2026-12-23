@@ -20,8 +20,9 @@ export interface StatTable {
   dodgeWait: number;
 }
 export type Stat = keyof StatTable;
-/** `add` is summed first, then the total is multiplied by 1 + the sum of `more` (0.1 is +10%). */
-export interface Bonus { add?: Partial<StatTable>; more?: Partial<StatTable> }
+/** `add` is summed first, then the total is multiplied by 1 + the sum of `more` (0.1 is +10%), and last by every `times` (1.1 is 10% more).
+ *  `times` is for the nature of a thing, such as a slow, heavy weapon: added up in `more`, it would count for less with every level. */
+export interface Bonus { add?: Partial<StatTable>; more?: Partial<StatTable>; times?: Partial<StatTable> }
 
 export const HERO_BASE: StatTable = {
   health: 100, damage: 12, armour: 0, attackSpeed: 1, moveSpeed: 1, critChance: 0.08, critDamage: 1.8, healthOnKill: 0, healthOnHit: 0, haste: 1, reach: 1, dodgeWait: 0.7,
@@ -50,9 +51,9 @@ export class Stats {
     const all = new Map<string, Bonus | undefined>(this.sources), out = { ...this.base };
     for (const [k, b] of Object.entries(swap)) all.set(k, b);
     for (const k of Object.keys(out) as Stat[]) {
-      let more = 1;
-      for (const b of all.values()) { out[k] += b?.add?.[k] ?? 0; more += b?.more?.[k] ?? 0; }
-      out[k] = Math.max(0, out[k] * more);
+      let more = 1, times = 1;
+      for (const b of all.values()) { out[k] += b?.add?.[k] ?? 0; more += b?.more?.[k] ?? 0; times *= b?.times?.[k] ?? 1; }
+      out[k] = Math.max(0, out[k] * more * times);
     }
     return out;
   }

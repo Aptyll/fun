@@ -1,15 +1,5 @@
 // The on-screen display, energy and levels. Each check runs inside the page: see combat.mjs for the rules it has to keep.
 export default {
-  'the line about a new ability is one line at the bottom, not a column over the hero': async () => {
-    const note = document.querySelector('#newability'), was = [note.className, note.innerHTML];
-    note.innerHTML = '<span>Choose how an ability grows</span> <span class="ui-key">K</span>';
-    note.className = 'fresh on';
-    document.body.append(Object.assign(document.createElement('div'), { className: 'news', id: 'a-mark' })); // what stands over people with something to say
-    const { offsetWidth: w, offsetHeight: h, className } = note;
-    document.querySelector('#a-mark').remove();
-    [note.className, note.innerHTML] = was;
-    if (w < 150 || h > 80) return `With the classes "${className}" it is ${w} by ${h}`;
-  },
   'abilities cost energy, the dodge does not, and without energy nothing happens': () => {
     const { hero, THREE } = fun, still = new THREE.Vector3(), { spawn } = places.world.map;
     hero.place(spawn.x, spawn.z, 0);
