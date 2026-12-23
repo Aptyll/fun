@@ -1,4 +1,4 @@
-// Contact sheet of the boss, moment by moment. Usage: node tools/boss.mjs OUT.jpg [move|wake|burst|dazzle|calm|walk] [--part=0] [--times=.2,.6,1] [--zoom=.7] [--size=640x400] [--low=47] [--map=glasswood]
+// Contact sheet of the boss, moment by moment. Usage: node tools/boss.mjs OUT.jpg [move|wake|burst|dazzle|calm|walk|snag] [--part=0] [--times=.2,.6,1] [--zoom=.7] [--size=640x400] [--low=47] [--map=glasswood]
 // Needs playwright and a running `npm run dev`. Time runs in small fixed steps, and only the frames asked for are drawn.
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
@@ -27,6 +27,7 @@ const data = await page.evaluate(async ({ move, part, times, zoom, w, h, hx, hz 
     else if (move === 'burst') { b.health.current = 1; b.shift(); }
     else if (move === 'dazzle') { b.lamps.forEach((l) => { l.lit = true; }); b.dazzle(); }
     else if (move === 'calm') { b.health.current = 0; b.soften(); }
+    else if (move === 'snag') { const p = b.posts.standing[0].at, d = Math.hypot(p.x - b.pos.x, p.z - b.pos.z); hero.place(p.x + (p.x - b.pos.x) / d * 1.3, p.z + (p.z - b.pos.z) / d * 1.3, 0); b.heading = Math.atan2(p.x - b.pos.x, p.z - b.pos.z); b.begin('cast'); }
     else if (move !== 'walk') { b.rest = 9; tick(50); b.begin(move); }
   }
   const cols = Math.min(times.length, 3), sheet = document.createElement('canvas'); sheet.width = w * cols; sheet.height = h * Math.ceil(times.length / cols);

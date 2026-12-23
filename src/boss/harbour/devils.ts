@@ -19,7 +19,7 @@ export class Devils {
     const m = additive(pipe, /* glsl */ `attribute vec4 aAt; uniform float uTime; varying vec2 vUv; varying float vK, vEdge, vLit;
       void main(){
         float y = position.y, k = aAt.w, s = aAt.x*3.1 + aAt.z*1.7; vUv = uv; vK = k;
-        float r = (0.20 + 0.80*pow(y, 1.25) + 0.10*exp(-y*14.0)*4.0)*mix(0.5, 1.0, k)*(1.0 + 0.10*sin(y*9.0 - uTime*7.0 + s));
+        float r = (0.20 + 0.80*pow(y, 1.6) + 0.10*exp(-y*14.0)*4.0)*mix(0.5, 1.0, k)*(1.0 + 0.10*sin(y*9.0 - uTime*7.0 + s));
         vec3 n = vec3(position.x, 0.0, position.z), p = aAt.xyz + n*r + vec3(sin(y*3.2 + uTime*2.6 + s)*0.26*y, y*2.7*k, cos(y*2.7 + uTime*2.1 + s)*0.26*y);
         vEdge = abs(dot(n, normalize(cameraPosition - p))); vLit = 0.72 + 0.28*n.x;
         gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.0);
@@ -27,10 +27,10 @@ export class Devils {
       void main(){
         float y = vUv.y, a = vUv.x;
         float n = texture2D(uNoise, vec2(a*2.0 + y*0.9 - uTime*0.9, y*0.16 - uTime*0.10)).r, f = texture2D(uNoise, vec2(a*4.0 + y*1.6 - uTime*1.7, y*0.4)).g;
-        float band = 0.5 + 0.5*sin((a + y*1.7 - uTime*1.5)*6.2832*2.0), body = 0.42 + 0.58*smoothstep(0.30, 0.62, n*0.55 + f*0.25 + band*0.2);
-        float v = body*smoothstep(0.0, 0.35, vEdge)*smoothstep(1.0, 0.62, y)*smoothstep(0.0, 0.03, y);
-        v = clamp(v*0.92 + exp(-y*8.0)*0.4*vEdge, 0.0, 0.92)*smoothstep(0.0, 0.8, vK)*softDepth(0.25);
-        vec3 c = mix(vec3(0.34, 0.15, 0.08), vec3(0.95, 0.62, 0.33), smoothstep(0.25, 0.75, n*0.6 + band*0.35))*vLit;
+        float band = 0.5 + 0.5*sin((a + y*1.7 - uTime*1.5)*6.2832*2.0), swirl = smoothstep(0.35, 0.75, n*0.60 + f*0.30 + band*0.22);
+        float v = (0.74 + 0.26*swirl)*smoothstep(0.0, 0.30, vEdge)*smoothstep(1.0, 0.72, y + 0.25*(f - 0.5))*smoothstep(0.0, 0.03, y);
+        v = clamp(v + exp(-y*8.0)*0.4*vEdge, 0.0, 0.96)*smoothstep(0.0, 0.8, vK)*softDepth(0.25);
+        vec3 c = mix(vec3(0.50, 0.19, 0.10), vec3(1.45, 0.86, 0.50), swirl)*vLit + vec3(1.0, 0.10, 0.45)*exp(-y*4.5)*0.7; // red desert sand, pink where it touches the ground
         gl_FragColor = vec4(c*v, v);
       }`);
     m.blendDst = THREE.OneMinusSrcAlphaFactor;
