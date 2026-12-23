@@ -9,6 +9,7 @@ import type { Glimmer } from '../world/fx';
 import type { Layout } from '../world/layout';
 import type { GlowPool, SunPool } from '../world/light';
 import type { GroundPaint, Rect } from '../world/terrain';
+import type { VillageDef } from '../village/plan';
 import type { WildlifePlan } from '../wildlife';
 
 /** Every colour and light level that gives a map its weather and time of day. */
@@ -105,6 +106,8 @@ export interface MapDef {
   encounters?: Encounter[];
   /** Side places worth finding. */
   hidden?: Hidden[];
+  /** A village that sleeps until its great lamp burns. */
+  village?: VillageDef;
   /** Everything specific to the map. Runs after the ground and paving exist. */
   build(A: Assets): THREE.Object3D[];
   /** Extra objects for the glow layer, drawn after the mist: water, falls, light. `pipe.soft` holds the finished world's depth and colour. */
