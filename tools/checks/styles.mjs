@@ -52,4 +52,29 @@ export default {
     B.done();
     const all = Object.values(rate);
     if (Math.max(...all) > Math.min(...all) * 1.2) return 'damage a second: ' + JSON.stringify(rate);`),
+  'quick blows barely hold the action, heavy ones do': check(`
+    const d = B.dummy(0, 1.4), held = (power) => { fight.pace(1); fight.strike(d, { from: null, damage: 1, kind: 'test', power }); return 1 - fight.pace(1); };
+    const quick = held(0.8), heavy = held(1.7);
+    B.done(d);
+    if (quick > 0.03 || heavy < 0.05) return 'held for ' + quick.toFixed(3) + ' s and ' + heavy.toFixed(3) + ' s';`),
+  'no chain stops a running hero before its blow has landed': check(`
+    const wrong = [], ahead = new THREE.Vector3();
+    hero.pick = () => null; // nothing to step toward, so only his own speed counts
+    for (const kind of ['greatsword', 'cleaver', 'longblade']) {
+      B.take(kind);
+      let slowest = 9, waiting = false, now = 9;
+      fight.on('swing', () => { if (waiting) slowest = Math.min(slowest, now); });
+      waiting = true;
+      for (let i = 0; i < 150; i++) {
+        ahead.set(Math.sin(i / 12), 0, Math.cos(i / 12)); // round in a circle, clear of walls
+        hero.act('attack', 0);
+        now = Math.hypot(hero.vel.x, hero.vel.z);
+        hero.update(1 / 60, 900 + i / 60, ahead);
+      }
+      waiting = false;
+      if (slowest < 1.5) wrong.push(kind + ' down to ' + slowest.toFixed(1) + ' m/s');
+    }
+    delete hero.pick;
+    B.done();
+    return wrong.join('; ');`),
 };
