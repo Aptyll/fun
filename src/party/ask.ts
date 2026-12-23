@@ -2,6 +2,7 @@ import { sounds } from '../audio/sounds';
 import { CLASSES } from '../classes/classes';
 import type { Input } from '../input/input';
 import '../input/hints'; // <button-hint> shows the player's key, or the controller's button
+import '../ui/frame';
 import { face } from './frames';
 import type { Party } from './party';
 
@@ -34,6 +35,7 @@ export class AskCard {
   private show() {
     const { asking } = this.party, on = !!asking;
     if (on === this.root.classList.contains('on')) return;
+    if (asking) this.root.classList.add('ui-frame'); // only now, so that its picture is no part of the first download
     if (asking) { this.total = asking.left; this.draw(); sounds.play('ui.open'); }
     this.root.classList.toggle('on', on);
   }

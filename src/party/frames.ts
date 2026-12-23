@@ -6,7 +6,7 @@ import type { Member, Party } from './party';
 /** One frame, in pixels at full size: how tall with its gap, where the ring is, and how far the mouse may be from its middle. The same numbers are in party.css. */
 const L = { each: 130, ring: [56, 42, 44] } as const;
 const FAR = 30; // metres at which a member counts as away
-export const face = (m: Member) => `${import.meta.env.BASE_URL}hud/face-${m.classId}.webp`;
+export const face = (m: Member) => `${import.meta.env.BASE_URL}hud/face-${m.face ?? m.classId}.webp`;
 
 interface Frame { who: Member; root: HTMLElement; bars: HTMLElement[]; level: HTMLElement; name: HTMLElement; shown: number; trail: number; wait: number; last: number; drawn: string; said: string; state: string }
 

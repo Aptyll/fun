@@ -1,9 +1,10 @@
 """Second step of the travel map: turns the frames from render.mjs into painted islands standing in the mist.
 
-Usage: python3 tools/atlas/paint.py    (needs numpy, opencv-python-headless and Pillow)
+Usage: python3 tools/atlas/paint.py [place ...]    (all of them, the hero and the mist when none is named; needs numpy, opencv-python-headless and Pillow)
 Writes public/atlas/<place>.webp, cut out with soft edges, and public/atlas/mist.webp, the sea they stand in.
 """
 import os
+import sys
 import cv2
 import numpy as np
 from PIL import Image
@@ -12,9 +13,11 @@ SRC, OUT, W, H = 'shots/atlas', 'public/atlas', 1500, 1100
 ROOM = 260 # empty rows added below each frame for its rock
 H += ROOM
 rng = np.random.default_rng(7)
-# the piece of ground kept: centre and half size in metres; then gamma, saturation, and the colour of its rock
+# the piece of ground kept: centre and half size in metres; then gamma, saturation, and the colour of its rock.
+# scrap: loose pieces smaller than this many pixels go. without: x, z and reach of something at the front edge that would be cut in half
 ISLANDS = {
     'autumn': dict(c=(1.5, -3.0), r=(15.5, 13.0), gamma=0.86, sat=1.14, rock=(112, 78, 66)),
+    'hearthwick': dict(c=(0.0, -6.5), r=(22.5, 16.5), gamma=0.84, sat=1.10, rock=(112, 78, 66), scrap=60000, without=(-9.3, 11.1, 5.2)),
     'bellfrost': dict(c=(21.5, -5.0), r=(14.5, 12.0), gamma=0.90, sat=1.10, rock=(104, 104, 128)),
     'moonwater': dict(c=(-19.0, -3.0), r=(15.5, 12.5), gamma=0.74, sat=1.12, rock=(66, 82, 98)),
     'reach': dict(c=(-17.0, -5.0), r=(16.0, 12.5), gamma=0.88, sat=1.08, rock=(168, 108, 80)),
@@ -90,7 +93,7 @@ def cliff(foot, rock):
     return img.astype(np.float32), cover.astype(np.float32)
 
 
-def island(name, c, r, gamma, sat, rock):
+def island(name, c, r, gamma, sat, rock, scrap=9000, without=None):
     below = ((0, ROOM), (0, 0), (0, 0))
     img = np.pad(cv2.imread(f'{SRC}/{name}.png').astype(np.float32) / 255, below)
     at = np.pad(np.fromfile(f'{SRC}/{name}.f32', np.float32).reshape(H - ROOM, W, 4)[::-1], below)
@@ -109,10 +112,12 @@ def island(name, c, r, gamma, sat, rock):
     front = (1 - smooth(0.95, 1.0, oval)) * solid * smooth(-13, -4, y)
     keep = np.where(v > cy, front, np.maximum(keep, front * smooth(cy - 60, cy, v)))
     keep *= smooth(0, 60, np.minimum(np.minimum(v, H - ROOM - v), np.minimum(u, W - u))) # the frame's own border, in case a tall tree reaches it
+    if without:
+        keep = keep * ((np.hypot(x - without[0], z - without[1]) > without[2]) | (y < 0.3))
     keep = cv2.medianBlur(keep.astype(np.float32), 5)
     # loose scraps, such as the top of a tree whose foot was cut away
     n, label, stats, _ = cv2.connectedComponentsWithStats((keep > 0.4).astype(np.uint8))
-    whole = np.isin(label, [i for i in range(1, n) if stats[i, 4] > 9000]).astype(np.float32)
+    whole = np.isin(label, [i for i in range(1, n) if stats[i, 4] > scrap]).astype(np.float32)
     keep *= cv2.dilate(cv2.morphologyEx(whole, cv2.MORPH_OPEN, np.ones((5, 5))), np.ones((5, 5)))
     keep = cv2.GaussianBlur(keep, (0, 0), 1.6)
     low = np.where(keep > 0.5, v, 0).max(axis=0)
@@ -175,7 +180,10 @@ def mist():
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
+    wanted = sys.argv[1:]
     for name, how in ISLANDS.items():
-        island(name, **how)
-    hero()
-    mist()
+        if not wanted or name in wanted:
+            island(name, **how)
+    if not wanted:
+        hero()
+        mist()

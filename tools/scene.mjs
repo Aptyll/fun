@@ -9,7 +9,7 @@ const [map, act] = name.includes('/') ? name.split('/') : [name === 'ending' ? '
 const { width, height } = size('1280x720'), out = `${flags.out ?? 'shots/scene'}/${name}`, FPS = +(flags.fps ?? 24), STEP = 1 / 48;
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 const browser = await openBrowser();
-const page = await openGame(browser, `still${map && `&map=${map}`}${flags.time ? `&time=${flags.time}` : ''}${flags.class ? `&class=${flags.class}` : ''}`, { width, height });
+const page = await openGame(browser, `still${map && `&map=${map}`}${flags.time ? `&time=${flags.time}` : ''}${flags.class ? `&class=${flags.class}` : ''}${flags.query ? `&${flags.query}` : ''}`, { width, height });
 await page.addStyleTag({ content: '#stage *, #stage { transition: none !important; } #hud { visibility: hidden; }' });
 const length = await page.evaluate(async ({ name, act }) => {
   const { fun } = window;

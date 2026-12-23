@@ -141,7 +141,7 @@ export async function loadAssets(skin: Skin = {}): Promise<Assets> {
   const worn = (n: Shared, glow = 1) => kit(n, { ...DRESS[n], ...skin.dress?.[n] }, glow);
   const own = Promise.all(Object.entries(skin.own ?? {}).map(async ([n, o]) => [n, await kit(n, o, 1.6)] as const));
   const [stone, paving, cliffs, canyon, bridge, trees, machines, props, heroKit, mine, pads, rig, ground, groundN, noise, leaves, , tex] = await Promise.all([
-    worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), kit('canyon', { rim: 0.35, color: BRIDGE_COLOR, ...skin.dress?.stone, open: true }), worn('trees'), worn('machines', 1.25), worn('props', 1.6),
+    worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), kit('canyon', { rim: 0.35, color: BRIDGE_COLOR, ...skin.dress?.stone, open: true, joined: true }), worn('trees'), worn('machines', 1.25), worn('props', 1.6),
     (hero ??= kit(CLASS.model, { abyss: true, hero: true }, 4)), own,
     json('trees.json'), json(`${CLASS.model}.json`), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.webp', false), texture('leaves.webp', false),
     texture('fx.webp', false).then(usePaint),

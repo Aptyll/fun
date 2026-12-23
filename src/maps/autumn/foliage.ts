@@ -6,6 +6,7 @@ import { type Pieces } from '../../world/land';
 import { block, rimDist as edgeDist, fbm2, hash, heightAt, noise2, pathDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { trodden } from './finds';
+import { EAST, mown, ORCHARD } from './orchard';
 import { kept } from './traces';
 import { instanced, place, type Placement } from '../../world/scatter';
 
@@ -13,7 +14,9 @@ export interface TreeSpot { k: 'treeA' | 'treeB' | 'treeC'; x: number; z: number
 const TREES: TreeSpot[] = [
   // framing trees around the teleporter clearing
   { k: 'treeA', x: -5.8, z: -5.6, s: 1.0, ry: 0.4 },
-  { k: 'treeB', x: -0.6, z: 9.6, s: 0.9, ry: 2.2 }, { k: 'treeA', x: 5.2, z: 12.2, s: 0.86, ry: 1.2 }, { k: 'treeB', x: -7.5, z: 12.4, s: 0.95, ry: 4.4 },
+  // the lane from the orchard comes in under the first two
+  ...(ORCHARD ? [] : [{ k: 'treeB', x: -0.6, z: 9.6, s: 0.9, ry: 2.2 }, { k: 'treeA', x: 5.2, z: 12.2, s: 0.86, ry: 1.2 }] as TreeSpot[]),
+  { k: 'treeB', x: -7.5, z: 12.4, s: 0.95, ry: 4.4 },
   { k: 'treeB', x: -11.8, z: -11.2, s: 1.05, ry: 5.2, yellow: true }, { k: 'treeC', x: -1.6, z: -10.6, s: 1.1, ry: 0.2, yellow: true },
   // along the road west
   { k: 'treeA', x: -19, z: -3.6, s: 0.95, ry: 3.4 }, { k: 'treeB', x: -22.8, z: 12.4, s: 1.0, ry: 0.9 }, { k: 'treeC', x: -14.6, z: 9.8, s: 1.1, ry: 1.7, yellow: true },
@@ -30,11 +33,11 @@ function* litter(): Pieces<THREE.Group> {
   leaf(b, new THREE.Vector3(-0.5, 0, 0), new THREE.Vector3(1, 0, 0), UP, 1, 0.6, UP, new THREE.Color(1, 1, 1), 0, 0);
   const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
   const r = rng(333), out: Placement[] = [];
-  for (let i = 0; i < 15000; i++) {
+  for (let i = 0; i < (ORCHARD ? 25000 : 15000); i++) {
     if (i % 250 === 0) yield;
     const near = r() < 0.6, t = TREES[Math.floor(r() * TREES.length)], a = r() * 6.28, q = Math.pow(r(), 0.7) * 5.5;
-    const x = near ? t.x + Math.cos(a) * q : -61 + r() * 74, z = near ? t.z + Math.sin(a) * q : -24 + r() * 46, p = pathDist(x, z);
-    if (edgeDist(x, z) < 0.3 || (!near && r() > (p < 0.6 ? 0.75 : 0.3))) continue;
+    const x = near ? t.x + Math.cos(a) * q : -61 + r() * (EAST + 59), z = near ? t.z + Math.sin(a) * q : -24 + r() * 46, p = pathDist(x, z);
+    if (edgeDist(x, z) < 0.3 || (!near && r() > (p < 0.6 ? 0.75 : 0.3)) || (x > 14 && i % 3)) continue;
     // drifts gather along the paving edges
     if (p < -1.2 && r() < 0.55) continue;
     const c = EMBER.deep.clone().lerp(near && t.yellow ? YELLOW.top : EMBER.top, r()).multiplyScalar(0.7 + r() * 0.4);
@@ -73,32 +76,35 @@ export function* buildFoliage(A: Assets): Pieces<THREE.Group> {
     yield* crown([[0, 0.2, 0, 0.6, 0.42], [0.45, 0.1, -0.3, 0.42, 0.28]], YELLOW, 22, 42, 0.5),
     yield* crown([[0, 0.25, 0, 0.62, 0.5], [-0.5, 0.15, 0.1, 0.45, 0.34], [0.4, 0.15, 0.35, 0.4, 0.3]], EMBER, 23, 42, 0.54),
   ];
-  for (let i = 0; i < 6000; i++) {
+  for (let i = 0; i < (ORCHARD ? 10800 : 6000); i++) {
     if (i % 250 === 0) yield;
-    const x = -62 + r() * 76, z = -25 + r() * 49, e = edgeDist(x, z), p = pathDist(x, z);
-    if (e < 0.7 || p < 0.45 || trodden(x, z) > 0.1) continue;
+    const x = -62 + r() * (EAST + 61), z = -25 + r() * 49, e = edgeDist(x, z), p = pathDist(x, z);
+    if (e < 0.7 || p < 0.45 || trodden(x, z) > 0.1 || mown(x, z) > 0.1) continue;
     const want = smooth(0.56, 0.74, fbm2(x * 0.3, z * 0.3, 55)) * 0.55 + smooth(2.4, 0.6, e) * 0.12 + smooth(2.0, 0.5, p) * 0.10;
     if (r() > want * 0.62) continue;
-    const k = r() < 0.45 ? 0 : r() < 0.72 ? 1 : 2, m = place(x, heightAt(x, z) - 0.05, z, r() * 6.28, 0.75 + r() * 0.6);
-    if (Math.max(kept(x, z), kept(x - 0.7, z), kept(x + 0.7, z), kept(x, z - 0.8)) < 0.1) shrubs[k].push({ m }); // decided last, so that the rest of the map stays as it was
+    const k = r() < 0.45 ? 0 : r() < 0.72 ? 1 : 2;
+    if (ORCHARD && k === 2 && x > 14) continue; // nothing orange beside the olive rows, least of all where the hero wakes
+    const m = place(x, heightAt(x, z) - 0.05, z, r() * 6.28, 0.75 + r() * 0.6);
+    if (Math.hypot(x + 60.4, z - 6.2) > 3.2 && Math.max(kept(x, z), kept(x - 0.7, z), kept(x + 0.7, z), kept(x, z - 0.8)) < 0.1) shrubs[k].push({ m }); // decided last, so that the rest of the map stays as it was; the opening looks out over the cliffs from the first spot
   }
   for (const [x, z, s, k] of [[4.6, 2.6, 1.25, 0], [5.8, 1.7, 1.1, 1], [3.2, 3.8, 1.3, 0], [2.0, 4.6, 1.1, 1], [6.6, 3.0, 1.0, 0], [0.4, -4.4, 0.9, 0], [-1.0, -3.4, 0.9, 1]] as const)
-    shrubs[k].push({ m: place(x, heightAt(x, z) - 0.05, z, x * 7, s) });
+    if (!ORCHARD || z < 0) shrubs[k].push({ m: place(x, heightAt(x, z) - 0.05, z, x * 7, s) });
   for (const [i, g] of shrubGeo.entries()) { yield; root.add(instanced(g, leafMat, shrubs[i])); }
 
   // grass
   const geos = [tuft(1, 9, 0.5, 0.05, 0.24), tuft(2, 8, 0.72, 0.045, 0.2), tuft(3, 10, 0.34, 0.05, 0.28)], lists: Placement[][] = [[], [], []];
   const fl: Placement[] = [], flG = flower(5);
-  const c1 = col('#b57e42'), c2 = col('#a26334'), c3 = col('#cda360'), c4 = col('#7c5638');
-  for (let x = -62; x < 15; x += 0.27, yield) for (let z = -25; z < 23; z += 0.27) {
+  const c1 = col('#b57e42'), c2 = col('#a26334'), c3 = col('#cda360'), c4 = col('#7c5638'), MOWN = col('#a39a55');
+  for (let x = -62; x < EAST; x += 0.27, yield) for (let z = -25; z < 23; z += 0.27) {
     const wx = x + (r() - 0.5) * 0.3, wz = z + (r() - 0.5) * 0.3, e = edgeDist(wx, wz);
     if (e < 0.25) continue;
     const p = pathDist(wx, wz), n = fbm2(wx * 0.35, wz * 0.35, 61);
     const dens = smooth(-0.7, 1.3, p + (n - 0.5) * 2.2) * (0.42 + 0.75 * smooth(0.36, 0.6, n));
     if (r() > dens * (1 - trodden(wx, wz))) continue;
-    const tall = smooth(0.8, 3.2, p) * smooth(0.4, 0.62, n), k = r() < tall * 0.8 ? 1 : r() < 0.45 ? 2 : 0;
+    const cut = mown(wx, wz), tall = smooth(0.8, 3.2, p) * smooth(0.4, 0.62, n) * (1 - cut), k = r() < tall * 0.8 ? 1 : r() < 0.45 + cut * 0.55 ? 2 : 0;
     const v = fbm2(wx * 0.2, wz * 0.2, 71), c = c1.clone().lerp(c2, smooth(0.45, 0.65, v)).lerp(c3, smooth(0.5, 0.3, v) * 0.8).lerp(c4, r() * 0.3).multiplyScalar(0.85 + r() * 0.3);
-    const m = place(wx, heightAt(wx, wz) - 0.03, wz, r() * 6.28, 0.8 + r() * 0.55), worn = kept(wx, wz);
+    if (cut) c.lerp(MOWN, cut * 0.7);
+    const m = place(wx, heightAt(wx, wz) - 0.03, wz, r() * 6.28, (0.8 + r() * 0.55) * (1 - 0.3 * cut)), worn = kept(wx, wz);
     if (hash(wx * 97, wz * 97) >= worn) lists[k].push({ m, c });
     if (r() < 0.05 * smooth(0.5, 0.7, noise2(wx * 0.4, wz * 0.4, 81)) + 0.004 * tall) { const f = place(wx, heightAt(wx, wz), wz, r() * 6.28, 0.8 + r() * 0.5); if (worn < 0.05) fl.push({ m: f }); }
   }

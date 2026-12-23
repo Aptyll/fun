@@ -8,7 +8,7 @@ import { heightAt, noise2, rng } from '../world/layout';
 import { place } from '../world/scatter';
 import { drop } from './lights';
 
-// What the opening puts into the Amber Cliffs while it plays: a laid table at the end of the road, Maren, and Hearthwick on its hill across the mist.
+// What the opening puts into the Amber Cliffs while it plays: a laid table at the end of the road, and Hearthwick on its hill across the mist.
 
 /** The models, once for things near by and once for the far hill, which no sun pool reaches. */
 export interface HearthKit { near: Kit; far: Kit }
@@ -38,13 +38,10 @@ export class Hearth {
   readonly glow = new THREE.Group();
   readonly wick: THREE.Vector3;
   readonly lamp = new THREE.Vector3(HILL.x, HILL.y + 11.5, HILL.z);
-  readonly maren = new THREE.Group();
-  /** The light Maren carries. */
-  readonly carried = new THREE.Vector3();
   private lights: THREE.MeshStandardMaterial[] = [];
-  private flames: { candle: THREE.MeshStandardMaterial; hand: THREE.MeshStandardMaterial };
+  private flames: { candle: THREE.MeshStandardMaterial };
+  private fallen: THREE.InstancedMesh;
   private own: (THREE.Mesh | THREE.InstancedMesh)[] = [];
-  private lantern = new THREE.Group();
   private halo = { uLamp: { value: 0 }, uTown: { value: 0 }, uVeil: { value: 0 }, uFar: { value: new THREE.Vector3() }, uTone: { value: new THREE.Color() } };
   private sky = { uLow: { value: new THREE.Color() }, uHigh: { value: new THREE.Color() }, uStars: { value: 0 } };
 
@@ -62,16 +59,18 @@ export class Hearth {
     const c = spot(1.22, 0.30), w = spot(0.06, -0.06);
     add(near, 'chair', place(c.x, heightAt(c.x, c.z), c.z, turn + 1.05));
     this.wick = new THREE.Vector3(w.x, y + 0.92, w.z);
-    this.flames = { candle: twin(near.mat), hand: twin(near.mat) };
+    this.flames = { candle: twin(near.mat) };
     add(near, 'flame', place(w.x, y + 0.915, w.z), this.flames.candle).castShadow = false;
-    // Maren
-    const none = new THREE.Matrix4();
-    add(near, 'maren', none, near.mat, this.maren);
-    this.lantern.position.set(-0.32, 1.02, 0.42); // her right hand
-    add(near, 'lantern', none, near.mat, this.lantern);
-    add(near, 'lantern_lit', none, this.flames.hand, this.lantern).castShadow = false;
-    this.maren.add(this.lantern);
-    this.solid.add(this.maren);
+    // nine days later leaves lie on the bread, in the bowls and on the bench
+    const leaf = new THREE.BufferGeometry(), lie = rng(9), tones = ['#a8431d', '#c96f22', '#d99a35', '#7e3a1c'].map((t) => new THREE.Color(t));
+    leaf.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0.5, 0, -0.1, 0.03, 0.55, 1, 0.62, 0, -0.1, 0.1, -0.55], 3)); leaf.setIndex([0, 1, 2, 0, 2, 3]); leaf.computeVertexNormals();
+    this.fallen = new THREE.InstancedMesh(leaf, patch(new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide }), {}), 34);
+    for (let i = 0; i < 34; i++) {
+      const at = spot((lie() - 0.5) * 1.9, (lie() - 0.5) * 0.85), s = 0.06 + lie() * 0.04;
+      this.fallen.setMatrixAt(i, place(at.x, y + 0.752, at.z, lie() * 6.28, s)); this.fallen.setColorAt(i, tones[i % 4]);
+    }
+    this.fallen.castShadow = this.fallen.receiveShadow = true;
+    this.solid.add(this.fallen); this.own.push(this.fallen);
 
     // the hill: three crags under a grassy back
     const { x: hx, y: hy, z: hz } = HILL;
@@ -186,35 +185,31 @@ export class Hearth {
   /** The great lamps of three other villages on the horizon, 0 to 1 each. */
   horizon(a: number, b: number, c: number) { this.halo.uFar.value.set(a, b, c); }
 
+  /** Out of sight while the camera is elsewhere: the sky behind the village is only made to be seen from the table. */
+  show(on: boolean) { this.solid.visible = this.glow.visible = on; }
+
+  /** Whether nine days of leaves lie on the table. */
+  autumn(on: boolean) { this.fallen.visible = on; }
+
   /** The mist over the village: how thick, and its colour. */
   shroud(k: number, tone: THREE.Color) { this.halo.uVeil.value = k; this.halo.uTone.value.copy(tone); }
 
-  /** `parts` are the four quarters of the village, `lamp` its great lamp and `road` the small ones on the way up, 0 to 1; `candle` and `hand` the flames near by. */
-  light(parts: number[], lamp: number, road: number, candle: number, hand: number) {
+  /** `parts` are the four quarters of the village, `lamp` its great lamp and `road` the small ones on the way up, 0 to 1; `candle` the flame on the table. */
+  light(parts: number[], lamp: number, road: number, candle: number) {
     parts.forEach((k, i) => { this.lights[i].emissiveIntensity = 5 * k; });
     this.lights[4].emissiveIntensity = 7 * lamp;
     this.lights[5].emissiveIntensity = 6 * road;
     this.halo.uLamp.value = lamp; this.halo.uTown.value = parts.reduce((s, k) => s + k, 0) / parts.length;
-    this.flames.candle.emissiveIntensity = 5 * candle; this.flames.hand.emissiveIntensity = 4 * hand;
+    this.flames.candle.emissiveIntensity = 5 * candle;
   }
 
   /** The sky behind the village: colour at its foot and high up, and how clearly stars show. */
   behind(low: THREE.Color, high: THREE.Color, stars: number) { this.sky.uLow.value.copy(low); this.sky.uHigh.value.copy(high); this.sky.uStars.value = stars; }
 
-  /** Stands Maren somewhere. `stride` counts her steps, `pace` says how much she is walking, `bow` how far she leans down. */
-  stand(x: number, z: number, heading: number, stride: number, pace: number, bow: number) {
-    const s = Math.sin(stride * Math.PI);
-    this.maren.position.set(x, heightAt(x, z) + 0.035 * Math.abs(s) * pace, z);
-    this.maren.rotation.set(0.05 * pace + 0.42 * bow, heading + 0.05 * s * pace, 0.035 * s * pace, 'YXZ');
-    this.lantern.rotation.set(-this.maren.rotation.x + 0.16 * Math.sin(stride * Math.PI + 0.7) * pace, 0, -this.maren.rotation.z + 0.05 * Math.sin(stride * 2.2));
-    this.maren.updateMatrixWorld(true);
-    this.carried.set(0, -0.22, 0).applyMatrix4(this.lantern.matrixWorld);
-  }
-
   dispose() {
     this.solid.removeFromParent(); this.glow.removeFromParent();
     drop(...this.own);
-    for (const m of [...this.lights, this.flames.candle, this.flames.hand]) m.dispose();
+    for (const m of [...this.lights, this.flames.candle]) m.dispose();
   }
 }
 
