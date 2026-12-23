@@ -25,7 +25,9 @@ const COOL = 0.18; // how much of the heat from blows fades each second
 
 /** A stretch of a recording. `at` is where its first beat is, `at_over` the same in the file of the second layer. */
 interface Cue { at: number; length: number; at_over?: number; exits?: number[] }
-type Suite = 'sparks_on_the_road' | 'the_gatewarden' | 'one_flame';
+type Suite = 'sparks_on_the_road' | 'the_gatewarden' | 'the_great_snuffer' | 'one_flame';
+/** Which boss has music of its own, by the name it gives in bossEvents. The others borrow the Gatewarden's. */
+const BOSSES: Record<string, Suite> = { snuffer: 'the_great_snuffer' };
 /** Music written to a staged scene, by the scene's name. */
 const SCENES = { ending: 'one_flame' } as const;
 interface Tapes { under: AudioBuffer; over: AudioBuffer | null }
@@ -58,6 +60,7 @@ export class Music {
   private beaten = 0; // seconds left in which a beaten enemy may turn out to have been the last
   private fallen = 0; // seconds for which the hero's fall keeps fight music away
   private boss = false;
+  private light = 1; // how much of a boss's second layer the fight allows
   private sceneFrom: number | null = null; // context time of the first beat of a scene's music
   private staged = false; // a staged scene has the music to itself
 
@@ -90,16 +93,25 @@ export class Music {
   /** The last enemy is down: ends the fight music at the next chance instead of waiting to be sure. */
   won() { this.quiet = HOLD; this.blows = 0; }
 
-  /** The boss fight, step by step. 'near' only downloads the music. 'calm' is the moment it is beaten, 'reset' when the hero falls or leaves. */
-  gatewarden(step: 'near' | 'start' | 2 | 3 | 'calm' | 'reset') {
+  /** A boss fight, step by step. 'near' only downloads the music. 'calm' is the moment it is beaten, 'reset' when the hero falls or leaves. */
+  bossFight(who: string, step: 'near' | 'start' | 2 | 3 | 'calm' | 'reset') {
     if (!this.ctx || this.staged) return;
-    if (step === 'near') { void this.fetchSuite('the_gatewarden'); return; }
-    if (step === 'start') { if (!this.boss) { this.boss = true; void this.begin('the_gatewarden', 'arrive', 'one'); } return; }
-    if ((step === 2 || step === 3) && !this.boss) { this.boss = true; this.suite = 'the_gatewarden'; } // sound was switched on halfway through
+    const suite = BOSSES[who] ?? 'the_gatewarden';
+    if (step === 'near') { void this.fetchSuite(suite); return; }
+    if (step === 'start') { if (!this.boss) { this.boss = true; void this.begin(suite, 'arrive', 'one'); } return; }
+    if ((step === 2 || step === 3) && !this.boss) { this.boss = true; this.suite = suite; } // sound was switched on halfway through
     if (!this.boss) return;
     if (step === 2) this.turnTo('turn two', 'two');
     else if (step === 3) this.turnTo('turn three', 'three');
     else { this.boss = false; this.won(); if (step === 'calm') this.finish('calm', 0.86); else this.slipAway(); }
+  }
+
+  /** How much light is left in a boss fight, 0 to 1: how much of the second layer is heard, in a piece that has one. */
+  bossLight(share: number) {
+    this.light = share;
+    if (!this.ctx || !this.boss) return;
+    if (this.over) this.over.gain.setTargetAtTime(share, this.ctx.currentTime, share > this.thick ? 0.5 : 0.25);
+    this.thick = share;
   }
 
   /** Downloads a scene's music, so that it can start at once. Call it some 10 seconds ahead. */
@@ -184,7 +196,7 @@ export class Music {
     const at = this.loop ? this.exit() : this.beat();
     this.hush(at, this.loop ? 0.1 : 0.25);
     this.setAside(at);
-    this.thick = 0;
+    this.thick = this.boss ? this.light : 0;
     this.cue(suite, tapes, opening, at);
     this.repeat(suite, tapes, loop, at + cueOf(suite, opening).length);
   }
@@ -198,6 +210,7 @@ export class Music {
       const at = this.loop ? this.exit() : this.beat();
       this.hush(at, 0.1);
       this.setAside(at);
+      this.thick = this.light; // only bosses have bridges
       this.cue(suite, tapes, bridge, at);
       this.repeat(suite, tapes, loop, at + cueOf(suite, bridge).length);
     });
