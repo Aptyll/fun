@@ -11,8 +11,8 @@ const CELLS = 64, CELL = 0.5, HALF = (CELLS * CELL) / 2;
 
 /** Seen from above: how high the mist stands at each spot (r), how thick it is (g), how golden (b), and where it begins (a). Everything that shapes mist is decided here, once for each spot instead of once for each step of each ray. */
 const SHAPE = /* glsl */ `
-varying vec2 vUv; uniform vec4 uPlan, uGroundRect, uSunRect, uFront, uFoes[4]; uniform vec3 uHero; uniform vec2 uWind, uHere; uniform float uTime, uMurk, uVeil; uniform vec3 uBody; // lowest and highest it stands, and how far the hero sees
-uniform sampler2D uNoise, uGroundMap, uPathMap, uSunMap, tWake, tSeen; uniform vec4 uSeen; uniform float uChart;
+varying vec2 vUv; uniform vec4 uPlan, uGroundRect, uSunRect, uFront, uFoes[4], uLamp, uLampRect; uniform vec3 uHero; uniform vec2 uWind, uHere; uniform float uTime, uMurk, uVeil; uniform vec3 uBody; // lowest and highest it stands, and how far the hero sees
+uniform sampler2D uNoise, uGroundMap, uPathMap, uSunMap, uLampMap, tWake, tSeen; uniform vec4 uSeen; uniform float uChart;
 void main(){
   vec2 p = uPlan.xy + vUv/uPlan.zw, g = (p - uGroundRect.xy)*uGroundRect.zw;
   float ground = texture2D(uGroundMap, g).a*4.0 - 2.0, toPaving = texture2D(uPathMap, g).r;
@@ -37,6 +37,13 @@ void main(){
   // here and there it is thinner, and the light falls through in long soft lanes
   vec2 from = p - uFront.xy; float lane = smoothstep(0.50, 0.66, textureLod(uNoise, normalize(from + 0.001)*0.21 + 0.4, 3.0).r)*burn*exp(-max(-in_, 0.0)*0.07);
   high = (high + crest*1.7*(1.0 - open*0.8))*(1.0 - 0.62*lane);
+  // homes stand in the lamp's way: behind them the mist stays blue, up to where the light passes over their roofs. What comes through a house glows in it
+  float reach = 1.0, through = 0.0;
+  if (uLamp.w > 0.0) {
+    vec4 met = texture2D(uLampMap, (p - uLampRect.xy)*uLampRect.z);
+    reach = mix(1.0, max(met.r, smoothstep(-1.4, 1.2, ground + high - (met.a*16.0 - 4.0))), 1.0 - smoothstep(26.0, 33.0, length(from)));
+    through = met.g*met.g*burn*(1.0 - smoothstep(2.0, 9.0, -in_));
+  }
   float thick = max(uMurk*(1.0 - gone), uVeil)*texture2D(uSunMap, (p - uSunRect.xy)*uSunRect.zw).b;
   if (uChart > 0.5) { // on the map of a land it covers what the hero has not reached, trees and all
     // looked at from so far away it needs broader swells, and gentle slopes where it ends
@@ -47,7 +54,7 @@ void main(){
     high = max((1.0 - seen)*(8.0 + 6.0*(1.0 - seen)*smoothstep(0.25, 0.72, big)), high*step(0.001, thick));
     thick = max(thick, 1.0 - seen);
   }
-  gl_FragColor = vec4(ground + high, thick, max(max(crest, lane*0.55), smoothstep(-3.5, 1.0, in_)*burn), ground - 0.4 + (uMurk > uVeil ? gone*3.4 : 0.0));
+  gl_FragColor = vec4(ground + high, thick, max(max(max(crest, lane*0.55), smoothstep(-3.5, 1.0, in_)*burn)*mix(0.12, 1.0, reach), through), ground - 0.4 + (uMurk > uVeil ? gone*3.4 : 0.0));
 }`;
 
 /** Walks through the mist along the line of sight: its light, and how much of what lies behind still shows. */
@@ -108,8 +115,8 @@ export class Mist {
     this.wake.wrapS = this.wake.wrapT = THREE.RepeatWrapping;
     this.wake.minFilter = this.wake.magFilter = THREE.LinearFilter;
     this.wake.needsUpdate = true;
-    const uPlan = { value: new THREE.Vector4(0, 0, 1 / SPAN, 1 / SPAN) }, { uNoise, uTime, uHero, uFoes, uGroundMap, uGroundRect, uPathMap, uSunMap, uSunRect, uFront, uMurk, uVeil, uWind } = U;
-    this.shape = pass(SHAPE, { uPlan, uNoise, uTime, uHero, uFoes, uGroundMap, uGroundRect, uPathMap, uSunMap, uSunRect, uFront, uMurk, uVeil, uWind, uBody: { value: new THREE.Vector3() }, uHere: { value: this.here }, tWake: { value: this.wake }, tSeen: { value: null }, uSeen: { value: new THREE.Vector4() }, uChart: { value: 0 } });
+    const uPlan = { value: new THREE.Vector4(0, 0, 1 / SPAN, 1 / SPAN) }, { uNoise, uTime, uHero, uFoes, uGroundMap, uGroundRect, uPathMap, uSunMap, uSunRect, uFront, uMurk, uVeil, uWind, uLamp, uLampMap, uLampRect } = U;
+    this.shape = pass(SHAPE, { uPlan, uNoise, uTime, uHero, uFoes, uGroundMap, uGroundRect, uPathMap, uSunMap, uSunRect, uFront, uMurk, uVeil, uWind, uLamp, uLampMap, uLampRect, uBody: { value: new THREE.Vector3() }, uHere: { value: this.here }, tWake: { value: this.wake }, tSeen: { value: null }, uSeen: { value: new THREE.Vector4() }, uChart: { value: 0 } });
     this.walk = pass(WALK, {
       uPlan, uHero, uNoise, uTime, uMurk, uFront, tPlan: { value: this.plan.texture }, tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() },
       uCam: { value: new THREE.Vector3() }, uSunSide: { value: new THREE.Vector2() }, uSteps: { value: 14 }, uRoof: { value: 7 },
