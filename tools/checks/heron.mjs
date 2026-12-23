@@ -70,13 +70,14 @@ export default {
     heronRun(3);
     hero.place(...heronAt.far, -1.6);
     if (!heronRun(40, () => b.state === 'asleep')) return `It never went back to rest (${b.state})`;
-    if (b.health.ratio < 1) return 'It rested without mending';
+    if (Math.abs(b.health.ratio - (b.part ? b.parts[b.part - 1] : 1)) > 0.001) return `It rested in part ${b.part + 1} with ${Math.round(b.health.ratio * 100)}% health`;
     if (b.level > 0.001) return `Water still stood ${b.level} m deep`;
     heronRun(10);
     if (hero.down) return 'The hero stayed down';
   },
   'huge blows cannot skip a part, and in the end it is a fountain that harms nobody': () => {
     const { boss, hero, fight } = fun, b = boss.now, seen = new Set();
+    b.part = 0; b.health.heal(1e9); // the parts beaten before the fall above would stay beaten
     hero.place(...heronAt.near, -1.6);
     heronRun(8, () => b.state === 'ready');
     for (let i = 0; i < 60 && !b.health.dead; i++) { hero.health.heal(2000); seen.add(b.part); fight.strike(b, { from: hero, damage: 1e6, kind: 'test' }); heronRun(1); }

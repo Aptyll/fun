@@ -20,7 +20,7 @@ It wakes when the hero comes within 9 m. Four mooring posts stand round the grou
 - Too close for a throw, it scuttles away sideways first. Whoever stays under it for about three seconds is stamped at.
 - Every blow is marked on the ground first, and each has a sound of its own. The shortest warning is 0.78 s, the pincer in part 3.
 - One blow can't carry it past the end of a part. Each part that ends gives the hero 30 health.
-- If the hero falls or walks away it returns to its post, mends and sets the posts up again.
+- If the hero falls or walks away it returns to its post, mends and sets the posts up again. After a fall a beaten part stays beaten; walking away starts it over.
 - Freed, it stays at its mooring, saved with the other finds as `boss/harbour`. It drops six items of level 9, one of them legendary.
 
 How it differs: the Gatewarden is about dodging and hammer blows, the Snuffer about keeping lamps lit. This one is about where you stand.
