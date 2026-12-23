@@ -136,9 +136,10 @@ export function theGreatLamp(here: Here): Errand {
   for (const f of folk) world.solid.add(f.root);
 
   const story = nellSays(hasWick), dark = somebodyInTheDark(here);
-  const news = () => (lit() ? home && (!memory.has('nell.oswin') || asks()) : !memory.has('nell.met') || hasWick());
+  const news = () => (lit() ? home && (!memory.has('nell.oswin') || asks()) : !memory.has('nell.met') || (hasWick() && !yours));
+  let yours = false; // she has seen the wick and left the lighting to the hero, so from now on the button beside her lights the lamp
   talk.task(lampTask(log));
-  const besideNell = () => { const d = Math.hypot(nell.pos.x - hero.pos.x, nell.pos.z - hero.pos.z); return d < 2.6 && d < Math.hypot(foot.x - hero.pos.x, foot.z - hero.pos.z); }; // she kneads within reach of the lamp, and whoever walks up to her wants to talk
+  const besideNell = () => { if (yours) return false; const d = Math.hypot(nell.pos.x - hero.pos.x, nell.pos.z - hero.pos.z); return d < 2.6 && d < Math.hypot(foot.x - hero.pos.x, foot.z - hero.pos.z); }; // she kneads within reach of the lamp, and whoever walks up to her wants to talk
   talk.offer({
     at: foot, height: 2.3, reach: village.def.near,
     label: () => (lit() || answer > 0 || besideNell() ? '' : hasWick() ? 'Light the great lamp' : 'It has no wick'),
@@ -151,7 +152,7 @@ export function theGreatLamp(here: Here): Errand {
   });
   talk.add({
     who: nell, news,
-    begin: () => (!lit() ? story : home ? NELL_AFTER : { lines: [SEEN] }),
+    begin: () => { yours = hasWick(); return !lit() ? story : home ? NELL_AFTER : { lines: [SEEN] }; },
   });
 
   return {
