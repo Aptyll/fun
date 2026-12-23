@@ -36,6 +36,13 @@ export default {
     localStorage.removeItem('fun.quests');
     if (new Log().of('road').step !== 2 || get('quests').version !== 1) return 'It did not move into the shared save';
   }),
+  'pages found on 2026-12-23 are still in the book, also those this version does not know': keep(({ put, get }) => {
+    put('book', '{"version":0,"pages":["autumn/letter","somewhere/new"]}');
+    const book = new fun.pagesFound.constructor();
+    if (!book.has('autumn/letter') || book.last() !== 'autumn/letter') return 'The letter was forgotten';
+    book.add('autumn/stone');
+    if (get('book').pages.join() !== 'autumn/letter,somewhere/new,autumn/stone') return `Saving left ${JSON.stringify(get('book'))}`;
+  }),
   'things from a newer version wait, and come back with it': keep(({ Gear, stats, put, get, item }) => {
     put('gear', { version: 1, worn: { blade: item('sun', { kind: 'sunblade' }), cloak: item('ok', { extra: [['health', 0.4], ['luck', 0.7]], power: 'comet' }) }, bag: [], embers: 3, stars: 5 });
     const g = new Gear(stats);

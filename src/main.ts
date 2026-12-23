@@ -44,6 +44,7 @@ import { scoreBoss } from './boss/score';
 import { soundBoss } from './boss/sounds';
 import { type Find, Props } from './props/props';
 import { read, takeTurn, write } from './game/save';
+import { pagesFound } from './lore/found';
 import { found } from './props/found';
 import { type Encounter } from './enemies/enemies';
 import { roam } from './enemies/roam';
@@ -68,6 +69,7 @@ import { type Action, Input } from './input/input';
 import { AbilityScreen } from './ui/abilities';
 import { setupPet } from './pet';
 import { PetFigure } from './pet/figure';
+import { toggleBook } from './ui/book';
 import { quest } from './quests/quest';
 import { Practice } from './practice';
 import { Look } from './loot/look';
@@ -85,6 +87,7 @@ import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
 import { type Script, Stage } from './scenes/stage';
 import { afterwards, ending, type GreatLamp } from './scenes/ending';
 import { FREED } from './boss/snuffer/tuning';
+import { example } from './scenes/example';
 import { opening } from './scenes/opening';
 import { fetchHearth, forgetHearth } from './scenes/hearth';
 import { seen } from './scenes/seen';
@@ -124,6 +127,7 @@ const eye = new Eye(camera, shadow);
 
 async function start() {
   if (keep) takeTurn(elsewhere); // before anything reads its progress
+  else pagesFound.forget();
   const fx = new THREE.Scene();
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
   const enter = () => { light.reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
@@ -179,7 +183,7 @@ async function start() {
     // the first rare one belongs to the map's set
     owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level: level + walk.times(place()).levels, piece: i === rarities.indexOf('rare') }))),
     opened: (id) => props?.unseal(id),
-    perform: (id, script) => { if (still || stage.on || seen.has(id)) return false; seen.add(id); void stage.play(script); return true; },
+    perform: (id, script) => !still && stage.once(id, script),
   });
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
   let lamp: GreatLamp | null = null, owed = false;
@@ -202,13 +206,15 @@ async function start() {
   gamepad.rumble.listen(fight);
   input.add(gamepad);
   input.add(new Desktop(input, canvas, camera, fight.fighters));
-  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); pet.show(f); } }));
+  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); pet.show(f); }, people: () => quests?.folk ?? [] }));
+  stage.bystanders.push((on) => { enemies.blind = on; if (!on) pipe.lens.rest(); });
   onScreens(() => { input.paused = busy() || stage.on; });
   stage.changed = () => { input.paused = busy() || stage.on; };
   stage.jumped = () => { eye.intro = null; eye.focus.set(hero.pos.x, 0.8, hero.pos.z); };
   input.on('pause', back);
   tameWindow();
   input.on('forms', () => abilities.toggle());
+  input.on('book', toggleBook);
   const help = new HelpLine(input);
   hero.meetings.first = ({ name, does }) => help.say(`<b>${name}</b> &nbsp;${does}`);
   if (!still && !previewFx) hero.meetings.remember();
@@ -280,6 +286,7 @@ async function start() {
     pipe.mist.update(dt, hero.pos, enemies.all, !!boss.now?.fighting);
     light.shine(world.sky.live);
     eye.aim();
+    pipe.lens.soft = eye.soft; pipe.lens.sharp = eye.sharp;
     quests?.talk.update(dt);
     social.update(dt, stage.on || paused() || !!eye.intro || 'talking' in document.documentElement.dataset);
     quality.clock.start();
@@ -412,6 +419,7 @@ async function start() {
         openLamp,
         pet,
         PetFigure,
+        pagesFound,
         party,
         together,
         pipe,
@@ -422,7 +430,7 @@ async function start() {
         quests,
         renderer,
         scene,
-        scenes: { opening, ending: ending(() => lamp) } as Record<string, Script>,
+        scenes: { opening, ending: ending(() => lamp), example } as Record<string, Script>,
         scoreBoss,
         set,
         settings,
@@ -544,6 +552,7 @@ async function start() {
     loot.loot.resume();
     onMenuKey(() => { if (stage.on) stage.nudge(); else if (!travelling) pauseMenu(input, () => abilities.open(), () => chart.open()); });
     if (query.get('scene') === 'ending') void playEnding(false); // with ?map=glasswood, to see it without the fight
+    else if (query.get('scene') === 'example') void quests?.everyone().then(() => stage.play(example));
     else if (title && !seen.has('opening')) { seen.add('opening'); void playOpening(); }
     begun = true;
   };
@@ -585,7 +594,7 @@ async function start() {
     const balm = world.map.balm?.(hero.pos.x, hero.pos.z);
     if (balm && !hero.down) hero.health.heal(hero.health.max * balm * held);
     stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));
-    if (!busy() && !stage.on) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
+    if (!busy()) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer: not on the title screen, and in a scene they are blind
     music.fight(enemies.heat);
     music.update(dt);
     loot.update(held, t);

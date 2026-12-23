@@ -12,7 +12,7 @@ Its colour is `fog` in the map's mood, or `pale` without one.
 
 ## How it is drawn
 
-1. **Shape**: a small picture from above holds, for each spot, how high the mist stands, how thick it is, how golden, and where it begins. Everything that shapes mist belongs here, because it is worked out once per spot.
+1. **Shape**: a small picture from above holds, for each spot, how high the mist stands, how thick it is, how golden, and where it begins. Everything that shapes mist belongs here, because it is worked out once per spot. Over a sleeping village it lies lowest on paving, so the road leads to the lamp. When the lamp catches, homes shade the mist behind them (`uLampMap`, from `src/village/lamplight.ts`).
 2. **Walk**: at half size, each line of sight takes 14 steps through that shape (7 on low).
 3. **Join**: the last pass in `pipeline.ts` lays it over the picture, edge by edge. Things that glow, such as windows, crystals and eyes, show through.
 
