@@ -3,9 +3,9 @@
 A quest is a short errand someone asks for in person. It sends the hero to look around, fight or find something, and it changes
 something in the world that stays changed.
 
-- **One step at a time, no quest list.** Two short lines at the upper right say what to do next and why (`goals.ts`). The person asking waves and shows a small bubble. A single ember then leads the way around water and walls (`route.ts`), and hides during a fight.
-- **Short.** One or two sentences a bubble, five bubbles at most. The hero never speaks. The story behind it is in `STORY.md`.
-- **Never in the way.** Talking does not stop the game. Walk off and it ends; a quest only starts or finishes after the last line.
+- **One step at a time, no quest list.** Two short lines at the upper right say what to do next and why (`goals.ts`). The person asking waves and has a flame over their head. A single ember then leads the way around water and walls (`route.ts`), and hides during a fight.
+- **Short.** One or two sentences a page, five pages at most. How to write conversations with answers: `DIALOGUE.md`. The story behind it is in `STORY.md`.
+- **Never in the way.** The player can leave a talk at any time; a quest only starts or finishes after the last line.
 - **Forgiving.** Things done before being asked count. Progress is saved at each step.
 - **Colours.** Friendly light is warm amber. Hot pink belongs to enemies, blue to the teleporter.
 

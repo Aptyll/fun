@@ -1,7 +1,9 @@
 import './theme';
 import css from './hud.css?inline'; // as text, because a strict host allows no style files
 import { onSetting, settings } from '../game/settings';
-import type { Ability, AbilityInfo, Role } from '../hero/forms';
+import { played } from '../game/clock';
+import { GIFTS } from '../game/levels';
+import type { AbilityInfo, Role } from '../hero/forms';
 import type { Hero } from '../hero/hero';
 import type { Move } from '../hero/moves';
 import { keyName, keys } from '../input/bindings';
@@ -41,7 +43,7 @@ const LOW = 0.3; // below this share of health the screen edges warn
 const art = (name: string) => `${import.meta.env.BASE_URL}hud/${name}.webp`;
 
 /** A mouse with one button filled in. */
-const mouse = (b: string) => `<svg width="13" height="16" viewBox="0 0 13 16" fill="none" stroke="currentColor" stroke-width="1.4"><path fill="${b === 'Mouse0' ? 'currentColor' : 'none'}" d="M6.5 1C3 1 1.2 3 1.2 6.4h5.3z"/><path fill="${b === 'Mouse2' ? 'currentColor' : 'none'}" d="M6.5 1C10 1 11.8 3 11.8 6.4H6.5z"/><path d="M1.2 6.4v3.4a5.3 5.3 0 0 0 10.6 0V6.4"/>${b === 'Mouse1' ? '<path stroke-width="2.6" d="M6.5 3v2.5"/>' : ''}</svg>`;
+export const mouse = (b: string) => `<svg width="13" height="16" viewBox="0 0 13 16" fill="none" stroke="currentColor" stroke-width="1.4"><path fill="${b === 'Mouse0' ? 'currentColor' : 'none'}" d="M6.5 1C3 1 1.2 3 1.2 6.4h5.3z"/><path fill="${b === 'Mouse2' ? 'currentColor' : 'none'}" d="M6.5 1C10 1 11.8 3 11.8 6.4H6.5z"/><path d="M1.2 6.4v3.4a5.3 5.3 0 0 0 10.6 0V6.4"/>${b === 'Mouse1' ? '<path stroke-width="2.6" d="M6.5 3v2.5"/>' : ''}</svg>`;
 /** Names that fit the plate: "Caps Lock" becomes "CL". */
 const short = (name: string) => (name.length <= 5 ? name : name.includes(' ') ? name.split(' ').map((w) => w[0]).join('') : name.slice(0, 4));
 
@@ -213,8 +215,11 @@ export class Hud {
     const { hero } = this, { health, energy, forms } = hero;
     if (i === 100) return `<b>Health</b><span>${Math.ceil(health.current)} of ${Math.round(health.max)}</span>`;
     if (i === 101) return `<b>Energy</b>Pays for abilities. Landing attacks brings it back faster.<br><span>${Math.floor(energy.current)} of ${energy.max}</span>`;
-    if (i === 102) { const x = forms.experience; return `<b>Level ${forms.level}</b>${x ? `Each level brings a new ability or a choice of form.<br><span>${Math.floor(x.have)} of ${x.need} experience</span>` : 'The highest there is.'}`; }
-    const { slot } = this.places[i], form = forms.list.find((a) => a.move === slot.move)?.forms.find((f) => f.id === forms.of(slot.move as Ability)), cost = energy.cost(slot.move), wait = hero.lasts(slot.move);
-    return `<b>${form?.name ?? slot.name}</b>${slot.does}${form ? ` ${form.does}` : ''}<br><span>${forms.knows(slot.move) ? `${cost ? `${cost} energy` : 'No energy'}, ready after ${wait.toFixed(wait < 10 ? 1 : 0).replace('.0', '')} s` : `Comes at level ${forms.levelOf(slot.move)}`}</span>`;
+    if (i === 102) {
+      const x = forms.experience, time = played();
+      return `<b>Level ${forms.level}</b>${x ? `Each level adds health and damage${forms.level < +Object.keys(GIFTS).at(-1)! ? ', and brings an ability or a form for one' : ''}.<br><span>${x.have} of ${x.need} experience</span>` : 'The highest there is.'}${time ? `<br><span>Played ${time}</span>` : ''}`;
+    }
+    const { slot } = this.places[i], taken = forms.list.find((a) => a.move === slot.move)?.forms.filter((f) => forms.has(f.id)) ?? [], cost = energy.cost(slot.move), wait = hero.lasts(slot.move);
+    return `<b>${taken.length === 1 ? taken[0].name : slot.name}</b>${[slot.does, ...taken.map((f) => f.does)].join(' ')}<br><span>${forms.knows(slot.move) ? `${cost ? `${cost} energy` : 'No energy'}, ready after ${wait.toFixed(wait < 10 ? 1 : 0).replace('.0', '')} s` : `Comes at level ${forms.levelOf(slot.move)}`}</span>`;
   }
 }
