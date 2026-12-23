@@ -3,6 +3,7 @@
 const play = async (name, at) => {
   const { fun } = window, { stage, hero, U, pipe, world, THREE } = fun, none = new THREE.Vector3(), key = () => dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })), root = document.documentElement;
   const count = () => { let n = 0; for (const s of [fun.scene, world.glow]) s.traverse(() => n++); return n; }, before = count(), lamp = pipe.glows[0];
+  if (name === 'opening') await fun.fetchHearth();
   const real = (window.realNow ??= performance.now.bind(performance)); window.late ??= 0;
   performance.now = () => real() + window.late;
   const over = stage.play(fun.scenes[name]);

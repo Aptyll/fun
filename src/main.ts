@@ -71,6 +71,7 @@ import { type Script, Stage } from './scenes/stage';
 import { afterwards, ending, type GreatLamp } from './scenes/ending';
 import { FREED } from './boss/snuffer/tuning';
 import { opening } from './scenes/opening';
+import { fetchHearth, forgetHearth } from './scenes/hearth';
 import { seen } from './scenes/seen';
 import { Title } from './ui/title';
 import { tameWindow } from './ui/window';
@@ -341,6 +342,7 @@ async function start() {
         enemies,
         events,
         fall,
+        fetchHearth,
         fight,
         found,
         help,
@@ -455,6 +457,12 @@ async function start() {
     if (remember) seen.add('ending');
     void music.scene(null);
   };
+  const playOpening = async () => {
+    void stage.close();
+    await Promise.race([fetchHearth().catch(() => {}), new Promise((r) => setTimeout(r, 6000))]); // on a very slow line the scene goes on without the village
+    await stage.play(opening);
+    forgetHearth();
+  };
   const ofSnuffer = (e: Event) => (e as BossEvent).detail.boss === 'snuffer';
   bossEvents.addEventListener('calm', (e) => { if (ofSnuffer(e)) music.prepare('ending'); });
   bossEvents.addEventListener('end', (e) => { if (ofSnuffer(e) && !seen.has('ending')) void playEnding(); });
@@ -464,13 +472,14 @@ async function start() {
     loot.loot.resume();
     onMenuKey(() => { if (stage.on) stage.nudge(); else if (!travelling) pauseMenu(input, () => abilities.open()); });
     if (query.get('scene') === 'ending') void playEnding(false); // with ?map=glasswood, to see it without the fight
-    else if (title && !seen.has('opening')) { seen.add('opening'); void stage.play(opening); }
+    else if (title && !seen.has('opening')) { seen.add('opening'); void playOpening(); }
     begun = true;
   };
   // `?map=`, `?play` and the effects preview go straight in
   if (preview || query.has('map') || query.has('play')) begin();
   else {
     title = new Title(begin, input);
+    if (!seen.has('opening')) void fetchHearth().catch(() => {}); // while the player reads the title
     if (eager()) setTimeout(() => title?.leave()); // the hero was just chosen, so nothing is left to ask
     hero.place(Title.hero.x, Title.hero.z, Title.hero.heading);
     eye.jump(hero.pos.x, hero.pos.z);
