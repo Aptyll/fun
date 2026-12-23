@@ -34,7 +34,7 @@ import { Ambience } from './audio/ambience';
 import { mixer } from './audio/mixer';
 import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
-import { carries } from './classes/classes';
+import { CLASSES, carries } from './classes/classes';
 import { eager } from './classes/who';
 import { Combat } from './game/combat';
 import { setupLoot } from './loot';
@@ -380,6 +380,7 @@ async function start() {
       fun: {
         // For the tools. One name to a line, in order: a shared line clashes in every merge
         abilities,
+        classes: CLASSES,
         clock,
         climb: { levels, TOTAL },
         fights: () => fights(world.map),
