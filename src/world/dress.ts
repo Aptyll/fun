@@ -5,7 +5,7 @@ import { instanced, place, type Placement } from './scatter';
 
 /** x, z, facing */
 export type Lamp = [number, number, number];
-export const lampHead = ([x, z, ry]: Lamp, [out, up]: [number, number]) => new THREE.Vector3(x + Math.cos(ry) * out, heightAt(x, z) + up, z - Math.sin(ry) * out);
+export const lampHead = ([x, z, ry]: Lamp, [out, up]: [number, number] = [0.76, 2.4]) => new THREE.Vector3(x + Math.cos(ry) * out, heightAt(x, z) + up, z - Math.sin(ry) * out);
 
 /** Places hard props on a map: collects them by model, then draws each model in one go. */
 export class Dresser {

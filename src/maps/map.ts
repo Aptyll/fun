@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { PatchOptions } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
+import type { SkyPlan } from '../sky/sky';
 import type { Assets, Skin } from '../world/assets';
 import type { Lamp } from '../world/dress';
 import type { Glimmer } from '../world/fx';
@@ -21,10 +22,21 @@ export interface Mood {
   shadowTint: THREE.Color; lightTint: THREE.Color; exposure: number;
   /** Light glowing through leaves, and the painted edge light on rock and wood. */
   through: THREE.Color; rim: THREE.Color;
-  /** Direction the hero's bright edge light comes from. */
-  edge: [number, number, number];
   lamp: THREE.Color; lampPower: number;
   glimmer: Glimmer;
+  // The rest may be left out; src/sky/blend.ts holds the values used then.
+  /** Multiplies reflections. The env colours are baked once per map from `mood`, so a time of day recolours them here. */
+  envTint?: THREE.Color;
+  /** Edge light that keeps characters readable: on the sun's side, and the faint one opposite. */
+  edge?: THREE.Color; edgeBack?: THREE.Color;
+  /** Light on things drawn without shading, such as falling leaves and rain. */
+  airlit?: THREE.Color;
+  /** Warm light the hero casts around them, for the dark. */
+  ember?: THREE.Color;
+  /** Brightness of the map's `lanterns`, which are baked and so cost the same however many there are. */
+  lanternPower?: number;
+  /** Ground fog, when the weather brings it. */
+  fog?: THREE.Color;
 }
 
 /** One place in the game. Add it to the list in src/maps/index.ts. */
@@ -40,13 +52,19 @@ export interface MapDef {
   spawn: { x: number; z: number; heading: number }; arrive: { x: number; z: number; heading: number };
   /** Lamp posts. The first three lights also glow in the mist. */
   lamps: Lamp[];
-  /** How far the light hangs from the foot of a lamp, sideways and up. */
-  lampReach: [number, number];
+  /** How far the light hangs from the foot of a lamp or lantern, sideways and up. Left out, it fits the iron lamp in the machines kit. */
+  lampReach?: [number, number];
   /** Other warm lights: x, height above ground, z. */
   fires?: [number, number, number][];
   pools: SunPool[];
   ground: GroundPaint;
   mood: Mood;
+  /** Direction the hero's bright edge light comes from. Best on the sun's side, a little behind. */
+  edgeFrom?: [number, number, number];
+  /** How the light changes over time. Left out, the map keeps `mood` for good. */
+  sky?: SkyPlan;
+  /** More standing lamps, lit through `lanternPower`. The map places the models itself. */
+  lanterns?: Lamp[];
   /** Changes to the shared materials, such as settled snow, and any models only this map uses. */
   skin?: Skin;
   /** Everything specific to the map. Runs after the ground and paving exist. */

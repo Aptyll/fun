@@ -21,6 +21,12 @@ export const U = {
   uPad: { value: new THREE.Vector3() }, // the teleporter, warm enough to melt snow
   uTracks: { value: null as THREE.Texture | null }, // footprints, see src/world/tracks.ts
   uTrackRect: { value: new THREE.Vector4() },
+  uEnvTint: { value: new THREE.Color(1, 1, 1) },
+  uEdge: { value: new THREE.Color() },
+  uEdgeBack: { value: new THREE.Color() },
+  uAirlit: { value: new THREE.Color(1, 1, 1) },
+  uEmber: { value: new THREE.Color(0, 0, 0) },
+  uLantern: { value: new THREE.Color(0, 0, 0) },
 };
 
 export interface PatchOptions {
@@ -103,7 +109,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos; uniform float uTime; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
-        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad; uniform float uSoilMean; float sunlit = 1.0; float snowK = 0.0;
+        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern; uniform float uSoilMean; float sunlit = 1.0; float snowK = 0.0;
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${o.fragHead ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -146,7 +152,15 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         // canopy that hides the sun hides part of the sky too
         reflectedLight.indirectDiffuse *= mix(0.52, 1.0, sunlit);
-        reflectedLight.indirectSpecular *= mix(0.45, 1.0, sunlit);`)
+        reflectedLight.indirectSpecular *= mix(0.45, 1.0, sunlit) * uEnvTint;
+        if (uEmber.r + uLantern.r > 0.0) {
+          // after dark: the hero's own warmth, and the baked lanterns, both soft and without shadows
+          vec3 near = uHero + vec3(0.0, 1.1, 0.0) - vWPos, wn = inverseTransformDirection(normal, viewMatrix);
+          float facing = 0.45 + 0.55*max(0.0, dot(wn, normalize(near)));
+          vec3 warm = uEmber * exp(-dot(near, near)*0.055) * facing;
+          ${o.open ? '' : 'warm += uLantern * texture2D(uSunMap, (vWPos.xz - uSunRect.xy)*uSunRect.zw).g * (0.6 + 0.4*wn.y) * exp(-abs(vWPos.y - 1.0)*0.22);'}
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * warm;
+        }`)
       .replace('#include <opaque_fragment>', `
         ${o.translucent ? `{
           vec3 V = normalize(cameraPosition - vWPos);
@@ -163,7 +177,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           float e = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
           vec3 wn = inverseTransformDirection(normal, viewMatrix);
           float side = dot(wn, uEdgeDir);
-          outgoingLight += (diffuseColor.rgb*1.05+0.05) * (vec3(5.6,3.5,1.9)*pow(e, 2.6)*smoothstep(0.05,0.55,side) + vec3(0.55,0.60,1.35)*pow(e, 2.4)*smoothstep(0.1,0.8,-wn.x));
+          outgoingLight += (diffuseColor.rgb*1.05+0.05) * (uEdge*pow(e, 2.6)*smoothstep(0.05,0.55,side) + uEdgeBack*pow(e, 2.4)*smoothstep(0.1,0.8,-wn.x));
         }` : ''}
         ${o.snow || o.surface ? `{
           // single crystals catching the sun as the view moves
