@@ -45,9 +45,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
-      fail-fast: false
+      fail-fast: true # the round is lost anyway, and `blame` finds out why
       matrix:
-        part: [live visits, maps, 'rules:1/5', 'rules:2/5', 'rules:3/5', 'rules:4/5', 'rules:5/5']
+        part: [live, visits, maps, 'rules:1/5', 'rules:2/5', 'rules:3/5', 'rules:4/5', 'rules:5/5']
     steps:
       - uses: actions/checkout@v7
         with: { ref: '${{ needs.plan.outputs.sha }}', persist-credentials: false }
@@ -60,8 +60,33 @@ jobs:
         env:
           CHECK_BROWSER: chrome
 
-  land:
+  # Runs the code of the pull requests too.
+  blame:
     needs: [plan, check]
+    if: always() && needs.check.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, actions: read }
+    outputs:
+      blame: ${{ steps.blame.outputs.blame }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ needs.plan.outputs.sha }}', fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm install --no-save --ignore-scripts playwright-core@1.63.0
+      - id: blame
+        run: node tools/merge-line.mjs blame
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_BROWSER: chrome
+          SHA: ${{ needs.plan.outputs.sha }}
+          PRS: ${{ needs.plan.outputs.prs }}
+          RUN: ${{ github.run_id }}
+
+  land:
+    needs: [plan, check, blame]
     if: always() && needs.plan.outputs.sha
     runs-on: ubuntu-latest
     permissions: { contents: write, pull-requests: write, issues: write, actions: write }
@@ -77,5 +102,6 @@ jobs:
           SHA: ${{ needs.plan.outputs.sha }}
           PRS: ${{ needs.plan.outputs.prs }}
           RESULT: ${{ needs.check.result }}
+          BLAME: ${{ needs.blame.outputs.blame }}
           ATTEMPT: ${{ inputs.attempt || '1' }}
           RUN: ${{ github.run_id }}

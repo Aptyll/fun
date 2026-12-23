@@ -12,7 +12,7 @@ import { edgeDist } from './layout';
 
 export type Warning =
   /** Around the position. */
-  | { shape: 'circle'; radius: number }
+  | { shape: 'circle'; radius: number; /** For blows that come many at a time: the inside stays faint until the last moment, so the ground is not covered in pink. Outline and moving edge are as clear as ever. */ faint?: true }
   /** Ahead of the position. `arc` is half the opening, in radians; `from` leaves the middle free. */
   | { shape: 'fan'; radius: number; arc: number; from?: number }
   /** From the position straight ahead. */
@@ -105,6 +105,7 @@ void main(){
   float line = in_*smoothstep(0.10 + px, 0.05, d), glow = exp(-max(d, 0.0)*3.2)*in_, halo = exp(-max(-d, 0.0)*9.0)*(1.0-in_);
   float rim = (1.0-in_)*smoothstep(-0.12, -0.03, d); // dark, so warnings that overlap keep their own outlines
   float fill = in_*smoothstep(-px, px, e), lip = in_*exp(-abs(e)*7.0)*step(0.02, k);
+  float solid = kind == 0 ? 1.0 - vSize.w*mix(0.80, 0.62, smoothstep(0.80, 1.0, k)) : 1.0; fill *= solid; glow *= mix(1.0, solid, 0.5);
   float urge = smoothstep(0.72, 1.0, k), blow = step(vTime.y, uTime)*(1.0-after);
   vec3 col; float a;
   if (kind == 3) {
@@ -113,7 +114,7 @@ void main(){
     col = uColor*(crest*2.4 + halo*0.8)*out_ + vec3(1.0,0.72,0.80)*in_*exp(-pow(abs(r - mix(vSize.w, R, k))/(vSize.z*0.16), 2.0))*1.5*out_; a = in_*0.55;
   } else {
     col = uColor*(line*2.6 + glow*0.55 + halo*0.30 + in_*0.13 + fill*(0.42 + 0.55*grain)*(1.0 + urge*0.9) + lip*1.1) + vec3(1.0,0.75,0.82)*(line*0.35*urge + in_*blow*0.40);
-    a = in_*0.22 + fill*0.26 + line*0.4 + rim*0.5;
+    a = in_*0.22*solid + fill*0.26 + line*0.4 + rim*0.5;
   }
   // with marks on, a white outline and stripes say "danger" without the colour
   float stripe = smoothstep(0.42, 0.50, abs(fract((p.x + p.z)*0.9) - 0.5)*2.0)*smoothstep(0.98, 0.90, abs(fract((p.x + p.z)*0.9) - 0.5)*2.0);
@@ -130,6 +131,7 @@ export class Telegraphs {
   readonly mesh = new THREE.Group();
   private live: Live[] = [];
   private time = 0;
+  private now = { value: 0 }; // the fight's own clock: it stands still behind the gear screen while the world's runs on
   private data: Record<'aAt' | 'aSize' | 'aTime' | 'aLie' | 'aBend', THREE.InstancedBufferAttribute>;
   private geo = new THREE.InstancedBufferGeometry();
 
@@ -143,7 +145,7 @@ export class Telegraphs {
     for (const [n, a] of Object.entries(this.data)) this.geo.setAttribute(n, a);
     for (const over of [0, 1]) {
       const m = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({
-        uniforms: { ...pipe.soft, uMarks, uOver: { value: over }, uTime: U.uTime, uNoise: U.uNoise, uColor: { value: HOSTILE } }, vertexShader: VERT, fragmentShader: FRAG,
+        uniforms: { ...pipe.soft, uMarks, uOver: { value: over }, uTime: this.now, uNoise: U.uNoise, uColor: { value: HOSTILE } }, vertexShader: VERT, fragmentShader: FRAG,
         transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.BackSide, // back faces: still drawn with the camera inside the box
         blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
       }));
@@ -186,7 +188,7 @@ export class Telegraphs {
   clear() { this.live.length = 0; }
 
   update(t: number) {
-    this.time = t;
+    this.time = this.now.value = t;
     this.live = this.live.filter((w) => t < w.end + FADE && t < w.gone + 0.16);
     this.mesh.visible = this.live.length > 0;
     this.geo.instanceCount = this.live.length;
@@ -196,7 +198,7 @@ export class Telegraphs {
       aLie.setXYZW(i, w.lie[0], w.lie[1], w.lie[2], w.lie[3]); aBend.setXYZW(i, w.lie[4], w.lie[5], w.lie[6], w.lie[7]);
       aAt.setXYZW(i, w.at.x, w.at.y, w.at.z, w.heading);
       if (s.shape === 'lane') aSize.setXYZW(i, KIND.lane, s.length, s.width, 0);
-      else aSize.setXYZW(i, KIND[s.shape], s.radius, s.shape === 'fan' ? s.arc : s.shape === 'wave' ? s.width : 0, s.shape === 'fan' || s.shape === 'wave' ? s.from ?? 0 : 0);
+      else aSize.setXYZW(i, KIND[s.shape], s.radius, s.shape === 'fan' ? s.arc : s.shape === 'wave' ? s.width : 0, s.shape === 'fan' || s.shape === 'wave' ? s.from ?? 0 : +!!s.faint);
       aTime.setXYZW(i, w.start, w.end, w.gone, w.seed);
     });
     if (this.live.length) for (const a of Object.values(this.data)) a.needsUpdate = true;

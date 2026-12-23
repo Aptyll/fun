@@ -158,6 +158,9 @@ export abstract class Enemy implements Fighter {
   protected eager = false;
   /** Notices the hero, after `delay` seconds. */
   rouse(delay = 0, eager = false) { this.eager = eager; if (this.asleep && !this.delay) this.delay = delay + 1e-3; else if (this.state === 'return') this.go('stalk'); }
+  /** Gets ready for a player with `company` others beside them. Never in the middle of a fight, so nobody's coming or going changes it. */
+  brace(company: number) { this.health.raise(1 + DIFFICULTY.party * company); }
+
   /** Loses interest: walks home, mends and hides again. */
   calm() { if (this.hunting) { this.drop(); this.go('return'); } this.delay = 0; }
 
@@ -221,6 +224,9 @@ export abstract class Enemy implements Fighter {
     this.warning = null;
     return hit;
   }
+
+  /** Goes without a fight, for whoever brought it here. */
+  leave() { this.vanish(); }
 
   update(dt: number) {
     const { body } = this, { root } = body;
