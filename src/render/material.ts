@@ -37,6 +37,7 @@ export const U = {
   uHush: { value: 1 }, // everything on a map that glows by itself: 1 as usual, 0 out
   uKindle: { value: new THREE.Vector4(0, 0, 0, 0) }, // crystals catching light from a point: x, z, how far it has spread, strength
   uLife: { value: 1 }, // the hero's own fire
+  uEyes: { value: new THREE.Vector4(0, -9, 0, 0) }, // the hero's left eye on the unposed body, and how gentle both look: 0 slanted for a fight, 1 level and round
   uWind: { value: new THREE.Vector2() }, // extra wind from the weather: strength 0 to 1, and how far it has blown
   uRain: { value: 0 },
   uWet: { value: 0 },
@@ -46,9 +47,13 @@ export const U = {
   uAsleepSun: { value: new THREE.Color(1, 1, 1) }, // what is left of sun and sky where that light has not come yet
   uAsleepSky: { value: new THREE.Color(1, 1, 1) },
   uFade: { value: 0 }, // how much colour is lost there, 0 to 1
-  uMurk: { value: 0 }, // mist lying there
+  uMurk: { value: 0 }, // mist lying there, see src/render/mist.ts
+  uVeil: { value: 0 }, // thinner, lower mist over a whole map: in caves and on some nights
   uFirst: { value: new THREE.Vector4(0, 0, -1, 0) }, // the house whose windows light before the rest: x, z, radius, how brightly
   uShut: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, -1, 0)) }, // houses whose windows stay dark although the light has come: x, z, radius
+  uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, // the great lamp's flame: place and strength. Worked out here and not by a real light, so that it can cast shadows
+  uLampMap: { value: null as THREE.Texture | null }, // what its light meets on the way out: see village/lamplight.ts
+  uLampRect: { value: new THREE.Vector4(0, 0, 1, 0) }, // minX, minZ, 1/width, and how high the ground lies at the lamp
   uCover: { value: 0 }, // 1 while edges are smoothed by several samples per pixel, which also lets things turn see-through without dots
 };
 
@@ -165,7 +170,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         varying vec3 vWPos; uniform float uTime, uWet; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
         uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam, uLit, uFlameCol; uniform vec4 uFlame, uKindle; uniform float uSoilMean, uHush, uThin, uLife, uCover; float sunlit = 1.0, seen = 1.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
         ${lit ? 'uniform sampler2D uGlowMap;' : ''}
-        ${village ? 'uniform vec4 uFront; uniform vec3 uAsleepSun, uAsleepSky; uniform float uFade; float woke = 1.0, inside = 99.0;' : ''}
+        ${village ? 'uniform sampler2D uLampMap; uniform vec4 uLamp, uFront; uniform vec4 uLampRect; uniform vec3 uAsleepSun, uAsleepSky; uniform float uFade; float woke = 1.0, inside = 99.0;' : ''}
         ${village && o.hearth ? 'uniform vec4 uShut[4], uFirst;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${thins ? 'uniform vec4 uFoes[4];' : ''}
@@ -262,6 +267,15 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           ${o.open ? '' : `warm += uLantern * ${village ? 'woke * ' : ''}texture2D(uSunMap, (vWPos.xz - uSunRect.xy)*uSunRect.zw).g * mix(uLit.y, uLit.z, smoothstep(uLit.x - 0.8, uLit.x + 0.8, vWPos.x)) * (0.6 + 0.4*wn.y) * exp(-abs(vWPos.y - 1.0)*0.22);`}
           reflectedLight.indirectDiffuse += diffuseColor.rgb * warm;
         }
+        ${village ? `if (uLamp.w > 0.0) {
+          // the great lamp: what stands in its way throws a long soft shadow outward, and light that passes through a house lies on the ground behind it
+          vec3 to = uLamp.xyz - vWPos, wn = inverseTransformDirection(normal, viewMatrix); float d = length(to);
+          vec4 met = texture2D(uLampMap, (vWPos.xz + normalize(to.xz + 1e-4)*0.7 - uLampRect.xy)*uLampRect.z);
+          float above = met.a*16.0 - 4.0, free = mix(met.r, 1.0, smoothstep(above - 0.5, above + 0.5, vWPos.y));
+          float ends = clamp(1.0 - pow(d/30.0, 4.0), 0.0, 1.0), facing = max(0.0, dot(wn, to/d)*0.88 + 0.12);
+          float drawn = texture2D(uLampMap, (vWPos.xz - uLampRect.xy)*uLampRect.z).g*(1.0 - smoothstep(uLampRect.w + 1.6, uLampRect.w + 3.2, vWPos.y))*(0.3 + 0.7*max(0.0, wn.y));
+          reflectedLight.indirectDiffuse += diffuseColor.rgb*uLamp.w*(vec3(1.0, 0.52, 0.2)*92.0*free*facing*ends*ends/pow(d, 1.9) + vec3(1.0, 0.40, 0.09)*1.6*drawn*drawn*woke);
+        }` : ''}
         ${lit ? `{
           // light pools: read a step along the normal, so the side facing a pool is the bright one
           vec3 gn = inverseTransformDirection(normal, viewMatrix);
