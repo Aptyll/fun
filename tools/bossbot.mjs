@@ -16,7 +16,7 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
     const b = boss.now;
     if (first) {
       window.log = { hits: {}, moves: {} };
-      fight.on('hit', (h) => { if (h.target === hero && h.lost && h.kind === 'wave') (log.hits.waveWhile ??= []).push(`${hero.doing}`); if (h.target === hero && h.lost) (log.hits[h.kind] ??= []).push(Math.round(h.lost)); });
+      fight.on('hit', (h) => { if (h.target === hero && h.lost) (log.hits[h.kind] ??= []).push(Math.round(h.lost)); });
       const begin = b.begin.bind(b); b.begin = (m) => { log.moves[m] = (log.moves[m] ?? 0) + 1; begin(m); };
       const play = b.play.bind(b); b.play = (m, ...a) => { if (m === 'dazed') log.moves.crash = (log.moves.crash ?? 0) + 1; play(m, ...a); };
       window.clock = 5;
@@ -33,8 +33,9 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
       clock += dt; U.uTime.value = clock;
       const to = new V().subVectors(b.pos, hero.pos).setY(0), d = to.length(); to.normalize();
       let want = new V(), face = Math.atan2(to.x, to.z);
-      const danger = live().find((w) => w.end - clock < 0.3 && w.end > clock && (w.size.shape === 'wave' ? Math.abs(Math.hypot(hero.pos.x - w.at.x, hero.pos.z - w.at.z) - w.size.radius * w.progress) < 1.1 : w.covers(hero.pos, 0.3)));
-      const wave = live().find((w) => w.size.shape === 'wave' && Math.abs(Math.hypot(hero.pos.x - w.at.x, hero.pos.z - w.at.z) - w.size.radius * w.progress) < 1.1);
+      const reach = (w) => Math.hypot(hero.pos.x - w.at.x, hero.pos.z - w.at.z) - w.size.radius * w.progress; // how far a ring still has to come
+      const danger = live().find((w) => w.size.shape !== 'wave' && w.end - clock < 0.3 && w.end > clock && w.covers(hero.pos, 0.3));
+      const wave = live().find((w) => w.size.shape === 'wave' && reach(w) > -0.3 && reach(w) < 1.2);
       const w = danger ?? wave;
       if (w && !dread.has(w)) { dread.set(w, Math.random() < skill); }
       if (w && dread.get(w) && hero.doing !== 'roll') {
@@ -42,7 +43,10 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
         want = w.size.shape === 'wave' ? away.negate() : w.size.shape === 'lane' ? new V(to.z, 0, -to.x) : away;
         hero.vel.copy(want).multiplyScalar(5); hero.act('roll');
       } else if (b.state !== 'shift' && b.state !== 'wake') {
-        if (d > 2.9) want = to; else if (hero.doing !== 'roll' && !live().some((w) => w.end > clock && w.end - clock < 0.75 && w.size.shape !== 'wave' && w.covers(hero.pos, 0.3) || w.size.shape === 'wave' && Math.hypot(hero.pos.x - w.at.x, hero.pos.z - w.at.z) > w.size.radius * w.progress && Math.hypot(hero.pos.x - w.at.x, hero.pos.z - w.at.z) - w.size.radius * w.progress < 4.5) && Math.random() < 0.12) hero.act('attack');
+        const under = live().find((w) => w.size.shape === 'circle' && w.end > clock && w.progress > 0.25 && w.covers(hero.pos, 0.4) && dread.get(w) !== false); // seen it: walk out
+        if (under && !dread.has(under)) dread.set(under, Math.random() < skill);
+        if (under && dread.get(under)) want = new V().subVectors(hero.pos, under.at).setY(0).normalize();
+        else if (d > 2.9 && !live().some((w) => w.size.shape === 'circle' && w.end > clock && w.covers(new V().copy(hero.pos).addScaledVector(to, 0.5), 0.4))) want = to; else if (d > 2.9) want = new V(); else if (hero.doing !== 'roll' && !live().some((w) => w.end > clock && w.end - clock < 0.75 && w.size.shape !== 'wave' && w.covers(hero.pos, 0.3) || w.size.shape === 'wave' && Math.hypot(hero.pos.x - w.at.x, hero.pos.z - w.at.z) > w.size.radius * w.progress && Math.hypot(hero.pos.x - w.at.x, hero.pos.z - w.at.z) - w.size.radius * w.progress < 4.5) && Math.random() < 0.12) hero.act('attack');
       }
       hero.update(dt, clock, want, face); combat.update(dt, clock); warnings.update(clock); b.update(dt, clock);
       if (b.open) openTime += dt;

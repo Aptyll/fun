@@ -209,7 +209,7 @@ export class Gatewarden implements Fighter {
       cues: [[BLOW.stomp, () => {
         this.thud(this.at(-1.2, 1.9), 2, 1.6); this.thud(this.at(1.2, 1.9), 2, 1.6); this.tell('blow', 'stomp', this.pos);
         if (w.covers(this.s.hero.pos, 0.2)) this.strike('stomp', 10, 1.6);
-        if (rings) for (const wait of [0.65, 1.55, 2.45]) this.after(wait, () => { if (this.fighting) this.ripple(this.pos, 11.5, 1.9); });
+        if (rings) for (const wait of [0.65, 1.95, 3.25]) this.after(wait, () => { if (this.fighting) this.ripple(this.pos, 11.5, 1.9); });
       }]],
     });
   }
