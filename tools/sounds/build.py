@@ -1,0 +1,78 @@
+"""Builds every sound effect and packs them into one file: src/audio/bank/effects.mp3 with effects.json beside it.
+
+  tools/sounds/fetch_samples.sh
+  python3 tools/sounds/build.py            # needs numpy, scipy and ffmpeg
+  python3 tools/sounds/build.py --wav DIR  # also writes each take as a wav, for listening
+"""
+import json
+import os
+import subprocess
+import sys
+import wave
+
+import numpy as np
+from scipy import signal
+
+from kit import SR, fade, high
+from recipes import SOUNDS
+
+OUT = os.path.join(os.path.dirname(__file__), '../../src/audio/bank')
+GAP, LEAD = .06, .1  # seconds of quiet between takes, and before the marker click
+PEAK = .8
+
+
+def weigh(x):
+    """BS.1770 weighting, so levels follow the ear instead of the meter."""
+    b, a = [1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, .73248077421585]
+    return signal.lfilter([1, -2, 1], [1, -1.99004745483398, .99007225036621], signal.lfilter(b, a, x))
+
+
+def loudness(x, window=.1):
+    """Loudness of the loudest stretch, in LUFS."""
+    p = np.concatenate([weigh(x), np.zeros(int(window * SR))]) ** 2
+    c = np.cumsum(p)
+    n = int(window * SR)
+    return -.691 + 10 * np.log10(max(1e-12, (c[n:] - c[:-n]).max() / n))
+
+
+def finish(x):
+    """Removes rumble and silence, and makes sure both ends are at zero."""
+    x = high(np.asarray(x, float), 28)
+    a = np.abs(x)
+    end = len(x) - np.argmax(a[::-1] > a.max() * .008)
+    x = x[:end].copy()
+    x[:48] *= np.linspace(0, 1, 48)
+    n = min(len(x) // 3, int(.03 * SR))
+    x[-n:] *= fade(n)
+    return x * PEAK / a.max()
+
+
+def main():
+    wavs = sys.argv[sys.argv.index('--wav') + 1] if '--wav' in sys.argv else None
+    os.makedirs(OUT, exist_ok=True)
+    # players add a little silence before an mp3. A click at a known place lets the game measure and undo it.
+    tape = [np.zeros(int(LEAD * SR)), np.concatenate([[.9, -.9, .9, -.9], np.zeros(int(.1 * SR) - 4)])]
+    at, bank = sum(map(len, tape)), {}
+    for name, s in SOUNDS.items():
+        takes = []
+        for k in range(s['takes']):
+            x = finish(s['fn'](k))
+            gain = s['level'] - loudness(x)  # dB that brings this take to its level
+            takes.append([round(at / SR, 4), round(len(x) / SR, 3), round(gain, 1)])
+            tape += [x, np.zeros(int(GAP * SR))]
+            at += len(tape[-1]) + len(x)
+            if wavs:
+                os.makedirs(wavs, exist_ok=True)
+                with wave.open(f'{wavs}/{name}.{k + 1}.wav', 'wb') as w:
+                    w.setnchannels(1), w.setsampwidth(2), w.setframerate(SR)
+                    w.writeframes((x * 32767).astype('<i2').tobytes())
+        bank[name] = {'takes': takes, **{k: v for k, v in s.items() if k not in ('fn', 'takes', 'level')}}
+    pcm = np.concatenate(tape).astype('f4').tobytes()
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '96k', '-map_metadata', '-1', f'{OUT}/effects.mp3'], input=pcm, check=True)
+    with open(f'{OUT}/effects.json', 'w') as f:
+        rows = ',\n'.join(f'  {json.dumps(n)}: {json.dumps(b)}' for n, b in bank.items())
+        f.write(f'{{\n{rows}\n}}\n')
+    print(f'{len(bank)} sounds, {sum(len(b["takes"]) for b in bank.values())} takes, {at / SR:.0f} s, {os.path.getsize(OUT + "/effects.mp3") / 1000:.0f} kB')
+
+
+main()
