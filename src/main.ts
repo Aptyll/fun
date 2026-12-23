@@ -27,6 +27,7 @@ import { Combat } from './game/combat';
 import { setupLoot } from './loot';
 import { BossFights } from './boss';
 import { scoreBoss } from './boss/score';
+import { soundBoss } from './boss/sounds';
 import { type Find, Props } from './props/props';
 import { read, write } from './game/save';
 import { found } from './props/found';
@@ -343,6 +344,7 @@ async function start() {
   const action = new ActionSounds(hero, fight);
   const music = new Music();
   scoreBoss(music);
+  soundBoss(() => boss.place);
   music.follow(fight);
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });

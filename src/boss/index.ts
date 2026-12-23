@@ -45,6 +45,9 @@ export class BossFights {
     if (this.since > 8 || (this.since > 1 && far < 42)) void this.load();
   }
 
+  /** Where the boss stands, once it is here. */
+  get place() { return this.now?.pos; }
+
   private none = new THREE.Vector3();
   /** Added to what the camera looks at, so hero and boss both stay in the picture. */
   lean() { return this.now ? this.now.lean(this.none) : this.none.set(0, 0, 0); }
