@@ -75,12 +75,12 @@ export default {
     key('ArrowDown');
     if (!at().closest('.step.open')) return `The next step is not one press away (on "${at().textContent}")`;
     key('Enter');
-    if (forms.mastery('whirl') !== 'mastery.both' || forms.sparks !== had - 2) return 'Two more presses did not master it';
+    if (forms.touch('whirl') !== 'touch.alight' || forms.sparks !== had - 2) return 'Two more presses did not give it a touch';
     if (root.querySelectorAll('.back').length !== 1) return 'Not exactly one spark can be taken back';
     mouse('.back');
     if (forms.lit('around') !== 1 || forms.sparks !== had - 1) return 'Take back did not give one spark back';
     key('Backspace'); key('Backspace');
-    if (forms.mastery('whirl') || !forms.has('sweep')) return 'Undo did not go back one by one';
+    if (forms.touch('whirl') || !forms.has('sweep')) return 'Undo did not go back one by one';
   }),
   'a new player who only watches is shown each choice in turn, and none is taken': () => withAbilities(60, ({ forms, practice, root }) => {
     const draw = fun.pipe.render, seen = [];
