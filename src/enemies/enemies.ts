@@ -45,7 +45,8 @@ export interface Spot { kind: Kind; x: number; z: number; elite?: boolean; noLoo
 
 const APART = 0.42; // seconds between two blows, long enough to dodge one and see the next
 const FORGET = 21; // metres from the fight at which enemies give up the chase
-const REST = 90; // seconds until a beaten fight fills again, once the hero is far away
+const REST = 240; // seconds until a beaten fight fills again, once the hero is far away
+const CLIMB = 4; // levels it can gain that way, so a long stay on one map does not run away
 
 interface Fight { plan: Encounter; level: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number }
 
@@ -142,7 +143,7 @@ export class Enemies {
     const { hero, arena } = this, { at, wake } = f.plan, d = Math.hypot(hero.pos.x - at[0], hero.pos.z - at[1]), left = (w: Enemy[]) => w.filter((e) => !e.health.dead);
     if (f.wave >= f.waves.length) {
       if (arena.time - f.done > REST && d > 30) { // the place fills again, a little tougher
-        const next = this.fill(f.plan, f.level + 1);
+        const next = this.fill(f.plan, Math.min(f.level + 1, (f.plan.level ?? 1) + CLIMB));
         this.fights[this.fights.indexOf(f)] = next;
       }
       return;
