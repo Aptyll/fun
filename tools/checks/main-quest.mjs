@@ -153,7 +153,7 @@ export default {
     free();
     await go('autumn');
     if (places.world.flame.slice(0, 4).some((f) => f.value < 1)) return 'The lamps they lit went out';
-    if (!speak('Barnaby', 'I’ll light the lamp.', 'Accept').includes('That was never you')) return 'Barnaby does not know that the gate is open';
+    if (!speak('Barnaby', 'I’ll light the lamp.', 'Accept').includes('gate open')) return 'Barnaby does not know that the gate is open';
     if (villages.villageLit('hearthwick') || !quests.goal.aim.includes('Hearthwick')) return 'It is not sent to the village';
   }),
 
