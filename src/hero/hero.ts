@@ -276,7 +276,7 @@ export class Hero implements Fighter {
   private cut(move: Move, target: Fighter, A: Attack) {
     const { now } = this.stats, crit = Math.random() < now.critChance, to = target.pos.clone().sub(this.pos).setY(0).normalize();
     const dir = A.across ? new THREE.Vector3(to.z, 0, -to.x).multiplyScalar(A.across).addScaledVector(to, 0.55).setY(0.12) : to.setY(-0.5); // the way the edge travels
-    this.combat.strike(target, { from: this, kind: move, crit, dir, damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power });
+    this.combat.strike(target, { from: this, kind: move, crit, dir, echo: move === 'roll', /* a dodge is not an attack, so gear does not answer to it */ damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power });
   }
 
   /** `want` is the desired direction of travel (length up to 1). `face` optionally points the hero elsewhere, for aiming while moving. */
