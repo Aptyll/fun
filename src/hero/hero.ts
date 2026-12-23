@@ -20,6 +20,7 @@ import { FormPlay } from './formplay';
 import { Forms } from './forms';
 import { ease, standing, stepLegs, strideLength, swingArms } from './gait';
 import { Heart } from './heart';
+import { Meetings } from './meetings';
 import { MOVES, REST, TRAIL, type Move } from './moves';
 import { AT, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
@@ -87,6 +88,8 @@ export class Hero implements Fighter {
   readonly touches: Touches;
   /** The passives. */
   readonly heart: Heart;
+  /** What happens when two abilities meet. */
+  readonly meetings: Meetings;
   /** What the class being played adds, when it does more than swing a blade. */
   readonly craft: Craft | undefined;
   private guard: EmberGuard;
@@ -175,6 +178,7 @@ export class Hero implements Fighter {
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
     this.touches = new Touches(this, combat);
     this.heart = new Heart(this, combat);
+    this.meetings = new Meetings(this, combat);
     this.craft = CLASS.craft?.(pipe, this, combat);
     if (this.craft) this.effects.add(this.craft.group);
     this.forms.watch((opened) => { if (opened) this.play.flare(); });
@@ -263,7 +267,7 @@ export class Hero implements Fighter {
     this.lunge = 0;
     this.waves.clear();
     this.play.clear();
-    this.guard.clear(); this.star.clear(); this.craft?.clear(); this.touches.clear(); this.heart.clear();
+    this.guard.clear(); this.star.clear(); this.craft?.clear(); this.touches.clear(); this.heart.clear(); this.meetings.clear();
     this.again = {};
     this.energy.fill();
     this.struck.value = 0;
@@ -498,6 +502,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     this.star.update(dt, t);
     this.touches.update(dt);
     this.heart.update(dt);
+    this.meetings.update(dt);
     this.craft?.update(dt, t);
     for (const s of M?.strikes ?? []) if (this.moveT >= s && was < s) {
       this.land(this.move!, t);
