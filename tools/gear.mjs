@@ -40,6 +40,7 @@ for (const n of names.length ? names : Object.keys(VIEWS)) {
     const kinds = ['common', 'magic', 'common', 'rare', 'magic', 'common', 'magic', 'legendary', 'common', 'rare', 'common', 'magic', 'legendary', 'common'];
     kinds.forEach((k, i) => { gear.take(makeItem(2 + (i % 4), k, undefined, r)); if (i < 11) gear.fresh.clear(); });
     gear.gain(26);
+    fun.enemies.clear(); // in play they wait while the screen is open, but not when frames are stepped by hand
     hero.place(-7, 2, 1.2);
     const draw = pipe.render;
     pipe.render = () => {}; // only the last frame is looked at
