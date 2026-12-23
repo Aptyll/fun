@@ -1,5 +1,5 @@
 // Plays the quests of the later maps on foot, checks every step and takes pictures (shots/quest-<map>-*.jpg).
-// Usage: node tools/quests.mjs [bellfrost moonwater reach glasswood] [--size=1280x720] [--out=shots] [--url=http://localhost:5173/]   (needs playwright and a running `npm run dev`)
+// Usage: node tools/quests.mjs [bellfrost moonwater reach glasswood] [--size=1280x720] [--scale=2] [--pictures=4-ring,9-home] [--out=shots] [--url=http://localhost:5173/]   (needs playwright and a running `npm run dev`)
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -40,8 +40,7 @@ const at = () => page.evaluate(() => { const { x, z } = window.fun.hero.pos; ret
 const bubble = () => page.evaluate(() => { const b = document.querySelector('#talk'); return b.classList.contains('on') ? b.textContent : ''; });
 const quest = (id) => page.evaluate((id) => ({ ...window.fun.quests.log.of(id) }), id);
 const stats = () => page.evaluate(() => ({ ...window.fun.hero.stats.now, now: window.fun.hero.health.current }));
-const picture = async (n, zoom = 1, wait = 0.04) => { await go(wait, undefined, undefined, { zoom, show: true }); await page.waitForTimeout(250); await page.screenshot({ path: `${out}/quest-${map}-${n}.jpg`, quality: 92, type: 'jpeg' }); };
-/** Zooms in or out for the next picture without anything else happening. */
+const picture = async (n, zoom = 1, wait = 0.04) => { if (flags.pictures && !flags.pictures.split(',').includes(n)) return; await go(wait, undefined, undefined, { zoom, show: true }); await page.waitForTimeout(250); await page.screenshot({ path: `${out}/quest-${map}-${n}.jpg`, quality: 92, type: 'jpeg' }); };
 const press = async () => { await page.keyboard.press('t'); await go(0.04); };
 /** Presses T until nobody speaks; returns what was said. */
 const listen = async () => { const said = []; for (let i = 0; i < 12; i++) { await press(); const b = await bubble(); if (!(await page.evaluate(() => !!window.fun.quests.talk.with))) break; said.push(b); } return said; };
@@ -161,7 +160,7 @@ const PLAYS = {
   },
 };
 for (map of only.length ? only : Object.keys(PLAYS)) {
-  page = await browser.newPage({ viewport: { width, height } });
+  page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: +(flags.scale ?? 1) });
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 800)); });
   page.on('pageerror', (e) => { failed++; console.log('[pageerror]', e.message); });
   await load();
