@@ -60,10 +60,11 @@ export const opening: Script = ({ world, hero, pipe, fx, company }) => {
       alone = swell(LAST - 1.5, LAST + 0.4, UP + 1, CATCH, t);
       company(false, t > 17.6); // by then the picture is close on the hero, and Barnaby waits just outside it
       mist = 0.9 * ramp(5.5, 12, t) * (1 - ramp(17.5, 22.5, t));
-      for (const p of order) lit[p.i].value = dying(t, p.t);
+      const back = ramp(20.6, 24, t); // with the day every lamp is as the quest has it again
+      for (const p of order) lit[p.i].value = dying(t, p.t) + before[p.i] * back;
       const own = t < CATCH ? dying(t, LAST) : 1 + 1.7 * Math.exp(-(t - CATCH) * 2.6);
       lit[last].value = own;
-      U.uLit.value.set(front(t), 0, own);
+      U.uLit.value.set(front(t), back * before[map.lamps.length], own);
       // the eyes open, close once, and stay open
       const eyes = ramp(EYES, EYES + 0.5, t) * (1 - 0.9 * ramp(EYES + 0.75, EYES + 0.87, t) * (1 - ramp(EYES + 0.93, EYES + 1.1, t)));
       hero.life = eyes * (0.7 + 0.3 * ramp(UP, UP + 2, t));
