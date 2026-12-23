@@ -17,7 +17,7 @@ export const POWER = {
   lamp: { damage: 0.35 }, kindling: { each: 0.05, most: 6, seconds: 4 }, measure: { damage: 0.8, range: 2.8 },
 };
 export const POWERS: Record<PowerId, PowerInfo> = {
-  wave: { slot: 'blade', suffix: 'of Daybreak', legend: 'Dawnfurrow', lore: 'Morning always finds a way through.', text: (s) => `Your slam sends a wave of fire ahead for ${pc(POWER.wave.damage * s)} damage.` },
+  wave: { slot: 'blade', suffix: 'of Daybreak', legend: 'Dawnfurrow', lore: 'Morning always finds a way through.', text: (s) => `Your third blow and your leap send a wave of fire ahead for ${pc(POWER.wave.damage * s)} damage.` },
   spark: { slot: 'blade', suffix: 'of Sparks', legend: 'Tinderwing', lore: 'One light is seldom alone for long.', text: (s) => `Every blow leaps to a second foe nearby for ${pc(POWER.spark.damage * s)} damage.` },
   gather: { slot: 'blade', suffix: 'of the Gale', legend: 'Harvest Home', lore: 'Bring in the sheaves.', text: (s) => `Your spin pulls foes in from all around and burns them for ${pc(POWER.gather.damage * s)} damage.` },
   wake: { slot: 'cloak', suffix: 'of Cinders', legend: 'Emberwake', lore: 'Where it passed, the frost gave way.', text: (s) => `Dodging leaves a burning trail that deals ${pc(POWER.wake.damage * s)} damage twice a second.` },

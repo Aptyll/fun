@@ -11,8 +11,8 @@ export interface Layout {
   /** Round paved areas. */
   plazas: { x: number; z: number; r: number }[];
   teleporter: P2;
-  /** Added to the gentle rolling ground every map has. `off` is 0 on paving and 1 away from it. */
-  relief?(x: number, z: number, off: number): number;
+  /** Reshapes the gentle rolling ground every map has, whose height here is `h`: lakes, drifts, banks. Keep paving level. */
+  relief?(x: number, z: number, h: number): number;
 }
 
 function catmull(c: P2[], closed: boolean, sub: number): P2[] {
@@ -95,7 +95,8 @@ export function fbm2(x: number, z: number, s = 0) {
 /** Gentle ground height. Paths stay nearly level so paving sits flush. */
 export function heightAt(x: number, z: number): number {
   const off = smooth(0.2, 4, pathDist(x, z));
-  return (fbm2(x * 0.12, z * 0.12, 7) - 0.5) * 1.3 * off + (noise2(x * 0.6, z * 0.6, 9) - 0.5) * 0.16 * off + (relief?.(x, z, off) ?? 0);
+  const h = (fbm2(x * 0.12, z * 0.12, 7) - 0.5) * 1.3 * off + (noise2(x * 0.6, z * 0.6, 9) - 0.5) * 0.16 * off;
+  return relief ? relief(x, z, h) : h;
 }
 
 /** Seeded generator so the world is identical on every load. */

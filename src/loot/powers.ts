@@ -53,7 +53,7 @@ export class Powers {
       }
     });
     fight.on('swing', ({ move, at, heading }) => {
-      if (move === 'slam' && this.has.wave) {
+      if ((move === 'slam' || move === 'leap') && this.has.wave) {
         const way = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
         this.waves.push({ at: at.clone(), way, left: POWER.wave.range, damage: POWER.wave.damage * this.has.wave, struck: new Set() });
       }
