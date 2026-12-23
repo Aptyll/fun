@@ -18,7 +18,7 @@ Left click walks, and attacks an enemy or breakable it points at; hold it to kee
 With a controller: left stick or d-pad walks, right stick aims, X or right trigger attacks, A dodges, Y, B and RB are abilities, LB talks, View is the inventory and Menu pauses (same places on PlayStation and Nintendo).
 Shift stands still, so left click attacks toward the mouse. Right click spins, 1 leaps and slams, 2 sends a wave of embers, Space dodges. F also attacks. Keys can be changed under Controls in the menu.
 Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
-To try the light and weather, for now: U hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
+To try the light and weather, add `?debug` to the address: U hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
 
 Stand on the glowing teleporter to travel to the next map. Add `?map=bellfrost` or `?map=moonwater` to the address to start there.
 

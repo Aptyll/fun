@@ -27,8 +27,9 @@ export class Desktop implements Source {
     const mouse = (e: PointerEvent) => {
       this.mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
       if (e.pointerType === 'mouse') this.seen = true;
+      const bits = e.ctrlKey && e.buttons === 1 ? 2 : e.buttons; // Ctrl and a click is the right button on a Mac
       for (const [bit, code] of BUTTONS) {
-        if (!(e.buttons & bit)) this.up(code); else if (e.button >= 0 && !this.down.has(code)) this.press(code);
+        if (!(bits & bit)) this.up(code); else if (e.button >= 0 && !this.down.has(code)) this.press(code);
       }
     };
     view.addEventListener('pointerdown', (e) => {
@@ -42,11 +43,15 @@ export class Desktop implements Source {
     addEventListener('pointerup', () => { for (const [, code] of BUTTONS) this.up(code); });
     view.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+R and the like belong to the browser
       input.use('desktop');
-      if (!e.repeat && !e.ctrlKey && !e.metaKey && this.press(e.code)) e.preventDefault();
+      if (!e.repeat && this.press(e.code)) e.preventDefault();
       else if (e.repeat && this.down.has(e.code) && keys.use(e.code) && !input.paused) e.preventDefault(); // Tab or the arrows must not move the page
     });
-    addEventListener('keyup', (e) => this.up(e.code));
+    addEventListener('keyup', (e) => {
+      if (e.key === 'Meta') input.reset(); // a Mac never reports letters let go while Cmd was down
+      this.up(e.code);
+    });
   }
 
   /** Returns true when the game used it. Menus keep the keys for their own buttons, apart from the ones that open and close the inventory and the map. */
