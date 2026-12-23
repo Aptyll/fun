@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url), { chromium } = (() => { try { re
 const VIEWS = {
   autumn: ['key', 'asleep', 'road', 'plaza', 'east'],
   bellfrost: ['arrive', 'cabin', 'lake'],
-  moonwater: ['key', 'bridge', 'plaza'],
+  moonwater: ['key', 'bridge', 'plaza', 'west'],
   reach: ['arch', 'ship', 'oasis'],
   glasswood: ['key', 'elder', 'grotto'],
 };
