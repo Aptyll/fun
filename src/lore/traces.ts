@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { peopleHome } from '../quests/hearthwick';
 import { PropGlow, Shine } from '../props/glow';
 import type { Errand, Here } from '../quests/quests';
 import { showPage } from '../ui/book';
@@ -26,7 +27,7 @@ const GLINT = new THREE.Color(1.0, 0.72, 0.34), CANDLE = new THREE.Color(1.0, 0.
 
 /** Lays out what there is to find on the map being played, and opens the book when the hero reads something. */
 export function leaveTraces({ world, hero, fight, log, talk, pipe, fx }: Here): Errand {
-  const plan = world.map.traces!, home = log.restored(world.map.id); // the village's people are back
+  const plan = world.map.traces!, home = peopleHome(log, world.map.id); // the village's people are back
   const { solid, stops = [], candles = [] } = plan.settle(home), glow = new PropGlow(pipe);
   world.solid.add(solid);
   fx.add(glow.mesh);

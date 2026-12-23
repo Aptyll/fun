@@ -23,6 +23,8 @@ import { lightVillage, villageLit } from './villages';
 export const HEARTHWICK = 'hearthwick';
 /** Whether the road leads to the village yet. Until it does, the Amber Cliffs keep their first quest, "Light the road". */
 export const hasHearthwick = () => ROUTE.some((m) => m.id === HEARTHWICK);
+/** Whether the people who left things behind on a map are home again. On the Amber Cliffs those are Hearthwick's, whatever the old road quest says. */
+export const peopleHome = (log: QuestLog, map: string) => (map === 'autumn' && hasHearthwick() ? log.reached(`village:${HEARTHWICK}`, 1) : log.restored(map));
 /** `Asked`: the hero has promised to light the lamp. `Onward`: Nell has told of her husband, which is the reason to travel on. */
 export enum Tale { New, Asked, Onward }
 /** Noted in `found`: the hero has come within sight of the gate, and has heard from Nell what the lamp is missing. */

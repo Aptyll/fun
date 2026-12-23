@@ -1,4 +1,5 @@
 import { sounds } from '../audio/sounds';
+import { peopleHome } from '../quests/hearthwick';
 import { QuestLog } from '../quests/log';
 import { MAPS, ROUTE } from '../maps';
 import { pagesFound } from '../lore/found';
@@ -29,7 +30,7 @@ function show(id: PageId) {
 
 function build() {
   const log = new QuestLog(); // reads what is saved now
-  home = (map) => log.restored(map);
+  home = (map) => peopleHome(log, map);
   const start = shown ?? pagesFound.last() ?? ids[0], lands = ROUTE.filter((m) => ids.some((id) => PAGE[id].map === m.id));
   root.innerHTML = `<div class="ui-panel"><h2 class="ui-heading">Book</h2><div class="open"><nav>${lands.map(({ id: map }) => {
     const { got, all } = pagesFound.of(map);
