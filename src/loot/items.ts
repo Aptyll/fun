@@ -1,0 +1,133 @@
+import type { Bonus, Stat, StatTable } from '../game/stats';
+import type { Rarity } from '../world/combatfx';
+import { POWERS, type PowerId } from './powertable';
+
+// What an item is, how one is made, and what it gives. No graphics and no storage here.
+
+export type Slot = 'blade' | 'cloak' | 'mail' | 'keepsake';
+export type Kind = 'greatsword' | 'cleaver' | 'longblade' | 'cloak' | 'mail' | 'lantern' | 'acorn' | 'leaf';
+export const SLOTS: Slot[] = ['blade', 'cloak', 'mail', 'keepsake'];
+export const RARITIES: Rarity[] = ['common', 'magic', 'rare', 'legendary'];
+export const MAX_TEMPER = 5;
+
+/** Rolls are kept as 0 to 1, not as finished values, so later balance changes also reach gear people already own. */
+export interface Item {
+  id: string;
+  kind: Kind; rarity: Rarity; level: number;
+  /** How good the main property turned out, then the extra ones. */
+  roll: number; extra: [Stat, number][];
+  power?: PowerId;
+  /** Times it was strengthened with embers. */
+  temper: number;
+}
+
+interface KindInfo { slot: Slot; noun: string; about: string; weight: number; main: Stat[]; fixed?: Bonus }
+export const KINDS: Record<Kind, KindInfo> = {
+  greatsword: { slot: 'blade', noun: 'Greatsword', about: 'Balanced', weight: 3, main: ['damage'] },
+  cleaver: { slot: 'blade', noun: 'Cleaver', about: 'Slow and wide, hits hard', weight: 2, main: ['damage'], fixed: { more: { damage: 0.35, attackSpeed: -0.2, reach: 0.12 } } },
+  longblade: { slot: 'blade', noun: 'Longblade', about: 'Quick and light', weight: 2, main: ['damage'], fixed: { more: { damage: -0.14, attackSpeed: 0.25 } } },
+  cloak: { slot: 'cloak', noun: 'Cloak', about: 'Worn on the back', weight: 6, main: ['moveSpeed'] },
+  mail: { slot: 'mail', noun: 'Mail', about: 'Worn on the body', weight: 6, main: ['armour'] },
+  lantern: { slot: 'keepsake', noun: 'Lantern', about: 'Keepsake', weight: 2, main: ['healthOnKill'] },
+  acorn: { slot: 'keepsake', noun: 'Acorn', about: 'Keepsake', weight: 2, main: ['health'] },
+  leaf: { slot: 'keepsake', noun: 'Leaf', about: 'Keepsake', weight: 2, main: ['critChance'] },
+};
+
+type Show = 'number' | 'percent' | 'share' | 'seconds';
+interface StatInfo { name: string; low: number; high: number; how: 'add' | 'more'; grows?: true; show: Show; word: string; less?: true }
+/** Range at level 1. `grows` rises with item level; shares and speeds do not, so they stay sane. `less` means lower is better. */
+export const STATS: Record<Stat, StatInfo> = {
+  damage: { name: 'Damage', low: 2, high: 4, how: 'add', grows: true, show: 'number', word: 'Keen' },
+  attackSpeed: { name: 'Attack speed', low: 0.06, high: 0.14, how: 'more', show: 'share', word: 'Swift' },
+  critChance: { name: 'Critical chance', low: 0.04, high: 0.09, how: 'add', show: 'percent', word: 'Watchful' },
+  critDamage: { name: 'Critical damage', low: 0.2, high: 0.5, how: 'add', show: 'percent', word: 'Telling' },
+  health: { name: 'Health', low: 10, high: 22, how: 'add', grows: true, show: 'number', word: 'Hale' },
+  armour: { name: 'Armour', low: 9, high: 18, how: 'add', grows: true, show: 'number', word: 'Stout' },
+  moveSpeed: { name: 'Move speed', low: 0.04, high: 0.09, how: 'more', show: 'share', word: 'Fleet' },
+  healthOnKill: { name: 'Health for each foe beaten', low: 1.5, high: 4, how: 'add', grows: true, show: 'number', word: 'Thankful' },
+  healthOnHit: { name: 'Health for each blow', low: 0.3, high: 0.8, how: 'add', grows: true, show: 'number', word: 'Mending' },
+  haste: { name: 'Abilities ready sooner', low: 0.08, high: 0.18, how: 'more', show: 'share', word: 'Ready' },
+  reach: { name: 'Reach', low: 0.06, high: 0.14, how: 'more', show: 'share', word: 'Broad' },
+  dodgeWait: { name: 'Wait between dodges', low: -0.12, high: -0.28, how: 'more', show: 'seconds', word: 'Nimble', less: true },
+};
+const EXTRA: Record<Slot, Stat[]> = {
+  blade: ['damage', 'attackSpeed', 'critChance', 'critDamage', 'healthOnHit', 'reach'],
+  cloak: ['health', 'dodgeWait', 'haste', 'attackSpeed', 'armour', 'critChance'],
+  mail: ['health', 'healthOnKill', 'healthOnHit', 'haste', 'moveSpeed', 'reach'],
+  keepsake: ['damage', 'critDamage', 'haste', 'health', 'dodgeWait', 'attackSpeed'],
+};
+/** Extra properties by rarity, how much stronger the main one is, and whether it carries a power. */
+const TIER: Record<Rarity, { extra: number; main: number; power: boolean; melt: number }> = {
+  common: { extra: 0, main: 1, power: false, melt: 1 },
+  magic: { extra: 1, main: 1.15, power: false, melt: 3 },
+  rare: { extra: 1, main: 1.3, power: true, melt: 8 },
+  legendary: { extra: 2, main: 1.5, power: true, melt: 20 },
+};
+
+export const slotOf = (i: Item) => KINDS[i.kind].slot;
+export const meltValue = (i: Item) => TIER[i.rarity].melt + Math.round((i.temper * (i.temper + 1)) / 2 * 4 * 0.75); // most of what was put in comes back
+export const temperCost = (i: Item) => (i.temper + 1) * 4;
+/** How strongly an item's power works: legendary ones are half again as strong. */
+export const powerScale = (i: Item) => (i.rarity === 'legendary' ? 1.5 : 1) * (1 + i.temper * 0.05);
+
+function value(i: Item, stat: Stat, roll: number, main: boolean) {
+  const s = STATS[stat], v = s.low + (s.high - s.low) * roll;
+  return v * (s.grows ? 1 + 0.22 * (i.level - 1) : 1) * (1 + 0.1 * i.temper) * (main ? TIER[i.rarity].main : 1);
+}
+
+/** Each rolled property with its finished value, main one first. */
+export function lines(i: Item): { stat: Stat; value: number }[] {
+  return [...KINDS[i.kind].main.map((stat) => ({ stat, value: value(i, stat, i.roll, true) })), ...i.extra.map(([stat, r]) => ({ stat, value: value(i, stat, r, false) }))];
+}
+
+/** Everything the item adds to the hero's numbers. */
+export function bonus(i: Item): Bonus {
+  const { fixed } = KINDS[i.kind], out = { add: { ...fixed?.add } as Partial<StatTable>, more: { ...fixed?.more } as Partial<StatTable> };
+  for (const l of lines(i)) { const to = out[STATS[l.stat].how]; to[l.stat] = (to[l.stat] ?? 0) + l.value; }
+  return out;
+}
+
+export function nameOf(i: Item) {
+  const { noun } = KINDS[i.kind], P = i.power && POWERS[i.power];
+  if (P && i.rarity === 'legendary') return P.legend;
+  const word = i.extra.length ? STATS[i.extra[0][0]].word : 'Plain';
+  return `${word} ${noun}${P ? ` ${P.suffix}` : ''}`;
+}
+
+const tidy = (n: number) => (Math.abs(n) < 10 && Math.abs(n % 1) > 0.05 ? n.toFixed(1) : `${Math.round(n)}`);
+/** "+12", "+8%" and so on, as written on an item. */
+export function written(stat: Stat, v: number) {
+  const s = STATS[stat], sign = v < 0 ? '−' : '+', a = Math.abs(v);
+  return s.how === 'more' || s.show === 'percent' ? `${sign}${Math.round(a * 100)}%` : `${sign}${tidy(a)}`;
+}
+/** A total as shown for the hero. */
+export function total(stat: Stat, v: number) {
+  const { show } = STATS[stat];
+  return show === 'number' ? tidy(v) : show === 'seconds' ? `${v.toFixed(2)} s` : `${Math.round(v * 100)}%`;
+}
+
+const pick = <T>(list: T[], weight: (o: T) => number, r: () => number) => {
+  let at = r() * list.reduce((n, o) => n + weight(o), 0);
+  return list.find((o) => (at -= weight(o)) < 0) ?? list[list.length - 1];
+};
+const newId = () => Math.random().toString(36).slice(2, 10);
+
+/** Makes a random item. `slot` narrows it down. */
+export function makeItem(level: number, rarity: Rarity, slot?: Slot, r: () => number = Math.random): Item {
+  const kind = pick((Object.keys(KINDS) as Kind[]).filter((k) => !slot || KINDS[k].slot === slot), (k) => KINDS[k].weight, r);
+  const s = KINDS[kind].slot, T = TIER[rarity], pool = EXTRA[s].filter((x) => !KINDS[kind].main.includes(x)), extra: Item['extra'] = [];
+  for (let n = 0; n < T.extra; n++) extra.push([pool.splice(Math.floor(r() * pool.length), 1)[0], r()]);
+  const fits = (Object.keys(POWERS) as PowerId[]).filter((p) => POWERS[p].slot === s);
+  return { id: newId(), kind, rarity, level: Math.max(1, Math.round(level)), roll: r(), extra, power: T.power ? fits[Math.floor(r() * fits.length)] : undefined, temper: 0 };
+}
+
+/** Rebuilds an item from saved data, or gives null when it makes no sense (older version, damaged save). */
+export function revive(o: unknown): Item | null {
+  if (typeof o !== 'object' || !o) return null;
+  const i = o as Partial<Item>, unit = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1;
+  if (typeof i.id !== 'string' || !i.kind || !Object.hasOwn(KINDS, i.kind) || !i.rarity || !RARITIES.includes(i.rarity) || !unit(i.roll) || !Array.isArray(i.extra)) return null;
+  if (!i.extra.every((e) => Array.isArray(e) && Object.hasOwn(STATS, e[0]) && unit(e[1]))) return null;
+  const power = i.power && Object.hasOwn(POWERS, i.power) && POWERS[i.power].slot === KINDS[i.kind].slot ? i.power : undefined;
+  const whole = (n: unknown, low: number, high: number) => Math.min(high, Math.max(low, Math.round(Number(n)) || low));
+  return { id: i.id, kind: i.kind, rarity: i.rarity, level: whole(i.level, 1, 99), roll: i.roll, extra: i.extra.map(([s, v]) => [s, v]), power, temper: whole(i.temper, 0, MAX_TEMPER) };
+}
