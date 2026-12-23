@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { MapDef } from '../maps/map';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
+import { Sky } from '../sky/sky';
 import { arrived } from '../ui/loading';
 import { loadAssets, ownedByKits } from './assets';
 import { lampHead } from './dress';
@@ -16,6 +17,8 @@ import { buildTerrain } from './terrain';
 export class World {
   readonly solid = new THREE.Group();
   readonly glow: THREE.Group;
+  readonly sky: Sky;
+  private lampGlow: Pipeline['glows'] = [];
   private lamps: THREE.PointLight[];
   private blue = new THREE.PointLight(new THREE.Color(0.30, 0.50, 1.0), 95, 15, 1.8);
   private sunMap: THREE.DataTexture;
@@ -23,19 +26,18 @@ export class World {
   charge = 0;
 
   private constructor(readonly map: MapDef, pipe: Pipeline, A: Awaited<ReturnType<typeof loadAssets>>) {
-    const { mood } = map;
+    this.sky = new Sky(map);
+    const mood = this.sky.live;
     useLayout(map.layout);
     CRACKS.length = 0;
     forgetGrass();
-    U.uSunDir.value.set(...mood.sunDir).normalize();
-    U.uThrough.value.copy(mood.through);
-    U.uRimTint.value.copy(mood.rim);
+    this.shine();
     U.uNoise.value = A.noise;
-    U.uSunMap.value = this.sunMap = sunMap(map.pools, map.sunRect);
+    U.uSunMap.value = this.sunMap = sunMap(map.pools, map.sunRect, map.lanterns);
     const [x, z, w, d] = map.sunRect;
     U.uSunRect.value.set(x, z, 1 / w, 1 / d);
     this.solid.add(buildTerrain(A, map.bounds, map.ground), ...map.build(A));
-    this.glow = buildFx(pipe, map.lamps, map.pools, mood.glimmer);
+    this.glow = buildFx(pipe, [...map.lamps, ...(map.lanterns ?? [])], map.pools, mood.glimmer);
 
     const tp = new THREE.Vector3(TELEPORTER[0], heightAt(...TELEPORTER) + 1.5, TELEPORTER[1]);
     this.blue.position.copy(tp);
@@ -48,7 +50,8 @@ export class World {
       this.solid.add(p);
       return p;
     });
-    this.lamps.slice(0, 3).forEach((p) => pipe.glows.push({ pos: p.position, color: new THREE.Color(0.9, 0.34, 0.10), power: 0.035 }));
+    this.lampGlow = this.lamps.slice(0, 3).map((p) => ({ pos: p.position, color: new THREE.Color(0.9, 0.34, 0.10), power: 0.035 }));
+    pipe.glows.push(...this.lampGlow);
     pipe.setMood(mood);
   }
 
@@ -58,10 +61,26 @@ export class World {
     return new World(map, pipe, A);
   }
 
+  /** Hands the current mood to the shared material values. */
+  private shine() {
+    const m = this.sky.live;
+    U.uSunDir.value.set(...m.sunDir).normalize();
+    U.uThrough.value.copy(m.through);
+    U.uRimTint.value.copy(m.rim);
+    U.uEnvTint.value.copy(m.envTint);
+    U.uEdge.value.copy(m.edge);
+    U.uEdgeBack.value.copy(m.edgeBack);
+    U.uAirlit.value.copy(m.airlit);
+    U.uEmber.value.copy(m.ember);
+    U.uLantern.value.copy(m.lamp).multiplyScalar(m.lanternPower);
+  }
+
   update(t: number) {
+    this.shine();
     U.uCharge.value = this.charge;
-    const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2), power = this.map.mood.lampPower;
-    this.lamps.forEach((l, i) => { l.intensity = power * (flick + 0.04 * Math.sin(t * 13 + i * 2)); });
+    const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2), power = this.sky.live.lampPower;
+    for (const g of this.lampGlow) g.power = (0.035 * power) / this.map.mood.lampPower;
+    this.lamps.forEach((l, i) => { l.color.copy(this.sky.live.lamp); l.intensity = power * (flick + 0.04 * Math.sin(t * 13 + i * 2)); });
     this.blue.intensity = 95 * (0.94 + 0.06 * Math.sin(t * 3.1)) * (1 + 5 * this.charge * this.charge);
   }
 
