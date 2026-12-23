@@ -18,7 +18,7 @@ export default {
     /** Walks from the west shore over the lake and around the great bell to the open way at the far end. */
     window.sheepWalk = () => {
       hero.place(-15, 1.8, 1.57);
-      for (const [x, z] of [[-10.2, 1.2], [0, 1.1], [10.4, 0.6], [15, -0.6], [20, -2.6], [22.4, -2.2], [25.5, -0.6], [28.5, -1], [31.8, -4.8], [34.3, -4.6]]) {
+      for (const [x, z] of [[-10.2, 1.2], [0, 1.1], [10.4, 0.6], [15, -0.6], [20, -2.6], [22.4, -2.2], [25.5, -0.6], [28.5, -0.6], [31.4, -2.2], [32, -4.8], [34.3, -4.6]]) {
         const there = sheepRun(8, () => {
           const dx = x - hero.pos.x, dz = z - hero.pos.z, d = Math.hypot(dx, dz);
           window.sheepWant = new THREE.Vector3(dx / d, 0, dz / d);
