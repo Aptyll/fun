@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { Pipeline } from '../render/pipeline';
 import type { SkyPlan } from '../sky/sky';
 import type { Assets, Skin } from '../world/assets';
+import type { PropPlan } from '../props/plan';
 import type { Lamp } from '../world/dress';
 import type { Glimmer } from '../world/fx';
 import type { Layout } from '../world/layout';
@@ -64,6 +65,8 @@ export interface MapDef {
   ground: GroundPaint;
   /** What footsteps sound like: off the paving, on it, and on the teleporter. Left out: grass, stone and metal. */
   footing?: Partial<Record<'open' | 'path' | 'pad', Footing>>;
+  /** Things to break, open and solve. */
+  props?: PropPlan;
   /** Average linear brightness of the ground texture, if the skin brings its own. */
   soilMean?: number;
   mood: Mood;

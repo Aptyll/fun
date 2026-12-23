@@ -8,15 +8,16 @@ import { TELEPORTER } from './world/layout';
 import { thinGrass } from './world/foliage';
 import { World } from './world/world';
 import type { FullMood } from './sky/blend';
-import { CombatFx } from './world/combatfx';
+import { CombatFx, type LootDrop } from './world/combatfx';
 import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
-import { ActionSounds } from './audio/action';
+import { ActionSounds, propSounds } from './audio/action';
 import { menuSounds } from './audio/menu';
 import { mixer } from './audio/mixer';
 import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
+import { type Find, Props } from './props/props';
 import { Fall } from './game/fall';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
@@ -135,6 +136,13 @@ async function start() {
   fx.add(hero.effects);
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero) : null;
 
+  // until items exist, finds are lights that the hero gathers by walking over them
+  let lights: LootDrop[] = [];
+  const find = (f: Find) => { if (Math.random() < f.chance) lights.push(combat.loot(f.from, f.to, f.best ?? 'common')); };
+  const gather = () => { lights = lights.filter((l) => { if (!l.landed() || Math.hypot(l.at.x - hero.pos.x, l.at.z - hero.pos.z) > 0.9) return true; l.take(hero.pos.clone().setY(hero.pos.y + 1.1)); return false; }); };
+  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, propSounds) : null);
+  let props = await furnish();
+
   resize();
   addEventListener('resize', resize);
 
@@ -182,6 +190,8 @@ async function start() {
     const dt = THREE.MathUtils.clamp(t - ticked, 0, 0.05);
     ticked = t;
     preview?.update(dt, t);
+    props?.update(dt, t, hero);
+    gather();
     combat.update(dt, t);
     warnings.update(t);
     kick.copy(combat.kick);
@@ -199,10 +209,14 @@ async function start() {
   let armed = true, travelling = false; // armed: the hero has been off the pad since the last jump
   const travel = async (next: MapDef) => {
     await loadAssets(next.skin); // download before letting go of the old map, so a lost connection leaves it standing
+    props?.dispose();
+    lights = [];
+    combat.clear();
     warnings.clear();
     world.dispose();
     world = await World.load(next, pipe);
     enter();
+    props = await furnish();
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     home = next.arrive;
     input.reset(); armed = false;
@@ -242,7 +256,7 @@ async function start() {
   if (still) {
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, skills, fall, input, combat, warnings, fight, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -284,7 +298,7 @@ async function start() {
   menuSounds();
   const action = new ActionSounds(hero, fight);
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, combat, mixer, music, sounds, action, input, get world() { return world; }, get map() { return world.map.id; } } });
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, combat, get props() { return props; }, mixer, music, sounds, action, input, get world() { return world; }, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false, drawn = 0;

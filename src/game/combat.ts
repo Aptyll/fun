@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import type { SoundName } from '../audio/sounds';
 import type { CombatFx, Surface } from '../world/combatfx';
 import type { Health } from './health';
 
@@ -20,8 +19,6 @@ export interface Fighter {
   readonly health: Health;
   /** Decides sparks, leaves or chips when struck. */
   readonly surface: Surface;
-  /** Sound of its end, if the usual one for its surface does not fit, such as 'break.pot'. */
-  readonly breaks?: SoundName;
   /** 1 is a person; pushes are divided by it. Infinity never moves. */
   readonly weight: number;
   readonly armour?: number;

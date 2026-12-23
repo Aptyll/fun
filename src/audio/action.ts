@@ -1,16 +1,34 @@
 import type { Combat, Hit } from '../game/combat';
 import type { Hero } from '../hero/hero';
 import type { MapDef } from '../maps/map';
+import type { PropTell } from '../props/props';
 import type { Surface } from '../world/combatfx';
 import { pathDist, TELEPORTER } from '../world/layout';
 import { mixer } from './mixer';
 import { sounds, type SoundName } from './sounds';
 
 const SWINGS: Record<string, SoundName> = { slash: 'swing.light', backslash: 'swing.light', slam: 'swing.heavy', whirl: 'swing.spin', leap: 'swing.heavy', wave: 'swing.heavy' };
-const BREAKS: Record<Surface, SoundName> = { metal: 'break.metal', stone: 'break.stone', leaf: 'break.leaf', ember: 'break.wood', arcane: 'break.arcane' };
+const BREAKS: Record<Surface, SoundName> = { metal: 'break.metal', stone: 'break.stone', leaf: 'break.leaf', ember: 'break.wood', arcane: 'break.arcane', wood: 'break.wood', clay: 'break.pot' };
 const LANDING = 0.38; // seconds into a dodge when the feet are down again
 
-/** Gives the hero and every fight their sounds, by listening in on them. Loot makes its own, in world/combatfx.ts. */
+const CALL = [0, 5, 7]; // semitones from A to D and E: the call that opens Amber Road
+
+/** Chests, breakables and puzzles: what they tell, made audible. */
+export const propSounds: PropTell = (what, at, { kind, note = 0 }) => {
+  switch (what) {
+    case 'break': sounds.play(kind === 'pot' ? 'break.pot' : kind === 'rubble' ? 'break.stone' : 'break.wood', { at }); break;
+    case 'creak': sounds.play('chest.creak', { at }); break;
+    case 'open': sounds.play('chest.open', { at }); break;
+    case 'shut': sounds.play('chest.shut', { at }); break;
+    case 'bell': sounds.play('puzzle.bell', { at, pitch: CALL[note] }); break;
+    case 'lantern': sounds.play('puzzle.lantern', { at, pitch: CALL[note] }); break;
+    case 'wrong': sounds.play('puzzle.wrong', { at, delay: 0.25 }); break;
+    case 'out': sounds.play('puzzle.out', { at }); break;
+    case 'solved': sounds.play('puzzle.solved', { at, delay: 0.35 }); break;
+  }
+};
+
+/** Gives the hero and every fight their sounds, by listening in on them. Loot makes its own, in world/combatfx.ts, and props use `propSounds`. */
 export class ActionSounds {
   private cutting = false;
   private rolled = -1; // seconds since the dodge began
@@ -40,11 +58,11 @@ export class ActionSounds {
     // a sweep through a crowd should sound wide, not five times as loud
     this.together = this.clock - this.lastBlow < 0.06 ? this.together + 1 : 0;
     this.lastBlow = this.clock;
-    const gain = (echo ? -6 : 0) - Math.min(9, this.together * 3);
+    const prop = target.side === 'prop', gain = (echo ? -6 : 0) - (prop ? 4 : 0) - Math.min(9, this.together * 3);
     sounds.play(`hit.${target.surface}`, { at, gain });
     if (crit) sounds.play('hit.crit', { at, gain });
-    if (fatal) sounds.play(target.breaks ?? BREAKS[target.surface], { at, gain, delay: 0.03 });
-    if ((fatal && target.side !== 'prop') || power > 1.4) sounds.play('hit.heavy', { at, gain: gain + Math.min(3, (power - 1.4) * 3) });
+    if (fatal && !prop) sounds.play(BREAKS[target.surface], { at, gain, delay: 0.03 });
+    if ((fatal && !prop) || power > 1.4) sounds.play('hit.heavy', { at, gain: gain + Math.min(3, (power - 1.4) * 3) });
   }
 
   update(dt: number, map: MapDef) {

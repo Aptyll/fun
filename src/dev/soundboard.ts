@@ -7,11 +7,12 @@ import { sounds, type SoundName } from '../audio/sounds';
 
 const GROUPS: [string, string, Partial<Record<SoundName, string>>][] = [
   ['Sword', 'The rush of air follows the moving blade, hit or miss.', { 'swing.light': 'First and second attack', 'swing.heavy': 'Leaping third attack', 'swing.spin': 'Spin, two passes', slam: 'Third attack or leap meets the ground', wave: 'Wave of embers' }],
-  ['Hits', 'Chosen by what is struck. Heavy and critical play on top.', { 'hit.metal': 'Machines and armour', 'hit.stone': 'Stone creatures', 'hit.leaf': 'Leaf and root creatures', 'hit.ember': 'Ember spirits', 'hit.arcane': 'Magic things', 'hit.heavy': 'Extra weight for strong and last blows', 'hit.crit': 'Bright edge on a critical hit' }],
+  ['Hits', 'Chosen by what is struck. Heavy and critical play on top.', { 'hit.metal': 'Machines and armour', 'hit.stone': 'Stone creatures', 'hit.leaf': 'Leaf and root creatures', 'hit.wood': 'Crates and barrels', 'hit.clay': 'Pots', 'hit.ember': 'Ember spirits', 'hit.arcane': 'Magic things', 'hit.heavy': 'Extra weight for strong and last blows', 'hit.crit': 'Bright edge on a critical hit' }],
   ['Breaking', 'When something is beaten, or a crate gives way.', { 'break.stone': 'Stone crumbles', 'break.metal': 'Machine falls apart', 'break.wood': 'Crate or barrel', 'break.leaf': 'Leaf creature scatters', 'break.arcane': 'Magic shatters', 'break.pot': 'Clay pot' }],
   ['Hero', 'Felt rather than voiced: there are no cries.', { dodge: 'Dodge begins', land: 'Dodge ends', hurt: 'Hero is hit', fall: 'Hero falls', rise: 'Hero gets up', heal: 'Healing' }],
   ['Footsteps', 'Quiet on purpose. Turn up your volume to judge them.', { 'step.stone': 'Paving', 'step.grass': 'Grass and fallen leaves', 'step.metal': 'Teleporter', 'step.snow': 'Snow', 'step.sand': 'Sand', 'step.wood': 'Bridges and boards' }],
-  ['Loot', 'More notes and more shine as it gets rarer. Legendary plays the call from your music.', { 'loot.toss': 'Item flies out', 'loot.land.common': 'Common lands', 'loot.land.magic': 'Magic lands', 'loot.land.rare': 'Rare lands', 'loot.land.legendary': 'Legendary lands', 'loot.take.common': 'Pick up common', 'loot.take.magic': 'Pick up magic', 'loot.take.rare': 'Pick up rare', 'loot.take.legendary': 'Pick up legendary', 'loot.gold': 'Coins', 'chest.open': 'Chest opens' }],
+  ['Loot', 'More notes and more shine as it gets rarer. Legendary plays the call from your music.', { 'loot.toss': 'Item flies out', 'loot.land.common': 'Common lands', 'loot.land.magic': 'Magic lands', 'loot.land.rare': 'Rare lands', 'loot.land.legendary': 'Legendary lands', 'loot.take.common': 'Pick up common', 'loot.take.magic': 'Pick up magic', 'loot.take.rare': 'Pick up rare', 'loot.take.legendary': 'Pick up legendary', 'loot.gold': 'Coins', 'chest.creak': 'Chest shivers', 'chest.open': 'Chest opens', 'chest.shut': 'Chest is sealed' }],
+  ['Puzzles', 'The three bells ring A, D and E, the call that opens Amber Road.', { 'puzzle.bell': 'Lowest bell', 'puzzle.lantern': 'Lantern lit', 'puzzle.wrong': 'Wrong order', 'puzzle.out': 'Lantern burns down', 'puzzle.solved': 'Solved' }],
   ['Menus', 'Small, wooden and soft.', { 'ui.move': 'Move to a button', 'ui.select': 'Press', 'ui.back': 'Go back', 'ui.open': 'Open a screen', 'ui.close': 'Close a screen', 'ui.deny': 'Not possible', 'ui.equip': 'Put on an item', 'ui.upgrade': 'Upgrade' }],
 ];
 
@@ -23,6 +24,7 @@ const SCENES: Record<string, Cue[]> = {
   'Beat it, legendary drop, pick it up': [[0, 'swing.light'], [0.08, 'hit.leaf'], [0.08, 'hit.heavy'], [0.11, 'break.leaf'], [0.13, 'loot.toss'], [0.13, 'loot.toss'], [0.63, 'loot.land.common'], [0.65, 'loot.land.legendary'], ...steps(2.6, 4, 'step.grass'), [3.7, 'loot.take.legendary']],
   'Run from paving into leaves': [...steps(0, 7, 'step.stone'), ...steps(1.904, 8, 'step.grass')],
   'Hit, dodge away, heal': [[0, 'hurt'], [0.5, 'dodge'], [0.92, 'land'], ...steps(1.2, 4, 'step.stone'), [2.6, 'heal']],
+  'Three bells, then the chest': [[0, 'puzzle.bell'], [0.7, 'puzzle.bell', 5], [1.4, 'puzzle.bell', 7], [1.75, 'puzzle.solved'], [3.4, 'chest.creak'], [3.82, 'chest.open']],
   'Spin through a crowd': [[0, 'swing.spin'], [0.09, 'hit.leaf'], [0.09, 'hit.metal'], [0.14, 'hit.stone'], [0.33, 'hit.leaf'], [0.33, 'hit.metal'], [0.33, 'hit.heavy'], [0.36, 'break.leaf'], [0.38, 'hit.stone'], [0.41, 'break.stone']],
 };
 

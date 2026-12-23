@@ -61,6 +61,16 @@ def _(k):  # leaf and root creatures: a woody knock in dry leaves
                .7 * body(k))
 
 
+@sound('hit.wood', 3, -19, spread=.06, most=3, gap=.045)
+def _(k):
+    return mix(bend(src('hit-wood'), [0, -3, -5][k]), .4 * bend(src('knock-wood'), -4 + k), .6 * body(k))
+
+
+@sound('hit.clay', 3, -20, spread=.06, most=3, gap=.045)
+def _(k):
+    return mix(.6 * bend(src('tock-wood'), 2 - 2 * k), .4 * cut(low(bend(src('plate-ceramic'), -6 - 2 * k), 6000), .2), .4 * body(k))
+
+
 @sound('hit.ember', 4, -18, spread=.06, most=3, gap=.045)
 def _(k):  # the hero's own kind: a padded blow with a puff of flame
     return mix(.8 * bend(src('punch-body'), [0, -2, 1, 2][k]), .45 * air(.26, 500, 1500, k + 40), .22 * crackle(.25, 18, 2500, 7000, k + 5), .6 * body(k))
@@ -248,7 +258,40 @@ def _(k):
 
 @sound('chest.open', 1, -21, most=1)
 def _(k):
-    return room(mix(src('chest-open'), .35 * src('lock-latch'), late(.45, .6 * tune((D5, A5, D6), .09, 'harp', 1.4, .4))), .22)
+    return room(mix(skip(src('chest-open'), .3), .35 * src('lock-latch'), late(.12, .6 * tune((D5, A5, D6), .09, 'harp', 1.4, .4))), .22)
+
+
+@sound('chest.creak', 2, -26, spread=.05, most=1)
+def _(k):  # the lid strains for 0.4 s before it flies up
+    return mix(cut(bend(src('door-creak'), 2 + 2 * k), .45), .5 * bend(src('knock-wood'), -3), late(.2, .4 * bend(src('knock-wood'), -1 - k)))
+
+
+@sound('chest.shut', 2, -24, spread=.05, most=1, gap=.2)
+def _(k):
+    return mix(cut(low(bend(src('chain-rattle'), k), 7000), .35), .7 * bend(src('hit-wood'), -5 + k), late(.11, .5 * bend(src('hit-wood'), -6 + k)))
+
+
+# ---------------------------------------------------------------- puzzles, tuned to the call that opens Amber Road
+@sound('puzzle.bell', 1, -20, most=4, gap=.05)
+def _(k):  # A; the game raises it to D and E
+    return room(mix(.6 * bell('hand_bell', A4, 3.2), .10 * bell('hand_bell', A4 + 12, 1.6), .15 * src('tick-metal')), .3)
+
+
+@sound('puzzle.lantern', 1, -24, most=3, gap=.05)
+def _(k):
+    return room(mix(.6 * cut(bend(skip(src('fire-whoosh'), .2), 5), .6), .4 * bell('kalimba', A4, 1.0), .2 * bell('celesta', A5, 1.0)), .22)
+
+
+@sound('puzzle.wrong', 1, -25, most=1)
+def _(k): return room(mix(.5 * bell('kalimba', A4 - 7, .6), late(.13, .5 * bell('kalimba', A4 - 10, .8))), .15)
+
+
+@sound('puzzle.out', 1, -30, most=3, spread=.05)
+def _(k): return low(cut(src('blow-puff'), .35), 5000)
+
+
+@sound('puzzle.solved', 1, -20, most=1)
+def _(k): return room(mix(tune((A4, D5, E5, A5, D6), .11, 'harp', 2.0, .4), late(.44, tune((D6, FS6), .11, 'celesta', 1.8, .3)), late(.44, .2 * bell('hand_bell', D5, 2.4))), .36)
 
 
 # ---------------------------------------------------------------- menus: small, wooden and quiet
