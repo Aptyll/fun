@@ -10,6 +10,7 @@ Usage: python caravan.py [--draft] [--preview=FILE.png] [--turn=DEGREES] [--rise
 import json
 
 import caravanfolk as folk
+import kit
 from folkparts import *
 from jointed import lay, lighten, lock
 
@@ -454,6 +455,7 @@ if __name__ == "__main__":
             ob = join(k, v)
             ob.location = ((i % 7) * 7, (i // 7) * 7, 0)
             obs.append(ob)
+        kit.OUT = OUT  # `human` sends everything to the folder of the people
         bake("caravan", obs, 2048, spp=8, emissive=True, draft=draft)
         with open(os.path.join(OUT, "caravan.json"), "w") as f:
             json.dump({k: {"parent": p, "at": three(at)} for k, (p, at) in J.items()}, f, separators=(",", ":"))
