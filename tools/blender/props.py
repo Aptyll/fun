@@ -1,4 +1,5 @@
-"""Things to break, open and ring: crates, barrels, pots, loose rubble, chests, bells and signal lanterns.
+"""Things to break, open and ring: crates, barrels, pots, loose rubble, chests, bells and signal lanterns,
+and the parts of the puzzles that belong to one map: moonflowers and light-turning crystals.
 
 Fronts face -Y here, which is +Z (towards the camera) in the game. Lids and bells have their origin where they turn.
 The numbers the game needs to put lids and bells in place are in src/props/models.ts.
@@ -35,6 +36,10 @@ def mats():
     paint("hoard", dark="#ffb03c", mid="#ffc860", light="#ffe6a0", emit="#ffb648", bump=0, wear=0)
     paint("blue", dark="#58a8ff", mid="#7cc4ff", light="#c0e8ff", emit="#62b4ff", bump=0, wear=0)
     paint("flame", dark="#ff8a30", mid="#ffa040", light="#ffd080", emit="#ff962c", bump=0, wear=0)
+    # moonflowers: pale blue petals, dark glossy leaves. No pink, which belongs to enemies
+    paint("bloom", dark="#8fa8e8", mid="#ccd8ff", light="#f6f8ff", edge="#ffffff", cavity="#5a6cc0", wear=0.3, wear_r=0.01, bump=0.06, ao_dist=0.1, scale=4, rough=0.5)
+    paint("frond", dark="#1f4a4a", mid="#36786a", light="#6cb08c", edge="#b4dcb0", cavity="#122c34", wear=0.4, wear_r=0.01, bump=0.12, ao_dist=0.12, scale=4, rough=0.55)
+    paint("glass", dark="#2f9cae", mid="#74dcd8", light="#d0fff2", edge="#ffffff", cavity="#2c5ca4", wear=1.0, wear_r=0.014, bump=0.05, ao_dist=0.14, scale=2, rough=0.14)
 
 
 def b(size, mat, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.014, taper=1.0):
@@ -227,6 +232,48 @@ def signal():
     return p + wick, [lathe([(0.03, 0.96), (0.13, 1.02), (0.14, 1.1), (0.08, 1.22), (0.015, 1.31)], "flame", 8)]
 
 
+def blade(length, wide, curl, mat, cup=0.18, rows=6):
+    """A leaf or petal standing on its root at the origin, its face toward -Y, curling outward toward the tip."""
+    bm, grid = bmesh.new(), []
+    for i in range(rows + 1):
+        t = i / rows
+        w = wide * (math.sin(math.pi * min(1, t * 0.86 + 0.1)) ** 0.75) * (1 if t < 1 else 0.12)
+        y, z = -curl * t ** 2.4, length * (t - 0.12 * t ** 3)
+        grid.append([[bm.verts.new((x * w, y - cup * w * abs(x) ** 1.6 + d, z)) for x in (-1, -0.5, 0, 0.5, 1)] for d in (0, 0.012)])
+    for (a0, b0), (a1, b1) in zip(grid, grid[1:]):
+        for k in range(4):
+            bm.faces.new((a0[k], a0[k + 1], a1[k + 1], a1[k]))
+            bm.faces.new((b0[k + 1], b0[k], b1[k], b1[k + 1]))
+        bm.faces.new((b0[0], a0[0], a1[0], b1[0]))
+        bm.faces.new((a0[4], b0[4], b1[4], a1[4]))
+    for (a, c), up in ((grid[0], 0), (grid[-1], 1)):
+        for k in range(4):
+            q = (a[k], a[k + 1], c[k + 1], c[k])
+            bm.faces.new(q if up else q[::-1])
+    return finish(bm, mat)
+
+
+def moonflower():
+    """Stem and leaves with a glowing heart, and one petal that the game sets round it twice. The flower sits 0.62 up."""
+    stem = [tube([(0.05, 0.03, -0.05), (-0.03, 0.02, 0.25), (0, 0, 0.6)], [0.05, 0.04, 0.045], "frond", 7, subdiv=3),
+            lathe([(0.03, 0.54), (0.10, 0.58), (0.12, 0.63), (0.07, 0.67)], "frond", 10), lathe([(0.075, 0.64), (0.085, 0.70), (0.05, 0.78), (0.01, 0.80)], "blue", 10)]
+    for k in range(7):
+        big = 0.62 if k % 2 else 0.48
+        stem.append(xf(xf(blade(big, 0.15, 0.34, "frond"), rot=(38 + 10 * (k % 3), 0, 0)), (0, 0, 0.02), (0, 0, k * 360 / 7 + 8)))
+    return stem, [blade(0.62, 0.19, 0.12, "bloom")]
+
+
+def prism_stand():
+    """A turning socket with a cut crystal. Its brass sight points along -Y, where the light leaves."""
+    foot = [cyl(0.36, 0.12, "iron", 10, 0.03, 1), cyl(0.27, 0.16, "red", 10, 0.025, 1, loc=(0, 0, 0.12)), cyl(0.2, 0.3, "iron", 10, 0.02, 1, loc=(0, 0, 0.28)), cyl(0.27, 0.07, "brass", 12, 0.015, 1, loc=(0, 0, 0.56))]
+    gem = [lathe([(0.03, 0.66), (0.24, 0.98), (0.25, 1.3), (0.14, 1.66), (0.01, 1.86)], "glass", 6), cyl(0.2, 0.09, "red", 10, 0.02, 1, loc=(0, 0, 0.63))]
+    for s in (-1, 1):  # two arms carry a ring that the beam passes through
+        gem.append(tube([(s * 0.15, 0, 0.68), (s * 0.33, -0.05, 0.84), (s * 0.33, -0.16, 1.1), (s * 0.2, -0.40, 1.2)], [0.04, 0.034, 0.03, 0.026], "brass", 6, subdiv=3))
+    gem.append(xf(arc(0.15, 0.215, -0.04, 0.04, 0, 360, "brass", 16, 0.008, 0), (0, -0.42, 1.22), (90, 0, 0)))
+    gem.append(xf(prism([(-0.09, 0), (0.09, 0), (0, 0.17)], 0.05, "red", 0.01, 1), (0, -0.42, 1.43)))
+    return foot, gem
+
+
 def debris(r):
     out = {}
     for k, (L, wide) in enumerate(((0.8, 0.17), (0.46, 0.15))):  # snapped planks
@@ -248,9 +295,12 @@ def build():
     fb, fl, fh = coffer(r)
     post, bl = bell()
     lamp, flame = signal()
+    stem, petal = moonflower()
+    foot, gem = prism_stand()
     parts_of = {"crate": crate(r), "barrel": barrel(r), "pot0": pot_tall(), "pot1": pot_wide(), "rubble": rubble(r),
            "chest": cb, "chest_lid": cl, "chest_hoard": ch, "coffer": fb, "coffer_lid": fl, "coffer_hoard": fh, "bell_post": post, "bell": bl,
-           "pip": [cyl(0.05, 0.05, "ceramic", 8, 0.01, 1)], "signal": lamp, "signal_flame": flame, **debris(r)}
+           "pip": [cyl(0.05, 0.05, "ceramic", 8, 0.01, 1)], "signal": lamp, "signal_flame": flame, **debris(r),
+           "bloom_stem": stem, "bloom_petal": petal, "prism_foot": foot, "prism": gem}
     return [group(n, parts, (i % 6 * 2.6 - 6.5, 4.5 - i // 6 * 3.0, 0)) for i, (n, parts) in enumerate(parts_of.items())]
 
 

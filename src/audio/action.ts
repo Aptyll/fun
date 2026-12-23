@@ -25,6 +25,9 @@ export const propSounds: PropTell = (what, at, { kind, note = 0 }) => {
     case 'lantern': sounds.play('puzzle.lantern', { at, pitch: CALL[note] }); break;
     case 'wrong': sounds.play('puzzle.wrong', { at, delay: 0.25 }); break;
     case 'out': sounds.play('puzzle.out', { at }); break;
+    case 'bloom': sounds.play('puzzle.bell', { at, pitch: CALL[note] + 12, gain: -5 }); break;
+    case 'turn': sounds.play('puzzle.lantern', { at, pitch: -5 }); break;
+    case 'whirl': sounds.play('swing.spin', { at, pitch: -5 }); break;
     case 'solved': sounds.play('puzzle.solved', { at, delay: 0.35 }); break;
   }
 };
