@@ -17,7 +17,8 @@ No horns, nothing dark about it. It never speaks.
 - **Flock**: it shakes rows of snowballs from its fleece. Each row has a gap, and any blow bursts a ball.
 - **Snowstorm**: it is gone in the white and comes running out of it three times. Its lantern and the warning on the ground show through.
 
-Part 2 (67% health) begins with a snowstorm, part 3 (34%) with the flock.
+Part 2 (67% health) begins with a snowstorm, part 3 (34%) with the flock. From part 2 on a storm comes again every
+40 seconds or so, usually three in a whole fight.
 
 ## Where things are
 
