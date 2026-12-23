@@ -163,11 +163,9 @@ export class Gear {
     this.watchers.forEach((w) => w());
   }
 
-  save() { if (this.keep) write('gear', this.state()); }
-
-  private state() {
+  save() {
     const { worn, bag, stored, stock, ground, aside, embers, steps, reach, sinceDrop, sinceRare, known, order } = this;
-    return { version: 1, worn, bag, stored, stock, ground, aside, embers, steps, reach, sinceDrop, sinceRare, known, order };
+    if (this.keep) write('gear', { version: 1, worn, bag, stored, stock, ground, aside, embers, steps, reach, sinceDrop, sinceRare, known, order });
   }
 
   private load() {

@@ -6,6 +6,7 @@ import { CHOICES } from './render/governor';
 import { LightRig } from './render/lightrig';
 import { Quality } from './render/quality';
 import { SunShadow } from './render/shadow';
+import { openHouse, send } from './render/usher';
 import { after, FIRST, MAPS, ROUTE } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets, prefetch, spare } from './world/assets';
@@ -28,6 +29,7 @@ import { Ambience } from './audio/ambience';
 import { mixer } from './audio/mixer';
 import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
+import { carries } from './classes/classes';
 import { eager } from './classes/who';
 import { Combat } from './game/combat';
 import { setupLoot } from './loot';
@@ -62,6 +64,7 @@ import { AbilityScreen } from './ui/abilities';
 import { quest } from './quests/quest';
 import { Practice } from './practice';
 import { Look } from './loot/look';
+import { setupParty } from './party';
 import { Quests } from './quests/quests';
 import * as villages from './quests/villages';
 import { Caption } from './ui/caption';
@@ -92,7 +95,7 @@ const keep = !previewFx && !still; // practice never touches saved progress
 
 const renderer = (() => {
   try {
-    return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
+    return new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
   } catch (e) {
     loading.fail('This browser could not start 3D graphics (WebGL 2). Try an up to date Chrome, Edge, Firefox or Safari with hardware acceleration on.');
     throw e;
@@ -110,6 +113,7 @@ const pipe = new Pipeline(renderer, 4);
 
 const light = new LightRig(renderer, scene), { sun } = light;
 const shadow = new SunShadow(renderer, sun, 4096), quality = new Quality(renderer, camera, pipe, shadow);
+openHouse(renderer, scene, camera);
 const eye = new Eye(camera, shadow);
 
 async function start() {
@@ -129,10 +133,13 @@ async function start() {
   if (!still && !previewFx) { remember(hero.forms); rememberClock(); hero.forms.watch((up) => { if (up) reached(hero.forms.level); }); }
   const practice = new Practice({ A, pipe, scene, fx, camera, eye, hero, world: () => world, shine: () => light.shine(world.sky.live), company: (on) => { enemies.show(on); quests?.show(on); },
     dress: (h) => { new Look(A, h.outfit).wear(loot.gear.worn); h.wield(loot.gear.worn.blade?.kind); } });
+  const carry = () => carries(hero.forms.list);
+  carry();
+  hero.forms.watch(carry);
   const abilities = new AbilityScreen(hero.forms, practice);
   fight.on('death', ({ target }) => {
     const chief = target === boss.now;
-    if (target.side === 'enemy' && (chief || !(target as { noLoot?: boolean }).noLoot)) hero.forms.learn(worth(target.health.max, chief, walk.times(place()).health)); // helpers someone called bring nothing
+    if (target.side === 'enemy' && (chief || !(target as { noLoot?: boolean }).noLoot)) hero.forms.learn(worth(target.health.worth, chief, walk.times(place()).health)); // helpers someone called bring nothing
   });
   let home = spawn; // where the hero comes back after falling
   const fall = new Fall(fight, hero, () => {
@@ -160,7 +167,14 @@ async function start() {
   if (still) enemies.luck = () => 1;
   enemies.onBeaten = ({ opens }) => { if (opens) props?.unseal(opens); };
   if (!previewFx) await enemies.enter(fights(world.map), tier(), beginning);
-  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, times: () => walk.times(place()), owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level: level + walk.times(place()).levels, piece: i === rarities.indexOf('rare') /* the first rare one belongs to the map's set */ }))), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
+  const boss = new BossFights({
+    A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings,
+    times: () => walk.times(place()),
+    // the first rare one belongs to the map's set
+    owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level: level + walk.times(place()).levels, piece: i === rarities.indexOf('rare') }))),
+    opened: (id) => props?.unseal(id),
+    perform: (id, script) => { if (still || stage.on || seen.has(id)) return false; seen.add(id); void stage.play(script); return true; },
+  });
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
   let lamp: GreatLamp | null = null, owed = false;
   const openLamp = async () => { lamp = await boss.finale(); };
@@ -190,6 +204,8 @@ async function start() {
   tameWindow();
   input.on('forms', () => abilities.toggle());
   const help = new HelpLine(input);
+  hero.meetings.first = ({ name, does }) => help.say(`<b>${name}</b> &nbsp;${does}`);
+  if (!still && !previewFx) hero.meetings.remember();
   fight.on('act', ({ hero: h, move }) => { if (h === hero && move === 'roll') help.did('dodge'); });
   fight.on('swing', () => help.did('attack'));
   const loot = setupLoot({ A, pipe, scene, glow: fx, camera, fight, combat, hero, input, help, keep }), { screen } = loot;
@@ -203,14 +219,15 @@ async function start() {
   input.on('attack', () => strike('attack'));
   input.on('dodge', () => hero.act('roll'));
   fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
-  const SKILLS = hero.forms.list.filter((a) => a.role !== 'dodge').map((a, i) => [`skill${i + 1}` as Action, a.move] as const);
-  for (const [slot, move] of SKILLS) input.on(slot, () => strike(move));
+  const SKILLS = hero.forms.list.flatMap((a, i) => (a.role === 'dodge' ? [] : [[`skill${i + 1}` as Action, () => hero.forms.list[i].move] as const])); // a key can change its ability
+  for (const [slot, move] of SKILLS) input.on(slot, () => strike(move()));
   hud.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera, { forge: () => screen.toggle(true), market: (name) => loot.counter.market(name), store: () => loot.counter.store(), gain: (n) => loot.gear.gain(n) });
   if (quests) quests.talk.danger = () => enemies.heat > 0 || !!boss.now?.fighting;
   quests?.enter(world);
   social.begin({ hero, camera, view: canvas, input, talk: quests?.talk, keep });
-  const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
+  const together = setupParty({ hero, input, enemies, boss: () => boss.now, taken: () => !!quests?.talk.taken, keep, before: document.querySelector('#hint')! }), { party } = together;
+  const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), warm: () => pipe.warm(scene, fx, camera), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
   // the map of this land: the land itself from above, under mist where the hero has not been
   const explored = new Explored(keep);
   explored.enter(world.map);
@@ -227,7 +244,7 @@ async function start() {
     if (e.code === 'KeyO') events.begin();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); eye.scroll(e.deltaY); }, { passive: false });
-  const follow = (dt: number) => { eye.partner = quests?.talk.close?.pos ?? null; eye.follow(dt, hero, boss.lean(), screen); };
+  const follow = (dt: number) => { eye.partner = quests?.talk.close?.pos ?? null; eye.follow(dt, hero, boss.lean(), screen, events.view); };
   let ticked = 0, waited = 0; // seconds the fight stood still behind the gear screen, so that its own clock never jumps
   const tick = (t: number) => {
     const dt = THREE.MathUtils.clamp(t - ticked, 0, 0.05);
@@ -315,6 +332,7 @@ async function start() {
     world.charge = 0;
     travelling = false;
     loading.lift();
+    void send([scene, fx]); // what stands further on, before the hero gets there
   };
   /** The furthest walk open: one more than the last boss was freed on. */
   const furthest = () => { let n = 1; while (n < WALKS && found.has(FREED, n)) n++; return n; };
@@ -377,6 +395,8 @@ async function start() {
         Ambience,
         mixer,
         openLamp,
+        party,
+        together,
         pipe,
         Press,
         preview,
@@ -414,6 +434,7 @@ async function start() {
             hero.update(dt, t, stage.steer ?? preview?.steer(want) ?? want);
             enemies.update(dt, t);
             loot.update(dt, t);
+            together.update(dt);
             follow(dt);
             events.update(dt, false);
             world.sky.advance(dt);
@@ -461,6 +482,7 @@ async function start() {
     loot,
     mixer,
     music,
+    party,
     quests,
     social,
     sounds,
@@ -540,7 +562,7 @@ async function start() {
     if (owed && !stage.on && !busy() && Math.hypot(hero.pos.x + 50, hero.pos.z + 3) < 7) void playEnding();
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
-    for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move) && hero.affords(move)) strike(move);
+    for (const [slot, on] of SKILLS) { const move = on(); if (input.isHeld(slot, 260) && hero.ready(move) && hero.affords(move)) strike(move); }
     social.move(dt);
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     const balm = world.map.balm?.(hero.pos.x, hero.pos.z);
@@ -550,6 +572,7 @@ async function start() {
     music.fight(enemies.heat);
     music.update(dt);
     loot.update(held, t);
+    together.update(held);
     hud.update(dt, t);
     action.update(dt, world.map);
     tracker.update(begun && !busy() && !stage.on ? dt : 0, quests?.goal ?? null, enemies.heat > 0 || !!boss.now?.fighting);
@@ -577,7 +600,7 @@ async function start() {
   };
   await pipe.warm(scene, fx, camera);
   if (!preview) caption.arrive(world.map.name);
-  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void enemies.follow().then(async (more) => { if (more) await pipe.warm(scene, fx, camera); }); void refine().finally(() => quality.settling(false)).then(() => { void loadAtlas(); return prefetch(after(world.map).skin); }); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void enemies.follow().then(async (more) => { if (more) await pipe.warm(scene, fx, camera); }); void refine().finally(() => quality.settling(false)).then(() => { void send([scene, fx]); void loadAtlas(); return prefetch(after(world.map).skin); }); });
 }
 
 start().catch((e) => {

@@ -39,8 +39,8 @@ export default {
   }),
   'every ability does what it is for, in every form': rule(({ hero, dummy, run, blows }) => {
     const { x, z } = hero.pos;
-    for (const id of [null, ...hero.forms.list.flatMap((a) => a.forms.map((f) => f.id))]) {
-      if (id) hero.forms.pick(id);
+    for (const [role, id] of [[], ...hero.forms.list.flatMap((a) => a.forms.map((f) => [a.role, f.id]))]) {
+      if (id) hero.forms.take(role, id);
       for (const [move, far, side] of [['flare', 2, 0], ['beam', 5, 0], ['beacon', 5, 0]]) {
         const d = dummy(-far, side), west = -Math.PI / 2; blows.length = 0; // that way no rock stands in the light
         hero.place(x, z, west); run(0.1); hero.act(move, west, far); run(1.2);
@@ -73,7 +73,7 @@ export default {
     if (places.layout.edgeDist(hero.pos.x, hero.pos.z) < 0.3) return 'He ended up over the edge';
   }),
   'a lamp left behind draws enemies away': rule(({ hero, foe, run, THREE }) => {
-    hero.forms.pick('decoy');
+    hero.forms.take('arrive', 'decoy');
     const e = foe(-3, -2.5), from = hero.pos.clone();
     run(1.2);
     e.reel(0.05); run(0.3); // so that it is not in the middle of a leap

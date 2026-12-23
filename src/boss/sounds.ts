@@ -6,7 +6,7 @@ import { BLOW } from './poses';
 type Mood = 'wake' | 'phase' | 'calm' | 'end' | 'rest';
 interface Voice { moods: Partial<Record<Mood, SoundName>>; warnings: Record<string, SoundName>; blows: Record<string, SoundName> }
 
-/** What each boss sounds like: iron and motors for the Gatewarden, brass and water for the Heron, copper, shutters and breath for the Snuffer, a concertina, ropes and timber for the Harbourmaster. */
+/** What each boss sounds like: iron and motors for the Gatewarden, brass and water for the Heron, copper, shutters and breath for the Snuffer, a concertina, ropes and timber for the Harbourmaster, wool, snow and a stopped bell for the Bellwether. */
 const VOICES: Record<string, Voice> = {
   gatewarden: {
     moods: { wake: 'boss.wake', phase: 'boss.burst', calm: 'boss.calm', end: 'boss.gate', rest: 'boss.rest' },
@@ -34,6 +34,16 @@ const VOICES: Record<string, Voice> = {
     blows: {
       step: 'boss.step.snuffer', land: 'boss.snuffer.land', snuff: 'boss.snuffer.snuff', sweep: 'boss.snuffer.sweep', glare: 'boss.snuffer.glare', spark: 'boss.snuffer.spark', draw: 'boss.snuffer.draw',
       hush: 'boss.snuffer.hush', dazzle: 'boss.snuffer.dazzle', wave: 'boss.snuffer.wave', set: 'boss.snuffer.set',
+    },
+  },
+  bellwether: {
+    moods: { wake: 'boss.bellwether.wake', phase: 'boss.bellwether.phase', calm: 'boss.bellwether.calm', rest: 'boss.bellwether.rest' },
+    warnings: {
+      butt: 'warn.bellwether.butt', pounce: 'warn.bellwether.pounce', kick: 'warn.bellwether.kick', run: 'warn.bellwether.run', flock: 'warn.bellwether.flock', storm: 'warn.bellwether.storm', crack: 'warn.bellwether.crack',
+    },
+    blows: {
+      step: 'boss.step.bellwether', butt: 'boss.bellwether.butt', leap: 'boss.bellwether.leap', land: 'boss.bellwether.land', kick: 'boss.bellwether.kick', run: 'boss.bellwether.run', stuck: 'boss.bellwether.stuck', skid: 'boss.bellwether.skid',
+      shake: 'boss.bellwether.shake', roll: 'boss.bellwether.roll', puff: 'boss.bellwether.puff', stamp: 'boss.bellwether.stamp', crack: 'boss.bellwether.crack', chip: 'boss.bellwether.chip', ring: 'boss.bellwether.ring', chime: 'boss.bellwether.chime',
     },
   },
   harbour: {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Pipeline } from '../render/pipeline';
 import { floorAt } from '../game/ground';
+import { cards, changing, roaming } from '../world/cards';
 import { additive } from '../world/fx';
 import type { P2 } from '../world/layout';
 import { Route } from './route';
@@ -10,8 +11,8 @@ const N = 160;
 /** Embers that travel from one place to another, and the one small light that shows the hero the way. */
 export class Sparks {
   readonly group = new THREE.Group();
-  private from = new THREE.InstancedBufferAttribute(new Float32Array(N * 4).fill(-99), 4).setUsage(THREE.DynamicDrawUsage); // place, birth
-  private to = new THREE.InstancedBufferAttribute(new Float32Array(N * 4).fill(1), 4).setUsage(THREE.DynamicDrawUsage); // place, life
+  private from = changing(N, 4, -99); // place, birth
+  private to = changing(N, 4, 1); // place, life
   private next = 0;
   private owed = 0;
   private guide: THREE.Mesh;
@@ -24,24 +25,20 @@ export class Sparks {
   private lost = true; // the guide has no position yet
 
   constructor(pipe: Pipeline) {
-    const q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry();
-    g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.instanceCount = N;
-    g.setAttribute('aFrom', this.from); g.setAttribute('aTo', this.to);
-    const embers = new THREE.Mesh(g, additive(pipe,
+    const embers = roaming(cards({ aFrom: this.from, aTo: this.to }), additive(pipe,
       /* glsl */ `attribute vec4 aFrom, aTo; uniform float uTime; varying vec2 vQ; varying float vK; void main(){ vQ=position.xy; float k=(uTime-aFrom.w)/aTo.w; vK=k;
         float h=fract(aFrom.w*91.7+aTo.x*13.1), e=k*k*(3.0-2.0*k), far=length(aTo.xyz-aFrom.xyz); vec3 p=mix(aFrom.xyz,aTo.xyz,e);
         p+=vec3(sin(h*40.0+k*5.0),0.6+h,cos(h*31.0+k*4.0))*0.24*sqrt(far)*k*(1.0-k)*2.0;
         float s=(k<0.0||k>1.0)?0.0:(0.05+0.07*h)*smoothstep(0.0,0.12,k)*smoothstep(1.0,0.8,k);
         vec4 v=viewMatrix*vec4(p,1.); v.xy+=position.xy*s; gl_Position=projectionMatrix*v; }`,
       /* glsl */ `varying vec2 vQ; varying float vK; void main(){ float r=length(vQ)*2.0; gl_FragColor=vec4(vec3(1.0,0.52,0.12)*(exp(-r*r*9.0)*2.6+pow(max(0.,1.-r),2.0)*0.6)*softDepth(0.04),1.0); }`));
-    this.guide = new THREE.Mesh(q, additive(pipe,
+    this.guide = roaming(new THREE.PlaneGeometry(1, 1), additive(pipe,
       /* glsl */ `varying vec2 vQ; void main(){ vQ=position.xy*2.0; vec4 v=modelViewMatrix*vec4(0.,0.,0.,1.); v.xy+=position.xy*3.0; gl_Position=projectionMatrix*v; }`,
       /* glsl */ `varying vec2 vQ; uniform float uShine; void main(){ float r=length(vQ), f=0.9+0.1*sin(uTime*7.0+sin(uTime*4.1)*2.0);
         float s=uShine*softDepth(0.12);
         gl_FragColor=vec4((vec3(1.0,0.84,0.52)*exp(-r*r*120.0)*5.0+vec3(1.0,0.34,0.03)*(exp(-r*r*24.0)*1.25+pow(max(0.,1.-r),3.0)*0.18))*f*s, exp(-r*r*8.0)*0.8*s*smoothstep(1.0,0.7,r)); }`, { uShine: this.shine }));
     // it also dims what is behind it a little, or nobody would see it on bright sand
     (this.guide.material as THREE.ShaderMaterial).blendDst = THREE.OneMinusSrcAlphaFactor;
-    embers.frustumCulled = this.guide.frustumCulled = false;
     this.group.add(embers, this.guide);
   }
 

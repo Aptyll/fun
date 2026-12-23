@@ -6,6 +6,7 @@ import type { Gear } from '../loot/gear';
 import { aboutOf, nameOf, powerScale, slotOf, STATS, type Item } from '../loot/items';
 import { POWERS } from '../loot/powertable';
 import { SETS } from '../loot/sets';
+import { el } from './dom';
 
 // What every screen with items in it says about one, and how keys and a controller move between them. The gear screen and the counter share it.
 
@@ -13,12 +14,6 @@ const RARITY_NAME: Record<Item['rarity'], string> = { common: 'Common', magic: '
 const WAYS: Partial<Record<KeyUse, [number, number]>> = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] };
 const ARROWS: Record<string, KeyUse> = { ArrowRight: 'right', ArrowLeft: 'left', ArrowDown: 'down', ArrowUp: 'up' }; // always, and the player's own walking keys too
 
-export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text) e.textContent = text;
-  return e;
-}
 export const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`;
 
 export const title = (i: Item) => [el('h3', '', nameOf(i)), el('p', 'kind', `${RARITY_NAME[i.rarity]}, level ${i.level}. ${aboutOf(i)}`)];

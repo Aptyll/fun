@@ -83,6 +83,8 @@ export interface PatchOptions {
   tall?: boolean;
   /** Pure black paint stays pure black: no sky, rim or highlight gives away its shape. */
   abyss?: boolean;
+  /** Mostly out of sight behind the ground, so its depth is not worth laying down first: see first.ts. */
+  sunk?: boolean;
   /** Settled snow on everything that faces the sky: 0 none, 1 only sheer sides stay bare. */
   snow?: number;
   /** GLSL that may change `normal`, `roughnessFactor`, `metalnessFactor` and `totalEmissiveRadiance`. `snowK` says how snowy this spot is. */
@@ -116,7 +118,7 @@ const settle = (amount: number, far = false) => /* glsl */ `{
   diffuseColor.rgb = mix(diffuseColor.rgb, uSnowTint*(0.90 + 0.2*r2), snowK);
 }`;
 
-const WIND = /* glsl */ `
+export const WIND = /* glsl */ `
 vec3 windOffset(vec3 wp, float amt, float phase){
   float g = texture2D(uNoise, wp.xz*0.018 + vec2(-0.022, 0.012)*(uTime + uWind.y)).r;
   float gust = smoothstep(0.35, 0.8, g);
@@ -125,15 +127,35 @@ vec3 windOffset(vec3 wp, float amt, float phase){
   return vec3(-1.0, -0.12, 0.45) * amt * (gust*1.3*(1.0+uWind.x) + uWind.x*0.7 + s*0.35 + f*(0.3+gust+uWind.x*0.8));
 }`;
 
-/** three works out every lamp for every pixel, near or not. A lamp out of reach adds nothing, so its share of the work is skipped. */
+/**
+ * three works out every lamp and the sun for every pixel, near or not, facing or not. What adds nothing is skipped here:
+ * lamps out of reach, and the sun with its five shadow reads on faces turned away from it. The result is the same to the last bit.
+ */
 const SKIP_DARK = (() => {
-  const src = THREE.ShaderChunk.lights_fragment_begin, call = 'RE_Direct( directLight,', at = src.indexOf(call, src.indexOf('getPointLightInfo('));
-  return at < 0 ? src : `${src.slice(0, at)}if ( directLight.visible ) ${src.slice(at)}`;
+  const src = THREE.ShaderChunk.lights_fragment_begin, call = 'RE_Direct( directLight,', sun = src.indexOf('getDirectionalLightInfo(');
+  const at = src.indexOf(call, src.indexOf('getPointLightInfo(')), end = src.indexOf(call, sun), shade = src.slice(sun, end), asks = '( directLight.visible && receiveShadow )';
+  if (at < 0 || at > sun || end < 0 || !shade.includes(asks)) return src; // three has changed: slower, but still right
+  // the test for reach comes before the square roots and powers that fading a lamp takes
+  const lamps = src.slice(0, at).replace('getPointLightInfo( pointLight,', 'directLight.visible = false; if ( reaches( pointLight.position - geometryPosition, pointLight.distance ) ) getPointLightInfo( pointLight,');
+  return `${lamps}if ( directLight.visible ) ${src.slice(at, sun)}${shade.replace(asks, '( facing && receiveShadow )')}if ( facing && directLight.color != vec3( 0.0 ) ) ${src.slice(end)}`;
+})();
+
+/** The five shadow reads sit on a disc that is turned for every pixel. three works out each angle again; turning the whole disc once gives the same places. */
+const SHADOW_READS = (() => {
+  const src = THREE.ShaderChunk.shadowmap_pars_fragment, from = src.indexOf('float getShadow( sampler2DShadow'), to = src.indexOf('SHADOWMAP_TYPE_VSM', from);
+  const phi = 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;', part = src.slice(from, to);
+  if (from < 0 || to < 0 || !part.includes(phi)) return src;
+  const spot = (_: string, k: string) => { const r = Math.sqrt((+k + 0.5) / 5), a = +k * 2.399963229728653; return `turn * vec2( ${(Math.cos(a) * r).toFixed(9)}, ${(Math.sin(a) * r).toFixed(9)} )`; };
+  return src.slice(0, from) + part.replace(phi, `${phi} vec2 way = vec2( cos( phi ), sin( phi ) ); mat2 turn = mat2( way.x, way.y, - way.y, way.x );`).replace(/vogelDiskSample\( (\d), 5, phi \)/g, spot) + src.slice(to);
 })();
 
 /** Adds drifting canopy shade, wind, translucency and a painter's rim light to a standard material. */
 export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOptions = {}): T {
   if (o.branch || o.tall) mat.alphaToCoverage = true;
+  // solid as modelled, so its depth can be laid down first: see first.ts. 'far' means except where it opens up in front of the hero
+  const cut = [o.color, o.surface, o.late].some((s) => s?.includes('discard'));
+  const crown = o.wind === 'leaf' && mat.alphaTest > 0 && mat.map;
+  mat.userData.hides = crown ? 'crown' : o.wind || o.vertexBody || cut || o.sunk || mat.alphaTest > 0 || mat.transparent ? undefined : o.branch || o.tall ? 'far' : 'all';
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     const lit = U.uGlowMap.value !== null, village = WITH.village && !o.open, solid = o.branch || o.tall, thins = o.wind === 'leaf' || solid;
@@ -166,7 +188,9 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         vec4 mvPosition = viewMatrix * wp;
         gl_Position = projectionMatrix * mvPosition;`);
     sh.fragmentShader = sh.fragmentShader
+      .replace('#include <shadowmap_pars_fragment>', SHADOW_READS)
       .replace('#include <common>', `#include <common>
+        bool reaches(vec3 to, float reach){ return reach <= 0.0 || dot(to, to) < reach*reach; }
         varying vec3 vWPos; uniform float uTime, uWet; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
         uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam, uLit, uFlameCol; uniform vec4 uFlame, uKindle; uniform float uSoilMean, uHush, uThin, uLife, uCover; float sunlit = 1.0, seen = 1.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
         ${lit ? 'uniform sampler2D uGlowMap;' : ''}
@@ -240,6 +264,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
       .replace('#include <lights_fragment_begin>', SKIP_DARK.replace(
         'getDirectionalLightInfo( directionalLight, directLight );',
         `getDirectionalLightInfo( directionalLight, directLight );
+        bool facing = dot( geometryNormal, directLight.direction ) > 0.0;
         {
           // placed pools of sun, followed up the light direction so crowns and ground agree; slow drift keeps the edges alive
           vec2 q = vWPos.xz - uSunDir.xz/uSunDir.y*vWPos.y;
@@ -303,6 +328,12 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           outgoingLight += (diffuseColor.rgb*0.7+0.12) * uRimTint ${village ? '* mix(uAsleepSky, vec3(1.0), woke) ' : ''}* fr * smoothstep(-0.3,0.8,wn.y) * ${o.rim.toFixed(2)};
         }` : ''}
         ${o.hero ? `{
+          // his shaded side never sinks below a share of its own colour, so the cape stays red with the sun behind it; folds still show, and light is untouched
+          const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
+          float has = dot(outgoingLight, LUM) / max(dot(diffuseColor.rgb, LUM), 0.004), turned = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+          outgoingLight += diffuseColor.rgb * max(0.0, 0.85*(0.35 + 0.65*turned*turned) - has) * 0.8;
+        }` : ''}
+        ${o.hero ? `{
           // sun-side edge in warm light, a faint violet one opposite
           float e = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
           vec3 wn = inverseTransformDirection(normal, viewMatrix);
@@ -310,11 +341,13 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           outgoingLight += (diffuseColor.rgb*1.05+0.05) * (uEdge*pow(e, 2.6)*smoothstep(0.05,0.55,side) + uEdgeBack*pow(e, 2.4)*smoothstep(0.1,0.8,-wn.x));
         }` : ''}
         ${o.snow || o.surface ? `{
-          // single crystals catching the sun as the view moves
+          // snow throws back more of the light that falls straight on it, from sun or lamp. Its shade is left as painted
+          outgoingLight += reflectedLight.directDiffuse*0.24*snowK;
+          // single crystals catching the sun as the view moves, some warm and some cold
           vec3 cell = floor(vWPos*34.0);
           float h = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719)))*43758.5453);
           float turn = dot(normalize(cameraPosition - vWPos), vec3(41.0, 17.0, 29.0)) + h*40.0;
-          outgoingLight += vec3(1.0,0.86,0.68)*step(0.986, h)*pow(max(0.0, sin(turn)), 14.0)*snowK*sunlit*3.0;
+          outgoingLight += mix(vec3(1.0,0.86,0.68), vec3(0.72,0.92,1.30), step(0.991, h))*step(0.984, h)*pow(max(0.0, sin(turn)), 14.0)*snowK*sunlit*4.5;
         }` : ''}
         ${o.abyss ? 'outgoingLight = mix(totalEmissiveRadiance, outgoingLight, smoothstep(0.002, 0.012, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));' : ''}
         ${solid ? `diffuseColor.a = ${mat.alphaTest > 0 ? 'diffuseColor.a' : '1.0'}*seen;` : ''}

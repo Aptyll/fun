@@ -10,7 +10,7 @@ import type { Ctx, Goal, Outcome, WorldEvent } from './event';
 import { Notice } from './notice';
 
 /** What the shared part needs from the game around it. */
-export interface Parts extends Pick<Ctx, 'pipe' | 'scene' | 'glow' | 'warnings' | 'enemies' | 'boss' | 'embers'> {
+export interface Parts extends Pick<Ctx, 'pipe' | 'scene' | 'glow' | 'warnings' | 'enemies' | 'boss' | 'embers' | 'warm'> {
   hero: Hero; fight: Combat; camera: THREE.Camera;
   world(): World;
   /** Everyone who stands on the map. */ folk(): Iterable<{ pos: { x: number; z: number } }>;
@@ -27,6 +27,8 @@ const FIRST = [210, 330], AGAIN = [330, 540]; // seconds until the first event o
 const SOON = 20, STAY = 60; // seconds until it looks again where there was no room, and the least time after a jump to another map
 const PORTAL = 6.5, YARD = 15, TALK = 4; // metres kept free around a portal, a boss's post and a person
 
+const STILL = { x: 0, z: 0, back: 0 };
+
 /**
  * Things that happen in the world by themselves now and then. Anyone can join, nobody has to. This part decides when, tells everyone,
  * counts who helped and thanks them; what happens is up to each event (see event.ts, and all.ts for the list).
@@ -40,11 +42,13 @@ export class WorldEvents {
   private wait: number; private last = '';
   private heard: { [K in keyof Told]?: ((e: Told[K]) => void)[] } = {};
   private notice: Notice;
+  /** How far the picture leans towards an event, and how much further away it is seen from. */
+  readonly view = { x: 0, z: 0, back: 0 };
 
   constructor(private g: Parts) {
     const own = this;
     this.ctx = {
-      pipe: g.pipe, scene: g.scene, glow: g.glow, hero: g.hero, fight: g.fight, warnings: g.warnings, enemies: g.enemies, boss: g.boss, embers: g.embers, rng: Math.random,
+      pipe: g.pipe, scene: g.scene, glow: g.glow, hero: g.hero, fight: g.fight, warnings: g.warnings, enemies: g.enemies, boss: g.boss, embers: g.embers, warm: g.warm, rng: Math.random,
       get world() { return g.world(); }, get map() { return g.world().map; },
       helped: (who, amount) => own.helped(who, amount),
       allowed: (at, radius) => own.allowed(at, radius),
@@ -134,6 +138,7 @@ export class WorldEvents {
     this.live?.event.end();
     for (const s of this.stays) s.event.end();
     this.live = null; this.stays = [];
+    Object.assign(this.view, STILL);
     this.notice.clear();
     this.wait = Math.max(this.wait, STAY);
   }
@@ -152,7 +157,8 @@ export class WorldEvents {
     } else if (free && !boss && !this.coming && !g.hero.down && (this.wait -= dt) <= 0) {
       if (this.begin(g.asked ?? undefined)) g.asked = null; else this.wait = g.asked ? 2 : SOON;
     }
-    const { now } = this;
+    const { now, view } = this, want = (this.live?.event ?? this.stays[this.stays.length - 1]?.event)?.view?.() ?? STILL, k = 1 - Math.exp(-1.6 * dt);
+    for (const n of ['x', 'z', 'back'] as const) view[n] += (want[n] - view[n]) * k;
     this.notice.update(dt, now, now ? Math.max(0, Math.hypot(now.at.x - g.hero.pos.x, now.at.z - g.hero.pos.z) - now.radius) : 0);
   }
 }

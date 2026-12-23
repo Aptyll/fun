@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
+import { roaming, strewn } from '../world/cards';
 import { additive } from '../world/fx';
 import { rng } from '../world/layout';
 
@@ -8,16 +9,11 @@ const DROPS = 1100, SPLASHES = 420;
 
 /** Falling streaks and the rings they leave on the ground. Both stay around the hero, and cost nothing while it is dry. */
 export function buildRain(pipe: Pipeline): THREE.Group {
-  const root = new THREE.Group(), r = rng(606), quad = new THREE.PlaneGeometry(1, 1);
+  const root = new THREE.Group(), r = rng(606);
   const field = (n: number, vert: string, frag: string) => {
-    const g = new THREE.InstancedBufferGeometry();
-    g.index = quad.index; g.setAttribute('position', quad.getAttribute('position')); g.instanceCount = n;
-    g.setAttribute('aR', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: n * 4 }, () => r())), 4));
-    const m = new THREE.Mesh(g, additive(pipe, `attribute vec4 aR; varying vec2 vQ; varying float vK; uniform float uTime, uRain; uniform vec2 uWind; uniform vec3 uHero;\n${vert}`,
+    root.add(roaming(strewn(n, r), additive(pipe, `attribute vec4 aR; varying vec2 vQ; varying float vK; uniform float uTime, uRain; uniform vec2 uWind; uniform vec3 uHero;\n${vert}`,
       `varying vec2 vQ; varying float vK; uniform vec3 uAirlit;\n${frag}`,
-      { uRain: U.uRain, uWind: U.uWind, uHero: U.uHero, uAirlit: U.uAirlit, uGroundMap: U.uGroundMap, uGroundRect: U.uGroundRect }));
-    m.frustumCulled = false;
-    root.add(m);
+      { uRain: U.uRain, uWind: U.uWind, uHero: U.uHero, uAirlit: U.uAirlit, uGroundMap: U.uGroundMap, uGroundRect: U.uGroundRect })));
   };
   // each drop has its own share of the storm, so rain thickens drop by drop instead of fading in
   field(DROPS, /* glsl */ `void main(){ vQ=position.xy*2.0; vec3 B=vec3(34.,15.,30.); float v=17.0+aR.w*6.0;

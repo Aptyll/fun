@@ -17,6 +17,7 @@ const PLACES = {
     keep: { x: -22.6, z: 12.4, h: 3.3, fx: -23.6, fz: 9, zoom: 1.1 },
     chapel: { x: -24, z: -2.8, h: 3.5, fx: -25, fz: -6, zoom: 1.15 },
     gate: { x: 9, z: -17.6, h: 3.1, fz: -20, zoom: 1.15 },
+    fire: { x: 0.9, z: 7.9, h: 2.4, fx: 3.6, fz: 5.6, zoom: 0.55 },
     all: { x: 0, z: 3, h: 3.1, zoom: 2.6 },
   },
   bellfrost: {

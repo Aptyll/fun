@@ -85,7 +85,7 @@ export async function visits({ browser, serve, check, must }) {
     must(await stored(other) === before, 'Playing the other hero changed the first one\'s gear');
     await other.close({ runBeforeUnload: false });
     const again = await visit('&class=wayfinder');
-    must((await owned(again)).embers === 3 && await again.evaluate(() => fun.hero.forms.spare === 1 && fun.quests.log.of('road').found.length === 1), 'The other hero\'s progress was not kept');
+    must((await owned(again)).embers === 3 && await again.evaluate(() => fun.hero.forms.sparks === 1 && fun.quests.log.of('road').found.length === 1), 'The other hero\'s progress was not kept');
     must(await again.evaluate(() => fun.hero.stats.sources.get('quest:bell')?.add?.armour === 10), 'What a quest gave in another land was missing after a reload');
     await again.close({ runBeforeUnload: false });
     const back = await visit(), now = await owned(back);
