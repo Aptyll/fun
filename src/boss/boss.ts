@@ -18,6 +18,7 @@ import { url } from '../world/files';
 import { BLOCKERS } from '../world/layout';
 import type { Telegraph, Telegraphs, Warning } from '../world/telegraph';
 import { type BossMoment, tellBoss } from './events';
+import { patience } from './patience';
 import { type Clip, mix, type Pose, sample } from './keys';
 import { GOLD, type Joints } from './puppet';
 
@@ -391,6 +392,7 @@ export abstract class Boss<C extends string = string> implements Fighter {
   protected remark(lines: string[]) {
     if (!this.s.hero.health.dead || this.counted) return;
     this.counted = true;
+    patience.fell(this.kind);
     this.bar.say(lines[Math.min(this.falls++, lines.length - 1)], this.time, 5);
   }
 

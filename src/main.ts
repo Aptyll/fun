@@ -47,6 +47,7 @@ import { read, takeTurn, write } from './game/save';
 import { pagesFound } from './lore/found';
 import { found } from './props/found';
 import { Ahead } from './game/ahead';
+import { patience } from './boss/patience';
 import { Walker } from './game/crossing';
 import { type Encounter } from './enemies/enemies';
 import { roam } from './enemies/roam';
@@ -171,6 +172,7 @@ async function start() {
   };
   const find = (f: Find) => { loot.loot.drop(f.to, { level: 1 + tier(), chance: f.chance, best: f.best, from: f.from, exact: true }); }; // what breakables and chests let go
   if (keep) { const ids = read('found'); if (Array.isArray(ids)) found.fill(ids.filter((id) => typeof id === 'string')); found.keep = (all) => write('found', all); }
+  if (keep) { patience.fill(read('patience')); patience.keep = (all) => write('patience', all); }
   const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, (best) => loot.loot.owe(best.map((b) => ({ best: b, level: 1 + tier() }))), (what, at, more) => { propSounds(what, at, more); if (what === 'open') pet.chest(`${world.map.id}/${at.x.toFixed()},${at.z.toFixed()}@${walk.now}`, at); }) : null);
   let props = await furnish();
   combat.visit(world.map.id);
@@ -389,6 +391,7 @@ async function start() {
         fetchHearth,
         fight,
         found,
+        patience,
         help,
         hero,
         hud,
@@ -493,6 +496,7 @@ async function start() {
     fight,
     fights: () => fights(world.map),
     found,
+    patience,
     hero,
     input,
     loot,

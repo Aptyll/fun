@@ -266,6 +266,7 @@ function install() {
     hero.forms?.fill(null);
     if (loot) { loot.leave(); loot.gear.reset(); if (packed) pack(P); }
     const began = hero.forms.total;
+    fun.patience.fill(null); // help for someone who was stuck in the run before
     warnings.clear();
     fight.hold = fight.slow = 0;
     hero.place(map.spawn.x, map.spawn.z, map.spawn.heading);

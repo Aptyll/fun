@@ -42,15 +42,15 @@ export const MERCY = { part: 30, lamp: 4 };
 export const REWARD = 12;
 
 /** Before `bossHarm` in src/game/difficulty.ts. High, because the gear found on the way here makes the hero about three times as tough. */
-export const DAMAGE = { snuff: 138, sweep: 110, glare: 86, spark: 58, draw: 122, wave: 42 };
+export const DAMAGE = { snuff: 138, sweep: 78, glare: 60, spark: 50, draw: 122, wave: 20 };
 export type MoveName = 'snuff' | 'sweep' | 'glare' | 'sparks' | 'draw' | 'hush';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */
 export const PLAN: { moves: Partial<Record<MoveName, number>>; speed: number; rest: number; /** Seconds between putting out the lamps. */ hush: number;
   /** Beams at once, and how many times. */ beams: number; volleys: number; sparks: number }[] = [
-  { moves: { snuff: 3, sweep: 3, glare: 2 }, speed: 1.05, rest: 0.85, hush: Infinity, beams: 3, volleys: 1, sparks: 0 },
-  { moves: { snuff: 2, sweep: 2, glare: 2, sparks: 2, draw: 1 }, speed: 1.12, rest: 0.75, hush: 15, beams: 5, volleys: 2, sparks: 6 },
-  { moves: { snuff: 2, sweep: 2, glare: 2, sparks: 2, draw: 2 }, speed: 1.22, rest: 0.55, hush: 17, beams: 6, volleys: 3, sparks: 8 },
+  { moves: { snuff: 3, sweep: 3, glare: 2 }, speed: 1.05, rest: 0.65, hush: Infinity, beams: 3, volleys: 1, sparks: 0 },
+  { moves: { snuff: 2, sweep: 2, glare: 2, sparks: 2, draw: 1 }, speed: 1.12, rest: 0.55, hush: 15, beams: 5, volleys: 2, sparks: 6 },
+  { moves: { snuff: 2, sweep: 2, glare: 2, sparks: 2, draw: 2 }, speed: 1.22, rest: 0.4, hush: 17, beams: 6, volleys: 3, sparks: 8 },
 ];
 /** Metres from a dark lamp at which the hero lights it, and seconds the machine is dazzled once all three burn. */
 export const LAMP = { reach: 1.5, dazzle: 5.2 };
