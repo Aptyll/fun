@@ -11,8 +11,7 @@ Each map lists its own in a `WildlifePlan` (`src/wildlife/plan.ts`), passed as `
 | `flutter` | Drift around flowers and settle now and then | butterfly, moth, dragonfly |
 | `fireflies` | Slow sparks of light for deep shade | |
 
-The Amber Cliffs and Bellfrost have theirs. Suggested casts for places to come: Moonwater Gardens: moonhare, kingfisher, dragonfly, moth, many fireflies. Golden Reach: sandfox, lark.
-Glasswood: glasswing, moth, fireflies with a cool `tone`.
+Every map has its own cast.
 
 Choosing places:
 - Put spots where the camera can see them. The camera looks from the south, so ground just north of a tree is hidden by its crown.

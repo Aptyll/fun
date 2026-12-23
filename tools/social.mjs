@@ -1,17 +1,11 @@
 // Photographs what people share: each emote of the hero, and names, speech, the chat and the menus on screen. Needs a running `npm run dev`.
 // Usage: node tools/social.mjs [emotes|screen] [--out=shots/social] [--url=http://localhost:5173/]
-import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const only = process.argv.slice(2).find((a) => !a.startsWith('--')), flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const out = flags.out ?? 'shots/social';
+import { flags, names, openBrowser, openGame } from './lib/game.mjs';
+const [only] = names, out = flags.out ?? 'shots/social';
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-page.on('console', (m) => { if (m.type() === 'error') console.log('[error]', m.text().slice(0, 600)); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=autumn`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 180000 });
+const browser = await openBrowser();
+const page = await openGame(browser, 'still&map=autumn', { width: 1280, height: 720 });
 await page.evaluate(() => {
   const { fun } = window, draw = fun.pipe.render.bind(fun.pipe);
   let clock = 12, on = false;

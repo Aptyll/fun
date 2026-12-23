@@ -16,7 +16,7 @@ const LATER = new URLSearchParams(location.search).has('touches');
 export const SHAPE: StepInfo = { id: 'shape', ask: 'How does it move?', level: 2, options: [] };
 /** What every key can do beyond its shape. */
 export const SHARED: StepInfo[] = [
-  { id: 'touch', ask: 'What does it leave on enemies?', level: 7, options: TOUCHES },
+  { id: 'touch', ask: 'What does it leave on enemies?', level: 6, options: TOUCHES },
   { id: 'follow', ask: 'What does it set off?', level: 12, options: LATER ? FOLLOWS : [] },
   { id: 'mastery', ask: 'How do you master it?', level: 20, options: [
     { id: 'mastery.both', name: 'Both at once', does: 'It has both of its shapes together.' },

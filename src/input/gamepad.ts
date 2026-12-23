@@ -8,7 +8,7 @@ import { PadMenu } from './padmenu';
 import { Rumble } from './rumble';
 
 const PLAY = ['attack', 'dodge', 'skill1', 'skill2', 'skill3', 'skill4', 'skill5', 'interact'] as const satisfies readonly Action[];
-const MENU = ['pause', 'inventory', 'map', 'forms'] as const satisfies readonly Action[];
+const MENU = ['pause', 'inventory', 'map', 'forms', 'book'] as const satisfies readonly Action[];
 
 /** Plays the game with a controller: a source for the shared input, plus menus, vibration and button hints. */
 export class GamepadSource implements Source {

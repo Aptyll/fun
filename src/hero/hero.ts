@@ -63,6 +63,10 @@ export class Hero implements Fighter {
   lids = 1;
   gentle = 0;
   readonly gaze = new THREE.Vector2();
+  /** Nothing can hurt the hero while a story scene plays. */
+  spared = false;
+  /** Walks through what stands in the way. A story scene sets it when the hero cannot get where the scene needs them. */
+  ghost = false;
   private shove = new THREE.Vector3(); // sliding from a blow
   readonly rig: Rig;
   /** 0 to 1 while the edge is cutting; 0 through wind-up and recovery. */
@@ -254,7 +258,7 @@ export class Hero implements Fighter {
   get moveAge() { return this.moveT; }
   /** 0 to 1 over a left and a right step. The left foot lands at 0, the right at a half. */
   get stride() { return this.phase; }
-  get safe() { return (this.move === 'roll' && this.moveT < SAFE) || this.move === 'rise' || this.guard.up || !!this.craft?.safe; }
+  get safe() { return this.spared || (this.move === 'roll' && this.moveT < SAFE) || this.move === 'rise' || this.guard.up || !!this.craft?.safe; }
 
   /** 0 just after use, up to 1 when the move can be used again. Always 0 for an ability not learned yet. */
   ready(m: Move) {
@@ -343,6 +347,9 @@ export class Hero implements Fighter {
   /** Lies on the ground at once, waiting for `rise`. */
   lie() { this.move = 'fall'; this.moveT = MOVES.fall.length; this.alert = 0; }
 
+  /** Lowers the blade, as if the last fight were long over. */
+  atEase() { this.alertFor = 0; this.queued = null; }
+
   /** The next pose grows out of the one shown last. */
   private blend(seconds: number, legs = false) { if (!this.fresh) this.join.start(this.out, this.rate, seconds, legs); }
 
@@ -392,6 +399,7 @@ export class Hero implements Fighter {
   }
 
   private slide(dx: number, dz: number) {
+    if (this.ghost) { this.pos.x += dx; this.pos.z += dz; return; }
     const bodies = [];
     if (this.move !== 'roll' && !this.airborne) for (const f of this.combat.fighters) if (f.side === 'enemy' && !f.health.dead) bodies.push({ x: f.pos.x, z: f.pos.z, r: f.radius });
     glide(this.pos, dx, dz, this.radius, bodies);
