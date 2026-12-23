@@ -17,11 +17,11 @@ export type Mood = 'plain' | 'glad' | 'sad' | 'worried' | 'surprised';
 export interface Feeling { lid: number; low: number; droop: number; brow: number; tilt: number; smile: number; jaw: number; ear: number; splay: number; slouch: number; nod: number; wag: number }
 
 export const MOODS: Record<Mood, Feeling> = {
-  plain: { lid: 0.96, low: 0.95, droop: 0, brow: 0, tilt: 0.02, smile: 0.12, jaw: 0, ear: 0, splay: 0, slouch: 0, nod: 0, wag: 0.3 },
-  glad: { lid: 0.94, low: 0.22, droop: -0.04, brow: 0.30, tilt: 0.06, smile: 1, jaw: 0.12, ear: -0.06, splay: -0.04, slouch: -0.05, nod: -0.04, wag: 1 },
-  sad: { lid: 0.66, low: 0.90, droop: 0.22, brow: 0.05, tilt: 0.42, smile: -0.70, jaw: 0, ear: 0.50, splay: 0.34, slouch: 0.17, nod: 0.05, wag: 0 },
-  worried: { lid: 1.10, low: 1.0, droop: 0.12, brow: 0.34, tilt: 0.38, smile: -0.42, jaw: 0.04, ear: 0.28, splay: 0.16, slouch: 0.07, nod: 0.02, wag: 0.1 },
-  surprised: { lid: 1.34, low: 1.15, droop: 0, brow: 0.72, tilt: 0.10, smile: 0.05, jaw: 0.42, ear: -0.16, splay: -0.05, slouch: -0.08, nod: -0.07, wag: 0 },
+  plain: { lid: 0.76, low: 0.74, droop: 0, brow: 0.06, tilt: 0, smile: -0.05, jaw: 0, ear: 0, splay: 0, slouch: 0, nod: 0, wag: 0.3 },
+  glad: { lid: 0.84, low: 0.20, droop: -0.04, brow: 0.30, tilt: 0.06, smile: 0.7, jaw: 0.16, ear: -0.06, splay: -0.04, slouch: -0.05, nod: -0.04, wag: 1 },
+  sad: { lid: 0.52, low: 0.76, droop: 0.22, brow: 0.05, tilt: 0.42, smile: -1.0, jaw: 0, ear: 0.50, splay: 0.34, slouch: 0.17, nod: 0.05, wag: 0 },
+  worried: { lid: 0.92, low: 0.86, droop: 0.12, brow: 0.34, tilt: 0.38, smile: -0.75, jaw: 0.04, ear: 0.28, splay: 0.16, slouch: 0.07, nod: 0.02, wag: 0.1 },
+  surprised: { lid: 1.22, low: 1.0, droop: 0, brow: 0.72, tilt: 0.10, smile: -0.35, jaw: 0.42, ear: -0.16, splay: -0.05, slouch: -0.08, nod: -0.07, wag: 0 },
 };
 
 export const blank = (): Face => ({ lid: 1, low: 1, droop: 0, brow: 0, tilt: 0, smile: 0, jaw: 0, ears: [0, 0], tips: [0, 0], splay: 0, look: [0, 0], winkL: 0, winkR: 0 });

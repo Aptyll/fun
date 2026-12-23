@@ -200,14 +200,20 @@ class Villager:
                         q.append(spike([o_, o_ + V((math.sin(a) * r * 0.25, -math.cos(a) * r * 0.32, 0.02 * r)), o_ + V((math.sin(a) * r * 0.55, -math.cos(a) * r * 0.40, r * 0.22))], r * 0.075, seam, 5))
                 self.add(q, bone)
 
-    def mouth(self, nose, lip, mat, thick=0.008, sag=0.012):
-        """A line from under the nose to a centre `lip`, and out to both corners, which can lift and drop."""
+    def mouth(self, nose, lip, mat, thick=0.008, sag=0.012, skin=None):
+        """A line from under the nose to a centre `lip`, and out to both corners, which can lift and drop. It is laid on `skin`, or fur would swallow it."""
+        def on(p):
+            if not skin:
+                return p
+            _, q, d, _ = skin.closest_point_on_mesh(p)
+            return q + d * thick * 0.35
         self.add(tube([nose, (V(nose) + V(lip)) / 2, lip], thick * 0.9, mat, 6, subdiv=2), "head")
         for n, s in SIDES:
-            c = self.at("mouth" + n)
+            c = on(self.at("mouth" + n))
+            self.B["mouth" + n] = ("head", c)
             l = V(lip)
-            mid = l.lerp(c, 0.5) + V((0, -0.010, -sag))
-            t = tube([l, mid, c, c + (c - mid).normalized() * 0.012], [thick, thick * 1.1, thick, thick * 0.5], mat, 7, subdiv=4)
+            bow = lambda t: on(l.lerp(c, t) + V((0, 0, -sag * 4 * t * (1 - t))))
+            t = tube([l, bow(0.25), bow(0.5), bow(0.75), c, on(c + (c - bow(0.75)).normalized() * 0.014)], [thick, thick * 1.1, thick * 1.1, thick * 1.05, thick * 0.9, thick * 0.4], mat, 7, subdiv=2)
             span = (c - l).length
             self.add(t, lambda q, n=n, l=l, span=span: {"head": 1 - smooth((V(q) - l).length / span), "mouth" + n: smooth((V(q) - l).length / span)})
 
@@ -232,7 +238,7 @@ class Villager:
             num = lambda k, d: next((float(x.split("=")[1]) for x in sys.argv if x.startswith(f"--{k}=")), d)
             for o in parts[1:]:  # open the eyes as the game does at rest
                 c = self.at(o.name)
-                a = {"lid": -46, "low": 36, "jaw": -num("jaw", 0)}.get(o.name.rstrip("LR") if o.name != "jaw" else "jaw", 0)
+                a = {"lid": -31, "low": 32, "jaw": -num("jaw", 0)}.get(o.name.rstrip("LR") if o.name != "jaw" else "jaw", 0)
                 o.data.transform(Matrix.Translation(c) @ Matrix.Rotation(math.radians(a), 4, "X") @ Matrix.Translation(-c))
             a, h = math.radians(num("turn", 25)), look or self.height * 0.5
             if "--face" in sys.argv:
@@ -279,12 +285,12 @@ _fur, _cloth = fur, cloth
 
 
 def fur(*a, **k):
-    _fur(*a, **{"calm": 0.4, **k})
+    _fur(*a, **{"calm": 0.6, "bump": 0.22, **k})
 
 
 def cloth(*a, **k):
-    """Cloth and fur stay calm here, so a figure reads as a few clear shapes: detail belongs to the face and hands."""
-    _cloth(*a, **{"calm": 0.55, **k})
+    """One broad change from dark to light and no smears, so a figure reads as a few clear shapes: detail belongs to the face and hands."""
+    _cloth(*a, **{"calm": 0.9, "bump": 0.06, "rise": (0.1, 1.35, 0.30), **k})
 
 
 kit.OUT = os.path.join(ROOT, "public", "models", "folk")

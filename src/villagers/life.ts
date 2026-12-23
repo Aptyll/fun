@@ -1,0 +1,127 @@
+import type { Mood } from './moods';
+import type { Gesture, Stance } from './poses';
+import type { Villager } from './villager';
+
+/** One thing somebody does in their day, and where. A day is a short round of these, told by what the hands do instead of by words. */
+export interface Chore {
+  at: { x: number; z: number; heading: number };
+  /** Seconds it takes, about. */
+  long: number;
+  be?: Stance;
+  /** Now and then while they are at it. */
+  does?: Gesture[];
+  mood?: Mood;
+  /** Something to look at the whole time, such as the road somebody should come home by. */
+  watch?: { x: number; y: number; z: number };
+  /** Only while this holds: the oven of a dark village is cold. */
+  when?(): boolean;
+  /** Runs as it begins and as it ends, to put a loaf in a hand or on a sill. */
+  start?(): void; end?(): void;
+}
+/** Finds the way between two places, without its first point. Left out, people walk straight. */
+export type Ways = (from: { x: number; z: number }, to: { x: number; z: number }) => { x: number; z: number }[];
+
+const TALKS = 2.9, NOTICES = 5; // metres
+const near = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/**
+ * Somebody's day: from one chore to the next, for ever. They stop for the hero who talks to them, nod to one who comes by, and go on where
+ * they were. Everything comes from `update`, so a scene can take a person out of their day with `pause` and give them back.
+ */
+export class Life {
+  private i = -1;
+  private left = 0;
+  private busy = false; private paused = false;
+  private next = 3;
+  private met = false; private held = false;
+  private rolls: number;
+
+  constructor(readonly who: Villager, private day: Chore[], private ways: Ways = (_, to) => [to]) {
+    this.rolls = who.def.name.length * 7.3;
+  }
+
+  /** A number from 0 to 1 that is the same in every run, so pictures and tests repeat. */
+  private roll() { this.rolls = (this.rolls * 16.807 + 0.618) % 1000; return this.rolls % 1; }
+
+  /** What they are at, or on their way to. */
+  get chore(): Chore | undefined { return this.day[this.i]; }
+  /** True while they are at it, false on the way. */
+  get working() { return this.busy; }
+
+  /** A different day, for instance once the village is awake. */
+  change(day: Chore[]) { this.leave(); this.day = day; this.i = -1; }
+
+  /** A scene takes over: they stop, and nothing here moves them until `resume`. */
+  pause() { if (this.paused) return; this.leave(); this.paused = true; this.who.stop(); }
+  resume() { if (!this.paused) return; this.paused = false; this.i = Math.max(-1, this.i - 1); this.go(); }
+
+  /** Puts them straight at a chore, for a village that was already awake when the hero came. */
+  settle(i = Math.floor(this.roll() * this.day.length)) {
+    const c = this.day[i];
+    if (!c || c.when?.() === false) return;
+    this.i = i;
+    this.who.place(c.at.x, c.at.z, c.at.heading);
+    this.begin(c);
+    this.left *= this.roll();
+  }
+
+  private leave() {
+    if (!this.busy) return;
+    this.busy = false;
+    this.chore?.end?.();
+    this.who.be('stand'); this.who.mood('plain'); this.who.lookAt();
+  }
+
+  private begin(c: Chore) {
+    const { who } = this;
+    this.busy = true;
+    this.left = c.long * (0.75 + 0.5 * this.roll());
+    this.next = 2 + 3 * this.roll();
+    who.turnTo(c.at.heading);
+    if (c.be) who.be(c.be);
+    if (c.mood) who.mood(c.mood);
+    if (c.watch) { const { x, y, z } = c.watch; who.lookAt(who.pos.clone().set(x, y, z)); }
+    c.start?.();
+  }
+
+  private go() {
+    for (let k = 0; k < this.day.length; k++) {
+      this.i = (this.i + 1) % this.day.length;
+      const c = this.day[this.i];
+      if (c.when?.() === false) continue;
+      const way = this.ways(this.who.pos, c.at), end = way.pop() ?? c.at;
+      this.who.walkTo(end.x, end.z, { via: way, heading: c.at.heading });
+      return;
+    }
+  }
+
+  update(dt: number, hero?: { x: number; z: number }) {
+    const { who } = this;
+    if (this.paused || !this.day.length) return;
+    // talking comes before everything: the hands stop, the face turns, and afterwards the work goes on
+    if (who.speaking && hero) {
+      if (!this.held) { this.held = true; if (!this.busy) who.stop(); if (who.being !== 'sit') who.be('stand'); }
+      if (who.being !== 'sit') who.turnTowards(hero);
+      return;
+    }
+    if (this.held) {
+      this.held = false;
+      const c = this.chore;
+      if (this.busy && c) { who.turnTo(c.at.heading); if (c.be) who.be(c.be); } else this.i--;
+      if (!this.busy) this.go();
+    }
+    const d = hero ? near(hero, who.pos) : Infinity;
+    if (d < NOTICES && !this.met) { this.met = true; if (!who.acting && this.busy) who.gesture(d < TALKS ? 'nod' : 'wave'); }
+    if (d > NOTICES * 2.5) this.met = false;
+
+    if (!this.busy) {
+      const c = this.chore;
+      if (!c) this.go();
+      else if (who.arrived) this.begin(c);
+      return;
+    }
+    const c = this.chore!;
+    if ((this.next -= dt) < 0) { this.next = 4 + 6 * this.roll(); if (c.does?.length && !who.acting) who.gesture(c.does[Math.floor(this.roll() * c.does.length)]); }
+    if ((this.left -= dt) < 0 || c.when?.() === false) { this.leave(); this.go(); }
+  }
+}

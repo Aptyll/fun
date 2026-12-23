@@ -430,7 +430,7 @@ export class Villager {
   }
 
   private gaze(p: Pose, dt: number, hero?: THREE.Vector3) {
-    const t = this.t, aim = typeof this.target === 'function' ? this.target() : this.target;
+    const t = this.t, aim = this.speaking && hero ? undefined : typeof this.target === 'function' ? this.target() : this.target;
     let yaw = 0, pitch = 0, keen = 3, on = false;
     const see = aim ?? (hero && (this.stance === 'stand' || this.stance === 'sit' || this.speaking) ? spot.set(hero.x, hero.y + 1.45, hero.z) : undefined);
     if (see) {

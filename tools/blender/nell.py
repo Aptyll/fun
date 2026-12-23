@@ -4,14 +4,14 @@ Her great cream apron is what you see first from above. She wears his scarf, fad
 """
 from villager import *
 
-R = curve([(0.10, 0.40), (0.30, 0.375), (0.52, 0.335), (0.66, 0.300), (0.80, 0.290), (0.92, 0.215), (1.00, 0.13)])
+R = curve([(0.10, 0.345), (0.30, 0.350), (0.52, 0.330), (0.66, 0.300), (0.80, 0.290), (0.92, 0.215), (1.00, 0.13)])
 DEEP = 0.86
 C = V((0, -0.045, 1.235))  # middle of the skull
 
 BONES = rig(hips=(0, 0.01, 0.50), spine=(0, 0.01, 0.62), chest=(0, 0.01, 0.78), neck=(0, 0.0, 0.97), head=(0, -0.005, 1.05),
             arm=(0.235, 0.01, 0.89), elbow=(0.365, 0.015, 0.71), wrist=(0.445, -0.03, 0.54), thigh=(0.125, 0.0, 0.46), knee=(0.135, -0.01, 0.27), ankle=(0.14, 0.015, 0.085),
             tail=((0, 0.27, 0.42), (0, 0.38, 0.40), (0, 0.46, 0.42)),
-            jaw=(0, -0.13, 1.155), eye=(0.098, -0.212, 1.268), brow=(0.100, -0.255, 1.345), mouth=(0.074, -0.318, 1.142), ear=(0.178, 0.03, 1.365))
+            jaw=(0, -0.13, 1.155), eye=(0.098, -0.212, 1.268), brow=(0.100, -0.255, 1.345), mouth=(0.080, -0.310, 1.166), ear=(0.178, 0.03, 1.365))
 
 
 def paints():
@@ -20,7 +20,7 @@ def paints():
     fur("dark", "#2b2430", "#40363e", "#5c4e54", "#8a7a7c", "#18121a", scale=5)
     cloth("dress", "#1f5058", "#347e82", "#5caaa6", "#a8dcd0", "#16303c")
     cloth("linen", "#dccbb0", "#faefd8", "#fffcf2", "#ffffff", "#94806f")
-    cloth("scarf", "#6e3a30", "#985044", "#bc7660", "#dca488", "#3c1c28", bump=0.5, streak=(0.6, 0.6, 2.2), scale=6)
+    cloth("scarf", "#6e3a30", "#985044", "#bc7660", "#dca488", "#3c1c28")
     cloth("kerchief", "#2a666a", "#46908e", "#78bcb2", "#c0e6da", "#1a3a44")
     paint("nose", dark="#2a1e22", mid="#3e2c30", light="#604850", edge="#a8909a", cavity="#180e14", wear=0.3, wear_r=0.01, bump=0.05, rough=0.28)
     paint("iris", dark="#5a3418", mid="#8a5426", light="#b87a3a", cavity="#5a3418", wear=0, bump=0, rough=0.2)
@@ -42,6 +42,8 @@ def head(v):
     for s in (-1, 1):
         p += [ball(k(s * 0.135, -0.075, -0.085), (0.105, 0.115, 0.095), "cream"), ball(k(s * 0.040, -0.285, -0.074), (0.050, 0.066, 0.046), "cream"),
               ball(k(s * 0.085, -0.130, 0.085), (0.075, 0.065, 0.050), "cream")]
+        # cheek fur in soft locks along the jaw, one body with the head
+        p += tufts([(k(s * 0.185, -0.020, -0.075), (s * 0.85, 0.30, -0.55), 0.105, 0.062), (k(s * 0.165, -0.010, -0.125), (s * 0.60, 0.25, -1.0), 0.100, 0.058)], "cream")
     skull = melt(p, 0.0125, 5, 0.42)
     # a band from beside the nose, through the eye, up to the ear, laid on the fur itself
     way, band = [((0.060, -0.340, -0.030), 0.024), ((0.078, -0.265, 0.002), 0.031), ((0.098, -0.205, 0.036), 0.042), ((0.106, -0.165, 0.100), 0.042), ((0.114, -0.105, 0.160), 0.046), ((0.130, -0.030, 0.185), 0.054), ((0.160, 0.040, 0.150), 0.070)], []
@@ -56,14 +58,12 @@ def head(v):
         e = v.at("ear" + n)
         v.add([melt([ball(e + V((s * 0.012, 0.005, 0.040)), (0.056, 0.032, 0.054), "dark", (0, s * 26, 0)), ball(e, 0.045, "dark")], 0.0115, 3, 0.4),
                ball(e + V((s * 0.017, -0.024, 0.044)), (0.034, 0.013, 0.033), "cream", (0, s * 26, 0), 12)], v.ear(n))
-        # cheek fur, combed down and back
-        v.add(tufts([(k(s * 0.205, -0.045 + 0.03 * i, -0.055 - 0.040 * i), (s * 0.75, 0.25, -0.75 - 0.2 * i), 0.115 - 0.01 * i, 0.040) for i in range(3)], "cream"), v.face)
         # brows
         b = v.at("brow" + n)
         v.add(tube([b + V((-s * 0.040, -0.008, 0.012)), b + V((-s * 0.006, -0.006, 0.018)), b + V((s * 0.036, 0.018, 0.002))], [0.011, 0.014, 0.008], "cream", 8, subdiv=3), "brow" + n)
         v.add(tufts([(k(s * 0.070, -0.305, -0.055 - 0.016 * i), (s, -0.15, 0.02 - 0.45 * i), 0.065, 0.0055) for i in range(2)], "linen"), v.face)
     v.add(ball(k(0, -0.372, -0.022), (0.042, 0.034, 0.030), "nose", sides=18), "head")
-    v.mouth(k(0, -0.378, -0.044), k(0, -0.356, -0.094), "nose", 0.0075)
+    v.mouth(k(0, -0.378, -0.044), k(0, -0.356, -0.094), "nose", 0.0075, 0.016, skull)
     v.add(ball(k(0, -0.215, -0.100), (0.060, 0.120, 0.028), "maw", sides=16), "head")
     v.add([melt([ball(k(0, -0.235, -0.114), (0.064, 0.108, 0.028), "cream"), ball(k(0, -0.120, -0.120), (0.085, 0.085, 0.045), "cream")], 0.011, 4, 0.4)], "jaw")
     v.add(ball(k(0, -0.240, -0.094), (0.036, 0.085, 0.012), "tongue", sides=14), "jaw")
@@ -77,10 +77,10 @@ def head(v):
 def body(v):
     # trunk, dress and skirt
     v.add(trunk(R, 0.44, 1.00, DEEP, "dress", rows=16, sides=36), v.torso)
-    v.add(wrap(R, 0.135, 0.60, 0, 360, 0.012, DEEP, "dress", thick=0.022, folds=13, fold=0.020, flare=0.035, nu=66, nv=11), v.skirt())
-    v.add(tube([on(a, 0.148, 0.050 + 0.020 * math.sin(13 * math.radians(a))) for a in range(0, 361, 9)], 0.013, "linen", 6, subdiv=1), v.skirt())
+    v.add(wrap(R, 0.170, 0.60, 0, 360, 0.012, DEEP, "dress", thick=0.022, folds=13, fold=0.020, flare=0.035, nu=66, nv=11), v.skirt())
+    v.add(tube([on(a, 0.183, 0.050 + 0.020 * math.sin(13 * math.radians(a))) for a in range(0, 361, 9)], 0.013, "linen", 6, subdiv=1), v.skirt())
     # apron: skirt, bib, pocket, strings
-    v.add(wrap(R, 0.165, 0.625, -76, 76, 0.044, DEEP, "linen", thick=0.020, folds=7, fold=0.012, flare=0.030, nu=30, nv=9), v.skirt())
+    v.add(wrap(R, 0.200, 0.625, -76, 76, 0.044, DEEP, "linen", thick=0.020, folds=7, fold=0.012, flare=0.030, nu=30, nv=9), v.skirt())
     v.add(wrap(R, 0.60, 0.875, -36, 36, 0.030, DEEP, "linen", thick=0.018, nu=10, nv=5), v.torso)
     v.add(tube([on(a, 0.612, 0.046) for a in range(0, 361, 20)], 0.021, "linen", 8, subdiv=2), v.torso)
     v.add(wrap(R, 0.36, 0.49, -26, 26, 0.066, DEEP, "linen", thick=0.018, nu=9, nv=3), v.skirt())
@@ -102,7 +102,7 @@ def body(v):
         # legs and clogs
         T, K, F = v.at("thigh" + n), v.at("shin" + n), v.at("foot" + n)
         v.add(tube([T, K, F], [0.095, 0.075, 0.058], "dark", 12), v.leg(n))
-        v.add(melt([ball(F + V((0, -0.065, -0.030)), (0.076, 0.125, 0.052), "leather"), ball(F + V((0, 0.005, -0.012)), (0.070, 0.075, 0.065), "leather")], 0.0135, 4, 0.36), "foot" + n)
+        v.add(melt([ball(F + V((s * 0.020, -0.175, -0.024)), (0.092, 0.150, 0.060), "leather"), ball(F + V((s * 0.008, -0.07, -0.028)), (0.082, 0.13, 0.054), "leather"), ball(F + V((0, 0.005, -0.012)), (0.070, 0.075, 0.065), "leather")], 0.0135, 4, 0.36), "foot" + n)
     # short brush of a tail
     v.add(melt([tube([v.at("tail0") + V((0, -0.03, 0)), v.at("tail1"), v.at("tail2")], [0.055, 0.062, 0.030], "fur", 12)], 0.014, 3, 0.4), v.tail)
     # Oswin's scarf
