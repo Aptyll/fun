@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { MapDef } from '../maps/map';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
+import { arrived } from '../ui/loading';
 import { loadAssets, ownedByKits } from './assets';
 import { lampHead } from './dress';
 import { forgetGrass } from './foliage';
@@ -51,7 +52,11 @@ export class World {
     pipe.setMood(mood);
   }
 
-  static async load(map: MapDef, pipe: Pipeline) { return new World(map, pipe, await loadAssets(map.skin)); }
+  static async load(map: MapDef, pipe: Pipeline) {
+    const A = await loadAssets(map.skin);
+    await arrived();
+    return new World(map, pipe, A);
+  }
 
   update(t: number) {
     U.uCharge.value = this.charge;

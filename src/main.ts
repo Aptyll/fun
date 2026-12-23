@@ -13,13 +13,21 @@ import { Music } from './audio/music';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { HealthBar } from './ui/healthbar';
+import * as loading from './ui/loading';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
 const previewFx = query.has('fx') || import.meta.env.VITE_FX === '1'; // practice targets for combat effects
 const still = query.has('still'); // frames are requested one at a time by tools/shots.mjs
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
+const renderer = (() => {
+  try {
+    return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
+  } catch (e) {
+    loading.fail('This browser could not start 3D graphics (WebGL 2). Try an up to date Chrome, Edge, Firefox or Safari with hardware acceleration on.');
+    throw e;
+  }
+})();
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the grade pass encodes to sRGB itself
 renderer.shadowMap.enabled = true;
@@ -165,7 +173,7 @@ async function start() {
   };
 
   // --- travel: stand on the teleporter until it fires, then step off it somewhere else
-  const veil = document.querySelector<HTMLElement>('#veil')!, sign = document.querySelector<HTMLElement>('#sign')!;
+  const sign = document.querySelector<HTMLElement>('#sign')!;
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let armed = true, travelling = false; // armed: the hero has been off the pad since the last jump
   const travel = async (next: MapDef) => {
@@ -181,8 +189,7 @@ async function start() {
     const next = MAPS[world.map.leadsTo];
     travelling = true;
     sign.style.opacity = '0';
-    veil.textContent = next.loading;
-    veil.classList.remove('gone');
+    loading.lower(next.loading);
     try {
       await wait(450); // the veil closes first
       await travel(next);
@@ -197,7 +204,7 @@ async function start() {
     }
     world.charge = 0;
     travelling = false;
-    veil.classList.add('gone');
+    loading.lift();
   };
   const portal = (dt: number) => {
     if (preview || world.map.leadsTo === world.map.id) return;
@@ -244,7 +251,7 @@ async function start() {
         },
       },
     });
-    veil.remove(); sign.remove(); document.querySelector('#hint')!.remove();
+    loading.remove(); sign.remove(); document.querySelector('#hint')!.remove();
     document.documentElement.dataset.ready = '1';
     return;
   }
@@ -278,7 +285,7 @@ async function start() {
       acc = frames = 0;
     }
   };
-  requestAnimationFrame((n) => { last = n; loop(n); veil.classList.add('gone'); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); });
   const hint = document.querySelector<HTMLElement>('#hint')!;
   if (preview) hint.textContent = 'Plays by itself. Take over any time: 1 attack, 2 spin, 5 drop one of each rarity, WASD or click to walk.';
   setTimeout(() => { hint.style.opacity = '0'; }, 20000);
@@ -286,5 +293,5 @@ async function start() {
 
 start().catch((e) => {
   console.error(e);
-  document.querySelector('#veil')!.textContent = 'The world could not load. Check that WebGL 2 is available, then reload.';
+  loading.fail('The world could not load. Check your connection, then reload the page.');
 });

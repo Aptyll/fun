@@ -9,6 +9,9 @@ npm run dev      # http://localhost:5173
 npm run build    # type-check and build to dist/
 ```
 
+Every merge to `main` is built and published to https://aptyll.github.io/fun/ by `.github/workflows/pages.yml`, once GitHub Pages is
+switched on with "GitHub Actions" as its source. That page is public.
+
 Click or hold to walk, or use WASD. Scroll zooms. M turns the music off and on. F shows frame rate and resolution.
 Temporary keys, until enemies, potions and combat controls exist: 1 attack (press again to chain three hits), 2 spin, Space dodge roll, 3 get hit, 4 fall and get up, H lose health, J heal.
 
@@ -36,6 +39,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/hero/cloth.ts` | Cape, coat tails and tabard simulation |
 | `src/hero/effects.ts` | Slam burst, eye glow and the embers the hero sheds in a fight |
 | `src/game/health.ts` | Hit points, for the hero and later for enemies |
+| `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
 | `src/audio/music.ts` | Plays the score: starts on the first key or click, rests between pieces, remembers M |
 | `tools/music/` | The score itself, written as code, and the small orchestra that performs it into `public/music` |
@@ -64,3 +68,4 @@ python3 tools/music/check.py /tmp/stems /tmp/music amber_road  # balance, clashi
 Credits for the recorded instruments: piano from Salamander Grand Piano by Alexander Holm
 ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), strings, horn, winds and harp from VSCO 2 Community Edition by Versilian Studios
 (CC0), guitar and celesta from the MuseScore_General soundfont by S. Christian Collins, Frank Wen and others (MIT).
+The loading screen and `public/credits.html` carry these credits for players: update them when the instruments change.
