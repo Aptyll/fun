@@ -88,6 +88,9 @@ export class Enemies {
   /** Told when the last wave of a fight is beaten. */
   onBeaten: (plan: Encounter) => void = () => {};
 
+  /** While a scene plays nobody notices the hero, and whoever was fighting goes home. */
+  blind = false;
+
   constructor(pipe: Pipeline, private scene: THREE.Object3D, glow: THREE.Object3D, private hero: Hero, fight: Combat, fx: CombatFx, warnings: Telegraphs, camera: THREE.Camera) {
     const own = this;
     this.prey.push(hero);
@@ -238,6 +241,7 @@ export class Enemies {
       }
       return;
     }
+    if (this.blind) { if (f.on || f.waves.flat().some((e) => e.hunting)) this.rest(f); return; }
     const now = f.waves[f.wave];
     if (!f.on) {
       if (!hero.down && (d < wake || now.some((e) => !e.asleep && e.hunting))) this.stir(f); // coming close, or striking one, wakes them all
