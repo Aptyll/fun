@@ -4,7 +4,7 @@ One look, one way to open and close, for everything that covers the world: title
 As in `HUD.md`, less is more: a screen holds only what the player can act on.
 
 ```ts
-import { busy, close, open } from './ui/screens';
+import { busy, close, isOpen, open } from './ui/screens';
 
 const bag = document.createElement('section');
 bag.dataset.screen = 'bag';                       // lets a controller find it
@@ -18,12 +18,12 @@ bag.innerHTML = `
     </div>
   </div>`;
 bag.querySelector<HTMLElement>('[data-back]')!.onclick = () => close(bag);
-addEventListener('keydown', (e) => { if (e.code === 'KeyI' && !e.repeat && !busy()) open(bag); });
+input.on('inventory', () => { if (isOpen(bag)) close(bag); else if (!busy()) open(bag); });
 ```
 
 `open` pauses the world, moves the keyboard inside, and makes Escape close it. Arrow keys and Tab move between controls.
 For a conversation, `open(talk, { pauses: false })` lets the world carry on while the hero stands still.
-Add game keys only while `busy()` is false. `paused()` says whether the world stands still.
+`input.paused` follows `busy()`, so game actions stop by themselves; a plain key listener must check `busy()`. `paused()` says whether the world stands still.
 
 | Class | For |
 | --- | --- |

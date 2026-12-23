@@ -10,8 +10,10 @@ export interface ScreenOptions {
 }
 
 const stack: Open[] = [];
-let menuKey = () => {};
+let menuKey = () => {}, changed = () => {};
 
+/** Runs after a screen opens or closes. */
+export const onScreens = (f: () => void) => { changed = f; };
 /** Something is open, so the hero must not take orders. */
 export const busy = () => stack.length > 0;
 /** The world stands still. */
@@ -31,6 +33,7 @@ export function open(root: HTMLElement, { pauses = true, back }: ScreenOptions =
   root.inert = false;
   document.body.append(root); // the last one in the document is the one on top
   (root.querySelector<HTMLElement>('[autofocus]') ?? controls(root)[0] ?? root).focus({ preventScroll: true });
+  changed();
 }
 
 /** Hides a screen and gives the keyboard back to whatever had it. */
@@ -43,6 +46,7 @@ export function close(root: HTMLElement) {
   if (top) top.root.inert = false;
   if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
   else (document.activeElement as HTMLElement | null)?.blur();
+  changed();
 }
 
 /** Steps back out of the top screen, or opens the pause menu when nothing is open. The Escape key and a controller's Start both do this. */
