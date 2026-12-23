@@ -132,6 +132,11 @@ async function play() {
     await key.press('enter');
     await until('The title stayed', () => !document.querySelector('.ui-screen:not([hidden]):not([inert])'), null, 20);
   });
+  await check('two key presses skip the opening', async () => {
+    await until('No opening scene began', () => fun.stage.on, null, 20);
+    for (let i = 0; i < 12 && await run(() => fun.stage.on); i++) { await key.press('space'); await wait(1500); }
+    await until('The opening went on after pressing Space again and again', () => !fun.stage.on && !fun.input.paused, null, 20);
+  });
   if (env.NO_SPEAKERS) await check('sound left out, as this machine has no sound device', () => run(async () => `${(await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput').length} outputs, sound is ${fun.mixer.ctx?.state}`));
   else await check('sound starts with the first key', async () => {
     await until('The browser kept the sound switched off', () => fun.mixer.ctx?.state === 'running', null, 20);
@@ -148,8 +153,8 @@ async function play() {
     const { ctx } = fun.mixer, ear = ctx.createAnalyser(), d = new Float32Array(ear.fftSize);
     fun.mixer.out('effects').connect(ear);
     // drawing without a graphics card leaves seconds between two looks at the sound, so it waits meanwhile
-    const real = window.requestAnimationFrame; let held = null, loud = 0;
-    window.requestAnimationFrame = (f) => { held = f; return 0; };
+    const real = window.requestAnimationFrame; const held = []; let loud = 0;
+    window.requestAnimationFrame = (f) => { held.push(f); return 0; };
     for (let i = 0, end = performance.now() + 25000; performance.now() < end && loud < 0.003; i++) {
       if (i % 20 === 0) { fun.sounds.play('ui.open'); fun.sounds.play('break.wood'); }
       await new Promise((r) => setTimeout(r, 50));
@@ -157,19 +162,20 @@ async function play() {
       loud = Math.max(loud, ...d.map(Math.abs));
     }
     window.requestAnimationFrame = real;
-    if (held) real(held);
+    held.forEach((f) => real(f));
     if (loud < 0.003) throw new Error('A sound effect was played, but nothing came out');
     return `peak ${loud.toFixed(3)}`;
   }));
 
   const at = () => run(() => [fun.hero.pos.x, fun.hero.pos.z]), idle = () => until('The hero never stopped', () => !fun.hero.doing && fun.input.move.lengthSq() === 0, null, 40);
   await run(() => { document.querySelector('#sign').remove(); });
+  const heard = async (e) => { throw new Error(`${e.message}. The page heard: ${await run(() => window.__keys.join(', '))}. Open: ${await run(() => [...document.querySelectorAll('.ui-screen:not([hidden])')].map((s) => s.dataset.screen).join() || 'nothing')}`); };
   await check('D walks right', async () => {
     const [x] = await at();
     if (name === 'safari') await key.hold('d', 1500); // real graphics there, so this is long enough
     else await key.down('d');
-    await until('Holding D did not move the hero', (x) => fun.hero.pos.x > x + 0.3, x).finally(() => name !== 'safari' && key.up('d'));
-    await until('The hero kept walking after D was let go', () => fun.input.move.lengthSq() === 0, null, 10).catch(async (e) => { throw new Error(`${e.message}. The page heard: ${await run(() => window.__keys.join(', '))}`); });
+    await until('Holding D did not move the hero', (x) => fun.hero.pos.x > x + 0.3, x).catch(heard).finally(() => name !== 'safari' && key.up('d'));
+    await until('The hero kept walking after D was let go', () => fun.input.move.lengthSq() === 0, null, 10).catch(heard);
   });
   const [w, h] = await run(() => [innerWidth, innerHeight]);
   await check('a click walks there', async () => {
