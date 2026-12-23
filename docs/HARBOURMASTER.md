@@ -4,7 +4,7 @@ Boss of Golden Reach, in the round basin at the west end of the walk (`ARENA` in
 crab legs, with a captain's cap, a winch, an anchor on a long chain, a pincer and two great fans. The wind once took a ship from it, and since then it
 lets nothing leave. Beaten, it is not destroyed. It turns gold, walks to its mooring and lays the anchor down: "All this time, I was the one holding her down."
 
-The fight is optional. No quest or map waits for it.
+It holds the way on to Glasswood, at the pier west of its ground, shut until it is freed.
 
 ## The fight
 It wakes when the hero comes within 9 m. Four mooring posts stand round the ground, and they are what the fight is about.

@@ -57,12 +57,20 @@ export default {
     const { boss, hero, fight } = fun, b = boss.now, seen = new Set();
     hero.place(-66, -1, -1.6);
     harbourRun(8, () => b.state === 'ready');
+    let ended = false;
+    const tell = b.tell; b.tell = function (what, ...rest) { if (what === 'end') ended = true; return tell.call(this, what, ...rest); };
     for (let i = 0; i < 60 && !b.health.dead; i++) { hero.health.heal(1000); seen.add(b.part); fight.strike(b, { from: hero, damage: 1e6, kind: 'test' }); harbourRun(1); }
     if (!b.health.dead) return `It was still fighting in part ${b.part + 1} after a minute of huge blows`;
     if (!(seen.has(1) && seen.has(2))) return `Parts seen: ${[...seen].map((p) => p + 1)}`;
+    const post = b.posts.standing.sort((p, q) => q.at.x - p.at.x || p.at.z - q.at.z)[0].at; // the hardest walk home: a post stands exactly in between
+    b.pos.x = post.x + 2.5; b.pos.z = post.z + 1.7;
     harbourRun(1);
     hero.health.heal(1000);
     if (!harbourRun(30, () => b.settled)) return 'It never settled at its mooring';
+    delete b.tell;
+    if (!ended) return 'It never told that the fight was over, so the way on stays shut';
+    const { way } = places.world.map; // from the middle of the ground to the way on must stay free
+    if (way) for (let k = 0; k <= 1; k += 0.1) if (Math.hypot(-68 + (way.x + 68) * k - b.pos.x, -1 + (way.z + 1) * k - b.pos.z) < 3.5) return 'It settled in the way on';
     if (b.state !== 'calm') return `After the fight it was ${b.state}`;
     if (hero.health.ratio < 1) return 'It hurt the hero after being freed';
     const got = fun.loot.loot.lying.map((l) => l.item.rarity);

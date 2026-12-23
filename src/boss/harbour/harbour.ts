@@ -473,6 +473,18 @@ export class Harbourmaster extends Boss<ClipName> {
     if (m === 'devils') this.spin(); else this[m]();
   }
 
+  /** Where to head for `to` without running into a post: straight there, or past the side of the post in the way. */
+  private round(to: { x: number; z: number }) {
+    const x = to.x - this.pos.x, z = to.z - this.pos.z, len = Math.hypot(x, z) || 1;
+    for (const { at } of this.posts.standing) {
+      const px = at.x - this.pos.x, pz = at.z - this.pos.z, along = (px * x + pz * z) / len, side = (px * z - pz * x) / len;
+      if (along < 0 || along > Math.min(len, 4) || Math.abs(side) > 2.2) continue;
+      const s = (side > 0 ? -1 : 1) * 2.6;
+      return { x: at.x + (z / len) * s, z: at.z - (x / len) * s };
+    }
+    return to;
+  }
+
   /** Keeps its legs clear of the posts. */
   protected override shiftBy(x: number, z: number) {
     super.shiftBy(x, z);
@@ -497,7 +509,7 @@ export class Harbourmaster extends Boss<ClipName> {
     } else if (this.state === 'ready') this.think(dt);
     else if (this.state === 'leave' || this.walking) {
       const to = this.walking ? rested : home;
-      if (Math.hypot(this.pos.x - to.x, this.pos.z - to.z) > 0.25) { this.walk(dt, to, 2.6); this.turn(dt, to, 2.4); }
+      if (Math.hypot(this.pos.x - to.x, this.pos.z - to.z) > 0.25) { const by = this.round(to); this.walk(dt, by, 2.6); this.turn(dt, by, 2.4); }
       else {
         this.vel.set(0, 0, 0);
         const d = wrap(to.heading - this.heading);
