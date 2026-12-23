@@ -11,7 +11,6 @@
 | When loot drops | A light beam in the rarity colour, and its name on approach | Loot is the reward, so the world announces it |
 | At the start, and on first reaching a place | One short story line, low on the screen, once ever | Says why the journey matters without stopping play |
 | Always | Three small abilities beside the health bar, filling as they become ready | When to use one is a choice made every few seconds |
-| Only while playing by touch | A thumb stick where the thumb lands, attack, dodge and one button per bound skill; menus top right | Glass has no keys. Health moves to the top, because thumbs cover the bottom |
 
 **The gear screen** (I) opens over the right side with the hero in view, so a new blade or cloak is seen at once. The fight waits meanwhile.
 It answers one question: is this better for me? So it lists only the hero's numbers that would change, and the power gained or lost.

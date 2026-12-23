@@ -33,9 +33,9 @@ export class SkillRow {
     addEventListener('resize', () => this.resize());
   }
 
-  /** Matches the device in use: touch draws its own buttons, a keyboard shows its letters and a controller its buttons. */
+  /** Matches the device in use: a keyboard shows its letters and a controller its buttons. */
   follow(input: Input) {
-    const fit = () => { if (input.device === 'desktop') this.names = this.slots.map((s) => s.slot.key); else if (input.device === 'touch') this.names = null; this.row.style.display = input.device === 'touch' ? 'none' : ''; this.slots.forEach((s) => { s.shown = -1; }); };
+    const fit = () => { if (input.device === 'desktop') this.names = this.slots.map((s) => s.slot.key); this.slots.forEach((s) => { s.shown = -1; }); };
     input.onDevice(fit);
     fit();
     onButtons((f) => { if (f) this.names = this.slots.map((_, i) => glyphOf(`skill${i + 1}` as Action, f)); this.slots.forEach((s) => { s.shown = -1; }); });
