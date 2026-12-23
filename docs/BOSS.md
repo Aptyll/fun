@@ -17,7 +17,7 @@ It stands in the yard at the far west of the autumn map and wakes when the hero 
 - Rings leave 1.3 s apart because the dodge needs about 1.1 s to recharge. Keep that gap if either changes.
 - One blow can't carry it past the end of a part. Each part that ends gives the hero 30 health.
 - If the hero falls or walks away it returns to its post and mends. It never gets weaker: better gear and better dodging are the way through.
-- Freed, it stays freed until the page is reloaded; that should move to the saved game. It drops six items and unseals the chest behind the gate.
+- Freed, it stays freed, saved with the other finds as `boss/gatewarden`. It drops six items and unseals the chest behind the gate.
 
 ## Connecting to it
 `bossEvents` in `src/boss/events.ts` announces `near`, `start`, `phase`, `calm`, `end`, `reset`, `warn` and `blow`, for music, sound and story.

@@ -28,6 +28,8 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 
 ## How it is put together
 
+This list is moving. Please add new rows to [docs/CODE.md](docs/CODE.md), and new scripts to [docs/TOOLS.md](docs/TOOLS.md), not here.
+
 | Where | What |
 | --- | --- |
 | `src/render/pipeline.ts` | HDR frame: world, contact shading, layered mist, glow effects, bloom, colour grade |

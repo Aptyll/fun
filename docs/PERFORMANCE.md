@@ -77,3 +77,16 @@ plays it against made-up machines.
 Add `?bench` to the address, leave the tab in front, then press Copy result. The numbers are milliseconds a frame at up to four places: 16.7 is 60 frames a second.
 "high, tiny" draws the same world in a very small picture. If it is nearly as slow as "high", shapes or the processor are the limit, otherwise pixels are.
 F3 in the game shows frame rate, picture size, level and, in browsers that tell, the graphics card's own time.
+
+## Download size
+
+Commit plain `.glb` files from Blender. `npm run build` packs everything in `public/models` by itself (`tools/pack.ts`): shapes are compressed, and
+each large texture is split into a small copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play, compressed on the
+graphics card to save memory (see docs/PERFORMANCE.md).
+The build prints the totals. `npm run dev` skips all of this and loads the plain files.
+
+- Load models with `kit()` from `src/world/assets.ts`, or `openModel()` from `src/world/model.ts` for anything with its own structure. Published models are packed,
+  so a separate `GLTFLoader` cannot read them; the build stops if it finds one.
+- Load other files in `public/models` and `public/textures` through `url()` from `src/world/files.ts`, so a new release never mixes with old cached files.
+- Models and textures only one map uses belong in that map's `skin`. They load with the map, or quietly beforehand while the hero is next door.
+- Anything not needed for the first picture (weapons, bosses, music) should load after play starts.
