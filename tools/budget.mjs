@@ -30,6 +30,6 @@ await browser.close();
 let over = 0;
 const check = (v, max) => { const bad = v > max; over += bad; return bad ? ' OVER' : ''; };
 for (const { x, z, calls, tris } of rows.out)
-  console.log(`${rows.id} (${x}, ${z})`.padEnd(24), `${(tris / 1e6).toFixed(2)} M triangles${check(tris, LIMIT.triangles)}`.padEnd(26), `${calls} draws${check(calls, LIMIT.calls)}`);
+  console.log(`${rows.id} (${x.toFixed(1)}, ${z.toFixed(1)})`.padEnd(24), `${(tris / 1e6).toFixed(2)} M triangles${check(tris, LIMIT.triangles)}`.padEnd(26), `${calls} draws${check(calls, LIMIT.calls)}`);
 console.log(`lamps ${rows.lamps} of ${LIMIT.lamps}${check(rows.lamps, LIMIT.lamps)}, moving things ${Math.round(rows.moving / 1e3)}k of ${LIMIT.moving / 1e3}k triangles${check(rows.moving, LIMIT.moving)}`);
 process.exit(over ? 1 : 0);
