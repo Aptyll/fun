@@ -7,6 +7,8 @@ import { TONE } from './tones';
 
 /** Lets a material flash in the hostile colour. The returned value is the strength, 0 to 1. */
 export function struckFlash(m: THREE.Material, flash = { value: 0 }) {
+  if (m.userData.struck) return m.userData.struck as { value: number }; // a second hero in the same clothes, as on the ability screen
+  m.userData.struck = flash;
   const base = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = (sh, r) => {
     base.call(m, sh, r);

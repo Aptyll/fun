@@ -3,6 +3,7 @@
 //   fights:  each fight alone, starting at full health, one try.
 //   journey: all fights in order from the entrance, falling and walking back included. road: the same without the side paths of the first map.
 //   On every map after the first the hero arrives with what the maps before it would have given (`pack` below). In fights mode only with --packed.
+//   --walk=4: a later walk along the road (src/game/walk.ts), with its roaming packs, a hero of the level docs/LEVELS.md expects there, and gear from the maps before.
 //   --set: other numbers for src/game/difficulty.ts.
 //   --try: a module whose default export (plans, enemy?) changes the plans, and every enemy as it is placed, to test numbers before writing them into the game.
 //   --damage and --health are bonuses as gear would give them (0.2 is +20%).
@@ -28,7 +29,7 @@ const PLAYERS = {
   strong: { notice: 0.92, react: [0.3, 0.06], lead: [0.28, 0.06], busy: 0.95, aim: 0.08, skills: 0.9, rest: 0.6, tempers: true },
 };
 
-const mode = flags.mode ?? 'fights', runs = +(flags.runs ?? 60), skills = (flags.skill ?? 'weak,average,careful').split(','), map = flags.map ?? 'autumn';
+const mode = flags.mode ?? 'fights', runs = +(flags.runs ?? 60), skills = (flags.skill ?? 'weak,average,careful').split(','), map = flags.map ?? 'autumn', walk = +(flags.walk ?? 1);
 const bonus = { damage: +(flags.damage ?? 0), health: +(flags.health ?? 0) };
 
 const change = flags.try && (await import(pathToFileURL(flags.try))).default.toString();
@@ -39,13 +40,14 @@ const open = async () => {
   const page = await openGame(browser, `still&soft&map=${map}`, { width: 64, height: 36, url: game.url });
   if (change) await page.evaluate((c) => { window.change = (0, eval)(`(${c})`); window.change(places.world.map.encounters); }, change);
   await page.evaluate((set) => Object.assign(fun.difficulty, set), Object.fromEntries((flags.set ?? '').split(',').filter(Boolean).map((v) => v.split(':')).map(([k, v]) => [k, +v])));
+  await page.evaluate((n) => { fun.walk.start(n); }, walk);
   await page.evaluate(install);
   return page;
 };
 
 /** In the page: everything that plays a run. */
 function install() {
-  const { fun, places } = window, { hero, fight, enemies, warnings, fall, U, THREE } = fun, { layout } = places, map = places.world.map, PLANS = map.encounters;
+  const { fun, places } = window, { hero, fight, enemies, warnings, fall, U, THREE } = fun, { layout } = places, map = places.world.map, PLANS = [...fun.fights()], WALK = fun.walk.now;
   const normal = ([m, s]) => m + s * Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(Math.random() * 6.2832);
   hero.settle = () => {}; // skeleton, cloth and embers change nothing in a fight and take most of the time
   let t = 20, rec = null;
@@ -69,9 +71,17 @@ function install() {
   }
 
   // the boss stands apart from the ordinary fights; here it is simply the sixth
-  const { boss } = fun, BOSS = PLANS.length, TIER = Object.keys(places.MAPS).indexOf(map.id), extra = TIER * fun.difficulty.climb;
+  const { boss } = fun, BOSS = PLANS.length, TIER = Object.keys(places.MAPS).indexOf(map.id), extra = fun.tier();
   const GUARD = { autumn: { at: [-50, 9], from: [-43, 8], wake: 0 }, glasswood: { at: [-47, -1], from: [-42, 3], wake: 0 } }[map.id]; // in front of its post, close enough to wake it
   window.count = PLANS.length + (GUARD ? 1 : 0);
+  // from one fight to the nearest that is left, and the boss last
+  window.order = [];
+  for (let at = [map.arrive.x, map.arrive.z], left = [...PLANS.keys()]; left.length;) {
+    if (WALK < 2) { window.order = left; break; }
+    const far = (i) => Math.hypot(PLANS[i].at[0] - at[0], PLANS[i].at[1] - at[1]), i = left.sort((a, b) => far(a) - far(b)).shift();
+    window.order.push(i); at = PLANS[i].at;
+  }
+  if (GUARD) window.order.push(BOSS);
   /** Ground that hurts: mist, and the burning trail of some elites. */
   const bad = () => [...enemies.hazards.pools, ...enemies.light.scorches.map((s) => ({ at: { x: (s.a.x + s.b.x) / 2, z: (s.a.z + s.b.z) / 2 }, radius: s.wide / 2 + s.a.distanceTo(s.b) / 2 + 0.2 }))];
   const near = (e) => Math.hypot(e.pos.x - hero.pos.x, e.pos.z - hero.pos.z);
@@ -185,15 +195,27 @@ function install() {
   }
 
   const FORMS = ['sweep', 'unbroken', 'hearth', 'twice', 'fan', 'homing', 'charge', 'escape', 'mend', 'carry', 'shower', 'draw'];
-  const grow = () => { while (hero.forms?.spare > 0) hero.forms.pick(FORMS[Math.floor(Math.random() * FORMS.length)]); }; // a new form for an ability, whichever takes their fancy
+  const grow = () => {
+    const { forms } = hero;
+    for (let n = 0; n < 500 && forms.spare; n++) { const id = FORMS[Math.floor(Math.random() * FORMS.length)]; if (!forms.has(id)) forms.pick(id); }
+  }; // a new form for an ability, whichever takes their fancy
   /** What the maps before this one gave: nine finds from each, a level higher for the later ones, and the first boss's rewards. */
+  const AT = [1, 10, 11, 12, 14, 15, 17, 18, 20, 21, 22, 24, 25, 26, 28, 29, 30, 30, 30, 30, 30]; // the hero's level as each walk begins, from docs/LEVELS.md
   function pack(P) {
+    if (WALK > 1) { // some of what the last eight maps gave, and a level that fits
+      const gone = (WALK - 1) * 5 + TIER, back = (k) => fun.climb.levels(Math.floor(k / 5) + 1, k % 5);
+      loot.gear.gain(1e5);
+      for (let k = Math.max(0, gone - 8); k < gone; k++) for (let n = 0; n < 12; n++) { loot.gear.take(loot.loot.make({ level: 1 + back(k) + (n % 2), best: n > 9 ? 'rare' : undefined })); if (n % 6 === 5) dress(P); }
+      hero.forms.fill({ earned: fun.climb.TOTAL[Math.floor(AT[WALK - 1] + (AT[WALK] - AT[WALK - 1]) * TIER / 5) - 2] });
+      grow();
+      return;
+    }
     const give = (o) => { loot.gear.take(loot.loot.make(o)); dress(P); };
     for (let m = 0; m < TIER; m++) {
       for (let n = 0; n < 9; n++) give({ level: 1 + m * fun.difficulty.climb + (n > 4 ? 1 : 0), best: n === 8 ? 'magic' : undefined });
       if (m === 0) for (const rarity of ['legendary', 'rare', 'rare', 'magic', 'magic', 'common']) give({ level: 3, rarity });
     }
-    hero.forms.fill({ earned: [0, 2000, 4300, 7000, 10000][TIER] });
+    hero.forms.fill({ earned: [0, 1300, 2800, 4400, 5900][TIER] });
     grow();
   }
   const still = new THREE.Vector3(), fresh = () => ({ seconds: 0, lost: 0, low: 1, falls: 0, dodged: 0, beaten: 0, by: {} });
@@ -220,12 +242,14 @@ function install() {
     if (order.includes(BOSS)) { if (!boss.now || boss.now.health.dead || boss.now.state !== 'asleep' || boss.now.wary) { boss.enter(map.id); await boss.load(); boss.now.soften = function () { this.calmDown(); this.state = 'calm'; this.shut = false; this.act = null; this.vel.set(0, 0, 0); for (const n of [...(this.stones?.keys() ?? [])]) this.unblock(n); }; } } // skip its farewell, after which it would stay friendly
     hero.forms?.fill(null);
     if (loot) { loot.leave(); loot.gear.reset(); if (packed) pack(P); }
+    const began = hero.forms.total;
     warnings.clear();
     fight.hold = fight.slow = 0;
     hero.place(map.spawn.x, map.spawn.z, map.spawn.heading);
     hero.health.heal(1e9);
     const you = player(P), done = [], all = { seconds: 0, waited: 0 };
     for (const index of order) {
+      if (done.reduce((n, f) => n + f.falls, 0) > 14) break; // they gave up
       const last = index === BOSS, plan = last ? GUARD : PLANS[index], slot = single ? 0 : index, over = () => (last ? boss.now.health.dead : enemies.fights[slot].wave >= plan.waves.length);
       rec = fresh(); found = []; upgrades = 0;
       const filled = Object.keys(loot?.gear.worn ?? {}).length; // places filled for the first time count as upgrades too
@@ -239,7 +263,7 @@ function install() {
       rec.start = null;
       let part = 0, tries = 0, on = false, dt = 1 / 60;
       const health = () => (rec.start ??= hero.health.ratio);
-      for (let n = 0; n < 60 * (last ? 1200 : 600) && !over(); n++) {
+      for (let n = 0; n < 60 * (last ? 1200 : 300) && !over(); n++) {
         const foes = hero.down ? [] : hunters(), met = foes.length > 0 || (!hero.down && enemies.all.some((e) => e.hunting && near(e) < 26));
         if (met && !on) { on = true; tries++; health(); }
         if (hero.down) on = false;
@@ -247,7 +271,7 @@ function install() {
         all.seconds += 1 / 60;
         if (on) rec.seconds += 1 / 60;
         let want = still;
-        if (hero.down || hero.doing === 'rise') { if (single && rec.falls) break; }
+        if (hero.down || hero.doing === 'rise') { if ((single && rec.falls) || rec.falls > 14) break; }
         else if (met) want = you.fight(foes, dt, plan.at);
         else if (hero.health.ratio < P.rest) all.waited += 1 / 60;
         else want = you.walk(plan.at);
@@ -266,22 +290,22 @@ function install() {
       if (!over() && !single) break;
     }
     rec = null;
-    return { fights: done, ...all };
+    return { fights: done, earned: hero.forms.total - began, level: hero.forms.level, ...all };
   };
 }
 
 // --- share the runs among pages
 const pages = await Promise.all(Array.from({ length: +(flags.pages ?? 4) }, open)), jobs = [];
-const ids = await (async () => { const n = await pages[0].evaluate(() => window.count); return flags.only ? flags.only.split(',').map(Number) : [...Array(n).keys()]; })();
+const ids = await (async () => { return flags.only ? flags.only.split(',').map(Number) : pages[0].evaluate(() => window.order); })();
 
 for (const who of skills) for (let r = 0; r < runs; r++) {
   if (mode === 'fights') for (const i of ids) jobs.push({ who, order: [i], single: true, packed: 'packed' in flags });
-  else jobs.push({ who, order: mode === 'road' ? [0, 1, 4, 6] : ids, single: false, packed: true });
+  else jobs.push({ who, order: mode === 'road' ? [0, 1, 4, 6] : null /* all, in the page's own order */, single: false, packed: true });
 }
 const results = [];
 await Promise.all(pages.map(async (page) => {
   for (let j; (j = jobs.shift());) {
-    const r = await page.evaluate(([P, b, o, s, k]) => window.run(P, b, o, s, k), [PLAYERS[j.who], bonus, j.order, j.single, j.packed]);
+    const r = await page.evaluate(([P, b, o, s, k]) => window.run(P, b, o ?? window.order, s, k), [PLAYERS[j.who], bonus, j.order, j.single, j.packed]);
     results.push({ who: j.who, ...r });
   }
 }));
@@ -298,8 +322,8 @@ for (const who of skills) {
     const f = mine.flatMap((r) => r.fights.filter((x) => x.index === i)), won = f.filter((x) => x.won), by = {};
     for (const x of f) for (const [k, v] of Object.entries(x.by)) by[k] = (by[k] ?? 0) + v;
     const total = Object.values(by).reduce((a, b) => a + b, 0) || 1;
-    console.log([(NAMES[i] ?? `fight ${i + 1}`).padEnd(16), col(mode === 'fights' ? pct(mean(f.map((x) => +(x.falls > 0)))) : mean(f.map((x) => x.falls)).toFixed(2)), col(mean((won.length ? won : f).map((x) => x.seconds)).toFixed(0)), col(mean(f.map((x) => x.lost / x.max)).toFixed(2)), col(pct(mean(f.map((x) => x.low)))), col(mean(f.map((x) => x.dodged)).toFixed(1)), ...(f[0].found ? [col(mean(f.map((x) => x.found.length)).toFixed(1)), col(mean(f.map((x) => x.upgrades)).toFixed(1)), col(mean(f.map((x) => x.hit)).toFixed(2)), col(mean(f.map((x) => x.last)).toFixed(2))] : []),
-      `  ${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pct(v / total)}`).join(', ')}${f.some((x) => !x.won && !x.falls) ? `  UNFINISHED ${f.filter((x) => !x.won && !x.falls).length}` : ''}`].join(''));
+    console.log([(walk > 1 ? `fight ${i + 1}` : NAMES[i] ?? `fight ${i + 1}`).padEnd(16), col(mode === 'fights' ? pct(mean(f.map((x) => +(x.falls > 0)))) : mean(f.map((x) => x.falls)).toFixed(2)), col(mean((won.length ? won : f).map((x) => x.seconds)).toFixed(0)), col(mean(f.map((x) => x.lost / x.max)).toFixed(2)), col(pct(mean(f.map((x) => x.low)))), col(mean(f.map((x) => x.dodged)).toFixed(1)), ...(f[0].found ? [col(mean(f.map((x) => x.found.length)).toFixed(1)), col(mean(f.map((x) => x.upgrades)).toFixed(1)), col(mean(f.map((x) => x.hit)).toFixed(2)), col(mean(f.map((x) => x.last)).toFixed(2))] : []),
+      `  ${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pct(v / total)}`).join(', ')}${f.some((x) => !x.won && !x.falls) ? `  UNFINISHED ${f.filter((x) => !x.won && !x.falls).length}, hero at ${f.find((x) => !x.won && !x.falls).at.map((n) => n.toFixed(0))}, left: ${f.find((x) => !x.won && !x.falls).alive}` : ''}`].join(''));
   }
-  if (mode !== 'fights') console.log(`whole way: ${(mean(mine.map((r) => r.seconds)) / 60).toFixed(1)} min, ${mean(mine.map((r) => r.fights.reduce((n, f) => n + f.falls, 0))).toFixed(1)} falls (half of the runs at most ${mine.map((r) => r.fights.reduce((n, f) => n + f.falls, 0)).sort((a, b) => a - b)[Math.floor((mine.length - 1) / 2)]}, most ${Math.max(...mine.map((r) => r.fights.reduce((n, f) => n + f.falls, 0)))}), ${pct(mean(mine.map((r) => +r.fights.every((f) => !f.falls))))} never fall, ${mean(mine.map((r) => r.waited)).toFixed(0)} s waiting to mend`);
+  if (mode !== 'fights') console.log(`whole way: ${(mean(mine.map((r) => r.seconds)) / 60).toFixed(1)} min, ${mean(mine.map((r) => r.fights.reduce((n, f) => n + f.falls, 0))).toFixed(1)} falls (half of the runs at most ${mine.map((r) => r.fights.reduce((n, f) => n + f.falls, 0)).sort((a, b) => a - b)[Math.floor((mine.length - 1) / 2)]}, most ${Math.max(...mine.map((r) => r.fights.reduce((n, f) => n + f.falls, 0)))}), ${pct(mean(mine.map((r) => +r.fights.every((f) => !f.falls))))} never fall, ${mean(mine.map((r) => r.waited)).toFixed(0)} s waiting to mend, ${mean(mine.map((r) => r.earned)).toFixed(0)} experience, level ${mean(mine.map((r) => r.level)).toFixed(1)} at the end`);
 }

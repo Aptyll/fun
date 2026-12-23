@@ -6,6 +6,7 @@ import type { Combat, Fighter, Hit } from '../game/combat';
 import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
+import { EACH } from '../game/levels';
 import { settings } from '../game/settings';
 import { HERO_BASE, Stats } from '../game/stats';
 import { AIRBORNE, type Attack, ATTACKS, LEAP, TEMPO, WAIT } from './attacks';
@@ -173,11 +174,23 @@ export class Hero implements Fighter {
     this.touches = new Touches(this, combat);
     this.craft = CLASS.craft?.(pipe, this, combat);
     if (this.craft) this.effects.add(this.craft.group);
-    this.forms.watch((opened) => { if (opened) this.play.flare(); });
+    this.forms.watch((opened) => {
+      this.grow();
+      if (opened && !this.down) { this.play.flare(); this.health.heal(this.health.max); } // a new level makes whole again
+    });
   }
 
   /** The parts gear can change. src/loot/look.ts decides how. */
   get outfit() { return { worn: this.worn, blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; } }; }
+
+  /** The strength that comes with the level. */
+  private grow() {
+    const more = EACH * (this.forms.level - 1);
+    if (more === this.grown) return;
+    this.grown = more;
+    this.stats.set('level', more ? { more: { health: more, damage: more } } : undefined);
+  }
+  private grown = 0;
 
   /** Fights in the way of this kind of blade from the next blow on. */
   wield(kind?: string) {
@@ -387,7 +400,7 @@ export class Hero implements Fighter {
       this.last[AT.spin] -= Math.PI * 2;
     }
     if (this.queued && this.queued.move !== 'attack' && !this.affords(this.queued.move)) this.queued = null; // the energy went elsewhere since it was asked for
-const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborne && this.move !== 'roll' && this.move !== 'rise'; // a dodge breaks off anything but a leap
+    const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborne && this.move !== 'roll' && this.move !== 'rise'; // a dodge breaks off anything but a leap
     const early = this.move === 'roll' ? OUT : M?.free ?? 0, open = !M || cut || this.moveT >= early;
     if (Q && open && (Q.move === 'attack' || this.left(Q.move) <= 0)) { this.begin(Q.move, Q.aim, Q.far); M = CLIPS[this.move!]; was = 0; }
     else if (M && !M.hold && (this.moveT >= M.length || (this.moveT > early && want.lengthSq() > 0.1))) { this.comboUntil = t + 0.45; if (this.move === 'roll') this.runOut(want); this.blend(want.lengthSq() > 0.1 ? 0.2 : 0.3); this.move = this.aim = M = null; this.feet.mode = null; }
