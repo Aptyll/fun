@@ -17,7 +17,7 @@ export default {
     };
     const [worn, gained] = dodge(5), [late] = dodge(20);
     if (Math.abs(worn - foe.balance.size * 0.25) > 0.01) wrong.push(`a narrow dodge wore off ${worn}`);
-    if (gained < 10) wrong.push(`it brought ${gained} energy`);
+    if (gained > 1) wrong.push(`it brought ${gained} energy, which is what the passive Close Call is for`);
     if (late) wrong.push(`a dodge begun early wore off ${late}`);
     if (told !== 1) wrong.push(`${told} narrow dodges were told of`);
     for (let i = 0; i < 9; i++) foe.balance.trip(0.25);

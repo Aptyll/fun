@@ -10,7 +10,7 @@ outline, and the line runs out with the seconds that are left.
   burning counts nothing, blows caused by other blows half. An ability can count for more with `wear` in its `Blow`.
 - **Daring pays:** a blow on an enemy that is winding up counts half as much again.
 - **Being hit costs:** an enemy that lands a blow on the hero gets two fifths of its balance back. Whoever dodges keeps what they have worn down; whoever trades blows starts over.
-- **Narrow dodges:** a dodge begun in the last 0.2 s before the blow makes the attacker stumble. It loses a quarter of its balance and the hero gains 15 energy (`src/hero/payback.ts`). Dodging alone never breaks anyone.
+- **Narrow dodges:** a dodge begun in the last 0.2 s before the blow makes the attacker stumble. It loses a quarter of its balance (`src/hero/payback.ts`). It brings no energy: that is what the passive Close Call is for. Dodging alone never breaks anyone.
 - **Pressing on heals:** breaking a balance gives back 5% of full health, beating a small enemy 3%, a big one 5%, an elite 10%.
 - **Open:** it takes 30% more damage, unless its own rules say more. Blows don't wear it meanwhile.
 - **No standing locks:** each break makes the next one a quarter harder, up to about twice. After three seconds without a blow it finds its feet again (a boss after four, and slowly).

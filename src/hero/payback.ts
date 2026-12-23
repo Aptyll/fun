@@ -8,8 +8,8 @@ import type { Hero } from './hero';
 export const PAYBACK = {
   /** For beating a small enemy, a big one and an elite, and for breaking a balance. */
   small: 0.03, big: 0.05, elite: 0.1, broke: 0.05,
-  /** A dodge begun so late, in seconds before the blow, is a narrow one. The attacker stumbles over its own blow and loses this share of its balance; the hero gains energy. */
-  narrow: 0.2, trips: 0.25, energy: 15,
+  /** A dodge begun so late, in seconds before the blow, is a narrow one. The attacker stumbles over its own blow and loses this share of its balance. Energy for a dodge is what the passive Close Call gives. */
+  narrow: 0.2, trips: 0.25,
 };
 
 /** Health for breaking and beating enemies, and the reward for dodging at the last moment. */
@@ -21,7 +21,6 @@ export class Payback {
     combat.on('evade', ({ target, blow }) => {
       if (target !== hero || hero.doing !== 'roll' || this.dodged || hero.moveAge > PAYBACK.narrow || (blow.power ?? 1) < 0.5) return; // standing mist is no blow
       this.dodged = true;
-      hero.energy.gain(PAYBACK.energy);
       blow.from?.balance?.trip(PAYBACK.trips);
       combat.narrow(hero);
     });
