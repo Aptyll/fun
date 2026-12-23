@@ -6,16 +6,20 @@ import type { Combat, Fighter, Hit, Prey } from '../game/combat';
 import { gather } from '../enemies/prey';
 import type { Surface } from '../world/combatfx';
 import { damp, wrap } from '../game/ease';
-import { floorAt } from '../game/ground';
+import { floorAt, glide } from '../game/ground';
 import type { Health } from '../game/health';
 import type { Hero } from '../hero/hero';
+import { found } from '../props/found';
 import type { Script } from '../scenes/stage';
 import type { BossBar } from '../ui/bossbar';
-import type { Assets } from '../world/assets';
+import { type Assets, kit } from '../world/assets';
 import type { CombatFx, Rarity } from '../world/combatfx';
+import { url } from '../world/files';
+import { BLOCKERS } from '../world/layout';
 import type { Telegraph, Telegraphs, Warning } from '../world/telegraph';
 import { type BossMoment, tellBoss } from './events';
 import { type Clip, mix, type Pose, sample } from './keys';
+import { GOLD, type Joints } from './puppet';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export { damp };
@@ -29,6 +33,15 @@ export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Object3D; /** E
 
 /** The ground a boss keeps to. */
 export interface Ring { x: number; z: number; r: number }
+export interface Spot { x: number; z: number; heading: number }
+/** Where it lives. */
+export interface Place { home: Spot; /** Metres from `home` at which it wakes. */ wake: number; /** Metres from the middle of its ground at which it gives up. */ leash: number }
+
+/** Downloads a boss: its model, painted through `tone`, and its joints. Painted light is taken out of the colour, or there would be white paint under the light's own. */
+export const machine = (name: string, rim: number, tone = '') => Promise.all([
+  kit(name, { hero: true, rim, color: `${tone}diffuseColor.rgb *= 1.0 - 0.9*texture2D(emissiveMap, vEmissiveMapUv).r;` }),
+  fetch(url(`models/${name}.json`)).then((r) => r.json() as Promise<Joints>),
+]);
 
 export interface Act<C extends string> { name: C; t: number; speed: number; end: number; cues: [number, () => void][];
   /** Keeps turning towards its target until this moment of the clip. */ aim: number; follow?: () => void; then?: () => void }
@@ -52,7 +65,9 @@ export abstract class Boss<C extends string = string> implements Fighter {
   abstract state: string;
   abstract get surface(): Surface;
   abstract get armour(): number;
-  abstract get fighting(): boolean;
+  /** Awake and at it: not asleep, being met, on its way home or freed. */
+  get fighting() { const { state: s } = this; return s !== 'asleep' && s !== 'meet' && s !== 'leave' && s !== 'calm'; }
+  get safe() { const { state: s } = this; return s === 'shift' || s === 'leave' || s === 'meet'; }
   /** Blows wear it down like any big enemy. When it breaks, `topple` runs. */
   readonly balance = new Balance(BREAK.boss, BREAK.bossPace);
   /** Helpless already, for whatever reason: blows don't wear its balance then, or one opening would lead straight to the next. */
@@ -66,6 +81,7 @@ export abstract class Boss<C extends string = string> implements Fighter {
   part = 0;
   protected abstract readonly clips: Record<C, Clip>;
   protected abstract readonly ring: Ring;
+  protected abstract readonly place: Place;
   /** Shares of health at which the next part begins. */
   protected abstract readonly parts: number[];
   /** Where a pose keeps the metres it lunges. */
@@ -83,6 +99,17 @@ export abstract class Boss<C extends string = string> implements Fighter {
   protected waves: { warn: Telegraph; hit: Set<Prey> }[] = [];
   protected later: { t: number; run: () => void }[] = [];
   protected time = 0;
+  /** Seconds until its next move. */ protected rest = 0;
+  protected lastMove = ''; /** How often it has repeated that one. */ protected again = 0;
+  /** Seconds it has been ready and found nothing that fits. */ protected closing = 0;
+  /** Seconds the hero has stayed too close. */ protected hugged = 0;
+  /** How hard a blow still shakes it. */ protected shake = 0;
+  /** Off the map: nothing moves any more. */ protected gone = false;
+  private wary = false; // back asleep, and the hero has not been far off since
+  protected away = 0;   // seconds the hero has been gone
+  /** It has handed over the wick, in the scene of its freeing. */ protected told = false;
+  /** Throws its rewards. The scene of its freeing keeps them back until it is over, so their light does not cover it. */
+  give: (() => void) | null = null;
   private aimed: Prey | null = null; // a companion its next move goes for, or nobody but the hero
   private chosen = false;            // it has made up its mind about that
   private since = 0;                 // moves for the hero since the last one for somebody else
@@ -91,12 +118,122 @@ export abstract class Boss<C extends string = string> implements Fighter {
   constructor(protected s: Stage) {}
 
   abstract hurt(hit: Hit): void;
+  abstract wake(met?: boolean): void;
+  /** The hero fell or walked off: it goes back to its post. */
+  abstract leave(): void;
+  /** The next part of the fight begins. */
+  protected abstract shift(): void;
+  /** Beaten, and itself again. */
+  protected abstract soften(): void;
   abstract update(dt: number, t: number): void;
   abstract dispose(): void;
 
   /** On later walks along the road it has more health and hits harder. */
   toughen(health: number, harm: number) { this.health.resize(this.health.max * health); this.harm = harm; }
   private harm = 1;
+
+  /** What a blow can set off: its end, waking, the next part, or losing its balance. True if it did. */
+  protected stagger(hit: Hit) {
+    if (hit.fatal) this.soften();
+    else if (this.state === 'asleep') this.greet();
+    else if (this.part < this.parts.length && this.health.ratio <= this.parts[this.part]) this.shift();
+    else if (hit.broke) this.topple();
+    else return false;
+    return true;
+  }
+
+  /** The hero has come close: the first time a scene shows them meet, later it only wakes. */
+  protected greet() { const { meet } = this.scenes; if (!meet || !this.s.perform?.(`boss/${this.kind}/meet`, meet())) this.wake(); }
+
+  /** Call every frame it sleeps: wakes it when the hero comes near. After a fight the hero has to go away first. */
+  protected listen(far: number) {
+    const { wake } = this.place;
+    if (far > wake + 2) this.wary = false;
+    if (!this.wary && far < wake && !this.s.hero.down) this.greet();
+  }
+
+  protected doze(seconds: number) { this.state = 'asleep'; this.wary = true; this.ease(seconds); }
+
+  /** Call every frame of a fight. True once the hero has been too far off, or down, for a moment. */
+  protected left(dt: number) {
+    const { hero } = this.s;
+    this.away = Math.hypot(hero.pos.x - this.ring.x, hero.pos.z - this.ring.z) > this.place.leash || hero.health.dead ? this.away + dt : 0;
+    return this.away > 1.2;
+  }
+
+  /** Walks to a place and turns as it wants to stand there. `by` is where to head for on the way. */
+  protected goTo(dt: number, to: Spot, o: { walk: number; turn: number; near?: number; spin?: number; exact?: number; by?: { x: number; z: number } }): 'walking' | 'turning' | 'there' {
+    const { near = 0.25, spin = 1.8, exact = 0.03, by = to } = o;
+    if (Math.hypot(this.pos.x - to.x, this.pos.z - to.z) > near) { this.walk(dt, by, o.walk); this.turn(dt, by, o.turn); return 'walking'; }
+    this.vel.set(0, 0, 0);
+    const d = wrap(to.heading - this.heading);
+    this.heading += THREE.MathUtils.clamp(d, -spin * dt, spin * dt);
+    return Math.abs(d) < exact ? 'there' : 'turning';
+  }
+
+  /** Moves that fit now, with their weights. Nothing comes twice in a row but the moves in `twice`, and those never a third time. */
+  protected options<M extends string>(moves: Partial<Record<M, number>>, fits: Record<M, boolean>, ...twice: M[]) {
+    return (Object.entries(moves) as [M, number][]).filter(([m]) => fits[m] && !(m === this.lastMove && (this.again > 0 || !twice.includes(m))));
+  }
+
+  /** One of them, by weight. */
+  protected weigh<M extends string>(from: readonly (readonly [M, number])[]): M {
+    let r = Math.random() * from.reduce((n, [, w]) => n + w, 0);
+    return from.find(([, w]) => (r -= w) <= 0)?.[0] ?? from[0][0];
+  }
+
+  /** The bookkeeping of a new move. */
+  protected chose(m: string) {
+    this.spent();
+    this.again = m === this.lastMove ? this.again + 1 : 0;
+    this.lastMove = m; this.closing = 0; this.vel.set(0, 0, 0);
+    this.state = 'move';
+  }
+
+  /** A move is over: stands ready again, and rests about this long. */
+  protected recover(fade: number, rest: number) { this.ease(fade); this.state = 'ready'; this.rest = rest * (0.8 + Math.random() * 0.4); }
+
+  /** Throws back whoever stands near. It harms nobody. */
+  protected gust() { for (const p of this.prey) if (this.near(this.pos, p) < 5) this.blow('gust', 0, 11, 1, p); }
+
+  /** Someone in its way is asked to step aside rather than walked through. */
+  protected nudge(dt: number, reach = 2.6) {
+    const { hero } = this.s, x = hero.pos.x - this.pos.x, z = hero.pos.z - this.pos.z, d = Math.hypot(x, z);
+    if (d < reach && d > 0.01) glide(hero.pos, (x / d) * 3 * dt, (z / d) * 3 * dt, hero.radius);
+  }
+
+  /** The nearest point that is still on its ground. Changes `p`. */
+  protected inside(p: THREE.Vector3) {
+    const { ring } = this, off = Math.hypot(p.x - ring.x, p.z - ring.z), most = ring.r - 0.5;
+    return off > most ? p.set(ring.x + ((p.x - ring.x) / off) * most, 0, ring.z + ((p.z - ring.z) / off) * most) : p;
+  }
+
+  /**
+   * Stores its rewards together with the victory, so closing the game now costs neither and gives neither twice.
+   * Returns what throws them to the ground, `wait` seconds later: from `from()`, the nth to `to(n)`.
+   */
+  protected reward(drops: Rarity[], level: number, from: () => THREE.Vector3, to: (n: number) => THREE.Vector3) {
+    const throws = this.s.owe(drops, level);
+    found.add(`boss/${this.kind}`);
+    return (wait = 0) => drops.forEach((_, i) => this.after(wait + i * 0.16, () => { const at = to(i); throws[i](from(), at.setY(floorAt(at.x, at.z) + 0.05)); }));
+  }
+
+  /** The wick of the village lamp goes to the hero, as a small warm light. */
+  protected passWick(from: THREE.Vector3) {
+    const { fx, hero } = this.s, to = hero.pos.clone().setY(hero.pos.y + 1.1);
+    this.told = true;
+    fx.stream(from, to, GOLD);
+    this.after(0.7, () => fx.burst(to, GOLD, 0.6, hero.pos.y));
+  }
+
+  /** The first half of leaving the map: nothing goes on, nobody can strike it, and what stood in the way is free. */
+  protected retire(...blocks: ((typeof BLOCKERS)[number] | null)[]) {
+    if (this.fighting) this.tell('reset');
+    this.gone = true;
+    this.calmDown();
+    this.s.fight.remove(this);
+    for (const b of blocks) { const i = b ? BLOCKERS.indexOf(b) : -1; if (i >= 0) BLOCKERS.splice(i, 1); }
+  }
 
   /** One blow never skips a part of the fight. */
   limit(damage: number) {
