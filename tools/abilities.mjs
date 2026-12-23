@@ -1,9 +1,6 @@
 // Contact sheets of the ability forms and of the two learned abilities, saved to shots/ability-<form>.jpg: a few moments of each, among real enemies.
-// Usage: node tools/abilities.mjs [--class=wayfinder] [--cell=480] [--zoom=0.42] [--url=http://localhost:5173/] [form | guard | star ...]   (needs playwright and a build; it serves dist/ itself unless given a url)
-import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { serve } from './serve.mjs';
-const { chromium } = createRequire(import.meta.url)('playwright');
+// Usage: node tools/abilities.mjs [--class=wayfinder] [--cell=480] [--zoom=0.42] [form | guard | star ...]   (needs playwright and a build; it serves dist/ itself unless given --url)
+import { builtGame, flags, names, openBrowser, openGame, savePicture } from './lib/game.mjs';
 // `acts`: [second, move, metres away]. Everything points along the road, away from the camera's left.
 const SETS = {
   sweep: { acts: [[0, 'whirl']], times: [0.08, 0.2, 0.32, 0.46] },
@@ -39,17 +36,11 @@ const CLASSES = {
     parting: { form: 'parting', acts: [[0, 'roll']], times: [0.12, 0.2, 0.28, 0.4] },
   },
 };
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const names = process.argv.slice(2).filter((a) => !a.startsWith('--')), cell = +(flags.cell ?? 480), out = flags.out ?? 'shots';
-mkdirSync(out, { recursive: true });
 if (flags.class) for (const k of Object.keys(SETS)) delete SETS[k];
 Object.assign(SETS, CLASSES[flags.class]);
-const server = flags.url ? null : await serve(0), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: cell, height: cell } });
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1800)); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? `http://127.0.0.1:${server.address().port}/`}?still&map=autumn${flags.class ? `&class=${flags.class}` : ''}`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
+const cell = +(flags.cell ?? 480), out = flags.out ?? 'shots';
+const game = flags.url ? null : await builtGame(), browser = await openBrowser();
+const page = await openGame(browser, `still&map=autumn${flags.class ? `&class=${flags.class}` : ''}`, { width: cell, height: cell, url: game?.url });
 let t = 30;
 for (const n of names.length ? names : Object.keys(SETS)) {
   const data = await page.evaluate(({ id, S, cell, zoom, t0, own }) => {
@@ -78,8 +69,8 @@ for (const n of names.length ? names : Object.keys(SETS)) {
     hero.forms.fill(null);
     return c.toDataURL('image/jpeg', 0.92);
   }, { id: n, S: SETS[n], cell, zoom: +(flags.zoom ?? 0.42), t0: (t += 10), own: !!flags.class });
-  writeFileSync(`${out}/ability-${n}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+  savePicture(`${out}/ability-${n}.jpg`, data);
   console.log(n);
 }
 await browser.close();
-server?.close();
+game?.close();

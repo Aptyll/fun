@@ -1,20 +1,12 @@
 // Fights one elite with a chosen power and photographs it, to judge how the power looks and reads. Saved to shots/elites/<kind>-<power>-<n>.jpg.
 // Usage: node tools/elites.mjs [--map=autumn] [--at=-17,5] [--hero=stand|fight] [--with=2] [--from=0] [--to=6] [--every=1] [--zoom=0.6] [--size=960x540] [--fall] kind:power ...
 //   --with: how many ordinary ones stand by. --fall: beats it at the start, to see what it leaves.   (needs playwright and a running `npm run dev`)
-import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const args = process.argv.slice(2), flags = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), out = flags.out ?? 'shots/elites';
-const [width, height] = (flags.size ?? '960x540').split('x').map(Number), [x, z] = (flags.at ?? '-17,5').split(',').map(Number), from = +(flags.from ?? 0), to = +(flags.to ?? 6), every = +(flags.every ?? 1);
-mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width, height } });
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.stack));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&soft${flags.map ? `&map=${flags.map}` : ''}`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
+import { flags, names, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
+const { width, height } = size('960x540'), out = flags.out ?? 'shots/elites', [x, z] = (flags.at ?? '-17,5').split(',').map(Number), from = +(flags.from ?? 0), to = +(flags.to ?? 6), every = +(flags.every ?? 1);
+const browser = await openBrowser();
+const page = await openGame(browser, `still&soft${flags.map ? `&map=${flags.map}` : ''}`, { width, height });
 let start = 20;
-for (const pair of args.filter((a) => !a.startsWith('--'))) {
+for (const pair of names) {
   const [kind, power] = pair.split(':');
   start = await page.evaluate(({ kind, power, x, z, n, mode, t0, fall }) => {
     const { hero, enemies, fight, warnings, combat, U, THREE } = window.fun, want = new THREE.Vector3(), none = new THREE.Vector3();
@@ -51,7 +43,7 @@ for (const pair of args.filter((a) => !a.startsWith('--'))) {
       window.fun.frame(hero.pos.x, hero.pos.z, zoom, t);
       return document.querySelector('#view').toDataURL('image/jpeg', 0.92);
     }, { every, first: n === 0, zoom: +(flags.zoom ?? 0.6) });
-    writeFileSync(`${out}/${kind}-${power}-${n}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+    savePicture(`${out}/${kind}-${power}-${n}.jpg`, data);
   }
   start += 100;
   console.log(pair, JSON.stringify(await page.evaluate(() => window.taken)));
