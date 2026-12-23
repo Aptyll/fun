@@ -78,7 +78,6 @@ export function trodden(x: number, z: number): number {
 }
 
 export const FORGE = { x: 17.8, z: 8.4, ry: -0.08 };
-export const OVEN = { x: 4, z: -15.6, ry: -0.1 };
 export const WELL = { x: -5.6, z: 4.5, ry: 0.3 };
 export const BOARD = { x: -3.9, z: 19.2, ry: 0.12 };
 export const POSTBOX = { x: 3.3, z: 17.4, ry: -0.4 };
@@ -146,7 +145,7 @@ export const HAUNTS: Haunt[] = [
   ...LOGS.map((l) => towards(l.x, l.z, [FIRE.x, FIRE.z], 'fire')),
   ...STALLS.flatMap((s) => [seat(s, -0.5, 1.5, 'stall', Math.PI), seat(s, 0.7, 1.6, 'stall', Math.PI)]),
   ...TABLES.flatMap((t) => [0, 1, 2, 3].map((k) => { const a = (k / 4) * Math.PI * 2 + 0.5, [x, z] = at(t, Math.cos(a) * 1.05, -Math.sin(a) * 1.05); return towards(x, z, [t.x, t.z], 'meal'); })),
-  seat(FORGE, 0, 1.6, 'smith', Math.PI), seat(house('smithy'), -1.4, 2.6, 'smith', Math.PI), seat(OVEN, 0, 1.7, 'oven', Math.PI), seat(home('loaf'), 0.6, 4.4, 'oven', Math.PI),
+  seat(FORGE, 0, 1.6, 'smith', Math.PI), seat(house('smithy'), -1.4, 2.6, 'smith', Math.PI), seat(home('loaf'), 0.6, 4.4, 'oven', Math.PI),
   towards(WELL.x + 0.9, WELL.z + 1.3, [WELL.x, WELL.z], 'well'), towards(WELL.x - 1.5, WELL.z + 0.5, [WELL.x, WELL.z], 'well'), seat(BOARD, -0.4, 1.1, 'board', Math.PI), seat(BOARD, 0.6, 1.2, 'board', Math.PI), seat(POSTBOX, 0, 0.9, 'post', Math.PI),
   towards(-3, -2.4, [0, 0], 'lamp'), towards(2.6, -3.4, [0, 0], 'lamp'), towards(-2.4, 3.4, [0, 0], 'lamp'),
   // every third place at the long table, so there is always room left

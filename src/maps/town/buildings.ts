@@ -5,7 +5,7 @@ import { Dresser } from '../../world/dress';
 import { block, heightAt, pathDist, rng } from '../../world/layout';
 import { instanced, place } from '../../world/scatter';
 import { onSill, raise } from './holds';
-import { at, BENCHES, BOARD, FIRE, FORGE, HOLDS, home, house, HOUSES, LAMPS, LANTERNS, LINES, LOGS, OVEN, POLES, POSTBOX, STALLS, SUPPER_BLOCKS, TABLES, WELL } from './plan';
+import { at, BENCHES, BOARD, FIRE, FORGE, HOLDS, home, house, HOUSES, LAMPS, LANTERNS, LINES, LOGS, POLES, POSTBOX, STALLS, SUPPER_BLOCKS, TABLES, WELL } from './plan';
 
 type Spot = { x: number; z: number; ry: number };
 const stand = (s: Spot, y = 0) => place(s.x, heightAt(s.x, s.z) + y, s.z, s.ry);
@@ -67,7 +67,7 @@ export function buildTown(A: Assets): THREE.Group {
   single(supper.geo.loaves, supper.mat, onSill(loaf));
   for (const l of LOGS) { put('log', l); for (const x of [-0.5, 0.5]) block(...at(l, x, 0), 0.3, true); }
   put('board', BOARD); solid(BOARD, 0, 0, 2, 0.5, 0.35); put('postbox', POSTBOX); block(POSTBOX.x, POSTBOX.z, 0.35);
-  put('well', WELL); block(WELL.x, WELL.z, 1.15); put('oven', OVEN); solid(OVEN, 0, 0, 2.1, 1.9);
+  put('well', WELL); block(WELL.x, WELL.z, 1.15);
   for (const [x, z, ry] of [...LAMPS, ...LANTERNS]) { put('street', { x, z, ry }); block(x, z, 0.35); }
   for (const [x, z] of POLES) { put('pole', { x, z, ry: 0 }); block(x, z, 0.3); }
   for (const [a, b] of LINES) { const [ax, az] = POLES[a], [bx, bz] = POLES[b], L = Math.hypot(bx - ax, bz - az); D.put(market, 'garland', place(ax, heightAt(ax, az), az, Math.atan2(-(bz - az), bx - ax), [L / 8, 1, 1])); }

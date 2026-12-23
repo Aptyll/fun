@@ -5,7 +5,7 @@ import { Builder, canopy, col, crowns, EMBER, flower, grassMaterial, leaf, leafM
 import { block, fbm2, heightAt, noise2, OUTLINE, pathDist, rimDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
-import { at, BENCHES, FORGE, HOLDS, HOUSES, OVEN, PICTURE, kept, STALLS, TABLES, trodden, WAGON, WELL, YARD } from './plan';
+import { at, BENCHES, FORGE, HOLDS, HOUSES, PICTURE, kept, STALLS, TABLES, trodden, WAGON, WELL, YARD } from './plan';
 
 interface Tree { k: 'treeA' | 'treeB' | 'treeC'; x: number; z: number; s: number; ry: number; yellow?: boolean }
 /** Behind and between the houses, never in front of a door or a shop sign. */
@@ -19,7 +19,7 @@ const TREES: Tree[] = [
 
 const SPREAD = { treeA: 1.15, treeB: 0.85, treeC: 0.6 };
 const GLOW = 'outgoingLight += diffuseColor.rgb * uThrough * 0.13;';
-const BOXES = [...HOUSES, ...HOLDS, { ...FORGE, w: 3.4, d: 2.6 }, { ...OVEN, w: 2.4, d: 2.4 }, { ...WELL, w: 2.4, d: 2.4 }, { x: WAGON.x, z: WAGON.z, ry: 0, w: 7, d: 5 },
+const BOXES = [...HOUSES, ...HOLDS, { ...FORGE, w: 3.4, d: 2.6 }, { ...WELL, w: 2.4, d: 2.4 }, { x: WAGON.x, z: WAGON.z, ry: 0, w: 7, d: 5 },
   ...STALLS.map((s) => ({ ...s, w: 3.6, d: 3.6 })), ...TABLES.map((s) => ({ ...s, w: 3, d: 3 })), ...BENCHES.map((s) => ({ ...s, w: 2.2, d: 1.8 }))];
 /** Ground behind the homes, where only short grass grows, so that their pictures lie clear. */
 const PICTURES = HOLDS.map((h) => { const [x, z] = at(h, 0, -h.d / 2 - PICTURE / 2); return { x, z }; });
