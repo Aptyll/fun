@@ -1,7 +1,7 @@
 // Plays the built game in a browser and fails when something a player would notice is broken.
 // Usage: npm run build && npm run check        Pictures of every map land in shots/check/.
 //        npm run check -- rules   runs only some parts: live, maps, rules, visits.
-//        npm run check -- rules:2/3   the second third of the files in tools/checks/, for machines that share the work.
+//        npm run check -- rules:2/3   the second third of the files in tools/checks/, for machines that share the work. rules:sage,gear: only those files.
 //        On GitHub it runs on every pull request, and once more in the merge line (tools/merge-line.mjs) with everyone who waits.
 // To cover a new feature, add a file to tools/checks/ (combat.mjs is an example). It needs no change here.
 import { createRequire } from 'node:module';
@@ -211,17 +211,19 @@ const ready = (page, errors) => page.waitForFunction(() => document.documentElem
 /**
  * The rules of the game, one file per area in tools/checks/. Nothing is drawn, so these are quick.
  * Every file gets a game of its own, so what one leaves behind (gear, beaten enemies, finished quests) can't reach another. Two run side by side.
+ * A file that needs the game started differently, for example as another class, exports `query`: it goes into the address.
  */
 async function rules(share = '1/1') {
-  const [mine, of] = share.split('/').map(Number), all = readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort(), files = all.filter((_, i) => i % of === mine - 1);
+  const [mine, of] = share.split('/').map(Number), all = readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort();
+  const files = all.filter((f, i) => (of ? i % of === mine - 1 : share.split(',').includes(f.slice(0, -4))));
   must(files.length, `No rules in share ${share}`);
   const setups = (await Promise.all(all.map((f) => import(`./checks/${f}`)))).flatMap((m) => m.setup ?? []); // helpers that several files use
   const next = async () => {
     for (let f; (f = files.shift());) {
-      const area = f.slice(0, -4), { page, errors, close } = await open('still', { width: 64, height: 36 });
+      const area = f.slice(0, -4), { default: checks, query } = await import(`./checks/${f}`), { page, errors, close } = await open(query ? `still&${query}` : 'still', { width: 64, height: 36 });
       if (await check(`${area}: the game starts`, () => ready(page, errors))) {
         for (const setup of setups) await page.evaluate(setup);
-        for (const [name, run] of Object.entries((await import(`./checks/${f}`)).default)) await check(`${area}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
+        for (const [name, run] of Object.entries(checks)) await check(`${area}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
       }
       await check(`${area}: no errors`, clean(errors));
       await close();
