@@ -162,12 +162,16 @@ export class Enemies {
   private stir(f: Fight) {
     f.on = true;
     f.since = this.arena.time;
+    f.waves.forEach((w, i) => { for (const e of w) this.stands(e, i <= f.wave); }); // a wide swing at this wave must not fell the next one in its sleep
     for (const e of f.waves.slice(0, f.wave).flat()) e.rouse(); // whoever is left of an earlier wave comes along
     f.waves[f.wave].forEach((e, i) => e.rouse(i * 0.16 + (i ? this.arena.rnd() * 0.12 : 0), i === 0));
   }
 
   /** The hero got away or fell: whoever still stands goes home. Beaten enemies stay beaten. */
-  private rest(f: Fight) { f.on = false; for (const e of f.waves.flat()) e.calm(); }
+  private rest(f: Fight) { f.on = false; for (const e of f.waves.flat()) { this.stands(e, true); e.calm(); } }
+
+  /** Whether a sleeper can be struck. Those awake decide for themselves. */
+  private stands(e: Enemy, yes: boolean) { if (e.asleep && !e.health.dead) yes ? this.arena.fight.fighters.add(e) : this.arena.fight.fighters.delete(e); }
 
   private direct(f: Fight) {
     const { hero, arena } = this, { at, wake } = f.plan, d = Math.hypot(hero.pos.x - at[0], hero.pos.z - at[1]), left = (w: Enemy[]) => w.filter((e) => !e.health.dead);

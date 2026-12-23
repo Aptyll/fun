@@ -219,7 +219,7 @@ export abstract class Enemy implements Fighter {
     if (this.health.dead) { this.gone ||= body.scatter(dt, floorAt); return; }
     this.age += dt;
     this.voice.update(dt);
-    if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) this.go('wake'); }
+    if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) { this.arena.fight.add(this); this.go('wake'); } }
     this.want.set(0, 0, 0); this.pace = 0; this.face = null;
     this.firmly -= dt;
     if (this.state === 'return') this.walkHome(dt);
