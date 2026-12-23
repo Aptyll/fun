@@ -6,7 +6,7 @@ import { BELL } from './plan';
  * together. The bell's stone posts are there to be used: a Drumlin that rolls into one is dizzy for two seconds.
  */
 export const ENCOUNTERS: Encounter[] = [
-  { at: [-16.6, 1.6], wake: 5.6, waves: [[{ kind: 'drumlin', x: -14.6, z: 0.4 }]] },
+  { at: [-17.4, 2.2], wake: 4.5, waves: [[{ kind: 'drumlin', x: -15, z: 1.2 }]] },
   { at: [0.4, -0.4], wake: 7, waves: [
     [{ kind: 'drumlin', x: 1.6, z: -4.6 }, { kind: 'drumlin', x: 4.4, z: 2.4 }],
     [{ kind: 'drumlin', x: -3.6, z: -5 }, { kind: 'drumlin', x: 6.2, z: -2.6 }, { kind: 'drumlin', x: -1.8, z: 4.6 }],
