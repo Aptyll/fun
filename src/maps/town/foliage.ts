@@ -5,13 +5,13 @@ import { Builder, canopy, col, crowns, EMBER, flower, grassMaterial, leaf, leafM
 import { block, fbm2, heightAt, noise2, OUTLINE, pathDist, rimDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
-import { at, BENCHES, FORGE, HOLDS, HOUSES, OVEN, PICTURE, STALLS, TABLES, WAGON, WELL } from './plan';
+import { ANVIL, at, BENCHES, FORGE, HOLDS, HOUSES, KEEPERS, PICTURE, kept, STALLS, TABLES, trodden, WAGON, WELL, YARD } from './plan';
 
 interface Tree { k: 'treeA' | 'treeB' | 'treeC'; x: number; z: number; s: number; ry: number; yellow?: boolean }
 /** Behind and between the houses, never in front of a door or a shop sign. */
 const TREES: Tree[] = [
   { k: 'treeB', x: -9.6, z: -19.4, s: 1, ry: 0.4 }, { k: 'treeC', x: 3.8, z: -20.6, s: 1, ry: 2, yellow: true }, { k: 'treeC', x: 13.4, z: -13.8, s: 1, ry: 1, yellow: true }, { k: 'treeA', x: 15.4, z: -19.4, s: 0.95, ry: 3 },
-  { k: 'treeB', x: 27, z: -10.6, s: 1, ry: 5.2, yellow: true }, { k: 'treeB', x: -30.2, z: -13.6, s: 0.95, ry: 1.3 }, { k: 'treeA', x: -29.4, z: 9.6, s: 0.95, ry: 0.2 }, { k: 'treeC', x: -26.4, z: 15.6, s: 1.1, ry: 4, yellow: true },
+  { k: 'treeB', x: 27, z: -10.6, s: 1, ry: 5.2, yellow: true }, { k: 'treeB', x: -30.2, z: -13.6, s: 0.95, ry: 1.3 }, { k: 'treeA', x: -30.6, z: 12.2, s: 0.95, ry: 0.2 }, { k: 'treeC', x: -27.4, z: 17.6, s: 1.1, ry: 4, yellow: true },
   { k: 'treeA', x: -21.4, z: 19.6, s: 0.95, ry: 2.4 }, { k: 'treeC', x: -18, z: 10.4, s: 1, ry: 1.8 }, { k: 'treeB', x: 20.6, z: 20, s: 1, ry: 3.3, yellow: true }, { k: 'treeA', x: 28.6, z: 14.6, s: 0.95, ry: 0.9 },
   { k: 'treeC', x: 17.4, z: 15, s: 1, ry: 2.8, yellow: true }, { k: 'treeC', x: 32.6, z: 7.4, s: 1.1, ry: 5 }, { k: 'treeC', x: 22, z: -17.8, s: 1, ry: 1.5 }, { k: 'treeC', x: -20.6, z: -18.8, s: 1.1, ry: 5.6, yellow: true },
   { k: 'treeC', x: -30.8, z: 1.6, s: 1, ry: 0.9, yellow: true }, { k: 'treeC', x: -9.4, z: 24.4, s: 1, ry: 0.6 }, { k: 'treeC', x: 8.8, z: 25.2, s: 0.9, ry: 3.6 },
@@ -19,14 +19,14 @@ const TREES: Tree[] = [
 
 const SPREAD = { treeA: 1.15, treeB: 0.85, treeC: 0.6 };
 const GLOW = 'outgoingLight += diffuseColor.rgb * uThrough * 0.13;';
-const BOXES = [...HOUSES, ...HOLDS, { ...FORGE, w: 3.4, d: 2.6 }, { ...OVEN, w: 2.4, d: 2.4 }, { ...WELL, w: 2.4, d: 2.4 }, { x: WAGON.x, z: WAGON.z, ry: 0, w: 7, d: 5 },
+const BOXES = [...HOUSES, ...HOLDS, { ...FORGE, w: 3.4, d: 2.6 }, { ...WELL, w: 2.4, d: 2.4 }, { x: WAGON.x, z: WAGON.z, ry: 0, w: 7, d: 5 },
   ...STALLS.map((s) => ({ ...s, w: 3.6, d: 3.6 })), ...TABLES.map((s) => ({ ...s, w: 3, d: 3 })), ...BENCHES.map((s) => ({ ...s, w: 2.2, d: 1.8 }))];
 /** Ground behind the homes, where only short grass grows, so that their pictures lie clear. */
 const PICTURES = HOLDS.map((h) => { const [x, z] = at(h, 0, -h.d / 2 - PICTURE / 2); return { x, z }; });
 const pictured = (x: number, z: number) => PICTURES.some((p) => Math.hypot(x - p.x, z - p.z) < PICTURE / 2 + 0.4);
 /** Beside the road and where people stand and talk, tall grass would hide their feet. */
-const CLEAR = [[0.9, 7.9], [4.7, 8.3]];
-const mown = (x: number, z: number) => (z > 6 && z < 24 && Math.abs(x) < 4.2) || CLEAR.some(([a, b]) => Math.hypot(x - a, z - b) < 2);
+const CLEAR = [[0.9, 7.9, 2], [4.7, 8.3, 2], [ANVIL.x, ANVIL.z + 0.8, 2.6], [KEEPERS.trader.x, KEEPERS.trader.z + 0.8, 2]];
+const mown = (x: number, z: number) => (z > 6 && z < 24 && Math.abs(x) < 4.2) || CLEAR.some(([a, b, r]) => Math.hypot(x - a, z - b) < r);
 /** Metres to the nearest thing people built, below zero inside it. */
 function built(x: number, z: number) {
   let d = 99;
@@ -72,7 +72,7 @@ export function buildFoliage(A: Assets): THREE.Group {
   ], shrubs: Placement[][] = [[], [], []];
   for (let i = 0; i < 5000; i++) {
     const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), e = rimDist(x, z), p = pathDist(x, z), b = built(x, z);
-    if (e < 0.7 || p < 0.7 || b < 0.5 || pictured(x, z) || mown(x, z)) continue;
+    if (e < 0.7 || p < 0.7 || b < 0.5 || pictured(x, z) || kept(x, z) || mown(x, z) || Math.hypot(x - YARD.x, z - YARD.z) < 4.6) continue;
     if (r() > smooth(0.56, 0.74, fbm2(x * 0.3, z * 0.3, 55)) * 0.3 + smooth(2.4, 0.6, e) * 0.12 + smooth(1.4, 0.5, b) * 0.16) continue;
     shrubs[r() < 0.45 ? 0 : r() < 0.72 ? 1 : 2].push({ m: place(x, heightAt(x, z) - 0.05, z, r() * 6.28, 0.6 + r() * 0.5) });
   }
@@ -86,9 +86,9 @@ export function buildFoliage(A: Assets): THREE.Group {
     if (e < 0.25) continue;
     const p = pathDist(wx, wz);
     if (p < -1.2) continue;
-    const b = built(wx, wz), n = fbm2(wx * 0.35, wz * 0.35, 61);
-    if (b < 0.05 || r() > smooth(-0.6, 1.1, p + (n - 0.5) * 2) * (0.46 + 0.6 * smooth(0.36, 0.6, n))) continue;
-    const tall = Math.max(smooth(3, 1, e), smooth(1, 0.2, b) * 0.6) * smooth(0.35, 0.6, n), k = pictured(wx, wz) || mown(wx, wz) ? 2 : r() < tall * 0.8 ? 1 : r() < 0.45 ? 2 : 0;
+    const b = built(wx, wz), n = fbm2(wx * 0.35, wz * 0.35, 61), bald = trodden(wx, wz);
+    if (b < 0.05 || r() < smooth(0.15, 0.6, bald + (n - 0.5) * 0.9) * 0.93 || r() > smooth(-0.6, 1.1, p + (n - 0.5) * 2) * (0.46 + 0.6 * smooth(0.36, 0.6, n))) continue;
+    const tall = Math.max(smooth(3, 1, e), smooth(1, 0.2, b) * 0.6) * smooth(0.35, 0.6, n), k = pictured(wx, wz) || mown(wx, wz) || bald > 0.3 ? 2 : r() < tall * 0.8 ? 1 : r() < 0.45 ? 2 : 0;
     const v = fbm2(wx * 0.2, wz * 0.2, 71), c = c1.clone().lerp(c2, smooth(0.45, 0.65, v)).lerp(c3, smooth(0.5, 0.3, v) * 0.8).lerp(c4, r() * 0.35).multiplyScalar(0.85 + r() * 0.3);
     lists[k].push({ m: place(wx, heightAt(wx, wz) - 0.03, wz, r() * 6.28, 0.8 + r() * 0.5), c });
     if (r() < 0.05 * smooth(0.5, 0.7, noise2(wx * 0.4, wz * 0.4, 81)) + 0.03 * smooth(1.2, 0.3, b)) blooms.push({ m: place(wx, heightAt(wx, wz), wz, r() * 6.28, 0.8 + r() * 0.5) });

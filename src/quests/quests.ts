@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { Combat } from '../game/combat';
-import { Folk } from '../folk/folk';
-import type { Villager } from '../villagers/villager';
+import type { Folk } from '../folk/folk';
+import { Villager } from '../villagers/villager';
 import type { Hero } from '../hero/hero';
 import type { Input } from '../input/input';
 import type { Pipeline } from '../render/pipeline';
@@ -35,7 +35,8 @@ export interface Here {
 
 /** A quest with its characters, running on one map. */
 export interface Errand {
-  folk: (Folk | Villager)[];
+  /** Who stands here now. Whoever has not come home yet is left out. */
+  readonly folk: readonly (Folk | Villager)[];
   /** Models still on their way. */
   parts?: Parts;
   /** True during a moment that nothing on screen should talk over. */
@@ -86,7 +87,7 @@ export class Quests {
   async everyone() { await Promise.all(this.errands.flatMap((e) => [...e.folk, ...(e.parts ? [e.parts] : [])]).map((f) => f.arrive())); }
 
   /** Scenes hide everyone for a while. */
-  show(on: boolean) { for (const e of this.errands) for (const f of e.folk) if (f instanceof Folk) f.show(on); else f.root.visible = on; }
+  show(on: boolean) { for (const e of this.errands) for (const f of e.folk) if (f instanceof Villager) f.visible = on; else f.show(on); }
 
   /** What to do next here, for the line on screen. */
   get goal(): Goal | null { return this.errands.some((e) => e.quiet) ? null : goalOf(this.map, this.log); }

@@ -1,12 +1,11 @@
 import * as THREE from 'three';
-import { patch } from '../../render/material';
-import { castOnly } from '../../render/shadow';
 import type { Village } from '../../village/village';
 import type { Assets } from '../../world/assets';
 import { Dresser } from '../../world/dress';
 import { block, heightAt, pathDist, rng } from '../../world/layout';
-import { instanced, place, welded } from '../../world/scatter';
-import { at, BENCHES, BOARD, FIRE, FORGE, type Hold, HOLDS, home, type House, house, HOUSES, LAMPS, LANTERNS, LINES, LOGS, OVEN, POLES, POSTBOX, STALLS, SUPPER_BLOCKS, TABLES, WAY, WELL } from './plan';
+import { instanced, place } from '../../world/scatter';
+import { onSill, raise } from './holds';
+import { ANVIL, at, BENCHES, BOARD, FIRE, FORGE, HOLDS, home, house, HOUSES, LAMPS, LANTERNS, LINES, LOGS, POLES, POSTBOX, STALLS, SUPPER_BLOCKS, TABLES, WELL } from './plan';
 
 type Spot = { x: number; z: number; ry: number };
 const stand = (s: Spot, y = 0) => place(s.x, heightAt(s.x, s.z) + y, s.z, s.ry);
@@ -22,78 +21,31 @@ function solid(s: Spot, x: number, z: number, w: number, d: number, r = 0.55) {
   }
 }
 
-/** A closed roof: the models leave out what the camera cannot see, and the sun would shine through there. */
-function gable(half: number, length: number, eaves: number, ridge: number): THREE.BufferGeometry {
-  const s = new THREE.Shape([new THREE.Vector2(-half, eaves), new THREE.Vector2(half, eaves), new THREE.Vector2(0, ridge)]);
-  return new THREE.ExtrudeGeometry(s, { depth: length, bevelEnabled: false }).translate(0, 0, -length / 2);
-}
-
-const plain = new THREE.MeshBasicMaterial();
-/** The shadow of a house. It lies just inside the walls and roof, so it never darkens them. */
-function shade(h: House): THREE.Mesh[] {
-  const m = stand(h), cast = (g: THREE.BufferGeometry) => { const o = new THREE.Mesh(g, plain); o.applyMatrix4(m); return castOnly(o); };
-  return [
-    ...h.walls.map(([x, z, w, d, y]) => cast(new THREE.BoxGeometry(w - 0.1, y + 0.4, d - 0.1).translate(x, y / 2 - 0.2, z))),
-    ...h.roofs.map(([x, z, half, length, eaves, ridge, across]) => { const g = gable(half - 0.1, length - 0.1, eaves - 0.12, ridge - 0.16); if (across) g.rotateY(Math.PI / 2); return cast(g.translate(x, 0, z)); }),
-  ];
-}
-
-// --- plain stand-ins for the homes, until the finished ones arrive
-
-const straw = patch(new THREE.MeshStandardMaterial({ color: '#c9a55c', roughness: 0.95, side: THREE.DoubleSide }), { rim: 0.3 }), wood = patch(new THREE.MeshStandardMaterial({ color: '#7a5236', roughness: 0.9 }), { rim: 0.3 });
-const amber = patch(new THREE.MeshStandardMaterial({ color: '#f0b45c', emissive: '#ff9a34', emissiveIntensity: 1.6 }), { hearth: true });
-
-/** Half a ribbed dome, open towards the way, bending over it like a hand round a flame. */
-function hood(wide: number, deep: number, high: number, side: number) {
-  const g = new THREE.SphereGeometry(1, 48, 14, Math.PI / 2, Math.PI, 0, Math.PI / 2), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), rib = 1 + 0.035 * Math.abs(Math.sin(Math.atan2(z, x) * 9)), lean = y * y * 0.7;
-    p.setXYZ(i, side * (WAY / 2 + 0.2 + x * wide * rib - lean), y * high * rib, z * deep * rib);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
-function standIn(h: Hold, out: Map<THREE.Material, { geo: THREE.BufferGeometry; m: THREE.Matrix4 }[]>) {
-  const m = stand(h), add = (geo: THREE.BufferGeometry, mat: THREE.Material) => { out.set(mat, [...(out.get(mat) ?? []), { geo, m }]); };
-  const tall = 3.9;
-  if (h.id !== 'unfinished') for (const s of [1, -1]) {
-    const warm = s === h.warm, wide = (h.w / 2 - WAY / 2 - 0.2) * (warm ? 1 : 0.85), deep = (h.d / 2) * (warm ? 1 : 0.8);
-    add(hood(wide, deep, warm ? tall : 2.9, s), straw);
-    if (warm) add(new THREE.BoxGeometry(0.1, 2, 1.1).translate(s * (WAY / 2 + 0.9), 1, 0), amber);
-    for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI; block(...at(h, s * (WAY / 2 + 0.55 + Math.sin(a) * (wide - 0.55)), Math.cos(a) * (deep - 0.4)), 0.55); if (i > 1 && i < 7) block(...at(h, s * (WAY / 2 + 0.65), Math.cos(a) * (deep - 0.4)), 0.5); }
-  }
-  // the board, leaning back to face the lamp, with the family's mark cut in it
-  const back = -h.d / 2 - 0.2, lean = (g: THREE.BufferGeometry) => g.rotateX(-0.42).translate(0, 2.1, back);
-  add(lean(new THREE.BoxGeometry(2.3, 1.7, 0.12)), wood); add(lean(new THREE.CircleGeometry(0.62, 24).scale(1.2, 0.8, 1).translate(0, 0, 0.08)), amber);
-  for (const x of [-1.25, 1.25]) { add(new THREE.CylinderGeometry(0.09, 0.12, 3.5, 7).rotateX(-0.2).translate(x, 1.7, back), wood); block(...at(h, x, back), 0.3); }
-}
-
 /** Things that change as the village wakes. */
-interface Waking { doors: { m: THREE.Mesh; x: number; z: number; ry: number }[]; covers: { m: THREE.Mesh; x: number; z: number }[]; left: THREE.Object3D[]; wick: THREE.Mesh; feast: THREE.Mesh }
+interface Waking { doors: { m: THREE.Mesh; x: number; z: number; ry: number }[]; covers: { m: THREE.Mesh; x: number; z: number }[]; left: THREE.Object3D[]; wick: THREE.Mesh; feast: THREE.Mesh; hammer: THREE.Mesh }
 let waking: Waking | null = null;
 
 export function buildTown(A: Assets): THREE.Group {
-  const root = new THREE.Group(), { town, homes, market, supper } = A.own, D = new Dresser(A, 77), r = rng(5);
-  const kits = { town, homes }, single = (geo: THREE.BufferGeometry, mat: THREE.Material, m: THREE.Matrix4, cast = true) => { const o = new THREE.Mesh(geo, mat); o.applyMatrix4(m); o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
-  waking = { doors: [], covers: [], left: [], wick: null!, feast: null! };
+  const root = new THREE.Group(), { town, market, supper } = A.own, D = new Dresser(A, 77), r = rng(5);
+  const single = (geo: THREE.BufferGeometry, mat: THREE.Material, m: THREE.Matrix4, cast = true) => { const o = new THREE.Mesh(geo, mat); o.applyMatrix4(m); o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
+  waking = { doors: [], covers: [], left: [], wick: null!, feast: null!, hammer: new THREE.Mesh(market.geo.hammer, market.mat) };
+  waking.hammer.castShadow = true;
 
-  // --- houses. The same model twice is still one draw call
-  for (const id of new Set(HOUSES.map((h) => h.model))) {
-    const all = HOUSES.filter((h) => h.model === id), k = kits[all[0].kit];
-    root.add(instanced(k.geo[id], k.mat, all.map((h) => ({ m: stand(h) })), { cast: false }));
-  }
+  // --- what belongs to everybody, then the homes
   for (const h of HOUSES) {
-    root.add(...shade(h));
-    if (h.id !== 'smithy') solid(h, 0, 0, h.w, h.d);
+    const { geo, mat } = A.own[h.kit], m = stand(h);
+    root.add(instanced(geo[h.model], mat, [{ m }]));
+    if (geo[`${h.model}_rope`]) root.add(instanced(geo[`${h.model}_rope`], A.own.rope.mat, [{ m }]));
+    for (const [x, z, w, d] of h.id === 'smithy' ? [] : h.walls) solid(h, x, z, w, d);
     if (!h.door) continue;
-    const [x, z, w, tall, leaf] = h.door, [hx, hz] = at(h, x - w / 2, z + 0.02), g = homes.geo[leaf], chapel = leaf === 'leaf_chapel';
-    const m = single(g, homes.mat, place(hx, heightAt(h.x, h.z), hz, h.ry, chapel ? 1 : [w / 1.1, tall / 2.15, 1]), false);
-    waking.doors.push({ m, x: hx, z: hz, ry: h.ry });
+    const [x, z, w, , leaf] = h.door, [hx, hz] = at(h, x - w / 2, z + 0.02);
+    waking.doors.push({ m: single(geo[leaf], mat, place(hx, heightAt(h.x, h.z), hz, h.ry), false), x: hx, z: hz, ry: h.ry });
   }
-  const plainHomes = new Map<THREE.Material, { geo: THREE.BufferGeometry; m: THREE.Matrix4 }[]>();
-  for (const h of HOLDS) standIn(h, plainHomes);
-  for (const [mat, parts] of plainHomes) root.add(welded(parts, mat));
+  for (const h of HOLDS) {
+    const { still, door } = raise(A, h);
+    root.add(...still);
+    if (door) { root.add(door.m); waking.doors.push(door); }
+  }
   const smithy = house('smithy');
   solid(smithy, 0, -1.2, 6.6, 2.4); for (const x of [-3.1, 0.1, 3.1]) block(...at(smithy, x, 1.95), 0.28);
   D.put(town, 'forge', stand(FORGE)); solid(FORGE, 0, 0, 2.4, 1.9); block(...at(FORGE, 1.95, 0), 0.5);
@@ -109,14 +61,15 @@ export function buildTown(A: Assets): THREE.Group {
   for (const b of BENCHES) { put('bench', b); for (const x of [-0.6, 0, 0.6]) block(...at(b, x, -0.1), 0.35, true); }
   for (const t of TABLES) { put('table', t); block(t.x, t.z, 1.15, true); }
   // supper for forty, laid on the night the lamp went out
-  const middle = place(0, heightAt(0, 0), 0), loaf = home('loaf'), [lx, lz] = at(loaf, 2.9, 3.5);
+  const middle = place(0, heightAt(0, 0), 0), loaf = home('loaf');
   single(supper.geo.supper, supper.mat, middle); for (const [x, z] of SUPPER_BLOCKS) block(x, z, 0.42, true);
   waking.left.push(single(supper.geo.leaves, supper.mat, middle, false));
   waking.feast = single(supper.geo.feast, supper.mat, middle, false);
-  single(supper.geo.loaves, supper.mat, place(lx, heightAt(lx, lz) + 0.92, lz, loaf.ry));
+  single(supper.geo.loaves, supper.mat, onSill(loaf));
   for (const l of LOGS) { put('log', l); for (const x of [-0.5, 0.5]) block(...at(l, x, 0), 0.3, true); }
   put('board', BOARD); solid(BOARD, 0, 0, 2, 0.5, 0.35); put('postbox', POSTBOX); block(POSTBOX.x, POSTBOX.z, 0.35);
-  put('well', WELL); block(WELL.x, WELL.z, 1.15); put('oven', OVEN); solid(OVEN, 0, 0, 2.1, 1.9);
+  put('anvil', ANVIL); block(ANVIL.x, ANVIL.z, 0.5, true);
+  put('well', WELL); block(WELL.x, WELL.z, 1.15);
   for (const [x, z, ry] of [...LAMPS, ...LANTERNS]) { put('street', { x, z, ry }); block(x, z, 0.35); }
   for (const [x, z] of POLES) { put('pole', { x, z, ry: 0 }); block(x, z, 0.3); }
   for (const [a, b] of LINES) { const [ax, az] = POLES[a], [bx, bz] = POLES[b], L = Math.hypot(bx - ax, bz - az); D.put(market, 'garland', place(ax, heightAt(ax, az), az, Math.atan2(-(bz - az), bx - ax), [L / 8, 1, 1])); }
@@ -142,6 +95,9 @@ export function buildTown(A: Assets): THREE.Group {
   root.add(D.build([market, town]));
   return root;
 }
+
+/** For the smith's hand. */
+export const hammer = () => waking!.hammer;
 
 const turned = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 /** Doors open, stalls uncover and forgotten things are picked up as the light comes past. */
