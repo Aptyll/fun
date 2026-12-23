@@ -33,9 +33,12 @@ export class Sparks {
         vec4 v=viewMatrix*vec4(p,1.); v.xy+=position.xy*s; gl_Position=projectionMatrix*v; }`,
       /* glsl */ `varying vec2 vQ; varying float vK; void main(){ float r=length(vQ)*2.0; gl_FragColor=vec4(vec3(1.0,0.52,0.12)*(exp(-r*r*9.0)*2.6+pow(max(0.,1.-r),2.0)*0.6)*softDepth(0.04),1.0); }`));
     this.guide = new THREE.Mesh(q, additive(pipe,
-      /* glsl */ `varying vec2 vQ; void main(){ vQ=position.xy*2.0; vec4 v=modelViewMatrix*vec4(0.,0.,0.,1.); v.xy+=position.xy*1.5; gl_Position=projectionMatrix*v; }`,
+      /* glsl */ `varying vec2 vQ; void main(){ vQ=position.xy*2.0; vec4 v=modelViewMatrix*vec4(0.,0.,0.,1.); v.xy+=position.xy*3.0; gl_Position=projectionMatrix*v; }`,
       /* glsl */ `varying vec2 vQ; uniform float uShine; void main(){ float r=length(vQ), f=0.9+0.1*sin(uTime*7.0+sin(uTime*4.1)*2.0);
-        gl_FragColor=vec4((vec3(1.0,0.80,0.45)*exp(-r*r*120.0)*4.5+vec3(1.0,0.50,0.12)*(exp(-r*r*22.0)*0.9+pow(max(0.,1.-r),3.0)*0.22))*f*uShine*softDepth(0.12),1.0); }`, { uShine: this.shine }));
+        float s=uShine*softDepth(0.12);
+        gl_FragColor=vec4((vec3(1.0,0.84,0.52)*exp(-r*r*120.0)*5.0+vec3(1.0,0.34,0.03)*(exp(-r*r*24.0)*1.25+pow(max(0.,1.-r),3.0)*0.18))*f*s, exp(-r*r*8.0)*0.8*s*smoothstep(1.0,0.7,r)); }`, { uShine: this.shine }));
+    // it also dims what is behind it a little, or nobody would see it on bright sand
+    (this.guide.material as THREE.ShaderMaterial).blendDst = THREE.OneMinusSrcAlphaFactor;
     embers.frustumCulled = this.guide.frustumCulled = false;
     this.group.add(embers, this.guide);
   }
@@ -72,7 +75,7 @@ export class Sparks {
     this.guide.visible = this.shine.value > 0.01;
     if (!this.guide.visible) this.lost = true;
     this.guide.position.copy(this.at);
-    if (on && Math.random() < dt * 9) this.send(this.at, this.goal.clone().setY(this.at.y - 0.5), t, 0.9, 0.05);
+    if (on && Math.random() < dt * 9) this.send(hero.clone().setY(hero.y + 0.9), this.at, t, 0.9, 0.12); // a few sparks fly after it, which shows where it is going
   }
 
   dispose() {

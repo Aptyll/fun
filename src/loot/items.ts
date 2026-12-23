@@ -1,6 +1,7 @@
 import { type ClassId, playing } from '../classes/who';
 import type { Bonus, Stat, StatTable } from '../game/stats';
 import type { Rarity } from '../world/combatfx';
+import { findOf, isMake, MAGIC, MAKES, type Make } from './maketable';
 import { POWERS, type PowerId } from './powertable';
 import { SETS, type SetId } from './sets';
 
@@ -16,6 +17,8 @@ export const MAX_TEMPER = 5;
 export interface Item {
   id: string;
   kind: Kind; rarity: Rarity; level: number;
+  /** Where it was made, for gear that belongs to one map: another name, look and power for the same kind (maketable.ts). */
+  make?: Make;
   /** How good the main property turned out, then the extra ones. */
   roll: number; extra: [Stat, number][];
   power?: PowerId;
@@ -78,8 +81,8 @@ export const liftWorks = (i: Item) => lines(i).some((l) => STATS[l.stat].grows);
 export const slotOf = (i: Item) => KINDS[i.kind].slot;
 export const meltValue = (i: Item) => TIER[i.rarity].melt;
 export const temperCost = (i: Item) => (i.temper + 1) * 4;
-/** How strongly an item's power works. A shared power on a legendary item is half again as strong; a signature power is already written at full strength. */
-export const powerScale = (i: Item) => (i.rarity === 'legendary' && !(i.power && POWERS[i.power].kind) ? 1.5 : 1) * (1 + i.temper * 0.05);
+/** How strongly an item's power works. Magic gear only has one if it was made in a certain place, and a weaker one. A shared power on a legendary item is half again as strong; a signature power is already written at full strength. */
+export const powerScale = (i: Item) => (i.rarity === 'magic' ? MAGIC : i.rarity === 'legendary' && !(i.power && POWERS[i.power].kind) ? 1.5 : 1) * (1 + i.temper * 0.05);
 
 function value(i: Item, stat: Stat, roll: number, main: boolean) {
   const s = STATS[stat], v = s.low + (s.high - s.low) * roll;
@@ -99,13 +102,16 @@ export function bonus(i: Item): Bonus {
 }
 
 export function nameOf(i: Item) {
-  const { noun } = KINDS[i.kind];
+  const P = i.power && POWERS[i.power], noun = (i.make && findOf(i.make, i.kind)?.noun) ?? KINDS[i.kind].noun;
   if (i.set) return `${SETS[i.set].piece} ${noun}`;
-  const P = i.power && POWERS[i.power];
-  if (P && i.rarity === 'legendary') return P.legend;
+  if (P?.legend && i.rarity === 'legendary') return P.legend;
   const word = i.extra.length ? STATS[i.extra[0][0]].word : 'Plain';
-  return `${word} ${noun}${P ? ` ${P.suffix}` : ''}`;
+  return `${word} ${noun}${P && i.rarity !== 'magic' ? ` ${P.suffix}` : ''}`; // a magic one is named by its extra property alone, as other magic gear is
 }
+/** Name of its model and icon. */
+export const lookOf = (i: Item) => `${(i.make && findOf(i.make, i.kind)?.look) ?? i.kind}-${i.rarity}`;
+/** One line under the name. */
+export const aboutOf = (i: Item) => `${KINDS[i.kind].about}.${i.make ? ` ${MAKES[i.make].from}.` : ''}`;
 
 const tidy = (n: number) => (Math.abs(n) < 10 && Math.abs(n % 1) > 0.05 ? n.toFixed(1) : `${Math.round(n)}`);
 /** "+12", "+8%" and so on, as written on an item. */
@@ -128,13 +134,18 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 /** Whether the hero being played has a use for this kind. A class without weapons of its own yet finds the Emberblade's. */
 const useful = (k: Kind) => !KINDS[k].for || KINDS[k].for === (Object.values(KINDS).some((i) => i.for === playing) ? playing : 'emberblade');
 
-/** Makes a random item. `slot` narrows it down. */
-export function makeItem(level: number, rarity: Rarity, slot?: Slot, r: () => number = Math.random): Item {
-  const kind = pick((Object.keys(KINDS) as Kind[]).filter((k) => useful(k) && (!slot || KINDS[k].slot === slot)), (k) => KINDS[k].weight, r);
+/** What a place makes that fits. Plain things are the same everywhere. */
+export const findsFor = (make: Make, rarity: Rarity, slot?: Slot) => (rarity === 'common' ? [] : MAKES[make].finds.filter((f) => useful(f.kind) && (!slot || KINDS[f.kind].slot === slot)));
+
+/** Makes a random item. `slot` narrows it down, and `make` asks for something that place makes, if it makes anything that fits. */
+export function makeItem(level: number, rarity: Rarity, slot?: Slot, r: () => number = Math.random, make?: Make): Item {
+  const own = make ? findsFor(make, rarity, slot) : [], find = own[Math.floor(r() * own.length)];
+  const kind = find?.kind ?? pick((Object.keys(KINDS) as Kind[]).filter((k) => useful(k) && (!slot || KINDS[k].slot === slot)), (k) => KINDS[k].weight, r);
   const s = KINDS[kind].slot, T = TIER[rarity], pool = EXTRA[s].filter((x) => !KINDS[kind].main.includes(x)), extra: Item['extra'] = [];
   for (let n = 0; n < T.extra; n++) extra.push([pool.splice(Math.floor(r() * pool.length), 1)[0], r()]);
-  const fits = (Object.keys(POWERS) as PowerId[]).filter((p) => (rarity === 'legendary' ? POWERS[p].kind === kind : POWERS[p].slot === s && !POWERS[p].kind)); // each legendary look has one power of its own
-  return { id: newId(), kind, rarity, level: Math.max(1, Math.round(level)), roll: r(), extra, power: T.power ? fits[Math.floor(r() * fits.length)] : undefined, temper: 0 };
+  const fits = (Object.keys(POWERS) as PowerId[]).filter((p) => (rarity === 'legendary' ? POWERS[p].kind === kind && !POWERS[p].make : POWERS[p].slot === s && !POWERS[p].kind && !POWERS[p].make)); // each legendary look has one power of its own
+  const power = find ? (rarity === 'legendary' ? find.legend : find.power) : T.power ? fits[Math.floor(r() * fits.length)] : undefined;
+  return { id: newId(), kind, rarity, level: Math.max(1, Math.round(level)), ...(find && { make }), roll: r(), extra, power, temper: 0 };
 }
 
 /** Makes a piece of a set: a rare item with two extra properties instead of one and a power. */
@@ -153,9 +164,11 @@ export function revive(o: unknown): Item | null {
   if (!all.every((e) => Array.isArray(e) && typeof e[0] === 'string' && unit(e[1]))) return null;
   const extra = all.filter((e): e is [Stat, number] => known(e[0])), strange = all.filter((e) => !known(e[0]));
   const wish = i.power ?? i.unknown?.power, P = typeof wish === 'string' && Object.hasOwn(POWERS, wish) ? POWERS[wish as PowerId] : undefined;
-  const works = P?.slot === KINDS[i.kind].slot && (!P.kind || (P.kind === i.kind && i.rarity === 'legendary'));
+  const make = i.make ?? P?.make; // a version from before makes keeps the power but forgets the make, and the power tells it
+  if (make !== undefined && !(isMake(make) && findOf(make, i.kind))) return null;
+  const works = P?.slot === KINDS[i.kind].slot && P.make === make && (P.kind ? P.kind === i.kind && i.rarity === 'legendary' : !make || findOf(make, i.kind)!.power === wish);
   const kit = i.set ?? i.unknown?.set, S = typeof kit === 'string' && Object.hasOwn(SETS, kit) ? kit as SetId : undefined, fits = !!S && SETS[S].slots.includes(KINDS[i.kind].slot);
   const unknown = { ...(typeof kit === 'string' && !fits && { set: kit }), ...(wish && !works && { power: wish }), ...(strange.length && { extra: strange }) };
   const whole = (n: unknown, low: number, high: number) => Math.min(high, Math.max(low, Math.round(Number(n)) || low));
-  return { id: i.id, kind: i.kind, rarity: i.rarity, level: whole(i.level, 1, 99), roll: i.roll, extra: extra.map(([s, v]) => [s, v]), power: works ? wish as PowerId : undefined, temper: whole(i.temper, 0, MAX_TEMPER), ...(fits && { set: S }), ...(Object.keys(unknown).length && { unknown }) };
+  return { id: i.id, kind: i.kind, rarity: i.rarity, level: whole(i.level, 1, 99), ...(make && { make }), roll: i.roll, extra: extra.map(([s, v]) => [s, v]), power: works ? wish as PowerId : undefined, temper: whole(i.temper, 0, MAX_TEMPER), ...(fits && { set: S }), ...(Object.keys(unknown).length && { unknown }) };
 }

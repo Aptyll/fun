@@ -46,7 +46,7 @@ export class Ambience {
   get ready() { return this.scene?.ready ?? false; }
 
   /** Call every frame. `t` is the world's clock, `charge` the teleporter's; `away` hushes everything while travelling. */
-  update(t: number, mapId: string, at: Listener, charge = 0, away = false, air = FAIR, awake = 1) {
+  update(t: number, mapId: string, at: Listener, charge = 0, away = false, air = FAIR) {
     const now = this.ctx.currentTime;
     if (now < this.due) return;
     this.due = now + STEP;
@@ -60,7 +60,7 @@ export class Ambience {
       this.scene?.stop(now);
       this.scene = new Scene(this.ctx, this.out, mapId);
     }
-    this.scene.update(now, t, at, charge, air, awake);
+    this.scene.update(now, t, at, charge, air);
   }
 }
 
@@ -124,11 +124,11 @@ class Scene {
     for (let i = 0; i < Math.min(n, 6); i++) this.play('wings', this.out, between([-23, -18]) + 20 * Math.log10(near), Math.max(-1, Math.min(1, pan + between([-0.25, 0.25]))), between([0.85, 1.2]), i * between([0.03, 0.12]));
   }
 
-  update(now: number, t: number, at: Listener, charge: number, air: Air, awake: number) {
+  update(now: number, t: number, at: Listener, charge: number, air: Air) {
     this.at = { x: at.x, z: at.z };
     const rim = smooth(7, 0.5, edgeDist(at.x, at.z)), w = (s: number) => Math.min(1, gust(s + this.seed) * (1 - air.gust * 0.6) + air.gust * 0.6);
     for (const l of this.layers) l.update(now, t + this.seed, rim, w, air);
-    this.portal?.update(now, t, at, charge, awake);
+    this.portal?.update(now, t, at, charge);
     for (const c of this.clocks) {
       if (now < c.at || (c.e.windy && w(t) < 0.45)) continue;
       c.at = now + between(c.e.every);
@@ -261,10 +261,10 @@ class Portal {
       return o;
     });
   }
-  update(now: number, t: number, at: Listener, charge: number, awake: number) {
+  update(now: number, t: number, at: Listener, charge: number) {
     const { near, pan } = hear(at, TELEPORTER[0], TELEPORTER[1], 15), c = charge * charge;
     const ring = (t * 0.42 + charge * 2) % 1, pulse = Math.min(1, ring * 8) * (1 - ring) ** 1.4; // same beat as the rings drawn in fx.ts
-    this.g.gain.setTargetAtTime(gainOf(-25 + c * 9) * near * (0.25 + 0.75 * awake) * (0.62 + 0.38 * pulse), now, 0.08);
+    this.g.gain.setTargetAtTime(gainOf(-25 + c * 9) * near * (0.62 + 0.38 * pulse), now, 0.08);
     this.f.frequency.setTargetAtTime(260 + 420 * near + 260 * pulse * near + 1200 * c, now, 0.1);
     this.p.pan.setTargetAtTime(pan, now, 0.1);
     for (const o of this.oscs) o.detune.setTargetAtTime(c * 700, now, 0.1); // up a fifth

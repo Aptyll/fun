@@ -17,7 +17,7 @@ export interface Attack {
   placed?: true;
   /** Metres it may step in to reach that enemy. */
   step?: number;
-  /** Share of his walking speed he keeps meanwhile, when his legs are free to walk (0.72 unless given). */
+  /** Share of his walking speed he keeps meanwhile, when his legs are free to walk (0.85 unless given). A jump keeps it until it lands (nothing unless given). */
   pace?: number;
   /** Heavy blows do not break it before it has landed. They still hurt. */
   firm?: true;
@@ -33,7 +33,7 @@ export interface Attack {
 export const ATTACKS: Partial<Record<Move, Attack>> = {
   slash: { damage: 1, reach: 2.4, ahead: 0, arc: 1.25, push: 3, power: 1, across: 1, step: 1.3 },
   backslash: { damage: 1.1, reach: 2.4, ahead: 0, arc: 1.25, push: 3.5, power: 1.1, across: -1, step: 1.3 },
-  slam: { damage: 2, reach: 1.7, ahead: 1.6, arc: Math.PI, push: 7, power: 1.7, step: 0.8, closes: true },
+  slam: { damage: 2, reach: 1.7, ahead: 1.6, arc: Math.PI, push: 7, power: 1.7, step: 0.8, pace: 0.6, closes: true },
   whirl: { damage: 1.3, reach: 2.8, ahead: 0, arc: Math.PI, push: 4, power: 1.25, across: 1, turns: false },
   leap: { damage: 2.6, reach: 2.4, ahead: 1.2, arc: Math.PI, push: 9, power: 1.9, range: 7 },
   wave: { damage: 1.6, reach: 1.1, ahead: 0, arc: Math.PI, push: 5, power: 1.3, range: 9 },
@@ -48,7 +48,7 @@ export const closes = (move: string) => !!ATTACKS[move as Move]?.closes;
 export const WAIT: Partial<Record<Move, number>> = { whirl: 4, wave: 5, leap: 7, guard: 9, star: 14, ...CLASS_WAIT };
 
 /** How fast each move plays compared with its keyframes. Quick wind-ups make a press feel answered. */
-export const TEMPO: Partial<Record<Move, number>> = { slash: 1.35, backslash: 1.35, slam: 1.25, whirl: 1.2, wave: 1.2, leap: 1.1, roll: 1.1, ...CLASS_TEMPO };
+export const TEMPO: Partial<Record<Move, number>> = { slash: 1.35, backslash: 1.35, slam: 1.6, whirl: 1.2, wave: 1.2, leap: 1.1, roll: 1.1, ...CLASS_TEMPO };
 
 /** Part of the leap spent off the ground, in clip seconds, and the shortest and longest leap in metres. `own` is what the keyframes travel. */
 export const AIRBORNE: [number, number] = [0.15, 0.52];

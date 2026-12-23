@@ -25,6 +25,8 @@ export interface Fighter {
   readonly armour?: number;
   /** True while blows pass through, such as in a dodge. */
   readonly safe?: boolean;
+  /** 0 to 1: how much slower it walks for now. Whoever sets it also takes it back. */
+  slowed?: number;
   /** Runs after a blow took health, also for the last one. React here: flinch, slide along `hit.push`, fall apart when `hit.fatal`. */
   hurt?(hit: Hit): void;
 }
