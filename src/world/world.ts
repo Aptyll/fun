@@ -60,7 +60,7 @@ export class World {
     U.uSoilMean.value = map.soilMean ?? 0.19;
     U.uPad.value.set(TELEPORTER[0], 0, TELEPORTER[1]);
     U.uNoise.value = A.noise;
-    const roads = [map.roads?.back, map.roads?.on].filter((c) => c !== undefined);
+    const roads = Object.values(map.roads ?? {});
     U.uSunMap.value = this.sunMap = sunMap([...map.pools, ...roads.flatMap(deckPools)], map.sunRect, map.lanterns, map.lampReach);
     const had = U.uGlowMap.value !== null;
     U.uGlowMap.value = this.glowMap = map.glowPools?.length ? glowMap(map.glowPools, map.sunRect) : null;

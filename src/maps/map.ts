@@ -70,8 +70,8 @@ export interface MapDef {
   spawn: { x: number; z: number; heading: number }; arrive: { x: number; z: number; heading: number };
   /** A second portal at the far end, always open, so nobody has to walk back. Put it where the road leads and no boss wakes. Only the last map has none. */
   way?: { x: number; z: number };
-  /** Bridges to the lands before and after this one in ROUTE, to cross on foot. Each also needs its `deck` in the layout's `ledges`, and a path to it. */
-  roads?: { back?: Causeway; on?: Causeway };
+  /** Bridges to other lands, to cross on foot, by the id of the land each leads to. That land needs one back. Each also needs its `deck` in the layout's `ledges`, and a path to it. */
+  roads?: Record<string, Causeway>;
   /** A doorway the map's boss leaves standing (src/boss/index.ts), and its heading. Once the boss is freed it leads on too. */
   gate?: { x: number; z: number; heading: number };
   /** Lamp posts. The first three lights also glow in the mist. */

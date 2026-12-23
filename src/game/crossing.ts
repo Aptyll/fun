@@ -1,18 +1,13 @@
 import * as THREE from 'three';
-import { after, ROUTE } from '../maps';
+import { MAPS } from '../maps';
 import type { MapDef } from '../maps/map';
 import { type Causeway, deckAt, MIST, onDeck } from '../world/causeway';
 
 /** A way off this land on foot: the bridge, the land it leads to, and the bridge a walker comes out on there. */
 export interface Crossing { from: Causeway; to: MapDef; onto?: Causeway }
 
-/** The bridges a land has, and where they lead. The order of ROUTE decides, so a land put in between takes its place by itself. */
-export function crossings(m: MapDef): Crossing[] {
-  const i = ROUTE.indexOf(m), out: Crossing[] = [];
-  if (m.roads?.back && i > 0) out.push({ from: m.roads.back, to: ROUTE[i - 1], onto: ROUTE[i - 1].roads?.on });
-  if (m.roads?.on && i < ROUTE.length - 1) out.push({ from: m.roads.on, to: after(m), onto: after(m).roads?.back });
-  return out;
-}
+/** The bridges a land has, and where they lead. */
+export const crossings = (m: MapDef): Crossing[] => Object.entries(m.roads ?? {}).map(([id, from]) => ({ from, to: MAPS[id], onto: MAPS[id].roads?.[m.id] }));
 
 /** Where someone who crosses on foot appears, already on their way in. */
 export function landing({ to, onto }: Crossing) {
