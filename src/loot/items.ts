@@ -31,9 +31,9 @@ export interface Item {
 
 interface KindInfo { slot: Slot; noun: string; about: string; weight: number; main: Stat[]; fixed?: Bonus }
 export const KINDS: Record<Kind, KindInfo> = {
-  greatsword: { slot: 'blade', noun: 'Greatsword', about: 'Balanced', weight: 3, main: ['damage'] },
-  cleaver: { slot: 'blade', noun: 'Cleaver', about: 'Slow and wide, hits hard', weight: 2, main: ['damage'], fixed: { more: { damage: 0.35, attackSpeed: -0.2, reach: 0.12 } } },
-  longblade: { slot: 'blade', noun: 'Longblade', about: 'Quick and light', weight: 2, main: ['damage'], fixed: { more: { damage: -0.14, attackSpeed: 0.25 } } },
+  greatsword: { slot: 'blade', noun: 'Greatsword', about: 'Two sweeps, then a leaping slam', weight: 3, main: ['damage'] },
+  cleaver: { slot: 'blade', noun: 'Cleaver', about: 'Slow, wide and heavy. Blows do not stop your swing', weight: 2, main: ['damage'], fixed: { more: { damage: 0.35, attackSpeed: -0.2, reach: 0.12 } } },
+  longblade: { slot: 'blade', noun: 'Longblade', about: 'Quick cuts on the move, then a long thrust', weight: 2, main: ['damage'], fixed: { more: { damage: -0.14, attackSpeed: 0.25 } } },
   cloak: { slot: 'cloak', noun: 'Cloak', about: 'Worn on the back', weight: 6, main: ['moveSpeed'] },
   mail: { slot: 'mail', noun: 'Mail', about: 'Worn on the body', weight: 6, main: ['armour'] },
   lantern: { slot: 'keepsake', noun: 'Lantern', about: 'Keepsake', weight: 2, main: ['healthOnKill'] },

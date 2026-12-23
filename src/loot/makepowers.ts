@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
-import { WAIT } from '../hero/attacks';
+import { closes, WAIT } from '../hero/attacks';
 import type { Hero } from '../hero/hero';
 import type { CombatFx } from '../world/combatfx';
 import { Art, type MakeFx } from '../world/makefx';
@@ -22,8 +22,6 @@ const share = (i: number) => (i * 0.618034) % 1;
 const isAbility = (move: string) => Object.hasOwn(WAIT, move);
 /** A swing of the blade, as opposed to an ability or a dodge. */
 const isSwing = (move: string) => !isAbility(move) && move !== 'roll';
-/** The last blow of each kind of blade's combo. */
-const CLOSING = new Set(['slam', 'fell', 'pierce']);
 
 interface Chill { until: number; blows: number }
 interface Gust { at: THREE.Vector3; way: THREE.Vector3; left: number; puff: number; struck: Set<Fighter> }
@@ -109,7 +107,7 @@ export class MakePowers {
       this.turns = 0;
       sounds.play('puzzle.lantern', { pitch: -7 });
     }
-    if (CLOSING.has(move) && has.moonrise) {
+    if (closes(move) && has.moonrise) {
       this.moons.push({ at: hero.pos.clone(), way: ahead(heading), gone: 0, back: false, struck: new Set(), spin: heading });
       sounds.play('wave', { pitch: 5, gain: -5 });
     }

@@ -26,7 +26,7 @@ export function setupLoot({ A, pipe, scene, glow, camera, fight, combat, hero, i
   const art = new LegendFx(pipe), legends = new Legends(fight, combat, hero, gear, art), sets = new SetPlay(fight, combat, hero, gear, art);
   const light = new MakeFx(pipe), makes = new MakePowers(fight, combat, hero, gear, light);
   const powers = new Powers(fight, combat, hero, gear, lamp), screen = new GearScreen(gear, hero.stats, look);
-  const dress = () => look.wear(gear.worn);
+  const dress = () => { look.wear(gear.worn); hero.wield(gear.worn.blade?.kind); };
   gear.watch(dress);
   dress();
   hero.health.heal(hero.health.max);
