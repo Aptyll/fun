@@ -6,7 +6,7 @@ import { BLOW } from './poses';
 type Mood = 'wake' | 'phase' | 'calm' | 'end' | 'rest';
 interface Voice { moods: Partial<Record<Mood, SoundName>>; warnings: Record<string, SoundName>; blows: Record<string, SoundName> }
 
-/** What each boss sounds like: iron and motors for the Gatewarden, copper, shutters and breath for the Snuffer. */
+/** What each boss sounds like: iron and motors for the Gatewarden, copper, shutters and breath for the Snuffer, chain, ratchet and timber for the Harbourmaster. */
 const VOICES: Record<string, Voice> = {
   gatewarden: {
     moods: { wake: 'boss.wake', phase: 'boss.burst', calm: 'boss.calm', end: 'boss.gate', rest: 'boss.rest' },
@@ -23,6 +23,16 @@ const VOICES: Record<string, Voice> = {
     blows: {
       step: 'boss.step.snuffer', land: 'boss.snuffer.land', snuff: 'boss.snuffer.snuff', sweep: 'boss.snuffer.sweep', glare: 'boss.snuffer.glare', spark: 'boss.snuffer.spark', draw: 'boss.snuffer.draw',
       hush: 'boss.snuffer.hush', dazzle: 'boss.snuffer.dazzle', wave: 'boss.snuffer.wave', set: 'boss.snuffer.set',
+    },
+  },
+  harbour: {
+    moods: { wake: 'boss.harbour.wake', phase: 'boss.harbour.phase', calm: 'boss.harbour.calm', rest: 'boss.harbour.rest' },
+    warnings: {
+      cast: 'warn.harbour.cast', haul: 'warn.harbour.haul', whirl: 'warn.harbour.whirl', reel: 'warn.harbour.reel', pinch: 'warn.harbour.pinch', stamp: 'warn.harbour.stamp', gale: 'warn.harbour.gale', devils: 'warn.harbour.devils',
+    },
+    blows: {
+      step: 'boss.step.harbour', land: 'boss.harbour.land', cast: 'boss.harbour.cast', haul: 'boss.harbour.haul', snag: 'boss.harbour.snag', uproot: 'boss.harbour.uproot', whirl: 'boss.harbour.whirl',
+      reel: 'boss.harbour.reel', pinch: 'boss.harbour.pinch', stamp: 'boss.harbour.stamp', gale: 'boss.harbour.gale', devils: 'boss.harbour.devils', scuttle: 'boss.harbour.scuttle', set: 'boss.harbour.set',
     },
   },
 };
