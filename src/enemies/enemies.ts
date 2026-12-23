@@ -1,0 +1,147 @@
+import * as THREE from 'three';
+import type { Combat } from '../game/combat';
+import type { Hero } from '../hero/hero';
+import type { Pipeline } from '../render/pipeline';
+import type { CombatFx } from '../world/combatfx';
+import { rng } from '../world/layout';
+import type { Telegraphs } from '../world/telegraph';
+import { Bars } from './bars';
+import { loadModel, type Model } from './body';
+import type { Arena, Enemy, Rank } from './enemy';
+import { Hazards } from './hazards';
+import { Rustling } from './rustling';
+import { Scrapjaw } from './scrapjaw';
+
+/** Every enemy the game knows. Its model is public/models/enemies/<name>.glb. */
+const KINDS = { rustling: Rustling, scrapjaw: Scrapjaw } satisfies Record<string, new (m: Model, a: Arena, x: number, z: number, heading: number, rank: Rank) => Enemy>;
+export type Kind = keyof typeof KINDS;
+
+/** One place where a fight happens. Everyone stands there from the start, disguised; each wave stirs when the one before is beaten. */
+export interface Encounter {
+  /** Middle of the fight, and how close the hero comes before the first wave stirs. */
+  at: [number, number]; wake: number;
+  /** Higher levels take and deal more, and drop better things. */
+  level?: number;
+  waves: Spot[][];
+}
+export interface Spot { kind: Kind; x: number; z: number; elite?: boolean; noLoot?: boolean }
+
+const FORGET = 21; // metres from the fight at which enemies give up the chase
+const REST = 90; // seconds until a beaten fight fills again, once the hero is far away
+
+interface Fight { plan: Encounter; level: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number }
+
+/** All enemies of the current map: places them, wakes them in waves and shares out turns to attack. */
+export class Enemies {
+  private fights: Fight[] = [];
+  private models: Partial<Record<Kind, Model>> = {};
+  private all: Enemy[] = [];
+  private standing: Enemy[] = [];
+  private hazards: Hazards; private bars: Bars;
+  private arena: Arena;
+  private lastTurn = 0;
+  /** 0 when nobody hunts the hero, towards 1 for a pack or a big enemy up close. */
+  heat = 0;
+
+  constructor(pipe: Pipeline, private scene: THREE.Object3D, glow: THREE.Object3D, private hero: Hero, fight: Combat, fx: CombatFx, warnings: Telegraphs) {
+    const own = this;
+    this.hazards = new Hazards(pipe, glow, fight, fx, warnings, hero);
+    this.bars = new Bars(glow);
+    this.arena = {
+      hero, fight, fx, warnings, hazards: this.hazards, rnd: rng(4711), time: 0,
+      get crowd() { return own.standing; },
+      turn: (e) => this.turn(e),
+    };
+    fight.on('revive', () => { this.hazards.clear(); for (const f of this.fights) this.rest(f); });
+  }
+
+  /** Downloads the models a map's fights need. */
+  static async fetch(plans: Encounter[] = []): Promise<Partial<Record<Kind, Model>>> {
+    const kinds = [...new Set(plans.flatMap((p) => p.waves.flat().map((s) => s.kind)))];
+    return Object.fromEntries(await Promise.all(kinds.map(async (k) => [k, await loadModel(k)] as const)));
+  }
+
+  /** Loads and places the enemies of a map. Call after the world is built, since props decide where they can walk. */
+  async enter(plans: Encounter[] = []) {
+    this.clear();
+    this.models = { ...this.models, ...(await Enemies.fetch(plans)) };
+    this.fights = plans.map((plan) => this.fill(plan, plan.level ?? 1));
+  }
+
+  clear() {
+    for (const e of this.all) e.dispose();
+    this.all = []; this.standing = []; this.fights = [];
+    this.hazards.clear();
+    this.heat = 0;
+  }
+
+  private fill(plan: Encounter, level: number): Fight {
+    const waves = plan.waves.map((w) => w.map((s) => this.spawn(s.kind, s.x, s.z, { level, elite: !!s.elite }, s.noLoot)));
+    return { plan, level, wave: 0, waves, on: false, since: 0, done: 0 };
+  }
+
+  /** Puts one enemy into the world, asleep. */
+  spawn(kind: Kind, x: number, z: number, rank: Rank = { level: 1, elite: false }, noLoot = false): Enemy {
+    const e = new KINDS[kind](this.models[kind]!, this.arena, x, z, this.arena.rnd() * Math.PI * 2, rank);
+    e.noLoot = noLoot;
+    this.all.push(e); this.standing.push(e);
+    this.scene.add(e.body.root);
+    this.arena.fight.add(e);
+    return e;
+  }
+
+  /** At most a few attack at once, never two in the same instant, so every warning can be read and dodged. */
+  private turn(e: Enemy) {
+    const busy = this.standing.filter((o) => o !== e && o.attacking).length, awake = this.standing.filter((o) => o.hunting).length;
+    if (busy >= 1 + Math.floor(awake / 4) || this.arena.time - this.lastTurn < 0.4) return false;
+    this.lastTurn = this.arena.time;
+    return true;
+  }
+
+  private stir(f: Fight) {
+    f.on = true;
+    f.since = this.arena.time;
+    f.waves[f.wave].forEach((e, i) => e.rouse(i * 0.16 + this.arena.rnd() * 0.12));
+  }
+
+  /** The hero got away or fell: whoever still stands goes home. Beaten enemies stay beaten. */
+  private rest(f: Fight) { f.on = false; for (const e of f.waves.flat()) e.calm(); }
+
+  private direct(f: Fight) {
+    const { hero, arena } = this, { at, wake } = f.plan, d = Math.hypot(hero.pos.x - at[0], hero.pos.z - at[1]), left = (w: Enemy[]) => w.filter((e) => !e.health.dead);
+    if (f.wave >= f.waves.length) {
+      if (arena.time - f.done > REST && d > 30) { // the place fills again, a little tougher
+        const next = this.fill(f.plan, f.level + 1);
+        this.fights[this.fights.indexOf(f)] = next;
+      }
+      return;
+    }
+    const now = f.waves[f.wave];
+    if (!f.on) {
+      if (!hero.down && (d < wake || now.some((e) => !e.asleep && e.hunting))) this.stir(f); // coming close, or striking one, wakes them all
+      return;
+    }
+    if (d > FORGET) { this.rest(f); return; }
+    const alive = left(now), last = f.wave === f.waves.length - 1;
+    if (!alive.length || (!last && alive.length === 1 && now.length > 2)) { // the next wave overlaps the last of this one
+      f.wave++;
+      if (last) { f.done = arena.time; f.on = false; } else this.stir(f);
+    } else for (const e of f.waves.slice(f.wave + 1).flat()) if (!e.asleep && e.hunting) { f.wave = f.waves.findIndex((w) => w.includes(e)); this.stir(f); break; }
+  }
+
+  update(dt: number, t: number) {
+    this.arena.time = t;
+    for (const f of [...this.fights]) this.direct(f);
+    const { pos } = this.hero;
+    for (const e of this.all) if (e.hunting || e.health.dead || Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) < 34) e.update(dt); // far sleepers cost nothing
+    if (this.all.some((e) => e.gone)) {
+      for (const e of this.all) if (e.gone) e.dispose();
+      this.all = this.all.filter((e) => !e.gone);
+    }
+    if (this.standing.some((e) => e.health.dead)) this.standing = this.standing.filter((e) => !e.health.dead);
+    this.hazards.update(t);
+    this.bars.update(dt, this.standing);
+    const near = this.standing.reduce((n, e) => n + (e.hunting ? e.nature.menace * (e.elite ? 2 : 1) : 0), 0);
+    this.heat = this.hero.down ? 0 : Math.min(1, near);
+  }
+}

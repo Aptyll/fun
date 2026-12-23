@@ -1,3 +1,5 @@
+import { smooth } from '../world/layout';
+
 /** Which breakables stand in a group, as words: 'crate', 'stack' (one crate on another), 'barrel', 'jar', 'bowl'. */
 export type Clutter = 'crate' | 'stack' | 'barrel' | 'jar' | 'bowl';
 
@@ -27,4 +29,13 @@ export interface PropPlan {
   rubble: [x: number, z: number, ry: number, size: number][];
   chests: ChestSpot[];
   puzzles: Puzzle[];
+}
+
+/** 1 on trampled ground around chests, bells and lanterns, fading to 0. Use it to keep grass and shrubs from hiding them. */
+export function around(plan: PropPlan): (x: number, z: number) => number {
+  const spots = [
+    ...plan.chests.map((c) => [c.x + Math.sin(c.ry) * 0.5, c.z + Math.cos(c.ry) * 0.5, 1.8]),
+    ...plan.puzzles.flatMap((p) => p.at.map(([x, z]) => [x, z + 0.2, 1.1])),
+  ];
+  return (x, z) => Math.max(0, ...spots.map(([a, b, r]) => 1 - smooth(r * 0.6, r, Math.hypot(x - a, z - b))));
 }

@@ -1,6 +1,5 @@
-import type { PropPlan } from '../../props/plan';
+import { around, type PropPlan } from '../../props/plan';
 import type { Dresser } from '../../world/dress';
-import { smooth } from '../../world/layout';
 import type { SunPool } from '../../world/light';
 
 /**
@@ -32,12 +31,8 @@ export const FINDS: PropPlan = {
   ],
 };
 
-/** 1 on trampled ground around chests, bells and lanterns, where no grass hides them, fading to 0. */
-export const trodden = (x: number, z: number) => Math.max(0, ...SPOTS.map(([a, b, r]) => 1 - smooth(r * 0.6, r, Math.hypot(x - a, z - b))));
-const SPOTS: [number, number, number][] = [
-  ...FINDS.chests.map((c): [number, number, number] => [c.x + Math.sin(c.ry) * 0.5, c.z + Math.cos(c.ry) * 0.5, 1.8]),
-  ...FINDS.puzzles.flatMap((p) => p.at.map(([x, z]): [number, number, number] => [x, z + 0.2, 1.1])),
-];
+/** Where grass and shrubs leave the finds in view. */
+export const trodden = around(FINDS);
 
 /** Sun on the finds, so light draws the eye to them. */
 export const FIND_POOLS: SunPool[] = [[-17.4, -15.4, 2.6, 0.85], [2.8, 16.8, 2.6, 0.9], [-55.0, -5.6, 3.0, 0.9], [-48.6, -18.8, 2.8, 0.85], [-51.8, -14.2, 2.0, 0.6], [-56.6, -12.6, 1.8, 0.65], [-47.4, -8.0, 1.8, 0.65]];
