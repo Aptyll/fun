@@ -57,6 +57,8 @@ import { Explored } from './game/explored';
 import { Fall } from './game/fall';
 import { Portals } from './game/portals';
 import { atlas, loadAtlas, mapOpen } from './ui/atlas';
+import * as between from './ui/between';
+import { VISTAS } from './ui/vista';
 import { Chart } from './ui/chart';
 import { onSetting, set, settings } from './game/settings';
 import { Hero } from './hero/hero';
@@ -131,7 +133,9 @@ async function start() {
   if (keep) takeTurn(elsewhere); // before anything reads its progress
   else pagesFound.forget();
   const fx = new THREE.Scene();
-  let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
+  const first = MAPS[query.get('map') ?? ''] ?? FIRST;
+  if (!still) loading.begin(first);
+  let world = await World.load(first, pipe);
   const enter = () => { light.reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
   canvas.addEventListener('webglcontextrestored', () => light.reflect(world.map)); // baked on the graphics card, so it goes when the card is taken away
@@ -153,7 +157,7 @@ async function start() {
     const chief = target === boss.now;
     if (target.side === 'enemy' && (chief || !(target as { noLoot?: boolean }).noLoot)) hero.forms.learn(worth(target.health.worth, chief, walk.times(place()).health)); // helpers someone called bring nothing
   });
-  const fall = new Fall(fight, hero, () => portals.carry());
+  const fall = new Fall(fight, hero, eye, () => portals.carry());
   fx.add(hero.effects);
 
   quality.hold(CHOICES.high); // the test viewpoints always show the best
@@ -418,6 +422,7 @@ async function start() {
         travel: (id: string) => travel(MAPS[id]).then(refine),
         walker,
         atlas,
+        between: { ...between, VISTAS },
         ...stills({
           renderer, eye, hero, tick,
           advance(dt, t, want) {

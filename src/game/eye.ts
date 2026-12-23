@@ -40,6 +40,12 @@ export class Eye {
   /** Looks straight at a place on the ground, without gliding there. */
   jump(x: number, z: number, ground = heightAt(x, z)) { this.focus.set(x, eyeline(ground), z); }
 
+  /** Where something standing on the ground is on the page, in pixels: about its middle. */
+  spot(p: THREE.Vector3) {
+    const v = p.clone().setY(p.y + 0.9).project(this.camera);
+    return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
+  }
+
   /** Angle down at the ground in degrees, or the usual one. */
   tilt(degrees?: number) { this.pitch = degrees ? THREE.MathUtils.degToRad(degrees) : PITCH; }
 

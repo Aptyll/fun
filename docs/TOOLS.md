@@ -50,6 +50,7 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | Script | What it shows |
 | --- | --- |
 | `shots.mjs` | Fixed views of a map, for before and after. `--map=bellfrost` for another map |
+| `between.mjs` | Films a change of place: start, portal, gate and fall, or the picture of each land (`views`) |
 | `moves.mjs`, `motion.mjs`, `film.mjs` | The hero: every move frame by frame; starting, stopping, turning and chaining blows; a short film |
 | `worn.mjs`, `arms.mjs` | Gear on the hero in every rarity; each item held, shouldered and lying under its beam |
 | `gear.mjs` | The gear screen with a full bag, in several states and sizes |
