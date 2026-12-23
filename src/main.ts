@@ -7,8 +7,8 @@ import { Quality } from './render/quality';
 import { SunShadow } from './render/shadow';
 import { after, FIRST, MAPS, ROUTE } from './maps';
 import type { MapDef } from './maps/map';
-import { loadAssets, prefetch } from './world/assets';
-import { refine, survive } from './world/refine';
+import { loadAssets, prefetch, spare } from './world/assets';
+import { hurry, letGo, refine, survive } from './world/refine';
 import * as layout from './world/layout';
 import { TELEPORTER } from './world/layout';
 import { WayOn } from './world/way';
@@ -79,7 +79,7 @@ const renderer = (() => {
     throw e;
   }
 })();
-survive(canvas);
+survive(renderer);
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the grade pass encodes to sRGB itself
 renderer.shadowMap.enabled = true;
@@ -301,6 +301,9 @@ async function start() {
     await enemies.enter(next.encounters, tier());
     quests?.enter(world);
     meet();
+    letGo([scene, fx], (kit) => ['hero', 'weapons', 'wear'].includes(kit) || kit.startsWith('worn/')); // what the hero may put on at any moment stays
+    spare(next.skin);
+    if (!still) await hurry(Promise.race([refine(), wait(2500)])); // sharpen what this map brought while the veil is down
     await pipe.warm(scene, fx, camera);
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     home = next.arrive;
