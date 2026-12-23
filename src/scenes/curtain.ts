@@ -10,8 +10,8 @@ const CSS = `
 #stage .dark { position: absolute; inset: 0; background: #050407; opacity: 0; }
 #stage .cut { transition: opacity .38s; }
 #stage .slow { transition: opacity 1.2s; }
-#stage p { position: absolute; left: 50%; bottom: calc(9.5vh + 5.5vh); transform: translateX(-50%); margin: 0; width: min(780px, calc(100vw - 48px)); opacity: 0; transition: opacity 1.1s;
-  font: 400 clamp(20px, 3.3vh, 38px)/1.35 var(--text); text-align: center; text-wrap: balance; text-shadow: 0 1px 3px #000, 0 0 22px #000d, 0 0 44px #000a; }
+#stage p { position: absolute; left: 50%; bottom: 0; height: 9.5vh; display: flex; align-items: center; justify-content: center; transform: translateX(-50%); margin: 0; width: calc(100vw - 440px); opacity: 0; transition: opacity 1.1s;
+  font: 400 clamp(18px, 3.2vh, 40px)/1.25 var(--text); text-align: center; text-wrap: balance; } /* in the lower bar, clear of the picture and of the way to skip */
 #stage p.on { opacity: 1; }
 #stage p.told { transition-duration: .35s; }
 #stage p b { display: block; margin-bottom: .25em; color: #ffd68c; font-size: .74em; font-weight: 600; letter-spacing: .1em; }

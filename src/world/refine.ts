@@ -9,14 +9,16 @@ import * as THREE from 'three';
 import { able, Press, type Use } from './squeeze';
 
 type Slot = 'map' | 'normalMap' | 'emissiveMap' | 'other';
+/** A texture's own bytes, and an <img> of them. */
+export interface Picture { blob: Blob; spare: HTMLImageElement }
 interface Job {
   kit: string; texture: THREE.Texture;
   /** Where the full version is, if the model holds a small copy. */
   url?: string;
-  use: Use; rank: number; small: { image: unknown; format: THREE.AnyPixelFormat }; tries: number; state: 'small' | 'queued' | 'full';
+  use: Use; rank: number; small: { image: HTMLImageElement; blob: Blob; format: THREE.AnyPixelFormat }; tries: number; state: 'small' | 'queued' | 'full';
 }
 
-const KITS = [CLASS.model, 'paving', 'stone', 'trees', 'cliffs', 'machines'], LAST = ['canyon'];
+const KITS = [CLASS.model, 'paving', 'stone', 'trees', 'cliffs', 'machines', 'hearth'], LAST = ['canyon'];
 const RELIEF = 'paving'; // the one kit whose shine picture hides the height of the stone in its red channel, for paving.ts and sand.ts
 const AT_ONCE = 2, PAUSE = 90; // the pause spreads uploads out, so no single frame has to take two
 const TINY = 256; // no point in compressing less
@@ -27,16 +29,23 @@ let press: Press | null = null, turn: Promise<unknown> = Promise.resolve();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Takes charge of a model's texture. `slot` is what it does: colour first, then bumps, then shine and glow. */
-export function later(kit: string, slot: Slot, texture: THREE.Texture, url?: string) {
-  if (jobs.has(texture)) return;
+export function later(kit: string, slot: Slot, texture: THREE.Texture, url?: string, pic?: Picture) {
+  if (!pic || jobs.has(texture)) return;
   if (slot === 'normalMap') texture.format = THREE.RGFormat; // half the memory, and the same shader as the compressed one: z is worked out from the other two
   const near = KITS.indexOf(kit), order = near >= 0 ? near : LAST.includes(kit) ? 20 : 10;
   const job: Job = {
     kit, texture, url, rank: { map: 0, normalMap: 100, emissiveMap: 200, other: 200 }[slot] + order, tries: 0, state: 'small',
-    use: slot === 'normalMap' ? 'bumps' : slot !== 'other' ? 'colour' : kit === RELIEF ? 'relief' : 'shine', small: { image: texture.image, format: texture.format },
+    use: slot === 'normalMap' ? 'bumps' : slot !== 'other' ? 'colour' : kit === RELIEF ? 'relief' : 'shine', small: { image: pic.spare, blob: pic.blob, format: texture.format },
   };
+  texture.onUpdate = () => { texture.onUpdate = null; shed(job); };
   jobs.set(texture, job);
   want(job);
+}
+
+/** Frees the decoded copy, four times the size of the texture's file or more, and leaves the <img> in its place. */
+function shed({ texture: t, small }: Job) {
+  if (t.image instanceof ImageBitmap) t.image.close();
+  t.image = small.image;
 }
 
 function want(job: Job) {
@@ -75,9 +84,9 @@ function run() {
 }
 
 async function sharpen(job: Job) {
-  const { texture: t, small, url, use } = job, from = small.image as HTMLImageElement;
+  const { texture: t, small, url, use } = job, from = small.image;
   if (!url && from.width * from.height < TINY * TINY) return;
-  let source: ImageBitmapSource = from;
+  let source = small.blob;
   if (url) {
     const reply = await fetch(url, { priority: 'low' });
     if (!reply.ok) throw new Error(`HTTP ${reply.status}`);
@@ -100,6 +109,7 @@ async function sharpen(job: Job) {
 /** A texture cannot change size or format in place, so the old one is let go first. */
 function show(job: Job, image: unknown, sent: () => void, packed?: { format: THREE.CompressedPixelFormat; mipmaps: THREE.CompressedTextureMipmap[] }) {
   const { texture: t } = job;
+  if (job.state !== 'full') shed(job);
   t.dispose();
   t.image = image;
   t.format = packed?.format ?? job.small.format;
@@ -113,7 +123,7 @@ function show(job: Job, image: unknown, sent: () => void, packed?: { format: THR
 
 /** Back to the small copy, which is still in ordinary memory. It is sent to the card, and the full one fetched, only if it is drawn again. */
 function soften(job: Job) {
-  if (job.state === 'full') { show(job, job.small.image, () => {}); job.texture.onUpdate = null; } else job.texture.dispose();
+  if (job.state === 'full') show(job, job.small.image, () => {}); else { shed(job); job.texture.dispose(); }
   job.state = 'small';
   job.texture.onUpdate = () => { job.texture.onUpdate = null; want(job); };
 }

@@ -31,7 +31,10 @@ For a conversation, `open(talk, { pauses: false })` lets the world carry on whil
 | `ui-list`, `ui-item`, `ui-small` | Buttons, one under the other. `aria-pressed="true"` marks the chosen one |
 | `ui-row`, `ui-choices`, `ui-slider` | A setting: its name and its control |
 | `ui-key` | A keyboard key in a sentence |
+| `ui-frame` | The brass frame of a window that lies over the world (`import './frame'`). Full-screen views have none. Leave 26 px of room inside |
+| `ui-paper` | Paper for things that are written: tasks, letters, lists of goods |
 
+The frame is one picture cut into nine pieces, so it fits any size from 120 px up. It is modelled in `tools/blender/window.py`, like the portrait's ring.
 Colours and fonts are variables in `src/ui/theme.css`: `--ink`, `--ink-soft`, `--gold`, `--ember`, `--night`, `--brass` (edges), `--plate` (behind the name of a key), `--text`, and `--display` for names of
 screens, places and people. Item rarity keeps its own colours from `src/world/combatfx.ts`.
 
