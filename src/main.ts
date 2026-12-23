@@ -24,6 +24,7 @@ import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { Touch } from './input/touch';
+import { Caption } from './ui/caption';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
 import * as loading from './ui/loading';
@@ -136,7 +137,7 @@ async function start() {
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
-  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);
+  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
   const skills = new SkillRow(hero, [{ move: 'whirl', key: 'Q' }, { move: 'leap', key: 'E' }, { move: 'wave', key: 'R' }], document.querySelector('#health')!);
   let home = spawn; // where the hero comes back after falling
   const fall = new Fall(fight, hero, () => {
@@ -251,6 +252,7 @@ async function start() {
       await wait(450); // the veil closes first
       await travel(next);
       sign.textContent = next.name;
+      caption.arrive(next.name);
       sign.style.opacity = '1';
       setTimeout(() => { sign.style.opacity = '0'; }, 3200);
     } catch (e) {
@@ -353,6 +355,7 @@ async function start() {
     enemies.update(dt, t);
     healthBar.update(dt, t);
     skills.update(dt);
+    caption.update(dt);
     follow(dt);
     if (title) {
       const view = title.update(Math.min(0.1, raw), t);
@@ -374,6 +377,7 @@ async function start() {
       acc = frames = 0;
     }
   };
+  if (!preview) caption.arrive(world.map.name);
   requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); });
 }
 
