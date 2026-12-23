@@ -1,7 +1,7 @@
 // The rule that blows wear down an enemy's balance until it breaks and stands open. See docs/BALANCE-BREAK.md, and combat.mjs for how checks work.
 export default {
   'every big enemy breaks after about one chain of blows, stands open, and finds its feet': async () => {
-    const { hero, fight, enemies, combat } = fun, { spawn } = places.world.map, wrong = [], kinds = ['scrapjaw', 'drumlin', 'floeguard', 'nightbloom', 'prismsnail', 'geodling', 'dunedelver', 'galewing'];
+    const { hero, fight, enemies, combat } = fun, { spawn } = places.world.map, wrong = [], kinds = ['scrapjaw', 'ruinbound', 'drumlin', 'floeguard', 'nightbloom', 'prismsnail', 'geodling', 'dunedelver', 'galewing'];
     await enemies.enter([]);
     enemies.models = { ...enemies.models, ...(await enemies.constructor.fetch([{ waves: [kinds.map((kind) => ({ kind }))] }])) };
     hero.place(spawn.x, spawn.z, 0);

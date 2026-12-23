@@ -21,14 +21,14 @@ const DAY = new THREE.Color(1.0, 0.80, 0.46);
 const LINES = {
   ask: [
     'Come closer, let me feel you. Ah. Warm. I had forgotten warm.',
-    'I taught Tallow to blow glass. Steady hands, frightened heart. Down past the neck of rock now, with every light that would fit in a sack. And no way back out, I think.',
-    'This old tree still holds a little daylight. Turn my three glasses, one to the next, and send it down there. Would you do that, for someone who did wrong?',
+    'I taught Tallow to blow glass. Steady hands, frightened heart.', 'Down past the neck of rock now, with every light that would fit in a sack. And no way back out, I think.',
+    'This old tree still holds a little daylight. Turn my three glasses, one to the next, and send it down there.', 'Would you do that, for someone who did wrong?',
   ],
   going: ['Follow the light to the first glass and turn it till it finds the second. Listen. A true line hums.'],
   lit: 'Oh. There it goes.',
   done: [
     'There. Do you feel that? It’s gone right through, all the way down.',
-    'A woman named Maren sat with me a while. She asked what Tallow was like as a child. Nobody had asked me that.',
+    'A woman named Maren sat with me a while. She told me what Tallow was like as a child. Now, how would she know that?',
     'When you meet Tallow, be strong. Then be kind. In that order, if you must have an order.',
   ],
   thanks: ['Hold still. There. I’ve put a little of that daylight in your blade.'],

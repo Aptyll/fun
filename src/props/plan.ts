@@ -20,6 +20,8 @@ export type Puzzle =
   | { kind: 'bells'; opens: string; at: [x: number, z: number, ry: number][] }
   /** Lanterns that burn for some seconds once struck. All must burn at the same time. */
   | { kind: 'lanterns'; opens: string; at: [x: number, z: number][]; seconds: number }
+  /** The chest stands frozen in a block of ice that takes this many blows. `at` is where to stand for them. */
+  | { kind: 'ice'; opens: string; at: [x: number, z: number][]; blows: number }
   /** Shy night flowers. Each opens while the hero stands still beside it. Blows nearby shut the ones that are not fully open yet. */
   | { kind: 'moonflowers'; opens: string; at: [x: number, z: number][] }
   /** Light from a shining crystal at `from`, led on by crystals that turn a sixth of the way round when struck. `turns` is how many strikes each is away from right. */
