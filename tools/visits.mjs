@@ -100,14 +100,14 @@ export async function visits({ browser, serve, check, must }) {
     await old.waitForFunction(() => window.fun?.loot && document.querySelector('#veil')?.classList.contains('gone'), null, { timeout: 90000 });
     const before = await has(old);
     await old.close({ runBeforeUnload: false });
-    const now = await open('&hearthwick');
+    const now = await open('');
     must(await has(now) === before, `It was ${before}, and now it is ${await has(now)}`);
     await now.evaluate(() => { [...document.querySelectorAll('[data-screen="title"] button')].find((b) => /^Continue/.test(b.textContent)).click(); });
     await now.waitForFunction(() => !document.querySelector('[data-screen="title"]:not(.leaving)') && !fun.stage.on, null, { timeout: 60000 });
     const x = await now.evaluate(() => fun.hero.pos.x);
     must(x < 12, `They woke in the orchard, at ${x.toFixed(0)}`);
     await now.close({ runBeforeUnload: false });
-    const there = await open('&hearthwick&map=hearthwick');
+    const there = await open('&map=hearthwick');
     const story = await there.evaluate(async () => {
       await fun.quests.everyone();
       const { lamp } = fun.world.village;

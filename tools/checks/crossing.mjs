@@ -1,5 +1,4 @@
 // Bridges between lands: each can be walked to from where the hero arrives, leads into the mist, and brings the walker ashore on the bridge of the land it leads to.
-export const query = 'hearthwick'; // the village and the ways to it, before it opens to everybody
 
 export default {
   'every bridge can be reached and leads to a land with a bridge back': async () => {
