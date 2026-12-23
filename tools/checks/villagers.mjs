@@ -43,9 +43,11 @@ export default {
   },
   'a father and his daughter can hold each other': async () => {
     const { Villager, cast: { corin, posy }, at, run, end } = await people(), wrong = [], { x, z } = corin.pos;
-    posy.place(x, z + Villager.closeness(corin, posy), Math.PI);
+    corin.place(x, z, 1.2); posy.place(x, z + 2, Math.PI); // she comes the last steps alone, and he turns to her
     corin.embrace(posy);
-    run({ update: (dt) => { corin.update(dt); posy.update(dt); } }, 2);
+    run({ update: (dt) => { corin.update(dt); posy.update(dt); } }, 5);
+    const apart = Math.hypot(posy.pos.x - corin.pos.x, posy.pos.z - corin.pos.z), close = Villager.closeness(corin, posy);
+    if (Math.abs(apart - close) > 0.1) wrong.push(`Posy stops ${apart.toFixed(2)} m from her father instead of ${close.toFixed(2)}`);
     for (const [a, b] of [[corin, posy], [posy, corin]]) for (const h of ['handL', 'handR']) {
       const d = at(a, h).distanceTo(at(b, 'chest'));
       if (d > 0.4) wrong.push(`${a.def.name}'s ${h} is ${d.toFixed(2)} m from ${b.def.name}`);
