@@ -120,7 +120,7 @@ def hush(seconds, start, end, seed): return low(air(seconds, start, end, seed), 
 
 # ---------------------------------------------------------------- Rustling: marimba and twigs, light and quick
 def twig(k): return low(cut(bend(skip(src('step-twigs'), [.0, .38][k % 2]), -3 + 2 * (k % 3)), .09), 3600)
-def leaves(k, seconds): return low(high(cut(bend(skip(src('step-leaves'), .04 + .07 * (k % 5)), -7), seconds), 200), 2000)
+def leaves(k, seconds, pitch=0): return low(high(cut(bend(skip(src('step-leaves'), .04 + .07 * (k % 5)), -7 + pitch), seconds), 200), 2000)
 def bar(note, seconds=.4): return bell('marimba', note, seconds)
 
 
