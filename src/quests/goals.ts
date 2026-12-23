@@ -13,13 +13,13 @@ const free = (boss: string) => found.has(`boss/${boss}`);
 /** One for each land, from what is saved. Every step has a line, also the first, because a player may walk past the one who would explain it. */
 const GOALS: Record<string, [id: string, next: (p: Progress) => Goal | null]> = {
   bellfrost: ['bell', ({ step, found: home }) => [
-    goal('Talk to Ansel, the bear by the cabin', 'He used to ring the bell that called people home.'),
+    goal('Talk to Ansel, the big man by the cabin', 'He used to ring the bell that called people home.'),
     goal('Strike the great bell, across the ice', 'Travellers are lost in the snow, and the bell is all they can follow.'),
     goal(`Keep the bell ringing (${home.length} of 4 are here)`, 'The lost only walk while they can hear it.'),
     goal('Go back to Ansel at the cabin', 'Everyone is in from the snow.'),
   ][step] ?? goal('Travel on to Moonwater Gardens', 'Water is shut in there while others go thirsty.')],
   moonwater: ['water', ({ step, found: open }) => [
-    goal('Talk to Hester, the heron by the lily pool', 'Her garden is drowning, and nobody below it has water.'),
+    goal('Talk to Hester, the gardener by the lily pool', 'Her garden is drowning, and nobody below it has water.'),
     goal(`Open the water gates (${open.length} of 3)`, 'The water kept here belongs to everyone down the valley.'),
     goal('Go back to Hester by the lily pool', 'The water is running again.'),
   ][step] ?? goal('Travel on to Golden Reach', 'A ship turned back there for a family, and never got home.')],
@@ -32,7 +32,7 @@ const GOALS: Record<string, [id: string, next: (p: Progress) => Goal | null]> = 
   glasswood: ['glass', ({ step }) => {
     if (free('snuffer')) return null;
     return [
-      goal('Talk to Umber, the old mole by the spring', 'She taught Tallow, who took the light from the road.'),
+      goal('Talk to Umber, the old glassblower by the spring', 'She taught Tallow, who took the light from the road.'),
       goal('Turn the three glasses to pass the daylight on', 'Umber wants to send Tallow a little light, in the dark down there.'),
       goal('Go back to Umber by the spring', 'The daylight has reached Tallow.'),
     ][step] ?? goal('Face the Great Snuffer, deep in the cave', 'Tallow sits inside it with all the light of the road.');

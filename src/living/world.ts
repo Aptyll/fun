@@ -31,7 +31,7 @@ export function create(seed: number): Living {
     w.villages.push({ lit: false, won: false, heart: 0, whyHeart: -1, stock: [0, 0, 0, 0, 0], short: none(), bare: none(), hoard: -1, shut: -1, sick: 0, whySick: -1, broken: 0, whyBroken: -1, good: 0, feast: -999, raided: -999, whyGone: -1, tie: [0, 0, 0, 0, 0], whyTie: none(), thanks: 0, whyThanks: -1 });
     w.wilds.push({ small: MANY * (0.4 + 0.5 * chance(w, 'small', v)), fear: 0.2, whyFear: -1, freed: false, whySmall: -1 });
     const dear = DEAR.filter((d) => d.village === v), left = [...FOLK];
-    for (const d of dear) { const i = left.indexOf(d.trade); if (i >= 0) left.splice(i, 1); Object.assign(born(w, v, d.trade), { name: d.name, animal: d.animal, trait: d.trait, dear: true, she: ['Nell', 'Posy', 'Isolde', 'Hester', 'Tamsin'].includes(d.name) }); w.names--; }
+    for (const d of dear) { const i = left.indexOf(d.trade); if (i >= 0) left.splice(i, 1); Object.assign(born(w, v, d.trade), { name: d.name, trait: d.trait, dear: true, she: ['Nell', 'Posy', 'Isolde', 'Hester', 'Tamsin'].includes(d.name) }); w.names--; }
     for (const t of left) born(w, v, t);
     const mine = w.people.filter((p) => p.home === v);
     for (const d of dear) if (d.kin) { const a = mine.find((p) => p.name === d.name)!, b = mine.find((p) => p.name === d.kin); if (b) a.kin = b.id; }

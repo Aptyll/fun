@@ -4,7 +4,7 @@ import type { Temper, Trade, Trait } from './cast';
 // One step is a "day", about three minutes of PLAY. Nothing moves while the game is closed.
 
 export interface Person {
-  id: number; name: string; she: boolean; animal: string; trade: Trade; trait: Trait;
+  id: number; name: string; she: boolean; trade: Trade; trait: Trait;
   /** What a maker makes: they keep the skill wherever they go. */
   makes: number;
   home: number; born: number;

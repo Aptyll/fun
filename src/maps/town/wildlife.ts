@@ -1,6 +1,6 @@
 import type { WildlifePlan } from '../../wildlife';
 
-/** Only birds and small winged things: foxes, hares and badgers are the neighbours here. Doves wait round the supper table for crumbs. None of them come before the lamp is lit. */
+/** Only birds and small winged things. Doves wait round the supper table for crumbs. None of them come before the lamp is lit. */
 export const WILDLIFE: WildlifePlan = {
   flocks: [
     { kind: 'dove', n: 8, spots: [[2.6, 7.6], [-14, 3.4], [16.4, -1.6], [9, -21]], r: 1.4 },

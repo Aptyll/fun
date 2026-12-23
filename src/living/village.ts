@@ -1,4 +1,4 @@
-import { BREAD, CLOTH, GLASS, GOODS, IRON, LANDS, MEDICINE, N, animalOf, nameOf, TRAITS, type Trade } from './cast';
+import { BREAD, CLOTH, GLASS, GOODS, IRON, LANDS, MEDICINE, N, nameOf, TRAITS, type Trade } from './cast';
 import { chance, clamp } from './chance';
 import { find, fresh, tell, when } from './chronicle';
 import type { Happening, Living, Person, Village } from './state';
@@ -168,7 +168,7 @@ export function light(w: Living, v: number, id: number) {
 /** Someone new. */
 export function born(w: Living, v: number, trade: Trade): Person {
   const id = w.people.length, k = w.names++;
-  const p: Person = { arrived: w.day, id, name: nameOf(k, Math.abs(w.seed) % 47), she: k % 2 === 0, animal: animalOf(chance(w, 'animal', id)), trade, trait: TRAITS[Math.floor(chance(w, 'trait', id) * TRAITS.length)], makes: v, home: v, born: v, at: 'home', wild: -1, kin: -1,
+  const p: Person = { arrived: w.day, id, name: nameOf(k, Math.abs(w.seed) % 47), she: k % 2 === 0, trade, trait: TRAITS[Math.floor(chance(w, 'trait', id) * TRAITS.length)], makes: v, home: v, born: v, at: 'home', wild: -1, kin: -1,
     hurt: 0, bond: 0, why: -1, dear: false, met: false, since: w.day, followed: false, packing: 0 };
   w.people.push(p);
   return p;

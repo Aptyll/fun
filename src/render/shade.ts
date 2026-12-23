@@ -36,11 +36,12 @@ export function joinShade(parts: THREE.BufferGeometry[]): THREE.BufferAttribute 
 /** Makes a moving mesh throw a shadow, from its stand-in where it has one. */
 export function casts<T extends THREE.Mesh>(m: T): T {
   m.castShadow = true;
-  const g = m.geometry as THREE.BufferGeometry, shade = shadeOf(g), whole = g.index;
+  const g = m.geometry as THREE.BufferGeometry, shade = shadeOf(g);
+  let whole = g.index;
   if (!shade || !whole) return m;
   g.userData.shade = shade; // tools/budget.mjs counts by it
   // each kind of shader keeps its own note of where a shape's data lies, so changing the triangles only for the shadow costs nothing
-  m.onBeforeShadow = () => { g.index = shade; };
+  m.onBeforeShadow = () => { whole = g.index; g.index = shade; };
   m.onAfterShadow = () => { g.index = whole; };
   return m;
 }

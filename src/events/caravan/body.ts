@@ -18,7 +18,7 @@ export type Mood = 'walk' | 'cower' | 'cheer' | 'camp';
 
 /** Someone on two short legs who keeps a place beside the wagon. */
 interface Walker {
-  name: 'otter' | 'goose'; /** Metres one stride of both legs covers. */ stride: number; /** Beside the wagon in its own directions, and where they look: an angle from its heading, or null for where they go. */ spots: Record<Mood, [x: number, z: number, look: number | null]>;
+  name: 'guide' | 'cook'; /** Metres one stride of both legs covers. */ stride: number; /** Beside the wagon in its own directions, and where they look: an angle from its heading, or null for where they go. */ spots: Record<Mood, [x: number, z: number, look: number | null]>;
   at: THREE.Vector3; heading: number; step: number; pace: number; low: number; /** Metres it keeps closer to the wagon than usual, past something in its way. */ tuck: number;
 }
 
@@ -38,8 +38,8 @@ export class CaravanBody extends Puppet {
   private now = { tilt: 0, fall: 0, jolt: 0, jolting: 0, low: 0, sway: 0, swaying: 0, nod: 0 };
   private rolled = 0; private oxStep = 0; private pace = 0;
   readonly walkers: Walker[] = [
-    { name: 'otter', stride: 0.62, spots: { walk: [1.95, 1.5, null], cower: [1.32, -0.35, 1.9], cheer: [1.9, 1.35, 1.2], camp: [1.62, 1.35, 1.3] }, at: V(), heading: 0, step: 0, pace: 0, low: 0, tuck: 0 },
-    { name: 'goose', stride: 0.5, spots: { walk: [-1.85, -0.7, null], cower: [-1.3, -0.2, -1.9], cheer: [-1.7, 0.4, -1.4], camp: [1.75, -1.5, 1.7] }, at: V(), heading: 0, step: 2, pace: 0, low: 0, tuck: 0 },
+    { name: 'guide', stride: 0.95, spots: { walk: [1.95, 1.5, null], cower: [1.32, -0.35, 1.9], cheer: [1.9, 1.35, 1.2], camp: [1.62, 1.35, 1.3] }, at: V(), heading: 0, step: 0, pace: 0, low: 0, tuck: 0 },
+    { name: 'cook', stride: 0.57, spots: { walk: [-1.85, -0.7, null], cower: [-1.3, -0.2, -1.9], cheer: [-1.7, 0.4, -1.4], camp: [1.75, -1.5, 1.7] }, at: V(), heading: 0, step: 2, pace: 0, low: 0, tuck: 0 },
   ];
 
   constructor(kit: Kit, joints: Joints) {
@@ -168,16 +168,16 @@ export class CaravanBody extends Puppet {
   }
 
   private walk(w: Walker, t: number, go: number, breath: number, glad: number) {
-    const { rest, M, now } = this, otter = w.name === 'otter', duck = now.low, hop = glad * (1 - go) * Math.abs(Math.sin(t * (otter ? 5.2 : 6.3))), waddle = Math.sin(w.step * Math.PI * 2);
-    M[w.name].compose(w.at.clone().setY(w.at.y + rest[w.name].y + go * 0.02 * Math.cos(w.step * Math.PI * 4) - duck * 0.07 + hop * 0.12), new THREE.Quaternion().setFromAxisAngle(Y, w.heading).multiply(E(0.05 * go + duck * 0.22 + 0.012 * breath, 0.07 * waddle * go, (otter ? 0.055 : 0.10) * waddle * go)), ONE);
-    this.hang(`${w.name}Head`, E(duck * 0.22 - glad * 0.12 + 0.03 * breath, (1 - go) * (1 - duck) * 0.45 * Math.sin(t * 0.7 + (otter ? 0 : 2)) + duck * 0.4 * Math.sin(t * 2.7), -0.05 * waddle * go));
-    if (otter) this.hang('otterArm', E(0.05 * waddle * go - hop * 0.4, 0, 0.04 * Math.sin(t * 1.3) - glad * 0.10));
+    const { rest, M, now } = this, guide = w.name === 'guide', duck = now.low, hop = glad * (1 - go) * Math.abs(Math.sin(t * (guide ? 5.2 : 6.3))), waddle = Math.sin(w.step * Math.PI * 2);
+    M[w.name].compose(w.at.clone().setY(w.at.y + rest[w.name].y + go * 0.02 * Math.cos(w.step * Math.PI * 4) - duck * 0.07 + hop * 0.12), new THREE.Quaternion().setFromAxisAngle(Y, w.heading).multiply(E(0.05 * go + duck * 0.22 + 0.012 * breath, 0.07 * waddle * go, (guide ? 0.030 : 0.060) * waddle * go)), ONE);
+    this.hang(`${w.name}Head`, E(duck * 0.22 - glad * 0.12 + 0.03 * breath, (1 - go) * (1 - duck) * 0.45 * Math.sin(t * 0.7 + (guide ? 0 : 2)) + duck * 0.4 * Math.sin(t * 2.7), -0.05 * waddle * go));
+    if (guide) this.hang('guideArm', E(0.05 * waddle * go - hop * 0.4, 0, 0.04 * Math.sin(t * 1.3) - glad * 0.10));
     for (const [n, off] of [['L', 0], ['R', 0.5]] as const) {
       const [swing, lift] = this.leg(w.step + off, 0.55);
-      this.hang(`${w.name}${n}`, E(-swing * (otter ? 0.40 : 0.36) * go + duck * -0.25, 0, 0), V(0, lift * 0.07 * go + duck * 0.05, 0));
+      this.hang(`${w.name}${n}`, E(-swing * (guide ? 0.40 : 0.36) * go + duck * -0.25, 0, 0), V(0, lift * 0.07 * go + duck * 0.05, 0));
     }
   }
 
   /** The flame of a lamp, in the world. */
-  flame(n: string) { return n === 'otterArm' ? this.point(n, -0.11, 0.60, 0.65) : n === 'great' ? this.point('wagon', 0, 1.52, -0.12) : this.point(n, 0, -0.16, 0); }
+  flame(n: string) { return n === 'guideArm' ? this.point(n, -0.11, 0.53, 0.65) : n === 'great' ? this.point('wagon', 0, 1.52, -0.12) : this.point(n, 0, -0.16, 0); }
 }

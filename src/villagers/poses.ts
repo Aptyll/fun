@@ -2,7 +2,7 @@
 export interface Pose {
   hip: number[]; hipR: number[]; spine: number[]; head: number[];
   armL: number[]; armR: number[]; wristL: number[]; wristR: number[]; elbow: number[];
-  footL: number[]; footR: number[]; knees: number[]; tail: number[];
+  footL: number[]; footR: number[]; knees: number[];
   /** 0 to 1 for each hand (left, right): goes along with the head instead of the chest, for hands on a face. */
   ride: number[];
 }
@@ -10,7 +10,7 @@ export type Part = keyof Pose;
 const REST: Pose = {
   hip: [0, 0, 0], hipR: [0, 0, 0], spine: [0.02, 0, 0], head: [0, 0, 0],
   armL: [0.30, -0.88, 0.10], armR: [0.30, -0.88, 0.10], wristL: [0, 0, 0], wristR: [0, 0, 0], elbow: [0, 0],
-  footL: [0, 0, 0, 0], footR: [0, 0, 0, 0], knees: [0], tail: [0, 0], ride: [0, 0],
+  footL: [0, 0, 0, 0], footR: [0, 0, 0, 0], knees: [0], ride: [0, 0],
 };
 export const PARTS = Object.keys(REST) as Part[];
 export const rest = (): Pose => Object.fromEntries(PARTS.map((k) => [k, [...REST[k]]])) as unknown as Pose;
@@ -56,6 +56,11 @@ export const GESTURES = {
   cheer: { length: 1.7, into: 0.18, keys: [{ t: 0, armR: [0.30, 0.90, 0.16], armL: [0.30, 0.90, 0.16], spine: [-0.10, 0, 0], head: [-0.20, 0, 0] }], shake: [['armR', 1, 0.10, 3], ['armL', 1, 0.10, 3]] },
   up: { length: 2.2, into: 0.5, keys: [{ t: 0, head: [-0.34, 0, 0], spine: [-0.06, 0, 0] }] },
   sigh: { length: 2.2, into: 0.5, out: 0.7, keys: [{ t: 0, spine: [-0.10, 0, 0], head: [-0.05, 0, 0] }, { t: 0.4, spine: [0.16, 0, 0], head: [0.24, 0, 0], hip: [0, -0.02, 0] }], shut: [0.3, 0.7] },
+  // people of the road and the later lands
+  hush: { length: 2.6, into: 0.5, keys: [{ t: 0, armR: 'mouth', elbow: [0, 0.15], head: [0.10, 0, 0], spine: [0.08, 0, 0] }], shake: [['head', 1, 0.10, 0.5]] },
+  salute: { length: 2.0, into: 0.18, out: 0.25, keys: [{ t: 0, armR: 'brow', elbow: [0, 0.95], spine: [-0.07, 0, 0], head: [-0.05, 0, 0] }] },
+  welcome: { length: 2.6, into: 0.45, out: 0.5, keys: [{ t: 0, armR: [0.80, -0.10, 0.52], wristR: [-0.4, 0, 0], spine: [0.26, -0.10, 0], head: [0.16, 0, 0.05] }] },
+  hearken: { length: 3.6, into: 0.6, out: 0.7, keys: [{ t: 0, armR: 'eye', elbow: [0, 0.55], head: [-0.06, -0.30, -0.22], spine: [0.05, -0.12, -0.05] }] },
 } satisfies Record<string, Move>;
 export type Gesture = keyof typeof GESTURES;
 
