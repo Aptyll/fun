@@ -18,6 +18,7 @@ ice
 glasswood
 gatewarden
 snuffer
+bellwether
 heron
 millstone
 harbourmaster

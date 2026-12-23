@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLOCKERS, edgeDist, heightAt, LEDGES, pathDist, TELEPORTER } from '../world/layout';
+import { BLOCKERS, edgeDist, heightAt, LEDGES, pathDist, SHEET, TELEPORTER } from '../world/layout';
 
 const LEVEL = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 /** The ground a ray points at, such as the mouse's. Maps with ledges are searched from the top down, so the shelf below a rim can be pointed at; elsewhere the ground counts as level. */
@@ -17,7 +17,7 @@ export function underRay(ray: THREE.Ray, out: THREE.Vector3): boolean {
 export function floorAt(x: number, z: number) {
   const d = Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]);
   if (d < 2.7) return heightAt(...TELEPORTER) + 0.12 + (d < 1.1 ? 0.38 : 0.5);
-  return heightAt(x, z) + (pathDist(x, z) < 0 ? 0.08 : 0.02);
+  return Math.max(SHEET, heightAt(x, z) + (pathDist(x, z) < 0 ? 0.08 : 0.02));
 }
 
 /** Moves a body over the ground: around props and `bodies`, and along the cliff edge instead of over it. */

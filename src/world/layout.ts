@@ -13,6 +13,8 @@ export interface Layout {
   teleporter: P2;
   /** Reshapes the gentle rolling ground every map has, whose height here is `h`: lakes, drifts, banks. Keep paving level. */
   relief?(x: number, z: number, h: number): number;
+  /** Height of ice over the hollows, which bears whoever walks there. It holds for the whole map, so a map with ice can have no ledge below it. */
+  ice?: number;
   /** Ground that hangs outside the outline at its own height, such as a shelf below the rim. It must overlap the outline where the way in is, and stay 2 m or more off it elsewhere, so a wall fits between. */
   ledges?: Ledge[];
 }
@@ -39,11 +41,13 @@ export let TELEPORTER: P2 = [0, 0];
 export let OUTLINE: P2[] = [];
 let PLAZAS: Layout['plazas'] = [];
 let relief: Layout['relief'];
+/** Nobody stands lower than this. */
+export let SHEET = -Infinity;
 /** The ledges of this map: their smoothed outlines, and boxes that say quickly when a point is far from one. */
 export let LEDGES: (Ledge & { ring: P2[]; lines: Lines; box: [number, number, number, number] })[] = [];
 
 export function useLayout(l: Layout) {
-  TELEPORTER = l.teleporter;
+  TELEPORTER = l.teleporter; SHEET = l.ice ?? -Infinity;
   OUTLINE = catmull(l.outline, true, 6);
   PLAZAS = l.plazas;
   rim = ringOf(OUTLINE);

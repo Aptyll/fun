@@ -139,10 +139,13 @@ export abstract class Boss<C extends string = string> implements Fighter {
     return this.s.fight.strike(this.s.hero, { from: this, kind, damage: damage * DIFFICULTY.bossHarm * this.harm, push, power });
   }
 
+  /** Colour of what it kicks up, where that is not stone dust. */
+  protected readonly dust?: THREE.Color;
+
   /** The ground takes the blow whether or not the hero does. */
   protected thud(at: THREE.Vector3, reach: number, power: number) {
     const { fx } = this.s;
-    fx.billow(at, reach, Math.round(8 + reach * 5));
+    fx.billow(at, reach, Math.round(8 + reach * 5), this.dust);
     fx.impact(at.clone().setY(at.y + 0.25), { dir: V(0, 1, 0), surface: 'stone', power, floor: at.y });
     fx.jolt(V(0, -2.4 * power, 0.8 * power));
   }
