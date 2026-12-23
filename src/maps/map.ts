@@ -38,26 +38,32 @@ export interface Mood {
   fog?: THREE.Color;
 }
 
-/** One place in the game. Add it to src/maps/index.ts and point a neighbour's `leadsTo` at it. */
+/** One place in the game. Add it to the list in src/maps/index.ts. */
 export interface MapDef {
   id: string;
   name: string;
   /** Shown while the map loads. */
   loading: string;
-  /** Where the teleporter goes. */
-  leadsTo: string;
   layout: Layout;
   /** Area covered by ground, and the wider area the sun map covers so tall things are lit too. */
   bounds: Rect; sunRect: Rect;
   /** Start of a new game, and where the hero steps off the teleporter. */
   spawn: { x: number; z: number; heading: number }; arrive: { x: number; z: number; heading: number };
-  /** The first three lamps also glow in the mist. */
+  /** Lamp posts. The first three lights also glow in the mist. */
   lamps: Lamp[];
+  /** How far the light hangs from the foot of a lamp or lantern, sideways and up. Left out, it fits the iron lamp in the machines kit. */
+  lampReach?: [number, number];
+  /** Other warm lights: x, height above ground, z. */
+  fires?: [number, number, number][];
   pools: SunPool[];
   /** Coloured light on the ground without real lights: blossoms, crystals, embers. */
   glowPools?: GlowPool[];
   ground: GroundPaint;
+  /** Average linear brightness of the ground texture, if the skin brings its own. */
+  soilMean?: number;
   mood: Mood;
+  /** Direction the hero's bright edge light comes from. Best on the sun's side, a little behind. */
+  edgeFrom?: [number, number, number];
   /** How the light changes over time. Left out, the map keeps `mood` for good. */
   sky?: SkyPlan;
   /** More standing lamps, lit through `lanternPower`. The map places the models itself. */
@@ -68,4 +74,6 @@ export interface MapDef {
   build(A: Assets): THREE.Object3D[];
   /** Extra objects for the glow layer, drawn after the mist: water, falls, light. `pipe.soft` holds the finished world's depth and colour. */
   air?(A: Assets, pipe: Pipeline): THREE.Object3D[];
+  /** Called every frame with the hero's position. */
+  live?(dt: number, hero: THREE.Vector3): void;
 }

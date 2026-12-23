@@ -12,8 +12,8 @@ export type GlowPool = readonly [number, number, number, THREE.Color];
 const PER_M = 2;
 
 /** Bakes the pools (red) and the lanterns' glow (green) and how far ground fog reaches past the rim (blue) into one small map, so any number of them costs a single texture read. */
-export function sunMap(pools: readonly SunPool[], [MIN_X, MIN_Z, W, D]: Rect, lanterns: readonly Lamp[] = []): THREE.DataTexture {
-  const w = W * PER_M, h = D * PER_M, px = new Uint8Array(w * h * 4), heads = lanterns.map(lampHead);
+export function sunMap(pools: readonly SunPool[], [MIN_X, MIN_Z, W, D]: Rect, lanterns: readonly Lamp[] = [], reach?: [number, number]): THREE.DataTexture {
+  const w = W * PER_M, h = D * PER_M, px = new Uint8Array(w * h * 4), heads = lanterns.map((l) => lampHead(l, reach));
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = MIN_X + (i + 0.5) / PER_M, z = MIN_Z + (j + 0.5) / PER_M;
     // ragged edges, like light through leaves rather than a spotlight

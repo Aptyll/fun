@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Pipeline } from './render/pipeline';
 import { U } from './render/material';
-import { FIRST, MAPS } from './maps';
+import { after, FIRST, MAPS } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets } from './world/assets';
 import { TELEPORTER } from './world/layout';
@@ -18,6 +18,7 @@ import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
 import { Input } from './input/input';
+import { Touch } from './input/touch';
 import { HealthBar } from './ui/healthbar';
 import * as loading from './ui/loading';
 import { back, busy, onScreens, paused } from './ui/screens';
@@ -126,6 +127,7 @@ async function start() {
 
   // --- input: every device reports to `input`, and the game reads from it
   const input = new Input();
+  input.add(new Touch(input, canvas));
   input.add(new Desktop(input, canvas, camera));
   onScreens(() => { input.paused = busy(); });
   input.on('pause', back);
@@ -147,7 +149,10 @@ async function start() {
     if (e.code === 'Digit4') hero.act('fall');
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
-  let zoomTo = 1;
+  const comfortable = () => (input.device === 'touch' && innerHeight < 500 ? 0.75 : 1); // closer on a phone held sideways, where everything is small
+  let zoomTo = comfortable();
+  addEventListener('resize', () => { if (input.device === 'touch') zoomTo = comfortable(); });
+  zoom = zoomTo;
 
   const follow = (dt: number) => {
     const k = 1 - Math.exp(-5.5 * dt);
@@ -166,7 +171,7 @@ async function start() {
     kick.copy(combat.kick);
     U.uTime.value = t;
     U.uHero.value.copy(hero.pos);
-    world.update(t);
+    world.update(dt, t, hero.pos);
     shine(world.sky.live);
     aim();
     pipe.render(scene, fx, camera, focus);
@@ -187,7 +192,7 @@ async function start() {
     focus.set(hero.pos.x, 0.8, hero.pos.z);
   };
   const jump = async () => {
-    const next = MAPS[world.map.leadsTo];
+    const next = after(world.map);
     travelling = true;
     sign.style.opacity = '0';
     loading.lower(next.loading);
@@ -208,10 +213,10 @@ async function start() {
     loading.lift();
   };
   const portal = (dt: number) => {
-    if (preview || world.map.leadsTo === world.map.id) return;
+    if (preview || after(world.map) === world.map) return;
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7;
     if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
-    if (on && world.charge === 0) { sign.textContent = `To ${MAPS[world.map.leadsTo].name}`; sign.style.opacity = '1'; }
+    if (on && world.charge === 0) { sign.textContent = `To ${after(world.map).name}`; sign.style.opacity = '1'; }
     if (!on && armed && world.charge > 0) sign.style.opacity = '0';
     world.charge = THREE.MathUtils.clamp(world.charge + (on ? dt / 1.5 : -dt * 2), 0, 1);
     if (world.charge === 1) void jump();
@@ -260,7 +265,7 @@ async function start() {
 
   mixer.listen();
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { hero, mixer, music, input } });
+  if (query.has('debug')) Object.assign(window, { fun: { hero, mixer, music, input, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false, drawn = 0;

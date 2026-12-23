@@ -33,7 +33,7 @@ const mood: Mood = {
 
 /** An autumn cliff ruin above violet mist: rust, straw and amber against cold purple. */
 export const autumn: MapDef = {
-  id: 'autumn', name: 'Amber Cliffs', loading: 'Gathering leaves', leadsTo: 'autumn',
+  id: 'autumn', name: 'Amber Cliffs', loading: 'Gathering leaves',
   layout: LAYOUT, bounds: [-66, -30, 84, 58], sunRect: [-72, -36, 112, 72],
   spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 4.4, z: -2.6, heading: 4.9 },
   lamps: LAMPS, pools: SUN_POOLS, ground,
