@@ -35,7 +35,7 @@ export const PLAN: { moves: Partial<Record<MoveName, number>>; speed: number; re
 ];
 /** Metres from a dark lamp at which the hero lights it, and seconds the machine is dazzled once all three burn. */
 export const LAMP = { reach: 1.5, dazzle: 5.2 };
-/** How hard the horn pulls, in metres a second. The hero runs at 5.6. */
+/** How hard the horn pulls, in metres a second. The hero runs at 7. */
 export const PULL = [2.8, 2.8, 3.4];
 
 export const PLACE = {

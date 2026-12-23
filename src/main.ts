@@ -236,12 +236,12 @@ async function start() {
   let zoomTo = 1;
 
   const follow = (dt: number) => {
-    const k = 1 - Math.exp(-5.5 * dt), lean = boss.lean();
+    const k = 1 - Math.exp(-7 * dt), lean = boss.lean();
     // with the gear screen open the hero stands close, in the part of the picture it leaves free, facing the player
     const near = screen.open ? 0.34 : zoomTo, aside = screen.open ? screen.cover * DIST * near * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect : 0;
     if (screen.open && !hero.doing) hero.heading += Math.atan2(Math.sin(0.3 - hero.heading), Math.cos(0.3 - hero.heading)) * k;
-    focus.x += (hero.pos.x + hero.vel.x * 0.18 + (screen.open ? aside : lean.x) - focus.x) * k;
-    focus.z += (hero.pos.z + hero.vel.z * 0.18 + (screen.open ? 0 : lean.z) - focus.z) * k;
+    focus.x += (hero.pos.x + hero.vel.x / 7 + (screen.open ? aside : lean.x) - focus.x) * k;
+    focus.z += (hero.pos.z + hero.vel.z / 7 + (screen.open ? 0 : lean.z) - focus.z) * k;
     focus.y = 0.8;
     zoom += (near - zoom) * k;
     pitch += ((screen.open ? CLOSE : PITCH) - pitch) * k;
