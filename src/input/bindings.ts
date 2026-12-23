@@ -2,7 +2,7 @@ import { onSetting, set, settings } from '../game/settings';
 import { BTN } from './pad';
 import type { Action } from './input';
 
-/** Everything a key or mouse button can do. `walkTo` walks towards the mouse, `stand` keeps the hero in place while held, `mute` turns all sound off and on. */
+/** Everything a key or mouse button can do. `walkTo` walks towards the mouse and attacks what it points at, `stand` keeps the hero in place while held, `mute` turns all sound off and on. */
 export type KeyUse = Action | 'up' | 'down' | 'left' | 'right' | 'walkTo' | 'stand' | 'mute';
 
 type Table<U extends string, C> = Record<U, readonly C[]>;
@@ -70,9 +70,9 @@ export class Bindings<U extends string, C extends string | number> {
 /** Keys by position on the board (`KeyboardEvent.code`), mouse buttons as Mouse0 (left), Mouse1 (wheel), Mouse2 (right), Mouse3 and Mouse4 (side). */
 export const keys = new Bindings<KeyUse, string>({
   walkTo: ['Mouse0'], up: ['KeyW', 'ArrowUp'], left: ['KeyA', 'ArrowLeft'], down: ['KeyS', 'ArrowDown'], right: ['KeyD', 'ArrowRight'],
-  attack: ['Mouse2', 'Digit1'], dodge: ['Space'], skill1: ['KeyQ'], skill2: ['KeyE'], skill3: ['KeyR'],
+  attack: ['KeyF'], dodge: ['Space'], skill1: ['Mouse2'], skill2: ['Digit1'], skill3: ['Digit2'],
   interact: ['KeyT'], inventory: ['KeyI', 'KeyC'], map: ['Tab', 'KeyM'], forms: ['KeyK'], stand: ['ShiftLeft'], mute: ['KeyN'], pause: [],
-}, ['KeyG', 'KeyH', 'KeyV', 'KeyB', 'KeyZ', 'KeyX', 'KeyJ', 'KeyL', 'KeyO', 'KeyP'], 'keys', (c): c is string => typeof c === 'string' && usableKey(c), (u, i) => i > 0 && u !== 'attack');
+}, ['KeyQ', 'KeyE', 'KeyR', 'KeyG', 'KeyH', 'KeyV', 'KeyB', 'KeyZ', 'KeyX', 'KeyJ', 'KeyL', 'KeyO', 'KeyP'], 'keys', (c): c is string => typeof c === 'string' && usableKey(c), (_, i) => i > 0);
 
 /** Controller buttons by position. Pause and the d-pad stay where they are, so the menus always work. */
 export const buttons = new Bindings<Action, number>({
