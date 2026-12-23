@@ -83,8 +83,9 @@ function skin(model: Model, flash: { value: number }) {
 
 export interface Part { bone: THREE.Bone; rest: THREE.Vector3; joint: Joint }
 interface Limb { upper: Part; lower: Part; a: THREE.Vector3; b: THREE.Vector3; pole: THREE.Vector3; la: number; lb: number }
-interface Chunk { part: Part; p: THREE.Vector3; v: THREE.Vector3; w: THREE.Vector3; mid: THREE.Vector3; r: number; brief: boolean }
+interface Chunk { part: Part; p: THREE.Vector3; v: THREE.Vector3; w: THREE.Vector3; mid: THREE.Vector3; r: number; brief: boolean; hidden: boolean }
 
+const HIDDEN = 1e-3; // scale of a part nobody should see; 0 would break its matrix
 export const GLOW = 3.2; // brightness of eyes and lights at rest
 
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler();
@@ -160,6 +161,9 @@ export class Body {
     return (m ? out.copy(m.at) : out.set(x, y, z)).applyMatrix4(p.bone.matrixWorld);
   }
 
+  /** Shrinks a part and everything on it out of sight. It stays hidden when the body falls apart. */
+  hide(name: string) { this.parts[name]?.bone.scale.setScalar(HIDDEN); }
+
   /** Lets every part go. They fly along `push`, bounce, lie still and shrink away. With `lasting`, all other parts vanish at once. */
   burst(push: THREE.Vector3, power: number, rnd: () => number, lasting?: readonly string[]) {
     this.glow = 0;
@@ -177,7 +181,7 @@ export class Body {
       const v = new THREE.Vector3(p.x, 0, p.z).multiplyScalar(2.2).add(A.set(rnd() - 0.5, 0, rnd() - 0.5).multiplyScalar(2)).multiplyScalar(power).addScaledVector(push, 0.45 + rnd() * 0.4);
       v.y = (2.0 + rnd() * 2.6) * Math.sqrt(power);
       const w = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(16);
-      return { part, p, v, w, mid, r: Math.min(0.3, joint.size * 0.18), brief: !!lasting && !lasting.includes(joint.name) };
+      return { part, p, v, w, mid, r: Math.min(0.3, joint.size * 0.18), brief: !!lasting && !lasting.includes(joint.name), hidden: sc.x < s * HIDDEN * 2 };
     });
   }
 
@@ -186,7 +190,7 @@ export class Body {
     this.broken += dt;
     const long = 1 - THREE.MathUtils.smoothstep(this.broken, 1.3, 2.0), short = 1 - THREE.MathUtils.smoothstep(this.broken, 0.02, 0.2), base = this.root.position, s = this.root.scale.x;
     for (const c of this.chunks) {
-      const k = c.brief ? short : long;
+      const k = c.hidden ? 0 : c.brief ? short : long;
       c.v.y -= 15 * dt;
       c.p.addScaledVector(c.v, dt);
       const ground = (floor(base.x + c.p.x * s, base.z + c.p.z * s) - base.y) / s + c.r;
