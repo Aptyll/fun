@@ -29,13 +29,14 @@ export default {
   },
   'blows land when they always did': () => {
     const { hero, fight, THREE } = fun, { spawn } = places.world.map, still = new THREE.Vector3(), wrong = [];
-    const due = { slash: 0.21, whirl: 0.24, wave: 0.24, leap: 0.5, slam: 0.28 }; // seconds after the move starts; change these only with the threads that balance fights
+    const due = { slash: 0.21, whirl: 0.24, wave: 0.24, leap: 0.5, slam: 0.28, reap: 0.29 }; // seconds after the move starts; change these only with the threads that balance fights
     let landed = null, now = 0;
     fight.on('swing', () => { landed ??= now; });
     for (const [move, at] of Object.entries(due)) {
       hero.place(spawn.x, spawn.z, 0);
       landed = null;
-      hero.act(move);
+      hero.wield(move === 'reap' ? 'cleaver' : undefined);
+      hero.act(move === 'reap' ? 'attack' : move);
       for (let i = 1; i <= 120; i++) { now = i / 60; hero.update(1 / 60, 5 + now, still); }
       if (landed === null || Math.abs(landed - at) > 0.035) wrong.push(`${move} after ${landed?.toFixed(3)} s, not ${at}`);
     }

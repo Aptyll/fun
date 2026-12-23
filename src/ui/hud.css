@@ -1,0 +1,64 @@
+/* The display along the bottom edge. Its numbers are those of L in hud.ts and of LAYOUT in tools/blender/hud.py. */
+#hud { position: fixed; left: 50%; bottom: 0; width: 820px; height: 184px; margin-left: -410px; transform-origin: 50% 100%; pointer-events: none; color: var(--ink); font: 600 13px/1 var(--text);
+  filter: drop-shadow(0 3px 5px #0008); transition: opacity 1.2s ease-out .8s; -webkit-user-select: none; user-select: none; }
+#hud > * { position: absolute; }
+#hud .frame { left: 0; top: 0; width: 820px; height: 184px; }
+#danger { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, #a0101800 50%, #9c0c1ad0 108%); }
+
+#hud .place { width: 54px; height: 54px; }
+#hud .place img { position: absolute; inset: 1px; width: 52px; height: 52px; border-radius: 7px; transition: filter .15s; }
+#hud .place .shade { position: absolute; inset: 1px; border-radius: 7px; opacity: 0; background: conic-gradient(#ffe2a800 calc(var(--r) * 1turn - .012turn), #ffe2a8e0 calc(var(--r) * 1turn - .004turn), #0d060be0 calc(var(--r) * 1turn)); }
+#hud .place .left { position: absolute; inset: 0 0 3px; display: grid; place-content: center; font-size: 23px; font-variant-numeric: lining-nums tabular-nums; text-shadow: 0 0 3px #000, 0 1px 5px #000, 0 0 9px #000; }
+#hud .place .glint { position: absolute; inset: 1px; border-radius: 7px; opacity: 0; background: radial-gradient(#fff3d0, #ffb84a88 60%, #ff8a2a22); }
+#hud .place.cooling img { filter: brightness(.62) saturate(.7); }
+#hud .place.cooling .shade { opacity: 1; }
+#hud .place.dry:not(.cooling) img { filter: grayscale(1) brightness(.5) sepia(1) hue-rotate(178deg) saturate(1.7); }
+#hud .place.locked img, #hud .place.locked .key { visibility: hidden; }
+#hud .place.locked .left { inset: 0; font: 500 13px/1.15 var(--text); color: #b59a83; text-align: center; }
+#hud .place.locked .left b { display: block; font: 600 20px/1 var(--text); color: #d9bf9c; }
+#hud .place.fresh { animation: hud-fresh 1.5s ease-in-out infinite; border-radius: 9px; }
+@keyframes hud-fresh { 50% { box-shadow: 0 0 0 2px #ffd67a, 0 0 18px 5px #ff9a3cb0; } }
+@keyframes hud-glint { from { opacity: .95; } to { opacity: 0; } }
+@keyframes hud-press { 30% { transform: scale(.9); } }
+
+#hud .key { position: absolute; left: 50%; top: 45px; transform: translateX(-50%); display: grid; place-content: center; box-sizing: border-box; min-width: 20px; height: 18px; padding: 0 5px; border-radius: 4px; white-space: nowrap;
+  background: linear-gradient(#f8ead2, #d3b691); color: #2a171c; font-size: 13px; box-shadow: 0 0 0 1px #1a0f16, 0 2px 2px #000a; font-variant-numeric: lining-nums; }
+#hud .key svg { display: block; }
+#hud .key.pad { padding: 0; min-width: 0; height: 20px; top: 44px; border-radius: 10px; background: #1a0f16; color: var(--ink); font-size: 13px; }
+
+#hud .xp { left: 212px; top: 141px; width: 396px; height: 9px; border-radius: 2px; overflow: hidden; -webkit-mask: radial-gradient(circle at 198px 4px, #0000 33px, #000 34px); mask: radial-gradient(circle at 198px 4px, #0000 33px, #000 34px); /* runs behind the level */ }
+#hud .xp i { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(#fff0b8, #f0b63e 45%, #a8661c); }
+#hud .xp i:first-child { background: #fff6da; }
+#hud .xp::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 38.1px, #1a0f16b0 38.1px 39.6px); }
+#hud .level { left: 390px; top: 125px; width: 40px; height: 40px; display: grid; place-content: center; font: 600 21px/1 var(--text); font-variant-numeric: lining-nums; color: var(--gold); text-shadow: 0 1px 3px #000; }
+/* the highest level: the bar is whole and glows for good */
+#hud.crowned .xp::after { background: linear-gradient(100deg, #fff0 42%, #fffbe8d0 50%, #fff0 58%) 0 0 / 300% 100%; animation: hud-shine 7s linear infinite; }
+#hud.crowned .xp i { background: linear-gradient(#fffbe0, #ffd766 40%, #e8892a); }
+#hud.crowned .level { color: #fff3cc; text-shadow: 0 0 5px #ffae3c, 0 0 12px #ff8a2a, 0 1px 2px #000; }
+@keyframes hud-shine { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+#hud .burst { left: 360px; top: 95px; width: 100px; height: 100px; border-radius: 50%; opacity: 0; background: radial-gradient(#fff4cc, #ffbe4c99 30%, #ff8a2a00 68%); }
+#hud.risen .burst { animation: hud-burst 1.6s ease-out; }
+#hud.risen .xp { animation: hud-lit 1.6s ease-out; }
+@keyframes hud-burst { 0% { opacity: 0; transform: scale(.3); } 15% { opacity: 1; } 100% { opacity: 0; transform: scale(2.4); } }
+@keyframes hud-lit { 10% { filter: brightness(2.2); } }
+
+#risen { position: fixed; left: 50%; bottom: calc(var(--hud, 150px) + 44px); transform: translateX(-50%); zoom: var(--text-size, 1); pointer-events: none; opacity: 0; color: var(--gold); font: 400 40px/1 var(--display); text-shadow: 0 1px 3px #000, 0 2px 14px #000c; }
+#risen.on { animation: hud-risen 3.2s ease-out; }
+@keyframes hud-risen { 0% { opacity: 0; translate: 0 14px; } 12% { opacity: 1; translate: 0 0; } 75% { opacity: 1; } 100% { opacity: 0; } }
+
+#hudtip { position: fixed; z-index: 2; left: 0; bottom: calc(var(--hud, 150px) + 12px); zoom: var(--text-size, 1); max-width: 290px; box-sizing: border-box; padding: 10px 14px 11px; background: #1b1320f0; box-shadow: 0 0 0 1px #f0c87840, 0 8px 30px #0009; color: var(--ink); font: 500 16px/1.3 var(--text); pointer-events: none; opacity: 0; transition: opacity .12s; }
+#hudtip.on { opacity: 1; }
+#hudtip b { display: block; color: var(--gold); font: 400 22px/1.15 var(--display); }
+#hudtip span { color: var(--ink-soft); font-variant-numeric: lining-nums; }
+
+/* lines of text stay clear of it, and readable over bright leaves */
+:is(#hint, #newability)::before { content: ''; position: absolute; z-index: -1; inset: -7px -46px; background: radial-gradient(closest-side, #150c14d0, #150c1490 55%, #150c1400); }
+#hint, #newability { bottom: calc(var(--hud, 150px) + 6px) !important; }
+#hint { bottom: calc((var(--hud, 150px) + 6px) / var(--text-size, 1)) !important; }
+#caption, #says { bottom: max(13%, calc((var(--hud, 150px) + 44px) / var(--text-size, 1))) !important; }
+body:has(#gear:not([hidden])) #hud { opacity: 0; transition: opacity .15s; } /* the fight waits, and the gear screen would cut it in half */
+[data-title] :is(#hud, #hint, #risen, #hudtip) { opacity: 0 !important; transition: none; }
+@media (prefers-reduced-motion: reduce) { #hud .place.fresh { animation: none; box-shadow: 0 0 0 2px #ffd67a; } }
+[data-calm] #hud .burst { display: none; }
+[data-calm] #hud .xp::after { animation: none; }
+[data-calm] #hud .place.fresh { animation: none; box-shadow: 0 0 0 2px #ffd67a; }
