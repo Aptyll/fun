@@ -1,8 +1,8 @@
-// Rules of a fight. Each check runs inside the page, where `fun` holds the game, and returns what is wrong or nothing.
+// Rules of a fight. Each check runs inside the page, where `fun` holds the game and `places` the maps, and returns what is wrong or nothing.
 // It must be self-contained (no imports, no outside variables) and leave the hero healthy and the fight empty.
 export default {
   'three swings hurt what stands in front, and only that': () => {
-    const { hero, fight, THREE } = fun, still = new THREE.Vector3(), { spawn } = fun.world.map;
+    const { hero, fight, THREE } = fun, still = new THREE.Vector3(), { spawn } = places.world.map;
     hero.place(spawn.x, spawn.z, 0); // facing +z
     const dummy = (z) => ({ side: 'enemy', kind: 'dummy', pos: new THREE.Vector3(spawn.x, hero.pos.y, spawn.z + z), radius: 0.4, height: 1.6, health: Object.assign(Object.create(Object.getPrototypeOf(hero.health)), { max: 1000, current: 1000 }), surface: 'metal', weight: Infinity });
     const front = dummy(1.4), behind = dummy(-1.4);
@@ -22,7 +22,7 @@ export default {
     for (let i = 0; i < 120; i++) hero.update(1 / 60, 20 + i / 60, still);
     fight.strike(hero, { from: null, damage: 1e6, kind: 'test' });
     if (!hero.health.dead || !hero.down) return 'A huge blow did not bring the hero down';
-    for (let i = 0; i < 600; i++) hero.update(1 / 60, 30 + i / 60, still);
+    for (let i = 0; i < 600; i++) { fun.fall.update(1 / 60); hero.update(1 / 60, 30 + i / 60, still); }
     if (hero.health.dead || hero.down) return 'The hero was still down after ten seconds';
     if (hero.health.ratio < 1) return 'The hero got up without full health';
   },

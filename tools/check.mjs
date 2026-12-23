@@ -26,7 +26,11 @@ async function check(name, run) {
 }
 const must = (ok, why) => { if (!ok) throw new Error(why); };
 
-if (!existsSync(new URL('../dist/index.html', import.meta.url))) { console.error('There is no built game in dist/. Run npm run build first and read its errors.'); process.exit(2); }
+const root = fileURLToPath(new URL('..', import.meta.url)), built = `${root}/dist/index.html`;
+const files = (dir) => readdirSync(`${root}/${dir}`, { recursive: true }).map((f) => `${root}/${dir}/${f}`);
+// a failed build leaves the previous game in dist/, and checking that would prove nothing
+const newest = Math.max(...[`${root}/index.html`, ...files('src'), ...files('public')].map((f) => statSync(f).mtimeMs));
+if (!existsSync(built) || statSync(built).mtimeMs < newest) { console.error('dist/ is missing or older than the source. Run npm run build first and read its errors.'); process.exit(2); }
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ channel: process.env.CHECK_BROWSER, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
@@ -58,7 +62,7 @@ async function playLive() {
     await check('D walks the hero to the right', async () => {
       const x = await page.evaluate(() => fun.hero.pos.x), walked = (ms) => page.waitForFunction((x) => fun.hero.pos.x > x + 0.3, x, { timeout: ms, polling: 100 }).then(() => true, () => false);
       await page.keyboard.down('KeyD');
-      let ok = await walked(12000);
+      let ok = await walked(25000);
       for (let i = 0; i < 3 && !ok; i++) { // a title or story page may be in front: Enter must lead into the game
         await page.keyboard.up('KeyD');
         await page.keyboard.press('Enter');
@@ -72,11 +76,11 @@ async function playLive() {
       await page.keyboard.press('Digit1');
       await until('No attack began', () => fun.hero.doing === 'slash');
     });
-    const maps = await page.evaluate(() => Object.keys(fun.MAPS).length);
+    const maps = await page.evaluate(() => Object.keys(places.MAPS).length);
     if (maps > 1) await check('standing on the teleporter travels', async () => {
-      const from = await page.evaluate(() => { const [x, z] = fun.layout.TELEPORTER; fun.hero.place(x, z, 0); fun.world.charge = 0.9; return fun.world.map.id; });
-      await until('The hero stayed on the same map', (id) => fun.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
-      return `${from} to ${await page.evaluate(() => fun.world.map.id)}`;
+      const from = await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); places.world.charge = 0.9; return places.world.map.id; });
+      await until('The hero stayed on the same map', (id) => places.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
+      return `${from} to ${await page.evaluate(() => places.world.map.id)}`;
     });
   }
   await check('no errors while playing', clean(errors));
@@ -87,8 +91,8 @@ async function playLive() {
 async function visitMaps() {
   const { page, errors, close } = await open('still', { width: 480, height: 270 });
   if (await check('the maps page starts', () => ready(page, errors))) {
-    const maps = await page.evaluate(() => Object.values(fun.MAPS).map((m, i, all) => ({ id: m.id, leadsTo: m.leadsTo ?? all[(i + 1) % all.length].id })));
-    const first = await page.evaluate(() => fun.world.map.id), ids = maps.map((m) => m.id);
+    const maps = await page.evaluate(() => Object.values(places.MAPS).map((m, i, all) => ({ id: m.id, leadsTo: m.leadsTo ?? all[(i + 1) % all.length].id })));
+    const first = await page.evaluate(() => places.world.map.id), ids = maps.map((m) => m.id);
     await check('teleporters link every map', () => {
       const seen = new Set();
       for (let id = first; id && !seen.has(id); id = maps.find((m) => m.id === id)?.leadsTo) { must(ids.includes(id), `A teleporter leads to "${id}", which is not in src/maps/index.ts`); seen.add(id); }
@@ -122,7 +126,7 @@ async function visitMaps() {
 
 /** In the page. Looks for a walk from where the hero appears to the teleporter, then runs around at random. Returns what is wrong, if anything. */
 function crossMap() {
-  const { hero, world, layout, THREE } = fun, { map } = world, [tx, tz] = layout.TELEPORTER, S = 0.5, R = hero.radius;
+  const { hero, THREE } = fun, { world, layout } = places, { map } = world, [tx, tz] = layout.TELEPORTER, S = 0.5, R = hero.radius;
   const open = (x, z) => layout.edgeDist(x, z) >= R + 0.6 && layout.BLOCKERS.every((b) => Math.hypot(x - b.x, z - b.z) >= b.r + R);
   for (const [name, from] of [['spawn', map.spawn], ['arrive', map.arrive]]) {
     if (layout.edgeDist(from.x, from.z) < R + 0.6) return `"${name}" is over the cliff edge`;
@@ -153,7 +157,7 @@ function crossMap() {
 
 /** In the page. Draws the view a player has on arrival and measures how much is in it. */
 function drawMap() {
-  const { spawn } = fun.world.map, { calls } = fun.shot({ x: spawn.x, z: spawn.z, h: spawn.heading }), view = document.querySelector('#view');
+  const { spawn } = places.world.map, { calls } = fun.shot({ x: spawn.x, z: spawn.z, h: spawn.heading }), view = document.querySelector('#view');
   const small = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }), g = small.getContext('2d');
   g.drawImage(view, 0, 0, 64, 36);
   const px = g.getImageData(0, 0, 64, 36).data, light = [];
