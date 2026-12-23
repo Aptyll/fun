@@ -1,6 +1,10 @@
 // Endless textures, computed once and looped under a filter. Two loops of different lengths never line up, so no repeat is heard.
 
-export type Texture = 'pink' | 'brown' | 'leaves' | 'grit' | 'water' | 'crickets' | 'patter';
+/** Recorded outdoors, made into rings by tools/sounds/air.py. Broad noise computed here sounded like radio static, so moving air and water always come from these. */
+export type Recorded = 'wind' | 'rain' | 'stream';
+/** Computed. 'pink' is only for narrow bands, where it becomes a hollow tone. */
+export type Woven = 'pink' | 'brown' | 'bubbles' | 'crickets';
+export type Texture = Recorded | Woven;
 
 const TAU = Math.PI * 2;
 const white = () => Math.random() * 2 - 1;
@@ -24,7 +28,7 @@ function scatter(n: number, sr: number, rate: number, grain: () => { len: number
   return out;
 }
 
-const MAKE: Record<Texture, (sr: number) => Float32Array> = {
+const MAKE: Record<Woven, (sr: number) => Float32Array> = {
   pink(sr) {
     let a = 0, b = 0, c = 0;
     return seamless(Math.round(sr * 9.7), () => {
@@ -44,33 +48,16 @@ const MAKE: Record<Texture, (sr: number) => Float32Array> = {
       return a - b - c;
     });
   },
-  /** Dry leaves touching: many small scrapes, a few of them loud. */
-  leaves: (sr) => scatter(Math.round(sr * 11.3), sr, 260, () => {
-    const amp = Math.random() ** 3.5, fall = sr * (0.002 + Math.random() * 0.009), soft = 0.15 + Math.random() * 0.75;
-    let low = 0;
-    return { len: Math.round(fall * 4), one: (i) => { low += (white() - low) * soft; return low * amp * Math.min(1, i / (fall * 0.4)) * Math.exp(-i / fall); } };
-  }),
-  /** Blown sand or powder snow: a dense hiss of tiny ticks. */
-  grit: (sr) => scatter(Math.round(sr * 8.9), sr, 2600, () => {
-    const amp = Math.random() ** 3, fall = sr * (0.0002 + Math.random() * 0.0007);
-    return { len: Math.round(fall * 5), one: (i) => white() * amp * Math.exp(-i / fall) };
-  }),
   /** Trapped air: each bubble rings and rises in pitch as it nears the surface. */
-  water: (sr) => scatter(Math.round(sr * 12.7), sr, 34, () => {
+  bubbles: (sr) => scatter(Math.round(sr * 12.7), sr, 34, () => {
     const amp = 0.15 + Math.random() ** 4, f = 330 * 6 ** Math.random(), fall = sr * (9 / f) * (0.6 + Math.random()), rise = 0.1 + Math.random() * 0.5;
     let p = 0;
     return { len: Math.round(fall * 5), one: (i) => { p += (TAU * f * (1 + (rise * i) / (fall * 5))) / sr; return Math.sin(p) * amp * Math.min(1, i / 40) * Math.exp(-i / fall); } };
   }),
-  /** Rain landing close by: drops on leaves, stone and wet ground. */
-  patter: (sr) => scatter(Math.round(sr * 10.3), sr, 420, () => {
-    const amp = Math.random() ** 3, fall = sr * (0.0012 + Math.random() * 0.005), soft = 0.12 + Math.random() * 0.45;
-    let low = 0;
-    return { len: Math.round(fall * 5), one: (i) => { low += (white() - low) * soft; return low * amp * Math.min(1, i / (fall * 0.3)) * Math.exp(-i / fall); } };
-  }),
   crickets(sr) {
     const n = Math.round(sr * 13.1), out = new Float32Array(n);
     for (let k = 0; k < 5; k++) {
-      const f = 3900 + k * 170 + Math.random() * 90, chirps = 15 + k, amp = 0.4 + Math.random() * 0.6, first = Math.random() * n;
+      const f = 2100 + k * 90 + Math.random() * 50, chirps = 15 + k, amp = 0.4 + Math.random() * 0.6, first = Math.random() * n;
       for (let c = 0; c < chirps; c++) {
         if (Math.random() < 0.18) continue; // now and then one holds its breath
         const at = Math.floor(first + ((c + Math.random() * 0.08) / chirps) * n);
@@ -85,7 +72,7 @@ const MAKE: Record<Texture, (sr: number) => Float32Array> = {
 };
 
 /** Every texture leaves here equally loud, so the levels in beds.ts can be compared with each other. */
-export function weave(name: Texture, sr: number) {
+export function weave(name: Woven, sr: number) {
   const d = MAKE[name](sr);
   let sum = 0;
   for (const v of d) sum += v * v;

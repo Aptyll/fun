@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { patch } from '../../render/material';
 import type { Assets } from '../../world/assets';
 import { Builder, canopy, col, EMBER, flower, grassMaterial, leaf, leafMaterial, petalMaterial, shuffle, tagged, tuft, UP, YELLOW } from '../../world/foliage';
-import { block, edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth } from '../../world/layout';
+import { block, rimDist as edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { trodden } from './finds';
 import { instanced, place, type Placement } from '../../world/scatter';

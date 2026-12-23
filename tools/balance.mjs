@@ -100,7 +100,7 @@ function install() {
             roll: w.end - Math.max(0.08, normal(P.lead)) } : null);
           const plan = seen.get(w);
           if (w.size.shape === 'wave') { // a ring: jump through it towards its middle as it arrives
-            const away = Math.hypot(pos.x - w.at.x, pos.z - w.at.z) - w.size.radius * w.progress, left = away / (w.size.radius / (w.end - w.start));
+            const from = w.size.from ?? 0, away = Math.hypot(pos.x - w.at.x, pos.z - w.at.z) - from - (w.size.radius - from) * w.progress, left = away / ((w.size.radius - from) / (w.end - w.start));
             if (plan && t >= plan.from && left > -0.05 && left < 0.75 && (!threat || w.end < threat.w.end)) threat = { w, plan: { roll: left <= w.end - plan.roll ? t : Infinity }, ring: true };
             continue;
           }
@@ -261,7 +261,7 @@ function install() {
       // let shells in the air land, and mist thin out
       for (let i = 0; i < 60 && !hero.down; i++) { step(still); all.seconds += 1 / 60; }
       if (loot && !single && !hero.down) {
-        if (index === PLANS.length - 2) for (let n = 0; n < 2; n++) loot.loot.drop(hero.pos, { level: 1 + extra }); // the chest behind this fight, as the game fills it
+        if (index === (map.id === 'autumn' ? 3 : PLANS.length - 2)) for (let n = 0; n < 2; n++) loot.loot.drop(hero.pos, { level: 1 + extra }); // the chest behind this fight, as the game fills it
         for (let n = 0; n < 60 * 25 && loot.loot.lying.length; n++) { const l = loot.loot.lying.find((o) => !o.full); if (!l) break; step(hunters().length ? you.fight(hunters(), 1 / 60, plan.at) : you.walk([l.beam.at.x, l.beam.at.z])); all.seconds += 1 / 60; }
         dress(P);
         grow();
@@ -281,7 +281,7 @@ const ids = await (async () => { const n = await pages[0].evaluate(() => window.
 
 for (const who of names) for (let r = 0; r < runs; r++) {
   if (mode === 'fights') for (const i of ids) jobs.push({ who, order: [i], single: true, packed: 'packed' in flags });
-  else jobs.push({ who, order: mode === 'road' ? [0, 1, 4, 5] : ids, single: false, packed: true });
+  else jobs.push({ who, order: mode === 'road' ? [0, 1, 4, 6] : ids, single: false, packed: true });
 }
 const results = [];
 await Promise.all(pages.map(async (page) => {
@@ -294,7 +294,7 @@ await browser.close(); server.close();
 if (flags.json) writeFileSync(flags.json, JSON.stringify(results));
 
 const mean = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length), pct = (v) => `${Math.round(v * 100)}%`, col = (v, n = 9) => String(v).padStart(n);
-const NAMES = { autumn: ['1 lone Rustling', '2 road pack', '3 south Scrapjaw', '4 north path', '5 plaza', '6 Gatewarden'], glasswood: ['1 Geodling', '2 Prismsnail', '3 south path', '4 last stand', '5 Great Snuffer'] }[map] ?? ids.map((i) => `fight ${i + 1}`);
+const NAMES = { autumn: ['1 lone Rustling', '2 road pack', '3 south Scrapjaw', '4 north path', '5 plaza', '6 ledge below', '7 Gatewarden'], glasswood: ['1 Geodling', '2 Prismsnail', '3 south path', '4 last stand', '5 Great Snuffer'] }[map] ?? [];
 for (const who of names) {
   const mine = results.filter((r) => r.who === who);
   console.log(`\n${who}, ${mode}, ${runs} runs${bonus.damage || bonus.health ? `, +${pct(bonus.damage)} damage +${pct(bonus.health)} health` : ''}`);
@@ -303,7 +303,7 @@ for (const who of names) {
     const f = mine.flatMap((r) => r.fights.filter((x) => x.index === i)), won = f.filter((x) => x.won), by = {};
     for (const x of f) for (const [k, v] of Object.entries(x.by)) by[k] = (by[k] ?? 0) + v;
     const total = Object.values(by).reduce((a, b) => a + b, 0) || 1;
-    console.log([NAMES[i].padEnd(16), col(mode === 'fights' ? pct(mean(f.map((x) => +(x.falls > 0)))) : mean(f.map((x) => x.falls)).toFixed(2)), col(mean((won.length ? won : f).map((x) => x.seconds)).toFixed(0)), col(mean(f.map((x) => x.lost / x.max)).toFixed(2)), col(pct(mean(f.map((x) => x.low)))), col(mean(f.map((x) => x.dodged)).toFixed(1)), ...(f[0].found ? [col(mean(f.map((x) => x.found.length)).toFixed(1)), col(mean(f.map((x) => x.upgrades)).toFixed(1)), col(mean(f.map((x) => x.hit)).toFixed(2)), col(mean(f.map((x) => x.last)).toFixed(2))] : []),
+    console.log([(NAMES[i] ?? `fight ${i + 1}`).padEnd(16), col(mode === 'fights' ? pct(mean(f.map((x) => +(x.falls > 0)))) : mean(f.map((x) => x.falls)).toFixed(2)), col(mean((won.length ? won : f).map((x) => x.seconds)).toFixed(0)), col(mean(f.map((x) => x.lost / x.max)).toFixed(2)), col(pct(mean(f.map((x) => x.low)))), col(mean(f.map((x) => x.dodged)).toFixed(1)), ...(f[0].found ? [col(mean(f.map((x) => x.found.length)).toFixed(1)), col(mean(f.map((x) => x.upgrades)).toFixed(1)), col(mean(f.map((x) => x.hit)).toFixed(2)), col(mean(f.map((x) => x.last)).toFixed(2))] : []),
       `  ${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pct(v / total)}`).join(', ')}${f.some((x) => !x.won && !x.falls) ? `  UNFINISHED ${f.filter((x) => !x.won && !x.falls).length}` : ''}`].join(''));
   }
   if (mode !== 'fights') console.log(`whole way: ${(mean(mine.map((r) => r.seconds)) / 60).toFixed(1)} min, ${mean(mine.map((r) => r.fights.reduce((n, f) => n + f.falls, 0))).toFixed(1)} falls (half of the runs at most ${mine.map((r) => r.fights.reduce((n, f) => n + f.falls, 0)).sort((a, b) => a - b)[Math.floor((mine.length - 1) / 2)]}, most ${Math.max(...mine.map((r) => r.fights.reduce((n, f) => n + f.falls, 0)))}), ${pct(mean(mine.map((r) => +r.fights.every((f) => !f.falls))))} never fall, ${mean(mine.map((r) => r.waited)).toFixed(0)} s waiting to mend`);
