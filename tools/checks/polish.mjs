@@ -62,14 +62,29 @@ export default {
     sky.nextHour = () => asked.push('the next hour');
     sky.nextWeather = () => asked.push('other weather');
     const press = (code, more = {}) => { const e = new KeyboardEvent('keydown', { code, cancelable: true, bubbles: true, ...more }); dispatchEvent(e); dispatchEvent(new KeyboardEvent('keyup', { code })); return e.defaultPrevented; };
-    const kept = ['KeyR', 'Digit1', 'KeyE'].filter((c) => press(c, { ctrlKey: true }) || press(c, { metaKey: true }));
+    const kept = ['KeyF', 'Digit1', 'Digit2'].filter((c) => press(c, { ctrlKey: true }) || press(c, { metaKey: true }));
     press('KeyU'); press('KeyY');
     const wrong = asked.splice(0);
-    press('KeyR');
+    press('Digit2');
     delete hero.act; delete sky.nextHour; delete sky.nextWeather;
     if (hero.act !== act || sky.nextHour !== nextHour || sky.nextWeather !== nextWeather) return 'The check did not clean up after itself';
     if (kept.length) return `The game swallows Ctrl or Cmd with ${kept.join(', ')}`;
     if (wrong.length) return `Keys a player may press by accident caused: ${wrong.join(', ')}`;
-    if (asked[0] !== 'wave') return 'R alone no longer sends the wave, so this check proves nothing';
+    if (asked[0] !== 'wave') return '2 alone no longer sends the wave, so this check proves nothing';
+  },
+  'leaves give way in front of a hunting enemy, and close again': () => {
+    const { hero, enemies, fight, U, THREE } = fun, { spawn } = places.world.map, still = new THREE.Vector3(), foes = U.uFoes.value;
+    const run = (n) => { for (let i = 0; i < n; i++) { hero.health.heal(1e9); hero.update(1 / 60, 90 + i / 60, still); enemies.update(1 / 60, 90 + i / 60); } };
+    hero.place(spawn.x, spawn.z, spawn.heading);
+    const foe = enemies.spawn('rustling', spawn.x - 3, spawn.z, { level: 1, elite: false }, true);
+    foe.rouse();
+    run(90);
+    const open = foes.some((f) => f.w > 0.9 && Math.hypot(foe.pos.x - f.x, foe.pos.z - f.z) < 0.5);
+    fight.strike(foe, { from: null, damage: 1e6, kind: 'test' });
+    run(240);
+    const shut = foes.every((f) => f.w === 0);
+    hero.place(spawn.x, spawn.z, spawn.heading);
+    if (!open) return 'An enemy hunts the hero, but no leaves thin out in front of it';
+    if (!shut) return 'Leaves stay thin although no enemy is left';
   },
 };
