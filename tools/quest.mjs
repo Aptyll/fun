@@ -95,7 +95,7 @@ await picture('7-thanks', 0.6);
 await listen();
 ok('nothing new to say afterwards', !(await page.evaluate(() => window.go(1, 0, 0))) && (await bubble()) !== '…', await bubble());
 await load();
-ok('the reward is still there next time', (await state()).max === 120 && (await state()).lit.every((v) => v === 1), JSON.stringify(await state()));
+ok('the reward is still there next time', (await state()).max === 120 && (await state()).lit.every((v) => v > 1.5), JSON.stringify(await state()));
 await page.evaluate(() => window.fun.travel('bellfrost'));
 await go(0.3);
 ok('the next map runs without him', (await bubble()) === '' && (await state()).max === 120);
