@@ -27,6 +27,8 @@ It wakes when the hero comes within 9.5 m. Three lamps stand round the ground.
 The ending takes over at `end`: `await boss.finale()` returns `{ wick, setLight }`, the tip of the wick and a dial from 0 (cold) to 1 (burning).
 It also works on a later visit, and puts the open lamp in place at once.
 
+Its sounds are made in `tools/sounds/snuffer.py` and connected in `src/boss/sounds.ts`. A new move needs a warning of its own there; a check fails if one is silent or shared.
+
 ## Changing it
 - Numbers, lines and places: `src/boss/snuffer/tuning.ts`. Poses: `poses.ts`. Model: `tools/blender/snuffer.py` (`--draft` while iterating).
 - The ground and its three lamps: `ARENA` and `FIGHT_LAMPS` in `src/maps/glasswood/plan.ts`.
