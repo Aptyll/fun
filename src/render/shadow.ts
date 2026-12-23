@@ -6,6 +6,8 @@ const REACH = 24, SLACK = 3, HALF = REACH + SLACK;
 const RESTART = 1.2, SLICES = 8;
 /** Sun movement, in radians, that calls for a fresh map: about one texel at the top of a tree. */
 const TURN = 0.0012;
+/** How far outside the picture a moving thing can stand and still throw a shadow into it. */
+const SHADE = 5;
 
 const still = new WeakSet<THREE.Object3D>();
 /**
@@ -32,6 +34,9 @@ export class SunShadow {
   private seen = 0;
   private queue: THREE.Mesh[] = [];
   private fixed: THREE.Mesh[] = []; private moving: THREE.Mesh[] = [];
+  /** Moving things drawn this frame, and those left out. */
+  readonly casting: THREE.Mesh[] = []; private away: THREE.Mesh[] = [];
+  private sight = new THREE.Frustum(); private ball = new THREE.Sphere(); private m = new THREE.Matrix4();
   private dirty = new THREE.Box2(); // part of `live` that moving things drew on last frame
   private want = { dir: new THREE.Vector3(0, 1, 0), at: new THREE.Vector3() };
   private right = new THREE.Vector3(); private up = new THREE.Vector3(); private v = new THREE.Vector3(); private s = new THREE.Vector3();
@@ -50,7 +55,7 @@ export class SunShadow {
     const { r, sun } = this, draw = r.shadowMap.render.bind(r.shadowMap);
     r.shadowMap.render = (lights, scene, camera) => {
       if (!(lights as unknown as THREE.Light[]).includes(sun)) return;
-      this.update(scene, () => draw(lights, scene, camera));
+      this.update(scene, camera, () => draw(lights, scene, camera));
     };
   }
 
@@ -157,15 +162,35 @@ export class SunShadow {
     this.ready = true; this.copied = false; this.drawn = -1;
   }
 
-  private update(scene: THREE.Object3D, draw: () => void) {
+  /** Leaves out moving things whose shadow could not reach the picture, such as enemies waiting further along the road. */
+  private pick(camera: THREE.Camera) {
+    const { moving, casting, away, ball } = this;
+    casting.length = away.length = 0;
+    this.sight.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const m of moving) {
+      const many = (m as THREE.InstancedMesh).isInstancedMesh || (m as unknown as THREE.BatchedMesh).isBatchedMesh;
+      let near: boolean = many || !m.frustumCulled;
+      if (!near) {
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        const { center, radius } = m.geometry.boundingSphere!;
+        ball.radius = SHADE + (center.length() + radius) * this.s.setFromMatrixScale(m.matrixWorld).length();
+        const bone = (m as THREE.SkinnedMesh).skeleton?.bones[0];
+        near = this.sight.intersectsSphere((ball.center.setFromMatrixPosition(m.matrixWorld), ball)) || (!!bone && this.sight.intersectsSphere((ball.center.setFromMatrixPosition(bone.matrixWorld), ball)));
+      }
+      (near ? casting : away).push(m);
+    }
+  }
+
+  private update(scene: THREE.Object3D, camera: THREE.Camera, draw: () => void) {
     this.sort(scene);
+    this.pick(camera);
     const hidden = this.fixed.filter((m) => unseen.has(m));
     for (const m of hidden) m.visible = true;
     try { this.refresh(draw); } finally { for (const m of hidden) m.visible = false; }
   }
 
   private refresh(draw: () => void) {
-    const { fixed, moving, queue } = this;
+    const { fixed, casting, queue } = this;
     const begin = () => { this.place(this.back); queue.length = 0; queue.push(...fixed); this.drawn = 0; };
     if (!this.ready || this.drift(this.front) > SLACK) { begin(); this.slice(Infinity, draw); }
     else {
@@ -173,7 +198,7 @@ export class SunShadow {
       if (this.drawn >= 0) this.slice(Math.ceil(fixed.length / SLICES), draw);
     }
     this.stand(this.front);
-    this.only(fixed, this.live, () => this.copy(moving), draw);
+    this.only([...fixed, ...this.away], this.live, () => this.copy(casting), draw);
   }
 
   /** Lays finished scenery into the live sheet: all of it for a new sheet, otherwise only where moving things have been. */

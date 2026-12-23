@@ -3,6 +3,7 @@ import type { Assets } from '../../world/assets';
 import { Builder, col, flower, grassMaterial, petalMaterial, shuffle, tagged, tuft } from '../../world/foliage';
 import { block, edgeDist, fbm2, heightAt, pathDist, rng, smooth } from '../../world/layout';
 import { instanced, place, type Placement } from '../../world/scatter';
+import { trodden } from './finds';
 import { poolDepth } from './plan';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -90,7 +91,7 @@ export function buildPlants(A: Assets): THREE.Group {
   const agaves: Placement[] = [];
   for (let i = 0; i < 1500 && agaves.length < 85; i++) {
     const x = -60 + r() * 72, z = -24 + r() * 45, p = pathDist(x, z);
-    if (!free(x, z, 0.35) || r() > smooth(0.52, 0.7, fbm2(x * 0.22, z * 0.22, 95)) * 0.7 + smooth(1.6, 0.4, p) * 0.12 + smooth(-0.6, -0.15, poolDepth(x, z)) * 0.3) continue;
+    if (!free(x, z, 0.35) || r() > smooth(0.52, 0.7, fbm2(x * 0.22, z * 0.22, 95)) * 0.7 + smooth(1.6, 0.4, p) * 0.12 + smooth(-0.6, -0.15, poolDepth(x, z)) * 0.3 || trodden(x, z) > 0.1) continue;
     agaves.push({ m: place(x, heightAt(x, z) - 0.03, z, r() * 6.28, 0.7 + r() * 0.7), c: new THREE.Color().setScalar(0.85 + r() * 0.3) });
   }
   root.add(instanced(agave(3), petal, agaves));
@@ -103,7 +104,7 @@ export function buildPlants(A: Assets): THREE.Group {
     if (edgeDist(wx, wz) < 0.4 || d > 0.05) continue;
     const p = pathDist(wx, wz), n = fbm2(wx * 0.24, wz * 0.24, 61), f = fbm2(wx * 0.9, wz * 0.9, 62);
     const dens = smooth(0.56, 0.72, n) * smooth(0.42, 0.62, f) * 0.62 + wet * smooth(0.3, 0.6, f) * 0.85 + smooth(0.62, 0.74, f) * 0.05;
-    if (r() > dens * smooth(-0.2, 0.7, p)) continue;
+    if (r() > dens * smooth(-0.2, 0.7, p) || trodden(wx, wz) > 0.4) continue;
     const c = straw.clone().lerp(pale, r() * 0.7).lerp(olive, r() * 0.4).lerp(green, wet * (0.45 + r() * 0.5)).multiplyScalar(0.85 + r() * 0.3);
     if (d > -0.14) { if (r() < 0.6) reeds.push({ m: place(wx, heightAt(wx, wz) - 0.05, wz, r() * 6.28, 0.9 + r() * 0.5), c }); continue; }
     tufts[r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2].push({ m: place(wx, heightAt(wx, wz) - 0.03, wz, r() * 6.28, 0.75 + r() * 0.6), c });
