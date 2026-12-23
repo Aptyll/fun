@@ -26,7 +26,7 @@ export function settingsScreen(input: Input) {
     paint();
     s.oninput = () => {
       paint();
-      if (mixer.muted) { // everything was silenced with M: only the slider being moved comes back
+      if (mixer.muted) { // everything was silenced with the mute key: only the slider being moved comes back
         for (const [, others] of SLIDERS) for (const g of others) mixer.setVolume(g, 0);
         mixer.mute(false);
       }

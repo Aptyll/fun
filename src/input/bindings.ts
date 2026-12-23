@@ -2,8 +2,8 @@ import { onSetting, set, settings } from '../game/settings';
 import { BTN } from './pad';
 import type { Action } from './input';
 
-/** Everything a key or mouse button can do. `walkTo` walks towards the mouse, `mute` turns all sound off and on. */
-export type KeyUse = Action | 'up' | 'down' | 'left' | 'right' | 'walkTo' | 'mute';
+/** Everything a key or mouse button can do. `walkTo` walks towards the mouse, `stand` keeps the hero in place while held, `mute` turns all sound off and on. */
+export type KeyUse = Action | 'up' | 'down' | 'left' | 'right' | 'walkTo' | 'stand' | 'mute';
 
 type Table<U extends string, C> = Record<U, readonly C[]>;
 
@@ -71,14 +71,14 @@ export class Bindings<U extends string, C extends string | number> {
 export const keys = new Bindings<KeyUse, string>({
   walkTo: ['Mouse0'], up: ['KeyW', 'ArrowUp'], left: ['KeyA', 'ArrowLeft'], down: ['KeyS', 'ArrowDown'], right: ['KeyD', 'ArrowRight'],
   attack: ['Mouse2', 'Digit1'], dodge: ['Space'], skill1: ['KeyQ'], skill2: ['KeyE'], skill3: ['KeyR'],
-  interact: ['KeyT'], inventory: ['KeyI'], mute: ['KeyM'], pause: [],
-}, ['KeyG', 'KeyH', 'KeyV', 'KeyB', 'KeyN', 'KeyZ', 'KeyX', 'KeyC', 'KeyJ', 'KeyK', 'KeyL', 'KeyO', 'KeyP'], 'keys', (c): c is string => typeof c === 'string' && usableKey(c), (u, i) => i > 0 && u !== 'attack');
+  interact: ['KeyT'], inventory: ['KeyI', 'KeyC'], map: ['Tab', 'KeyM'], stand: ['ShiftLeft'], mute: ['KeyN'], pause: [],
+}, ['KeyG', 'KeyH', 'KeyV', 'KeyB', 'KeyZ', 'KeyX', 'KeyJ', 'KeyK', 'KeyL', 'KeyO', 'KeyP'], 'keys', (c): c is string => typeof c === 'string' && usableKey(c), (u, i) => i > 0 && u !== 'attack');
 
 /** Controller buttons by position. Pause and the d-pad stay where they are, so the menus always work. */
 export const buttons = new Bindings<Action, number>({
   attack: [BTN.left, BTN.rt], dodge: [BTN.down], skill1: [BTN.up], skill2: [BTN.right], skill3: [BTN.rb], interact: [BTN.lb],
-  inventory: [BTN.view], pause: [BTN.start],
-}, [BTN.lt, BTN.r3, BTN.l3], 'buttons', (c): c is number => typeof c === 'number' && usableButton(c));
+  inventory: [BTN.view], map: [BTN.l3], pause: [BTN.start],
+}, [BTN.lt, BTN.r3], 'buttons', (c): c is number => typeof c === 'number' && usableButton(c));
 
 /** Escape is the way out of everything, and the others belong to the browser or the system. */
 export const usableKey = (code: string) => code !== '' && !/^(Escape|F\d+|Control|Alt|Meta|OS|ContextMenu|PrintScreen|Unidentified)/.test(code);

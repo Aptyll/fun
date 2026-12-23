@@ -3,7 +3,7 @@ import { keys, type KeyUse } from './bindings';
 import type { Action, Input, Source } from './input';
 
 const BUTTONS = [[1, 'Mouse0'], [2, 'Mouse2'], [4, 'Mouse1'], [8, 'Mouse3'], [16, 'Mouse4']] as const; // bits of `buttons`
-const WALK: ReadonlySet<KeyUse> = new Set<KeyUse>(['up', 'down', 'left', 'right', 'walkTo', 'mute']); // read elsewhere, not actions
+const WALK: ReadonlySet<KeyUse> = new Set<KeyUse>(['up', 'down', 'left', 'right', 'walkTo', 'stand', 'mute']); // read elsewhere, not actions
 
 /** Keyboard and mouse. What each key and mouse button does is in bindings.ts; attacks and abilities go towards the mouse. */
 export class Desktop implements Source {
@@ -42,10 +42,10 @@ export class Desktop implements Source {
     addEventListener('keyup', (e) => this.up(e.code));
   }
 
-  /** Returns true when the game used it. Menus keep the keys for their own buttons, apart from the one that opens the inventory. */
+  /** Returns true when the game used it. Menus keep the keys for their own buttons, apart from the ones that open and close the inventory and the map. */
   private press(code: string) {
     const { input } = this, use = keys.use(code);
-    if (!use || (input.paused && use !== 'inventory')) return false;
+    if (!use || (input.paused && ((use !== 'inventory' && use !== 'map') || code === 'Tab'))) return false;
     this.down.add(code);
     if (use === 'walkTo') this.pick();
     if (!WALK.has(use)) input.press(use as Action, 'desktop');

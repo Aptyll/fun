@@ -1,7 +1,7 @@
 # Fun
 
 An isometric loot action RPG. Right now it is a visual foundation: two explorable places, an autumn cliff ruin and a snowbound pass, with a walking hero.
-Combat, loot and upgrades come next.
+Beaten foes drop randomized gear that changes how the hero fights. I opens the gear screen, and progress is kept in the browser.
 
 ```sh
 npm install
@@ -14,7 +14,7 @@ Every merge to `main` is built and published to https://aptyll.github.io/fun/ by
 switched on with "GitHub Actions" as its source. That page is public.
 
 These are the keys at first; the Controls screen changes them, for controllers too, and Settings, Comfort has text size, less shaking and more.
-Click or hold to walk, or use WASD. T talks to someone nearby, and so does clicking them. Scroll zooms. M turns all sound off and on. F shows frame rate, resolution and quality level. Add `?bench` to the address for a speed test you can copy.
+Click or hold to walk, or use WASD. T talks to someone nearby, and so does clicking them. Scroll zooms. N turns all sound off and on. F shows frame rate, resolution and quality level. Add `?bench` to the address for a speed test you can copy.
 With a controller: left stick or d-pad walks, right stick aims, X or right trigger attacks, A dodges, Y, B and RB are abilities, LB talks, View is the inventory and Menu pauses (same places on PlayStation and Nintendo).
 Right mouse button or 1 attacks toward the mouse; hold it to keep swinging. Space dodges. Q spins, E leaps and slams, R sends a wave of embers.
 Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
@@ -57,6 +57,13 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/quests/` | Quests by map. `road.ts` is the first one; `log.ts` remembers progress. How to add one: `docs/QUESTS.md` |
 | `src/ui/talk.ts` | Speech bubbles, in the world and never in the way |
 | `src/game/combat.ts` | Who can be hurt (`Fighter`), landing blows (`strike`), and events for everyone who reacts: `before`, `hit`, `death`, `evade`, `act`, `swing`, `revive` |
+| `src/loot/items.ts` | What an item is: kinds, rarities, property ranges, names, and rolling a random one. Balance lives in its tables |
+| `src/loot/powertable.ts`, `powers.ts` | The ten powers that rare and legendary gear can carry: their words and numbers, and what they do in a fight |
+| `src/loot/gear.ts` | What the hero wears and carries, melting and strengthening, saved between visits |
+| `src/loot/loot.ts` | Drops: chances by foe, luck that builds up, names on approach, pickup. Anything can call `loot.drop(at, { best: 'rare' })` |
+| `src/loot/look.ts` | How gear looks on the ground, on the hero (blade, cape dye, plate tint) and as a picture |
+| `src/ui/gearscreen.ts` | The gear screen: compare, wear, melt, strengthen |
+| `src/game/save.ts` | Saved progress, one named section per part of the game |
 | `src/game/stats.ts` | The hero's numbers: base values plus named bonuses from gear and upgrades |
 | `src/game/ground.ts` | Walking: standing height, and moving around props, bodies and the cliff edge |
 | `src/input/` | One layer for keyboard, mouse and controller. `bindings.ts` says which key does what, and remembers the player's changes |

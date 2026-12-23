@@ -3,7 +3,7 @@ import { keys } from '../input/bindings';
 /**
  * Everything audible runs through here: one AudioContext, one volume per group, one mute.
  * Browsers keep sound off until the player does something, so the context starts on the first key, click or tap.
- * M (or the player's own key) mutes everything. A hidden tab goes quiet too. Both fade and then freeze the context, so sounds carry on from the same place.
+ * N (or the player's own key) mutes everything. A hidden tab goes quiet too. Both fade and then freeze the context, so sounds carry on from the same place.
  */
 export type Group = 'music' | 'ambience' | 'effects' | 'interface';
 const GROUPS: Group[] = ['music', 'ambience', 'effects', 'interface'];
