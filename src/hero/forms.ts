@@ -1,18 +1,22 @@
-import { experienceOf, given, learnedAt, levelOf, RANK } from '../game/levels';
+import { experienceOf, learnedAt, levelOf, sparksBy } from '../game/levels';
 import { read, write } from '../game/save';
 import type { Move } from './moves';
+import { type Choice, HEART, type Place, SHAPE, SHARED, type StepId, type StepInfo } from './paths';
 
 /**
- * What an ability is for. Every class has one of each, on the same keys, so gear can answer to "whatever strikes all around".
+ * What an ability is for. Every class has one or two of each, on the same keys, so gear can answer to "whatever strikes all around".
  * around: hits on all sides. arrive: takes the hero somewhere. ahead: travels forward. guard: protects. call: comes down where the player points.
  */
 export type Role = 'around' | 'arrive' | 'ahead' | 'guard' | 'call' | 'dodge';
 export interface AbilityInfo {
   move: Ability; role: Role; name: string; /** In a sentence: "your spin". */ short: string;
+  /** What it does without a shape, and its picture in public/hud/, where they differ from what is usual for the role. */
+  does?: string; icon?: string;
+  /** Its two shapes. They must work together, since mastery can join them. */
   forms: { id: FormId; name: string; does: string }[];
 }
 
-/** An ability that can grow. Each has two forms. The player settles on one, and may have both at higher levels, so they must work together. */
+/** An ability that can grow. */
 export type Ability = Extract<Move, 'whirl' | 'leap' | 'wave' | 'guard' | 'star' | 'roll'>;
 export type FormId = 'sweep' | 'unbroken' | 'hearth' | 'twice' | 'fan' | 'homing' | 'charge' | 'escape' | 'mend' | 'carry' | 'shower' | 'draw';
 
@@ -44,92 +48,51 @@ export const ABILITIES: AbilityInfo[] = [
   ] },
 ];
 
+/** A step as the player finds it. taken: lit and chosen. open: can be chosen now. spark: comes next, but no spark is left. later: not yet. */
+export interface Step extends StepInfo { state: 'taken' | 'open' | 'spark' | 'later'; taken?: string; /** Choosing costs no spark, because the key is lit this far already. */ free: boolean }
+
 /**
- * `earned` is the experience, see src/game/levels.ts. `tried`: learned abilities used at least once. `picked` may also hold abilities or forms this
- * version does not know. `also`: the second form of abilities that have both. `ranks`: how often each ability was strengthened.
+ * `earned` is the experience, see src/game/levels.ts. `picked`: the shape of each ability. `tried`: learned abilities used at least once.
+ * `lit`: the steps each place has a spark in. `chosen`: what each ability does in the shared steps. `keys`: the ability on a key with two. `heart`: the passives.
+ * Any of them may hold names this version does not know; they are kept.
  */
-export interface SavedForms { version: number; earned: number; picked: Record<string, string>; tried?: string[]; also?: Record<string, string>; ranks?: Record<string, number> }
+export interface SavedForms {
+  version: number; earned: number; picked: Record<string, string>; tried?: string[];
+  lit?: Record<string, string[]>; chosen?: Record<string, Record<string, string>>; keys?: Record<string, string>; heart?: Record<string, string>;
+}
 /** Goes up when the meaning of a stored field changes. Saves without one are from before there were versions, and read the same. */
 const VERSION = 1;
 const entries = (o: unknown) => Object.entries(o && typeof o === 'object' ? o : {}) as [string, unknown][];
+const words = (o: unknown) => new Map(entries(o).filter((e): e is [string, string] => typeof e[1] === 'string'));
 
-/** The hero's level and everything it brought: which abilities are known, which forms they have taken and how strong they have grown. */
+/**
+ * The hero's level and what the player made of it: sparks, the steps they light, and the choice made in each. A spark belongs to the key and a choice to
+ * the ability, so another ability on the same key is as far along at once. Everything can be changed at any time, for nothing.
+ */
 export class Forms {
   private earned = 0;
-  private picked = new Map<Ability, FormId>();
-  private also = new Map<Ability, FormId>();
-  private ranks = new Map<Ability, number>();
-  /** Choices made in a newer version, kept so they are there again when that version is. */
-  private aside = { picked: new Map<string, string>(), also: new Map<string, string>(), ranks: new Map<string, number>() };
+  // as saved, checked when read: what this version does not know stays for the one that does
+  private lights = new Map<string, Set<string>>();
+  private chosen = new Map<string, Map<string, string>>(); // by move, and 'heart'
+  private keys = new Map<string, string>();
   private used = new Set<string>();
   private watchers = new Set<(opened: boolean) => void>();
-  private learnable: Ability[];
+  private active = new Set<string>(); // shapes and passives in force
+  private carried: AbilityInfo[] = [];
   /** Called with everything worth remembering after each change. */
   keep: (all: SavedForms) => void = () => {};
 
-  constructor(readonly list: AbilityInfo[]) { this.learnable = list.filter((a) => learnedAt(a.role) > 1).map((a) => a.move); }
+  /** `all`: every ability of the class in the order of the keys. Of two with the same role, a hero starts with the first. */
+  constructor(readonly all: AbilityInfo[]) { this.settle(); }
 
-  has(id: FormId) { for (const m of [this.picked, this.also]) for (const f of m.values()) if (f === id) return true; return false; }
+  // --- level
+
   /** 1 to 30. */
   get level() { return levelOf(this.earned); }
   /** Experience since this level began, and how much the next one takes. Null at the last level. */
   get experience() { return experienceOf(this.earned); }
   /** Experience since the very start. */
   get total() { return this.earned; }
-  /** Whether the hero has this ability yet. */
-  knows(move: Move) { const role = this.list.find((a) => a.move === move)?.role; return !role || this.level >= learnedAt(role); }
-  /** The level that brings an ability. */
-  levelOf(move: Move) { return learnedAt(this.list.find((a) => a.move === move)?.role ?? ''); }
-  /** A learned ability that has never been used, if there is one. */
-  get fresh() { return this.learnable.find((m) => this.knows(m) && !this.used.has(m)); }
-  /** Remembers that an ability was used, so nothing points at it any more. */
-  tried(move: Move) { if (this.learnable.includes(move as Ability) && !this.used.has(move)) { this.used.add(move); this.changed(false); } }
-
-  /** The form an ability has, the first one if it has both. */
-  of(move: Ability) { return this.picked.get(move); }
-  /** Abilities that could still be given a first form. */
-  get spare() { return Math.max(0, given('form', this.level) - this.picked.size); }
-  /** Abilities that could still be given their second form. */
-  get seconds() { return Math.max(0, given('second', this.level) - this.also.size); }
-  /** Ranks earned but not given yet. */
-  get points() { return Math.max(0, given('rank', this.level) - [...this.ranks.values()].reduce((n, r) => n + r, 0)); }
-  rank(move: Move) { return this.ranks.get(move as Ability) ?? 0; }
-  /** How much harder an ability strikes, and how much sooner it is ready, for the ranks it has. */
-  might(move: Move) { return 1 + RANK.damage * this.rank(move); }
-  quick(move: Move) { return 1 + RANK.sooner * this.rank(move); }
-
-  /** Whether pressing this form would do anything. */
-  can(id: FormId) {
-    const { move } = this.owner(id);
-    return this.knows(move) && (this.picked.has(move) || this.spare > 0);
-  }
-  private owner(id: FormId) { return this.list.find((a) => a.forms.some((f) => f.id === id))!; }
-
-  /**
-   * Gives an ability this form. A form it has already is let go, so the choice can go to another ability. The other form is swapped for this one,
-   * or kept beside it when the hero may give an ability both. False when there is no choice left.
-   */
-  pick(id: FormId) {
-    const { move } = this.owner(id), first = this.picked.get(move), second = this.also.get(move);
-    if (!this.can(id)) return false;
-    if (second === id) this.also.delete(move);
-    else if (first === id) { if (second) { this.picked.set(move, second); this.also.delete(move); } else this.picked.delete(move); }
-    else if (first && this.seconds > 0) this.also.set(move, id);
-    else this.picked.set(move, id);
-    this.aside.picked.delete(move); this.aside.also.delete(move);
-    this.changed(false);
-    return true;
-  }
-
-  /** Strengthens an ability by one rank, or with -1 takes one back to give to another. */
-  raise(move: Ability, by: 1 | -1 = 1) {
-    const now = this.rank(move), next = now + by;
-    if (!this.knows(move) || next < 0 || next > RANK.most || (by > 0 && !this.points)) return false;
-    if (next) this.ranks.set(move, next); else this.ranks.delete(move);
-    this.changed(false);
-    return true;
-  }
-
   /** Experience for a beaten enemy, see `worth` in src/game/levels.ts. */
   learn(amount: number) {
     const before = this.level;
@@ -137,30 +100,159 @@ export class Forms {
     this.changed(this.level > before);
   }
 
-  /** Takes over what was saved. Damaged parts are left out one by one. What was once chosen stays, even if levels ask for more since. */
+  // --- abilities and their keys
+
+  /** The ability on each key, in the order of the keys. */
+  get list(): readonly AbilityInfo[] { return this.carried; }
+  /** The abilities the player can put on this key. */
+  known(role: Role) { return this.all.filter((a) => a.role === role && this.knows(a.move)); }
+  /** Puts an ability on its key. */
+  put(move: Move) {
+    const a = this.all.find((o) => o.move === move);
+    if (!a || !this.knows(move)) return false;
+    this.keys.set(a.role, move);
+    this.changed(false);
+    return true;
+  }
+  /** Whether the hero has learned this. */
+  knows(move: Move) { return this.level >= this.levelOf(move); }
+  /** The level that brings an ability. */
+  levelOf(move: Move) { const a = this.all.find((o) => o.move === move); return a ? learnedAt(a.role, this.all.find((o) => o.role === a.role) !== a) : 1; }
+  /** A learned ability on a key that has never been used, if there is one. */
+  get fresh() { return this.carried.find((a) => this.unused(a))?.move; }
+  /** A second ability for some key that the player has not looked at yet. */
+  get offered() { return this.all.find((a) => !this.carried.includes(a) && this.unused(a)); }
+  private unused(a: AbilityInfo) { return this.levelOf(a.move) > 1 && this.knows(a.move) && !this.used.has(a.move); }
+  /** Remembers that an ability was used or looked at, so nothing points at it any more. */
+  tried(move: Move) { if (this.all.some((a) => a.move === move && this.unused(a))) { this.used.add(move); this.changed(false); } }
+
+  // --- sparks and steps
+
+  /** Sparks not placed yet. */
+  get sparks() { let n = sparksBy(this.level); for (const l of this.lights.values()) n -= l.size; return Math.max(0, n); }
+  /** How many steps of a place are lit. */
+  lit(place: Place) { return this.lights.get(place)?.size ?? 0; }
+  /** The steps of a place, from the first to the last. */
+  path(place: Place): Step[] {
+    const a = this.carried.find((o) => o.role === place), lights = this.lights.get(place), ready = place === 'heart' || (!!a && this.knows(a.move));
+    let next = true; // everything before is lit
+    return this.steps(place, a).map((s) => {
+      const on = !!lights?.has(s.id), id = on ? this.chosen.get(a?.move ?? 'heart')?.get(s.id) : undefined, taken = s.options.some((o) => o.id === id) ? id : undefined;
+      const state = taken ? 'taken' : on ? 'open' : !ready || !next || this.level < s.level ? 'later' : this.sparks ? 'open' : 'spark';
+      next &&= on;
+      return { ...s, state, taken, free: on };
+    });
+  }
+  private steps(place: Place, a?: AbilityInfo): StepInfo[] { return (place === 'heart' ? HEART : a ? [{ ...SHAPE, options: a.forms as Choice[] }, ...SHARED] : []).filter((s) => s.options.length); }
+  /** Whether a choice can be made here now. */
+  waits(place: Place) { return this.path(place).some((s) => s.state === 'open'); }
+
+  /** Makes a choice: lights its step if that is next, or changes what a lit one does. False when that is not possible now. */
+  take(place: Place, id: string) {
+    const step = this.path(place).find((s) => s.options.some((o) => o.id === id));
+    if (!step || step.state === 'spark' || step.state === 'later') return false;
+    this.set(place, step.id, id);
+    this.changed(false);
+    return true;
+  }
+  /** Takes the last spark of a place back. The choices made there are remembered. */
+  back(place: Place) {
+    const last = this.path(place).filter((s) => s.free).pop();
+    if (!last) return false;
+    this.lights.get(place)!.delete(last.id);
+    this.changed(false);
+    return true;
+  }
+  /** Sets a choice without asking whether it is allowed, for a hero who only shows it. */
+  preview(place: Place, id: string) {
+    const step = this.steps(place, this.carried.find((o) => o.role === place)).find((s) => s.options.some((o) => o.id === id));
+    if (step) { this.set(place, step.id, id); this.changed(false); }
+  }
+  private set(place: Place, step: StepId, id: string) {
+    const of = this.carried.find((a) => a.role === place)?.move ?? 'heart';
+    if (!this.lights.has(place)) this.lights.set(place, new Set());
+    this.lights.get(place)!.add(step);
+    if (!this.chosen.has(of)) this.chosen.set(of, new Map());
+    this.chosen.get(of)!.set(step, id);
+  }
+
+  // --- what the game asks
+
+  /** Whether a shape or passive is in force. With both shapes mastered, each of them is. */
+  has(id: string) { return this.active.has(id); }
+  /** What this ability leaves on enemies. */
+  touch(move: Move) { return this.choice(move, 'touch'); }
+  /** What it sets off. */
+  follow(move: Move) { return this.choice(move, 'follow'); }
+  mastery(move: Move) { return this.choice(move, 'mastery'); }
+  /** How often it can be used before it has to rest. */
+  uses(move: Move) { return this.mastery(move) === 'mastery.twice' ? 2 : 1; }
+  private choice(move: Move, step: StepId) {
+    const a = this.carried.find((o) => o.move === move);
+    return a && this.lights.get(a.role)?.has(step) ? this.chosen.get(move)?.get(step) : undefined;
+  }
+
+  // --- by the id of a shape alone, for tools and until the ability screen asks for steps
+
+  get spare() { return this.carried.some((a) => this.path(a.role)[0].state === 'open') ? this.sparks : 0; }
+  of(move: Ability) { return this.choice(move, 'shape') as FormId | undefined; }
+  /** Gives an ability this shape. One it has already is let go. */
+  pick(id: FormId) {
+    const a = this.carried.find((o) => o.forms.some((f) => f.id === id));
+    if (!a) return false;
+    if (this.of(a.move) !== id) return this.take(a.role, id);
+    this.lights.delete(a.role); // the steps after it cannot stay without it
+    this.changed(false);
+    return true;
+  }
+
+  // --- keeping it
+
+  /** Everything worth remembering, as plain data. */
+  save(): SavedForms {
+    const picked: Record<string, string> = {}, chosen: Record<string, Record<string, string>> = {};
+    for (const [move, steps] of this.chosen) for (const [step, id] of steps) if (move !== 'heart') { if (step === 'shape') picked[move] = id; else (chosen[move] ??= {})[step] = id; }
+    return {
+      version: VERSION, earned: this.earned, picked, tried: [...this.used], lit: Object.fromEntries([...this.lights].map(([place, l]) => [place, [...l]])),
+      chosen, keys: Object.fromEntries(this.keys), heart: Object.fromEntries(this.chosen.get('heart') ?? []),
+    };
+  }
+
+  /** Takes over what was saved. Damaged parts are left out one by one. A lit step stays lit, even if levels bring fewer sparks since. */
   fill(saved: unknown) {
-    const s = (saved && typeof saved === 'object' ? saved : {}) as { [K in keyof SavedForms]?: unknown }, { aside } = this;
+    const s = (saved && typeof saved === 'object' ? saved : {}) as { [K in keyof SavedForms]?: unknown }, list = (o: unknown) => new Set(Array.isArray(o) ? o.filter((m): m is string => typeof m === 'string') : []);
     this.earned = Number.isFinite(s.earned) ? Math.max(0, s.earned as number) : 0;
-    this.used = new Set(Array.isArray(s.tried) ? s.tried.filter((m) => typeof m === 'string') : []);
-    for (const m of [this.picked, this.also, this.ranks, aside.picked, aside.also, aside.ranks]) m.clear();
-    for (const part of ['picked', 'also'] as const) for (const [move, id] of entries(s[part])) {
-      const form = this.list.find((a) => a.move === move)?.forms.find((f) => f.id === id);
-      if (form && (part === 'picked' || (this.picked.has(move as Ability) && this.picked.get(move as Ability) !== id))) this[part].set(move as Ability, form.id);
-      else if (typeof id === 'string' && !form) aside[part].set(move, id);
-    }
-    for (const [move, n] of entries(s.ranks)) {
-      if (!Number.isInteger(n) || (n as number) < 1) continue;
-      if (this.list.some((a) => a.move === move)) this.ranks.set(move as Ability, Math.min(RANK.most, n as number)); else aside.ranks.set(move, n as number);
-    }
+    this.used = list(s.tried);
+    this.keys = words(s.keys);
+    this.chosen = new Map(entries(s.chosen).map(([move, steps]) => [move, words(steps)]));
+    this.chosen.set('heart', words(s.heart));
+    for (const [move, id] of words(s.picked)) this.chosen.set(move, new Map([...(this.chosen.get(move) ?? []), ['shape', id]]));
+    this.lights = new Map(entries(s.lit).map(([place, l]) => [place, list(l)]));
+    // from before there were sparks: each shape was a choice earned
+    if (!s.lit) for (const a of this.all) if (a.forms.some((f) => f.id === this.chosen.get(a.move)?.get('shape'))) this.lights.set(a.role, new Set(['shape']));
+    this.settle();
     for (const w of this.watchers) w(false);
   }
 
   /** Runs after every change, with true when a new level has just come. */
   watch(w: (opened: boolean) => void) { this.watchers.add(w); }
 
+  /** Works out what is on the keys and in force. It is asked for many times a frame. */
+  private settle() {
+    const roles = [...new Set(this.all.map((a) => a.role))];
+    this.carried = roles.map((role) => { const both = this.all.filter((a) => a.role === role); return both.find((a) => a.move === this.keys.get(role) && this.knows(a.move)) ?? both[0]; });
+    this.active.clear();
+    for (const a of this.carried) {
+      const shape = this.choice(a.move, 'shape');
+      if (shape) this.active.add(shape);
+      if (shape && this.mastery(a.move) === 'mastery.both') for (const f of a.forms) this.active.add(f.id);
+    }
+    for (const [step, id] of this.chosen.get('heart') ?? []) if (this.lights.get('heart')?.has(step)) this.active.add(id);
+  }
+
   private changed(opened: boolean) {
-    const { aside } = this, all = <T>(kept: Map<string, T>, now: Map<string, T>) => Object.fromEntries([...kept, ...now]) as Record<string, T>;
-    this.keep({ version: VERSION, earned: this.earned, picked: all<string>(aside.picked, this.picked), tried: [...this.used], also: all<string>(aside.also, this.also), ranks: all(aside.ranks, this.ranks) });
+    this.settle();
+    this.keep(this.save());
     for (const w of this.watchers) w(opened);
   }
 }

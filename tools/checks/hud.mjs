@@ -42,7 +42,7 @@ export default {
     if (Math.abs(three - one) > 0.5) return `Hitting three at once brought ${three.toFixed(1)}, hitting one ${one.toFixed(1)}`;
   },
   'every level brings something, and the count matches what has opened': () => {
-    const { Forms } = { Forms: fun.hero.forms.constructor }, f = new Forms(fun.hero.forms.list), sum = () => f.spare + f.seconds + f.points;
+    const { Forms } = { Forms: fun.hero.forms.constructor }, f = new Forms(fun.hero.forms.all), sum = () => f.sparks, second = [10, 13, 16, 19, 22];
     let last = 1, had = sum(), knew = ['guard', 'star'].filter((m) => f.knows(m)).length;
     if (f.level !== 1) return `A new hero is level ${f.level}`;
     for (let i = 0; i < 9000 && f.experience; i++) {
@@ -50,7 +50,7 @@ export default {
       if (before.have < 0 || before.have >= before.need) return `${before.have} of ${before.need} at level ${f.level}`;
       f.learn(20 + f.total * 0.002);
       const knows = ['guard', 'star'].filter((m) => f.knows(m)).length;
-      if (f.level > last && sum() === had && knows === knew) return `Level ${f.level} brought nothing`;
+      if (f.level > last && sum() === had && knows === knew && !second.includes(f.level)) return `Level ${f.level} brought nothing`;
       if (f.level === last && (sum() !== had || knows !== knew)) return `Something came in the middle of level ${last}`;
       if (f.knows('guard') !== (f.level >= at)) return `The guard is announced for level ${at} but came at another`;
       last = f.level; had = sum(); knew = knows;

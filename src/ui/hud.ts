@@ -1,7 +1,6 @@
 import './theme';
 import css from './hud.css?inline'; // as text, because a strict host allows no style files
 import { onSetting, settings } from '../game/settings';
-import { given } from '../game/levels';
 import type { AbilityInfo, Role } from '../hero/forms';
 import type { Hero } from '../hero/hero';
 import type { Move } from '../hero/moves';
@@ -31,7 +30,7 @@ const DOES: Record<Role, string> = {
   guard: 'Catches blows for a moment and answers with fire.', call: 'Calls down a star where you aim. It lands after a moment.', dodge: 'Out of the way. Blows pass through you at first.',
 };
 /** The hero's abilities in the order of their keys, the dodge last. */
-export const slots = (list: AbilityInfo[]): Slot[] => list.map(({ move, name, role }, i) => ({ move, name, use: role === 'dodge' ? 'dodge' : `skill${i + 1}` as Action, icon: ICONS[role], does: DOES[role] }));
+export const slots = (list: readonly AbilityInfo[]): Slot[] => list.map(({ move, name, role, icon, does }, i) => ({ move, name, use: role === 'dodge' ? 'dodge' : `skill${i + 1}` as Action, icon: icon ?? ICONS[role], does: does ?? DOES[role] }));
 
 /** Places in the frame, in pixels from its top left. The same numbers are in tools/blender/hud.py. */
 const L = { w: 820, h: 184, orb: [132, 104, 52], slots: [218, 57, 54, 9, 14], rail: 46 } as const;
@@ -43,7 +42,7 @@ const mouse = (b: string) => `<svg width="13" height="16" viewBox="0 0 13 16" fi
 /** Names that fit the plate: "Caps Lock" becomes "CL". */
 const short = (name: string) => (name.length <= 5 ? name : name.includes(' ') ? name.split(' ').map((w) => w[0]).join('') : name.slice(0, 4));
 
-interface Place { slot: Slot; root: HTMLElement; shade: HTMLElement; left: HTMLElement; key: HTMLElement; glint: HTMLElement; ready: number; said: string; pressed: number }
+interface Place { slot: Slot; root: HTMLElement; icon: HTMLImageElement; stock: HTMLElement; shade: HTMLElement; left: HTMLElement; key: HTMLElement; glint: HTMLElement; ready: number; said: string; pressed: number }
 
 const div = (cls: string, parent: HTMLElement) => { const d = document.createElement('div'); d.className = cls; parent.append(d); return d; };
 
@@ -85,7 +84,7 @@ export class Hud {
       p.style.top = `${sy}px`;
       icon.alt = ''; icon.src = art(slot.icon);
       p.append(icon);
-      return { slot, root: p, shade: div('shade', p), glint: div('glint', p), left: div('left', p), key: div('key', p), ready: NaN, said: '', pressed: 0 };
+      return { slot, root: p, icon, stock: div('stock', p), shade: div('shade', p), glint: div('glint', p), left: div('left', p), key: div('key', p), ready: NaN, said: '', pressed: 0 };
     });
     const xp = div('xp', root);
     xp.innerHTML = '<i></i><i></i>';
@@ -97,10 +96,21 @@ export class Hud {
     before.before(danger, root, risen, tip);
 
     hero.energy.short = () => this.energy.blink();
-    hero.forms.watch((opened) => { if (opened) this.rise(); });
+    hero.forms.watch((opened) => { if (opened) this.rise(); this.swap(); });
     onHudScale(() => this.resize());
     onSetting('calm', (on) => document.documentElement.toggleAttribute('data-calm', on));
     addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') this.at = { x: e.clientX, y: e.clientY, since: performance.now() }; }, { passive: true });
+  }
+
+  /** Shows the abilities that are on the keys now. */
+  private swap() {
+    slots(this.hero.forms.list).forEach((slot, i) => {
+      const p = this.places[i];
+      if (p.slot.move === slot.move) return;
+      p.slot = slot; p.ready = NaN; p.said = '?';
+      p.root.dataset.move = slot.move;
+      p.icon.src = art(slot.icon);
+    });
   }
 
   /** Matches the device in use: a keyboard shows its keys and a controller its buttons. */
@@ -164,6 +174,8 @@ export class Hud {
     p.root.classList.toggle('cooling', known && r < 1);
     p.root.classList.toggle('dry', known && !hero.affords(move));
     p.root.classList.toggle('fresh', hero.forms.fresh === move);
+    const stock = known && hero.forms.uses(move) > 1 ? `${hero.stock(move)}` : '';
+    if (p.stock.textContent !== stock) p.stock.textContent = stock;
     if (r !== p.ready) {
       if (known) p.shade.style.setProperty('--r', r.toFixed(3));
       if (r === 1 && p.ready < 1 && known && !settings.calm && move !== 'roll') p.glint.style.animation = 'none', void p.glint.offsetWidth, p.glint.style.animation = 'hud-glint .5s ease-out';
@@ -210,8 +222,8 @@ export class Hud {
     const { hero } = this, { health, energy, forms } = hero;
     if (i === 100) return `<b>Health</b><span>${Math.ceil(health.current)} of ${Math.round(health.max)}</span>`;
     if (i === 101) return `<b>Energy</b>Pays for abilities. Landing attacks brings it back faster.<br><span>${Math.floor(energy.current)} of ${energy.max}</span>`;
-    if (i === 102) { const x = forms.experience; return `<b>Level ${forms.level}</b>${x ? `Each level adds health and damage, and ${given('rank', forms.level) ? 'makes an ability stronger' : 'brings an ability or a form for one'}.<br><span>${Math.floor(x.have)} of ${x.need} experience</span>` : 'The highest there is.'}`; }
-    const { slot } = this.places[i], taken = forms.list.find((a) => a.move === slot.move)?.forms.filter((f) => forms.has(f.id)) ?? [], cost = energy.cost(slot.move), wait = hero.lasts(slot.move), rank = forms.rank(slot.move);
-    return `<b>${taken.length === 1 ? taken[0].name : slot.name}${rank ? `, rank ${rank}` : ''}</b>${[slot.does, ...taken.map((f) => f.does)].join(' ')}<br><span>${forms.knows(slot.move) ? `${cost ? `${cost} energy` : 'No energy'}, ready after ${wait.toFixed(wait < 10 ? 1 : 0).replace('.0', '')} s` : `Comes at level ${forms.levelOf(slot.move)}`}</span>`;
+    if (i === 102) { const x = forms.experience; return `<b>Level ${forms.level}</b>${x ? `Each level adds health and damage, and brings a spark or a new ability.<br><span>${Math.floor(x.have)} of ${x.need} experience</span>` : 'The highest there is.'}`; }
+    const { slot } = this.places[i], taken = forms.list.find((a) => a.move === slot.move)?.forms.filter((f) => forms.has(f.id)) ?? [], cost = energy.cost(slot.move), wait = hero.lasts(slot.move);
+    return `<b>${taken.length === 1 ? taken[0].name : slot.name}</b>${[slot.does, ...taken.map((f) => f.does)].join(' ')}<br><span>${forms.knows(slot.move) ? `${cost ? `${cost} energy` : 'No energy'}, ready after ${wait.toFixed(wait < 10 ? 1 : 0).replace('.0', '')} s` : `Comes at level ${forms.levelOf(slot.move)}`}</span>`;
   }
 }

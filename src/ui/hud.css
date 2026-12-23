@@ -9,6 +9,7 @@
 #hud .place img { position: absolute; inset: 1px; width: 52px; height: 52px; border-radius: 7px; transition: filter .15s; }
 #hud .place .shade { position: absolute; inset: 1px; border-radius: 7px; opacity: 0; background: conic-gradient(#ffe2a800 calc(var(--r) * 1turn - .012turn), #ffe2a8e0 calc(var(--r) * 1turn - .004turn), #0d060be0 calc(var(--r) * 1turn)); }
 #hud .place .left { position: absolute; inset: 0 0 3px; display: grid; place-content: center; font-size: 23px; font-variant-numeric: lining-nums tabular-nums; text-shadow: 0 0 3px #000, 0 1px 5px #000, 0 0 9px #000; }
+#hud .place .stock { position: absolute; right: 5px; top: 4px; font-size: 15px; font-variant-numeric: lining-nums; color: #fff0d2; text-shadow: 0 0 3px #000, 0 1px 4px #000; }
 #hud .place .glint { position: absolute; inset: 1px; border-radius: 7px; opacity: 0; background: radial-gradient(#fff3d0, #ffb84a88 60%, #ff8a2a22); }
 #hud .place.cooling img { filter: brightness(.62) saturate(.7); }
 #hud .place.cooling .shade { opacity: 1; }
