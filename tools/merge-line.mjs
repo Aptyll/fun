@@ -5,17 +5,17 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 
-const LABEL = 'merge', SUSPECT = 'merge suspect', MOST = 8, REPO = process.env.GITHUB_REPOSITORY, { ATTEMPT = '1', SHA, PRS, RESULT, RUN } = process.env;
+const LABEL = 'merge', SUSPECT = 'merge suspect', FIRST = 'merge first', MOST = 8, REPO = process.env.GITHUB_REPOSITORY, { ATTEMPT = '1', SHA, PRS, RESULT, RUN } = process.env;
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 }).trim();
 const git = (...a) => run('git', a), works = (...a) => { try { git(...a); return true; } catch { return false; } };
 const api = (path, ...a) => { const out = run('gh', ['api', `repos/${REPO}/${path}`, ...a]); return out ? JSON.parse(out) : null; };
 const say = (text) => console.log(text);
 
-/** Everything that asks to be merged, longest wait first. */
+/** Everything that asks to be merged: what is labelled `merge first`, then the longest wait. */
 function waiting() {
   const prs = api('pulls?state=open&base=main&per_page=100').filter((p) => !p.draft && p.head.repo?.full_name === REPO && p.labels.some((l) => l.name === LABEL));
   const since = (n) => api(`issues/${n}/events?per_page=100`).filter((e) => e.event === 'labeled' && e.label.name === LABEL).at(-1)?.created_at ?? '';
-  return prs.map((p) => ({ n: p.number, sha: p.head.sha, branch: p.head.ref, title: p.title, since: since(p.number), suspect: p.labels.some((l) => l.name === SUSPECT) })).sort((a, b) => a.since.localeCompare(b.since));
+  return prs.map((p) => ({ n: p.number, sha: p.head.sha, branch: p.head.ref, title: p.title, since: since(p.number), suspect: p.labels.some((l) => l.name === SUSPECT), first: p.labels.some((l) => l.name === FIRST) })).sort((a, b) => b.first - a.first || a.since.localeCompare(b.since));
 }
 /** Remembers who was in a group that failed. A label and not an input of the next round, because anyone who joins replaces a waiting round. */
 function suspect(n, on) {
@@ -37,9 +37,9 @@ function typeErrors() {
   try { run('node_modules/.bin/tsc', ['--noEmit']); return ''; } catch (e) { return `${e.stdout ?? ''}`.trim() || String(e); }
 }
 function plan() {
-  const all = waiting(), suspects = all.filter((p) => p.suspect), taken = [], typed = !typeErrors();
-  const most = suspects.length ? Math.ceil(suspects.length / 2) : MOST; // after a failure: half of that group, and nobody else
-  for (const p of suspects.length ? suspects : all) {
+  const all = waiting(), urgent = all.filter((p) => p.first && !p.suspect), suspects = all.filter((p) => p.suspect), search = suspects.length > 0 && !urgent.length, taken = [], typed = !typeErrors();
+  const most = search ? Math.ceil(suspects.length / 2) : MOST; // after a failure: half of that group, and nobody else but what is urgent
+  for (const p of search ? suspects : suspects.length ? urgent : all) {
     if (taken.length === most) break;
     git('fetch', '-q', 'origin', p.sha);
     if (works('merge-base', '--is-ancestor', p.sha, 'origin/main')) continue;
