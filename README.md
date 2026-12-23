@@ -17,7 +17,7 @@ Click or hold to walk, or use WASD. T talks to someone nearby, and so does click
 With a controller: left stick or d-pad walks, right stick aims, X or right trigger attacks, A dodges, Y, B and RB are abilities, LB talks, View is the inventory and Menu pauses (same places on PlayStation and Nintendo).
 Right mouse button or 1 attacks toward the mouse; hold it to keep swinging. Space dodges. Q spins, E leaps and slams, R sends a wave of embers.
 Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
-To try the light and weather, for now: U hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
+To try the light and weather, add `?debug` to the address: U hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
 
 Stand on the glowing teleporter to travel to the next map. Add `?map=bellfrost` or `?map=moonwater` to the address to start there.
 
@@ -43,6 +43,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/world/telegraph.ts` | Pink warnings on the ground before an enemy's blow: circle, fan, lane and travelling ring |
 | `src/props/` | Breakables, chests, and the bell and lantern puzzles. A map lists its own in `props` (see `plan.ts`; `src/maps/autumn/finds.ts` is an example). One draw call for all of them |
 | `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees, from the map's plan. Scenery only, no collision or shadows |
+| `src/world/rock.ts` | Layered sandstone drawn over the baked cliffs. Used by the Amber Cliffs through `skin.dress`; another map can opt in with `bedded(1.4)` |
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
 | `src/wildlife/` | Birds, animals, butterflies and fireflies. Each map lists its own; `docs/WILDLIFE.md` says how |
 | `src/world/*` | Terrain, foliage and effects shared by all maps |

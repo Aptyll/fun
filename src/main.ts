@@ -27,6 +27,7 @@ import { Combat } from './game/combat';
 import { setupLoot } from './loot';
 import { BossFights } from './boss';
 import { scoreBoss } from './boss/score';
+import { soundBoss } from './boss/sounds';
 import { type Find, Props } from './props/props';
 import { read, write } from './game/save';
 import { found } from './props/found';
@@ -171,7 +172,7 @@ async function start() {
   input.add(new Desktop(input, canvas, camera));
   onScreens(() => { input.paused = busy(); });
   input.on('pause', back);
-  const loot = setupLoot({ A, scene, camera, fight, combat, hero, input, keep }), { screen } = loot;
+  const loot = setupLoot({ A, pipe, scene, glow: fx, camera, fight, combat, hero, input, keep }), { screen } = loot;
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero, loot.loot) : null;
   // attacks go where the device points; left alone, the hero picks what is in front. A dodge goes the way he is walking
   const strike = (m: Move | 'attack') => {
@@ -194,7 +195,8 @@ async function start() {
     if (busy()) return; // keys belong to the open screen
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
-    if (e.code === 'KeyU') world.sky.nextHour(); // temporary, to try the light and weather
+    if (!query.has('debug')) return;
+    if (e.code === 'KeyU') world.sky.nextHour(); // to try the light and weather
     if (e.code === 'KeyY') world.sky.nextWeather();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
@@ -348,6 +350,7 @@ async function start() {
   const action = new ActionSounds(hero, fight);
   const music = new Music();
   scoreBoss(music);
+  soundBoss(() => boss.place);
   music.follow(fight);
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
@@ -404,8 +407,8 @@ async function start() {
       if (!intro) title = null;
     }
     world.sky.advance(held);
+    quality.frame(raw * 1000); // before drawing: a new picture size empties the canvas
     tick(t);
-    quality.frame(raw * 1000);
     acc += raw; frames++;
     if (acc > 0.75) {
       const f = frames / acc;
