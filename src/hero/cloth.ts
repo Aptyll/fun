@@ -21,6 +21,7 @@ export class Cloth {
   private p: Float32Array; private prev: Float32Array; private goal: Float32Array;
   private links: { a: number; b: number; len: number; k: number }[] = [];
   private idx: Uint16Array; private w: Float32Array; private wu: Float32Array; private wv: Float32Array; private off: Float32Array;
+  private lean: Float32Array; // how each vertex is turned away from the sheet it lies on: along it, across it, and out of it
   private pos: THREE.BufferAttribute; private nor: THREE.BufferAttribute;
   private fresh = true;
 
@@ -61,6 +62,16 @@ export class Cloth {
         this.idx[o] = (W.id[j] * cols + U.id[i]) * 3;
         this.w[o] = U.w[i] * W.w[j]; this.wu[o] = U.d[i] * W.w[j]; this.wv[o] = U.w[i] * W.d[j];
       }
+    }
+    // --- pleats and sewn-on ornaments are finer than the grid, so their own normals are kept, measured against the sheet at rest
+    this.lean = new Float32Array(N * 3);
+    const own = geo.getAttribute('normal'), n0 = new THREE.Vector3(), du = new THREE.Vector3(), dv = new THREE.Vector3(), out = new THREE.Vector3();
+    for (let q = 0; q < N; q++) {
+      du.set(0, 0, 0); dv.set(0, 0, 0);
+      for (let k = q * 16; k < q * 16 + 16; k++) { v.fromArray(rest, this.idx[k]); du.addScaledVector(v, this.wu[k]); dv.addScaledVector(v, this.wv[k]); }
+      out.crossVectors(du, dv).normalize(); du.normalize(); dv.crossVectors(out, du);
+      n0.fromBufferAttribute(own, q).normalize();
+      v.set(n0.dot(du), n0.dot(dv), n0.dot(out)).toArray(this.lean, q * 3);
     }
     const g = new THREE.BufferGeometry();
     g.setIndex(geo.index); g.setAttribute('uv', geo.getAttribute('uv'));
@@ -123,7 +134,7 @@ export class Cloth {
 
   /** Lays the render mesh over the simulated grid. */
   skin() {
-    const { p, idx, w, wu, wv, off } = this, P = this.pos.array as Float32Array, Q = this.nor.array as Float32Array, s = this.scale;
+    const { p, idx, w, wu, wv, off, lean } = this, P = this.pos.array as Float32Array, Q = this.nor.array as Float32Array, s = this.scale;
     for (let q = 0, o = 0; q < off.length; q++) {
       let x = 0, y = 0, z = 0, ux = 0, uy = 0, uz = 0, vx = 0, vy = 0, vz = 0;
       for (let k = 0; k < 16; k++, o++) {
@@ -134,9 +145,12 @@ export class Cloth {
       }
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       const l = Math.hypot(nx, ny, nz) || 1e-6; nx /= l; ny /= l; nz /= l;
-      const h = off[q] * s, sg = h < 0 ? -1 : 1, i = q * 3;
+      const h = off[q] * s, i = q * 3, lu = Math.hypot(ux, uy, uz) || 1e-6; ux /= lu; uy /= lu; uz /= lu;
       P[i] = x + nx * h; P[i + 1] = y + ny * h; P[i + 2] = z + nz * h;
-      Q[i] = nx * sg; Q[i + 1] = ny * sg; Q[i + 2] = nz * sg;
+      const a = lean[i], b = lean[i + 1], c = lean[i + 2];
+      Q[i] = ux * a + (ny * uz - nz * uy) * b + nx * c;
+      Q[i + 1] = uy * a + (nz * ux - nx * uz) * b + ny * c;
+      Q[i + 2] = uz * a + (nx * uy - ny * ux) * b + nz * c;
     }
     this.pos.needsUpdate = this.nor.needsUpdate = true;
   }
