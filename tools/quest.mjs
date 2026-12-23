@@ -42,7 +42,7 @@ const listen = async () => { const said = []; for (let i = 0; i < 12; i++) { awa
 
 await load();
 await go(0.5);
-ok('all lamps start dark', (await state()).lit.every((v) => v < 0.05), JSON.stringify(await state()));
+ok('all lamps start low', (await state()).lit.every((v) => v > 0.3 && v < 0.6), JSON.stringify(await state()));
 ok('Barnaby shows he has news', (await bubble()) === '…', await bubble());
 await picture('1-start');
 await go(3, -3.2, -0.6, { stop: 0.2 });
