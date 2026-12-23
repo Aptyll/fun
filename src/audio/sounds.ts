@@ -68,12 +68,16 @@ export class Sounds {
     await Promise.all([...this.wanted].map((w) => this.loading.get(w)));
   }
   /** Asks for an enemy's sounds. Safe to call often. */
-  need(foe: string) { if (!this.wanted.has(foe) && `./bank/foes/${foe}.mp3` in TAPES) { this.wanted.add(foe); void this.load(); } }
+  need(foe: string) { if (!this.held && !this.wanted.has(foe) && `./bank/foes/${foe}.mp3` in TAPES) { this.wanted.add(foe); void this.load(); } }
+  /** Enemy and boss sounds from foes.json stay silent in the game until they are softened: Noah found the sound harsh (2026-12-23). The sound board plays them. */
+  held = true;
+
   /** Asks for every enemy's sounds, for the sound board. */
   needAll() { for (const n of names) this.need(home(n)); }
 
   /** Returns a way to end it early, for a warning whose blow will not come. */
   play(name: SoundName, o: PlayOptions = {}): (() => void) | undefined {
+    if (this.held && home(name) !== COMMON) return;
     const { ctx } = mixer, s = bank[name] as Entry, tape = this.tapes.get(home(name));
     if (!ctx || !tape || mixer.muted || ctx.state !== 'running') return;
     const when = ctx.currentTime + Math.max(0, o.delay ?? 0), before = this.last.get(name), place = placeOf(name);
