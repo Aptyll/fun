@@ -5,7 +5,7 @@ import { Dresser } from '../../world/dress';
 import { block, heightAt, pathDist, rng } from '../../world/layout';
 import { instanced, place } from '../../world/scatter';
 import { onSill, raise } from './holds';
-import { at, BENCHES, BOARD, FIRE, FORGE, HOLDS, home, house, HOUSES, LAMPS, LANTERNS, LINES, LOGS, POLES, POSTBOX, STALLS, SUPPER_BLOCKS, TABLES, WELL } from './plan';
+import { ANVIL, at, BENCHES, BOARD, FIRE, FORGE, HOLDS, home, house, HOUSES, LAMPS, LANTERNS, LINES, LOGS, POLES, POSTBOX, STALLS, SUPPER_BLOCKS, TABLES, WELL } from './plan';
 
 type Spot = { x: number; z: number; ry: number };
 const stand = (s: Spot, y = 0) => place(s.x, heightAt(s.x, s.z) + y, s.z, s.ry);
@@ -22,13 +22,14 @@ function solid(s: Spot, x: number, z: number, w: number, d: number, r = 0.55) {
 }
 
 /** Things that change as the village wakes. */
-interface Waking { doors: { m: THREE.Mesh; x: number; z: number; ry: number }[]; covers: { m: THREE.Mesh; x: number; z: number }[]; left: THREE.Object3D[]; wick: THREE.Mesh; feast: THREE.Mesh }
+interface Waking { doors: { m: THREE.Mesh; x: number; z: number; ry: number }[]; covers: { m: THREE.Mesh; x: number; z: number }[]; left: THREE.Object3D[]; wick: THREE.Mesh; feast: THREE.Mesh; hammer: THREE.Mesh }
 let waking: Waking | null = null;
 
 export function buildTown(A: Assets): THREE.Group {
   const root = new THREE.Group(), { town, market, supper } = A.own, D = new Dresser(A, 77), r = rng(5);
   const single = (geo: THREE.BufferGeometry, mat: THREE.Material, m: THREE.Matrix4, cast = true) => { const o = new THREE.Mesh(geo, mat); o.applyMatrix4(m); o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
-  waking = { doors: [], covers: [], left: [], wick: null!, feast: null! };
+  waking = { doors: [], covers: [], left: [], wick: null!, feast: null!, hammer: new THREE.Mesh(market.geo.hammer, market.mat) };
+  waking.hammer.castShadow = true;
 
   // --- what belongs to everybody, then the homes
   for (const h of HOUSES) {
@@ -67,6 +68,7 @@ export function buildTown(A: Assets): THREE.Group {
   single(supper.geo.loaves, supper.mat, onSill(loaf));
   for (const l of LOGS) { put('log', l); for (const x of [-0.5, 0.5]) block(...at(l, x, 0), 0.3, true); }
   put('board', BOARD); solid(BOARD, 0, 0, 2, 0.5, 0.35); put('postbox', POSTBOX); block(POSTBOX.x, POSTBOX.z, 0.35);
+  put('anvil', ANVIL); block(ANVIL.x, ANVIL.z, 0.5, true);
   put('well', WELL); block(WELL.x, WELL.z, 1.15);
   for (const [x, z, ry] of [...LAMPS, ...LANTERNS]) { put('street', { x, z, ry }); block(x, z, 0.35); }
   for (const [x, z] of POLES) { put('pole', { x, z, ry: 0 }); block(x, z, 0.3); }
@@ -93,6 +95,9 @@ export function buildTown(A: Assets): THREE.Group {
   root.add(D.build([market, town]));
   return root;
 }
+
+/** For the smith's hand. */
+export const hammer = () => waking!.hammer;
 
 const turned = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 /** Doors open, stalls uncover and forgotten things are picked up as the light comes past. */
