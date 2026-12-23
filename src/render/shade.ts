@@ -10,6 +10,16 @@ import type { Lighter } from '../world/herd';
 /** The triangles that stand in for `g` in the sun map, if there are fewer. A shape with a lighter version for other uses throws its shadow from that. */
 export const shadeOf = (g: THREE.BufferGeometry) => (g.userData.shade ?? (g.userData.lighter as Lighter[] | undefined)?.at(-1)?.geo.index ?? undefined) as THREE.BufferAttribute | undefined;
 
+/** The same points in fewer triangles, for a flat copy of a shape such as a line around it. Answers `g` itself where it has no stand-in. */
+export function lightly(g: THREE.BufferGeometry) {
+  const shade = shadeOf(g);
+  if (!shade) return g;
+  const out = new THREE.BufferGeometry();
+  out.attributes = g.attributes; // the very same data, and what gets rewritten there shows here too
+  out.boundingSphere = g.boundingSphere;
+  return out.setIndex(shade);
+}
+
 /** The stand-ins of several shapes joined into one, in the order their points were joined. A shape without its own goes in whole. */
 export function joinShade(parts: THREE.BufferGeometry[]): THREE.BufferAttribute | undefined {
   if (!parts.some(shadeOf)) return undefined;

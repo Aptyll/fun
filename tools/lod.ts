@@ -13,8 +13,8 @@ const WHOLE = /^(enemies\/|folk\/|wayfinder$|sage$|weapons|wear|gatewarden|heart
 /** What moves and throws a shadow, which is drawn anew in every frame. It gets a stand-in for its shadow alone: see src/render/shade.ts.
  * The hero is not here, because the body below serves for his shadow too. */
 const SHADED = /^(enemies\/|folk\/|wayfinder$|sage$|gatewarden|heron|bellwether|harbourmaster|snuffer|barnaby|hester|ansel|tamsin|umber)/;
-/** How far a stand-in may stray, in metres: less than half a dot of the sun map at its sharpest, which is 1.3 cm wide. */
-const SHADE = 0.006;
+/** How far a stand-in may stray, in metres: less than one dot of the sun map at its sharpest, which is 1.3 cm wide and blurred over two. */
+const SHADE = 0.01;
 /** Bodies the adventurers of src/adventurers/ share with the hero. There can be several of them, always further from the camera's middle than the hero, so they get
  * one version of about a third. Folds and seams come from the normal map there, so turned normals count for less than on stone. */
 const BODY = /^hero(\.|$)/, BODY_STRAY = [0.01];
@@ -69,7 +69,7 @@ export async function withLighter(name: string, file: Buffer): Promise<Buffer> {
     }
     if (lighter.length) mesh.extras = { ...mesh.extras, lighter };
     // a shadow has no bevels and no texture, so only the shape counts
-    const [least, error] = shaded ? S.simplify(index, pos, 3, 0, SHADE / scale) : [index, 0];
+    const [least, error] = shaded ? S.simplify(index, pos, 3, 0, SHADE / scale, ['Permissive']) : [index, 0];
     if (least.length && least.length < index.length * (1 - WORTH)) mesh.extras = { ...mesh.extras, shade: keep(least, error) };
   }
   j.buffers[0].byteLength = end;

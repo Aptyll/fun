@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { damp } from '../game/ease';
+import { lightly } from '../render/shade';
 
 /** Something large enough to hide the hero. */
 export interface Hider { readonly pos: THREE.Vector3; readonly height: number; readonly radius: number }
@@ -53,8 +54,9 @@ export class Silhouette {
   /** Follows these parts of him, which keep their own shape and place. */
   constructor(private root: THREE.Object3D, private parts: THREE.Mesh[]) {
     this.group.add(this.line, this.shape);
-    [...this.mats, this.edge].forEach((mat, layer) => { for (const p of parts) {
-      const skinned = p as THREE.SkinnedMesh, m = skinned.isSkinnedMesh ? new THREE.SkinnedMesh(p.geometry, mat) : new THREE.Mesh(p.geometry, mat);
+    const shapes = parts.map((p) => lightly(p.geometry)); // flat, so the full body would only cost more
+    [...this.mats, this.edge].forEach((mat, layer) => { for (const [i, p] of parts.entries()) {
+      const skinned = p as THREE.SkinnedMesh, m = skinned.isSkinnedMesh ? new THREE.SkinnedMesh(shapes[i], mat) : new THREE.Mesh(shapes[i], mat);
       if (m instanceof THREE.SkinnedMesh) m.bind(skinned.skeleton, skinned.bindMatrix);
       else { m.matrixAutoUpdate = false; m.matrix = p.matrix; } // moves with it
       m.frustumCulled = false;
@@ -91,6 +93,7 @@ export class Silhouette {
     this.lit.value = damp(this.lit.value, hunted && !hero.down ? WIDE : 0, 6, dt);
     const first = this.age < 0.5; // drawn unseen at first, so that its shader is ready before the first crowd
     this.shape.visible = this.on.value > 0.01 || first; this.line.visible = this.lined > 0.03 || first;
+    this.always.value = this.lined > 0.03 ? 1 : 0; // without width it would still peep out here and there
     this.group.visible = this.shape.visible || this.line.visible;
     if (this.group.visible) this.root.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh && o.renderOrder === 0) o.renderOrder = UNDER + 3; }); // new gear too
   }
