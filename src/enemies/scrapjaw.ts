@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
-import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { settings } from '../game/settings';
 import { Feet, type Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const SCRAPJAW: Nature = {
-  kind: 'scrapjaw', surface: 'metal', health: 150, damage: 14, radius: 0.85, height: 1.8, weight: 3.2, scale: 1, nimble: 4, turning: 4.5, menace: 0.5,
+  kind: 'scrapjaw', surface: 'metal', health: 150, damage: 14, radius: 0.85, height: 1.8, weight: 3.2, scale: 1, nimble: 4, turning: 4.5, menace: 0.5, balance: { size: 5, opens: 1.7 },
 };
 
 const LOAD = 0.95, RECOIL = 0.7, AIR = 1.15; // mortar: glow builds, body settles, shell in the air
@@ -18,7 +17,7 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3();
 /** Walking mortar. Keeps its distance and lobs mist; bites whoever comes close, then stands open for a moment. */
 export class Scrapjaw extends Enemy {
   private feet: Feet;
-  private spin: number; private reload: number; private hunger = 0.6; private firm = 0;
+  private spin: number; private reload: number; private hunger = 0.6;
   private salvo = 0;
   private sink = 1; private jaw = 0; private barrel = 0; private bright = 0; private pitch = 0; private lunge = 0; private clank = 0;
 
@@ -35,18 +34,14 @@ export class Scrapjaw extends Enemy {
 
   get attacking() { return this.state === 'load' || this.state === 'bite'; }
 
-  /** Only a heavy blow rocks it, and not twice in a row. */
-  protected stagger(hit: Hit) {
-    if (hit.power <= 1.4 || this.firm > 0) return false;
-    this.firm = 3.5;
-    return true;
-  }
+  /** Too heavy to flinch: only a broken balance stops it. */
+  protected stagger() { return false; }
 
   protected think(dt: number) {
     const { hero, warnings } = this.arena, to = this.toHero(P), d = to.length();
     if (d > 1e-3) to.divideScalar(d);
     const facing = Math.atan2(to.x, to.z);
-    this.reload -= dt * DIFFICULTY.tempo; this.hunger -= dt; this.firm -= dt;
+    this.reload -= dt * DIFFICULTY.tempo; this.hunger -= dt;
     switch (this.state) {
       case 'wake':
         this.face = facing;

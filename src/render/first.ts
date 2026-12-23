@@ -66,10 +66,11 @@ export function firstOf(m: THREE.Material, single = false): THREE.ShaderMaterial
   const hides = m.userData.hides as Hides | undefined;
   if (!hides) return null;
   const crown = hides === 'crown', key = `${hides} ${m.side} ${single}`; // copies and single things need different shaders, and one material for both would switch back and forth
+  // the plain ones serve every map, so `World.dispose` leaves them alone
   let f = crown ? crowns.get(m) : plain.get(key);
   if (!f) {
     f = make(hides, m as THREE.MeshStandardMaterial);
-    if (crown) crowns.set(m, f); else plain.set(key, f);
+    if (crown) crowns.set(m, f); else { plain.set(key, f); f.userData.everywhere = true; }
   }
   return f;
 }

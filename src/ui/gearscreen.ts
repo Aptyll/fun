@@ -39,6 +39,7 @@ export class GearScreen {
   private bench: Bench; private making = false; // reworking a worn item: the bag makes room for what it could become
   private typed = false; private pad = false; // used last: the keyboard, a controller. Hints name what it has
   private trying = 0;
+  /** Leads to the owlet's food, for whoever has no key for it. Shown once there is an owlet. */ readonly pet = el('button', 'pet', 'Feed Glim');
   onOpen?: () => void;
 
   constructor(private gear: Gear, private stats: Stats, private look: Look) {
@@ -48,7 +49,8 @@ export class GearScreen {
     root.setAttribute('aria-label', 'Gear');
     shut.dataset.back = ''; shut.setAttribute('aria-label', 'Close');
     shut.onclick = () => this.back();
-    head.append(el('h2', '', 'Gear'), this.purse, shut);
+    this.pet.type = 'button'; this.pet.hidden = true;
+    head.append(el('h2', '', 'Gear'), this.purse, this.pet, shut);
     worn.append(...SLOTS.map((s) => this.slot(s)));
     bag.append(...Array.from({ length: BAG }, (_, i) => this.slot(i)));
     this.left.onclick = () => this.sort();
@@ -110,7 +112,7 @@ export class GearScreen {
     return b;
   }
 
-  private step(way: [number, number]) { stepTo(this.root, '.slot.has:not([tabindex="-1"]), .tools button:not([hidden]), .bench button', way); }
+  private step(way: [number, number]) { stepTo(this.root, '.slot.has:not([tabindex="-1"]), .pet:not([hidden]), .tools button:not([hidden]), .bench button', way); }
 
   private show(place: Place) {
     if (place === this.shown || !this.at(place) || this.making || (this.going && typeof place !== 'number')) return;

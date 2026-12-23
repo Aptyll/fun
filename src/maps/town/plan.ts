@@ -56,7 +56,9 @@ export function at(h: { x: number; z: number; ry: number }, x: number, z: number
   return [h.x + x * c + z * s, h.z - x * s + z * c];
 }
 
-export const FORGE = { x: 17.8, z: 8.4, ry: -0.08 };
+export const FORGE = { x: 16.1, z: 8.6, ry: -0.08 };
+/** Before the forge, so that whoever works at it faces the street. */
+export const ANVIL = { x: at(FORGE, 1.9, 2.0)[0], z: at(FORGE, 1.9, 2.0)[1], ry: FORGE.ry };
 export const OVEN = { x: 4, z: -15.6, ry: -0.1 };
 export const WELL = { x: -5.6, z: 4.5, ry: 0.3 };
 export const BOARD = { x: -4.5, z: 16.8, ry: 0.12 };
@@ -135,12 +137,12 @@ export const HAUNTS: Haunt[] = [
   { x: 23, z: 11.4, heading: SOUTH, kind: 'talk' }, { x: -24.4, z: -4, heading: SOUTH, kind: 'talk' },
 ];
 
-/** What the shopkeepers keep, and where they stand. */
+/** What the shopkeepers keep, and where they stand: never under a roof or an awning, which would hide them from the camera. */
 export const KEEPERS = {
-  smith: { ...seat(FORGE, 1.5, 1.7, 'smith'), heading: -0.3 },
+  smith: seat(FORGE, 1.9, 1.05, 'smith'),
   innkeeper: seat(home('kettle'), 0.7, 4.8, 'talk'),
   storekeeper: seat(house('keep'), 2.1, 3.5, 'talk'),
-  trader: seat(STALLS[1], 0, -0.55, 'stall'),
+  trader: seat(STALLS[1], -1.8, 0.85, 'stall', -0.25),
 };
 
 const homes: Home[] = [

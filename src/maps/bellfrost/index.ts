@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildCanyon } from '../../world/canyon';
+import { piece } from '../../world/land';
 import { edgeDist, fbm2, pathDist, smooth, TELEPORTER } from '../../world/layout';
 import { HEARTHWICK } from '../soon';
 import { dusty } from '../../world/paving';
@@ -98,11 +99,11 @@ export const bellfrost: MapDef = {
     own: { refuge: { ground: 0.3, rim: 0.35, snow: 0.62 }, peaks: { ...CLIFF_LOOK, open: true }, bluffs: CLIFF_LOOK, caps: SNOW_LOOK, frost: { ground: 0.5, rim: 0.4, snow: 0.74, branch: true }, ice: ICE_LOOK },
   },
   soilMean: 0.54,
-  build(A) {
+  *build(A) {
     tracks?.dispose();
     tracks = new Tracks(BOUNDS);
-    return [buildLake(A), ...buildProps(A), ...buildSpring(A), buildBell(A), buildCanyon(A, { rock: A.own.peaks, crags: CRAGS, roads: ROADS, trees: [farPine(3, 0.6), farPine(8, 0.4), farPine(14, 0.75)] })];
+    return [yield* piece(() => buildLake(A)), ...yield* buildProps(A), ...yield* buildSpring(A), yield* piece(() => buildBell(A)), yield* buildCanyon(A, { rock: A.own.peaks, crags: CRAGS, roads: ROADS, trees: [farPine(3, 0.6), farPine(8, 0.4), farPine(14, 0.75)] })];
   },
-  air: (_, pipe) => [buildFarLights(pipe), ...springWater(pipe), ...buildWeather(pipe)],
+  *air(_, pipe) { return [buildFarLights(pipe), ...yield* piece(() => springWater(pipe)), ...yield* piece(() => buildWeather(pipe))]; },
   live(_, hero, sky) { tracks?.walk(hero); AURORA.value = sky.share('night'); },
 };

@@ -43,7 +43,7 @@ export class Snuffer extends Boss<ClipName> {
   heading = home.heading;
   state: State = 'asleep';
   protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
-  protected bar = new BossBar(NAME, this.health, PARTS);
+  protected bar = new BossBar(NAME, this.health, PARTS, this.balance);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
   private glow: PropGlow; private beams: LampLight;
   private heart: Light; private spill: Light;
@@ -88,12 +88,16 @@ export class Snuffer extends Boss<ClipName> {
   get safe() { return this.state === 'shift' || this.state === 'leave' || this.state === 'meet'; }
   get fighting() { return this.state !== 'asleep' && this.state !== 'meet' && this.state !== 'leave' && this.state !== 'calm'; }
 
+  protected get helpless() { return this.act?.name === 'dazed'; }
+  protected override get shell() { return this.shut; }
+
   hurt(hit: Hit) {
     this.body.glow.flash = this.open ? 1 : this.shut ? 0.2 : 0.6;
     this.shake = Math.max(this.shake, this.shut ? 0.2 : 0.5);
     if (hit.fatal) return this.soften();
     if (this.state === 'asleep') return this.greet();
-    if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) this.shift();
+    if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) return this.shift();
+    if (hit.broke) this.topple();
   }
 
   private strike(kind: keyof typeof DAMAGE, push: number, power: number, who?: Prey) { return this.blow(kind, DAMAGE[kind], push, power, who); }
@@ -137,6 +141,13 @@ export class Snuffer extends Boss<ClipName> {
     this.s.fx.jolt(V(0, 1.6, 0));
     this.play('dazed', { end: LAMP.dazzle }, 0.08);
     if (!this.marvelled) { this.marvelled = true; this.speak(LINES.dazzled); }
+  }
+
+  /** Knocked off its feet: the shutters fall open. */
+  protected topple() {
+    this.calmDown();
+    this.vel.set(0, 0, 0); this.shake = 1; this.state = 'move';
+    this.play('dazed', { end: this.balance.opens }, 0.08);
   }
 
   private hush() {
@@ -481,6 +492,7 @@ export class Snuffer extends Boss<ClipName> {
     if (this.fighting && rnd() < dt * (2 + this.part * 3)) fx.puff(body.point('cab', 0.59, 1.75, -0.22), V(rnd() * 0.4, 1 + rnd() * 0.5, -0.2), 1.2, 0.5, new THREE.Color(0.5, 0.48, 0.5));
     this.glow.update(); this.beams.update(t);
     if (far >= 36) this.glow.mesh.visible = false;
+    this.poise(dt);
     this.voice();
     this.bar.update(dt, t);
   }

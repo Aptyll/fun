@@ -7,6 +7,8 @@ import type { World } from '../world/world';
 import type { Assets } from '../world/assets';
 import { type Actor, FolkActor, HeroActor } from './actors';
 import { breathe, Framer, inTheWay, type Shot, type View } from './camera';
+import { VillagerActor } from '../villagers/actor';
+import { Villager } from '../villagers/villager';
 import { Curtain } from './curtain';
 import { StageLight } from './light';
 import { seen } from './seen';
@@ -28,7 +30,7 @@ export interface Set {
 }
 /** What the game gives the stage; the rest the stage adds itself. */
 export type House = Omit<Set, 'me' | 'cast'> & {
-  /** Everybody on the map who can play a part. */ people: () => Iterable<Folk | Actor>;
+  /** Everybody on the map who can play a part. */ people: () => Iterable<Folk | Villager | Actor>;
 };
 /** Somebody with a life of their own, such as a pet, an adventurer or a party member. Told when a scene starts and ends; see "Everyone else" in docs/SCENES.md. */
 export type Bystander = (scene: boolean) => void;
@@ -138,9 +140,9 @@ export class Stage {
     const had = this.people.get(name);
     if (had) return had;
     for (const p of house.people()) {
-      const folk = 'def' in p, called = folk ? p.def.name : p.name;
-      if (called !== name || (folk && !p.here)) continue;
-      const actor = folk ? new FolkActor(p) : p;
+      const local = 'def' in p, called = local ? p.def.name : p.name;
+      if (called !== name || (local && !p.here)) continue;
+      const actor = !local ? p : p instanceof Villager ? new VillagerActor(p) : new FolkActor(p);
       this.people.set(name, actor);
       return actor;
     }

@@ -8,12 +8,13 @@ const LIMIT = { triangles: 2.4e6, calls: 300, first: 0.6e6, moving: 300e3, lamps
 const browser = await openBrowser();
 const page = await openGame(browser, `still${flags.map ? `&map=${flags.map}` : ''}`, { width: 64, height: 36 });
 const rows = await page.evaluate(async () => {
-  await window.fun.quests.everyone(); window.fun.quests.update(0.03, 1); // characters and quest models come a moment after play starts, and they count too
+  window.fun.world.village?.settle(); // lit and full of people, which is when it costs most
+  await window.fun.quests.everyone(); window.fun.quests.update(0.03, 1); await window.fun.quests.everyone(); // characters and quest models come a moment after play starts, and they count too
   const { world, scene, quality, shot } = window.fun, { map } = world, out = [];
   let lamps = 0;
   scene.traverseVisible((o) => { if (o.isPointLight || o.isSpotLight) lamps++; });
   const size = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
-  const movers = () => quality.sun.casting.reduce((n, o) => n + (o.isInstancedMesh ? 0 : size(o.geometry)), 0);
+  const movers = () => quality.sun.casting.reduce((n, o) => n + (o.isInstancedMesh ? 0 : o.geometry.userData.shade / 3 || size(o.geometry)), 0);
   // shapes laid down as depth only, before painting: far cheaper than painted ones, so they have a limit of their own
   const first = () => { const f = { calls: 0, tris: 0 }; scene.traverseVisible((o) => { if (o.isMesh && o.material.name === 'first') { f.calls++; f.tris += size(o.geometry) * (o.count ?? 1); } }); return f; };
   const roads = map.layout.paths.flatMap((p) => p.pts), spots = [[map.spawn.x, map.spawn.z], ...roads.filter((_, i) => i % 2 === 0)];

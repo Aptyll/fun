@@ -28,11 +28,12 @@
 #gear .tools { display: flex; align-items: center; gap: 8px; margin: 2vh 0 1vh; color: var(--ink-soft); font-size: 16px; }
 #gear .tools span { margin-right: auto; }
 #gear .tools .full { color: var(--gold); }
-#gear .tools button { min-height: 34px; padding: 3px 13px; border: 1px solid #f0c87840; border-radius: 3px; background: #2a1c2440; color: var(--ink); font: inherit; cursor: pointer; }
-#gear .tools button:hover { border-color: var(--gold); color: var(--gold); }
+#gear .pet[hidden] { display: none; }
+#gear .pet, #gear .tools button { min-height: 34px; padding: 3px 13px; border: 1px solid #f0c87840; border-radius: 3px; background: #2a1c2440; color: var(--ink); font: inherit; cursor: pointer; }
+#gear .pet:hover, #gear .tools button:hover { border-color: var(--gold); color: var(--gold); }
 #gear .tools .burn { border-color: var(--ember); background: #5b2f1f; }
 #gear .tools [hidden] { display: none; }
-#gear .shut:focus-visible, #gear .tools button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#gear .shut:focus-visible, #gear .pet:focus-visible, #gear .tools button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 #gear .card { margin-top: 2vh; min-height: 210px; }
 #gear .card h3 { margin: 0; font: 600 24px/1.2 var(--text); color: var(--c); }
