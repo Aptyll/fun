@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch } from '../render/material';
-import { track } from '../ui/loading';
+import { openModel } from '../world/model';
 
 // The jointed body every enemy shares: rigid parts from a model's node tree, two-bone limbs that reach for a point,
 // feet that stay planted until they step, and falling apart into those same parts when beaten.
@@ -19,12 +18,7 @@ export function loadModel(name: string): Promise<Model> {
 }
 
 async function download(name: string): Promise<Model> {
-  const loader = new GLTFLoader(), progress = track(`enemies/${name}`);
-  loader.register((p) => { // strict hosts forbid fetching blob: URLs, so decode textures through <img>
-    p.textureLoader = new THREE.TextureLoader(p.options.manager);
-    return { name: 'image-element-textures' };
-  });
-  const g = await loader.loadAsync(`${import.meta.env.BASE_URL}models/enemies/${name}.glb`, (e) => progress(e.loaded));
+  const g = await openModel(`enemies/${name}`);
   const joints: Joint[] = [], marks: Model['marks'] = {}, meshes: THREE.Mesh[] = [];
   g.scene.updateMatrixWorld(true);
   const visit = (o: THREE.Object3D, parent: number) => {
