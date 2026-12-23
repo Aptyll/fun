@@ -5,6 +5,7 @@ import { patch, type PatchOptions } from '../render/material';
 import type { RigData } from '../hero/rig';
 import { DUSTY } from './paving';
 import { track } from '../ui/loading';
+import { facing } from './closed';
 import { size, url } from './files';
 import { openModel } from './model';
 import { drop, ready } from './refine';
@@ -81,7 +82,7 @@ export function forget(name: string) {
 export async function kit(name: string, opts: PatchOptions, glow = 1, quiet = false): Promise<Kit> {
   const { geo, mat } = await file(name, quiet), m = mat.clone();
   m.emissiveIntensity = glow;
-  return { geo, mat: patch(m, opts) };
+  return { geo, mat: patch(facing(name, m), opts) };
 }
 
 /** Fine break-up for canyon faces the bake is too coarse for, and less sun the deeper the rock goes. */
