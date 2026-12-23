@@ -4,6 +4,7 @@ import type { Pipeline } from '../render/pipeline';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
+import { settings } from '../game/settings';
 import { HERO_BASE, Stats } from '../game/stats';
 import { AIRBORNE, ATTACKS, LEAP, TEMPO, WAIT } from './attacks';
 import { Cloth, type Capsule } from './cloth';
@@ -233,7 +234,7 @@ export class Hero implements Fighter {
 
   hurt(hit: Hit) {
     this.hurtAt = this.clock;
-    this.struck.value = hit.power > 1.4 ? 0.8 : 0.55; // seen on every blow, also when it does not break the swing
+    this.struck.value = (hit.power > 1.4 ? 0.8 : 0.55) * (settings.calm ? 0.4 : 1); // seen on every blow, also when it does not break the swing
     if (hit.fatal) { this.shove.copy(hit.shove); this.begin('fall'); return; }
     if (this.airborne) return;
     // light blows do not break an attack, and a crowd cannot keep him reeling
