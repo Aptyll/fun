@@ -8,6 +8,9 @@ import { Marks } from './marks';
 import { CELLS, PAINT, PAINT_GLSL } from './paint';
 import { Scars } from './scars';
 import { rng } from './layout';
+import { TouchFx, type TouchKind } from './touchfx';
+import type { Fighter } from '../game/combat';
+import { floorAt } from '../game/ground';
 
 // Combat and loot effects. Everything is drawn in the glow layer, after the mist.
 // All motion runs on the GPU from a birth time, so the CPU only touches a buffer when something new happens,
@@ -179,7 +182,7 @@ void main(){
   if (vKind == ${Kind.Fire}) {
     vec3 d = play(first, k*0.94+0.05, uv); vec3 ash = vec3(0.150,0.088,0.070)*(0.35+1.5*d.b)*mix(uAirlit, vec3(1.0), 0.35);
     float cool = smoothstep(0.28,0.10,d.r);
-    o = vec4(mix(burn(d.r*1.04, c)*(0.72+0.56*d.b), ash, cool), 1.0)*d.g*mix(1.0, 0.50*smoothstep(1.0,0.45,k), cool)*softDepth(0.35);
+    o = vec4(mix(burn(d.r*0.84, c)*(0.72+0.56*d.b), ash, cool), 1.0)*d.g*mix(1.0, 0.50*smoothstep(1.0,0.45,k), cool)*softDepth(0.35);
   } else if (vKind == ${Kind.Flame}) {
     vec3 d = tongue(uTime*1.25+vSeed*7.0, uv); float a = smoothstep(k*k*0.9, k*k*0.9+0.22, d.g);
     o = vec4(burn(d.r*(1.0-0.45*k)+0.10*a, c)*(0.75+0.5*d.b), 0.85)*a*softDepth(0.12);
@@ -210,10 +213,12 @@ void main(){
   } else if (vKind == ${Kind.Slash} || vKind == ${Kind.Thrust}) {
     // one stroke of a dry brush: bright along the middle, ragged at its ends
     float thrust = vKind == ${Kind.Thrust} ? 1.0 : 0.0, x = vUv.x, y = vUv.y, n = texture2D(uNoise, vec2(x*0.30+vSeed*5.0, y*0.45+vSeed)).r, m = texture2D(uNoise, vec2(x*0.12+vSeed*3.0, y*1.6)).g;
-    y += mix((x*x-0.35)*(vSeed > 0.5 ? 0.9 : -0.9), 0.0, thrust); // bent like the cut that made it
-    float w = mix(pow(max(0.0,1.0-x*x),1.1)*0.62, pow(smoothstep(-1.0,0.35,x),2.0)*sqrt(clamp((1.0-x)/0.65,0.0,1.0))*0.8, thrust)*(1.0-k*k*0.8); y += (n-0.5)*0.25*(1.0-thrust);
+    float side = vSeed > 0.5 ? -1.0 : 1.0, g = clamp(x*0.5+0.5, 0.0, 1.0); y -= mix((x*x-0.35)*side*0.9, 0.0, thrust); // bent like the cut that made it
+    float w = mix(1.75*pow(g,1.7)*pow(1.0-g,0.55), // thin where it came from, full near its end
+      pow(smoothstep(-1.0,0.35,x),2.0)*sqrt(clamp((1.0-x)/0.65,0.0,1.0))*0.8, thrust)*(1.0-k*k*0.8); y += (n-0.5)*0.25*(1.0-thrust);
     float in_ = clamp(1.0-abs(y)/max(w*0.62,1e-3), 0.0, 1.0), dry = smoothstep(k*1.05-0.25, k*1.05, m*0.75+in_*0.45);
-    o = vec4(burn(0.30+in_*(0.72-0.35*k)-k*0.25, c), 0.85)*smoothstep(0.0,0.14,in_)*dry*softDepth(0.25);
+    float lead = smoothstep(-0.2,0.85,y*side/max(w*0.62,1e-3)), heat = mix(0.24+0.22*in_+0.62*lead*lead*g, 0.30+in_*(0.72-0.35*k), thrust); // only the leading edge is nearly white
+    o = vec4(burn(heat-k*0.25, c), 0.85)*smoothstep(0.0,0.14,in_)*dry*softDepth(0.25);
   } else if (vKind == ${Kind.Ring}) {
     float R = 0.25+0.68*(1.0-pow(f,3.0)), n = texture2D(uNoise, vec2(atan(vUv.y,vUv.x)*0.32, vSeed)).r, w = 0.075*f+0.012;
     float d = (r-R)/w; o = vec4(burn(0.75*exp(-d*d)+0.1,c),0.4)*exp(-d*d)*smoothstep(k*0.75,k*0.75+0.3,n+0.12)*f*softDepth(0.25);
@@ -468,6 +473,7 @@ export class CombatFx {
   private trails: SwordTrail[] = [];
   private marks: Marks;
   private scars: Scars;
+  private touches: TouchFx;
   private litter = LITTER.autumn;
 
   private sp = { aPos: vec4s(SPRITES), aVel: vec4s(SPRITES), aCol: vec4s(SPRITES), aMisc: vec4s(SPRITES) };
@@ -482,6 +488,8 @@ export class CombatFx {
   constructor(private pipe: Pipeline, private fx: THREE.Object3D) {
     this.marks = new Marks(fx);
     this.scars = new Scars(pipe, fx);
+    this.touches = new TouchFx(pipe, this);
+    fx.add(this.touches.mesh);
     this.lights = new Quads(this.li, splash(pipe, /* glsl */ `attribute vec4 aPos, aVel; varying vec3 vC, vCol, vRay; varying float vR; // position+birth, colour+life
       void main(){ float k = (uTime-aPos.w)/abs(aVel.w); if (k < 0.0 || k >= 1.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
         float r = 2.9; vec3 c = aPos.xyz; vCol = aVel.rgb*pow(1.0-k,1.6); ${SPLASH_QUAD} }`), -2);
@@ -520,15 +528,14 @@ export class CombatFx {
     const cone = (spread: number, speed: number, up: number) => v.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(spread).add(dir).normalize().multiplyScalar(speed).setY(v.y + up);
     // back to front: smoke, fire, debris, sparks, then the light of the blow
     if (!small) for (let i = 0; i < S.dust * amt; i++) this.sprite(Kind.Puff, p.copy(at).addScaledVector(cone(1.4, 0.25, 0), 1), cone(1.2, 1.7 * amt, 0.5), 0.55 + r() * 0.5, S.smoke, (1.0 + r() * 0.7) * amt, floor, 4);
-    if (!small) for (let i = 0; i < S.fire * (heavy ? 2 : 1); i++) this.sprite(Kind.Fire, p.copy(at).addScaledVector(cone(1.0, 0.15 + 0.3 * i * r(), 0), 1), cone(0.9, 1.4 * amt, 0.6), (heavy ? 0.55 : 0.38) + r() * 0.15, S.hot, (1.25 - 0.18 * i + r() * 0.3) * amt, floor, 4);
+    if (!small) for (let i = 0; i < Math.round(S.fire * (heavy ? 1.5 : 1) * (0.35 + 0.65 * glare)); i++) this.sprite(Kind.Fire, p.copy(at).addScaledVector(cone(1.0, 0.15 + 0.3 * i * r(), 0), 1), cone(0.9, 1.4 * amt, 0.6), (heavy ? 0.55 : 0.38) + r() * 0.15, S.hot, (1.25 - 0.18 * i + r() * 0.3) * amt, floor, 4);
     for (let i = 0; i < S.chips * amt; i++) this.sprite(Kind.Chip, at, cone(1.1, 2.5 + r() * 4 * amt, 1.5 + r() * 2.5), 0.6 + r() * 0.6, S.chip, 0.07 + r() * r() * 0.17, floor, 1.6);
     for (let i = 0; i < S.leaves * amt; i++) this.sprite(Kind.Leaf, at, cone(1.3, 2 + r() * 5 * amt, 1 + r() * 2), 1.4 + r() * 1.2, S.chip, 0.15 + r() * 0.10, floor, 3.2);
     for (let i = 0; i < S.shards * amt; i++) this.sprite(Kind.Shard, at, cone(1.2, 2.5 + r() * 4 * amt, 1.5 + r() * 2.5), 0.6 + r() * 0.6, S.hot, 0.13 + r() * 0.16, floor, 1.6);
     for (let i = 0; i < S.sparks * amt; i++) this.sprite(Kind.Spark, at, cone(0.75, (4 + r() * r() * 14) * amt, r() * 3), 0.2 + r() * 0.36, S.hot, 0.045 + r() * 0.035, floor, 3.4);
     for (let i = 0; i < S.embers * amt; i++) this.sprite(Kind.Ember, at, cone(1.5, 1 + r() * 2.4, 0.6), 0.6 + r() * 0.7, S.hot, 0.07 + r() * 0.07, floor, 2.6);
-    if (!small) this.sprite(Kind.Slash, at, dir, heavy ? 0.24 : 0.19, S.hot, (heavy ? 2.3 : 2.0) * amt * (0.6 + 0.4 * glare), floor, 1);
+    if (!small) this.sprite(Kind.Slash, at, dir, heavy ? 0.16 : 0.12, S.hot, (heavy ? 1.75 : 1.45) * amt * (0.6 + 0.4 * glare), floor, 1);
     if (heavy && glare > 0.4 && !settings.calm) this.sprite(Kind.Flash, at, none, 0.16, S.hot, 1.4 * amt * Math.sqrt(glare), floor, 1);
-    if (heavy) this.sprite(Kind.GroundRing, p.set(at.x, floor + 0.06, at.z), none, 0.42, S.hot, 1.35 * amt, floor, 1);
     this.light(at, S.hot, 1.1 * amt * glare, 0.26);
     if (!settings.calm) { // about 2.5 pixels for a normal blow and 7 for a heavy one at 1080p; blows that land together share one push
       const most = Math.max(this.kickVel.length(), heavy ? HEAVY_PUSH : LIGHT_PUSH);
@@ -578,6 +585,33 @@ export class CombatFx {
     d.normalize();
     for (let i = 0; i < 9; i++) this.sprite(Kind.Spark, to, v.copy(d).multiplyScalar(3 + r() * 7).add(TMP.set(r() - 0.5, r() * 0.7, r() - 0.5).multiplyScalar(4)), 0.18 + r() * 0.22, c, 0.04 + r() * 0.02, floor, 3);
   }
+
+  /** What an ability left on an enemy, and what another ability makes of it. See touchfx.ts. */
+  touch(f: Fighter, kind: TouchKind | null, seconds?: number) { this.touches.touch(f, kind, seconds); }
+  followup(kind: TouchKind, x: number, z: number, reach: number, dx?: number, dz?: number) { this.touches.followup(kind, x, z, reach, dx, dz, floorAt(x, z)); }
+
+  /** Fire breaks out of one spot and leaps outward to `radius`: a burst in the middle, jets of flame, scorched ground. `full` false is the same with a third of the pieces. */
+  eruption(at: THREE.Vector3, radius: number, full: boolean, c = SURFACE.ember.hot) {
+    const { r } = this, p = new THREE.Vector3(), v = new THREE.Vector3(), jets = full ? 14 : 7, turn = r() * 6.283;
+    this.sprite(Kind.GroundRing, p.copy(at).setY(at.y + 0.08), v.set(0, 0, 0), 0.42, c, radius * 1.05, at.y, 1);
+    for (let i = 0; i < (full ? 3 : 1); i++) this.sprite(Kind.Fire, p.set(at.x + (r() - 0.5) * 0.7, at.y + 0.7 + i * 0.35, at.z + (r() - 0.5) * 0.7), v.set((r() - 0.5) * 2, 2, (r() - 0.5) * 2), 0.5 + r() * 0.15, c, 2.3 - 0.4 * i, at.y, 3);
+    for (let i = 0; i < jets; i++) { const a = turn + (i / jets) * 6.283, go = radius * 3.1 * (i % 2 ? 0.7 : 1); this.sprite(Kind.Flame, p.copy(at).setY(at.y + 0.04), v.set(Math.cos(a) * go, 0, Math.sin(a) * go), 0.42 + r() * 0.2, c, 1.2 + r() * 0.5, at.y, 3); }
+    if (full) for (let i = 0; i < 16; i++) { const a = r() * 6.283, go = 3 + r() * 5; this.sprite(Kind.Spark, p.copy(at).setY(at.y + 0.6), v.set(Math.cos(a) * go, 3 + r() * 4, Math.sin(a) * go), 0.4 + r() * 0.4, c, 0.06, at.y, 1.6); }
+    this.scorch(p.copy(at), Math.min(1.8, radius * 0.6), 0.8, 2.6, c);
+    this.light(p.copy(at).setY(at.y + 0.7), c, 1.8 * this.share(), 0.4);
+  }
+
+  /** Something that bound snaps: splinters of light fly the way it gives. */
+  snap(at: THREE.Vector3, dir: THREE.Vector3, count: number, c: THREE.Color, floor: number) {
+    const { r } = this, p = new THREE.Vector3(), v = new THREE.Vector3(), a = Math.atan2(dir.x, dir.z);
+    for (let i = 0; i < count; i++) { const w = a + (r() - 0.5) * 1.5, go = 4 + r() * 8; this.sprite(Kind.Shard, p.set(at.x + (r() - 0.5) * 0.6, at.y + (r() - 0.5) * 0.8, at.z + (r() - 0.5) * 0.6), v.set(Math.sin(w) * go, 1.5 + r() * 3, Math.cos(w) * go), 0.5 + r() * 0.4, c, 0.16 + r() * 0.16, floor, 2.2); }
+    this.spikes(p.set(at.x, floor, at.z), 2.6, 3, c, a, 0.45);
+    this.sprite(Kind.Ring, p.copy(at), v.set(0, 0, 0), 0.26, c, 2.0, floor, 1);
+    this.light(at, c, 1.3 * this.share(), 0.28);
+  }
+
+  /** A thin ring that runs over the ground. */
+  ripple(at: THREE.Vector3, radius: number, c: THREE.Color) { this.sprite(Kind.GroundRing, TMP2.copy(at).setY(at.y + 0.08), TMP.set(0, 0, 0), 0.45, c, radius, at.y, 1); }
 
   /** One stroke of light from one point to another, `wide` metres across. */
   strand(from: THREE.Vector3, to: THREE.Vector3, wide: number, life: number, color = SURFACE.ember.hot) { this.sprite(Kind.Thrust, from, TMP.copy(to).sub(from), life, color, wide, from.y, 1); }
@@ -737,12 +771,14 @@ export class CombatFx {
     this.sp.aVel.array.fill(0); this.sp.aVel.needsUpdate = true;
     this.trails.forEach((t) => t.clear());
     this.scars.clear();
+    this.touches.clear();
     this.kick.set(0, 0, 0); this.kickVel.set(0, 0, 0);
   }
 
   update(dt: number, time: number) {
     this.time = time;
     this.scars.update(time);
+    this.touches.update(time);
     // critically damped spring
     const w = 26;
     this.kickVel.addScaledVector(this.kick, -w * w * dt).multiplyScalar(Math.exp(-2 * w * dt));

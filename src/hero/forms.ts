@@ -27,7 +27,7 @@ export const ABILITIES: AbilityInfo[] = [
     { id: 'sweep', name: 'Sweeping spin', does: 'Reaches much further and throws enemies back.' },
     { id: 'unbroken', name: 'Unbroken spin', does: 'Keeps turning, for three times as many blows.' },
   ] },
-  { move: 'watchfire', role: 'around', name: 'Watchfire', short: 'watchfire', does: 'Sets down a fire. It strikes whenever you land a blow near it.', forms: [
+  { move: 'watchfire', role: 'around', name: 'Watchfire', short: 'watchfire', icon: 'watchfire', does: 'Sets down a fire. It strikes whenever you land a blow near it.', forms: [
     { id: 'twin', name: 'Twin fires', does: 'Two smaller fires, one on each side of you.' },
     { id: 'recall', name: 'Homeward fire', does: 'Press again: it flies back to you through all in its way.' },
   ] },

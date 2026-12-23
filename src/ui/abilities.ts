@@ -14,6 +14,8 @@ import { busy, close, isOpen, open } from './screens';
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 const art = (name: string) => `${import.meta.env.BASE_URL}hud/${name}.webp`;
 const PUT = 'put.'; // before the move of an ability that can go on the key, among the ids of choices
+/** Choices without a picture in public/hud/choices/ yet: the masteries, and the Heart from its third step on. */
+const UNPAINTED = /^mastery\.|^heart\.(need|payback|notyet|spreading|selfanswer|finisher|blaze|shared|brink)$/;
 
 /**
  * Where the player shapes the abilities. The hero shows what is pointed at, the bar below him is the one from the fight, and on the right runs the
@@ -269,7 +271,8 @@ export class AbilityScreen {
   }
 
   private choice(id: string, name: string, on: boolean, does = '') {
-    const b = el('button', does ? 'card' : 'chip', `<b>${name}</b>${does && `<span>${does}</span>`}`);
+    const b = el('button', does ? 'card' : 'chip', `<b>${name}</b>${does && `<span>${does}</span>`}`), second = id.startsWith(PUT) && this.forms.all.find((a) => a.move === id.slice(PUT.length)), picture = second ? this.icon(second) : UNPAINTED.test(id) ? '' : `choices/${id}`;
+    if (picture) b.prepend(Object.assign(el('img'), { alt: '', src: art(picture) }));
     b.dataset.choice = id;
     b.setAttribute('aria-pressed', `${on}`);
     b.addEventListener('focus', () => this.point(id));
@@ -293,7 +296,7 @@ export class AbilityScreen {
   private tell() {
     const { forms, at, looked, path } = this, a = (looked?.startsWith(PUT) && forms.all.find((o) => o.move === looked.slice(PUT.length))) || this.on(at);
     path.querySelector('h3')!.textContent = a?.name ?? 'Heart';
-    path.querySelector('.does')!.textContent = a ? slots([a])[0].does : 'What you are, whatever you do.';
+    path.querySelector('.does')!.textContent = a ? slots([a])[0].does : 'Always at work, whatever you do.';
     if (a) { const { cost, wait } = this.stage.facts(a.move); path.querySelector('.cost')!.textContent = `${cost ? `${cost} energy` : 'No energy'}, ready after ${+wait.toFixed(1)} s`; }
     const taken = forms.path(at).filter((s) => s.state === 'taken');
     path.querySelectorAll('.step.taken .says').forEach((p, i) => { const s = taken[i]; if (s) p.textContent = (s.options.find((o) => o.id === looked) ?? s.options.find((o) => o.id === s.taken))!.does; });

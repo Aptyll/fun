@@ -8,8 +8,8 @@ Parts of the game still tell the first version (four road lamps, "the last coal"
 
 ## In short
 - **Who am I?** A wanderer. You are one of the emberfolk, travellers who carry a small flame where others have a heart.
-- **What happened here?** Every village on the Lamp Road had one great lamp, and its light showed people the way home. One night the lamps
-  went out. The mist came in, and by morning everyone was gone: lost in it, not dead, and unable to find the way back.
+- **What happened here?** Every village on the Lamp Road had one great lamp, and its light showed people the way home. One by one they
+  were put out, and the mist came in. Its people are lost in it: not dead, but unable to find the way back. Hearthwick's was the last, nine days ago.
 - **Who did it, and why?** Tallow, master of the lamps, who was once a boy lost in the dark. He grew afraid that the light would run out, so
   he took it from every village and locked it away to keep it safe.
 - **Whom do I care about?** Maren, who saved you and went on alone to talk to Tallow. And the people who come home because of you.
@@ -66,13 +66,38 @@ Barnaby says it from the start, because he is like that, and so does Tallow, bec
 - **Words match the picture.** The wild lands are bright and beautiful but empty of people. The dark and the mist sit in the villages, and
   roll over the road only at night. Never call the road black while the player stands in the sun.
 
+## The first hour
+Forty people of Hearthwick went up the cliffs to pick apples. Their light went out behind them, they found the gate shut, and supper is still on the
+table. Every word people say until the lamp is lit is in `src/story/firsthour.ts`. Facts that must agree everywhere:
+
+- Tallow began at his own end of the road, so lands further on have been dark for longer, Moonwater for years.
+- He asked politely, and Corin gave him the light. Then Corin ran after him, through the east gate, and comes home from there, alone.
+- The forty knocked all night, then went back into the mist on one rope. Barnaby held the end of it, and put it down to pick up his kettle.
+- Nell stayed to bake. One long table stands in the square, laid for forty. On her sill are nine loaves, one a day, for Oswin, who is not one of the forty.
+- One toy: Posy's wooden duck. It waits for her father at the gate, the Gatewarden remembers it, and Posy brings it home.
+
+## How people live
+**Homes are built to be found.** Mist rises with every dusk, and what people fear most is not finding their own door. So every family has a
+**homemark**, an everyday shape cut from a board: a loaf, a kettle, two foxes. Homes ring the great lamp, and each has a **lightway**, an open passage straight
+through it. The lamp shines in at one side and out through the shape, and throws it large and golden onto the mist behind. A lit village is a ring of
+pictures, and you walk toward yours. That is why one lamp matters to everybody.
+
+- Nobody blocks a lightway. Houses lean and step aside so that a neighbour's light gets through, and that shapes the streets.
+- The homemark is raised first, on two posts, before walls or roof, so the family can be found from the first night.
+- People are named by it: Nell and Oswin at the Loaf, Corin and Posy at the Two Foxes, Barnaby at the Kettle, Linden at the Boot.
+- **The uncut board.** One house in Hearthwick stays unfinished and grows a little with each land that is freed. Asked about it, people change the
+  subject. It is for the hero, who has no home. In the ending its small hooded flame is the last picture in the mist, and it leads the hero back.
+
+Each land does this its own way: bells in Drift End, floating lights in Lilybank, sails in Sailrest. The look is still being tried.
+
 ## Opening and ending
 **Opening.** A memory of the night first, then morning, in the light the player then plays in. A supper on a table, and later the same
 table with an empty chair. Maren puts her hood on you and walks away, without a word. Then the view lifts to one dark village.
 
 **Ending.** The Snuffer opens, and the hoard is nearly nothing: kept from everyone, it burned down to one spark, and that goes out. The
 hero could leave, and gives its own flame instead. The hood goes dark. Then the glass begins to shine: four crystals show the four village lamps
-and their people, and each sends its light back. The hero wakes. Maren comes out of the mist and takes Tallow's hand. He is forgiven, and has
+and their people, and each sends its light back. Then one more picture opens in the mist, a small hooded flame, and
+the hero wakes. Maren comes out of the mist and takes Tallow's hand. He is forgiven, and has
 work to do: he walks the road and tends the lamps, and starts with Hearthwick's.
 
 **After it, at level 30: keep the road lit.** Some windows in each village are still dark, and each is one person with a name, still out there. World
