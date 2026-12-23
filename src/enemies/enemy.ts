@@ -213,7 +213,7 @@ export abstract class Enemy implements Fighter {
     if (this.bait && (this.bait.left -= dt) <= 0 && !this.attacking && !this.warning) this.bait = null;
     if (this.blind > 0 && this.hunting && !this.attacking && !this.warning && !this.reeling) dt *= DAZED; // it lives more slowly, but is pushed about as ever
     this.age += dt;
-    if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) this.go('wake'); }
+    if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) { this.arena.fight.add(this); this.go('wake'); } }
     this.want.set(0, 0, 0); this.pace = 0; this.face = null;
     this.firmly -= dt;
     if (this.state === 'return') this.walkHome(dt);
