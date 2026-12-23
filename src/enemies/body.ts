@@ -91,6 +91,7 @@ function skin(model: Model, flash: { value: number }, tint: { value: THREE.Vecto
 }
 
 const WIDE = 0.034; // metres
+const GOLD = new THREE.Color(2.2, 1.35, 0.35);
 
 /** A slightly larger, flat copy of the body drawn just behind it, so a thin line surrounds the whole creature. Works for single leaves too, which a line pushed along normals would tear. */
 function outline(strength: { value: number }, wide: { value: number }) {
@@ -126,7 +127,7 @@ export class Body {
   private awake = { value: 0 };
   private wide = { value: WIDE };
   private tint = { value: new THREE.Vector4(1, 1, 1, 0) }; private dyed = 0;
-  private line: THREE.SkinnedMesh;
+  private line: THREE.SkinnedMesh; private lineIs = new THREE.Color(); private golden = 0;
   private mat: THREE.MeshStandardMaterial;
   private chunks: Chunk[] = [];
   private broken = 0;
@@ -147,6 +148,7 @@ export class Body {
     this.root.updateMatrixWorld(true);
     this.mesh.bind(new THREE.Skeleton(list.map((p) => p.bone)), new THREE.Matrix4());
     this.line = new THREE.SkinnedMesh(model.geo, outline(this.awake, this.wide));
+    this.lineIs.copy((this.line.material as THREE.MeshBasicMaterial).color);
     this.line.bind(this.mesh.skeleton, this.mesh.bindMatrix);
     this.line.visible = false;
     this.root.add(this.line);
@@ -163,10 +165,20 @@ export class Body {
   get outlined() { return this.awake.value; }
   set outlined(k: number) { this.awake.value = k; this.line.visible = k > 0.02; this.tint.value.w = k * this.dyed; }
 
+  /** 0 to 1: the line turns gold and thick, because it stands open. */
+  get gold() { return this.golden; }
+  set gold(k: number) {
+    if (k < 0.005) k = 0;
+    if (k === this.golden) return;
+    this.golden = k;
+    this.wide.value = WIDE * ((this.dyed ? 1.5 : 1) * (1 - k) + 2.1 * k);
+    (this.line.material as THREE.MeshBasicMaterial).color.copy(this.lineIs).lerp(GOLD, k);
+  }
+
   /** Gives it another colour and a stronger line, which show once it is awake. */
   dye(c: THREE.Color) {
     this.tint.value.set(c.r, c.g, c.b, 0); this.dyed = 1; this.wide.value = WIDE * 1.5;
-    (this.line.material as THREE.MeshBasicMaterial).color.copy(c).lerp(new THREE.Color(1, 1, 1), 0.35);
+    this.lineIs.copy(c).lerp(new THREE.Color(1, 1, 1), 0.35);
   }
 
   /** Draws nothing but this part, at a fraction of the cost, for a disguise that shows no more. Null draws everything again. */

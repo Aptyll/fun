@@ -598,6 +598,21 @@ export class CombatFx {
     this.light(at, S.hot, 2.0 * glare, 0.45);
   }
 
+  /** An enemy's balance breaks: gold light bursts out of it along the blow, and a ring runs over the ground. `size` is about its width in metres. */
+  sunder(at: THREE.Vector3, dir: THREE.Vector3, size: number, floor: number) {
+    const c = SURFACE.ember.hot, r = this.r, v = new THREE.Vector3(), none = new THREE.Vector3(), way = Math.atan2(dir.x, dir.z);
+    this.sprite(Kind.Ring, at, none, 0.34, c, 2.3 * size, floor, 1);
+    this.sprite(Kind.GroundRing, v.set(at.x, floor + 0.07, at.z).clone(), none, 0.5, c, 1.9 * size, floor, 1);
+    for (let i = 0; i < 26; i++) { // a fan of sparks out of the far side
+      const a = way + (r() - 0.5) * 1.9, go = 5 + r() * 8;
+      this.sprite(Kind.Spark, at, v.set(Math.sin(a) * go, 1.5 + r() * 5, Math.cos(a) * go), 0.35 + r() * 0.4, c, 0.05 + r() * 0.03, floor, 1.8);
+    }
+    for (let i = 0; i < 9; i++) { const a = r() * 6.283, go = 2 + r() * 3; this.sprite(Kind.Shard, at, v.set(Math.cos(a) * go, 3 + r() * 3, Math.sin(a) * go), 0.7 + r() * 0.5, c, (0.12 + r() * 0.12) * size, floor, 1.2); }
+    if (!settings.calm) this.sprite(Kind.Flash, at, none, 0.16, c, 1.9 * size, floor, 1);
+    this.light(at, c, 2.6, 0.5);
+    this.jolt(v.copy(dir).setY(0).multiplyScalar(1.6).setY(-1.2));
+  }
+
   /** A blow slips past: a thin ring of light and a few embers, with no flash, so it never looks like a hit. */
   slip(at: THREE.Vector3, floor: number) {
     const c = SURFACE.ember.hot, v = new THREE.Vector3(), r = this.r;

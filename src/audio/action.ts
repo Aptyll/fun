@@ -64,6 +64,11 @@ export class ActionSounds {
     });
     fight.on('evade', ({ target }) => { if (target === hero && this.rolled >= 0 && !this.slipped) { this.slipped = true; sounds.play('swing.light', { pitch: 7, gain: 2 }); } });
     fight.on('hit', (h) => this.blow(h));
+    fight.on('break', ({ target, at }) => { // a deep thud and, as it reels, one clear low bell: strike now
+      const big = target.weight === Infinity;
+      sounds.play('slam', { at, pitch: big ? -5 : -2, gain: big ? 2 : -1 });
+      sounds.play('puzzle.bell', { at, pitch: big ? -12 : -7, gain: big ? 1 : -3, delay: 0.05 });
+    });
   }
 
   private blow({ target, at, power, fatal, crit, echo, lingering, lost, turned }: Hit) {

@@ -5,7 +5,7 @@ import { Feet, type Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
 
 export const FLOEGUARD: Nature = {
-  kind: 'floeguard', surface: 'ice', health: 135, damage: 21, radius: 0.85, height: 2.1, weight: 4.5, scale: 1.12, nimble: 3.5, turning: 1.9, menace: 0.55,
+  kind: 'floeguard', surface: 'ice', health: 135, damage: 21, radius: 0.85, height: 2.1, weight: 4.5, scale: 1.12, nimble: 3.5, turning: 1.9, menace: 0.55, balance: { size: 5.5, opens: 2, gain: 1 },
 };
 
 const COVER = 1.15; // half the angle its shield covers, in radians
@@ -21,7 +21,7 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3();
 export class Floeguard extends Enemy {
   protected lasting = ['shield']; // it is gone in a flurry of snow, and the slab falls over
   private feet: Feet;
-  private spin: number; private wait: number; private bored = 0; private dents = 0; private dented = 0;
+  private spin: number; private wait: number; private bored = 0; private dented = 0;
   // eased pose values
   private sink = 1; private lift = 0; private fall = 0; private cover = 1; private push = 0; private rattle = 0; private bright = 0; private thud = 0;
   private hand = new THREE.Vector3(); private held = new THREE.Vector3(); private set = false;
@@ -49,29 +49,24 @@ export class Floeguard extends Enemy {
     if (hit.turned && !hit.fatal && !this.asleep) {
       this.rattle = 1;
       this.bored++;
-      if (hit.power > 1.4) this.dents += 1; else this.dents += 0.12;
       this.dented = 5;
       hit.shove.multiplyScalar(0.3);
     }
     super.hurt(hit);
   }
 
-  /** Blows from behind hurt but do not stop it. The shield gives way to two heavy blows. */
-  protected stagger() {
-    if (this.open || this.dents < 2) return false;
-    this.dents = 0;
-    return true;
-  }
+  /** Nothing but a broken balance moves it. Then its shield swings wide. Light blows on the shield hardly count, heavy ones count in full. */
+  protected stagger() { return false; }
 
   /** Something big ran into it. */
-  jar() { if (this.health.dead || this.asleep) return; this.dents = 0; this.drop(); this.rattle = 1; this.go('stagger'); }
+  jar() { if (this.health.dead || this.asleep) return; this.rattle = 1; this.reel(1.9); }
 
   protected think(dt: number) {
     const { hero, warnings, fx } = this.arena, to = this.toHero(P), d = to.length(), size = this.body.root.scale.x;
     if (d > 1e-3) to.divideScalar(d);
     const facing = Math.atan2(to.x, to.z), off = Math.abs(wrap(facing - this.heading));
     this.wait -= dt;
-    if ((this.dented -= dt) < 0) this.dents = this.bored = 0;
+    if ((this.dented -= dt) < 0) this.bored = 0;
     switch (this.state) {
       case 'wake':
         this.face = facing;
@@ -111,7 +106,7 @@ export class Floeguard extends Enemy {
         if (this.age >= SHOVE) { this.voice.say('enemy.floeguard.shove'); this.blow('shove', 15, 1.5, 0.45); fx.billow(this.pos, 1.6, 10); this.wait = Math.max(this.wait, 0.7); this.go('stalk'); }
         break;
       case 'stagger':
-        if (this.age > 1.8) { this.wait = 0.8; this.go('stalk'); }
+        if (this.age > 0.6) { this.wait = 0.8; this.go('stalk'); }
         break;
     }
   }
@@ -121,7 +116,7 @@ export class Floeguard extends Enemy {
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x + this.home.z * 1.7, asleep = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
     const up = state === 'swing' ? ease(0, LIFT * 0.6, age) * (1 - ease(LIFT - 0.13, LIFT, age)) : 0, down = state === 'swing' ? ease(LIFT - 0.13, LIFT, age) : state === 'stuck' ? 1 - ease(STUCK - 0.5, STUCK, age) : 0;
-    const wide = state === 'stagger' ? 1 - ease(1.3, 1.8, age) : 0, tug = state === 'stuck' && age > 0.7 ? Math.max(0, Math.sin(age * 13)) * down : 0;
+    const wide = state === 'stagger' ? 1 - ease(0.25, 0.6, age) : 0, tug = state === 'stuck' && age > 0.7 ? Math.max(0, Math.sin(age * 13)) * down : 0;
     this.lift = damp(this.lift, up, 14, dt); this.fall = damp(this.fall, down, down === 1 ? 45 : 12, dt);
     this.sink = damp(this.sink, asleep ? 1 : 0, asleep ? 3 : 5, dt);
     this.cover = damp(this.cover, this.open ? 0 : 1, 10, dt);

@@ -37,7 +37,7 @@ export class Gatewarden extends Boss<ClipName> {
   state: State = 'asleep';
   private body: Body;
   protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
-  protected bar = new BossBar(NAME, this.health, PARTS);
+  protected bar = new BossBar(NAME, this.health, PARTS, this.balance);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
   private rest = 0; private closing = 0; private hugged = 0; private away = 0; private lastMove = ''; private again = 0; private shows = false;
   private lane: Telegraph | null = null; private struck = false; private ran = 0;
@@ -83,12 +83,15 @@ export class Gatewarden extends Boss<ClipName> {
   get safe() { return this.state === 'shift' || this.state === 'leave'; }
   get fighting() { return this.state !== 'asleep' && this.state !== 'leave' && this.state !== 'calm'; }
 
+  protected get helpless() { return this.act?.name === 'dazed'; }
+
   hurt(hit: Hit) {
     this.body.glow.flash = this.open ? 1 : 0.6;
     this.shake = Math.max(this.shake, 0.5);
     if (hit.fatal) return this.soften();
     if (this.state === 'asleep') return this.wake();
-    if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) this.shift();
+    if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) return this.shift();
+    if (hit.broke) this.topple();
   }
 
   // ------------------------------------------------------------ moves
@@ -274,6 +277,13 @@ export class Gatewarden extends Boss<ClipName> {
     super.calmDown();
     this.lane = null;
     for (const r of this.rocks) if (r.state === 'held') this.clearRock(r);
+  }
+
+  /** Sits back on its heels with its furnace open, as if it had run into a stone. */
+  protected topple() {
+    this.calmDown();
+    this.vel.set(0, 0, 0); this.shake = 1; this.state = 'move';
+    this.play('dazed', { end: this.balance.opens }, 0.08);
   }
 
   private wake() {
@@ -516,6 +526,7 @@ export class Gatewarden extends Boss<ClipName> {
     }
     this.steam += dt * (this.state === 'asleep' ? 0.8 : this.state === 'calm' ? 1.6 : 4 + this.part * 3 + (this.state === 'run' ? 14 : 0));
     for (; this.steam > 1; this.steam--) fx.puff(body.point('stack', -0.1, 1.2, -0.12), V((rnd() - 0.7) * 0.8, 1.3 + rnd(), (rnd() - 0.3) * 0.6), 1.1 + rnd() * 0.8, 0.9 + rnd() * 0.6, STEAM);
+    this.brace(dt);
     this.bar.update(dt, t);
   }
   private saluted = 0;

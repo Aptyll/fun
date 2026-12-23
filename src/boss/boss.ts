@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
 import type { Pipeline } from '../render/pipeline';
+import { Balance, BREAK } from '../game/balance';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import type { Surface } from '../world/combatfx';
 import { damp, wrap } from '../game/ease';
@@ -47,6 +48,15 @@ export abstract class Boss<C extends string = string> implements Fighter {
   abstract get surface(): Surface;
   abstract get armour(): number;
   abstract get fighting(): boolean;
+  /** Blows wear it down like any big enemy. When it breaks, `topple` runs. */
+  readonly balance = new Balance(BREAK.boss, BREAK.bossPace);
+  /** Helpless already, for whatever reason: blows don't wear its balance then, or one opening would lead straight to the next. */
+  protected abstract get helpless(): boolean;
+  /** Its shell is shut: blows slide off and move nothing. */
+  protected get shell() { return false; }
+  /** Falls out of whatever it was doing and stands open for `balance.opens` seconds. */
+  protected abstract topple(): void;
+  get winding() { return this.state === 'move' && !this.helpless; }
   /** 0, 1 or 2: which part of the fight. */
   part = 0;
   protected abstract readonly clips: Record<C, Clip>;
@@ -77,6 +87,16 @@ export abstract class Boss<C extends string = string> implements Fighter {
   limit(damage: number) {
     const most = this.part < this.parts.length ? this.health.current - this.health.max * this.parts[this.part] + 1 : Infinity;
     return Math.min(damage, Math.max(1, most) * (100 + this.armour) / 100);
+  }
+
+  /** Every frame: when it can be broken, and finding its feet again. */
+  protected brace(dt: number) {
+    const { balance: b, state } = this;
+    if (state === 'asleep' || state === 'leave' || state === 'calm') b.reset();
+    else if (state === 'shift') b.stand();
+    b.firm = state !== 'ready' && state !== 'move';
+    b.takes = this.helpless || this.shell ? 0 : 1;
+    b.update(dt);
   }
 
   /** Metres from the hero to a point. */

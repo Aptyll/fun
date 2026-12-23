@@ -39,7 +39,7 @@ export class Harbourmaster extends Boss<ClipName> {
   heading = home.heading;
   state: State = 'asleep';
   protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
-  protected bar = new BossBar(NAME, this.health, PARTS);
+  protected bar = new BossBar(NAME, this.health, PARTS, this.balance);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
   readonly posts: Posts;
   /** Whirlwinds on the loose. */
@@ -81,8 +81,9 @@ export class Harbourmaster extends Boss<ClipName> {
 
   // ------------------------------------------------------------ as a fighter
 
-  /** Its chain is stuck on a post: the moment to strike. */
-  get open() { return this.act?.name === 'caught' && this.state === 'move'; }
+  /** Its chain is stuck on a post, or its legs gave way: the moment to strike. */
+  get open() { return this.helpless && this.state === 'move'; }
+  protected get helpless() { return this.act?.name === 'caught' || this.act?.name === 'toppled'; }
   get armour() { return this.open ? ARMOUR.caught : ARMOUR.usual; }
   get safe() { return this.state === 'shift' || this.state === 'leave'; }
   get fighting() { return this.state !== 'asleep' && this.state !== 'leave' && this.state !== 'calm'; }
@@ -92,7 +93,8 @@ export class Harbourmaster extends Boss<ClipName> {
     this.shake = Math.max(this.shake, 0.5);
     if (hit.fatal) return this.soften();
     if (this.state === 'asleep') return this.wake();
-    if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) this.shift();
+    if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) return this.shift();
+    if (hit.broke) this.topple();
   }
 
   private strike(kind: keyof typeof DAMAGE, push: number, power: number) { return this.blow(kind, DAMAGE[kind], push, power); }
@@ -354,6 +356,15 @@ export class Harbourmaster extends Boss<ClipName> {
     });
   }
 
+  /** Its legs give way and the anchor comes home. */
+  protected topple() {
+    this.calmDown();
+    this.vel.set(0, 0, 0); this.shake = 1; this.state = 'move';
+    this.recall(0.5);
+    this.s.fx.billow(this.at(0, 0), 2.2, 14);
+    this.play('toppled', { end: this.balance.opens }, 0.08);
+  }
+
   protected override calmDown() {
     super.calmDown();
     this.dash = null; this.calling = false;
@@ -569,6 +580,7 @@ export class Harbourmaster extends Boss<ClipName> {
     this.posts.update(dt, t);
     this.glow.update(); this.gusts.update(t);
     if (far >= 38) this.glow.mesh.visible = false;
+    this.brace(dt);
     this.bar.update(dt, t);
   }
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FoeVoice } from '../audio/foes';
 import { DIFFICULTY } from '../game/difficulty';
+import { Balance, BREAK, type Sturdy } from '../game/balance';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
@@ -39,7 +40,8 @@ export interface Nature {
   radius: number; height: number; weight: number; scale: number;
   /** How quickly it takes up speed and how quickly it turns. */ nimble: number; turning: number;
   /** Share of the music's heat it brings. */ menace: number;
-  /** Any light blow breaks its balance, unless it is an elite. */ skittish?: true;
+  /** What it takes to throw it off balance. Left out for small ones, which any blow throws. */ balance?: Sturdy;
+  /** Any light blow makes it flinch, unless it is an elite. */ skittish?: true;
 }
 
 /** `power`: what an elite can do beyond its kind, see powers.ts. */
@@ -47,6 +49,7 @@ export interface Rank { level: number; elite: boolean; power?: PowerName }
 
 export { damp, wrap };
 export const ease = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
+const FEET = 0.45; // seconds of finding its feet again, which still count as open
 const T = new THREE.Vector3(), TILT = new THREE.Quaternion();
 
 /** True when a body of `radius` can go straight from a to b: no props in the way and solid ground at the end. `over` ignores what is low enough to reach across. */
@@ -71,6 +74,7 @@ export abstract class Enemy implements Fighter {
   readonly radius: number; readonly height: number; readonly weight: number;
   readonly health: Health;
   readonly level: number; readonly elite: boolean;
+  readonly balance?: Balance;
   /** Set for summoned helpers, which drop nothing. */
   noLoot = false;
   slowed = 0;
@@ -92,7 +96,7 @@ export abstract class Enemy implements Fighter {
   private shove = new THREE.Vector3();
   private nook = { last: new THREE.Vector3(), idle: 0, detour: 0, side: 1, tries: 0 }; // see `unstick`
   private slant = new THREE.Vector3(); private slanting = new THREE.Vector3(); // tilt away from blows, and how fast it changes
-  private stun = 0; private firmly = 0; // seconds it stays off balance, and seconds until an elite can lose it again
+  private stun = 0; // seconds it stays off balance
   private delay = 0; // before it reacts to being roused, so a pack does not move as one
   /** Its body has fallen apart and faded. */
   gone = false;
@@ -103,6 +107,8 @@ export abstract class Enemy implements Fighter {
     this.level = rank.level; this.elite = rank.elite;
     this.radius = nature.radius * s; this.height = nature.height * s; this.weight = nature.weight * (rank.elite ? 2 : 1);
     this.health = new Health(Math.round(nature.health * (1 + DIFFICULTY.bulk * grow) * (rank.elite ? 2.4 : 1) + (rank.power ? TOUGH.health * (1 + DIFFICULTY.bulk * grow) : 0)));
+    const { balance: b } = nature;
+    if (b || rank.power) this.balance = new Balance(!rank.power ? b! : b ? { ...b, size: b.size * BREAK.elite } : { size: BREAK.small, opens: BREAK.smallOpens });
     this.damage = nature.damage * DIFFICULTY.harm * (1 + DIFFICULTY.sting * grow) * (rank.power ? TOUGH.damage : rank.elite ? 1.15 : 1);
     this.body = new Body(model);
     this.body.root.scale.setScalar(s);
@@ -115,7 +121,7 @@ export abstract class Enemy implements Fighter {
 
   protected abstract think(dt: number): void;
   protected abstract animate(dt: number): void;
-  /** Called when a blow broke its balance. Return false to stand firm. */
+  /** Asked at every blow that did not break its balance: does it flinch all the same? */
   protected abstract stagger(hit: Hit): boolean;
 
   get asleep() { return this.state === 'asleep'; }
@@ -130,10 +136,15 @@ export abstract class Enemy implements Fighter {
   /** How hard it hits. */
   get might() { return this.damage; }
   /** Loses its balance for so many seconds, whatever it was doing. */
-  reel(seconds: number) { if (this.health.dead || this.asleep || this.hidden) return; this.drop(); this.stun = seconds; this.go('stagger'); }
+  reel(seconds: number) { if (this.health.dead || this.asleep || this.hidden) return; this.drop(); this.stun = Math.max(0.05, seconds - FEET); this.balance?.give(seconds); this.go('stagger'); }
+  /** Runs when its balance breaks, before it staggers. */
+  protected broken() {}
+  /** It can't be broken right now. */
+  protected get firm() { return false; }
   /** Stands still and gives itself to its power. */
   channel(seconds: number) { this.go('channel'); this.trance = seconds; }
   private trance = 0;
+  get winding() { return this.attacking || this.state === 'channel'; }
   /** Holds one of the few turns to attack. */
   abstract readonly attacking: boolean;
 
@@ -174,16 +185,8 @@ export abstract class Enemy implements Fighter {
     }
     if (this.asleep) this.delay = 1e-3;
     else if (this.state === 'return') this.go('stalk');
-    else if (!hit.lingering && !this.steady(hit) && (this.state === 'channel' || this.stagger(hit))) { this.drop(); this.go('stagger'); }
-  }
-
-  /** Some flinch at every blow. One of them with a power keeps its feet: only a heavy blow breaks its balance, and not twice in a row. */
-  private steady(hit: Hit) {
-    if (this.stun > 0) return true; // it is off balance already
-    if (!this.power || !(this.nature.skittish || this.state === 'channel')) return false;
-    if (hit.power <= 1.4 || this.firmly > 0) return true;
-    this.firmly = 3;
-    return false;
+    else if (hit.broke) { this.broken(); this.reel(this.balance!.opens); }
+    else if (!hit.lingering && !this.power && this.stun <= 0 && this.stagger(hit)) { this.drop(); this.go('stagger'); } // an elite keeps its feet until its balance breaks
   }
 
   /** What the last blow leaves behind: by default all of its parts, scattered. */
@@ -211,7 +214,7 @@ export abstract class Enemy implements Fighter {
     this.voice.update(dt);
     if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) { this.arena.fight.add(this); this.go('wake'); } }
     this.want.set(0, 0, 0); this.pace = 0; this.face = null;
-    this.firmly -= dt;
+    if (this.balance) { this.balance.firm = this.asleep || this.state === 'wake' || this.firm; if (this.asleep || this.state === 'return') this.balance.reset(); else this.balance.update(dt); body.gold = damp(body.gold, this.balance.open ? 1 : 0, this.balance.open ? 30 : 9, dt); }
     if (this.state === 'return') this.walkHome(dt);
     else if (this.stun > 0 && this.reeling) { this.stun -= dt; this.age = Math.min(this.age, 0.18); } // it sways until it finds its feet
     else if (this.state === 'channel') { this.face = Math.atan2(this.toHero().x, this.toHero().z); if (this.age > this.trance) this.go('stalk'); }
@@ -242,6 +245,10 @@ export abstract class Enemy implements Fighter {
   private rock(dt: number) {
     this.slanting.addScaledVector(this.slant, -190 * dt).multiplyScalar(Math.exp(-15 * dt));
     this.slant.addScaledVector(this.slanting, dt).clampLength(0, 0.3);
+    if (this.balance?.open && !this.asleep) { // it reels in a slow circle until it finds its feet
+      const k = 0.13 * Math.min(1, this.balance.left * 2), w = this.arena.time * 6.5 + this.home.x;
+      this.slant.x += (Math.sin(w) * k - this.slant.x) * Math.min(1, 9 * dt); this.slant.z += (Math.cos(w) * k - this.slant.z) * Math.min(1, 9 * dt);
+    }
     const a = this.slant.length();
     if (a > 1e-3) this.body.root.quaternion.premultiply(TILT.setFromAxisAngle(T.set(this.slant.z / a, 0, -this.slant.x / a), a));
   }

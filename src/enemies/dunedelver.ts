@@ -9,7 +9,7 @@ import { Feet, type Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const DUNEDELVER: Nature = {
-  kind: 'dunedelver', surface: 'stone', health: 78, damage: 14, radius: 0.6, height: 1.2, weight: 2, scale: 1.12, nimble: 8, turning: 7, menace: 0.36,
+  kind: 'dunedelver', surface: 'stone', health: 78, damage: 14, radius: 0.6, height: 1.2, weight: 2, scale: 1.12, nimble: 8, turning: 7, menace: 0.36, balance: { size: 4, opens: 1.5 },
 };
 
 const TREMBLE = 0.78, FOLLOW = 0.3, CIRCLE = 1.45; // the ground shakes, and follows the hero only at first
@@ -49,7 +49,7 @@ function mound() {
 export class Dunedelver extends Enemy {
   protected lasting = ['scarf']; // it slips away under a cloud of sand and leaves its scarf
   private feet: Feet; private heap = mound();
-  private tries = 0; private firm = 0; private trail = 0; private under = false;
+  private tries = 0; private trail = 0; private under = false;
   private sink = 0.62; private up = 0; private raise = 0; private bright = 0; private hill = 0.6; private tilt = 0;
 
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
@@ -64,11 +64,7 @@ export class Dunedelver extends Enemy {
 
   get attacking() { return this.state === 'tremble'; }
 
-  protected stagger(hit: Hit) {
-    if (hit.power <= 1.4 || this.firm > 0 || this.state !== 'shake') return false;
-    this.firm = 3;
-    return true;
-  }
+  protected stagger() { return false; }
 
   /** Nobody can strike, block or aim at it while it is under the sand. */
   protected override go(state: string) {
@@ -82,7 +78,6 @@ export class Dunedelver extends Enemy {
   protected think(dt: number) {
     const { hero, warnings, fx, rnd } = this.arena, to = this.toHero(P), d = to.length(), facing = Math.atan2(to.x, to.z);
     if (d > 1e-3) to.divideScalar(d);
-    this.firm -= dt;
     switch (this.state) {
       case 'wake':
         this.face = facing;
@@ -127,7 +122,7 @@ export class Dunedelver extends Enemy {
         if (this.age > SHAKE) { this.tries = this.elite ? 3 : 1; this.dive(); }
         break;
       case 'stagger':
-        if (this.age > 0.8) this.go('shake');
+        if (this.age > 0.6) this.dive();
         break;
     }
   }

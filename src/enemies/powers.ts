@@ -274,7 +274,7 @@ class Drawing extends Power {
     }
     const { pull } = this;
     pull.t += dt;
-    if (me.reeling) { pull.warning.cancel(); this.pull = null; this.wait = every * 0.6; return; } // a heavy blow breaks it off
+    if (me.reeling) { pull.warning.cancel(); this.pull = null; this.wait = every * 0.6; return; } // its balance broke
     if (pull.t < seconds) {
       if (hero.down || d > from + 1.5 || d < me.radius + hero.radius + 0.15) return;
       const k = speed * Math.min(1, pull.t / 0.3) * dt / d;
