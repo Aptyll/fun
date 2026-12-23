@@ -18,7 +18,8 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
 ## How they fight
 - **Asleep:** everyone in a fight stands there from the start, a Rustling as a shrub and a Scrapjaw as a wreck. Coming close or striking one wakes its wave.
 - **Rustling:** circles just out of reach, then crouches with its leaves bristling and leaps where the circle is painted. It stops following the hero
-  0.6 s before it lands, which is the moment to step aside, and is off balance for 0.85 s after. Any hit interrupts it while it circles; once it crouches to leap, only a heavy one does. Some leaps aim ahead of a running hero.
+  0.6 s before it lands, which is the moment to step aside, and is off balance for 0.85 s after. Any hit interrupts it while it circles; once it crouches to leap, only a heavy one does. Against a hero who keeps running, about half of a pack stops following and runs to where they are heading, and some leaps
+  aim there too, curves included (`watch` and `ahead`). Changing direction or dodging makes that guess wrong.
 - **Scrapjaw:** walks backwards to keep its distance and lobs a shell that leaves mist for three seconds. Below half health, or as an elite, it fires three.
   Close up it bites in a fan, then its jaw is stuck for a second. Only heavy blows (the slam) stagger it.
 - **Turns:** one attacks at a time, two once three are awake, three with six, and blows land at least 0.42 s apart, shells in the air included, so every warning can be read (`turn` in `src/enemies/enemies.ts`; pass it the seconds until each blow lands).
