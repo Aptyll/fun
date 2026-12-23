@@ -6,6 +6,7 @@ import { Tracks } from '../../world/tracks';
 import { GROUND_COLOR, type GroundPaint, type Rect } from '../../world/terrain';
 import type { MapDef, Mood } from '../map';
 import { buildBell } from './bell';
+import { ENCOUNTERS } from './encounters';
 import { FIND_POOLS, FINDS } from './finds';
 import { CLIFF_LOOK, SNOW_LOOK } from './cliffs';
 import { AURORA, buildLake, ICE_LOOK } from './ice';
@@ -60,7 +61,7 @@ export const bellfrost: MapDef = {
   way: { x: 34.3, z: -4.4 },
   lamps: LAMPS, lanterns: LANTERNS, lampReach: [0.76, 1.95],
   fires: [[BELL[0] - 0.3, 2.5, BELL[1] + 2.5], [CABIN.x + 0.4, 1.5, CABIN.z + 3.5]],
-  pools: [...SUN_POOLS, ...FIND_POOLS, ...SPRING_SUN], hidden: [SPRING_FOUND], balm: springBalm, ground, props: FINDS, wildlife: WILDLIFE, edgeFrom: [-0.66, 0.42, -0.62],
+  pools: [...SUN_POOLS, ...FIND_POOLS, ...SPRING_SUN], hidden: [SPRING_FOUND], balm: springBalm, ground, props: FINDS, encounters: ENCOUNTERS, wildlife: WILDLIFE, edgeFrom: [-0.66, 0.42, -0.62],
   // bright behind the watchtower the hero first looks out to, dark in the far corner and at the foot of the pass
   mist: { relief: 1, banks: [[-66, -74, 19, 0.62], [-98, -114, 30, -0.45], [-76, -30, 24, -0.50]] },
   mood: DAWN, sky: frostSky(DAWN),
@@ -90,7 +91,7 @@ export const bellfrost: MapDef = {
         dust *= 1.0 - 0.65*trod; snowK = dust;
         diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.333))), diffuseColor.rgb, 0.35)*vec3(0.78,0.88,1.06);`, { fragHead: TRACKED, surface: ' ' }),
     },
-    own: { refuge: { ground: 0.3, rim: 0.35, snow: 0.62 }, peaks: { ...CLIFF_LOOK, open: true }, bluffs: CLIFF_LOOK, caps: SNOW_LOOK, frost: { ground: 0.5, rim: 0.4, snow: 0.74 }, ice: ICE_LOOK },
+    own: { refuge: { ground: 0.3, rim: 0.35, snow: 0.62 }, peaks: { ...CLIFF_LOOK, open: true }, bluffs: CLIFF_LOOK, caps: SNOW_LOOK, frost: { ground: 0.5, rim: 0.4, snow: 0.74, branch: true }, ice: ICE_LOOK },
   },
   soilMean: 0.54,
   build(A) {

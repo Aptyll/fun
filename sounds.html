@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Sound board</title>
-<meta name="claude:search" content="Sound board for an isometric action RPG. Press a button to hear each sound effect: sword swings, hits on metal, stone, leaves and magic, dodges, footsteps by ground, loot drops by rarity, healing and menus. Short scenes play them together, with or without music. Dark plum background with gold text.">
+<meta name="claude:search" content="Sound board for an isometric action RPG. Press a button to hear each sound effect: sword swings, hits on metal, stone, leaves and magic, dodges, footsteps by ground, loot drops by rarity, healing, menus, and the warnings, attacks and falls of every enemy. Short scenes play them together, with or without music, and a guessing game plays a warning and asks which enemy it was. Dark plum background with gold text.">
 <style>
   * { box-sizing: border-box; min-width: 0; }
   body { margin: 0; background: #1b1320; color: var(--ink); font: 500 17px/1.45 var(--text); }
@@ -16,6 +16,12 @@
   :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .scenes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
   .scenes button { padding: 8px 20px; background: linear-gradient(#f0c878, #c98245); color: #24141a; clip-path: var(--point); padding-inline: 26px; }
+  .guess { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .guess button { padding: 6px 16px; background: #f6e6d01f; }
+  .guess button:hover:enabled { color: var(--gold); }
+  .guess button:disabled { opacity: 0.45; cursor: default; }
+  .guess #ask { background: #f0c878; color: #24141a; }
+  .guess [hidden] { display: none; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 2px 28px; }
   .row { display: grid; grid-template-columns: 1fr auto; align-items: center; border-bottom: 1px solid #f0c8781f; }
   .play { background: none; text-align: left; padding: 8px 0; }
@@ -36,6 +42,10 @@
   <h1>Sound board</h1>
   <p>Press any name to hear it. Pressing again plays another recording of the same sound. Mark what you want changed, then copy your notes.</p>
   <div class="scenes" id="scenes"></div>
+  <h2>Guess who is about to attack</h2>
+  <p>Close your eyes, listen to a warning, then pick the enemy. Mixed-up pairs are added to your notes.</p>
+  <div class="guess"><button id="ask">Play a warning</button><button id="again" hidden>Hear it again</button><span id="told" role="status"></span></div>
+  <div class="guess" id="names"></div>
   <div id="groups"></div>
 </main>
 <div class="bar">

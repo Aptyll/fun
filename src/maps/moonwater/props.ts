@@ -11,7 +11,7 @@ export function buildProps(A: Assets): THREE.Group {
   const D = new Dresser(A, 4711), { r } = D, G = A.own.garden, W = A.own.waterworks, M = A.machines, [tx, tz] = TELEPORTER;
   /** Stands a model at garden coordinates. */
   const set = (k: Kit, n: string, u: number, v: number, y: number, turn = 0, s: number | [number, number, number] = 1, tint = 1) => { const [x, z] = at(u, v); D.put(k, n, place(x, y, z, TURN + turn, s), (0.9 + r() * 0.16) * tint); };
-  const stop = (u: number, v: number, rad: number) => { const [x, z] = at(u, v); block(x, z, rad); };
+  const stop = (u: number, v: number, rad: number, low = false) => { const [x, z] = at(u, v); block(x, z, rad, low); };
   const dry = (u: number, v: number) => { const [x, z] = at(u, v); return edgeDist(x, z) > 0.2; };
 
   D.skirt((x, z) => { const [u, v] = uv(x, z); return BRINKS.some((b) => Math.abs(u - b.u) < b.w * 0.5 + 0.9 && Math.abs(v - b.v) < 3); }, (x, z) => shelfHead(x, z) > 0.3);
@@ -88,7 +88,7 @@ export function buildProps(A: Assets): THREE.Group {
   set(W, 'moon_gate', GATE.u, GATE.v, UPPER);
   for (const s of [-1, 1]) for (const q of [2.6, 3.4, 4.0]) stop(GATE.u + s * q, GATE.v, 0.6);
   set(G, 'bridge', BRIDGE.u, BRIDGE.v, 0);
-  for (let k = -3; k <= 3; k++) for (const s of [-1.75, 1.75]) stop(BRIDGE.u + k * 1.05, BRIDGE.v + s, 0.42);
+  for (let k = -3; k <= 3; k++) for (const s of [-1.75, 1.75]) stop(BRIDGE.u + k * 1.05, BRIDGE.v + s, 0.42, true);
   D.put(G, 'fountain', place(FOUNTAIN[0], heightAt(...FOUNTAIN) + 0.04, FOUNTAIN[1], TURN)); block(...FOUNTAIN, 2.75);
   set(G, 'pergola', -11.2, -14.9, UPPER, Math.PI / 2 - 0.12);
   for (const [du, dv] of [[-1.5, -1.95], [1.5, -1.95], [-1.5, 1.95], [1.5, 1.95]]) stop(-11.2 + du, -14.9 + dv, 0.3);

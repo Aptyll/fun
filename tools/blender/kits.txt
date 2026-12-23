@@ -13,9 +13,14 @@ wear
 reach
 skyship
 harbour
+frost
+ice
+glasswood
 gatewarden
 snuffer
+harbourmaster
 peaks
+barnaby
 ansel
 hester
 tamsin

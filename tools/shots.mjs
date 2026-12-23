@@ -1,9 +1,7 @@
 // Renders fixed viewpoints to shots/<name>.jpg so visual passes can be compared like for like.
 // Usage: node tools/shots.mjs [--size=1280x720] [--out=shots] [--map=autumn] [--time=night] [--soft=1] [name ...]   (needs playwright and a running `npm run dev`)
 // --soft=1 with --url=<a built game> shows the first seconds of a visit, before full textures arrive.
-import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
-const require = createRequire(import.meta.url), { chromium } = (() => { try { return require('playwright'); } catch { return require('playwright-core'); } })();
+import { flags, names, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
 
 // name: hero x, z and heading h, zoom, and optionally where to look (fx, fz) instead of at the hero
 const PLACES = {
@@ -100,25 +98,18 @@ const AUTUMN = {
   bench: { x: -27.2, z: 34.4, h: 0.4, fx: -28, fz: 35, zoom: 1.1 },
   stair: { x: -21, z: 24.6, h: 0, zoom: 1.1 },
 };
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const SHOTS = PLACES[flags.map] ?? AUTUMN;
-const [width, height] = (flags.size ?? '1280x720').split('x').map(Number);
+const { width, height } = size('1280x720');
 const out = flags.out ?? 'shots';
-mkdirSync(out, { recursive: true });
 
-const browser = await chromium.launch({ channel: process.env.CHECK_BROWSER, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width, height } });
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text()) && !m.location().url.endsWith('/favicon.ico')) console.log(`[${m.type()}]`, m.text().slice(0, 1500), m.location().url); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${['map', 'time', 'weather', 'soft'].map((k) => (flags[k] ? `&${k}=${flags[k]}` : '')).join('')}`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
+const browser = await openBrowser();
+const page = await openGame(browser, `still${['map', 'time', 'weather', 'soft'].map((k) => (flags[k] ? `&${k}=${flags[k]}` : '')).join('')}`, { width, height });
 for (const n of names.length ? names : Object.keys(SHOTS).filter((n) => !/\d$/.test(n))) {
   const [info, data] = await page.evaluate((o) => {
     const i = window.fun.shot(o);
     return [i, document.querySelector('#view').toDataURL('image/jpeg', 0.93)];
   }, SHOTS[n]);
-  writeFileSync(`${out}/${n}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+  savePicture(`${out}/${n}.jpg`, data);
   console.log(n, JSON.stringify(info));
 }
 await browser.close();

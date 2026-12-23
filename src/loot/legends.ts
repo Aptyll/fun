@@ -1,3 +1,4 @@
+import { roleOf } from '../classes/classes';
 import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
 import type { Combat, Fighter, Hit } from '../game/combat';
@@ -45,15 +46,15 @@ export class Legends {
     this.read();
     fight.on('act', ({ move }) => {
       if (move === 'roll' && this.has.swallows) this.loose();
-      if ((move === 'whirl' || move === 'wave') && this.has.road) this.light();
+      if (['around', 'ahead'].includes(roleOf(move)!) && this.has.road) this.light();
     });
     fight.on('swing', ({ move, at }) => {
-      if (this.has.suns) this.flare(closes(move) || move === 'leap' ? at : null);
+      if (this.has.suns) this.flare(closes(move) || roleOf(move) === 'arrive' ? at : null);
       if (this.has.bell) {
         if (this.quiet >= LEGEND.bell.hold) { this.rings.push({ at: hero.pos.clone(), age: 0, struck: new Set() }); sounds.play('puzzle.bell', { pitch: -12 }); fx.jolt(V(0, -1.6, 0)); }
         this.quiet = 0;
       }
-      if (move === 'leap' && this.has.road) this.light();
+      if (roleOf(move) === 'arrive' && this.has.road) this.light();
     });
     fight.on('before', ({ target, blow }) => {
       if (target !== hero || blow.damage <= 0 || blow.kind === 'mist') return;

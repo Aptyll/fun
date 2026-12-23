@@ -162,14 +162,5 @@ def galewing():
     return f
 
 
-def _with(fn):
-    def go():
-        mats()
-        return fn()
-    return go
-
-
-ALL = {"dunedelver": _with(dunedelver), "galewing": _with(galewing)}
-
 if __name__ == "__main__":
-    main(ALL)
+    main({"dunedelver": dunedelver, "galewing": galewing}, mats)

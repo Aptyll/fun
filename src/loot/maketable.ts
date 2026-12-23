@@ -1,3 +1,4 @@
+import { called } from '../classes/classes';
 import type { Kind } from './items';
 import type { PowerInfo } from './powertable';
 
@@ -62,7 +63,7 @@ export const MAKEPOWERS: Record<MakePowerId, PowerInfo> = {
   sands: { slot: 'keepsake', make: 'reach', suffix: 'of Spare Time', text: (s) => `Each foe you beat brings your abilities back ${tenth(M.sands.seconds * s)} seconds sooner.` },
   splinter: { slot: 'blade', make: 'glasswood', suffix: 'of Splinters', text: (s) => `Critical blows burst into splinters that strike up to ${M.splinter.most} other foes nearby for ${pc(M.splinter.damage * s)} damage.` },
   facet: { slot: 'mail', make: 'glasswood', suffix: 'of Sharp Edges', text: (s) => `Foes who hurt you are struck back for ${pc(M.facet.damage * s)} damage.` },
-  mainspring: { slot: 'blade', kind: 'greatsword', make: 'autumn', legend: 'Mainspring', lore: 'Wound once, long ago, and never quite run down.', text: (s) => `Blows that land wind a spring, up to ${M.mainspring.most} turns. Your spin lets it go and strikes once more for each turn, for ${pc(M.mainspring.damage * s)} damage.` },
+  mainspring: { slot: 'blade', kind: 'greatsword', make: 'autumn', legend: 'Mainspring', lore: 'Wound once, long ago, and never quite run down.', text: (s) => `Blows that land wind a spring, up to ${M.mainspring.most} turns. Your ${called('around')} lets it go and strikes once more for each turn, for ${pc(M.mainspring.damage * s)} damage.` },
   fairwind: { slot: 'keepsake', kind: 'leaf', make: 'autumn', legend: 'Fair Wind', lore: 'Whichever way it turned, it knew the way home.', text: (s) => `Dodging sends a gust ahead of you that sweeps foes along and deals ${pc(M.fairwind.damage * s)} damage. Ready every ${M.fairwind.wait} seconds.` },
   thaw: { slot: 'blade', kind: 'cleaver', make: 'bellfrost', legend: 'The Long Thaw', lore: 'Even that winter had an end.', text: (s) => `Your blows chill foes, who walk ${pc(M.thaw.slow)} slower. The third one breaks the ice, dealing ${pc(M.thaw.damage * s)} damage. Everyone around is chilled and takes ${pc(M.thaw.others * s)}.` },
   firstsnow: { slot: 'cloak', kind: 'cloak', make: 'bellfrost', legend: 'First Snow', lore: 'The whole road went quiet to look at it.', text: (s) => `Dodging leaves a deep drift behind. Foes wade through it at half their pace, and after ${M.firstsnow.life} seconds it bursts for ${pc(M.firstsnow.damage * s)} damage.` },
