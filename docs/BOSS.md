@@ -1,6 +1,7 @@
 # The Gatewarden
 
-An old machine told to keep people safe, still doing it long after everyone left. It wears the stones of the gate it once guarded.
+An old machine that counted every traveller through its gate: two hundred and twelve, all safe. Then Tallow told it to hold the gate shut until he
+came back. Forty people knocked that night. It held, they walked back into the mist, and he never came. It wears the stones of its gate and still counts.
 The hero does not destroy it: beaten, it calms down, builds its gate again out of its own armour and holds it open.
 
 ## The fight
@@ -17,7 +18,18 @@ It stands in the yard at the far west of the autumn map and wakes when the hero 
 - Rings leave 1.3 s apart because the dodge needs about 1.1 s to recharge. Keep that gap if either changes.
 - One blow can't carry it past the end of a part. Each part that ends gives the hero 30 health.
 - If the hero falls or walks away it returns to its post and mends. It never gets weaker: better gear and better dodging are the way through.
-- Freed, it stays freed, saved with the other finds as `boss/gatewarden`. It drops six items and unseals the chest behind the gate.
+- Freed, it stays freed. It drops six items and unseals the chest behind the gate.
+
+## What it says
+Every line is in `LINES` in `src/boss/tuning.ts`, the scenes in `src/boss/story/gatewarden.ts`.
+
+- **First meeting** (26 s, once per saved game): it counts in its sleep, takes the hero's light for Tallow, and stands up when the hero shakes their head. It can't be hurt and
+  hurts nobody until the player has the hero back. After that, or when the scene is skipped, it only wakes, with one short line.
+- **In the fight** lines stand under its health bar, away from the warnings on the ground. `speak()` waits until nothing is being warned of, and drops a line that waited too long.
+- **When the hero falls** it counts one more it has turned back: forty-one, forty-two...
+- **Freed** (22 s, once): it builds the gate, hands over the wick of the village lamp and counts again. The rewards drop as the scene ends, or their light would cover it. Skipped, the gate builds itself anyway.
+
+Another boss does the same with `scenes`, `this.s.perform?.(id, scene)` (false: nothing plays, go on without) and `speak()`. Look at one with `node tools/scene.mjs autumn/meet --at=5,12,20 --sheet=3`.
 
 ## Connecting to it
 `bossEvents` in `src/boss/events.ts` announces `near`, `start`, `phase`, `calm`, `end`, `reset`, `warn` and `blow`, for music, sound and story.

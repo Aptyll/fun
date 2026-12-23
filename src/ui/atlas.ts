@@ -1,10 +1,8 @@
 import css from './atlas.css?inline';
+import { addStyle } from './dom';
 import { close, open } from './screens';
-import './theme';
 
-const style = document.createElement('style');
-style.textContent = css;
-document.head.append(style);
+addStyle(css);
 
 export interface Place { id: string; name: string }
 export interface Journey {

@@ -19,6 +19,8 @@ village: {
 - `map.lamps` and `map.lanterns` follow too, both the real lights and the baked ones.
 - `asleep` changes the dusk. Keep it clear and blue, never black.
 - `waits: 'oswin'` on a home keeps its windows dark until that person is found (at most four at a time).
+- `mark: { shape }` gives a home its own sign, which the lamp throws onto the mist behind it. `shape` is an SVG path in a square of 100 by 100. Keep it bold: gaps thinner than 8 disappear. It stands 2.5 m behind the house, seen from the lamp, or at `at`. Leave 7 m of open ground there. A home that waits for somebody shows none.
+- The lamp's shadows need nothing. Whatever is solid and casts or takes a shadow when the map is built throws one, leaves excepted. Things that move later do not.
 
 ## The moment itself
 
@@ -43,4 +45,4 @@ Nothing here is saved. `src/village/record.ts` asks two separate questions: does
 
 ## Cost
 
-One real light, there from the start with no strength. The rest is a few sums for each pixel, one draw call for embers and one for smoke.
+No real light: the great lamp is a few sums and two texture reads for each pixel. Its shadows are worked out once, when the map is built (`lamplight.ts`). Embers, smoke and signs take one draw call each.

@@ -33,6 +33,8 @@ This list is moving. Please add new rows to [docs/CODE.md](docs/CODE.md), and ne
 | Where | What |
 | --- | --- |
 | `src/render/pipeline.ts` | HDR frame: world, contact shading, layered mist, glow effects, bloom, colour grade |
+| `src/render/mist.ts` | Mist over sleeping villages, in caves and on foggy nights, see [docs/MIST.md](docs/MIST.md) |
+| `src/ui/chart.ts`, `src/game/explored.ts` | Map of the land from above, clear where the hero has been |
 | `src/render/quality.ts` | Quality levels, and `governor.ts`, which finds the best one a machine can hold. `docs/PERFORMANCE.md` has the budget every map must keep |
 | `src/render/shadow.ts` | Sun shadows: still scenery is drawn once and kept, moving things every frame |
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
@@ -69,6 +71,8 @@ This list is moving. Please add new rows to [docs/CODE.md](docs/CODE.md), and ne
 | `src/hero/body.ts` | Weight and footing: leaning into every change of speed, feet that hold the ground, and smooth joins between moves |
 | `src/hero/gait.ts` | Walk, run, sidestep and backpedal, driven by real speed so planted feet stay put |
 | `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging tail of the hood |
+| `src/hero/emberguard.ts`, `fallingstar.ts`, `callings.ts` | The two abilities learned on the way (`LEARNED` in `src/game/levels.ts` says when): what they do and how they look, and their clips |
+| `src/hero/forms.ts`, `paths.ts`, `formplay.ts`, `formfx.ts` | How abilities grow (`docs/ABILITIES.md`): the rules of sparks and steps; the steps all abilities share; what the shapes do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K, or the right stick pressed in) |
 | `src/hero/emberguard.ts`, `fallingstar.ts`, `callings.ts` | The two abilities learned on the way (`GIFTS` in `src/game/levels.ts` says when): what they do and how they look, and their clips |
 | `src/hero/forms.ts`, `formplay.ts`, `formfx.ts` | Ability forms: the two ways each ability can grow and when choices open; what they do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K, or the right stick pressed in), see `docs/ABILITY_SCREEN.md` |
 | `src/practice/` | The yard where the hero shows an ability on straw targets while that screen is open |
@@ -115,6 +119,7 @@ This list is moving. Please add new rows to [docs/CODE.md](docs/CODE.md), and ne
 | `src/hero/energy.ts` | What abilities cost, and how energy comes back |
 | `src/story/lines.ts` | The story lines players read; `docs/STORY.md` is the story guide. `src/ui/caption.ts` shows each once, `?story` replays them |
 | `src/scenes/` | Story scenes in the game's own world: the opening and the ending. `docs/SCENES.md` shows how to make one |
+| `src/living/` | The living world: villages, traders, hunters and adventurers that look after themselves. Not connected to the game yet. `docs/LIVING_WORLD.md` has the rules and what thousands of worlds showed |
 | `src/input/gamepad.ts` | Controllers: sticks and buttons (`pad.ts`), moving through screens marked `data-screen` (`padmenu.ts`), vibration (`rumble.ts`), and `<button-hint for="attack">` labels plus the button layout (`hints.ts`) |
 | `src/audio/mixer.ts` | The one way sound gets out: starts on the first key or click, a volume per group (music, ambience, effects, interface), M to mute |
 | `src/audio/sounds.ts` | Plays short sounds: `sounds.play('hit.metal', { at })`, with panning, distance and a limit on how many at once |
@@ -131,6 +136,7 @@ This list is moving. Please add new rows to [docs/CODE.md](docs/CODE.md), and ne
 | `tools/atlas/` | Paints the travel map from the running game: `node tools/atlas/render.mjs [place]` with the dev server up, then `python3 tools/atlas/paint.py`. Run it again when a place changes much |
 | `tools/look.mjs` | Guards the look: compares fixed views of all maps with the accepted pictures in `docs/look/` and fails if one got darker, greyer, softer or lost a light. Run it before merging anything visible; `--accept` keeps a new look that is better |
 | `tools/merge-line.mjs` | Merges pull requests labelled `merge`, several tested together. Runs on GitHub, see `.github/workflows/merge.yml` |
+| `tools/settle.mjs` | Settles clashes where both sides only added imports or items to the same list. In the middle of a merge: `node tools/settle.mjs` |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison; `--map=bellfrost` for another map |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world, `--wear=cloak-rare,mail-rare` puts gear on |
 | `tools/blender/classes.py`, `portraits.py` | Shapes of the other classes, and the pictures on the choice screen |
@@ -143,6 +149,7 @@ This list is moving. Please add new rows to [docs/CODE.md](docs/CODE.md), and ne
 | `tools/motion.mjs` | Films the hero starting, stopping, turning and chaining blows; `--numbers` measures slipping feet and jolts |
 | `tools/fight.mjs` | Plays and photographs fights with a scripted hero, or prints how they went |
 | `tools/balance.mjs` | Imagined players, from weak to careful to strong, play a map many times and it prints how hard each fight was. Targets are in `docs/BALANCE.md` |
+| `tools/living/judge.mjs`, `tales.mjs` | Runs the living world thousands of times without the game, measures it, and prints the stories that came out |
 | `tools/boss.mjs`, `bossbot.mjs` | Contact sheets of each boss move, and a test player that fights it many times and prints how it went |
 | `tools/gamepad.mjs` | Checks controller support with a simulated controller |
 | `tools/practice.mjs` | The ability screen, and every ability as the hero shows it there |
@@ -185,12 +192,15 @@ Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps
 
 ## Music
 
-Seven original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
+Twelve original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
 one, built on the same call upside down. *Sparks on the Road* is the fight theme: Amber Road's waltz at a gallop, in two layers that the game
 fades between as a fight grows. *The Gatewarden* is the boss: the upside-down call as something heavy and sad, in three parts, with an ending
 where both forms of the tune meet. *The Great Snuffer* is the last boss, a heavy waltz for a lamp on three legs: the call A, D, E, F, put out
 on its last note, with a second layer that fades as its lamps go out. Freed, it leaves that note unplayed for the next piece. *One Flame* is the ending, written second by second to its scene.
-*First Light* is Bellfrost's own theme, a slow carol on the same call. Maps are given their pieces in `WALKS` at the top of `src/audio/music.ts`, and a
+Each land has its own: *First Light* (Bellfrost, a slow carol), *The Moon in the Water* (Moonwater Gardens, a nocturne), *Sails over Sand* (Golden Reach,
+a walking guitar) and *Honey and Glass* (Glasswood, in five). A village is silent until its lamp is lit; then Hearthwick has *A Light in the Window*.
+*The Lamp Is Lit* belongs to the scene between the two, `music.scene('relight')`. When its film changes, change the seconds in `MOMENTS` at the top of
+`tools/music/the_lamp_is_lit.py` and build that piece again. Maps are given their pieces in `WALKS` at the top of `src/audio/music.ts`, and a
 map's theme downloads only on that map. Maps without one share Amber Road and Above the Mist.
 
 `src/audio/music.ts` moves between them. Fights start on the next beat of the exploration piece and leave at the end of a bar. The game calls
@@ -225,7 +235,7 @@ sounds.play('break.wood', { at: crate.pos });   // also gain (dB), pitch (semito
 Blows between fighters, swings, footsteps, loot and screens already have theirs. A map says what its ground sounds like with `footing`, such as
 `{ open: 'snow', path: 'stone' }`. An enemy's
 sounds follow its states: `src/audio/foes.ts` lists them, and each enemy's file loads only with a map that has it. To change or add a sound, edit `tools/sounds/recipes.py`, or
-`tools/sounds/foes.py` for an enemy (`snuffer.py` for the last boss), then:
+`tools/sounds/foes.py` for an enemy (`snuffer.py` for the last boss, `powers.py` for elites and legendary items), then:
 
 ```sh
 pip install numpy scipy                # and ffmpeg

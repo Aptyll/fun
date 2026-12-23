@@ -9,7 +9,7 @@ const STRAY = [0.008, 0.02];
 /** A version has to save this share of the one before it to be worth its download. */
 const WORTH = 0.15;
 /** What moves is drawn one at a time and seen up close, so it stays whole. */
-const WHOLE = /^(enemies\/|hero|weapons|wear|gatewarden)/;
+const WHOLE = /^(enemies\/|hero|weapons|wear|gatewarden|hearth)/;
 
 interface Doc {
   accessors: { bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string; sparse?: unknown }[];

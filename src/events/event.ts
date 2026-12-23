@@ -30,6 +30,8 @@ export interface Ctx {
   clear(at: { x: number; z: number }, radius: number): boolean;
   /** The same without looking at props: for areas something passes over or falls into. */
   allowed(at: { x: number; z: number }, radius: number): boolean;
+  /** Prepares shaders for what was just added to a scene, so that its first picture does not stall. */
+  warm(): Promise<void>;
   /** Gives the player embers. */
   embers(n: number): void;
 }
@@ -65,6 +67,8 @@ export interface WorldEvent {
   goals(): Goal[];
   /** Enemies that belong to it. */
   fighters?(): Iterable<Fighter>;
+  /** For big things: moves the picture by `x`, `z` metres and steps back by a share of its distance. Glides there by itself. */
+  view?(): { x: number; z: number; back: number };
   /** What the player's share is worth. Left out: a rare find when won, a magic one when it passed. Null: nothing. */
   worth?(amount: number, outcome: Outcome): Rarity | null;
   /** Asks it to close within seconds, because a boss fight began. Left out: it closes at once. */

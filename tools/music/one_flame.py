@@ -100,7 +100,7 @@ DESK = {
     'steps': dict(pan=.05, width=.8, send=-10, eq=lambda x: highpass(x, 40)), 'piano': dict(pan=.12, width=.8, send=-7, eq=lambda x: shelf(highpass(x, 60), 4000, 1.5, 'high')),
     'cello': dict(pan=.2, width=.8, send=-9, eq=warm), 'dusk0': dict(pan=.2, send=-8, eq=warm), 'dusk1': dict(pan=-.2, send=-8, eq=soft_top),
     'flame': dict(pan=0, send=-8, eq=lambda x: highpass(x, 160)), 'flame fifth': dict(pan=.05, send=-7, eq=warm),
-    'harp': dict(pan=-.35, width=.6, send=-8, eq=lambda x: highpass(x, 80)), 'bell': dict(pan=-.35, send=-5, eq=lambda x: highpass(x, 300)), 'celesta': dict(pan=-.1, width=.7, send=-6, eq=lambda x: highpass(x, 300)),
+    'harp': dict(pan=-.35, width=.6, send=-8, eq=lambda x: highpass(x, 80)), 'bell': dict(pan=-.35, send=-5, eq=lambda x: lowpass(highpass(x, 300), 2200, 2)), 'celesta': dict(pan=-.1, width=.7, send=-6, eq=lambda x: highpass(x, 300)),
     'light one': dict(pan=-.35, send=-6, eq=lambda x: lowpass(highpass(x, 100), 3500)), 'light two': dict(pan=.15, send=-8, eq=warm), 'light three': dict(pan=-.1, send=-7, eq=lambda x: highpass(x, 160)), 'light four': dict(pan=.38, send=-7, eq=lambda x: highpass(x, 200)),
     'violins': dict(pan=-.18, width=.9, send=-9, eq=soft_top), 'low tune': dict(pan=.24, width=.8, send=-10, eq=warm), 'horns': dict(pan=-.32, width=.9, send=-7, eq=lambda x: lowpass(highpass(x, 100), 6000)),
     'pad0': dict(pan=.2, send=-9, eq=warm), 'pad1': dict(pan=-.1, width=1.1, send=-9, eq=soft_top), 'pad2': dict(pan=-.28, width=1.1, send=-9, eq=soft_top),

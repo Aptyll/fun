@@ -22,10 +22,12 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | `soak.mjs` | *Built*. Plays for a long time in fast motion and fails when something keeps growing |
 | `budget.mjs` | Counts triangles, draws and lamps in each view and compares them with [PERFORMANCE.md](PERFORMANCE.md) |
 | `memory.mjs` | *Built*. Adds up what each map keeps on the graphics card. `--tour` travels through all maps in one visit, to see that memory comes back |
+| `frame.mjs` | The processor's work per frame in a big fight, the same fight every time. `--profile=20` lists the dearest functions, see [PERFORMANCE.md](PERFORMANCE.md) |
 | `governor.mjs` | Plays the automatic quality level against made-up machines. Needs nothing but Node |
 | `gamepad.mjs` | Checks controller support with a simulated controller |
 | `quest.mjs`, `quests.mjs` | Play the first quest, and those of the four later maps, from start to finish. They check each step and take pictures |
 | `keep-old.mjs` | Runs on GitHub when publishing: keeps the code of versions replaced in the last 12 hours, so an update does not break a game in progress |
+| `settle.mjs` | Settles clashes where both sides only added to the same list. The merge line uses it; by hand, in the middle of a merge: `node tools/settle.mjs` |
 | `merge-line.mjs` | Merges pull requests labelled `merge`, several tested together. Runs on GitHub only, see `.github/workflows/merge.yml` |
 
 ## Measuring
@@ -34,6 +36,8 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | --- | --- |
 | `balance.mjs` | *Built*. Imagined players, from weak to strong, play a map many times, and it prints how hard each fight was. Targets are in [BALANCE.md](BALANCE.md) |
 | `bossbot.mjs` | A test player fights a boss many times and prints how it went |
+| `hill.mjs` | The same for the Wandering Hill, alone or with helpers |
+| `living/judge.mjs`, `tales.mjs` | Run the living world thousands of times without the game, measure it, and print the stories that came out |
 | `fight.mjs --stats` | How one fight went for a simple scripted hero |
 | `motion.mjs --numbers` | How far planted feet slip, and how sharply the body jumps |
 | `mix.mjs`, `mix_report.py` | Record stretches of play and measure how loud everything is, see [SOUND.md](SOUND.md) |
@@ -50,6 +54,9 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | `hud.mjs` | The display along the bottom of the screen, in several states and window sizes |
 | `practice.mjs` | The ability screen. `--shows` pictures every ability as the hero shows it there |
 | `talk.mjs` | A conversation on screen. `talk.mjs faces` puts all portraits on one sheet |
+| `chart.mjs` | The map of a land after a walk along its road |
+| `party.mjs` | The party on screen, and someone who asks to come along |
+| `mist.mjs` | Mist over a sleeping village, or with `--wild` in the cave and on a foggy night |
 | `social.mjs` | Emotes, names, speech and the chat |
 | `fx.mjs`, `abilities.mjs`, `legends.mjs` | Combat effects, ability forms (*built*) and the powers of gear (*built*), moment by moment |
 | `brawl.mjs` | *Built*. One staged fight on every map, with a number for how clearly enemy warnings stand out |

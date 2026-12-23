@@ -8,12 +8,17 @@ import score from './score.json';
  * exploration key, under which the interrupted piece returns from the start of the section it was in.
  * Volume, mute and pausing belong to the mixer. All music is written by tools/music, which also writes score.json.
  */
-type Piece = 'amber_road' | 'above_the_mist' | 'first_light';
+type Piece = 'amber_road' | 'above_the_mist' | 'first_light' | 'a_light_in_the_window' | 'moon_in_the_water' | 'sails_over_sand' | 'honey_and_glass';
 /** What each map plays while the hero explores, by the map's id. The first is its theme and greets every arrival. Nothing downloads before its turn. */
 const WALKS: Record<string, readonly Piece[]> = {
+  hearthwick: ['a_light_in_the_window', 'amber_road'],
   bellfrost: ['first_light', 'above_the_mist'],
+  moonwater: ['moon_in_the_water', 'above_the_mist'],
+  reach: ['sails_over_sand', 'amber_road'],
+  glasswood: ['honey_and_glass', 'above_the_mist'],
 };
 const ELSEWHERE: readonly Piece[] = ['amber_road', 'above_the_mist']; // the first map, and maps without a theme of their own
+const ASLEEP: readonly Piece[] = []; // a village has no music until its lamp is lit
 const ARRIVE = 1.5; // seconds between stepping out of a teleporter and the new map's theme
 const VOLUME = 0.7; // the files are mastered quietly (-20 LUFS) to leave room for combat sounds
 const REST: [number, number] = [14, 30]; // seconds of quiet between pieces
@@ -25,11 +30,11 @@ const COOL = 0.18; // how much of the heat from blows fades each second
 
 /** A stretch of a recording. `at` is where its first beat is, `at_over` the same in the file of the second layer. */
 interface Cue { at: number; length: number; at_over?: number; exits?: number[] }
-type Suite = 'sparks_on_the_road' | 'the_gatewarden' | 'the_great_snuffer' | 'one_flame';
+type Suite = 'sparks_on_the_road' | 'the_gatewarden' | 'the_great_snuffer' | 'one_flame' | 'the_lamp_is_lit';
 /** Which boss has music of its own, by the name it gives in bossEvents. The others borrow the Gatewarden's. */
 const BOSSES: Record<string, Suite> = { snuffer: 'the_great_snuffer' };
 /** Music written to a staged scene, by the scene's name. */
-const SCENES = { ending: 'one_flame' } as const;
+const SCENES = { ending: 'one_flame', relight: 'the_lamp_is_lit' } as const;
 interface Tapes { under: AudioBuffer; over: AudioBuffer | null }
 interface Voice { src: AudioBufferSourceNode; gain: GainNode }
 
@@ -75,9 +80,9 @@ export class Music {
 
   // ------------------------------------------------------------------ what the game calls
 
-  /** The hero is on this map now. Changes the exploration music if the map has its own. Call it on arrival, and before the first sound. */
-  visit(map: string) {
-    const pieces = WALKS[map] ?? ELSEWHERE;
+  /** The hero is on this map now. Changes the exploration music if the map has its own, and stops it in a village that is `asleep`. Call it every frame, and before the first sound. */
+  visit(map: string, asleep = false) {
+    const pieces = asleep ? ASLEEP : WALKS[map] ?? ELSEWHERE;
     if (pieces === this.pieces) return;
     this.pieces = pieces;
     this.next = this.failures = 0;
@@ -130,6 +135,7 @@ export class Music {
       this.sceneFrom = null;
       this.quiet = this.blows = 0;
       if (this.voices.length) this.slipAway(0.25);
+      else if (this.ctx) this.pickUp(this.ctx.currentTime + ARRIVE, 1.6); // it ended by itself, on a map whose music was still to come
       return;
     }
     const turn = ++this.turn, suite = SCENES[name], { ctx } = this;
@@ -306,6 +312,7 @@ export class Music {
   private async play(rest = 0) {
     const ctx = this.ctx!, piece = this.pieces[this.next], leg = this.leg;
     this.walk = null;
+    if (!piece) return;
     try {
       const tape = await this.fetchTape(piece);
       if (leg !== this.leg) return; // the hero has moved on
