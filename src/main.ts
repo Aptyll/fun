@@ -87,7 +87,6 @@ import { pauseMenu } from './ui/pause';
 import { elsewhere } from './ui/elsewhere';
 import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
 import { type Script, Stage } from './scenes/stage';
-import { Folk } from './folk/folk';
 import { ending } from './scenes/ending';
 import { example } from './scenes/example';
 import { opening } from './scenes/opening';
@@ -209,7 +208,7 @@ async function start() {
   gamepad.rumble.listen(fight);
   input.add(gamepad);
   input.add(new Desktop(input, canvas, camera, fight.fighters));
-  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); adventurers.show(f); pet.show(f); }, people: () => (quests?.folk ?? []).filter((f) => f instanceof Folk) }));
+  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); adventurers.show(f); pet.show(f); }, people: () => quests?.folk ?? [] }));
   stage.bystanders.push((on) => { enemies.blind = on; if (!on) pipe.lens.rest(); });
   onScreens(() => { input.paused = busy() || stage.on; });
   stage.changed = () => { input.paused = busy() || stage.on; };
