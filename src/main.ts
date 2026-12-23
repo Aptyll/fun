@@ -49,6 +49,7 @@ import { pauseMenu } from './ui/pause';
 import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
 import { type Script, Stage, type View } from './scenes/stage';
 import { afterwards, ending, type GreatLamp } from './scenes/ending';
+import { FREED } from './boss/snuffer/tuning';
 import { opening } from './scenes/opening';
 import { seen } from './scenes/seen';
 import { Title } from './ui/title';
@@ -163,12 +164,15 @@ async function start() {
   let props = await furnish();
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings);
   if (!previewFx) await enemies.enter(world.map.encounters);
-  const boss = new BossFights({ A, scene, hero, fight, fx: combat, warnings, reward: (from, at, rarity) => loot.loot.drop(at, { rarity, from, level: 3, exact: true }), opened: () => props?.unseal('gatewarden'), warm: () => pipe.warm(scene, fx, camera) });
-  /** The open great lamp, once Glasswood has its last fight. */
-  const greatLamp = () => (boss as { finale?(): GreatLamp | null }).finale?.() ?? null;
+  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, reward: (from, at, rarity, level) => loot.loot.drop(at, { rarity, from, level, exact: true }), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
+  // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
+  let lamp: GreatLamp | null = null, owed = false;
+  const openLamp = async () => { lamp = await boss.finale(); };
   const meet = () => {
     boss.enter(world.map.id);
-    if (world.map.id === 'glasswood' && seen.has('ending')) afterwards({ A, world, pipe }, greatLamp());
+    const here = world, last = world.map.id === 'glasswood';
+    owed = last && found.has(FREED) && !seen.has('ending');
+    if (last && seen.has('ending')) void openLamp().then(() => { if (here === world) afterwards({ A, world, pipe }, lamp); });
   };
   if (!previewFx) meet();
 
@@ -317,7 +321,7 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, loot, enemies, boss, stage, scenes: { opening, ending: ending() } as Record<string, Script>, preview, camera, sun, quality, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, loot, enemies, boss, stage, scenes: { opening, ending: ending(() => lamp) } as Record<string, Script>, openLamp, preview, camera, sun, quality, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -384,13 +388,17 @@ async function start() {
   // --- story scenes
   let title: Title | null = null;
   const playEnding = async (remember = true) => {
+    owed = false;
+    music.prepare('ending');
+    await Promise.all([openLamp(), stage.close()]);
     await music.scene('ending'); // so the first step falls on the first beat
-    await stage.play(ending(greatLamp));
+    await stage.play(ending(() => lamp));
     if (remember) seen.add('ending');
     void music.scene(null);
   };
-  bossEvents.addEventListener('calm', (e) => { if ((e as BossEvent).detail.boss === 'snuffer') music.prepare('ending'); });
-  bossEvents.addEventListener('end', (e) => { if ((e as BossEvent).detail.boss === 'snuffer') void playEnding(); });
+  const ofSnuffer = (e: Event) => (e as BossEvent).detail.boss === 'snuffer';
+  bossEvents.addEventListener('calm', (e) => { if (ofSnuffer(e)) music.prepare('ending'); });
+  bossEvents.addEventListener('end', (e) => { if (ofSnuffer(e) && !seen.has('ending')) void playEnding(); });
   /** Runs once the player has control. Anything that greets a new game belongs here, not at load time. */
   const begin = () => {
     onMenuKey(() => { if (stage.on) stage.nudge(); else if (!travelling) pauseMenu(input); });
@@ -421,6 +429,7 @@ async function start() {
     t += dt;
     const held = screen.open ? 0 : dt; // the fight and the day wait while the gear screen is open
     portal(held);
+    if (owed && !stage.on && !busy() && Math.hypot(hero.pos.x + 50, hero.pos.z + 3) < 7) void playEnding();
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);

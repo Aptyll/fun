@@ -53,6 +53,7 @@ export class Stage {
   private t = 0;
   private cue = 0;
   private leaving = false;
+  private closing = false; // black is falling, and the scene follows
   private last = 0; // when a key was last heard, since a controller's Start button arrives twice
   private done: (() => void) | null = null;
   private curtain = new Curtain(() => this.leave());
@@ -71,15 +72,22 @@ export class Stage {
   }
 
   /** Where the scene sends the hero, or null while the player decides. */
-  get steer() { return this.now ? this.now.steer ?? STAY : null; }
-  get on() { return this.now !== null; }
+  get steer() { return this.on ? this.now?.steer ?? STAY : null; }
+  get on() { return this.now !== null || this.closing; }
+
+  /** Lets the picture go black before a scene that starts in the dark. `play` has to follow. */
+  close() {
+    this.closing = true;
+    this.changed();
+    return this.curtain.fall();
+  }
 
   /** Plays a scene and resolves once the player is back in the game. */
   play(script: Script): Promise<void> {
     this.now?.end(true);
     this.done?.();
     this.t = this.cue = 0;
-    this.leaving = false;
+    this.leaving = this.closing = false;
     this.now = script(this.set());
     this.curtain.raise();
     this.changed();

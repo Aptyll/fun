@@ -13,19 +13,19 @@ import type { Script, Set } from './stage';
 import { ramp, swell } from './track';
 
 /** The great lamp of Glasswood once the fight is over: where its wick is, and how brightly it burns, 0 to 1. */
-export interface GreatLamp { wick: THREE.Vector3; setLight(k: number): void }
+export interface GreatLamp { wick: THREE.Vector3; setLight(k: number): void; /** The small lamps around it. */ setRound?(k: number): void }
 
-const LAMP = { x: -50, z: -3 }, FROM = { x: -56.0, z: -7.4 }, HERE = { x: -52.3, z: -5.2 };
-const FACING = Math.atan2(LAMP.x - HERE.x, LAMP.z - HERE.z);
+const LAMP = { x: -50, z: -3 }, FROM = { x: -41.2, z: 2.2 }, HERE = { x: -45.8, z: 0.4 };
+const FACING = -1.45; // toward the lamp, and a little toward the camera
 // seconds: kneels, holds the flame out, lets it go, the lamp takes it, the eyes are dark, the first far light, all glass shines, the eyes open
 const KNEEL = 7, HOLD = 11.0, GO = 14.0, LIT = 17.0, DARK = 21.0, FIRST = 28, ALL = 37, WAKE = 44;
 const ROAD = [
-  { id: 'autumn', gain: 1.0, t: FIRST, x: -55.4, z: -7.6, h: 4.6, w: 2.3, tint: GLASS, tone: new THREE.Color(1.0, 0.52, 0.16) },
-  { id: 'bellfrost', gain: 0.5, t: 31.5, x: -52.2, z: -9.6, h: 5.4, w: 2.5, tint: FROST, tone: new THREE.Color(0.55, 0.78, 1.15) },
-  { id: 'moonwater', gain: 0.95, t: 33.5, x: -48.6, z: -9.4, h: 5.0, w: 2.4, tint: MINT, tone: new THREE.Color(0.36, 1.0, 0.72) },
-  { id: 'reach', gain: 0.62, t: 35.5, x: -45.4, z: -7.2, h: 4.4, w: 2.2, tint: GLASS, tone: new THREE.Color(1.1, 0.80, 0.30) },
+  { id: 'autumn', gain: 1.0, t: FIRST, x: -41.4, z: -8.0, h: 4.6, w: 2.3, tint: GLASS, tone: new THREE.Color(1.0, 0.52, 0.16) },
+  { id: 'bellfrost', gain: 0.5, t: 31.5, x: -46.4, z: -9.8, h: 5.4, w: 2.5, tint: FROST, tone: new THREE.Color(0.55, 0.78, 1.15) },
+  { id: 'moonwater', gain: 0.95, t: 33.5, x: -51.6, z: -10.0, h: 5.0, w: 2.4, tint: MINT, tone: new THREE.Color(0.36, 1.0, 0.72) },
+  { id: 'reach', gain: 0.62, t: 35.5, x: -56.0, z: -8.0, h: 4.4, w: 2.2, tint: GLASS, tone: new THREE.Color(1.1, 0.80, 0.30) },
 ];
-const FIRE = new THREE.Color(1.0, 0.46, 0.15), KEPT = 0.5, STAYS = 0.9, SIZE = 0.71, BURN = 1.15, GLOW = 3.24; // how much of the glow stays for good, in the glass, the four crystals and the lamp
+const FIRE = new THREE.Color(1.0, 0.46, 0.15), KEPT = 0.5, STAYS = 0.9, SIZE = 0.71, BURN = 0.75, GLOW = 3.24; // how much of the glow stays for good, in the glass, the four crystals and the lamp
 type Place = Pick<Set, 'A' | 'world' | 'pipe'>;
 
 /** What the ending leaves in a world for good: the lamp and the four crystals. They go when their world goes. */
@@ -56,6 +56,7 @@ function legacy(set: Place, great?: GreatLamp | null): Legacy {
 export function afterwards(set: Place, great?: GreatLamp | null) {
   const { lamp, flame, glass } = legacy(set, great), { wick } = lamp;
   lamp.setLight(1);
+  lamp.setRound?.(1);
   flame.set(wick, SIZE, BURN);
   U.uFlame.value.set(wick.x, wick.y, wick.z, 0.04);
   U.uFlameCol.value.copy(FIRE).multiplyScalar(GLOW);
@@ -70,12 +71,13 @@ export const ending = (great?: () => GreatLamp | null | undefined): Script => (s
   const streams = new Streams(pipe), folk = [0, 1, 2, 3, 4].map(() => new Flame(pipe));
   fx.add(streams.mesh, ...folk.map((f) => f.mesh));
   const hand = new THREE.Vector3(), chest = new THREE.Vector3(), at = new THREE.Vector3(), a = new THREE.Vector3(), steer = new THREE.Vector3();
-  const warm = ROAD.map((r) => r.tone.clone().lerp(FIRE, 0.45).multiplyScalar(0.75)); // their light takes on the hero's own colour on the way
+  const warm = ROAD.map((r) => r.tone.clone().lerp(FIRE, 0.5).multiplyScalar(0.36)); // their light takes on the hero's own colour on the way
   const spare = pipe.glows[0], beam = { pos: new THREE.Vector3(), color: new THREE.Color(1.0, 0.45, 0.14), power: 0 };
   pipe.glows[0] = beam;
   let dim = 1;
   sky.touch = (m) => {
     m.sunPower *= dim; m.skyPower *= 0.3 + 0.7 * dim; m.envPower *= 0.3 + 0.7 * dim; m.lampPower *= dim;
+    for (const c of [m.backdrop, m.deep, m.pale, m.warm, m.haze]) c.multiplyScalar(0.12 + 0.88 * dim); // the mist beyond the cave too
     m.edge.multiplyScalar(0.35 + 0.65 * dim); m.edgeBack.multiplyScalar(0.35 + 0.65 * dim); m.rim.multiplyScalar(0.4 + 0.6 * dim); m.glimmer.shaft.multiplyScalar(dim); m.glimmer.lamp.multiplyScalar(0.25 + 0.75 * dim);
   };
   hero.place(FROM.x, FROM.z, Math.atan2(HERE.x - FROM.x, HERE.z - FROM.z));
@@ -87,21 +89,23 @@ export const ending = (great?: () => GreatLamp | null | undefined): Script => (s
     quiet: 5, length: 62.5, home: [57.5, 62.5], steer,
     lines: [{ t: 1.6, for: 5.0, text: ENDING.given[0] }, { t: 8.8, for: 5.2, text: ENDING.given[1] }, { t: 29.4, for: 6.2, text: ENDING.returned[0] }, { t: 50.2, for: 6.4, text: ENDING.returned[1] }],
     shots: [
-      { t: 0, v: { x: -52.6, y: 2.3, z: -5.0, zoom: 0.86, pitch: 13, yaw: -14 } },
-      { t: 6.5, v: { x: -51.4, y: 2.0, z: -4.4, zoom: 0.60, pitch: 11, yaw: 0 } },
-      { t: 12.4, v: { x: -52.0, y: 1.35, z: -5.0, zoom: 0.36, pitch: 12, yaw: 14 } },
-      { t: 14.6, v: { x: -51.9, y: 1.5, z: -4.9, zoom: 0.36, pitch: 11, yaw: 14 } },
-      { t: 18.0, v: { x: -51.0, y: 2.7, z: -4.0, zoom: 0.54, pitch: 6, yaw: 8 } },
-      { t: 19.2, v: { x: -51.0, y: 2.7, z: -4.0, zoom: 0.55, pitch: 6, yaw: 8 } },
-      { t: 23.4, v: { x: -52.05, y: 0.85, z: -5.05, zoom: 0.235, pitch: 12, yaw: 26 } },
-      { t: 27.6, v: { x: -52.1, y: 0.88, z: -5.05, zoom: 0.205, pitch: 11, yaw: 28 } },
-      { t: 30.4, v: { x: -53.2, y: 2.1, z: -6.6, zoom: 0.52, pitch: 9, yaw: 6 } },
-      { t: 36.4, v: { x: -48.6, y: 2.3, z: -7.0, zoom: 0.58, pitch: 9, yaw: -4 } },
-      { t: 40.0, v: { x: -50.6, y: 2.2, z: -5.6, zoom: 0.92, pitch: 13, yaw: 2 } },
-      { t: 43.6, v: { x: -52.15, y: 0.95, z: -5.1, zoom: 0.205, pitch: 9, yaw: 30 } },
-      { t: 46.4, v: { x: -52.15, y: 1.15, z: -5.1, zoom: 0.21, pitch: 9, yaw: 30 } },
-      { t: 50.0, v: { x: -51.8, y: 1.7, z: -5.0, zoom: 0.55, pitch: 14, yaw: 10 } },
-      { t: 57.5, v: { x: -49.4, y: 2.6, z: -3.8, zoom: 1.42, pitch: 25, yaw: 0 } },
+      { t: 0, v: { x: -47.0, y: 2.0, z: -1.2, zoom: 0.78, pitch: 20, yaw: 6 } },
+      { t: 7.4, v: { x: -47.2, y: 2.0, z: -0.8, zoom: 0.5, pitch: 13, yaw: 2 } },
+      { t: 7.6, cut: true, v: { x: -45.8, y: 1.0, z: 0.35, zoom: 0.26, pitch: 9, yaw: -34 } },
+      { t: 13.9, v: { x: -45.9, y: 1.25, z: 0.3, zoom: 0.215, pitch: 9, yaw: -38 } },
+      { t: 15.0, v: { x: -46.0, y: 1.7, z: 0.2, zoom: 0.22, pitch: 8, yaw: -38 } },
+      { t: 15.2, cut: true, v: { x: -47.8, y: 2.3, z: -1.2, zoom: 0.5, pitch: 13, yaw: 2 } },
+      { t: 21.4, v: { x: -47.8, y: 2.3, z: -1.2, zoom: 0.46, pitch: 12, yaw: 0 } },
+      { t: 21.6, cut: true, v: { x: -45.7, y: 0.85, z: 0.4, zoom: 0.25, pitch: 11, yaw: -34 } },
+      { t: 27.9, v: { x: -45.7, y: 0.88, z: 0.4, zoom: 0.205, pitch: 10, yaw: -38 } },
+      { t: 28, cut: true, v: { x: -44.8, y: 1.6, z: -1.5, zoom: 0.46, pitch: 14, yaw: -2 } },
+      { t: 31.0, v: { x: -45.0, y: 1.7, z: -1.6, zoom: 0.49, pitch: 14, yaw: -2 } },
+      { t: 36.6, v: { x: -49, y: 2.8, z: -4, zoom: 0.86, pitch: 9, yaw: 0 } },
+      { t: 41.8, v: { x: -48.6, y: 2.7, z: -3, zoom: 1.0, pitch: 13, yaw: 0 } },
+      { t: 42, cut: true, v: { x: -45.65, y: 0.95, z: 0.4, zoom: 0.225, pitch: 8, yaw: -36 } },
+      { t: 48.2, v: { x: -45.65, y: 1.25, z: 0.4, zoom: 0.205, pitch: 8, yaw: -38 } },
+      { t: 48.4, cut: true, v: { x: -47.0, y: 1.9, z: -0.8, zoom: 0.5, pitch: 14, yaw: 0 } },
+      { t: 57.5, v: { x: -47.4, y: 2.6, z: -1.6, zoom: 1.42, pitch: 25, yaw: 0 } },
     ],
     dark: (t) => 1 - ramp(0.2, 2.2, t),
     cues: [
@@ -131,8 +135,9 @@ export const ending = (great?: () => GreatLamp | null | undefined): Script => (s
       const out = ramp(HOLD - 0.6, HOLD + 1.0, t), go = ramp(GO, LIT, t), taken = ramp(LIT - 0.15, LIT + 0.6, t), spent = ramp(22, 27, t), full = ramp(ALL, WAKE, t);
       at.lerpVectors(chest, hand, out).lerp(a.copy(wick).setY(wick.y + Math.sin(go * Math.PI) * 0.5), go);
       at.x += Math.sin(go * Math.PI * 2) * 0.22;
-      const burn = out * (1 + 1.4 * Math.exp(-Math.abs(t - LIT) * 2.4)) * (1 - 0.45 * spent + 0.6 * full);
-      flame.set(at, 0.24 + 0.05 * out + 0.42 * taken, burn);
+      const burn = out * (1 + 0.6 * Math.exp(-Math.abs(t - LIT) * 2.4)) * (1 - 0.45 * spent + 0.6 * full);
+      flame.set(at, 0.24 + 0.05 * out + 0.42 * taken, burn * (1 - 0.35 * taken));
+      lamp.setRound?.(dim);
       lamp.setLight(taken * (1 - 0.65 * spent + 0.65 * full));
       if (go > 0.01 && go < 0.99) streams.pour(at, a.copy(at).setY(at.y - 0.7), dt, clock, 26, 0.9, FIRE, 0.1, 0.05);
 
@@ -152,11 +157,11 @@ export const ending = (great?: () => GreatLamp | null | undefined): Script => (s
         if (t < r.t - 1.2) glass[i].solid.visible = false;
         if (t > ALL + i * 0.45 && t < WAKE - 0.7) streams.pour(glass[i].heart(a), chest, dt, clock, 14 + 46 * ramp(ALL, WAKE - 1, t), 2.1, warm[i], 1.3, 0.5);
       });
-      U.uKindle.value.set(-51, -8.5, 60 * ramp(ALL - 1, WAKE + 5, t) ** 1.3, ramp(ALL - 1, ALL, t) * (1 - (1 - KEPT) * ramp(54, 62, t)));
+      U.uKindle.value.set(-48.5, -8.5, 60 * ramp(ALL - 1, WAKE + 5, t) ** 1.3, ramp(ALL - 1, ALL, t) * (1 - (1 - KEPT) * ramp(54, 62, t)));
 
       // --- and people come out of the mist, by the light of small lamps
       folk.forEach((f, i) => {
-        const k = ramp(48 + i * 0.7, 61 + i * 0.6, t), x = -33 - 9 * k + i * 0.9, z = 4.1 + Math.sin(i * 2.4) * 0.9 - k * 0.8;
+        const k = ramp(48 + i * 0.7, 61 + i * 0.6, t), x = -29 - 8 * k + i * 0.9, z = 4.1 + Math.sin(i * 2.4) * 0.9 - k * 0.8;
         a.set(x, heightAt(x, z) + 0.9 + 0.07 * Math.sin(clock * 5 + i * 1.7) + (i % 3) * 0.18, z);
         f.set(a, 0.3, ramp(48 + i * 0.7, 50.5 + i * 0.7, t) * (1 - ramp(60, 62.4, t)) * 1.2);
       });

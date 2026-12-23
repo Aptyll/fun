@@ -45,10 +45,10 @@ const play = async (name, at) => {
   return '';
 };
 const both = (name) => `(async () => { const play = ${play}; for (const at of [undefined, 1, 13, 24]) { const why = await play('${name}', '${name}' === 'ending' && at === 1 ? 6 : at); if (why) return (at === undefined ? 'Played through' : 'Skipped after ' + at + ' s') + ': ' + why; } return ''; })()`;
-const inGlasswood = (run) => `(async () => { const from = fun.world.map.id; await fun.travel('glasswood'); const why = await ${run}; await fun.travel(from); return why; })()`;
+const inGlasswood = (run) => `(async () => { const from = fun.world.map.id; await fun.travel('glasswood'); await fun.openLamp(); const why = await ${run}; await fun.travel(from); return why; })()`;
 
 export default {
   'the opening can be watched or skipped': both('opening'),
   'the ending can be watched or skipped': inGlasswood(both('ending')),
-  'the ending leaves the glass warm': inGlasswood(`(async () => fun.U.uKindle.value.w > 0 && places.layout.BLOCKERS.filter((b) => b.z < -7 && b.z > -9.7 && b.r > 0.9 && b.r < 1.2).length >= 4 ? '' : 'The glass went cold or the four crystals are gone')()`).replace("const why = await (async", "fun.stage.play(fun.scenes.ending); fun.stage.finish(true); const why = await (async"),
+  'the ending leaves the glass warm': inGlasswood(`(async () => fun.U.uKindle.value.w > 0 && places.layout.BLOCKERS.filter((b) => b.z < -7.9 && b.z > -10.1 && b.r > 0.9 && b.r < 1.2).length >= 4 ? '' : 'The glass went cold or the four crystals are gone')()`).replace("const why = await (async", "fun.stage.play(fun.scenes.ending); fun.stage.finish(true); const why = await (async"),
 };

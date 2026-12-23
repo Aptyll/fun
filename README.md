@@ -69,7 +69,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/enemies/enemies.ts` | Places a map's fights, wakes enemies in waves and shares out turns to attack. `docs/ENEMIES.md` says how each one fights |
 | `src/enemies/enemy.ts`, `body.ts` | What all enemies share: senses, walking, reactions; joints, planted feet and falling apart |
 | `src/enemies/hazards.ts` | Lobbed shells and lingering mist |
-| `src/boss/` | The Gatewarden, first boss. `tuning.ts` holds its numbers, lines and place, `events.ts` what others can listen to. `docs/BOSS.md` describes the fight |
+| `src/boss/` | The Gatewarden, first boss, and in `snuffer/` the last one. Each has a `tuning.ts` with its numbers, lines and place; `events.ts` is what others can listen to. `docs/BOSS.md` and `docs/SNUFFER.md` describe the fights |
 | `src/ui/bossbar.ts` | The boss's name, health and spoken lines, on screen only during its fight |
 | `src/game/health.ts` | Hit points, for the hero and enemies |
 | `src/game/fall.ts` | Zero health: the fall, and rising again at the way in |
@@ -81,6 +81,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
 | `src/story/lines.ts` | The story lines players read; `docs/STORY.md` is the story guide. `src/ui/caption.ts` shows each once, `?story` replays them |
+| `src/scenes/` | Story scenes in the game's own world: the opening and the ending. `docs/SCENES.md` shows how to make one |
 | `src/input/gamepad.ts` | Controllers: sticks and buttons (`pad.ts`), moving through screens marked `data-screen` (`padmenu.ts`), vibration (`rumble.ts`), and `<button-hint for="attack">` labels plus the button layout (`hints.ts`) |
 | `src/audio/mixer.ts` | The one way sound gets out: starts on the first key or click, a volume per group (music, ambience, effects, interface), M to mute |
 | `src/audio/sounds.ts` | Plays short sounds: `sounds.play('hit.metal', { at })`, with panning, distance and a limit on how many at once |
@@ -100,6 +101,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/boss.mjs`, `bossbot.mjs` | Contact sheets of each boss move, and a test player that fights it many times and prints how it went |
 | `tools/gamepad.mjs` | Checks controller support with a simulated controller |
 | `tools/arms.mjs` | Each item held, shouldered and lying under its loot beam |
+| `tools/scene.mjs`, `memories.mjs` | Pictures or a film of a story scene, and the pictures in the ending's crystals |
 | `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |
 
 Rebuild models with Python 3.13 and `pip install bpy==5.3.1 scikit-image`, then `tools/blender/build_all.sh [kit ...]`.

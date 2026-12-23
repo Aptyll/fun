@@ -9,6 +9,7 @@ const CSS = `
 #stage.open .bar { transform: none; }
 #stage .dark { position: absolute; inset: 0; background: #050407; opacity: 0; }
 #stage .cut { transition: opacity .38s; }
+#stage .slow { transition: opacity 1.2s; }
 #stage p { position: absolute; left: 50%; bottom: calc(9.5vh + 5.5vh); transform: translateX(-50%); margin: 0; width: min(780px, calc(100vw - 48px)); opacity: 0; transition: opacity 1.1s;
   font: 400 clamp(20px, 3.3vh, 38px)/1.35 var(--text); text-align: center; text-wrap: balance; text-shadow: 0 1px 3px #000, 0 0 22px #000d, 0 0 44px #000a; }
 #stage p.on { opacity: 1; }
@@ -72,6 +73,16 @@ export class Curtain {
     this.night.classList.add('cut');
     this.night.style.opacity = '1';
     await new Promise((r) => setTimeout(r, 420));
+  }
+
+  /** Black, slowly, before a scene that starts in the dark. */
+  async fall() {
+    this.raise();
+    this.night.classList.add('slow');
+    this.night.style.opacity = '1';
+    await new Promise((r) => setTimeout(r, 1300));
+    this.night.classList.remove('slow');
+    this.depth = 1;
   }
 
   /** Hands the picture back to the game. */

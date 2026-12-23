@@ -17,6 +17,7 @@ await page.addStyleTag({ content: '#stage *, #stage { transition: none !importan
 const length = await page.evaluate(async (name) => {
   const { fun } = window;
   await fun.quests?.everyone();
+  if (name === 'ending') await fun.openLamp();
   Object.assign(window, { clock: 5, film: 0 });
   const s = fun.scenes[name];
   let length = 0;
