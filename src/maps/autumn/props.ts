@@ -3,6 +3,7 @@ import type { Assets } from '../../world/assets';
 import { Dresser, type Lamp } from '../../world/dress';
 import { block, edgeDist, pathDist, TELEPORTER } from '../../world/layout';
 import { place } from '../../world/scatter';
+import { hideaway } from './finds';
 import { PLAZA } from './plan';
 
 /** Everything hard: the plateau rim, ruins and machinery. */
@@ -51,6 +52,8 @@ export function buildProps(A: Assets, lamps: Lamp[]): THREE.Group {
 
   // a raised shoulder behind the wall gives the clearing a backdrop
   D.put(C, 'cliff1', place(-1.2, 2.6, -13.6, 0.35, [0.8, 0.9, 0.9])); D.put(C, 'cliff0', place(-5.4, 3.8, -15.8, 0.1, [0.9, 0.9, 0.9])); D.put(C, 'cliff2', place(2.2, 0.9, -11.8, 0.5, [0.65, 0.8, 0.7]));
+
+  hideaway(D);
 
   return D.build();
 }
