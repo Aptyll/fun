@@ -3,7 +3,7 @@
 const play = async (name, at) => {
   const { fun } = window, { stage, hero, U, pipe, world, THREE } = fun, none = new THREE.Vector3(), key = () => dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })), root = document.documentElement;
   const all = (o) => (o.name === 'villagers' ? 0 : o.children.reduce((n, c) => n + all(c), 1)); // villagers take up and put down things all day
-  const count = () => all(fun.scene) + all(world.glow), before = count(), lamp = pipe.glows[0];
+  const count = () => all(fun.scene) + all(world.glow), before = count(), lamp = pipe.glows[0], glow = U.uFlameCol.value.r;
   if (name === 'opening') await fun.fetchHearth();
   const real = (window.realNow ??= performance.now.bind(performance)); window.late ??= 0;
   performance.now = () => real() + window.late;
@@ -41,7 +41,7 @@ const play = async (name, at) => {
   if (hero.lids !== 1 || hero.gentle || hero.gaze.length()) return 'The eyes kept the look of the scene';
   if (hero.spared || pipe.lens.soft) return 'The hero stayed out of reach, or the picture blurred';
   if (fun.quests?.folk.some((f) => f.led)) return 'A villager still waits for the scene to tell them what to do';
-  if (U.uHush.value !== 1 || U.uThin.value !== 1 || !U.uFlameCol.value.r !== (name !== 'ending') || hero.gentle !== 0 || U.uShade.value !== 0 || !hero.weapon.visible || world.sky.touch || pipe.glows[0] !== lamp) return 'The light of the scene stayed on';
+  if (U.uHush.value !== 1 || U.uThin.value !== 1 || (name === 'ending' ? !U.uFlameCol.value.r : Math.abs(U.uFlameCol.value.r - glow) > 0.01) || hero.gentle !== 0 || U.uShade.value !== 0 || !hero.weapon.visible || world.sky.touch || pipe.glows[0] !== lamp) return 'The light of the scene stayed on';
   const left = count() - before; // the ending leaves its lamp and crystals standing, once
   if (left && !(name === 'ending' && at === undefined)) return `${left} things of the scene stayed in the world`;
   if (places.layout.edgeDist(hero.pos.x, hero.pos.z) < 1 || places.layout.BLOCKERS.some((b) => Math.hypot(hero.pos.x - b.x, hero.pos.z - b.z) < b.r + hero.radius)) return 'The hero ends inside something';

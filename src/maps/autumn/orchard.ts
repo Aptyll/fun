@@ -103,5 +103,6 @@ export const roadsBeyond = (plan: CanyonPlan['roads']) => plan.map((p) => (p.a[2
 
 export function dressOrchard(D: Dresser) {
   D.wall('wall0', 67.6, -4.4, -0.06, 1.2); D.wall('wall1', 71.4, -0.6, -1.25, 1.05); // the hero wakes in the lee of a ruined wall
+  block(34.2, -6.3, 0.4); // the near corner of a long stone at the edge
   for (const [x, z, s] of [[70.2, 6.4, 1], [21.4, 3.4, 0.9]] as const) D.ruin('rockpile', x, z, x * 3.1, s * 0.8, -0.1, 0.9 * s);
 }
