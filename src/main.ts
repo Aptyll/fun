@@ -11,6 +11,7 @@ import { buildProps, lampHead, LAMPS } from './world/props';
 import { buildFallingLeaves, buildFx } from './world/fx';
 import { CombatFx } from './world/combatfx';
 import { FxPreview } from './dev/fxpreview';
+import { Music } from './audio/music';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { HealthBar } from './ui/healthbar';
@@ -219,7 +220,8 @@ async function start() {
     return;
   }
 
-  if (query.has('debug')) Object.assign(window, { fun: { hero } });
+  const music = new Music();
+  if (query.has('debug')) Object.assign(window, { fun: { hero, music } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false;
