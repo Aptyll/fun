@@ -67,8 +67,8 @@ const TIER: Record<Rarity, { extra: number; main: number; power: boolean; melt: 
 export const slotOf = (i: Item) => KINDS[i.kind].slot;
 export const meltValue = (i: Item) => TIER[i.rarity].melt + Math.round((i.temper * (i.temper + 1)) / 2 * 4 * 0.75); // most of what was put in comes back
 export const temperCost = (i: Item) => (i.temper + 1) * 4;
-/** How strongly an item's power works: legendary ones are half again as strong. */
-export const powerScale = (i: Item) => (i.rarity === 'legendary' ? 1.5 : 1) * (1 + i.temper * 0.05);
+/** How strongly an item's power works. A shared power on a legendary item is half again as strong; a signature power is already written at full strength. */
+export const powerScale = (i: Item) => (i.rarity === 'legendary' && !(i.power && POWERS[i.power].kind) ? 1.5 : 1) * (1 + i.temper * 0.05);
 
 function value(i: Item, stat: Stat, roll: number, main: boolean) {
   const s = STATS[stat], v = s.low + (s.high - s.low) * roll;
@@ -117,7 +117,7 @@ export function makeItem(level: number, rarity: Rarity, slot?: Slot, r: () => nu
   const kind = pick((Object.keys(KINDS) as Kind[]).filter((k) => !slot || KINDS[k].slot === slot), (k) => KINDS[k].weight, r);
   const s = KINDS[kind].slot, T = TIER[rarity], pool = EXTRA[s].filter((x) => !KINDS[kind].main.includes(x)), extra: Item['extra'] = [];
   for (let n = 0; n < T.extra; n++) extra.push([pool.splice(Math.floor(r() * pool.length), 1)[0], r()]);
-  const fits = (Object.keys(POWERS) as PowerId[]).filter((p) => POWERS[p].slot === s);
+  const fits = (Object.keys(POWERS) as PowerId[]).filter((p) => (rarity === 'legendary' ? POWERS[p].kind === kind : POWERS[p].slot === s && !POWERS[p].kind)); // each legendary look has one power of its own
   return { id: newId(), kind, rarity, level: Math.max(1, Math.round(level)), roll: r(), extra, power: T.power ? fits[Math.floor(r() * fits.length)] : undefined, temper: 0 };
 }
 
@@ -127,7 +127,7 @@ export function revive(o: unknown): Item | null {
   const i = o as Partial<Item>, unit = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1;
   if (typeof i.id !== 'string' || !i.kind || !Object.hasOwn(KINDS, i.kind) || !i.rarity || !RARITIES.includes(i.rarity) || !unit(i.roll) || !Array.isArray(i.extra)) return null;
   if (!i.extra.every((e) => Array.isArray(e) && Object.hasOwn(STATS, e[0]) && unit(e[1]))) return null;
-  const power = i.power && Object.hasOwn(POWERS, i.power) && POWERS[i.power].slot === KINDS[i.kind].slot ? i.power : undefined;
+  const power = i.power && Object.hasOwn(POWERS, i.power) && POWERS[i.power].slot === KINDS[i.kind].slot && (!POWERS[i.power].kind || (POWERS[i.power].kind === i.kind && i.rarity === 'legendary')) ? i.power : undefined;
   const whole = (n: unknown, low: number, high: number) => Math.min(high, Math.max(low, Math.round(Number(n)) || low));
   return { id: i.id, kind: i.kind, rarity: i.rarity, level: whole(i.level, 1, 99), roll: i.roll, extra: i.extra.map(([s, v]) => [s, v]), power, temper: whole(i.temper, 0, MAX_TEMPER) };
 }
