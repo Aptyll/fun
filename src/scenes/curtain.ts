@@ -10,17 +10,17 @@ const CSS = `
 #stage .dark { position: absolute; inset: 0; background: #050407; opacity: 0; }
 #stage .cut { transition: opacity .38s; }
 #stage .slow { transition: opacity 1.2s; }
-#stage p { position: absolute; left: 50%; bottom: calc(9.5vh + 5.5vh); transform: translateX(-50%); margin: 0; width: min(780px, calc(100vw - 48px)); opacity: 0; transition: opacity 1.1s;
-  font: 400 clamp(20px, 3.3vh, 38px)/1.35 var(--text); text-align: center; text-wrap: balance; text-shadow: 0 1px 3px #000, 0 0 22px #000d, 0 0 44px #000a; }
+#stage p { position: absolute; left: 50%; bottom: calc(9.5vh + 5.5vh); transform: translateX(-50%); margin: 0; width: min(calc(780px * var(--text-size, 1)), calc(100vw - 48px)); opacity: 0; transition: opacity 1.1s;
+  font: 400 calc(clamp(20px, 3.3vh, 38px) * var(--text-size, 1))/1.35 var(--text); text-align: center; text-wrap: balance; text-shadow: 0 1px 3px #000, 0 0 22px #000d, 0 0 44px #000a; }
 #stage p.on { opacity: 1; }
 #stage p.told { transition-duration: .35s; }
 #stage p b { display: block; margin-bottom: .25em; color: #ffd68c; font-size: .74em; font-weight: 600; letter-spacing: .1em; }
 #stage p b:empty { display: none; }
 #stage h2 { position: absolute; left: 0; right: 0; bottom: calc(9.5vh + 5vh); margin: 0; opacity: 0; transition: opacity .5s; text-align: center; color: var(--ink);
-  font: 500 clamp(38px, 7.6vh, 92px)/1.1 var(--text); letter-spacing: .06em; text-shadow: 0 2px 6px #000, 0 0 40px #000c; }
+  font: 500 calc(clamp(38px, 7.6vh, 92px) * min(var(--text-size, 1), 1.25))/1.1 var(--text); letter-spacing: .06em; text-shadow: 0 2px 6px #000, 0 0 40px #000c; }
 #stage h2.on { opacity: 1; }
 #stage h2 small { display: block; margin-top: .3em; color: #ffd68c; font-size: .4em; letter-spacing: .08em; }
-#stage button { position: absolute; right: 26px; bottom: 0; height: 9.5vh; min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--ink-soft); font: 500 17px/1 var(--text); opacity: 0; transition: opacity .3s; cursor: pointer; }
+#stage button { position: absolute; right: 26px; bottom: 0; height: 9.5vh; min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--ink-soft); font: 500 calc(17px * var(--text-size, 1))/1 var(--text); opacity: 0; transition: opacity .3s; cursor: pointer; }
 #stage button.on { opacity: 1; pointer-events: auto; }
 #stage button:hover { color: var(--gold); }
 [data-scene] :is(#hud, #risen, #hudtip, #hint, #danger, #talk, #caption, #sign, #boss, #says) { opacity: 0 !important; pointer-events: none !important; transition: opacity .5s; }

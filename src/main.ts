@@ -63,6 +63,7 @@ import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
 import { type Script, Stage } from './scenes/stage';
 import { afterwards, ending, type GreatLamp } from './scenes/ending';
 import { FREED } from './boss/snuffer/tuning';
+import { example } from './scenes/example';
 import { opening } from './scenes/opening';
 import { seen } from './scenes/seen';
 import { Title } from './ui/title';
@@ -133,7 +134,7 @@ async function start() {
   if (still) enemies.luck = () => 1;
   enemies.onBeaten = ({ opens }) => { if (opens) props?.unseal(opens); };
   if (!previewFx) await enemies.enter(world.map.encounters, tier());
-  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level, piece: i === rarities.indexOf('rare') /* the first rare one belongs to the map's set */ }))), opened: (id) => props?.unseal(id), perform: (id, script) => { if (still || stage.on || seen.has(id)) return false; seen.add(id); void stage.play(script); return true; }, warm: () => pipe.warm(scene, fx, camera) });
+  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level, piece: i === rarities.indexOf('rare') /* the first rare one belongs to the map's set */ }))), opened: (id) => props?.unseal(id), perform: (id, script) => { return !still && stage.once(id, script); }, warm: () => pipe.warm(scene, fx, camera) });
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
   let lamp: GreatLamp | null = null, owed = false;
   const openLamp = async () => { lamp = await boss.finale(); };
@@ -155,7 +156,8 @@ async function start() {
   gamepad.rumble.listen(fight);
   input.add(gamepad);
   input.add(new Desktop(input, canvas, camera, fight.fighters));
-  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); } }));
+  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); }, people: () => quests?.folk ?? [] }));
+  stage.bystanders.push((on) => { enemies.blind = on; if (!on) pipe.lens.rest(); });
   onScreens(() => { input.paused = busy() || stage.on; });
   stage.changed = () => { input.paused = busy() || stage.on; };
   stage.jumped = () => { eye.intro = null; eye.focus.set(hero.pos.x, 0.8, hero.pos.z); };
@@ -212,6 +214,7 @@ async function start() {
     U.uEmber.value.multiplyScalar(hero.worn.light);
     light.shine(world.sky.live);
     eye.aim();
+    pipe.lens.soft = eye.soft; pipe.lens.sharp = eye.sharp;
     quests?.talk.update(dt);
     quality.clock.start();
     pipe.render(scene, fx, camera, eye.look);
@@ -326,7 +329,7 @@ async function start() {
         quests,
         renderer,
         scene,
-        scenes: { opening, ending: ending(() => lamp) } as Record<string, Script>,
+        scenes: { opening, ending: ending(() => lamp), example } as Record<string, Script>,
         scoreBoss,
         set,
         settings,
@@ -425,6 +428,7 @@ async function start() {
     loot.loot.resume();
     onMenuKey(() => { if (stage.on) stage.nudge(); else if (!travelling) pauseMenu(input, () => abilities.open()); });
     if (query.get('scene') === 'ending') void playEnding(false); // with ?map=glasswood, to see it without the fight
+    else if (query.get('scene') === 'example') void quests?.everyone().then(() => stage.play(example));
     else if (title && !seen.has('opening')) { seen.add('opening'); void stage.play(opening); }
     begun = true;
   };
@@ -459,7 +463,7 @@ async function start() {
     for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move) && hero.affords(move)) strike(move);
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));
-    if (!busy() && !stage.on) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
+    if (!busy()) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer: not on the title screen, and in a scene they are blind
     music.fight(enemies.heat);
     music.update(dt);
     loot.update(held, t);

@@ -52,6 +52,8 @@ export class Hero implements Fighter {
   staged: ((pose: Pose) => void) | null = null;
   /** The hero's own fire: 1 as always, 0 dark. */
   life = 1;
+  /** Nothing can hurt the hero while a story scene plays. */
+  spared = false;
   private shove = new THREE.Vector3(); // sliding from a blow
   readonly rig: Rig;
   /** 0 to 1 while the edge is cutting; 0 through wind-up and recovery. */
@@ -196,7 +198,7 @@ export class Hero implements Fighter {
   get moveAge() { return this.moveT; }
   /** 0 to 1 over a left and a right step. The left foot lands at 0, the right at a half. */
   get stride() { return this.phase; }
-  get safe() { return (this.move === 'roll' && this.moveT < SAFE) || this.move === 'rise' || this.guard.up; }
+  get safe() { return this.spared || (this.move === 'roll' && this.moveT < SAFE) || this.move === 'rise' || this.guard.up; }
 
   /** 0 just after use, up to 1 when the move can be used again. Always 0 for an ability not learned yet. */
   ready(m: Move) {
@@ -277,6 +279,9 @@ export class Hero implements Fighter {
 
   /** Lies on the ground at once, waiting for `rise`. */
   lie() { this.move = 'fall'; this.moveT = MOVES.fall.length; this.alert = 0; }
+
+  /** Lowers the blade, as if the last fight were long over. */
+  atEase() { this.alertFor = 0; this.queued = null; }
 
   /** The next pose grows out of the one shown last. */
   private blend(seconds: number, legs = false) { if (!this.fresh) this.join.start(this.out, this.rate, seconds, legs); }

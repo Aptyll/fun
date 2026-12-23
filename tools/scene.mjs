@@ -1,5 +1,5 @@
 // Plays a story scene step by step and saves pictures or a film of it, lines and frame included.
-// Usage: node tools/scene.mjs opening|ending|autumn/meet|autumn/free [--at=2,8,14.5] [--film=1] [--fps=24] [--from=0] [--to=end] [--size=1280x720] [--out=shots/scene] [--sheet=1]   (needs playwright, ffmpeg and a running `npm run dev`)
+// Usage: node tools/scene.mjs opening|ending|example|autumn/meet|autumn/free [--at=2,8,14.5] [--film=1] [--fps=24] [--from=0] [--to=end] [--size=1280x720] [--out=shots/scene] [--sheet=1]   (needs playwright, ffmpeg and a running `npm run dev`)
 // A boss's scenes are called by its map and their name in the boss's `scenes`.
 import { createRequire } from 'node:module';
 import { mkdirSync, rmSync } from 'node:fs';
@@ -37,12 +37,13 @@ const length = await page.evaluate(async ({ name, act }) => {
 const times = flags.at ? flags.at.split(',').map(Number) : Array.from({ length: Math.ceil((+(flags.to ?? length) - +(flags.from ?? 0)) * (flags.film ? FPS : 0.5)) }, (_, i) => +(flags.from ?? 0) + i / (flags.film ? FPS : 0.5));
 let n = 0;
 for (const at of times) {
-  await page.evaluate(({ at, STEP }) => {
+  const hidden = await page.evaluate(({ at, STEP }) => {
     const { fun } = window, none = new fun.THREE.Vector3();
     while (film < at - STEP * 1.5) { // unseen steps: everything moves, nothing is drawn
       film += STEP; clock += STEP; fun.U.uTime.value = clock;
       fun.hero.update(STEP, clock, fun.stage.steer ?? none);
       fun.world.sky.advance(STEP);
+      fun.quests?.update(STEP, clock);
       window.move?.(STEP);
       if (fun.stage.on) fun.stage.update(STEP, clock);
     }
@@ -53,7 +54,9 @@ for (const at of times) {
     fun.hero.update(dt, clock, fun.stage.steer ?? none);
     fun.world.sky.advance(dt);
     fun.frame(fun.hero.pos.x, fun.hero.pos.z, 1, clock); // the game's own camera has long caught up with the hero
+    return fun.stage.blocked;
   }, { at, STEP });
+  if (hidden) console.log(`At ${at} s something at ${hidden.x.toFixed(1)}, ${hidden.z.toFixed(1)} stands before the camera`);
   await page.screenshot({ path: `${out}/${String(n++).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 92 });
 }
 await browser.close();

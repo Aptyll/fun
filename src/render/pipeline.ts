@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { MistPlan, Mood } from '../maps/map';
 import { gather } from '../world/herd';
+import { Lens } from './lens';
 import { U } from './material';
 
 const FS_VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -100,7 +101,9 @@ void main(){
   float jitter = ign(gl_FragCoord.xy)*0.6, jx = dFdx(jitter), jy = dFdy(jitter);
   vec2 slant = rd.xz/min(rd.y,-0.02), sx = dFdx(slant), sy = dFdy(slant);
   // where the ray meets the mist sea far below, used for colour and for the backdrop
-  vec2 sea = uCam.xz + rd.xz*min((uCam.y+64.0)/max(-rd.y, 0.02), 260.0), wx = dFdx(sea), wy = dFdy(sea);
+  vec2 sea = uCam.xz + rd.xz*min((uCam.y+64.0)/max(-rd.y, 0.02), 260.0);
+  sea += normalize(rd.xz)*max(0.0, rd.y + (uCam.y+64.0)/260.0)*620.0; // toward the horizon and above it, where only a low camera looks, the mist stands up as banks of cloud
+  vec2 wx = dFdx(sea), wy = dFdy(sea);
   // solid ground on the plateau has no mist over it, and that is most of the picture
   if (f > 0.0 || wp.y < -6.0) {
     float far = blur(wx, wy);
@@ -126,7 +129,7 @@ void main(){
         float wide = blur(drop*sx - jx*slant, drop*sy - jy*slant), sp = 0.006 + float(i)*0.002, k1 = 0.0105-0.0010*float(i), k2 = 0.030-0.003*float(i);
         float n = textureLod(uNoise, p*k1 + vec2(uTime*sp, uTime*sp*0.4) + float(i)*0.37, wide + log2(k1) + 2.5).r;
         float n2 = textureLod(uNoise, p*k2 - vec2(uTime*sp*1.7, 0.0) + float(i)*0.71, wide + log2(k2) + 2.0).g;
-        float a = smoothstep(0.38, 1.0, n*0.82+n2*0.22) * 0.22 * (d >= 1.0 ? 1.0 : clamp((t-ts)*0.10, 0.0, 1.0));
+        float a = smoothstep(0.38, 1.0, n*0.82+n2*0.22) * 0.22 * (d >= 1.0 ? 1.0 : clamp((t-ts)*0.10, 0.0, 1.0)) * smoothstep(0.02, 0.14, -rd.y);
         col = mix(col, air*1.12 + pale*0.06, a);
       }
     }
@@ -142,7 +145,7 @@ void main(){
       vec2 go = vec2(-0.9, 0.35)*(uTime*(0.35+0.2*float(i)) + uWind.y);
       float n = texture2D(uNoise, (p+go)*0.021 + float(i)*0.43, 1.0).r*0.7 + texture2D(uNoise, (p+go*1.7)*0.055 + float(i)*0.19, 1.0).g*0.3;
       float a = smoothstep(0.34, 0.72, n) * smoothstep(-0.1, 1.5, h-wp.y) * texture2D(uSunMap, (p - uSunRect.xy)*uSunRect.zw).b;
-      a *= mix(0.25, 1.0, smoothstep(1.5, 7.0, distance(p, uFocus.xz)));
+      a *= mix(0.25, 1.0, smoothstep(1.5, 7.0, distance(p, uFocus.xz))) * smoothstep(0.0, 0.8, uCam.y-h) * smoothstep(0.02, 0.10, -rd.y); // seen from above only
       col = mix(col, uFogCol, a*0.55*uFog);
     }
   }
@@ -206,6 +209,8 @@ export class Pipeline {
   aoEnabled = true;
   /** Set on the low level: scenery may leave out what a slow machine can do without, such as reflections. */
   lean = false;
+  /** Soft focus, for story scenes. */
+  readonly lens = new Lens();
   glows: { pos: THREE.Vector3; color: THREE.Color; power: number }[] = [];
   private world!: THREE.WebGLRenderTarget;
   private ao!: THREE.WebGLRenderTarget;
@@ -332,6 +337,8 @@ export class Pipeline {
     r.render(fx, cam);
 
     let src = this.air;
+    if (this.lens.soft > 0.01 && !this.lean) src = this.lens.apply(src, depth, cam, (m, to) => this.draw(m, to));
+    const seen = src;
     this.down.forEach((t, i) => {
       this.mDown.uniforms.tSrc.value = src.texture;
       this.mDown.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
@@ -346,7 +353,7 @@ export class Pipeline {
       this.draw(this.mUp, this.down[i - 1]);
     }
     const g = this.mGrade.uniforms;
-    g.tColor.value = this.air.texture;
+    g.tColor.value = seen.texture;
     g.tBloom.value = this.down[0].texture;
     g.uExposure.value = this.mood?.exposure ?? 0.6;
     g.uAspect.value = w / h;

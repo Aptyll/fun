@@ -39,13 +39,16 @@ export interface Bearing {
   breath: number;
 }
 
+/** What a scene tells a character to do, instead of what they do by themselves. */
+export interface Led { heading: number; look: (() => THREE.Vector3) | null; talking: boolean; /** Each 0 to 1, or radians for the head. */ wave: number; nod: number; shake: number }
+
 /** 0 to 1 and back, `long` seconds in all, starting `from` seconds into every `every` seconds. For habits. */
 export const habit = (t: number, every: number, from: number, long: number) => { const k = ((((t - from) % every) + every) % every) / long; return k < 1 ? Math.min(1, Math.sin(k * Math.PI) * 1.8) ** 2 : 0; };
 
 const HANGING: [number, number, number] = [0, -0.24, 0]; // the glass of a lantern, from its hook
 const SETTLE = 0.5; // seconds of play before the model is fetched
 
-const clamp = THREE.MathUtils.clamp;
+const clamp = THREE.MathUtils.clamp, T = new THREE.Vector3();
 
 /**
  * A friendly character who stands somewhere, notices the hero, waves and talks. Built from rigid parts, moved in code.
@@ -59,6 +62,8 @@ export class Folk {
   speaking = false;
   /** 0 to 1: how brightly their lantern burns. */
   flame = 0;
+  /** Set while a scene leads them. */
+  led: Led | null = null;
   readonly lamp = new THREE.PointLight(new THREE.Color(1.0, 0.5, 0.18), 0, 7, 1.8);
   private parts: Record<string, THREE.Mesh> = {};
   private mats: THREE.MeshStandardMaterial[] = [];
@@ -115,6 +120,11 @@ export class Folk {
     this.mats = [mat, glass];
   }
 
+  /** Which way they stand now. */
+  get facing() { return this.heading; }
+  /** Moves them, for a scene. What they block stays where it was. */
+  stand(x: number, z: number, heading: number) { this.pos.set(x, floorAt(x, z), z); this.root.position.copy(this.pos); this.heading = heading; }
+
   /** Middle of the lantern's glass. */
   lanternAt(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return out.set(...(this.def.glass ?? HANGING)).applyMatrix4(this.parts.lantern.matrixWorld); }
 
@@ -126,18 +136,20 @@ export class Folk {
 
   update(dt: number, t: number, hero: THREE.Vector3) {
     if (!this.here) { if ((this.waited += dt) > SETTLE) void this.arrive(); return; }
+    const { led } = this, speaking = led ? led.talking : this.speaking;
+    if (led) hero = led.look?.() ?? T.set(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(4).add(this.pos);
     const { head, lids, arm, lantern, body } = this.parts, dx = hero.x - this.pos.x, dz = hero.z - this.pos.z, d = Math.hypot(dx, dz);
     const to = Math.atan2(dx, dz);
 
     // an old body turns slowly, rocking from foot to foot, and never so far that the camera only sees the shell
-    const off = wrap(to - this.home), goal = this.speaking ? this.home + clamp(off, -0.6, 0.6) : this.home, turn = wrap(goal - this.heading);
+    const off = wrap(to - this.home), goal = led ? led.heading : speaking ? this.home + clamp(off, -0.6, 0.6) : this.home, turn = wrap(goal - this.heading);
     this.turning = damp(this.turning, Math.min(1, Math.abs(turn) * 4), 8, dt);
     this.heading += clamp(turn, -1, 1) * (1 - Math.exp(-3 * dt));
     const step = Math.sin(t * 9) * this.turning;
     this.root.rotation.set(0, this.heading, step * 0.035);
     this.root.position.y = this.pos.y + Math.abs(step) * 0.018;
 
-    this.talk = damp(this.talk, this.speaking ? 1 : 0, 6, dt);
+    this.talk = damp(this.talk, speaking ? 1 : 0, 6, dt);
     const breath = Math.sin(t * 1.5);
     body.scale.set(1 + 0.006 * breath, 1 + 0.004 * breath, 1 + 0.010 * breath);
 
@@ -145,14 +157,14 @@ export class Folk {
     this.look = damp(this.look, near ? clamp(wrap(to - this.heading), -0.95, 0.95) : idle, near ? 5 : 1.5, dt);
     this.nod = damp(this.nod, near ? clamp(0.16 - d * 0.02, -0.04, 0.12) : 0.10, 4, dt);
     const chat = this.talk * (Math.sin(t * 6.3) * 0.045 + Math.sin(t * 3.7) * 0.05);
-    head.rotation.set(-0.06 - this.nod + chat + 0.012 * breath, this.look, this.talk * Math.sin(t * 2.3) * 0.05);
+    head.rotation.set(-0.06 - this.nod + chat + 0.012 * breath + (led?.nod ?? 0), this.look + (led?.shake ?? 0), this.talk * Math.sin(t * 2.3) * 0.05);
     head.position.y = this.def.joints.head[1] + 0.005 * breath;
 
     const b = (t * 0.29) % 1, wink = (at: number) => b > at && b < at + 0.035;
     lids.visible = wink(0.1) || wink(0.62) || wink(0.68);
 
     // the arm lifts high to wave, and stirs a little while talking
-    this.lift = damp(this.lift, this.hail && !this.speaking && d > 3 && d < 15 && Math.sin(t * 0.9) > -0.5 ? 1 : 0, 5, dt);
+    this.lift = damp(this.lift, (led ? led.wave > 0.1 : this.hail && !speaking && d > 3 && d < 15 && Math.sin(t * 0.9) > -0.5) ? 1 : 0, 5, dt);
     const w = this.lift;
     arm.rotation.set(-2.1 * w + (1 - w) * (0.03 * breath - this.talk * (0.22 + 0.16 * Math.sin(t * 2.9))), this.talk * 0.12 * Math.sin(t * 2.1), w * (0.6 + 0.35 * Math.sin(t * 8)));
 
