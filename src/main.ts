@@ -460,6 +460,7 @@ async function start() {
     if (input.isHeld('attack', 260)) strike('attack');
     for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move)) strike(move);
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
+    stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));
     if (!busy() && !stage.on) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);
     music.update(dt);
