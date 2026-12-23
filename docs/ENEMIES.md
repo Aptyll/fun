@@ -31,7 +31,36 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
   `leg_x` with `shin_x` or `arm_x` with `hand_x`, slightly bent. `src/enemies/body.ts` merges the parts into one draw call and makes limbs, planted feet and falling apart from the names.
 - `node tools/fight.mjs --at=x,z` photographs a fight; with `--stats` it only plays it and prints who won and what hurt. 
 
+## Enemies for the other maps
+Two for each map, each asking something different of the player. The models are finished and jointed; **how they fight below is a proposal**, and none of
+them is in play until someone writes its class. Colours are chosen against the ground they stand on: warm on snow, violet on sand.
+
+| Enemy | Map | Role | Attack idea | Opening |
+| --- | --- | --- | --- | --- |
+| Drumlin | Bellfrost | Rolling charger | Curls up, shows its line, rolls straight | Dizzy after hitting a wall or missing |
+| Floeguard | Bellfrost | Shield bearer | Stops blows from the front, then a big overhead swing | From behind, or just after the swing |
+| Padcroak | Moonwater | Grabber | Tongue drags the hero to it, then a belly flop | Throat swells and glows first; dodge sideways |
+| Nightbloom | Moonwater | Armoured bloom | Opens and scatters rings of sparks | Only hurt while open |
+| Dunedelver | Golden Reach | Burrower | Moves as a mound, bursts up underfoot | Shaking off sand after it surfaces |
+| Galewing | Golden Reach | Flyer | Gusts that shove, then a low swoop | During the swoop, or when its key runs down |
+| Prismsnail | Glasswood | Light beam | A slow sweeping beam from its prism | Behind the beam, it turns slowly |
+| Geodling | Glasswood | Splitter | Stomps; when beaten each half fights on | The halves are weaker than the whole |
+
+What their models offer beyond ordinary limbs (names are parts in the model):
+- **Drumlin:** `ball` is the rolled-up body, centred so it can spin in place of everything else. `shell_1` to `shell_3` can bristle.
+- **Floeguard:** `shield` hangs from `hand_l`. Its arms are arms, not front legs, so leave them out of `Feet`. `fx_fist` marks the free fist.
+- **Padcroak:** `tongue` is one metre long from the mouth, so stretching it along its length by n makes it n metres; put `tongue_tip` at the end. `pouch` swells.
+- **Nightbloom:** `petal_1` to `petal_6` stand open. Turning each by about 58 degrees around its own hinge line, inwards, shuts the flower.
+- **Dunedelver:** `arm_*` are digging arms that also carry it, `scarf` can trail.
+- **Galewing:** hovers with its feet 0.7 m up. `wing_*` carry `wingtip_*`; `key` turns as it winds down.
+- **Prismsnail:** no legs: ripple `neck`, `body` and `tail_1`. `prism` swings to aim, `fx_beam` is where the light leaves it.
+- **Geodling:** `half_l` and `half_r` each own two legs and an eye, so either half can carry on alone. `body` is only the glowing core between them.
+- `ball`, `tongue` and `tongue_tip` are spare: keep them hidden (scale 0) until needed. They carry `spare: true` in the model file.
+
 ## Models
+- `tools/blender/enemies_<map>.py` builds the pairs for the other maps straight into `public/models/enemies/`, 7,000 to 10,700 triangles each. `--preview=DIR` shows
+  shapes and turned joints in half a minute, without baking. Shared parts are in `tools/blender/jointed.py`.
+- `node tools/foes.mjs --map=bellfrost drumlin:2,0 floeguard:4,-1` stands any of them in a real map beside the hero. `tools/blender/sheets.py` renders the concept pictures.
 - `tools/blender/enemies.py` models, paints and bakes them to `art/enemies/enemy_<name>.glb`, in full detail and a fixed pose.
 - `tools/blender/enemies.py --play` builds the game versions of the Rustling (8,700 triangles) and Scrapjaw (15,800), lighter and divided at the joints listed in `RIG`.
 - `tools/blender/concept.py` renders turnarounds, dioramas and the size line-up.
