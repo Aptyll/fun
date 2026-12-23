@@ -17,7 +17,7 @@ export default {
       }
     }
     if (way < 8) return `He only got ${way.toFixed(1)} m; the test needs open ground`;
-    if (slip > way * 0.1) return `His feet slid ${(slip * 100).toFixed(0)} cm over ${way.toFixed(1)} m`; // about 4% now, 10% before feet were held
+    if (slip > way * 0.1) return `His feet slid ${(slip * 100).toFixed(0)} cm over ${way.toFixed(1)} m`; // 2% now, 18% before feet were held
   },
   'he turns on the spot by stepping, and ends in his stance': () => {
     const { hero, THREE } = fun, { spawn } = places.world.map, still = new THREE.Vector3();
