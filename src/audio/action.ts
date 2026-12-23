@@ -63,6 +63,7 @@ export class ActionSounds {
       if (move === 'wave') sounds.play('wave');
     });
     fight.on('evade', ({ target }) => { if (target === hero && this.rolled >= 0 && !this.slipped) { this.slipped = true; sounds.play('swing.light', { pitch: 7, gain: 2 }); } });
+    fight.on('narrow', (f) => { if (f === hero) sounds.play('puzzle.lantern', { pitch: 7, gain: -3 }); }); // a small bright chime
     fight.on('hit', (h) => this.blow(h));
     fight.on('break', ({ target, at }) => { // a deep thud and, as it reels, one clear low bell: strike now
       const big = target.weight === Infinity;

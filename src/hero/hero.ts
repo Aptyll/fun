@@ -24,6 +24,7 @@ import { AT, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
 import { CLIPS, styleFor } from './styles';
 import { U } from '../render/material';
+import { Payback } from './payback';
 import { Touches } from './touch';
 import { Worn, type Sheet } from './worn';
 
@@ -171,6 +172,7 @@ export class Hero implements Fighter {
     this.star = new FallingStar(pipe, this, combat, this.forms, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
     this.touches = new Touches(this, combat);
+    new Payback(this, combat);
     this.craft = CLASS.craft?.(pipe, this, combat);
     if (this.craft) this.effects.add(this.craft.group);
     this.forms.watch((opened) => { if (opened) this.play.flare(); });

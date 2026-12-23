@@ -69,6 +69,9 @@ export class Balance {
   /** Stands open for so many seconds, whatever the reason. */
   give(seconds: number) { this.worn = 0; this.left = this.lasts = seconds; }
 
+  /** Its blow met nothing: it stumbles, and this share of its balance goes. That alone never breaks it: the next blow does. */
+  trip(share: number) { if (!this.open && this.takes) { this.worn = Math.max(this.worn, Math.min(this.size * 0.97, this.worn + this.size * share)); this.since = 0; } }
+
   /** It landed a blow. */
   steady() { if (!this.open) this.worn *= 1 - BREAK.lands; }
 

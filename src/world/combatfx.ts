@@ -27,6 +27,7 @@ export const RARITY: Record<Rarity, { css: string; color: THREE.Color; beam: num
 /** `fire`: painted bursts of flame. `shards`: glowing splinters. `leaves`: drift down and lie still. `chips` are cut stone, wood or clay in the `chip` colour. */
 interface SurfaceLook { hot: THREE.Color; sparks: number; embers: number; chips: number; leaves: number; shards: number; fire: number; dust: number; chip: THREE.Color; smoke: THREE.Color }
 const C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
+const MEND = new THREE.Color(1.5, 0.22, 0.2); // red like the health glass, and unlike the pink of danger
 const SURFACE: Record<Surface, SurfaceLook> = {
   metal: { hot: C(1.0, 0.27, 0.035), sparks: 24, embers: 5, chips: 0, leaves: 0, shards: 0, fire: 2, dust: 1, chip: C(0.1, 0.1, 0.1), smoke: C(0.22, 0.135, 0.11) },
   stone: { hot: C(1.0, 0.30, 0.05), sparks: 9, embers: 3, chips: 14, leaves: 0, shards: 0, fire: 1, dust: 4, chip: C(0.36, 0.26, 0.24), smoke: C(0.42, 0.29, 0.25) },
@@ -619,6 +620,25 @@ export class CombatFx {
     this.sprite(Kind.Ring, at, v, 0.3, c, 2.6, floor, 1);
     this.sprite(Kind.GroundRing, v.set(at.x, floor + 0.06, at.z).clone(), v.set(0, 0, 0), 0.36, c, 1.5, floor, 1);
     for (let i = 0; i < 14; i++) { const a = r() * 6.283; this.sprite(Kind.Ember, at, v.set(Math.cos(a) * 2.6, 0.4 + r(), Math.sin(a) * 2.6), 0.4 + r() * 0.4, c, 0.07 + r() * 0.05, floor, 3); }
+  }
+
+  /** A dodge at the last moment: a second, wider ring and a crown of sparks. It comes on top of `slip`. */
+  narrow(at: THREE.Vector3, floor: number) {
+    const c = SURFACE.ember.hot, v = new THREE.Vector3(), none = new THREE.Vector3(), r = this.r;
+    this.sprite(Kind.Flash, at, none, 0.14, c, 1.5, floor, 1);
+    this.sprite(Kind.GroundRing, v.set(at.x, floor + 0.07, at.z).clone(), none, 0.55, c, 2.9, floor, 1);
+    for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283 + r() * 0.2; this.sprite(Kind.Spark, at, v.set(Math.cos(a) * 7, 1 + r() * 1.5, Math.sin(a) * 7), 0.3 + r() * 0.15, c, 0.045, floor, 2.4); }
+  }
+
+  /** Health won in a fight, flying from the enemy to the hero. */
+  mend(from: THREE.Vector3, to: THREE.Vector3) {
+    const r = this.r, v = new THREE.Vector3(), p = new THREE.Vector3();
+    for (let i = 0; i < 12; i++) {
+      p.copy(from).add(v.set(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.5));
+      const life = 0.45 + r() * 0.35, drag = 1.4;
+      v.copy(to).sub(p).multiplyScalar(drag / (1 - Math.exp(-drag * life)));
+      this.sprite(Kind.Ember, p, v, life, MEND, 0.14 + r() * 0.07, to.y - 1, drag);
+    }
   }
 
   /** Embers rising from a spot, for things that burn. `count` can be a fraction: it becomes a chance. */

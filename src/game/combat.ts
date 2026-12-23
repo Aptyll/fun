@@ -94,6 +94,8 @@ interface Events {
   break: Hit;
   /** A blow met a target that was `safe`. */
   evade: { target: Fighter; blow: Blow };
+  /** A fighter dodged a blow at the last moment. */
+  narrow: Fighter;
   /** The hero begins a move: 'slash', 'backslash', 'slam', 'whirl', 'roll' and so on. */
   act: { hero: Fighter; move: string };
   /** The moment a hero's attack lands, hit or miss. `at` is the middle of the area it covers. */
@@ -167,6 +169,9 @@ export class Combat {
     this.linger(target.weight === Infinity ? 0.5 : 0.28);
     this.fx.sunder(target.pos.clone().setY(target.pos.y + target.height * 0.55), dir, Math.max(0.8, Math.min(2.4, target.height * 0.7)), target.pos.y);
   }
+
+  /** `f` dodged at the last moment: the world hangs for a breath. */
+  narrow(f: Fighter) { this.linger(0.22); this.fx.narrow(f.pos.clone().setY(f.pos.y + f.height * 0.5), f.pos.y); this.tell('narrow', f); }
 
   /** Shows that a blow slipped past `f`. */
   slip(f: Fighter) { this.fx.slip(f.pos.clone().setY(f.pos.y + f.height * 0.5), f.pos.y); }
