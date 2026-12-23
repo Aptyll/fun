@@ -134,6 +134,8 @@ export const opening: Script = ({ world, hero, A, pipe, fx, scene, company }) =>
       // first half open, looking at the light
       const eyes = (0.45 * ramp(EYES, EYES + 0.4, t) + 0.55 * ramp(EYES + 1.4, EYES + 1.9, t)) * (1 - 0.9 * ramp(EYES + 2.1, EYES + 2.22, t) * (1 - ramp(EYES + 2.28, EYES + 2.45, t))), shown = swell(PALM_UP[0], PALM_UP[1], KEEP[0], KEEP[1], t);
       hero.life = Math.max(eyes, 0.16 * given * (1 - ramp(EYES - 0.3, EYES, t)));
+      // too weak to open them; the touch is felt, and they are round once somebody has been kind
+      hero.lids = 0.3 + 0.2 * ramp(TUG[0] + 0.7, TUG[1] - 0.3, t) + 0.5 * ramp(EYES - 0.3, EYES + 0.5, t);
       const up = t - TABLE_AGAIN;
       hero.staged = up < 0 ? (out) => { hold(ASLEEP)(out); hold(PALM, ramp(EYES - 0.5, PALM_UP[1], t))(out); } : lay(wake, up + 1.4, 1 - ramp(2.0, 2.8, up));
       hero.rig.point('handL', hand, 0, 0.03, 0.03).y += 0.13;
@@ -154,7 +156,7 @@ export const opening: Script = ({ world, hero, A, pipe, fx, scene, company }) =>
       before.forEach((v, i) => { lit[i].value = i === last ? 1 : v; });
       U.uFlameCol.value.setRGB(0, 0, 0);
       U.uThin.value = 1;
-      hero.staged = null; hero.life = 1; hero.gentle = 0;
+      hero.staged = null; hero.life = 1; hero.lids = 1; hero.gentle = 0;
       if (skipped) hero.place(START.x, START.z, START.heading);
       maren.dispose();
       hearth?.dispose();
