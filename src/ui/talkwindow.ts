@@ -50,9 +50,9 @@ export class TalkWindow {
     root.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
-      if (n && !e.repeat) { this.pick(+n[1] - 1); e.preventDefault(); return; }
+      if (n && !e.repeat) { this.pick(+n[1] - 1); e.preventDefault(); this.keep(e); return; }
       const use = keys.use(e.code), step = use === 'down' ? 1 : use === 'up' ? -1 : 0;
-      if (use === 'interact') { if (!e.repeat) this.press(); e.preventDefault(); } // answers what is selected, as Enter does
+      if (use === 'interact') { if (!e.repeat) this.press(); e.preventDefault(); this.keep(e); } // answers what is selected, as Enter does
       else if (step) { // the walking keys move through the answers, as the arrows do
         const all = [...this.replies.children] as HTMLElement[];
         all[(all.indexOf(document.activeElement as HTMLElement) + step + all.length) % all.length]?.focus();
@@ -60,6 +60,9 @@ export class TalkWindow {
       }
     });
   }
+
+  /** The key that ended the talk ends here. The game has control again by now, and would take it to start the next talk or an ability. */
+  private keep(e: KeyboardEvent) { if (!this.on) e.stopPropagation(); }
 
   get on() { return this.chat !== null; }
 
@@ -140,7 +143,8 @@ export class TalkWindow {
     if (this.root.isConnected) this.select();
   }
 
-  private select() { (this.replies.firstElementChild as HTMLElement).focus({ preventScroll: true }); }
+  /** Chooses the first answer not given yet, so that tapping through a talk hears everything once and comes to its end. With all given it is the last, which leads on. */
+  private select() { ((this.replies.querySelector('.reply:not(.asked)') ?? this.replies.lastElementChild) as HTMLElement).focus({ preventScroll: true }); }
 
   /** Right before the game is drawn. */
   paint(r: Parameters<Portrait['draw']>[0], scene: Parameters<Portrait['draw']>[1]) { if (this.chat) this.portrait.draw(r, scene, 236); }
