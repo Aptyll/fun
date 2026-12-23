@@ -7,12 +7,12 @@ import { instanced, place, type Placement } from './scatter';
 const col = (h: string) => new THREE.Color(h);
 
 type Pad = [number, number, number, number, number];
-interface Palette { deep: THREE.Color; mid: THREE.Color; top: THREE.Color; accent: THREE.Color; core: THREE.Color }
-const EMBER: Palette = { deep: col('#8a3a1c'), mid: col('#bd5722'), top: col('#dc7c38'), accent: col('#eda04c'), core: col('#6e2a14') };
-const YELLOW: Palette = { deep: col('#8f4f1e'), mid: col('#cb842c'), top: col('#e6a548'), accent: col('#f4c673'), core: col('#6e431a') };
+interface Palette { gap: THREE.Color; deep: THREE.Color; mid: THREE.Color; top: THREE.Color; accent: THREE.Color }
+const EMBER: Palette = { gap: col('#30120f'), deep: col('#8a2c12'), mid: col('#c94a15'), top: col('#ec742a'), accent: col('#f49a3c') };
+const YELLOW: Palette = { gap: col('#33190f'), deep: col('#8a4814'), mid: col('#cf8420'), top: col('#ecae42'), accent: col('#f8d072') };
 
 class Builder {
-  p: number[] = []; n: number[] = []; c: number[] = []; s: number[] = []; h: number[] = []; i: number[] = [];
+  p: number[] = []; n: number[] = []; c: number[] = []; s: number[] = []; h: number[] = []; uv: number[] = []; i: number[] = [];
   v(p: THREE.Vector3, n: THREE.Vector3, c: THREE.Color, sway: number, phase: number) {
     this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.c.push(c.r, c.g, c.b); this.s.push(sway); this.h.push(phase);
     return this.p.length / 3 - 1;
@@ -24,6 +24,7 @@ class Builder {
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('aSway', new THREE.Float32BufferAttribute(this.s, 1));
     g.setAttribute('aPhase', new THREE.Float32BufferAttribute(this.h, 1));
+    if (this.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setIndex(this.i);
     return g;
   }
@@ -44,59 +45,95 @@ function leaf(b: Builder, at: THREE.Vector3, dir: THREE.Vector3, face: THREE.Vec
   b.i.push(o, l2, l1, o, t, l2, o, r1, r2, o, r2, t);
 }
 
-/** Breaks each big pad into overlapping lobes so crowns read as clouds of leaves, not topiary. */
-function cluster(pads: Pad[]): Pad[] {
-  const r = rng(515), out: Pad[] = [];
+/** Breaks each pad into a crown lobe and a ring of smaller ones, leaving creases between them. */
+function cluster(pads: Pad[], seed: number): Pad[] {
+  const r = rng(seed), out: Pad[] = [];
   for (const [x, y, z, pr, ph] of pads) {
-    out.push([x, y, z, pr * 0.74, ph * 0.8]);
-    const n = pr > 1.5 ? 7 : pr > 1.0 ? 5 : 3, a0 = r() * 6.28;
+    out.push([x, y + ph * 0.1, z, pr * 0.8, ph * 0.88]);
+    const n = pr > 1.3 ? 7 : pr > 0.9 ? 6 : 4, a0 = r() * 6.28;
     for (let i = 0; i < n; i++) {
-      const a = a0 + (i / n) * 6.28 + (r() - 0.5) * 0.7, q = pr * (0.52 + r() * 0.22), s = pr * (0.34 + r() * 0.17);
-      out.push([x + Math.cos(a) * q, y + ph * (r() * 0.62 - 0.28), z + Math.sin(a) * q, s, s * 0.74]);
+      const a = a0 + (i / n) * 6.28 + (r() - 0.5) * 0.5, q = pr * (0.62 + r() * 0.16), s = pr * (0.36 + r() * 0.13);
+      out.push([x + Math.cos(a) * q, y + ph * (r() * 0.5 - 0.32), z + Math.sin(a) * q, s, s * 0.8]);
     }
   }
   return out;
 }
 
-/** Layered, shingled canopy pads with a dark core so light never leaks straight through. */
-function canopy(pads: Pad[], pal: Palette, seed: number, density: number, L: number): THREE.BufferGeometry {
-  const b = new Builder(), r = rng(seed), coreIndex: number[] = [];
-  const lo = Math.min(...pads.map((p) => p[1] - p[4])), hi = Math.max(...pads.map((p) => p[1] + p[4]));
-  const d = new THREE.Vector3(), at = new THREE.Vector3(), n = new THREE.Vector3(), dir = new THREE.Vector3(), c = new THREE.Color();
+/** How much leaf a ray crosses on its way out of the crown, as chord length through the lobes. */
+function buried(lobes: Pad[], p: THREE.Vector3, d: THREE.Vector3): number {
+  let sum = 0;
+  for (const [x, y, z, pr, ph] of lobes) {
+    const ox = (p.x - x) / pr, oy = (p.y - y) / ph, oz = (p.z - z) / pr, dx = d.x / pr, dy = d.y / ph, dz = d.z / pr;
+    const a = dx * dx + dy * dy + dz * dz, b = ox * dx + oy * dy + oz * dz, c = ox * ox + oy * oy + oz * oz - 0.8, q = b * b - a * c;
+    if (q > 0) sum += Math.max(0, (-b + Math.sqrt(q)) / a - Math.max(0, (-b - Math.sqrt(q)) / a));
+  }
+  return sum;
+}
+
+/** Directions sampled for baked sky light: straight up plus a tilted ring. */
+const SKY = [new THREE.Vector3(0, 1, 0), ...[0, 1, 2, 3, 4].map((i) => new THREE.Vector3(Math.cos(i * 1.257), 0.9, Math.sin(i * 1.257)).normalize())];
+
+/**
+ * A crown of leaf sprays. Each spray is one bent card carrying about 35 painted leaves (see tools/textures/make_leaves.py),
+ * coloured by how much sky reaches it, so creases between clumps fall to near black.
+ */
+function canopy(pads: Pad[], pal: Palette, seed: number, density: number, size: number): THREE.BufferGeometry {
+  const b = new Builder(), r = rng(seed), lobes = cluster(pads, seed), core: number[] = [];
+  const at = new THREE.Vector3(), d = new THREE.Vector3(), n = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), c = new THREE.Color();
+  // solid dark hearts stop light leaking through; they sit well inside the leaves
   for (const [px, py, pz, pr, ph] of pads) {
-    const ico = new THREE.IcosahedronGeometry(1, 2), ip = ico.getAttribute('position'), base = b.p.length / 3;
+    const ico = new THREE.IcosahedronGeometry(1, 1), ip = ico.getAttribute('position');
     for (let i = 0; i < ip.count; i++) {
       d.set(ip.getX(i), ip.getY(i), ip.getZ(i));
-      b.v(at.set(px + d.x * pr * 0.8, py + d.y * ph * 0.74, pz + d.z * pr * 0.8), d, pal.core, 0.4, 0);
-      coreIndex.push(base + i);
+      core.push(b.v(at.set(px + d.x * pr * 0.62, py - ph * 0.08 + d.y * ph * 0.5, pz + d.z * pr * 0.62), d, pal.gap, 0.3, 0));
+      b.uv.push(8 / 1024, 1 - 8 / 1024);
     }
-    const count = Math.round(4.6 * pr * (pr + ph) * density), padHue = (r() - 0.5) * 0.5;
+  }
+  const cards: { i: number[]; out: number }[] = [];
+  for (const [px, py, pz, pr, ph] of lobes) {
+    const skin = Math.round(pr * (pr + ph) * density), count = Math.round(skin * 1.4), hue = (r() - 0.5) * 0.24;
     for (let i = 0; i < count; i++) {
-      const y = 1 - 1.72 * Math.pow(r(), 1.12), a = r() * Math.PI * 2, s = Math.sqrt(Math.max(0, 1 - y * y));
+      const y = 1 - 1.55 * r(), a = r() * Math.PI * 2, s = Math.sqrt(Math.max(0, 1 - y * y));
       d.set(Math.cos(a) * s, y, Math.sin(a) * s);
-      // lumpy silhouette: sub-clusters bulge out of each pad
-      const lump = noise2(d.x * 2.6 + px * 3 + 40, d.z * 2.6 + d.y * 2 + pz * 3 + 40, seed);
-      const rad = 0.76 + 0.36 * lump + r() * 0.10;
+      // the extra sprays sit deeper, so gaps open onto shaded leaves and not a bare surface
+      const rad = i < skin ? 0.74 + 0.28 * r() : 0.5 + 0.2 * r(), flat = smooth(0.55, 0.95, y);
       at.set(px + d.x * pr * rad, py + d.y * ph * rad, pz + d.z * pr * rad);
       n.set(d.x / pr, d.y / ph, d.z / pr).normalize();
-      dir.copy(n).multiplyScalar(0.35).add(new THREE.Vector3(d.x * 0.6 + (r() - 0.5) * 1.3, -0.55 + (r() - 0.5) * 0.7, d.z * 0.6 + (r() - 0.5) * 1.3)).normalize();
-      const face = n.clone().add(new THREE.Vector3(r() - 0.5, r() * 0.5, r() - 0.5).multiplyScalar(0.8)).normalize();
-      const alt = (at.y - lo) / (hi - lo), light = 0.55 * (y * 0.5 + 0.5) + 0.3 * alt + 0.32 * (lump - 0.4) + padHue * 0.22 + (r() - 0.5) * 0.24;
-      c.copy(pal.deep).lerp(pal.mid, smooth(0.12, 0.5, light)).lerp(pal.top, smooth(0.5, 0.9, light));
-      if (r() < 0.07) c.lerp(pal.accent, 0.7);
-      const shade = n.clone().lerp(UP, 0.18).addScaledVector(face, 0.35).normalize();
-      leaf(b, at, dir, face, L * (0.75 + r() * 0.6), L * 0.6 * (0.8 + r() * 0.4), shade, c, 0.5 + r() * 0.5, r() * 6.28);
+      // sprays shingle outward and droop, like tiles down a roof
+      dir.set(d.x + (r() - 0.5) * (0.9 + flat), (-0.28 + (r() - 0.5) * 0.5) * (1 - flat) - 0.25 * (1 - y), d.z + (r() - 0.5) * (0.9 + flat));
+      dir.addScaledVector(n, 0.3 - 0.2 * flat - dir.dot(n)).normalize();
+      const face = n.clone().add(new THREE.Vector3(r() - 0.5, r() * 0.4, r() - 0.5).multiplyScalar(0.7));
+      side.crossVectors(dir, face).normalize();
+      const up = new THREE.Vector3().crossVectors(side, dir).normalize();
+      let sky = 0;
+      for (const k of SKY) sky += Math.exp(-3.0 * buried(lobes, at, k));
+      sky /= SKY.length;
+      const lit = sky * (0.8 + 0.2 * y) + hue + (r() - 0.5) * 0.16;
+      c.copy(pal.gap).lerp(pal.deep, smooth(0.0, 0.24, lit)).lerp(pal.mid, smooth(0.16, 0.52, lit)).lerp(pal.top, smooth(0.5, 0.95, lit));
+      if (i >= skin) c.multiplyScalar(0.62);
+      if (r() < 0.05) c.lerp(pal.accent, 0.6 * smooth(0.3, 0.6, lit));
+      const L = size * (0.8 + r() * 0.45), W = L * (r() < 0.5 ? -0.5 : 0.5), sway = 0.4 + r() * 0.4, ph0 = r() * 6.28;
+      const cell = Math.floor(r() * 4), u0 = (cell % 2) * 0.5, v0 = (cell >> 1) * 0.5;
+      const shade = n.clone().lerp(UP, 0.2).addScaledVector(up, 0.3).normalize(), row: number[] = [];
+      // rows: distance along the spray, bend, half width. The card narrows with the painted spray to save empty pixels
+      for (const [t, lift, wide] of [[0, -0.02, 0.95], [0.62, 0.1, 1], [1, -0.08, 0.32]]) {
+        const m = at.clone().addScaledVector(dir, (t - 0.42) * L).addScaledVector(up, lift * L), dark = c.clone().multiplyScalar(0.78 + 0.26 * t);
+        for (const q of [-1, 1]) {
+          row.push(b.v(m.clone().addScaledVector(side, q * wide * W), shade, dark, sway * (0.5 + 0.5 * t), ph0));
+          b.uv.push(u0 + 0.25 + q * wide * 0.244, v0 + 0.012 + t * 0.476);
+        }
+      }
+      const [p0, p1, p2, p3, p4, p5] = row;
+      cards.push({ i: [p0, p1, p2, p2, p1, p3, p2, p3, p4, p4, p3, p5], out: sky });
     }
   }
-  // cores first, then leaves in random order: the shadow pass can stop early and still cover the crown
-  const tris = b.i, n12 = tris.length / 12;
-  for (let i = n12 - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    for (let k = 0; k < 12; k++) [tris[i * 12 + k], tris[j * 12 + k]] = [tris[j * 12 + k], tris[i * 12 + k]];
-  }
-  b.i = coreIndex.concat(tris);
+  // a random share of the sprays casts the shadow; inside each share the outermost draw first and hide the rest
+  for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
+  const cast = Math.round(cards.length * 0.4), outer = (p: { out: number }, q: { out: number }) => q.out - p.out;
+  const order = [...cards.slice(0, cast).sort(outer), ...cards.slice(cast).sort(outer)];
+  b.i = [...core, ...order.flatMap((k) => k.i)];
   const g = b.geo();
-  g.userData.shadowCount = coreIndex.length + Math.floor(n12 * 0.35) * 12;
+  g.userData.shadowCount = core.length + cast * 12;
   return g;
 }
 
@@ -182,10 +219,26 @@ export const thinGrass = (keep: number) => grassTiles.forEach((m) => { m.count =
 
 export function buildFoliage(A: Assets): THREE.Group {
   const root = new THREE.Group();
-  const leafMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }), { wind: 'leaf', translucent: 0.34 });
-  // normals are authored for soft pad shading, so back faces must not flip them
-  const keep = leafMat.onBeforeCompile;
-  leafMat.onBeforeCompile = (s, r) => { keep.call(leafMat, s, r); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
+  // normals are authored for soft shading over whole clumps, so back faces must not flip them
+  const softNormals = (m: THREE.MeshStandardMaterial, map = '') => {
+    const base = m.onBeforeCompile;
+    m.onBeforeCompile = (s, q) => {
+      base.call(m, s, q);
+      s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+      if (map) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', map);
+    };
+    return m;
+  };
+  const petalMat = softNormals(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }), { wind: 'leaf', translucent: 0.34 }));
+  // alpha is a distance field: coverage gives each tiny leaf an antialiased edge without sorting
+  const leafMat = softNormals(patch(new THREE.MeshStandardMaterial({ map: A.leaves, vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true }), {
+    wind: 'leaf', translucent: 0.3, keep: 'fract(vKeep + textureLod(map, vMapUv, 0.0).g)',
+  }), /* glsl */ `
+    vec4 spray = texture2D(map, vMapUv);
+    diffuseColor.a = spray.a;
+    // painted light, deeper red low in the spray, and a slight hue drift from leaf to leaf
+    float tone = spray.r*1.55 * mix(0.62, 1.08, spray.b);
+    diffuseColor.rgb *= tone * mix(vec3(1.0, 0.72, 0.6), vec3(1.0), smoothstep(0.2, 0.75, tone)) * mix(vec3(0.94, 0.84, 0.8), vec3(1.05, 1.08, 1.06), spray.g);`);
 
   for (const k of ['treeA', 'treeB', 'treeC'] as const) {
     const spots = TREES.filter((t) => t.k === k);
@@ -194,7 +247,7 @@ export function buildFoliage(A: Assets): THREE.Group {
     for (const y of [false, true]) {
       const list = spots.filter((t) => !!t.yellow === y).map(at);
       if (!list.length) continue;
-      const crown = canopy(cluster(A.pads[k]), y ? YELLOW : EMBER, 11, 78, 0.235), group = instanced(crown, leafMat, list, { cell: 24 });
+      const crown = canopy(A.pads[k], y ? YELLOW : EMBER, 11, 40, 0.62), group = instanced(crown, leafMat, list, { cell: 24 });
       for (const m of group.children) {
         m.onBeforeShadow = () => crown.setDrawRange(0, crown.userData.shadowCount);
         m.onAfterShadow = () => crown.setDrawRange(0, Infinity);
@@ -209,9 +262,9 @@ export function buildFoliage(A: Assets): THREE.Group {
   // low yellow shrubs hug the path and the drop
   const r = rng(900), shrubs: Placement[][] = [[], [], []];
   const shrubGeo = [
-    canopy([[0, 0.18, 0, 0.75, 0.38], [0.6, 0.12, 0.25, 0.5, 0.3], [-0.5, 0.14, 0.3, 0.52, 0.3]], YELLOW, 21, 74, 0.2),
-    canopy([[0, 0.2, 0, 0.6, 0.42], [0.45, 0.1, -0.3, 0.42, 0.28]], YELLOW, 22, 74, 0.19),
-    canopy([[0, 0.25, 0, 0.62, 0.5], [-0.5, 0.15, 0.1, 0.45, 0.34], [0.4, 0.15, 0.35, 0.4, 0.3]], EMBER, 23, 70, 0.21),
+    canopy([[0, 0.18, 0, 0.75, 0.38], [0.6, 0.12, 0.25, 0.5, 0.3], [-0.5, 0.14, 0.3, 0.52, 0.3]], YELLOW, 21, 42, 0.52),
+    canopy([[0, 0.2, 0, 0.6, 0.42], [0.45, 0.1, -0.3, 0.42, 0.28]], YELLOW, 22, 42, 0.5),
+    canopy([[0, 0.25, 0, 0.62, 0.5], [-0.5, 0.15, 0.1, 0.45, 0.34], [0.4, 0.15, 0.35, 0.4, 0.3]], EMBER, 23, 42, 0.54),
   ];
   for (let i = 0; i < 6000; i++) {
     const x = -62 + r() * 76, z = -25 + r() * 49, e = edgeDist(x, z), p = pathDist(x, z);
@@ -225,9 +278,7 @@ export function buildFoliage(A: Assets): THREE.Group {
   shrubGeo.forEach((g, i) => root.add(instanced(g, leafMat, shrubs[i])));
 
   // grass
-  const grassMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { wind: 'grass', translucent: 0.2 });
-  const keepG = grassMat.onBeforeCompile;
-  grassMat.onBeforeCompile = (s, q) => { keepG.call(grassMat, s, q); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
+  const grassMat = softNormals(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { wind: 'grass', translucent: 0.2 }));
   const geos = [tuft(1, 9, 0.5, 0.05, 0.24), tuft(2, 8, 0.72, 0.045, 0.2), tuft(3, 10, 0.34, 0.05, 0.28)], lists: Placement[][] = [[], [], []];
   const fl: Placement[] = [], flG = flower(5);
   const c1 = col('#ab8248'), c2 = col('#96683a'), c3 = col('#c9a866'), c4 = col('#6f5a40');
@@ -243,6 +294,6 @@ export function buildFoliage(A: Assets): THREE.Group {
     if (r() < 0.05 * smooth(0.5, 0.7, noise2(wx * 0.4, wz * 0.4, 81)) + 0.004 * tall) fl.push({ m: place(wx, heightAt(wx, wz), wz, r() * 6.28, 0.8 + r() * 0.5) });
   }
   geos.forEach((g, i) => root.add(tagged(instanced(g, grassMat, shuffle(lists[i], r), { cell: 12, cast: false }))));
-  root.add(instanced(flG, leafMat, fl, { cast: false }));
+  root.add(instanced(flG, petalMat, fl, { cast: false }));
   return root;
 }

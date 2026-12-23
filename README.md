@@ -34,7 +34,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/game/health.ts` | Hit points, for the hero and later for enemies |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
-| `tools/textures/` | Script that paints the ground and noise textures |
+| `tools/textures/` | Scripts that paint the ground and noise textures, and the leaf sprays tree crowns are built from |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world |
 | `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |

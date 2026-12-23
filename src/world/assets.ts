@@ -8,7 +8,7 @@ export type Pads = Record<string, [number, number, number, number, number][]>;
 export interface Kit { geo: Record<string, THREE.BufferGeometry>; mat: THREE.MeshStandardMaterial }
 export interface Assets {
   stone: Kit; cliffs: Kit; canyon: Kit; trees: Kit; machines: Kit; hero: Kit;
-  pads: Pads; rig: RigData; ground: THREE.Texture; groundN: THREE.Texture; noise: THREE.Texture;
+  pads: Pads; rig: RigData; ground: THREE.Texture; groundN: THREE.Texture; noise: THREE.Texture; leaves: THREE.Texture;
 }
 
 const base = import.meta.env.BASE_URL;
@@ -45,7 +45,7 @@ export async function loadAssets(): Promise<Assets> {
     return t;
   };
   const json = async (f: string) => (await fetch(`${base}models/${f}`)).json();
-  const [stone, cliffs, canyon, trees, machines, hero, pads, rig, ground, groundN, noise] = await Promise.all([
+  const [stone, cliffs, canyon, trees, machines, hero, pads, rig, ground, groundN, noise, leaves] = await Promise.all([
     kit('stone', { ground: 0.55, rim: 0.35 }),
     kit('cliffs', { ground: 0.3, rim: 0.4 }),
     kit('canyon', {
@@ -59,10 +59,10 @@ export async function loadAssets(): Promise<Assets> {
         diffuseColor.rgb *= mix(vec3(0.62,0.58,0.70), vec3(1.0), smoothstep(-48.0, -8.0, vWPos.y));
       }`,
     }),
-    kit('trees', { ground: 0.8, rim: 0.4 }),
+    kit('trees', { ground: 0.8, rim: 0.4, branch: true }),
     kit('machines', { ground: 0.25, rim: 0.5 }, (m) => { m.emissiveIntensity = 1.25; }),
     kit('hero', { hero: true }, (m) => { m.emissiveIntensity = 4; }),
-    json('trees.json'), json('hero.json'), tex('ground.webp', true), tex('ground_n.webp', false), tex('noise.png', false),
+    json('trees.json'), json('hero.json'), tex('ground.webp', true), tex('ground_n.webp', false), tex('noise.png', false), tex('leaves.webp', false),
   ]);
-  return { stone, cliffs, canyon, trees, machines, hero, pads, rig, ground, groundN, noise };
+  return { stone, cliffs, canyon, trees, machines, hero, pads, rig, ground, groundN, noise, leaves };
 }

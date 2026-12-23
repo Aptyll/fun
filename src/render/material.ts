@@ -21,6 +21,10 @@ export interface PatchOptions {
   rim?: number;
   /** Keeps a character readable: never fully in shade, with a bright edge on the side away from the camera. */
   hero?: boolean;
+  /** GLSL value in 0..1 that decides which leaves go first when a crown thins in front of the hero. */
+  keep?: string;
+  /** Trunks and boughs: see-through where they would hide the hero. */
+  branch?: boolean;
   /** Extra GLSL run right after the base colour is known. */
   color?: string;
   /** Extra vertex declarations and body, run before wind. */
@@ -74,11 +78,12 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${o.fragHead ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        ${o.wind === 'leaf' ? `{
-          // foliage between the camera and the hero thins out leaf by leaf
+        ${o.wind === 'leaf' || o.branch ? `{
+          // foliage between the camera and the hero thins out leaf by leaf, and boughs turn into a fine screen
           vec3 h = uHero + vec3(0.0,1.0,0.0), ax = normalize(cameraPosition - h), rel = vWPos - h;
           float along = dot(rel, ax), off = length(rel - ax*along);
-          if (vKeep < (1.0 - smoothstep(1.3, 2.9, off))*smoothstep(0.6, 1.8, along)*0.93) discard;
+          float cut = (1.0 - smoothstep(1.3, 2.9, off))*smoothstep(0.6, 1.8, along)*0.97;
+          if (cut > 0.0 && ${o.branch ? 'fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056,0.00583715)))) < cut*0.85' : `${o.keep ?? 'vKeep'} < cut`}) discard;
         }` : ''}
         ${o.color ?? ''}
         ${o.ground ? `{

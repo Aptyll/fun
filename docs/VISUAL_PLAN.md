@@ -12,6 +12,7 @@ All models and textures are original.
 - [x] Life: wind, falling leaves, teleporter energy, walking hero with cape
 - [x] Health bar, and rules for a minimal HUD in `docs/HUD.md`
 - [x] Hero: one bending body, layered armour, cloth cape and coat, full move set
+- [x] Trees: small painted leaves on spray cards, clumped crowns around an open middle, dark creases, visible boughs
 
 ## Next
 - [ ] Tune for real graphics cards (built and checked with software rendering only)
