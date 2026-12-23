@@ -12,8 +12,18 @@ const ATTACKS = {
   toss: ['lampwright', 5, { reload: 0, scared: 99 }],
   flash: ['lampwright', 2.2, { reload: 99, scared: 0 }],
   slam: ['ruinbound', 2.8, {}],
+  roll: ['drumlin', 6, {}],
+  swing: ['floeguard', 2.4, {}],
+  tongue: ['padcroak', 5, { flopWait: 99 }],
+  flop: ['padcroak', 2.2, { flopWait: 0 }],
+  bloom: ['nightbloom', 5, {}],
+  tremble: ['dunedelver', 1, {}],
+  gust: ['galewing', 4, {}],
+  beam: ['prismsnail', 6, { flashIn: 99 }],
+  burst: ['prismsnail', 2.2, { flashIn: 0 }],
+  stomp: ['geodling', 2, {}],
 };
-const { width, height } = size('400x300'), out = flags.out ?? 'shots/windups', as = (flags.as ?? 'color').split(','), rows = names.length ? names : Object.keys(ATTACKS);
+const { width, height } = size('400x300'), out = flags.out ?? 'shots/windups', as = (flags.as ?? 'color').split(','), rows = names.length ? names : Object.keys(ATTACKS).slice(0, 6);
 const see = (flags.see ?? '-0.02,0.12,0.25,0.5,0.62,0.7').split(',').map(Number), [x, z] = (flags.at ?? '-17.4,5').split(',').map(Number);
 const browser = await openBrowser(), queue = rows.map((row, i) => ({ row, i }));
 const worker = async () => {
@@ -32,7 +42,7 @@ const worker = async () => {
       e.heading = H + Math.PI; e.rouse(0);
       const home = e.pos.clone();
       for (let i = 0; i < 2400; i++) {
-        if (began === null && !e.attacking) { Object.assign(e, i > 150 ? set : { reload: 9, hunger: 9, scared: 9, wait: 9 }); if (i === 151) e.wait = 0; e.pos.x = home.x; e.pos.z = home.z; e.vel.set(0, 0, 0); }
+        if (began === null && !e.attacking) { Object.assign(e, i > 150 ? set : { reload: 9, hunger: 9, scared: 9, wait: 9, flopWait: 9, flashIn: 9 }); if (i === 151) e.wait = 0; e.pos.x = home.x; e.pos.z = home.z; e.vel.set(0, 0, 0); }
         tick();
         if (e.attacking) { began = t; return true; }
       }
