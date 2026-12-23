@@ -65,7 +65,8 @@ export const glasswood: MapDef = {
   skin: {
     dress: {
       ground: { color: FLOOR, late: rising(-0.6) },
-      cliffs: ROCK, stone: STONES, canyon: DEEP,
+      cliffs: { ...ROCK, sunk: false }, // the walls of the cave stand in plain sight
+      stone: STONES, canyon: DEEP,
       paving: { ...DUSTY, color: `${DUSTY.color}{ float l = dot(diffuseColor.rgb, vec3(0.333)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.22, 1.24, 1.30)*l, 0.86); }` },
       machines: { ground: 0.25, rim: 0.4 },
     },

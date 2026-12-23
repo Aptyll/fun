@@ -10,3 +10,16 @@ everyone, counts who helped and thanks them. What happens is up to each event: o
 - **For others:** `events.now` (or null), `events.on('announced' | 'began' | 'ended', ...)`, `events.helped(who, amount)`. `goals()` says what there is to do and which places to avoid.
 - **Shaders:** make effects when the event is created, hidden, so the first one does not freeze the picture. No new lights: see docs/PERFORMANCE.md.
 - **Try it:** `?event=<id>` begins one a few seconds after the start. With `?debug`, O begins any.
+
+- **The picture:** `view` moves the camera a little and steps it back, for things too big for the usual frame.
+
+## The Wandering Hill
+
+A stone giant with a maple on its back (`src/events/hill/`, model `tools/blender/hill.py`, sounds `tools/sounds/hill.py`). It climbs over the edge of the land, crosses it
+from clearing to clearing and goes home the same way, about four minutes in all. It harms nobody until someone strikes one of the pink crystals that hurt it.
+
+- **Crystals:** four on its limbs, then one on its back that can only be reached once the others are gone. Each that breaks puts it on its knees for some seconds, in which it takes half as much again, and gives everyone there some health. It keeps the damage when it is left alone, also when the player falls and comes back.
+- **Blows:** a stomp with a ring that starts just outside sword reach, a sweep of the hand (after the first crystal), boulders shaken off its back (after the second, or at anyone far away).
+- **Where:** it only fights in a clearing (`room` in `WAYS`, tuning.ts); on the road it just walks on. `WAYS` also decides on which maps it lives: for now the Amber Cliffs. A way needs about 3 m of free ground on either side in a clearing, and an edge without a ledge below it to climb over.
+- **Body:** four limbs stand on the ground and step one after another, the body follows them (`body.ts`). A move takes a limb over by setting `held`.
+- **Numbers:** `tuning.ts`. Measure with `node tools/hill.mjs [--skill=0.7] [--helpers=3] [--gear=3]`.

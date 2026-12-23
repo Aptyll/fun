@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CombatFx } from '../world/combatfx';
+import { cards, changing, roaming } from '../world/cards';
 import { additive, painted } from '../world/fx';
 import type { Pipeline } from '../render/pipeline';
 import { floorAt } from '../game/ground';
@@ -25,9 +26,9 @@ const EMBERS = 320;
 /** Embers shed by the hero, and the glow of the two eyes under the hood. Both burn brighter in a fight. */
 export class SpiritFire {
   readonly group = new THREE.Group();
-  private at = new THREE.InstancedBufferAttribute(new Float32Array(EMBERS * 4).fill(-99), 4).setUsage(THREE.DynamicDrawUsage); // position, birth
-  private go = new THREE.InstancedBufferAttribute(new Float32Array(EMBERS * 4), 4).setUsage(THREE.DynamicDrawUsage); // velocity, life
-  private eyes = new THREE.InstancedBufferAttribute(new Float32Array(6), 3).setUsage(THREE.DynamicDrawUsage);
+  private at = changing(EMBERS, 4, -99); // position, birth
+  private go = changing(EMBERS); // velocity, life
+  private eyes = changing(2, 3);
   private heat = { value: 0 };
   private life = { value: 1 };
   private next = 0;
@@ -35,13 +36,7 @@ export class SpiritFire {
   private seed = 1;
 
   constructor(pipe: Pipeline) {
-    const q = new THREE.PlaneGeometry(1, 1), quads = (count: number, attrs: Record<string, THREE.InstancedBufferAttribute>) => {
-      const g = new THREE.InstancedBufferGeometry();
-      g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.instanceCount = count;
-      for (const [k, a] of Object.entries(attrs)) g.setAttribute(k, a);
-      return g;
-    };
-    const embers = new THREE.Mesh(quads(EMBERS, { aAt: this.at, aGo: this.go }), additive(pipe,
+    const embers = roaming(cards({ aAt: this.at, aGo: this.go }), additive(pipe,
       /* glsl */ `attribute vec4 aAt, aGo; uniform float uTime; varying float vK; varying vec2 vQ; void main(){ vQ=position.xy; float a=uTime-aAt.w, k=a/aGo.w; vK=k;
         float h=fract(aAt.w*91.7+aGo.x*13.1); vec3 p=aAt.xyz+aGo.xyz*(1.0-exp(-a*1.8))/1.8+vec3(0.,0.42,0.)*a*a;
         p+=vec3(sin(a*5.0+h*40.0),0.,cos(a*4.3+h*31.0))*0.09*a+vec3(-0.35,0.,0.15)*a*a*0.5;
@@ -49,11 +44,10 @@ export class SpiritFire {
         vec4 v=viewMatrix*vec4(p,1.); v.xy+=position.xy*s*vec2(1.0,1.5); gl_Position=projectionMatrix*v; }`,
       /* glsl */ `varying float vK; varying vec2 vQ; void main(){ float r=length(vQ)*2.0, d=exp(-r*r*9.0)*2.2+pow(max(0.,1.-r),2.0)*0.5;
         gl_FragColor=vec4(mix(vec3(1.0,0.42,0.08),vec3(1.0,0.11,0.01),smoothstep(0.0,0.6,vK))*d*(1.0-vK*0.75)*2.4*softDepth(0.04),1.0); }`));
-    const glow = new THREE.Mesh(quads(2, { aAt: this.eyes }), additive(pipe,
+    const glow = roaming(cards({ aAt: this.eyes }), additive(pipe,
       /* glsl */ `attribute vec3 aAt; varying vec2 vQ; uniform float uHeat; void main(){ vQ=position.xy*2.0; vec4 v=viewMatrix*vec4(aAt,1.); v.xyz-=normalize(v.xyz)*0.05;
         v.xy+=position.xy*(0.30+0.16*uHeat); gl_Position=projectionMatrix*v; }`,
       /* glsl */ `varying vec2 vQ; uniform float uHeat, uLife; void main(){ float r=length(vQ); gl_FragColor=vec4(vec3(1.0,0.56,0.12)*(exp(-r*r*34.0)*0.7+pow(max(0.,1.-r),3.0)*0.10)*(0.6+uHeat*1.0)*uLife*softDepth(0.03),1.0); }`, { uHeat: this.heat, uLife: this.life }));
-    embers.frustumCulled = glow.frustumCulled = false;
     this.group.add(embers, glow);
   }
 

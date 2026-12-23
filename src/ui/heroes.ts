@@ -2,9 +2,10 @@ import { choices, type HeroClass } from '../classes/classes';
 import { become, playing } from '../classes/who';
 import { any } from '../game/save';
 import { url } from '../world/files';
-import { close, open } from './screens';
+import { addStyle } from './dom';
+import { panel } from './panel';
 
-const CSS = `
+addStyle(`
 [data-screen='heroes'] .ui-panel { width: min(100%, calc(56px + var(--n) * 250px)); }
 [data-screen='heroes'] .ui-choices { gap: 10px; align-items: stretch; margin-bottom: 14px; }
 [data-screen='heroes'] .ui-choices .ui-item { flex: 1 1 0; display: grid; grid-template-rows: auto auto 1fr auto; align-content: start; padding: 14px 12px 12px; }
@@ -13,7 +14,7 @@ const CSS = `
 [data-screen='heroes'] b { font: 400 29px/1.1 var(--display); }
 [data-screen='heroes'] .about { margin: 6px 0 10px; color: var(--ink-soft); font-size: 17px; line-height: 1.25; text-wrap: balance; }
 [data-screen='heroes'] .state { color: var(--gold); font-size: 17px; }
-[data-screen='heroes'] .ui-choices .ui-item:focus-visible, [data-screen='heroes'] .ui-item:focus-visible .about { color: var(--ink); }`;
+[data-screen='heroes'] .ui-choices .ui-item:focus-visible, [data-screen='heroes'] .ui-item:focus-visible .about { color: var(--ink); }`);
 
 /** More than one hero to choose from. */
 export const several = () => choices().length > 1;
@@ -23,19 +24,11 @@ const card = (c: HeroClass) => `<button class="ui-item" data-hero="${c.id}" aria
 
 /** The screen where a player chooses whom to play. Each hero keeps their own gear and progress. `stay` runs when it is the one already here. */
 export function heroes(stay: () => void) {
-  const root = document.createElement('section'), all = choices();
-  root.dataset.screen = 'heroes';
-  root.className = 'ui-dim';
-  root.setAttribute('aria-label', 'Choose a hero');
+  const all = choices(), { root, leave, show } = panel('heroes', 'Choose a hero', `<div class="ui-choices" role="group" aria-label="Heroes">${all.map(card).join('')}</div>`);
   root.style.setProperty('--n', `${all.length}`);
-  root.innerHTML = `<style>${CSS}</style><div class="ui-panel"><h2 class="ui-heading">Choose a hero</h2>
-    <div class="ui-choices" role="group" aria-label="Heroes">${all.map(card).join('')}</div>
-    <div class="ui-list"><button class="ui-item" data-back>Back</button></div></div>`;
-  const leave = () => { close(root); root.remove(); };
-  root.querySelector<HTMLElement>('[data-back]')!.onclick = leave;
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-hero]')) b.onclick = () => {
     const c = all.find(({ id }) => id === b.dataset.hero)!;
     if (c.id === playing) { leave(); stay(); } else become(c.id);
   };
-  open(root, { back: leave });
+  show();
 }

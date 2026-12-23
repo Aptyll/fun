@@ -17,6 +17,10 @@ a flame that loops and two scorch marks as heat, cover and light. `src/world/pai
 - A drawing belongs to one hero (the practice yard has a second one), stops in `clear()`, and is hidden while nothing burns.
 - `FireRings.raise` stands flames in a circle, `Swirls.start` lays streaks on the ground, and `stir`, `spikes` and `strand` below do the rest.
 
+- **Marks and their answers** (`src/world/touchfx.ts`): alight is flames on the shoulders, held is three ropes of light, marked is a star overhead with turning arcs below. Each answer breaks the mark's own picture. Forty enemies are one draw call; in a crowd the answers get simpler, not smaller.
+- **Signs of the Heart** (`src/hero/heartfx.ts`): a small fire that lasts as long as what it announces, each in its own place: momentum on the blade, rhythm circling the waist, overflow above the shoulders, rooted at the feet, in the thick between him and his enemies. `Heart.signs` says which are on. A new one needs a place nothing else uses.
+- **Pictures on the ability screen** (`public/hud/choices/<id>.webp`, `heart.webp`) come from `python3 tools/textures/make_choices.py`. A new choice needs one there. They must read at 48 pixels and in grey.
+
 `node tools/abilities.mjs [--quiet] [--steps=4] [sweep ...]` draws them. `--quiet` keeps enemies asleep.
 
 ## What to call (`CombatFx`)
