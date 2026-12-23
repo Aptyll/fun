@@ -23,6 +23,7 @@ import { Fall } from './game/fall';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
+import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { Touch } from './input/touch';
 import { HealthBar } from './ui/healthbar';
@@ -150,6 +151,9 @@ async function start() {
 
   // --- input: every device reports to `input`, and the game reads from it
   const input = new Input();
+  const gamepad = new GamepadSource(input);
+  gamepad.rumble.listen(fight);
+  input.add(gamepad);
   const slots: Partial<Record<Action, Move>> = { dodge: 'roll', skill1: 'whirl', skill2: 'leap', skill3: 'wave' };
   input.add(new Touch(input, canvas, (a) => (slots[a] ? hero.ready(slots[a]) : 1)));
   input.add(new Desktop(input, canvas, camera));
@@ -300,6 +304,7 @@ async function start() {
   menuSounds();
   const action = new ActionSounds(hero, fight);
   const music = new Music();
+  gamepad.onPress = () => mixer.wake();
   if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, combat, get props() { return props; }, mixer, music, sounds, action, input, get world() { return world; }, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);

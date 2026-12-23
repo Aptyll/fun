@@ -79,7 +79,8 @@ export class Mixer {
     this.noteTimer = window.setTimeout(() => { n.style.opacity = '0'; }, 1300);
   }
 
-  private wake() {
+  /** Call when the player did something. A controller press has no page event of its own, so it calls this directly. */
+  wake() {
     if (this.muted || document.hidden) return;
     const ctx = this.ctx ?? this.build();
     clearTimeout(this.freezing);
