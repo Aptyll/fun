@@ -3,12 +3,14 @@ export interface Pose {
   hip: number[]; hipR: number[]; spine: number[]; head: number[];
   armL: number[]; armR: number[]; wristL: number[]; wristR: number[]; elbow: number[];
   footL: number[]; footR: number[]; knees: number[]; tail: number[];
+  /** 0 to 1 for each hand (left, right): goes along with the head instead of the chest, for hands on a face. */
+  ride: number[];
 }
 export type Part = keyof Pose;
 const REST: Pose = {
   hip: [0, 0, 0], hipR: [0, 0, 0], spine: [0.02, 0, 0], head: [0, 0, 0],
   armL: [0.30, -0.88, 0.10], armR: [0.30, -0.88, 0.10], wristL: [0, 0, 0], wristR: [0, 0, 0], elbow: [0, 0],
-  footL: [0, 0, 0, 0], footR: [0, 0, 0, 0], knees: [0], tail: [0, 0],
+  footL: [0, 0, 0, 0], footR: [0, 0, 0, 0], knees: [0], tail: [0, 0], ride: [0, 0],
 };
 export const PARTS = Object.keys(REST) as Part[];
 export const rest = (): Pose => Object.fromEntries(PARTS.map((k) => [k, [...REST[k]]])) as unknown as Pose;
@@ -58,12 +60,14 @@ export const GESTURES = {
 export type Gesture = keyof typeof GESTURES;
 
 /** Ways to be that last until told otherwise. */
-export type Stance = 'stand' | 'sit' | 'kneel' | 'knead' | 'sweep' | 'warm' | 'read';
+export type Stance = 'stand' | 'sit' | 'kneel' | 'kneelboth' | 'knead' | 'sweep' | 'warm' | 'read';
 export interface Habit extends Omit<Move, 'length' | 'keys'> { key: Omit<Key, 't'> }
 /** `sit` is on something a third of a leg high; Villager lowers or raises it. */
 export const STANCES: Record<Exclude<Stance, 'stand'>, Habit> = {
   sit: { key: { hip: [0, -0.58, -0.10], hipR: [-0.06, 0, 0], spine: [0.14, 0, 0], footL: [0.10, 0, 0.62, -0.10], footR: [0.06, 0, 0.56, 0], knees: [0.12], armL: 'lap', armR: 'lap' } },
   kneel: { key: { hip: [0, -0.50, 0.02], spine: [0.08, 0, 0], footL: [0.05, 0, 0.42, 0], footR: [0.02, 0.0, -0.58, 1.25], knees: [0.10] } },
+  /** On both knees, for whoever wears a long skirt. */
+  kneelboth: { key: { hip: [0, -0.52, -0.05], spine: [0.10, 0, 0], footL: [0, -0.02, -0.62, 1.4], footR: [0, -0.02, -0.62, 1.4], knees: [0.05], armL: 'lap', armR: 'lap' } },
   knead: { key: { spine: [0.24, 0, 0], head: [0.18, 0, 0], armL: [-0.12, -0.52, 0.62], armR: [-0.12, -0.52, 0.62] }, shake: [['spine', 0, 0.07, 0.75], ['armL', 2, 0.08, 0.75], ['armR', 2, 0.08, 0.75], ['armL', 1, 0.05, 0.75], ['armR', 1, 0.05, 0.75]] },
   sweep: { key: { spine: [0.16, 0, 0], head: [0.14, 0, 0], armL: [-0.20, -0.34, 0.56], armR: [-0.05, -0.62, 0.52] }, shake: [['spine', 1, 0.24, 0.6], ['armL', 0, 0.10, 0.6], ['armR', 0, 0.14, 0.6]] },
   warm: { key: { spine: [0.12, 0, 0], head: [0.10, 0, 0], armL: [-0.06, -0.38, 0.72], armR: [-0.06, -0.38, 0.72], wristL: [0.5, 0, 0], wristR: [0.5, 0, 0] }, shake: [['wristL', 1, 0.14, 0.9], ['wristR', 1, 0.14, 0.9]] },

@@ -128,6 +128,8 @@ export class Body {
     this.inv.copy(world).invert();
     for (const [n, s] of SIDES) {
       const arm = this.hang(`arm${n}`, chest.q), want = p[`arm${n}`], hand = J[`hand${n}`], goal = a6.set(want[0] * s, want[1], want[2]).multiplyScalar(this.arm).applyQuaternion(chest.q).add(arm.pos), { to, share } = this.reach[n];
+      const ride = p.ride[s > 0 ? 0 : 1];
+      if (ride > 0) goal.lerp(a7.set(want[0] * s, want[1], want[2]).multiplyScalar(this.arm).add(arm.rest).sub(head.rest).applyQuaternion(head.q).add(head.pos), ride);
       if (share > 0) goal.lerp(a7.copy(to).applyMatrix4(this.inv), share);
       // elbows hang down, out and a little back; `elbow` lifts them outwards
       const lift = p.elbow[s > 0 ? 0 : 1], pole = a8.set(s * (0.35 + lift), -0.75 + lift * 0.6, -0.55).applyQuaternion(chest.q).normalize();
@@ -152,7 +154,7 @@ export class Body {
       const brow = this.hang(`brow${n}`, q2.copy(head.q).multiply(q1.setFromEuler(e1.set(0, 0, -s * f.tilt))));
       brow.pos.add(a1.set(0, (f.brow - wink * 0.25) * r, 0).applyQuaternion(head.q));
       const mouth = this.hang(`mouth${n}`, head.q);
-      mouth.pos.add(a1.set(s * Math.abs(f.smile) * r * 0.20, f.smile * r * 0.62, -Math.max(0, f.smile) * r * 0.10).applyQuaternion(head.q));
+      mouth.pos.add(a1.set(s * Math.max(0, f.smile) * r * 0.55, f.smile * r * (f.smile > 0 ? 0.95 : 0.7), Math.max(0, f.smile) * r * 0.06).applyQuaternion(head.q));
     }
     this.hang('jaw', q2.copy(head.q).multiply(q1.setFromEuler(e1.set(f.jaw * 0.42, 0, 0))));
     this.tail.forEach((_, i) => this.hang(`tail${i}`, q2.copy(this.tail[i].up!.q).multiply(q1.setFromEuler(e1.set(p.tail[0] * (i ? 1 : 0.5), p.tail[1] * (0.4 + i * 0.35), 0)))));

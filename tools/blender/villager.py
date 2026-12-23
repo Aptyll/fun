@@ -158,7 +158,7 @@ class Villager:
         if k > 0:
             w = {"head": 1 - k, "neck": k}
         for n, s in SIDES:
-            c = 0.55 * smooth(1 - (V(p) - self.at("mouth" + n)).length / 0.085)
+            c = 0.96 * smooth(1.12 - (V(p) - self.at("mouth" + n)).length / 0.085)  # all of it at the corner itself, so the line of the mouth stays on the fur
             if c > 0.01:
                 w = {b: v * (1 - c) for b, v in w.items()}
                 w["mouth" + n] = c
@@ -251,12 +251,28 @@ class Villager:
                 o.location = (0, 0, 0)
             whole = group("body", parts)
             whole.select_set(True)
+            for kind in ("color", "orm"):
+                bleed(bpy.data.images[f"{self.name}_{kind}"])
             im = bpy.data.images[self.name + "_orm"]
             im.scale(res // 2, res // 2)
             im.pack()
         os.makedirs(kit.OUT, exist_ok=True)
         self.write()
         bake(self.name, parts, res, spp=8, emissive=False, draft=draft, attributes=True, settle=back)
+
+
+def bleed(im):
+    """Fills the empty places of an atlas with the nearest paint. Left black, they would shine through at every edge once the picture is made smaller."""
+    from scipy.ndimage import distance_transform_edt
+    w, h = im.size
+    px = np.empty(w * h * 4, np.float32)
+    im.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    empty = px[..., :3].max(2) < 1e-4
+    px = px[tuple(distance_transform_edt(empty, return_distances=False, return_indices=True))]
+    im.pixels.foreach_set(px.ravel())
+    im.update()
+    im.pack()
 
 
 _fur, _cloth = fur, cloth

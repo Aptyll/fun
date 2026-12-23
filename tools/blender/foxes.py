@@ -44,7 +44,7 @@ def head(v, C, z, child=False):
             r = w * max(0.0, 1 - q) ** 0.72 * (1 + 0.55 * q)
             return e - d * 0.22 + d * 1.77 * q + V((s * r * th * 0.95 + s * 0.010 * z, -0.018 * z + 0.055 * z * (1 - th * th) * (1 - q * 0.8), 0))
         v.add(sheet(shell, 8, 7, "fur", 0.020 * z), v.ear(n), 0.8)
-        v.add(sheet(lambda a, q, sh=shell: sh(0.5 + (a - 0.5) * 0.66, 0.05 + 0.72 * q) + V((0, -0.013 * z, 0)), 5, 5, "cream", 0.006 * z), v.ear(n), 1)
+        v.add(sheet(lambda a, q, sh=shell: sh(0.5 + (a - 0.5) * 0.66, 0.05 + 0.72 * q) + V((0, -0.020 * z, 0)), 5, 5, "cream", 0.006 * z), v.ear(n), 1)
         v.add(tufts([(k(s * (0.185 - 0.012 * i), -0.030 + 0.03 * i, -0.060 - 0.042 * i), (s * 0.95, 0.12, -0.62 - 0.35 * i), (0.115 - 0.012 * i) * z, 0.040 * z) for i in range(3)], "cream"), v.face)
         w = v.at("brow" + n)
         v.add(tube([w + V((-s * 0.032, -0.006, 0.008)) * z, w + V((0, -0.004, 0.014)) * z, w + V((s * 0.032, 0.014, 0.002)) * z], [0.009 * z, 0.012 * z, 0.006 * z], "dark", 8, subdiv=3), "brow" + n)
