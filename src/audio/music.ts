@@ -3,12 +3,18 @@ import { mixer } from './mixer';
 import score from './score.json';
 
 /**
- * The score. Two exploration pieces take turns with a stretch of quiet between them. A fight interrupts on the next beat,
+ * The score. Exploration pieces take turns with a stretch of quiet between them, each map with its own. A fight interrupts on the next beat,
  * plays an opening and then a loop for as long as it lasts, and leaves at the end of a bar through an ending in the
  * exploration key, under which the interrupted piece returns from the start of the section it was in.
  * Volume, mute and pausing belong to the mixer. All music is written by tools/music, which also writes score.json.
  */
-const PIECES = ['amber_road', 'above_the_mist'] as const;
+type Piece = 'amber_road' | 'above_the_mist' | 'first_light';
+/** What each map plays while the hero explores, by the map's id. The first is its theme and greets every arrival. Nothing downloads before its turn. */
+const WALKS: Record<string, readonly Piece[]> = {
+  bellfrost: ['first_light', 'above_the_mist'],
+};
+const ELSEWHERE: readonly Piece[] = ['amber_road', 'above_the_mist']; // the first map, and maps without a theme of their own
+const ARRIVE = 1.5; // seconds between stepping out of a teleporter and the new map's theme
 const VOLUME = 0.7; // the files are mastered quietly (-20 LUFS) to leave room for combat sounds
 const REST: [number, number] = [14, 30]; // seconds of quiet between pieces
 const RETRY = 20; // seconds before another go when a piece will not load
@@ -24,13 +30,14 @@ type Suite = 'sparks_on_the_road' | 'the_gatewarden' | 'one_flame';
 const SCENES = { ending: 'one_flame' } as const;
 interface Tapes { under: AudioBuffer; over: AudioBuffer | null }
 interface Voice { src: AudioBufferSourceNode; gain: GainNode }
-type Piece = (typeof PIECES)[number];
 
 const cueOf = (suite: Suite, name: string) => (score[suite] as Record<string, Cue>)[name];
 
 export class Music {
   private ctx: AudioContext | null = null;
   private out!: GainNode;
+  private pieces = ELSEWHERE;
+  private leg = 0; // counts changes of map, so a slow download can tell it is no longer wanted
   private next = 0;
   private failures = 0;
 
@@ -63,6 +70,18 @@ export class Music {
   }
 
   // ------------------------------------------------------------------ what the game calls
+
+  /** The hero is on this map now. Changes the exploration music if the map has its own. Call it on arrival, and before the first sound. */
+  visit(map: string) {
+    const pieces = WALKS[map] ?? ELSEWHERE;
+    if (pieces === this.pieces) return;
+    this.pieces = pieces;
+    this.next = this.failures = 0;
+    this.leg++;
+    if (!this.ctx) return; // nothing has sounded yet
+    this.setAside(this.ctx.currentTime);
+    void this.play(ARRIVE);
+  }
 
   /** How dangerous it is right now, 0 to 1. Call every frame while an enemy hunts the hero: .3 for one that noticed, 1 for a pack. */
   fight(heat: number) { this.heat = Math.max(this.heat, Math.min(1, heat)); }
@@ -262,19 +281,21 @@ export class Music {
 
   /** Plays the next piece after `rest` seconds. One is decoded at a time: decoded audio is large. */
   private async play(rest = 0) {
-    const ctx = this.ctx!, piece = PIECES[this.next];
+    const ctx = this.ctx!, piece = this.pieces[this.next], leg = this.leg;
     this.walk = null;
     try {
       const tape = await this.fetchTape(piece);
+      if (leg !== this.leg) return; // the hero has moved on
       this.failures = 0;
-      this.next = (this.next + 1) % PIECES.length;
+      this.next = (this.next + 1) % this.pieces.length;
       this.walk = { piece, tape, from: 0, voice: null, first: 0, left: 0 };
       if (this.loop || this.staged) return; // a fight or scene began meanwhile and will hand over to it
       this.sound(ctx.currentTime + Math.max(rest, SOON), 0);
       void this.fetchSuite('sparks_on_the_road'); // quietly, so the first fight does not wait for it
     } catch (e) {
+      if (leg !== this.leg) return;
       console.warn('Music could not load', e); // the game is fine without it
-      if (++this.failures < 3) setTimeout(() => void this.play(), RETRY * 1000);
+      if (++this.failures < 3) setTimeout(() => { if (leg === this.leg) void this.play(); }, RETRY * 1000);
     }
   }
 

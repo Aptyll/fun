@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { onSetting, settings } from '../game/settings';
 
 /** Things a player can ask for. Skills are slots: whoever binds one decides what it does. */
-export type Action = 'attack' | 'dodge' | 'skill1' | 'skill2' | 'skill3' | 'interact' | 'inventory' | 'map' | 'pause';
+export type Action = 'attack' | 'dodge' | 'skill1' | 'skill2' | 'skill3' | 'interact' | 'inventory' | 'map' | 'forms' | 'pause';
 export type Device = 'desktop' | 'gamepad';
 
 /** One way to play. Directions are on the ground: x to the right of the screen, z towards the player, length 0 to 1. */
@@ -20,7 +20,7 @@ export interface Source {
   reset(): void;
 }
 
-const MENU: ReadonlySet<Action> = new Set<Action>(['inventory', 'map', 'pause']); // these still work while a menu is open
+const MENU: ReadonlySet<Action> = new Set<Action>(['inventory', 'map', 'forms', 'pause']); // these still work while a menu is open
 
 /** What the player wants, whichever device it came from. Devices report here and the game reads from here. */
 export class Input {
