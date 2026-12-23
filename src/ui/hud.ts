@@ -25,14 +25,17 @@ export interface Slot {
   name: string;
   does: string;
 }
-const ICONS: Record<Role, string> = { around: 'around', arrive: 'arrive', ahead: 'ahead', guard: 'guard', call: 'call', dodge: 'dodge' };
-/** What an ability does without a form. */
+/** What each role does, for the words under the mouse. */
 const DOES: Record<Role, string> = {
-  around: 'Strikes everything around you.', arrive: 'Jump to where you aim and strike as you land.', ahead: 'Sends fire straight ahead, through every enemy in its way.',
-  guard: 'Catches blows for a moment and answers with fire.', call: 'Calls down a star where you aim. It lands after a moment.', dodge: 'Out of the way. Blows pass through you at first.',
+  around: 'Strikes everything around you.',
+  arrive: 'Jump to where you aim and strike as you land.',
+  ahead: 'Sends fire straight ahead, through every enemy in its way.',
+  guard: 'Catches blows for a moment and answers with fire.',
+  call: 'Calls down a star where you aim. It lands after a moment.',
+  dodge: 'Out of the way. Blows pass through you at first.',
 };
-/** The hero's abilities in the order of their keys, the dodge last. */
-export const slots = (list: AbilityInfo[]): Slot[] => list.map(({ move, name, role }, i) => ({ move, name, use: role === 'dodge' ? 'dodge' : `skill${i + 1}` as Action, icon: ICONS[role], does: DOES[role] }));
+/** A class's abilities in the order of their keys, the dodge last. Pictures go by role until a class brings its own. */
+export const slots = (list: AbilityInfo[]): Slot[] => list.map(({ move, name, role }, i) => ({ move, name, icon: role, does: DOES[role], use: role === 'dodge' ? 'dodge' : `skill${i + 1}` as Action }));
 
 /** Places in the frame, in pixels from its top left. The same numbers are in tools/blender/hud.py. */
 const L = { w: 820, h: 184, orb: [132, 104, 52], slots: [218, 57, 54, 9, 14], rail: 46 } as const;
@@ -44,7 +47,7 @@ const mouse = (b: string) => `<svg width="13" height="16" viewBox="0 0 13 16" fi
 /** Names that fit the plate: "Caps Lock" becomes "CL". */
 const short = (name: string) => (name.length <= 5 ? name : name.includes(' ') ? name.split(' ').map((w) => w[0]).join('') : name.slice(0, 4));
 
-interface Place { slot: Slot; root: HTMLElement; shade: HTMLElement; left: HTMLElement; key: HTMLElement; glint: HTMLElement; ready: number; said: string; pressed: number }
+interface Place { slot: Slot; root: HTMLElement; shade: HTMLElement; left: HTMLElement; key: HTMLElement; glint: HTMLElement; ready: number; swept: string; said: string; pressed: number }
 
 const div = (cls: string, parent: HTMLElement) => { const d = document.createElement('div'); d.className = cls; parent.append(d); return d; };
 
@@ -59,7 +62,7 @@ export class Hud {
   private bars: HTMLElement[];
   private level: HTMLElement;
   private grown = NaN; private ahead = NaN; // level and experience on screen as one number, such as 2.4; `ahead` gets there first
-  private drawn = '';
+  private drawn = ''; private told = '';
   private size = 1;
   private at = { x: -1, y: -1, since: 0 }; private over = -1; // what the mouse rests on
 
@@ -86,7 +89,7 @@ export class Hud {
       p.style.top = `${sy}px`;
       icon.alt = ''; icon.src = art(slot.icon);
       p.append(icon);
-      return { slot, root: p, shade: div('shade', p), glint: div('glint', p), left: div('left', p), key: div('key', p), ready: NaN, said: '', pressed: 0 };
+      return { slot, root: p, shade: div('shade', p), glint: div('glint', p), left: div('left', p), key: div('key', p), ready: NaN, swept: '', said: '', pressed: 0 };
     });
     const xp = div('xp', root);
     xp.innerHTML = '<i></i><i></i>';
@@ -166,7 +169,8 @@ export class Hud {
     p.root.classList.toggle('dry', known && !hero.affords(move));
     p.root.classList.toggle('fresh', hero.forms.fresh === move);
     if (r !== p.ready) {
-      if (known) p.shade.style.setProperty('--r', r.toFixed(3));
+      const swept = (Math.round(r * 400) / 400).toFixed(4); // steps of about half a pixel along the edge of an icon
+      if (known && swept !== p.swept) p.shade.style.setProperty('--r', p.swept = swept);
       if (r === 1 && p.ready < 1 && known && !settings.calm && move !== 'roll') p.glint.style.animation = 'none', void p.glint.offsetWidth, p.glint.style.animation = 'hud-glint .5s ease-out';
       if (known && r < p.ready - 0.2) p.root.style.animation = 'none', void p.root.offsetWidth, p.root.style.animation = 'hud-press .18s ease-out';
       else if (r === 1) p.root.style.animation = '';
@@ -198,8 +202,8 @@ export class Hud {
     } else if (this.over >= 0) over = this.over === -1 ? -1 : -2; // moving on: hide until it rests again
     if (over < 0) { if (this.over >= 0) this.tip.classList.remove('on'); this.over = -1; return; }
     const html = this.words(over);
-    if (over !== this.over || this.tip.innerHTML !== html) {
-      this.tip.innerHTML = html;
+    if (over !== this.over || this.told !== html) {
+      this.tip.innerHTML = this.told = html;
       const z = settings.textSize, w = this.tip.offsetWidth * z, mid = innerWidth / 2 + ((over < 100 ? parseFloat(this.places[over].root.style.left) + 27 : over === 100 ? ox : over === 101 ? L.w - ox : L.w / 2) - L.w / 2) * size;
       this.tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, mid - w / 2)) / z}px`;
     }

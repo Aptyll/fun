@@ -344,6 +344,7 @@ async function start() {
         renderer,
         scene,
         scenes: { opening, ending: ending(() => lamp) } as Record<string, Script>,
+        scoreBoss,
         set,
         settings,
         sounds,

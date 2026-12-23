@@ -15,6 +15,7 @@ const SCENES = {
   // each piece from end to end, for listening
   sparks: { from: 27, seconds: 90, script: [[3, 1], [70, 0], [70.1, 'won']] },
   gatewarden: { from: 27, seconds: 184, script: [[0.5, 'near'], [3, 'start'], [53, 2], [100, 3], [147, 'calm']] },
+  snuffer: { boss: 'snuffer', from: 27, seconds: 208, script: [[0.5, 'near'], [3, 'start'], [56, 2], [57, 'light 0'], [66, 'light 0.33'], [74, 'light 0.67'], [82, 'light 1'], [104, 3], [105, 'light 0'], [112, 'light 0.33'], [118, 'light 1'], [147, 'calm'], [147.1, 'prepare'], [158, 'ending']] }, // and into the ending
   ending: { from: 27, seconds: 80, script: [[1, 'prepare'], [5, 'ending']] },
   skipped: { from: 27, seconds: 50, script: [[1, 'prepare'], [5, 'ending'], [21, null]] },
   bellfrost: { from: 27, seconds: 60, script: [[8, 'to bellfrost'], [34, 0.5], [40, 0], [40.1, 'won']] }, // the map's own theme takes over, a fight interrupts it, and it returns
@@ -26,7 +27,7 @@ const page = await browser.newPage();
 page.on('console', (m) => { if (m.type() !== 'debug') console.log(`[${m.type()}]`, m.text()); });
 page.on('pageerror', (e) => { console.log('[pageerror]', e.message); process.exitCode = 1; });
 await page.goto(`${flags.url ?? 'http://localhost:5173/'}credits.html`);
-const [log, data] = await page.evaluate(async ({ from, seconds, script }) => {
+const [log, data] = await page.evaluate(async ({ from, seconds, script, boss = 'gatewarden' }) => {
   const RATE = 48000, STEP = 0.1;
   const ctx = new OfflineAudioContext(2, seconds * RATE, RATE), log = [];
   Object.defineProperty(ctx, 'state', { value: 'running' }); // it pauses for every step of the script, which the game must not notice
@@ -63,8 +64,8 @@ const [log, data] = await page.evaluate(async ({ from, seconds, script }) => {
       else if (what === 'won') music.won();
       else if (what === 'fall') { heat = 0; heard.death({ target: { side: 'hero' } }); }
       else if (typeof what === 'number' && what <= 1) heat = what;
-      else music.gatewarden(what);
-      if (what === 'near') await music.tapes.the_gatewarden;
+      else String(what).startsWith('light ') ? music.bossLight(+what.slice(6)) : music.bossFight(boss, what);
+      if (what === 'near') await (boss === 'snuffer' ? music.tapes.the_great_snuffer : music.tapes.the_gatewarden);
       await new Promise((r) => setTimeout(r, 0));
     }
     if (heat) music.fight(heat);

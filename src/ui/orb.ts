@@ -50,6 +50,7 @@ export class Orb {
   private slosh = 0;       // how much the surface rocks after a change
   private flash = 0;
   private fog: CanvasPattern | null = null;
+  private empty = document.createElement('canvas'); private glass = document.createElement('canvas'); // what never changes behind and in front of the liquid, drawn once per size
   private due = 0;         // seconds until the next drawing
 
   /** `r`: radius in CSS pixels at full size. */
@@ -60,8 +61,32 @@ export class Orb {
   }
 
   resize(scale: number) {
-    this.view.width = this.view.height = Math.round(this.r * 2 * scale);
+    const S = Math.round(this.r * 2 * scale);
+    if (S === this.view.width && S === this.view.height) return; // a new canvas is never square
+    for (const c of [this.view, this.empty, this.glass]) c.width = c.height = S;
+    this.blow(S);
     this.due = 0;
+  }
+
+  /** Paints the empty ball and the glass in front. */
+  private blow(S: number) {
+    const r = S / 2;
+    let g = this.empty.getContext('2d')!, f = g.createRadialGradient(r, r * 0.8, r * 0.1, r, r, r);
+    f.addColorStop(0, '#2c2029e6'); f.addColorStop(1, '#0b060af5');
+    g.fillStyle = f; g.fillRect(0, 0, S, S);
+    g = this.glass.getContext('2d')!;
+    // the glass itself: dark towards the rim, a window of sky at the upper left, light gathered at the lower right
+    f = g.createRadialGradient(r, r, r * 0.55, r, r, r);
+    f.addColorStop(0, '#0a040800'); f.addColorStop(0.72, '#0a040840'); f.addColorStop(1, '#0a0408d8');
+    g.fillStyle = f; g.fillRect(0, 0, S, S);
+    g.save();
+    g.translate(r * 0.66, r * 0.5); g.rotate(-0.62); g.scale(1, 0.55);
+    f = g.createRadialGradient(0, 0, 0, 0, 0, r * 0.42);
+    f.addColorStop(0, '#fff8eccc'); f.addColorStop(0.35, '#fff1dc66'); f.addColorStop(1, '#fff1dc00');
+    g.fillStyle = f; g.fillRect(-r, -r, S, S);
+    g.restore();
+    g.lineWidth = r * 0.045; g.lineCap = 'round'; g.strokeStyle = '#ffe6c866';
+    g.beginPath(); g.arc(r, r, r * 0.84, 0.35, 1.15); g.stroke();
   }
 
   /** Lights up for a moment. */
@@ -95,10 +120,8 @@ export class Orb {
     g.clearRect(0, 0, S, S);
     g.save();
     g.beginPath(); g.arc(r, r, r, 0, Math.PI * 2); g.clip();
-    // the empty glass
-    let f = g.createRadialGradient(r, r * 0.8, r * 0.1, r, r, r);
-    f.addColorStop(0, '#2c2029e6'); f.addColorStop(1, '#0b060af5');
-    g.fillStyle = f; g.fillRect(0, 0, S, S);
+    g.drawImage(this.empty, 0, 0);
+    let f: CanvasGradient;
 
     const wave = S * (0.008 + 0.03 * this.slosh) * (still ? 0 : 1), y = (level: number) => S * (0.985 - 0.97 * fillHeight(level));
     const surface = (level: number, shift: number) => {
@@ -144,18 +167,7 @@ export class Orb {
     }
     if (this.flash) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = this.flash * 0.6; g.fillStyle = L.drift; g.fillRect(0, 0, S, S); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
 
-    // the glass itself: dark towards the rim, a window of sky at the upper left, light gathered at the lower right
-    f = g.createRadialGradient(r, r, r * 0.55, r, r, r);
-    f.addColorStop(0, '#0a040800'); f.addColorStop(0.72, '#0a040840'); f.addColorStop(1, '#0a0408d8');
-    g.fillStyle = f; g.fillRect(0, 0, S, S);
-    g.save();
-    g.translate(r * 0.66, r * 0.5); g.rotate(-0.62); g.scale(1, 0.55);
-    f = g.createRadialGradient(0, 0, 0, 0, 0, r * 0.42);
-    f.addColorStop(0, '#fff8eccc'); f.addColorStop(0.35, '#fff1dc66'); f.addColorStop(1, '#fff1dc00');
-    g.fillStyle = f; g.fillRect(-r, -r, S, S);
-    g.restore();
-    g.lineWidth = r * 0.045; g.lineCap = 'round'; g.strokeStyle = '#ffe6c866';
-    g.beginPath(); g.arc(r, r, r * 0.84, 0.35, 1.15); g.stroke();
+    g.drawImage(this.glass, 0, 0);
     g.restore();
   }
 }
