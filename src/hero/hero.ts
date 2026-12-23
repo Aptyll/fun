@@ -6,6 +6,7 @@ import type { Combat, Fighter, Hit } from '../game/combat';
 import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
+import { EACH } from '../game/levels';
 import { settings } from '../game/settings';
 import { HERO_BASE, Stats } from '../game/stats';
 import { AIRBORNE, type Attack, ATTACKS, LEAP, TEMPO, WAIT } from './attacks';
@@ -167,17 +168,29 @@ export class Hero implements Fighter {
       cut: (move, target, how) => this.cut(move, target, how),
       hasten: (seconds) => this.hasten(seconds),
     });
-    this.guard = new EmberGuard(pipe, this, combat, this.forms, (target, how) => this.cut('guard', target, how));
-    this.star = new FallingStar(pipe, this, combat, this.forms, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
+    this.guard = new EmberGuard(pipe, this, combat, this.forms, this.play.show, (target, how) => this.cut('guard', target, how));
+    this.star = new FallingStar(pipe, this, combat, this.forms, this.play.show, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
     this.touches = new Touches(this, combat);
     this.craft = CLASS.craft?.(pipe, this, combat);
     if (this.craft) this.effects.add(this.craft.group);
-    this.forms.watch((opened) => { if (opened) this.play.flare(); });
+    this.forms.watch((opened) => {
+      this.grow();
+      if (opened && !this.down) { this.play.flare(); this.health.heal(this.health.max); } // a new level makes whole again
+    });
   }
 
   /** The parts gear can change. src/loot/look.ts decides how. */
   get outfit() { return { worn: this.worn, blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; } }; }
+
+  /** The strength that comes with the level. */
+  private grow() {
+    const more = EACH * (this.forms.level - 1);
+    if (more === this.grown) return;
+    this.grown = more;
+    this.stats.set('level', more ? { more: { health: more, damage: more } } : undefined);
+  }
+  private grown = 0;
 
   /** Fights in the way of this kind of blade from the next blow on. */
   wield(kind?: string) {
@@ -313,6 +326,8 @@ export class Hero implements Fighter {
     this.energy.spend(m, m === 'leap' && !!this.play.encore);
     this.again[m] = this.clock + this.wait(m);
     this.play.begin(m);
+    const tone = this.play.show.edge(m), look = TRAILS[this.style.trail];
+    this.trail.restyle(tone ? { ...look, edge: tone } : look);
     this.craft?.begin?.(m, aim, far);
     if (m === 'guard') this.guard.begin();
     this.forms.tried(m);
@@ -355,6 +370,7 @@ export class Hero implements Fighter {
       this.combat.fx.thrust(tip.clone().addScaledVector(along, -2.3), tip.clone().addScaledVector(along, 0.9), this.pos.y);
     }
     if (move === 'wave') { this.play.send(this.waves, now.reach); return; }
+    this.play.struck(move, A.reach * now.reach);
     for (const side of ['enemy', 'prop'] as const) for (const target of this.combat.within(side, at, A.reach * now.reach, this.heading, A.arc)) this.cut(move, target, A);
   }
 
@@ -384,7 +400,7 @@ export class Hero implements Fighter {
       this.last[AT.spin] -= Math.PI * 2;
     }
     if (this.queued && this.queued.move !== 'attack' && !this.affords(this.queued.move)) this.queued = null; // the energy went elsewhere since it was asked for
-const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborne && this.move !== 'roll' && this.move !== 'rise'; // a dodge breaks off anything but a leap
+    const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborne && this.move !== 'roll' && this.move !== 'rise'; // a dodge breaks off anything but a leap
     const early = this.move === 'roll' ? OUT : M?.free ?? 0, open = !M || cut || this.moveT >= early;
     if (Q && open && (Q.move === 'attack' || this.left(Q.move) <= 0)) { this.begin(Q.move, Q.aim, Q.far); M = CLIPS[this.move!]; was = 0; }
     else if (M && !M.hold && (this.moveT >= M.length || (this.moveT > early && want.lengthSq() > 0.1))) { this.comboUntil = t + 0.45; if (this.move === 'roll') this.runOut(want); this.blend(want.lengthSq() > 0.1 ? 0.2 : 0.3); this.move = this.aim = M = null; this.feet.mode = null; }
@@ -474,7 +490,8 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
       if (M.impact && this.moveT >= M.impact && was < M.impact) {
         const at = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(1.75).add(this.pos);
         at.y = Hero.floor(at.x, at.z);
-        this.combat.fx.slam(at, this.move === 'leap' ? 1.15 * this.play.landed(at, t) : 0.85 * (ATTACKS[this.move!]?.crack ?? 1));
+        if (this.move === 'leap') { const { size, tone } = this.play.landed(at, t); this.combat.fx.slam(at, 1.15 * size, tone); }
+        else this.combat.fx.slam(at, 0.85 * (ATTACKS[this.move!]?.crack ?? 1));
       }
     } else { this.legs = 1; out.set(base); }
 

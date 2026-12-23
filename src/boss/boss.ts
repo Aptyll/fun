@@ -20,6 +20,7 @@ export { damp };
 /** What a fight needs from the game around it. */
 export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Scene; /** Effects drawn after the mist. */ glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
   /** Makes and stores all rewards at once, and gives one throw to the ground for each. */ owe: (rarities: Rarity[], level: number) => ((from: THREE.Vector3, at: THREE.Vector3) => void)[];
+  /** How much tougher everything is here than on the first walk along the road. */ times: () => { health: number; harm: number };
   /** The way is free: now, or already when the hero comes back. */ opened: (boss: string) => void;
   /** Prepares shaders for whatever just joined the scene. */ warm: () => Promise<void> }
 
@@ -73,6 +74,10 @@ export abstract class Boss<C extends string = string> implements Fighter {
   abstract hurt(hit: Hit): void;
   abstract update(dt: number, t: number): void;
   abstract dispose(): void;
+
+  /** On later walks along the road it has more health and hits harder. */
+  toughen(health: number, harm: number) { this.health.resize(this.health.max * health); this.harm = harm; }
+  private harm = 1;
 
   /** One blow never skips a part of the fight. */
   limit(damage: number) {
@@ -131,7 +136,7 @@ export abstract class Boss<C extends string = string> implements Fighter {
   }
 
   protected blow(kind: string, damage: number, push: number, power: number) {
-    return this.s.fight.strike(this.s.hero, { from: this, kind, damage: damage * DIFFICULTY.bossHarm, push, power });
+    return this.s.fight.strike(this.s.hero, { from: this, kind, damage: damage * DIFFICULTY.bossHarm * this.harm, push, power });
   }
 
   /** The ground takes the blow whether or not the hero does. */

@@ -38,6 +38,9 @@ export class Caption {
     if (PLACES[map]) this.once(map, [PLACES[map]]);
   }
 
+  /** A line that is not part of the story and may come again. */
+  say(line: string) { this.queue.push({ id: '', line }); }
+
   /** Call every frame with where the hero is. */
   find(places: Hidden[] | undefined, x: number, z: number) {
     for (const { id, at, r } of places ?? []) if (!seen.has(id) && HIDDEN[id] && Math.hypot(x - at[0], z - at[1]) < r) this.once(id, [HIDDEN[id]]);
@@ -66,7 +69,7 @@ export class Caption {
 
   /** Saved when a line is shown, not when it is waiting, so leaving on the title screen does not lose the opening. */
   private remember(id: string) {
-    if (shown.has(id)) return;
+    if (!id || shown.has(id)) return;
     shown.add(id);
     try { localStorage.setItem(KEY, JSON.stringify([...shown])); } catch { /* private window: lasts for this visit */ }
   }
