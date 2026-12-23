@@ -15,6 +15,8 @@ const SCENES = {
   // each piece from end to end, for listening
   sparks: { from: 27, seconds: 90, script: [[3, 1], [70, 0], [70.1, 'won']] },
   gatewarden: { from: 27, seconds: 184, script: [[0.5, 'near'], [3, 'start'], [53, 2], [100, 3], [147, 'calm']] },
+  ending: { from: 27, seconds: 80, script: [[1, 'prepare'], [5, 'ending']] },
+  skipped: { from: 27, seconds: 50, script: [[1, 'prepare'], [5, 'ending'], [21, null]] },
   bossfall: { from: 27, seconds: 50, script: [[0.5, 'near'], [4, 0.5], [12, 'start'], [31, 0], [32, 'reset']] },
 };
 const name = args[0] ?? 'fight', scene = SCENES[name], out = args[1] ?? `shots/${name}.wav`;
@@ -26,6 +28,7 @@ await page.goto(`${flags.url ?? 'http://localhost:5173/'}credits.html`);
 const [log, data] = await page.evaluate(async ({ from, seconds, script }) => {
   const RATE = 48000, STEP = 0.1;
   const ctx = new OfflineAudioContext(2, seconds * RATE, RATE), log = [];
+  Object.defineProperty(ctx, 'state', { value: 'running' }); // it pauses for every step of the script, which the game must not notice
   window.AudioContext = function () { return ctx; };
   // the exploration piece starts partway in, so scenes stay short
   const start = AudioBufferSourceNode.prototype.start;
@@ -53,7 +56,9 @@ const [log, data] = await page.evaluate(async ({ from, seconds, script }) => {
     while (todo.length && ctx.currentTime >= todo[0][0] - 1e-6) {
       const what = todo.shift()[1];
       log.push(`${ctx.currentTime.toFixed(2)}: -- ${what}`);
-      if (what === 'won') music.won();
+      if (what === 'prepare') { music.prepare('ending'); await music.tapes.one_flame; }
+      else if (what === 'ending' || what === null) { void music.scene(what); await new Promise((r) => setTimeout(r, 20)); }
+      else if (what === 'won') music.won();
       else if (what === 'fall') { heat = 0; heard.death({ target: { side: 'hero' } }); }
       else if (typeof what === 'number' && what <= 1) heat = what;
       else music.gatewarden(what);
