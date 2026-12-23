@@ -31,6 +31,7 @@ tamsin
 umber
 finds
 refuge
+traces
 errands
 town
 market
@@ -38,6 +39,7 @@ supper
 hearth
 wayfinder
 bows
+crooks
 sage
 holds
 nell

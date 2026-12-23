@@ -4,6 +4,7 @@ import type { Folk } from '../folk/folk';
 import type { Hero } from '../hero/hero';
 import type { Input } from '../input/input';
 import type { Pipeline } from '../render/pipeline';
+import { leaveTraces } from '../lore/traces';
 import { Talk } from '../ui/talk';
 import { letItRun } from './water';
 import type { World } from '../world/world';
@@ -37,7 +38,7 @@ export interface Errand {
   update(dt: number, t: number): void; dispose(): void }
 
 /** Quests by map id. Each one sets itself up from saved progress every time the hero arrives. */
-const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [lightTheRoad], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight], hearthwick: [keepShop] };
+const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [lightTheRoad, leaveTraces], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight], hearthwick: [keepShop] };
 
 /** The friendly side of a map: who is there, what they say and what they ask for. */
 export class Quests {

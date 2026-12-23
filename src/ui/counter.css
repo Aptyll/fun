@@ -1,15 +1,20 @@
 /* Storage and trading: what is on the shelves to the left, what the hero carries to the right, and what the item in view is worth below. */
-#counter { background: radial-gradient(ellipse at center, #1b1320a8, #1b1320dd); --up: #a8dc8c; --down: #ff9c86; font-size: 17px; line-height: 1.32; grid-template-columns: min(960px, 100%); align-content: safe center; justify-content: center; place-items: stretch; zoom: var(--text-size, 1); }
-#counter > * { padding-inline: clamp(14px, 3vw, 34px); background: #1b1320f2; border-inline: 3px solid #6b4a34; }
-#counter header { display: flex; align-items: center; gap: 14px; padding-top: 20px; border-top: 3px solid #6b4a34; border-radius: 8px 8px 0 0; }
-#counter h2 { margin: 0; font: 400 34px/1.1 var(--display); }
-#counter .purse { margin-left: auto; color: var(--gold); }
-#counter .shut { width: 40px; height: 40px; margin-right: -10px; border: 0; background: none; color: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
-#counter .counter-says { margin: 0; padding-block: 4px 14px; color: var(--ink-soft); }
+#counter { background: radial-gradient(ellipse at center, #1b132090, #1b1320d0); --up: #a8dc8c; --down: #ff9c86; font-size: 17px; line-height: 1.32; padding: 24px; place-items: safe center; zoom: var(--text-size, 1); }
+#counter .window { box-sizing: border-box; width: min(100%, 980px); padding: 26px 36px 24px; }
+#counter header { display: flex; align-items: center; gap: 18px; }
+#counter h2 { margin: 0; color: var(--gold); font: 400 34px/1.1 var(--display); }
+#counter .purse { margin-left: auto; color: var(--gold); font-size: 19px; }
+#counter .shut { position: relative; z-index: 1; width: 34px; height: 32px; padding: 0 0 3px; border: 0; border-radius: 5px; background: linear-gradient(#f3e4c6, #cfae7c); box-shadow: 0 0 0 2px #3a2219, 0 3px 5px #000a; color: var(--paper-ink); font: 700 23px/1 var(--text); cursor: pointer; }
+#counter .shut:is(:hover, :focus-visible) { background: linear-gradient(#fff3da, #e6c68f); }
+#counter .counter-says { margin: 0; padding-block: 3px 12px; color: var(--ink-soft); }
 
-#counter .sides { display: grid; grid-template-columns: 8fr 6fr; gap: 14px 28px; align-items: start; }
-#counter.trade .sides { grid-template-columns: 1fr 1fr; }
-#counter .sides p { margin: 0 0 6px; color: var(--ink-soft); font-size: 16px; }
+#counter .sides { display: grid; grid-template-columns: 8fr 6fr; gap: 14px 30px; align-items: start; }
+/* the window stays low enough for small screens: what the item is worth stands beside the shelves, below the bag, or beside goods and bag at a trader's */
+#counter .sides { grid-template-areas: 'shelf bag' 'shelf card'; grid-template-rows: auto 1fr; }
+#counter .sides > :nth-child(1) { grid-area: shelf; } #counter .sides > :nth-child(2) { grid-area: bag; } #counter .card { grid-area: card; }
+#counter.trade .sides { grid-template: 'shelf card' auto 'bag card' 1fr / 1fr 1fr; }
+#counter.trade .sides > :nth-child(2) .grid { grid-template-columns: repeat(9, 1fr); }
+#counter .sides > div:not(.card) > p { margin: 0 0 6px; color: var(--ink-soft); font-size: 16px; }
 #counter .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
 #counter:not(.trade) .sides > :first-child .grid { grid-template-columns: repeat(8, 1fr); }
 #counter.trade .sides > :first-child .grid { grid-template-columns: repeat(3, 1fr); gap: 9px; }
@@ -27,8 +32,8 @@
 #counter .counter-all:hover { border-color: var(--gold); color: var(--gold); }
 #counter .shut:focus-visible, #counter .counter-all:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
-#counter .foot { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end; min-height: 196px; padding-block: 14px 20px; border-bottom: 3px solid #6b4a34; border-radius: 0 0 8px 8px; }
-#counter .card { align-self: start; max-width: 560px; }
+#counter .card { box-sizing: border-box; min-height: 200px; padding-top: 11px; border-top: 1px solid #f0c87833; }
+#counter.trade .card { align-self: stretch; margin-top: 28px; padding: 0 0 0 30px; border: solid #f0c87833; border-width: 0 0 0 1px; }
 #counter .card h3 { margin: 0; font: 600 22px/1.2 var(--text); color: var(--c); }
 #counter .card p { margin: 0 0 5px; text-wrap: pretty; }
 #counter .kind { color: var(--ink-soft); font-size: 16px; }
@@ -38,11 +43,12 @@
 #counter .says.better { color: var(--up); } #counter .says.better::before { content: '▲'; }
 #counter .says.worse { color: var(--down); } #counter .says.worse::before { content: '▼'; }
 #counter .says.trade { color: var(--gold); } #counter .says.trade::before { content: '◆'; }
-#counter table { min-width: 340px; border-spacing: 0; }
+#counter table { width: 100%; border-spacing: 0; }
 #counter td { padding: 0 14px 0 0; font-variant-numeric: lining-nums tabular-nums; }
 #counter td:nth-child(2), #counter td:nth-child(3) { color: var(--ink-soft); }
 #counter .up { color: var(--up); } #counter .down { color: var(--down); }
-#counter .counter-keys { min-height: 30px; margin: 0; color: var(--ink); white-space: nowrap; }
+#counter .counter-keys { min-height: 28px; margin: 12px 0 0; text-align: right; color: var(--ink); white-space: nowrap; }
 #counter .counter-keys kbd { margin-right: 8px; font: inherit; }
 #counter .counter-keys kbd:not(.drawn) { padding: 1px 8px; border-radius: 3px; background: #f6e6d01f; }
 #counter .counter-stuck { color: var(--gold); }
+@media (max-height: 680px) { #counter { padding: 14px; } #counter .window { width: min(100%, 860px); padding: 18px 30px 16px; } #counter .counter-says { padding-bottom: 6px; } #counter .counter-keys { margin-top: 4px; } #counter .card { min-height: 186px; } }

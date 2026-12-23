@@ -183,7 +183,7 @@ export abstract class Enemy implements Fighter {
   protected toHero(out = T) { return out.subVectors(this.bait?.at ?? this.arena.hero.pos, this.pos).setY(0); }
 
   hurt(hit: Hit) {
-    this.body.flash.value = settings.calm || hit.lingering ? 0.25 : 0.6;
+    this.body.flash.value = hit.quiet ? 0.16 : settings.calm || hit.lingering ? 0.25 : 0.6; // light that hits again and again would bleach it
     this.voice.hurt(hit);
     if (this.sheltered > 0.5 && !hit.lingering) this.arena.fx.impact(hit.at, { dir: hit.dir, surface: 'arcane', power: 0.5, floor: this.pos.y });
     this.shove.add(hit.shove);
