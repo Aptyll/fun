@@ -6,6 +6,7 @@ import type { Input } from '../input/input';
 import type { Talk } from '../ui/talk';
 import { Chat } from './chat';
 import { choose, type Pick } from './choose';
+import { Haunts } from './haunts';
 import { about, type Facts, type Topic, Writer } from './lines';
 import { Plates } from './plates';
 
@@ -59,6 +60,8 @@ export class Social {
   /** The player. */
   you!: Person;
   writer = new Writer();
+  /** Places to sit or stand on this map. */
+  haunts = new Haunts();
   private hero!: Hero; private camera!: THREE.Camera; private view!: HTMLElement;
   private plates!: Plates; private chat!: Chat; private body!: Gestures;
   private offers: Offer[] = [];

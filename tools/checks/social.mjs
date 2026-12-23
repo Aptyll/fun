@@ -86,8 +86,7 @@ export default {
     for (const reason of ['busy', 'level', 'tired', 'mood', 'full']) if (!writer.line('fen', 'no', { reason })) return `No answer for "${reason}"`;
   }),
   'nobody shares a seat': `(async () => {
-    const { Haunts } = await import('/src/social/haunts.ts').catch(() => ({}));
-    if (!Haunts) return; // the built game has no separate files
+    const Haunts = fun.social.haunts.constructor;
     const h = new Haunts([{ x: 0, z: 0, heading: 0, kind: 'bench' }, { x: 1, z: 0, heading: 0, kind: 'bench' }]);
     const a = h.take('a', 'bench', { x: 0, z: 0 }), b = h.take('b', 'bench', { x: 0, z: 0 });
     if (!a || !b || a === b || h.take('c', 'bench', { x: 0, z: 0 })) return 'Two people hold one seat';

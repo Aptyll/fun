@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { ClassId } from '../classes/who';
 import type { Enemy } from '../enemies/enemy';
 import type { Combat, Hit, Prey } from '../game/combat';
+import { fierceness, toughness } from '../game/difficulty';
 import { wrap } from '../game/ease';
 import { Health } from '../game/health';
 import { HERO_BASE } from '../game/stats';
@@ -87,7 +88,7 @@ export class Adventurer implements Prey, Person {
   get fighting() { return this.goal?.do === 'fight'; }
   get doing() { return this.goal?.do ?? null; }
 
-  grow(level: number) { this.level = level; this.health.resize(RULES.health * (1 + RULES.tougher * (level - 1))); }
+  grow(level: number) { this.level = level; this.health.resize(RULES.health * fierceness(level)); }
 
   /** Stands there from now on. */
   appear(x: number, z: number, heading: number) { this.walker.place(x, z, heading); this.goal = null; this.gone = false; this.health.heal(this.health.max); this.s.fight.add(this); }
@@ -149,7 +150,7 @@ export class Adventurer implements Prey, Person {
     if (A.closes || m === 'fell') this.walker.crack();
     for (const f of this.s.fight.within('enemy', at, A.reach, heading, A.arc)) {
       if ((f as Enemy).hunting === false) continue; // sleepers and bosses at rest are the player's to wake
-      this.s.fight.strike(f, { from: this, kind: m, damage: HERO_BASE.damage * RULES.damage * A.damage * (0.9 + this.s.rnd() * 0.2), push: A.push * 0.4, power: 0.45 });
+      this.s.fight.strike(f, { from: this, kind: m, damage: HERO_BASE.damage * toughness(this.level) * RULES.damage * A.damage * (0.9 + this.s.rnd() * 0.2), push: A.push * 0.4, power: 0.45 });
     }
   }
 

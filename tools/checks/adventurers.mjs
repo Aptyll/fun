@@ -84,7 +84,7 @@ export default {
     let at = 960; wait(20, () => enemies.update(1 / 30, (at += 1 / 30)));
     if (hits.length < 4) return `Bram struck ${hits.length} times in 20 seconds`;
     const most = Math.max(...hits.map((h) => h.damage));
-    if (most > 12 * 0.25 * 2.4) return `One blow dealt ${most.toFixed(1)}`;
+    if (most > 12 * 0.25 * 3) return `One blow dealt ${most.toFixed(1)}`;
   }),
   'who falls gets up again once it is safe': folk(async ({ put, empty, begin, wait, fight, enemies }) => {
     await begin(true, 0, 3); empty();
