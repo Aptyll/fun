@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
 import { U } from '../render/material';
 import { fullMood, mixMood } from '../sky/blend';
-import { ORCHARD, WAKE } from '../maps/autumn/orchard';
+import { WAKE } from '../maps/autumn/orchard';
 import { OPENING } from '../story/lines';
 import { Hearth, hearthKit } from './hearth';
 import { drop, Flame, Streams } from './lights';
@@ -14,10 +14,7 @@ import { thing } from '../villagers/things';
 import { Villager } from '../villagers/villager';
 
 /** Where the hero wakes, where play begins with the road ahead, where Maren kneels down to the hero, and the way she leaves. */
-const { BED, START, BY, WAY } = ORCHARD
-  ? { BED: { x: WAKE.x, z: WAKE.z, heading: 0.5 }, START: { x: 62, z: 2.3, heading: -1.3 }, BY: { x: WAKE.x - 0.5, z: WAKE.z + 0.62 }, WAY: [{ x: 57, z: 4.4 }, { x: 49, z: 5 }, { x: 41, z: 2.6 }] }
-  // the first ambush wakes 5.2 m from (-9.4, 2.6), so not further
-  : { BED: { x: 0.2, z: -1.95, heading: 0.5 }, START: { x: -1.2, z: -0.3, heading: -1.3 }, BY: { x: -0.3, z: -1.33 }, WAY: [{ x: -9, z: 3.0 }] };
+const BED = { x: WAKE.x, z: WAKE.z, heading: 0.5 }, START = { x: 62, z: 2.3, heading: -1.3 }, BY = { x: WAKE.x - 0.5, z: WAKE.z + 0.62 }, WAY = [{ x: 57, z: 4.4 }, { x: 49, z: 5 }, { x: 41, z: 2.6 }];
 
 // Seconds. The night: the lamps of three far villages go out one by one, then Hearthwick's, its windows, the lamps on the road, and the candle.
 const OTHERS = [4.4, 5.3, 6.1], GREAT = 7.4, PARTS = [7.8, 8.05, 8.25, 8.5], ROAD = 8.9, CANDLE = 9.8;
@@ -33,7 +30,7 @@ const NIGHT = { low: rgb(0.115, 0.125, 0.27), high: rgb(0.018, 0.026, 0.085), mi
  * the hero, who is nearly burnt out, and walks on. The table still stands there, and the village is dark. That is where the road leads.
  */
 export const opening: Script = ({ world, hero, A, pipe, fx, scene, company }) => {
-  const { map, sky, lit } = world, posts = [...map.lamps, ...(map.lanterns ?? [])], last = ORCHARD ? -1 : posts.length - 1, before = lit.map((l) => l.value);
+  const { map, sky, lit } = world, posts = [...map.lamps, ...(map.lanterns ?? [])], before = lit.map((l) => l.value);
   const night = fullMood(sky.mood('night')), dawn = fullMood(sky.mood('dawn')), streams = new Streams(pipe), flame = new Flame(pipe), candle = new Flame(pipe), hearth = hearthKit && new Hearth(hearthKit, A, pipe);
   const NEAR = { x: BED.x - 0.52, z: BED.z + 0.34 }; // within reach of the hood
   const maren = new Villager(PEOPLE.maren, BY.x, BY.z, Math.atan2(BED.x - BY.x, BED.z - BY.z)), lantern = new THREE.Group(), carried = new THREE.Vector3(), brim = new THREE.Vector3();
@@ -95,7 +92,7 @@ export const opening: Script = ({ world, hero, A, pipe, fx, scene, company }) =>
       world.wildlife.solid.visible = !morning || t > TABLE_AGAIN; // no rabbit runs through the close pictures
       // the night's lights
       const road = morning ? ramp(TABLE_AGAIN, TABLE_AGAIN + 0.1, t) : 1 - ramp(ROAD - 0.1, ROAD + 0.1, t);
-      posts.forEach((_, i) => { lit[i].value = i === last ? (t > TABLE_AGAIN ? 1 : 0) : morning ? before[i] * road : road; });
+      posts.forEach((_, i) => { lit[i].value = morning ? before[i] * road : road; });
       U.uLit.value.set(map.lastLight!, morning ? before[map.lamps.length] * road : road, morning ? road : 0);
       const wick = morning ? 0 : dying(t, CANDLE, 1.1);
       // what Maren has, and what she gives
@@ -151,7 +148,7 @@ export const opening: Script = ({ world, hero, A, pipe, fx, scene, company }) =>
       sky.touch = null;
       world.sweep = false;
       world.wildlife.solid.visible = true;
-      before.forEach((v, i) => { lit[i].value = i === last ? 1 : v; });
+      before.forEach((v, i) => { lit[i].value = v; });
       U.uFlameCol.value.setRGB(0, 0, 0);
       U.uThin.value = 1;
       hero.staged = null; hero.life = 1; hero.gentle = 0;

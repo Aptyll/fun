@@ -15,10 +15,9 @@ import { oneMoreFlight } from './flight';
 import { sendTheLight } from './glass';
 import { giveGains } from './gains';
 import { type Goal, goalOf } from './goals';
-import { hasHearthwick, theGreatLamp, theRoadHome } from './hearthwick';
+import { theGreatLamp, theRoadHome } from './hearthwick';
 import { QuestLog } from './log';
 import type { Parts } from './parts';
-import { lightTheRoad } from './road';
 import { keepShop } from './shops';
 import { peopleLive } from './people';
 import { Sparks } from './sparks';
@@ -49,7 +48,7 @@ export interface Errand {
   update(dt: number, t: number): void; dispose(): void }
 
 /** Quests by map id. Each one sets itself up from saved progress every time the hero arrives. */
-const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [(here) => (hasHearthwick() ? theRoadHome : lightTheRoad)(here), leaveTraces], hearthwick: [peopleLive, theGreatLamp, keepShop], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight] };
+const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [theRoadHome, leaveTraces], hearthwick: [peopleLive, theGreatLamp, keepShop], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight] };
 
 /** The friendly side of a map: who is there, what they say and what they ask for. */
 export class Quests {

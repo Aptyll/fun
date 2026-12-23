@@ -4,7 +4,6 @@ import { PLACE as YARD } from '../boss/tuning';
 import { BARNABY } from '../folk/barnaby';
 import { Folk } from '../folk/folk';
 import { floorAt } from '../game/ground';
-import { ROUTE } from '../maps';
 import { U } from '../render/material';
 import { TELEPORTER } from '../world/layout';
 import { lampHead } from '../world/dress';
@@ -25,10 +24,8 @@ import { lightVillage, villageLit } from './villages';
 
 /** The first village: its people are lost in the mist until its one great lamp burns again. The road to it is the Amber Cliffs. */
 export const HEARTHWICK = 'hearthwick';
-/** Whether the road leads to the village yet. Until it does, the Amber Cliffs keep their first quest, "Light the road". */
-export const hasHearthwick = () => ROUTE.some((m) => m.id === HEARTHWICK);
 /** Whether the people who left things behind on a map are home again. On the Amber Cliffs those are Hearthwick's, whatever the old road quest says. */
-export const peopleHome = (log: QuestLog, map: string) => (map === 'autumn' && hasHearthwick() ? log.reached(`village:${HEARTHWICK}`, 1) : log.restored(map));
+export const peopleHome = (log: QuestLog, map: string) => (map === 'autumn' ? log.reached(`village:${HEARTHWICK}`, 1) : log.restored(map));
 /** `Asked`: the hero has promised to light the lamp. `Onward`: Nell has told of her husband, which is the reason to travel on. */
 export enum Tale { New, Asked, Onward }
 /** Noted in `found`: the hero has come within sight of the gate, and has heard from Nell what the lamp is missing. */

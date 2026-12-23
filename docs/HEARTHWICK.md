@@ -2,7 +2,7 @@
 
 The first village on the Lamp Road, and the town everybody comes back to. Code in `src/maps/town/`, every position in `plan.ts`.
 
-**Not open to players yet.** `?map=hearthwick` starts in it, `?hearthwick` puts it on the road after the Amber Cliffs. Its homes stand (see [HOLDS.md](HOLDS.md)); it opens when the quest, the people and the lighting of the lamp are joined up.
+`?map=hearthwick` starts in it. Its homes: [HOLDS.md](HOLDS.md); its quest: [QUESTS.md](QUESTS.md).
 
 - **A ring round the lamp.** Each home (`HOLDS`) is two hoods with an open way between them that points at the great lamp. The light goes through and throws the family's sign on the mist behind, so `PICTURE` metres there stay free of trees, lamps and stones.
 - **Free views.** Nothing taller than a person within 3 m of the south road or 6 m south of the lamp: scenes are filmed there.

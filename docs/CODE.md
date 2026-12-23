@@ -103,7 +103,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | Where | What |
 | --- | --- |
 | `src/folk/` | Friendly characters: `folk.ts` moves them, one file each for their looks and their lines |
-| `src/quests/` | Quests by map. `road.ts` is the first one; `log.ts` remembers progress. How to add one: `docs/QUESTS.md` |
+| `src/quests/` | Quests by map. `hearthwick.ts` is the first one; `log.ts` remembers progress. How to add one: `docs/QUESTS.md` |
 | `src/ui/talk.ts` | Speech bubbles, in the world and never in the way |
 | `src/story/lines.ts` | The story lines players read; `docs/STORY.md` is the story guide. `src/ui/caption.ts` shows each once, `?story` replays them |
 | `src/scenes/` | Story scenes in the game's own world: the opening and the ending. `docs/SCENES.md` shows how to make one |
