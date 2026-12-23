@@ -69,6 +69,20 @@ export default {
     sheepRun(10);
     if (hero.down) return 'The hero stayed down';
   },
+  'its snowstorm comes again while a part lasts': () => {
+    const { boss, hero, fight } = fun, b = boss.now;
+    hero.health.heal(1000); hero.place(1.6, -1.6, 0);
+    if (!sheepRun(8, () => b.state === 'ready')) return `It never finished waking (${b.state})`;
+    let storms = 0; const begin = b.begin;
+    b.begin = function (m, ...a) { if (m === 'storm') storms++; return begin.call(this, m, ...a); };
+    fight.strike(b, { from: hero, damage: 1e6, kind: 'test' }); // the second part begins with one
+    sheepRun(65, () => { hero.health.heal(1000); return storms > 1; });
+    delete b.begin;
+    b.leave(); hero.place(-1, 17, 0);
+    if (!sheepRun(40, () => b.state === 'asleep')) return `It never went back to rest (${b.state})`;
+    sheepRun(1);
+    if (storms < 2) return `Snowstorms in 65 seconds of its second part: ${storms}`;
+  },
   'huge blows cannot skip a part, and in the end it lies down, freed': () => {
     const { boss, hero, fight } = fun, b = boss.now, seen = new Set();
     hero.health.heal(1000); hero.place(1.6, -1.6, 0);
