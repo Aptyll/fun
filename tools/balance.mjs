@@ -332,7 +332,7 @@ const ids = await (async () => { return flags.only ? flags.only.split(',').map(N
 
 for (const who of skills) for (let r = 0; r < runs; r++) {
   if (mode === 'fights') for (const i of ids) jobs.push({ who, order: [i], single: true, packed: 'packed' in flags });
-  else jobs.push({ who, order: mode === 'road' ? [0, 3, 5] : null /* all, in the page's own order */, single: false, packed: true });
+  else jobs.push({ who, order: mode === 'road' && map === 'autumn' ? [0, 3, 5] : null /* all, in the page's own order. The other maps have no list of their own, so there the road is the whole map */, single: false, packed: true });
 }
 const results = [];
 await Promise.all(pages.map(async (page) => {

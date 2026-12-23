@@ -20,13 +20,72 @@ const visit = (kind) => `(async () => {
 const check = (kind, what) => visit(kind).replace('WHAT', what);
 
 export default {
-  'a Dunedelver cannot be struck under the sand, and can once it is up': check('dunedelver', `
+  'a Dunedelver is well covered under the sand, and open once it is up': check('dunedelver', `
+    let under, up;
     if (!run(6, () => foe.state === 'tunnel')) wrong = 'It never went under';
-    else if (fight.strike(foe, { from: hero, damage: 5, kind: 'test' })) wrong = 'A blow reached it under the sand';
+    else if (!(under = fight.strike(foe, { from: hero, damage: 10, power: 0.1, kind: 'test' })?.lost)) wrong = 'A blow missed it under the sand';
     else if (!run(12, () => foe.state === 'shake')) wrong = 'It never came up';
     else if (!seen.has('burst')) wrong = 'It came up under a hero who stood still and did not hurt them';
-    else if (!fight.strike(foe, { from: hero, damage: 5, kind: 'test' })) wrong = 'A blow missed it while it shook off the sand';
+    else if (!((up = fight.strike(foe, { from: hero, damage: 10, power: 0.1, kind: 'test' })?.lost) > under * 3)) wrong = 'A blow of 10 did ' + under + ' under the sand and ' + up + ' once it was up, so there was no reason to wait';
     else { run(6, () => foe.state === 'tunnel'); foe.calm(); run(15, () => foe.asleep); if (!foe.asleep || !fight.fighters.has(foe)) wrong = 'After giving up it did not come home where it can be struck'; }`),
+  'a Dunedelver struck hard while the ground trembles is thrown out and does not burst': check('dunedelver', `
+    const slam = () => fight.strike(foe, { from: hero, damage: 1, power: 1.7, kind: 'test' });
+    if (!run(12, () => foe.state === 'tunnel')) wrong = 'It never went under';
+    else {
+      slam();
+      if (foe.reeling) wrong = 'One blow on the running mound threw it out';
+      else if (!run(12, () => foe.state === 'tremble')) wrong = 'The ground never trembled';
+      else {
+        for (let i = 0; i < 3 && !foe.reeling; i++) slam();
+        const burst = seen.size;
+        if (!foe.reeling || foe.hidden) wrong = 'Heavy blows on the trembling ground did not throw it out';
+        else if (run(1.2, () => seen.size > burst)) wrong = 'It hurt the hero although it had been thrown out';
+        else if (foe.pos.y < -5 || foe.hidden) wrong = 'It slipped back under at once';
+      }
+    }`),
+  'before the last wave of the last fight there is a quiet moment that gives back health': async () => {
+    const { hero, fight, enemies, travel, THREE } = fun, still = new THREE.Vector3(), start = places.world.map.id;
+    await travel('reach');
+    const plan = places.world.map.encounters.find((e) => e.breath), f = enemies.fights.find((x) => x.plan === plan), before = plan.waves.length - 2;
+    let t = 7000, wrong = '';
+    const run = (seconds, until) => { for (let i = 0; i < seconds * 60; i++) { t += 1 / 60; enemies.update(1 / 60, t); if (until?.()) return true; } return false; };
+    const beat = (w) => { for (const e of f.waves[w]) if (!e.health.dead) fight.strike(e, { from: null, damage: 1e6, kind: 'test' }); };
+    hero.stats.set('check', { add: { health: 5000 } });
+    hero.place(plan.at[0], plan.at[1], 0);
+    run(1, () => f.on);
+    for (let w = 0; w <= before; w++) { run(2, () => f.wave === w); beat(w); }
+    hero.health.current = hero.health.max * 0.3;
+    const at = t;
+    if (f.wave !== before) wrong = 'The waves did not follow each other: ' + f.wave;
+    else if (!run(plan.breath + 1, () => f.wave > before)) wrong = 'The last wave never came';
+    else if (t - at < plan.breath - 0.1) wrong = `The last wave came after ${(t - at).toFixed(1)} s, before the hero could breathe`;
+    else if (hero.health.ratio < 0.5) wrong = 'The quiet moment gave back no health';
+    beat(before + 1); run(1);
+    hero.stats.set('check'); hero.health.current = hero.health.max;
+    await travel(start);
+    return wrong;
+  },
+  'enemies keep more of their wounds each time the hero falls in the same fight': async () => {
+    const { hero, fight, enemies, travel, fall, THREE } = fun, still = new THREE.Vector3(), start = places.world.map.id;
+    await travel('reach');
+    const plan = places.world.map.encounters.find((e) => e.breath), f = enemies.fights.find((x) => x.plan === plan), foe = f.waves[0][0], kept = [];
+    let t = 8000;
+    const run = (seconds, until) => { for (let i = 0; i < seconds * 60; i++) { t += 1 / 60; hero.update(1 / 60, t, still); fall?.update(1 / 60); enemies.update(1 / 60, t); if (until?.()) return true; } return false; };
+    for (let n = 0; n < 3; n++) {
+      hero.place(plan.at[0], plan.at[1], 0);
+      if (!run(3, () => f.on && foe.hunting)) return 'The fight did not begin, try ' + n;
+      foe.health.current = foe.health.max * 0.4;
+      fight.strike(hero, { from: null, damage: 1e7, kind: 'test' });
+      if (f.falls !== n + 1) return `The fight counted ${f.falls} falls after ${n + 1}`;
+      if (!run(12, () => !hero.down && !hero.safe)) return 'The hero never got up again';
+      hero.place(places.world.map.spawn.x, places.world.map.spawn.z, 0); // far from every fight
+      kept.push(1 - foe.whole / foe.health.max); // what it will have mended to once it is home; far from the hero it stands still
+      run(1);
+    }
+    hero.health.current = hero.health.max;
+    await travel(start);
+    return kept[0] > 0.25 && kept[0] < 0.35 && kept[1] > kept[0] + 0.1 && kept[2] > kept[1] + 0.1 ? '' : 'Wounds kept after three falls, of 60%: ' + kept.map((k) => Math.round(k * 100) + '%').join(', ');
+  },
   'a Galewing opens with its swoop': check('galewing', `
     let first = '';
     if (!run(12, () => (first ||= foe.state === 'tuck' ? 'swoop' : foe.state === 'lift' ? 'gust' : ''))) wrong = 'It never attacked';

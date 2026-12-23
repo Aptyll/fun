@@ -15,7 +15,7 @@ const AIM = 0.5, CURL = 0.85; // seconds: follows the hero, then the line stays 
 const PATIENT = 1.6; // seconds it stays a snowball once it has noticed the hero, waiting for its turn to roll out
 const FAST = 14, FAR = 10.5; // roll: metres a second, and how long the painted line is
 const MISSED = 1.15, CRASHED = 2.1, STRUCK = 0.7; // seconds it is dizzy after stopping by itself, against something, or against the hero
-const INSIDE = ['head', 'leg_fl', 'leg_fr', 'shell_1', 'shell_2', 'shell_3']; // what the ball hides while it stands on its hind legs
+const INSIDE = ['head', 'leg_fl', 'leg_fr', 'shell_1', 'shell_2', 'shell_3']; // what the ball hides while it braces itself
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), SNOW = new THREE.Color(0.62, 0.70, 0.84);
 
 /** Rolling charger. Lies in the snow as a ball, keeps its distance, then rolls down a painted line. Whatever stops it leaves it dizzy. */
@@ -26,7 +26,7 @@ export class Drumlin extends Enemy {
   private way = new THREE.Vector3(0, 0, 1); private run = 0; private met = new Set<Prey>(); private daze = MISSED;
   private turn = 0; private trail = 0; private fresh = true; // it has not rolled yet
   // eased pose values
-  private tuck = 1; private bristle = 0; private sag = 0; private bright = 0; private step = 0; private blocks = 0;
+  private tuck = 1; private bristle = 0; private sag = 0; private bright = 0; private step = 0; private press = 0;
 
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
     super(DRUMLIN, model, arena, x, z, heading, rank);
@@ -162,20 +162,20 @@ export class Drumlin extends Enemy {
     body.glow = this.bright;
 
     if (this.rolled) {
-      const rev = state === 'curl' ? ease(0.2, CURL, age) : 0; // spins on the spot, faster and faster
-      this.turn += rev * 26 * dt;
+      const press = this.press = state === 'curl' ? damp(this.press, 1, 26, dt) : damp(this.press, 0, 40, dt), rev = state === 'curl' ? ease(0.2, CURL, age) : 0;
+      if (state === 'curl') this.turn = damp(this.turn, Math.round(this.turn / Math.PI) * Math.PI, 26, dt); // upright or on its head, so that flattening it goes straight down
       const peek = asleep ? Math.max(0, Math.sin(t * 0.8 + seed) - 0.9) * Math.sin(t * 21) * 0.4 : 0;
       if (rev && Math.sin(t * 40) > 0.6) this.arena.fx.puff(this.pos.clone().setY(this.pos.y + 0.15), new THREE.Vector3(-this.way.x * 2, 0.8, -this.way.z * 2), 0.5, 0.5, SNOW);
-      const hop = state === 'roll' ? Math.abs(Math.sin(this.run * 1.7)) * 0.07 : rev * Math.sin(t * 60) * 0.025;
-      const up = this.blocks = state === 'curl' ? damp(this.blocks, 1, 26, dt) : damp(this.blocks, 0, 40, dt);
-      body.pose('ball', this.turn, 0, peek, 0, hop - (asleep ? 0.12 : 0) + up * 0.6, up * -0.3, 1);
-      if (up < 0.05) { body.pose('body', 0, 0, 0, 0, 0, 0, 1e-3); for (const n of INSIDE) body.pose(n); return; }
-      // before it rolls, the ball is pushed up high on its hind legs and tail, like a runner in the blocks
-      body.pose('body', -0.75 * up, 0, 0, 0, 0.42 * up, -0.28 * up, 0.9);
+      const hop = state === 'roll' ? Math.abs(Math.sin(this.run * 1.7)) * 0.07 : rev * Math.sin(t * 60) * 0.012;
+      body.pose('ball', this.turn, 0, peek, 0, hop - (asleep ? 0.12 : 0) - press * 0.17, press * -0.26);
+      body.stretch('ball', 1 + press * 0.16, 1 - press * 0.3, 1 + press * 0.1);
+      if (press < 0.05) { body.pose('body', 0, 0, 0, 0, 0, 0, 1e-3); for (const n of INSIDE) body.pose(n); return; }
+      // before it rolls, the ball is pressed down and back against its stiff tail, like a spring
+      body.pose('body', 0.04, 0, 0, 0, -0.12, -0.3 * press, 0.85);
       for (const n of INSIDE) body.pose(n, 0, 0, 0, 0, 0, 0, 1e-3);
-      body.pose('tail_1', 0.35, 0, 0, 0, 0, 0, 1.5); body.pose('tail_2', -0.5);
+      body.pose('tail_1', 0.1, 0, 0, 0, 0, 0, 1.55); body.pose('tail_2', -0.3);
       const size = body.root.scale.x, sn = Math.sin(this.heading) * size, cs = Math.cos(this.heading) * size;
-      for (const [n, x] of [['leg_bl', 0.34], ['leg_br', -0.34]] as const) body.reach(n, P.set(this.pos.x + cs * x - sn * 0.5, this.pos.y + 0.04, this.pos.z - sn * x - cs * 0.5));
+      for (const [n, x] of [['leg_bl', 0.34], ['leg_br', -0.34]] as const) body.reach(n, P.set(this.pos.x + cs * x - sn * 0.85, this.pos.y + 0.04, this.pos.z - sn * x - cs * 0.85));
       return;
     }
     body.pose('ball', this.turn, 0, 0, 0, 0, 0, 1e-3);
