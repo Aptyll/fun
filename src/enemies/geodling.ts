@@ -4,7 +4,8 @@ import type { Hit, Prey } from '../game/combat';
 import { floorAt } from '../game/ground';
 import type { Telegraph } from '../world/telegraph';
 import { Feet, type Model } from './body';
-import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
+import { damp } from '../game/ease';
+import { type Arena, clearWay, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const GEODLING: Nature = {
   kind: 'geodling', surface: 'stone', health: 88, damage: 12, radius: 0.62, height: 1.6, weight: 2.4, scale: 1.05, nimble: 6, turning: 5, menace: 0.38, balance: { size: 4.5, opens: 1.4 },
