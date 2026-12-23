@@ -7,6 +7,7 @@ export async function visits({ browser, serve, check, must }) {
   await context.addInitScript(blind);
   const visit = async () => {
     const page = await context.newPage();
+    page.setDefaultTimeout(90000);
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${server.address().port}/?play&debug`);
     await page.waitForFunction(() => window.fun && document.querySelector('#veil')?.classList.contains('gone'), null, { timeout: 90000 });

@@ -15,7 +15,7 @@ export const ENCOUNTERS: Encounter[] = [
     at: [-54.4, -1], wake: 6.5, level: 3, waves: [
       [{ kind: 'dunedelver', x: -55.6, z: 1 }, { kind: 'dunedelver', x: -57, z: -3 }],
       [{ kind: 'galewing', x: -58, z: 1.6 }, { kind: 'galewing', x: -53, z: -4 }],
-      [{ kind: 'dunedelver', x: -56.6, z: -1, elite: true }, { kind: 'galewing', x: -58.4, z: -2 }],
+      [{ kind: 'dunedelver', x: -56.6, z: -1, elite: true, power: 'smouldering' }, { kind: 'galewing', x: -58.4, z: -2 }],
     ],
   },
 ];

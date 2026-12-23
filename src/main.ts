@@ -158,7 +158,7 @@ async function start() {
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
-  const skills = new SkillRow(hero, [{ move: 'whirl' }, { move: 'leap' }, { move: 'wave' }], document.querySelector('#health')!);
+  const skills = new SkillRow(hero, [{ move: 'whirl' }, { move: 'leap' }, { move: 'wave' }, { move: 'guard' }, { move: 'star' }], document.querySelector('#health')!);
   if (!still && !previewFx) remember(hero.forms);
   const abilities = new AbilityScreen(hero.forms);
   fight.on('death', ({ target }) => { if (target.side === 'enemy' && !(target as { noLoot?: boolean }).noLoot) hero.forms.learn(target.health.max); });
@@ -177,7 +177,8 @@ async function start() {
   const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, (best) => loot.loot.owe(best.map((b) => ({ best: b }))), propSounds) : null);
   let props = await furnish();
   combat.visit(world.map.id);
-  const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings);
+  const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings, camera);
+  if (still) enemies.luck = () => 1;
   if (!previewFx) await enemies.enter(world.map.encounters);
   const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, owe: (rarities, level) => loot.loot.owe(rarities.map((rarity) => ({ rarity, level }))), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
@@ -218,7 +219,7 @@ async function start() {
   input.on('attack', () => strike('attack'));
   input.on('dodge', () => hero.act('roll'));
   fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
-  const SKILLS = [['skill1', 'whirl'], ['skill2', 'leap'], ['skill3', 'wave']] as const;
+  const SKILLS = [['skill1', 'whirl'], ['skill2', 'leap'], ['skill3', 'wave'], ['skill4', 'guard'], ['skill5', 'star']] as const;
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move));
   skills.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, input, canvas, camera);
@@ -345,7 +346,43 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, abilities, fall, input, quests, combat, warnings, fight, loot, enemies, boss, stage, scenes: { opening, ending: ending(() => lamp) } as Record<string, Script>, openLamp, preview, camera, sun, quality, U, tick, mixer, sounds, keys, buttons, settings, set, help,
+        // For the tools. One name to a line, in order: a shared line clashes in every merge
+        abilities,
+        boss,
+        buttons,
+        camera,
+        combat,
+        enemies,
+        fall,
+        fight,
+        healthBar,
+        help,
+        hero,
+        input,
+        keys,
+        loot,
+        mixer,
+        openLamp,
+        pipe,
+        preview,
+        quality,
+        quests,
+        renderer,
+        scene,
+        scenes: { opening, ending: ending(() => lamp) } as Record<string, Script>,
+        set,
+        settings,
+        skills,
+        sounds,
+        stage,
+        sun,
+        THREE,
+        tick,
+        U,
+        warnings,
+        get props() { return props; },
+        get world() { return world; },
+        travel: (id: string) => travel(MAPS[id]).then(refine),
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -406,7 +443,26 @@ async function start() {
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
   gamepad.onPress = () => { mixer.wake(); stage.nudge(); };
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, loot, hero, fight, combat, fall, warnings, boss, get props() { return props; }, mixer, music, sounds, action, input, quests, stage, get world() { return world; }, get map() { return world.map.id; } } });
+  if (query.has('debug')) Object.assign(window, { fun: { // one name to a line here too
+    action,
+    boss,
+    combat,
+    fall,
+    fight,
+    hero,
+    input,
+    loot,
+    mixer,
+    music,
+    quests,
+    sounds,
+    stage,
+    THREE,
+    warnings,
+    get props() { return props; },
+    get world() { return world; },
+    get map() { return world.map.id; },
+  } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   if (preview) help.say('Plays by itself. Take over any time: click to walk or attack, 5 drops one of each rarity.');
@@ -462,6 +518,7 @@ async function start() {
     if (input.isHeld('attack', 260)) strike('attack');
     for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move)) strike(move);
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
+    stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));
     if (!busy() && !stage.on) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);
     music.update(dt);

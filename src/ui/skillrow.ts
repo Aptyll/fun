@@ -67,6 +67,8 @@ export class SkillRow {
 
   update(dt: number) {
     for (const [i, s] of this.slots.entries()) {
+      s.g.canvas.hidden = !this.hero.forms.knows(s.slot.move); // an empty place would only raise questions
+      if (s.g.canvas.hidden) continue;
       const r = this.hero.ready(s.slot.move);
       if (r === 1 && s.shown >= 0 && s.shown < 1) s.flash = 1;
       if (r === s.shown && s.flash === 0) continue;
@@ -90,12 +92,14 @@ export class SkillRow {
     g.fillRect(0, top, S, S);
     if (flash) { g.fillStyle = `rgba(255,226,170,${0.8 * flash})`; g.fillRect(0, 0, S, S); }
     g.restore();
-    // a plain mark for what it does: spin, leap, wave
+    // a plain mark for what it does: spin, leap, a shield, a falling star, wave
     g.strokeStyle = r < 1 ? '#c79a7a' : '#fff0d2'; g.lineWidth = 1.9; g.lineCap = g.lineJoin = 'round';
     g.beginPath();
     const y = m - 2.5;
     if (move === 'whirl') { g.arc(m, y, 4.6, 0.5, 5.6); g.moveTo(m + 5.4, y - 5.4); g.lineTo(m + 3.6, y - 2.6); g.lineTo(m + 0.6, y - 4); }
     else if (move === 'leap') { g.moveTo(m, y - 5.5); g.lineTo(m, y + 3.5); g.moveTo(m - 3.6, y); g.lineTo(m, y + 3.8); g.lineTo(m + 3.6, y); }
+    else if (move === 'guard') { g.moveTo(m, y - 5.4); g.lineTo(m + 4.6, y - 3.4); g.quadraticCurveTo(m + 4.6, y + 2.6, m, y + 5.2); g.quadraticCurveTo(m - 4.6, y + 2.6, m - 4.6, y - 3.4); g.closePath(); }
+    else if (move === 'star') { for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, d = i % 2 ? 1.5 : 4.6; g.lineTo(m + 1.6 + Math.sin(a) * d, y + 1.6 - Math.cos(a) * d); } g.closePath(); g.moveTo(m - 5.4, y - 5.4); g.lineTo(m - 2.2, y - 2.2); }
     else { g.arc(m - 1, y + 5, 7.5, -2.5, -0.64); g.moveTo(m - 4.5, y + 3); g.arc(m - 1, y + 5.4, 4, -2.5, -0.64); }
     g.stroke();
     if (name) { g.fillStyle = r < 1 ? '#c79a7a' : '#fff0d2'; g.font = '600 7.5px Georgia, serif'; g.textAlign = 'center'; g.fillText(name, m, S - 6.6); }

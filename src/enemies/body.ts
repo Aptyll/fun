@@ -71,13 +71,19 @@ async function download(name: string): Promise<Model> {
 }
 
 /** The shared look of an enemy, plus a flash and a glow that belong to one body. */
-function skin(model: Model, flash: { value: number }) {
+function skin(model: Model, flash: { value: number }, tint: { value: THREE.Vector4 }) {
   const m = patch(model.mat.clone(), { hero: true }), base = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = (sh, r) => {
     base.call(m, sh, r);
-    sh.uniforms.uFlash = flash;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFlash;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.05, 0.72, 0.48), uFlash);\n#include <opaque_fragment>');
+    sh.uniforms.uFlash = flash; sh.uniforms.uTint = tint;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFlash; uniform vec4 uTint;')
+      // an elite keeps its light and shade, takes on the colour of its power, and shines with it around the rim
+      .replace('#include <opaque_fragment>', `if (uTint.a > 0.0) {
+        float lum = dot(outgoingLight, vec3(0.30, 0.59, 0.11)), rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5);
+        outgoingLight = mix(outgoingLight, uTint.rgb*(lum*1.9 + 0.03), uTint.a*0.78) + uTint.rgb*rim*uTint.a*0.5;
+      }
+      outgoingLight = mix(outgoingLight, vec3(1.05, 0.72, 0.48), uFlash);
+#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `enemy${key.call(m)}`;
   return m;
@@ -86,12 +92,12 @@ function skin(model: Model, flash: { value: number }) {
 const WIDE = 0.034; // metres
 
 /** A slightly larger, flat copy of the body drawn just behind it, so a thin line surrounds the whole creature. Works for single leaves too, which a line pushed along normals would tear. */
-function outline(strength: { value: number }) {
+function outline(strength: { value: number }, wide: { value: number }) {
   const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.62, 0.8), side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uAwake = strength;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aOut; uniform float uAwake;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += aOut * ${WIDE} * uAwake;`)
+    sh.uniforms.uAwake = strength; sh.uniforms.uWide = wide;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aOut; uniform float uAwake, uWide;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += aOut * uWide * uAwake;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 back = projectionMatrix * vec4(mvPosition.xyz - vec3(0.0, 0.0, 0.16), 1.0);\ngl_Position.z = back.z / back.w * gl_Position.w;');
   };
   m.customProgramCacheKey = () => 'enemy outline';
@@ -115,6 +121,8 @@ export class Body {
   /** 0 to 1, white when just struck. */
   readonly flash = { value: 0 };
   private awake = { value: 0 };
+  private wide = { value: WIDE };
+  private tint = { value: new THREE.Vector4(1, 1, 1, 0) }; private dyed = 0;
   private line: THREE.SkinnedMesh;
   private mat: THREE.MeshStandardMaterial;
   private chunks: Chunk[] = [];
@@ -129,13 +137,13 @@ export class Body {
       return (this.parts[j.name] = { bone, rest, joint: j });
     });
     list.forEach((p) => (p.joint.parent >= 0 ? list[p.joint.parent].bone : this.root).add(p.bone));
-    this.mat = skin(model, this.flash);
+    this.mat = skin(model, this.flash, this.tint);
     this.mesh = new THREE.SkinnedMesh(model.geo, this.mat);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.root.add(this.mesh);
     this.root.updateMatrixWorld(true);
     this.mesh.bind(new THREE.Skeleton(list.map((p) => p.bone)), new THREE.Matrix4());
-    this.line = new THREE.SkinnedMesh(model.geo, outline(this.awake));
+    this.line = new THREE.SkinnedMesh(model.geo, outline(this.awake, this.wide));
     this.line.bind(this.mesh.skeleton, this.mesh.bindMatrix);
     this.line.visible = false;
     this.root.add(this.line);
@@ -150,7 +158,13 @@ export class Body {
 
   /** 0 blends into the scenery, 1 has a thin light line around it. */
   get outlined() { return this.awake.value; }
-  set outlined(k: number) { this.awake.value = k; this.line.visible = k > 0.02; }
+  set outlined(k: number) { this.awake.value = k; this.line.visible = k > 0.02; this.tint.value.w = k * this.dyed; }
+
+  /** Gives it another colour and a stronger line, which show once it is awake. */
+  dye(c: THREE.Color) {
+    this.tint.value.set(c.r, c.g, c.b, 0); this.dyed = 1; this.wide.value = WIDE * 1.5;
+    (this.line.material as THREE.MeshBasicMaterial).color.copy(c).lerp(new THREE.Color(1, 1, 1), 0.35);
+  }
 
   set glow(k: number) { this.mat.emissiveIntensity = GLOW * k; }
 
