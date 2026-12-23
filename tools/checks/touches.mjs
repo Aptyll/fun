@@ -12,18 +12,20 @@ const setup = () => {
   fight.on('hit', (h) => { if (dummies.includes(h.target)) blows.push(h); });
   let t = 900;
   const T = {
-    hero, fight, dummy, blows, on: (f) => hero.touches.on(f),
-    /** choose({ whirl: ['alight', 'break'] }): what the spin leaves, and what it sets off. */
-    choose: (all) => { hero.touches.chosen = { touch: (m) => all[m]?.[0] && `touch.${all[m][0]}`, follow: (m) => all[m]?.[1] && `follow.${all[m][1]}` }; },
-    run: (seconds) => { for (let i = 0; i < Math.round(seconds * 60); i++) hero.update(1 / 60, (t += 1 / 60), still); },
+    hero, fight, dummy, way: (x, z) => new THREE.Vector3(x, 0, z), blows, on: (f) => hero.touches.on(f),
+    /** choose({ whirl: ['alight', 'break'], heart: ['rhythm'] }): what the spin leaves, what it sets off, and the Heart. */
+    choose: (all) => { hero.touches.chosen = { touch: (m) => all[m]?.[0] && `touch.${all[m][0]}`, follow: (m) => all[m]?.[1] && `follow.${all[m][1]}`, has: (id) => !!all.heart?.includes(id.slice(6)) }; },
+    run: (seconds, way = still) => { for (let i = 0; i < Math.round(seconds * 60); i++) hero.update(1 / 60, (t += 1 / 60), way); },
     count: (kind, f) => blows.filter((b) => b.kind === kind && (!f || b.target === f)).length,
+    /** Someone strikes the hero. */
+    hurt: (damage, power = 1) => fight.strike(hero, { from: null, dir: new THREE.Vector3(0, 0, 1), damage, power, kind: 'test' }),
     strike: (f, kind, more) => fight.strike(f, { from: hero, kind, damage: 1, ...more }),
     end: () => { dummies.forEach((d) => fight.remove(d)); hero.touches.chosen = was; hero.stats.set('test'); hero.forms.fill(null); hero.health.heal(1e6); hero.place(spawn.x, spawn.z, spawn.heading); },
   };
   return T;
 };
 /** Builds a check around the helper above, since a check may not reach outside itself. */
-const rule = (body) => new Function(`const T = (${setup})(); try { return (${body})(T); } finally { T.end(); }`);
+export const rule = (body) => new Function(`const T = (${setup})(); try { return (${body})(T); } finally { T.end(); }`);
 
 export default {
   'an ability sets its enemies alight, and the fire goes out': rule(({ hero, dummy, choose, run, on, count }) => {
