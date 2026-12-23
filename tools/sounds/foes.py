@@ -145,7 +145,7 @@ def _(k):  # everything falls off at once, and one lid spins to rest
     return room(mix(tin(0, .7), late(.08, .8 * tin(2, .5)), late(.19, .7 * tin(1, .4)), late(.31, .6 * tin(0, .4)), late(.45, .8 * spin)), .12)
 
 
-@sound('enemy.step.scrapjaw', 3, -31, spread=.06, most=2, gap=.1)
+@sound('enemy.step.scrapjaw', 3, -31, spread=.06, most=2, gap=.16)
 def _(k): return mix(.7 * low(tin(k, .16), 2600), .4 * thump(120, 65, .06))
 
 
@@ -185,7 +185,7 @@ def _(k):  # the whole set tumbles down the stairs
     return room(mix(*[late(.09 * i ** 1.12, (1 - .07 * i) * drum(d, p, .3)) for i, (d, p) in enumerate(((3, 0), (2, 3), (2, 0), (1, 2), (1, -1), (0, 5), (0, 2), (0, -2)))]), .14)
 
 
-@sound('enemy.step.drumlin', 3, -36, spread=.08, most=2, gap=.09)
+@sound('enemy.step.drumlin', 3, -36, spread=.08, most=2, gap=.2)
 def _(k): return drum(2, 4 + k, .06)
 
 
@@ -238,7 +238,7 @@ def _(k): return mix(ice(k, .16, [0, 3, -2][k]), .6 * cut(bend(src('ice-cubes'),
 def _(k): return room(mix(ice(0, .7, -4), .8 * cut(high(src('break-glass'), 400), .9), *[late(.18 + .14 * i, (.7 - .1 * i) * bend(src('ice-cubes'), -4 + 2 * i)) for i in range(5)]), .2)
 
 
-@sound('enemy.step.floeguard', 3, -30, spread=.05, most=2, gap=.1)
+@sound('enemy.step.floeguard', 3, -30, spread=.05, most=2, gap=.16)
 def _(k): return mix(.8 * bend(src('step-snow'), -5 - k), .4 * ice(k, .1, -4), .4 * thump(110, 60, .07))
 
 
@@ -290,7 +290,7 @@ def _(k): return mix(bubble(k, [-3, 2, -4][k]), .6 * cut(high(src('step-puddle')
 def _(k): return room(mix(.9 * src('splash-plunge'), .6 * high(src('splash-small'), 150), late(.3, slow(.8, 8, lambda i, f: .8 * bubble(i, 4 - 12 * f)))), .1)
 
 
-@sound('enemy.step.padcroak', 3, -33, spread=.08, most=2, gap=.1)
+@sound('enemy.step.padcroak', 3, -33, spread=.08, most=2, gap=.16)
 def _(k): return mix(.6 * cut(src('step-puddle'), .12), .7 * bubble(k, -6))
 
 
@@ -426,7 +426,7 @@ def _(k): return mix(stone(k, [2, 4, 0][k], .1), .25 * bell('celesta', (D6, A5, 
 def _(k): return room(mix(slow(.7, 9, lambda i, f: stone(i, 3 - 6 * f, .12)), late(.05, .4 * crystal(A5, .8)), late(.15, .4 * crystal(D5, 1.0)), .5 * crackle(.6, 30, 900, 4000, 263)), .18)
 
 
-@sound('enemy.step.geodling', 3, -33, spread=.07, most=2, gap=.09)
+@sound('enemy.step.geodling', 3, -33, spread=.07, most=2, gap=.2)
 def _(k): return stone(k, -2, .09)
 
 
