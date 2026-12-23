@@ -42,6 +42,9 @@ export default {
     bossRun(16);
     if (b.state !== 'calm') return `After the fight it was ${b.state}`;
     if (hero.health.ratio < 1) return 'It hurt the hero after being freed';
+    const got = fun.loot.loot.lying.map((l) => l.item.rarity);
+    fun.loot.leave(); fun.loot.gear.reset(); // the checks after this one start without gear
+    if (got.length !== 6 || !got.includes('legendary')) return `Its rewards were ${got.join(', ') || 'missing'}`;
   },
   'it stays freed when the hero returns': async () => {
     const other = Object.keys(places.MAPS).find((id) => id !== 'autumn');

@@ -132,6 +132,8 @@ function crossMap() {
   const open = (x, z) => layout.edgeDist(x, z) >= R + 0.6 && layout.BLOCKERS.every((b) => Math.hypot(x - b.x, z - b.z) >= b.r + R);
   for (const [name, from] of [['spawn', map.spawn], ['arrive', map.arrive]]) {
     if (layout.edgeDist(from.x, from.z) < R + 0.6) return `"${name}" is over the cliff edge`;
+    const wall = layout.BLOCKERS.find((b) => Math.hypot(from.x - b.x, from.z - b.z) < b.r + R);
+    if (wall) return `"${name}" is inside something solid at ${wall.x.toFixed(1)}, ${wall.z.toFixed(1)}. Move it, for example in the map's index.ts`;
     const seen = new Set(['0,0']), todo = [[0, 0]];
     let there = false;
     while (todo.length && !there) {
