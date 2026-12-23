@@ -22,7 +22,7 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | `browsers.mjs` | *Built*. Plays in Firefox, Edge, Safari or Chrome. GitHub runs it a few times a day |
 | `soak.mjs` | *Built*. Plays for a long time in fast motion and fails when something keeps growing |
 | `same.mjs` | *Built*, in two folders. Plays the same scripted fights in an old and a new build and says whether anything went differently, for changes nobody should feel |
-| `budget.mjs` | Counts triangles, draws and lamps in each view and compares them with [PERFORMANCE.md](PERFORMANCE.md). `check.mjs` counts the same and warns |
+| `budget.mjs` | Counts triangles, draws and lamps in each view and compares them with [PERFORMANCE.md](PERFORMANCE.md). `--all` gives one line for each map |
 | `memory.mjs` | *Built*. Adds up what each map keeps on the graphics card. `--tour` travels through all maps in one visit, to see that memory comes back |
 | `frame.mjs` | The processor's work per frame in a big fight, the same fight every time. `--profile=20` lists the dearest functions, see [PERFORMANCE.md](PERFORMANCE.md) |
 | `governor.mjs` | Plays the automatic quality level against made-up machines. Needs nothing but Node |

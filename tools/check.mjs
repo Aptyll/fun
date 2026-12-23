@@ -7,7 +7,6 @@
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { count, over } from './lib/cost.mjs';
 import { serve } from './serve.mjs';
 import { visits } from './visits.mjs';
 
@@ -152,7 +151,6 @@ async function visitMaps() {
         must(mean > 6 && mean < 245 && spread > 5, `The picture is almost one flat colour (brightness ${mean.toFixed(0)}, spread ${spread.toFixed(1)} of 255). See ${OUT}/${id}.jpg`);
         return `${calls} draw calls`;
       });
-      await weighMap(page, id);
     }
     await check('travel frees the old map', async () => {
       const lap = async () => { // through a neighbour and back to the first map
@@ -168,17 +166,6 @@ async function visitMaps() {
   }
   await check('no errors on the maps', clean(errors));
   await close();
-}
-
-/** Says whether the map being played asks more of a weak graphics card than docs/PERFORMANCE.md allows. It only warns, because two pull requests can cross a limit together. */
-async function weighMap(page, id) {
-  const { width, height } = page.viewportSize();
-  await page.setViewportSize({ width: 64, height: 36 });
-  const what = await page.evaluate(count).then(over, (e) => [`The count stopped: ${e.message.split('\n')[0]}`]);
-  await page.setViewportSize({ width, height });
-  if (!what.length) return;
-  console.log(`${seconds()}s warn map ${id} is over its budget\n          ${what.join('\n          ')}`);
-  if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Map ${id} is over its budget::${what.join('; ')}. See docs/PERFORMANCE.md`);
 }
 
 /** In the page. Looks for a walk from where the hero appears to the teleporter and to the way on, then runs around at random. Returns what is wrong, if anything. */

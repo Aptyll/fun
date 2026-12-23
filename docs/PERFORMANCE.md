@@ -15,7 +15,7 @@ Checked by `node tools/budget.mjs --map=<id>` (needs `npm run dev`), standing st
 | Real lamps (`PointLight`) on a map | 7 | 7 | 6 |
 | Moving things that cast shadows, near one view | 300 k triangles | 275 k | 262 k |
 
-The check's `maps` part counts this too and prints a warning for a map that is over. It doesn't block, so look for `warn`.
+GitHub counts it for all maps next to "Looks the same" (`--all`) and shows a warning on that run for a map that is over. It holds nothing up.
 
 A pixel only pays for the lamps that reach it (`SKIP_DARK` in `src/render/material.ts`), so keep the circles of lit lamps apart. A dark lamp costs nothing we could measure: with and without
 Barnaby's lantern, the quickest frames of the Amber Cliffs differ by less than 1% in software drawing.
