@@ -50,7 +50,7 @@ export const autumn: MapDef = {
   id: 'autumn', name: 'Amber Cliffs', loading: 'Gathering leaves',
   layout: LAYOUT, bounds: [-66, -30, 84, 58], sunRect: [-72, -36, 112, 72],
   spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 3.7, z: -2.2, heading: 4.9 },
-  way: { x: YARD.gate.x, z: YARD.gate.z, gate: YARD.gate.heading },
+  way: { x: -46, z: 3.5 }, gate: YARD.gate,
   lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, encounters: ENCOUNTERS,
   wildlife: WILDLIFE,
   skin: { dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR), machines: { ground: 0.25, rim: 0.6, lit: 0.3, color: BLEACHED } } },

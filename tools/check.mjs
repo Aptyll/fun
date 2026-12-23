@@ -86,39 +86,18 @@ async function playLive() {
       await until('No attack began', () => fun.hero.doing === 'slash');
     });
     const maps = await page.evaluate(() => Object.keys(places.MAPS).length);
-    await check('the first teleporter sleeps until a road lamp is lit', async () => {
-      const charge = await page.evaluate(async () => {
-        const [x, z] = places.layout.TELEPORTER;
-        fun.hero.place(x, z, 0);
-        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
-        return places.world.charge;
-      });
-      must(charge === 0, 'It gathers for a jump although no lamp is lit');
-      await page.evaluate(() => { fun.quests.log.of('road').found.push(0); });
-    });
     const early = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('music/first_light')).length);
     const atlas = () => document.querySelector('[data-screen="atlas"]')?.contains(document.activeElement);
-    if (maps > 1) await check('the teleporter opens the map, but only to places already reached', async () => {
-      await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); places.world.charge = 0.9; });
+    if (maps > 1) await check('a new game can leave by the first teleporter', async () => {
+      await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); });
       await until('The travel map did not open', atlas);
-      const open = await page.evaluate(() => [...document.querySelectorAll('.atlas-place:not(:disabled)')].map((b) => b.dataset.place).join());
+      const at = await page.evaluate(() => document.activeElement.dataset.place);
       await page.keyboard.press('Escape');
       await until('Escape did not close the map', () => !document.querySelector('[data-screen="atlas"]'));
-      must(open === 'autumn', `A new game offers "${open}" at the first teleporter`);
+      must(at === 'bellfrost', `The place already picked is "${at}"`);
     });
-    if (maps > 1) await check('the way on opens once the boss is freed, and Enter travels', async () => {
-      const early = await page.evaluate(async () => {
-        const { x, z } = places.world.map.way;
-        fun.hero.place(x, z, 0);
-        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
-        return fun.way.open || fun.way.charge;
-      });
-      must(!early, 'The way on is open while the boss still holds it');
-      const from = await page.evaluate(() => {
-        fun.bossEvents.dispatchEvent(new CustomEvent('end', { detail: { boss: 'gatewarden', phase: 3 } }));
-        fun.way.charge = 0.9;
-        return places.world.map.id;
-      });
+    if (maps > 1) await check('the portal at the far end works in a new game, and Enter travels', async () => {
+      const from = await page.evaluate(() => { const { x, z } = places.world.map.way; fun.hero.place(x, z, 0); return places.world.map.id; });
       await until('The travel map did not open', atlas);
       await page.keyboard.press('Enter'); // the place it suggests
       await until('The hero stayed on the same map', (id) => places.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
@@ -143,9 +122,9 @@ async function visitMaps() {
   if (await check('the maps page starts', () => ready(page, errors))) {
     const maps = await page.evaluate(() => Object.values(places.MAPS).map((m, i, all) => ({ id: m.id, way: !!m.way, leadsTo: m.leadsTo ?? all[(i + 1) % all.length].id })));
     const first = await page.evaluate(() => places.world.map.id), ids = maps.map((m) => m.id);
-    await check('every map but the last has a way on', () => {
+    await check('every map but the last has a portal at its far end', () => {
       const lost = maps.slice(0, -1).filter((m) => !m.way).map((m) => m.id);
-      must(!lost.length, `Nobody could get past ${lost.join(', ')}. Add "way" in the map's index.ts, at its far end`);
+      must(!lost.length, `Players have to walk back in ${lost.join(', ')}. Add "way" in the map's index.ts, at its far end`);
     });
     await check('teleporters link every map', () => {
       const seen = new Set();

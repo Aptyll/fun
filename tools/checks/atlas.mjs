@@ -30,14 +30,12 @@ export default {
     if (at !== 'moonwater') return `It starts on "${at}" instead of the next place`;
     return said.join() === 'stay' && !root() ? '' : 'Escape did not close the map';
   },
-  'a teleporter names the next place but does not lead there': () => {
-    const route = ['autumn', 'bellfrost', 'moonwater', 'reach', 'glasswood'].map((id) => ({ id, name: `The ${id}` }));
-    const root = () => document.querySelector('[data-screen="atlas"]');
-    fun.atlas({ route, here: 'bellfrost', been: (id) => ['autumn', 'bellfrost'].includes(id), goal: { id: 'moonwater', how: 'Past the bell' }, restored: () => false, go: () => {} });
-    const open = [...root().querySelectorAll('.atlas-place:not(:disabled)')].map((b) => b.dataset.place).join(), shown = root().querySelector('[data-place="moonwater"]').textContent, mist = root().querySelector('[data-place="reach"]').textContent;
+  'the place after this one is already picked': () => {
+    const route = ['autumn', 'bellfrost', 'moonwater', 'reach', 'glasswood'].map((id) => ({ id, name: id })), root = () => document.querySelector('[data-screen="atlas"]');
+    fun.atlas({ route, here: 'autumn', been: (id) => ['autumn', 'bellfrost'].includes(id), ahead: 'moonwater', next: 'bellfrost', restored: () => false, go: () => {} });
+    const at = document.activeElement?.dataset.place, open = [...root().querySelectorAll('.atlas-place:not(:disabled)')].map((b) => b.dataset.place).join();
     root().querySelector('[data-back]').click();
-    if (open !== 'autumn,bellfrost') return `It offers "${open}"`;
-    return shown.includes('The moonwater') && shown.includes('Past the bell') && !mist.trim() ? '' : `It shows "${shown.trim()}" for the next place and "${mist.trim()}" for the one after`;
+    return at !== 'bellfrost' ? `It starts on "${at}"` : open !== 'autumn,bellfrost,moonwater' ? `It offers "${open}"` : '';
   },
   'a controller picks a place on the travel map': async () => {
     const route = ['autumn', 'bellfrost', 'moonwater', 'reach', 'glasswood'].map((id) => ({ id, name: id }));

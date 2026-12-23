@@ -8,24 +8,18 @@ const VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv=uv; gl_Position=proj
 /** Inside of the Gatewarden's arch: half its width, and how high the straight sides go. */
 const HALF = 1.12, SIDES = 2.1;
 
-/** The way on to the next place, at the far end of a map: blue light like the teleporter's, in a doorway or on open ground. Dark until it opens. */
+/** A second way on to the next place, at the far end of a map: blue light like the teleporter's, on open ground or in a doorway. It is never locked. */
 export class WayOn {
-  /** The hero may leave through it. */
-  open: boolean;
   /** 0 to 1 while the hero stands in it. At 1 the travel map opens. */
   charge = 0;
-  private at: World['map']['way'];
   private glow: { value: number };
   private flare = { value: 0 };
   private ready = true; // the hero has been away from it since it last asked
 
-  /** `open` is false while a boss holds the way. The world frees what this draws. */
-  constructor(world: World, pipe: Pipeline, open: boolean) {
-    this.open = open && !!world.map.way;
-    this.glow = { value: this.open ? 1 : 0 };
-    this.at = world.map.way;
-    if (!this.at) return;
-    const { x, z, gate } = this.at, y = heightAt(x, z), uniforms = { uGlow: this.glow, uFlare: this.flare };
+  /** `gate` is the heading of the doorway it fills, if it stands in one. The world frees what this draws. */
+  constructor(world: World, pipe: Pipeline, private at: { x: number; z: number; gate?: number }) {
+    this.glow = { value: at.gate === undefined ? 1 : 0 }; // a doorway fills with light once it stands
+    const { x, z, gate } = at, y = heightAt(x, z), uniforms = { uGlow: this.glow, uFlare: this.flare };
     const add = (g: THREE.BufferGeometry, up: number, turn: number, frag: string) => {
       const m = new THREE.Mesh(g, additive(pipe, VERT, `varying vec2 vUv; uniform float uGlow, uFlare;\n${frag}`, uniforms));
       m.position.set(x, y + up, z); m.rotation.y = turn; m.frustumCulled = false;
@@ -65,13 +59,12 @@ export class WayOn {
     }
   }
 
-  /** Call every frame. True once each time the hero has stood in the open way for a moment; `held` keeps the light gathered but asks nothing. */
+  /** Call every frame. True once each time the hero has stood in it for a moment; `held` keeps the light gathered but asks nothing. */
   update(dt: number, hero: THREE.Vector3, up: boolean, held: boolean) {
-    if (!this.at) return false;
-    this.glow.value = THREE.MathUtils.clamp(this.glow.value + (this.open ? dt : -dt) / 1.6, 0, 1);
+    this.glow.value = THREE.MathUtils.clamp(this.glow.value + dt / 1.6, 0, 1);
     const d = Math.hypot(hero.x - this.at.x, hero.z - this.at.z);
     if (d > 3) this.ready = true;
-    this.charge = THREE.MathUtils.clamp(this.charge + (this.open && this.ready && up && d < 1.3 ? dt / 0.9 : -dt * 2), 0, 1);
+    this.charge = THREE.MathUtils.clamp(this.charge + (this.ready && up && d < 1.3 ? dt / 0.9 : -dt * 2), 0, 1);
     this.flare.value = this.charge;
     if (this.charge < 1 || held) return false;
     this.ready = false; // whoever stays has to step away before it asks again

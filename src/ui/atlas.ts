@@ -13,10 +13,10 @@ export interface Journey {
   /** Where the hero is now. */
   here: string;
   been(id: string): boolean;
-  /** Where the way on leads, seen before or not: it can be chosen, and Enter goes there. Left out at a teleporter. */
+  /** The first place along the road that has not been seen, which can be chosen too. */
   ahead?: string;
-  /** The next place not seen yet. While it cannot be chosen, the map still names it and says how to get there. */
-  goal?: { id: string; how: string };
+  /** The place after this one, seen or not. It is already picked, so one press travels. Left out on the last map. */
+  next?: string;
   /** The hero has given this place its light back. */
   restored(id: string): boolean;
   /** Runs once the hero has walked along the road to the chosen place. The map fades by itself. */
@@ -61,19 +61,19 @@ export function atlas(j: Journey) {
   const root = document.createElement('section'), route = j.route.filter((p) => SPOTS[p.id]), index = (id: string) => route.findIndex((p) => p.id === id);
   root.dataset.screen = 'atlas';
   root.setAttribute('aria-label', 'The Lamp Road');
-  const can = (id: string) => j.been(id) || id === j.ahead, named = (id: string) => can(id) || id === j.goal?.id;
+  const can = (id: string) => j.been(id) || id === j.ahead || id === j.next;
   const when = (i: number) => `--when:${(0.25 + i * 0.22).toFixed(2)}s`; // the lamps catch one after another, along the road
-  // where one Enter leads: on to somewhere new, or else to the next place along
-  const first = j.ahead ?? route.slice(index(j.here) + 1).concat(route).find((p) => can(p.id) && p.id !== j.here)?.id ?? j.here;
+  // where one Enter leads: on along the road, or else to somewhere seen before
+  const first = j.next ?? j.ahead ?? route.slice(index(j.here) + 1).concat(route).find((p) => can(p.id) && p.id !== j.here)?.id ?? j.here;
   root.innerHTML = `<div class="atlas-mist" style="background-image:url('${file('mist')}')"></div>
     <div class="atlas-stage"><h2>The Lamp Road</h2>
       <svg class="atlas-road" viewBox="0 0 1600 900" aria-hidden="true"><defs>${GLOW}</defs>${ROADS.slice(0, route.length - 1).map((d, i) => `
         <g class="${j.restored(route[i].id) ? 'lit' : ''} ${can(route[i + 1].id) ? '' : 'far'}" style="${when(i + 0.5)}"><path class="atlas-shine" d="${d}"/><path class="atlas-bed" d="${d}"/></g>`).join('')}</svg>
       ${route.map(({ id, name }, i) => {
-        const [x, y] = SPOTS[id].at, lit = j.restored(id), state = id === j.here ? 'You are here' : !can(id) ? (named(id) ? j.goal!.how : 'Lost in the mist') : j.been(id) ? '' : 'Not seen yet';
-        const label = [named(id) ? name : 'Unknown place', state, can(id) ? (lit ? 'Lamp lit' : 'Lamp dark') : ''].filter(Boolean).join('. ');
-        return `<button class="atlas-place ${lit ? 'lit' : ''} ${j.been(id) ? '' : 'next'} ${named(id) && !can(id) ? 'goal' : ''}" data-place="${id}" aria-label="${label}" style="left:${x / 16}%;top:${y / 9}%;${when(i)}" ${can(id) ? '' : 'disabled'} ${id === first ? 'autofocus' : ''}>
-          <img src="${file(id)}" alt="" draggable="false">${named(id) ? `<span class="atlas-name"><svg viewBox="-4 -46 30 46">${LAMP}</svg>${name}</span>` : ''}${named(id) && !can(id) ? `<span class="atlas-how">${j.goal!.how}</span>` : ''}</button>`;
+        const [x, y] = SPOTS[id].at, lit = j.restored(id), state = id === j.here ? 'You are here' : !can(id) ? 'Lost in the mist' : j.been(id) ? '' : 'Not seen yet';
+        const label = [can(id) ? name : 'Unknown place', state, can(id) ? (lit ? 'Lamp lit' : 'Lamp dark') : ''].filter(Boolean).join('. ');
+        return `<button class="atlas-place ${lit ? 'lit' : ''} ${j.been(id) ? '' : 'next'}" data-place="${id}" aria-label="${label}" style="left:${x / 16}%;top:${y / 9}%;${when(i)}" ${can(id) ? '' : 'disabled'} ${id === first ? 'autofocus' : ''}>
+          <img src="${file(id)}" alt="" draggable="false">${can(id) ? `<span class="atlas-name"><svg viewBox="-4 -46 30 46">${LAMP}</svg>${name}</span>` : ''}</button>`;
       }).join('')}
       <img class="atlas-hero" src="${file('hero')}" alt="">
       <button class="ui-item ui-small" data-back>Stay here</button>

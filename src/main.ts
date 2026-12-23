@@ -26,7 +26,7 @@ import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { setupLoot } from './loot';
-import { BossFights, guardOf } from './boss';
+import { BossFights, freedOf } from './boss';
 import { bossEvents, type BossEvent } from './boss/events';
 import { scoreBoss } from './boss/score';
 import { soundBoss } from './boss/sounds';
@@ -47,8 +47,7 @@ import { GamepadSource } from './input/gamepad';
 import { Input } from './input/input';
 import { AbilityScreen } from './ui/abilities';
 import { Quests } from './quests/quests';
-import { ID as ROAD } from './quests/road';
-import { Caption, travelled } from './ui/caption';
+import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
@@ -184,11 +183,12 @@ async function start() {
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
   let lamp: GreatLamp | null = null, owed = false;
   const openLamp = async () => { lamp = await boss.finale(); };
-  let way: WayOn | undefined;
+  let ways: WayOn[] = [];
+  const openGate = () => { const { gate: g } = world.map; if (g) ways.push(new WayOn(world, pipe, { x: g.x, z: g.z, gate: g.heading })); };
   const meet = () => {
     boss.enter(world.map.id);
-    const guard = guardOf(world.map.id);
-    way = new WayOn(world, pipe, !guard || found.has(guard));
+    ways = world.map.way ? [new WayOn(world, pipe, world.map.way)] : [];
+    if (found.has(freedOf(world.map.id))) openGate();
     const here = world, last = world.map.id === 'glasswood';
     owed = last && found.has(FREED) && !seen.has('ending');
     if (last && seen.has('ending')) void openLamp().then(() => { if (here === world) afterwards({ A, world, pipe }, lamp); });
@@ -327,35 +327,22 @@ async function start() {
     travelling = false;
     loading.lift();
   };
-  // in a new game the first teleporter sleeps until a road lamp burns, so the road is seen before the way out
-  const free = still || preview !== null || query.has('map') || travelled();
-  const woken = () => free || world.map !== FIRST || quests!.log.of(ROAD).found.length > 0;
-  /** Opens the travel map. A teleporter leads to places already reached; the way on at the far end also leads to the next one. */
-  const consult = (onward: boolean) => {
-    const next = after(world.map), goal = journey.ahead(ROUTE), before = ROUTE[ROUTE.findIndex((m) => m.id === goal) - 1];
-    atlas({
-      route: ROUTE, here: world.map.id, been: journey.been, ahead: onward && world.map.way ? next.id : undefined,
-      goal: goal && before ? { id: goal, how: `The way is at the far end of ${before.name.endsWith('s') ? 'the ' : ''}${before.name}` } : undefined,
-      restored: (id) => !!quests && journey.restored(quests.log, id), go: (id) => void jump(MAPS[id]),
-    });
-  };
-  bossEvents.addEventListener('end', (e) => { if (way && guardOf(world.map.id) === `boss/${(e as BossEvent).detail.boss}`) way.open = true; });
+  /** Opens the travel map with the next place already picked. Every portal does the same, and none is ever locked. */
+  const consult = () => atlas({
+    route: ROUTE, here: world.map.id, been: journey.been, ahead: journey.ahead(ROUTE), next: after(world.map) === FIRST ? undefined : after(world.map).id,
+    restored: (id) => !!quests && journey.restored(quests.log, id), go: (id) => void jump(MAPS[id]),
+  });
+  bossEvents.addEventListener('end', (e) => { if (freedOf(world.map.id) === `boss/${(e as BossEvent).detail.boss}`) openGate(); });
   const portal = (dt: number) => {
     if (preview) return;
-    if (way?.update(dt, hero.pos, !hero.down, busy())) consult(true);
-    const wake = woken();
-    world.awake = THREE.MathUtils.clamp(world.awake + (wake || title?.share === 1 ? dt : -dt) / 2.5, 0, 1); // still bright behind the title
+    for (const w of ways) if (w.update(dt, hero.pos, !hero.down, busy())) consult();
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7 && !hero.down;
     if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
-    if (!wake) {
-      if (d < 1.7 && !hero.down && !title) { sign.textContent = 'Light a lamp on the road to wake it'; sign.style.opacity = '1'; } else if (d > 1.7) sign.style.opacity = '0';
-      return;
-    }
     if (on && world.charge === 0) loadAtlas();
     world.charge = THREE.MathUtils.clamp(world.charge + (on ? dt / 0.9 : -dt * 2), 0, 1);
     if (world.charge < 1 || busy()) return;
     armed = false; // whoever stays has to step off before the map opens again
-    consult(false);
+    consult();
   };
 
   if (still) {
@@ -397,7 +384,7 @@ async function start() {
         U,
         warnings,
         get props() { return props; },
-        get way() { return way; },
+        get ways() { return ways; },
         get world() { return world; },
         travel: (id: string) => travel(MAPS[id]).then(refine),
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
@@ -478,7 +465,7 @@ async function start() {
     THREE,
     warnings,
     get props() { return props; },
-    get way() { return way; },
+    get ways() { return ways; },
     get world() { return world; },
     get map() { return world.map.id; },
   } });
@@ -525,7 +512,7 @@ async function start() {
     last = now;
     requestAnimationFrame(loop);
     music.visit(world.map.id);
-    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') }, world.awake);
+    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') });
     if (travelling) { quality.pause(); return; }
     if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250 && !mapOpen()) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));

@@ -58,7 +58,7 @@ const LAWN = /* glsl */ `{
 }`;
 
 let solid: THREE.Object3D, wheel: THREE.Mesh;
-const [sx, sz] = at(-3.4, 0.3), [ax, az] = at(4.6, -0.4), [wx, wz] = at(-52.3, 0.9);
+const [sx, sz] = at(-3.4, 0.3), [ax, az] = at(4.6, -0.4), [wx, wz] = at(-41.2, 0.3);
 /** Flooded garden terraces under a full moon: silver and teal, lit from below by pearl lotus and blue moonbells. */
 export const moonwater: MapDef = {
   id: 'moonwater', name: 'Moonwater Gardens', loading: 'Waiting for moonrise',
