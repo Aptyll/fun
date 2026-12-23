@@ -132,7 +132,7 @@ export const NELL_AFTER: Conversation = {
   start: (m) => (!m.has('nell.oswin') ? 'count' : m.has('linden.why') && !asked(m) ? 'linden' : 'again'),
   parts: {
     count: {
-      say: ['Most of them went straight to bed. Nine days on their feet. The rest are eating.', 'Except one. He’s outside the south gate, thinking I can’t see his ears.', { text: 'And nine loaves, and no Oswin. Two days, he said.', face: 'worried' }],
+      say: ['Most of them went straight to bed. Nine days on their feet.', 'One’s still outside the south gate, thinking I can’t see his ears.', { text: 'And nine loaves, and no Oswin. Two days, he said.', face: 'worried' }],
       replies: [{ text: 'I’ll bring him home.', to: 'bring', remember: 'nell.promise' }, { text: 'I’ll look for him.', to: 'look' }],
     },
     bring: { say: ['Don’t promise, love. Just look. Here. Take a bun.'], to: 'hare' },
