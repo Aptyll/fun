@@ -56,7 +56,7 @@ export const TREES: TreeSpot[] = [
   { k: 'glassA', x: 0.4, z: -9.2, s: 1.0, ry: 0.6 }, { k: 'glassB', x: 4.6, z: -5.2, s: 1.05, ry: 2.1 }, { k: 'glassC', x: 9.8, z: -4.4, s: 1.1, ry: 0.4 },
   { k: 'glassA', x: -17.0, z: -9.6, s: 1.05, ry: 3.4 }, { k: 'glassB', x: -9.6, z: -16.0, s: 1.1, ry: 4.4 }, { k: 'glassC', x: -20.2, z: -4.2, s: 1.0, ry: 5.0 },
   { k: 'glassB', x: -1.4, z: 9.4, s: 1.0, ry: 1.2 }, { k: 'glassA', x: -15.6, z: 10.4, s: 0.95, ry: 2.6 }, { k: 'glassC', x: 3.6, z: 10.6, s: 1.05, ry: 3.0 }, { k: 'glassC', x: -4.0, z: 15.4, s: 1.1, ry: 0.2 },
-  { k: 'glassA', x: -42.0, z: -8.4, s: 1.1, ry: 1.5 }, { k: 'glassB', x: -39.6, z: -13.4, s: 1.1, ry: 5.6 }, { k: 'glassA', x: -58.2, z: 5.4, s: 1.0, ry: 0.2 }, { k: 'glassB', x: -43.4, z: 12.6, s: 1.0, ry: 4.0 },
+  { k: 'glassA', x: -42.0, z: -8.4, s: 1.1, ry: 1.5 }, { k: 'glassA', x: -58.2, z: 5.4, s: 1.0, ry: 0.2 }, { k: 'glassB', x: -43.4, z: 12.6, s: 1.0, ry: 4.0 },
   { k: 'glassC', x: -38.2, z: -1.4, s: 1.0, ry: 2.4 }, { k: 'glassC', x: -53.6, z: 13.2, s: 1.1, ry: 1.0 },
 ];
 
@@ -67,7 +67,7 @@ export const CAPS: CapSpot[] = [
   { k: 'giant2', x: -19.4, z: 8.4, s: 1.05, ry: 1.8 }, { k: 'giant3', x: -13.6, z: 6.6, s: 1.0, ry: 0.9 }, { k: 'giant0', x: -10.6, z: 16.0, s: 1.0, ry: 5.2 },
   { k: 'giant1', x: 1.6, z: 13.0, s: 0.9, ry: 0.5 }, { k: 'giant2', x: -21.0, z: -12.6, s: 0.95, ry: 2.6 },
   // the far grotto is honey-lit
-  { k: 'giant0', x: -57.6, z: 10.2, s: 1.15, ry: 0.9 }, { k: 'giant3', x: -54.6, z: 9.6, s: 1.0, ry: 3.6 }, { k: 'giant0', x: -59.8, z: -2.4, s: 1.0, ry: 2.2 }, { k: 'giant3', x: -46.4, z: 9.8, s: 1.05, ry: 4.2 },
+  { k: 'giant0', x: -57.6, z: 10.2, s: 1.15, ry: 0.9 }, { k: 'giant0', x: -59.8, z: -2.4, s: 1.0, ry: 2.2 }, { k: 'giant3', x: -46.4, z: 9.8, s: 1.05, ry: 4.2 },
   { k: 'giant1', x: -40.4, z: 9.4, s: 0.95, ry: 1.4 }, { k: 'giant1', x: -37.4, z: -10.2, s: 1.0, ry: 0.4 },
 ];
 

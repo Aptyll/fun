@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { patch } from '../../render/material';
 import type { Assets } from '../../world/assets';
 import { col, grassMaterial, shuffle, tagged, tuft } from '../../world/foliage';
+import { trodden } from './finds';
 import { block, edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
@@ -31,7 +32,7 @@ export function buildCrystals(holds: Hold[]): THREE.Group {
   }
   for (let i = 0; i < 260; i++) { // seams of small crystal along the rim and under the walls
     const x = -61 + r() * 76, z = -21 + r() * 40, e = edgeDist(x, z);
-    if (e < 0.3 || pathDist(x, z) < 0.5 || inSpring(x, z, 0.5) || r() > smooth(3.4, 0.5, e) * smooth(0.42, 0.62, noise2(x * 0.3, z * 0.3, 14))) continue;
+    if (e < 0.3 || pathDist(x, z) < 0.5 || trodden(x, z) > 0.1 || inSpring(x, z, 0.5) || r() > smooth(3.4, 0.5, e) * smooth(0.42, 0.62, noise2(x * 0.3, z * 0.3, 14))) continue;
     lists[Math.floor(r() * 3)].push({ m: place(x, heightAt(x, z) - 0.03, z, r() * 6.28, 0.22 + r() * 0.42) });
   }
   // veins breaking out of the walls, leaning into the light
@@ -85,7 +86,7 @@ export function buildFungi(A: Assets): THREE.Group {
   const small: Placement[] = [], hot = new THREE.Color(1.0, 0.55, 0.16), cool = new THREE.Color(0.18, 0.85, 0.74), pale = new THREE.Color(0.5, 0.8, 0.95);
   for (let i = 0; i < 9000; i++) {
     const x = -62 + r() * 78, z = -21 + r() * 41, e = edgeDist(x, z), p = pathDist(x, z);
-    if (e < 0.3 || p < -0.05 || inSpring(x, z, -0.4)) continue;
+    if (e < 0.3 || p < -0.05 || trodden(x, z) > 0.1 || inSpring(x, z, -0.4)) continue;
     const bed = smooth(0.54, 0.72, fbm2(x * 0.32, z * 0.32, 40)), warm = smooth(-34, -46, x) * 0.6 + 0.12 > noise2(x * 0.16, z * 0.16, 41);
     if (r() < 0.05 * bed + 0.012 * smooth(2.2, 0.4, p)) put(warm ? `honey${r() < 0.6 ? 0 : 1}` : `aqua${r() < 0.6 ? 0 : 1}`, x, z, 0.45 + r() * 0.65);
     if (r() < bed * 0.6 + smooth(1.6, 0.2, p) * 0.10) small.push({ m: place(x, heightAt(x, z), z, r() * 6.28, 0.6 + r() * 0.7), c: (warm ? hot : r() < 0.8 ? cool : pale).clone().multiplyScalar(0.6 + r() * 0.6) });
@@ -105,7 +106,7 @@ export function buildSedge(): THREE.Group {
   const teal = col('#46b09c'), blue = col('#6a78cc'), pale = col('#bdeccb'), dark = col('#23486c');
   for (let x = -62; x < 16; x += 0.29) for (let z = -21; z < 20; z += 0.29) {
     const wx = x + (r() - 0.5) * 0.3, wz = z + (r() - 0.5) * 0.3, e = edgeDist(wx, wz);
-    if (e < 0.25 || inSpring(wx, wz, -0.7)) continue;
+    if (e < 0.25 || trodden(wx, wz) > 0.4 || inSpring(wx, wz, -0.7)) continue;
     const p = pathDist(wx, wz), n = fbm2(wx * 0.3, wz * 0.3, 61), wet = smooth(9, 5.5, Math.hypot(wx - ELDER.x, wz - ELDER.z));
     if (r() > smooth(-0.6, 1.2, p + (n - 0.5) * 2.2) * (0.16 + 0.85 * smooth(0.42, 0.62, n) + wet * 0.6)) continue;
     const tall = Math.max(wet, smooth(0.8, 3, p) * smooth(0.48, 0.64, n)), k = r() < tall * 0.7 ? 1 : r() < 0.5 ? 2 : 0, v = fbm2(wx * 0.18, wz * 0.18, 71);
