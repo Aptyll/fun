@@ -119,6 +119,9 @@ export class Music {
     this.thick = share;
   }
 
+  /** Whether sound has started, so that music can be fetched ahead. */
+  get ready() { return !!this.ctx; }
+
   /** Downloads a scene's music, so that it can start at once. Call it some 10 seconds ahead. */
   prepare(name: keyof typeof SCENES) { if (this.ctx) void this.fetchSuite(SCENES[name]); }
 

@@ -28,6 +28,7 @@ export class Storyline {
   /** The great lamp at the end of the road, once it has been opened. */
   lamp: GreatLamp | null = null;
   private owed = false;
+  private at = ''; // the map whose music has been asked for
 
   constructor(private telling: Telling) {}
 
@@ -39,9 +40,8 @@ export class Storyline {
 
   /** Call when a map has its boss: whoever has seen the ending finds the lamp burning, and whoever missed it can still go there. */
   arrive() {
-    const { A, pipe, world: here, music } = this.telling, freed = here.map.id === 'glasswood' && found.has(FREED);
+    const { A, pipe, world: here } = this.telling, freed = here.map.id === 'glasswood' && found.has(FREED);
     this.owed = freed && !seen.has('ending');
-    if (here.map.id === 'hearthwick' && !villageLit('hearthwick')) music.prepare('relight');
     if (freed && !this.owed) void this.openLamp().then(() => { if (here === this.telling.world) afterwards({ A, world: here, pipe }, this.lamp); });
   }
 
@@ -87,7 +87,8 @@ export class Storyline {
 
   /** Call every frame while nothing else has the screen. */
   update() {
-    const { hero: { pos } } = this.telling;
+    const { hero: { pos }, world: { map: { id } }, music } = this.telling;
+    if (id !== this.at && music.ready) { this.at = id; if (id === 'hearthwick' && !villageLit(id)) music.prepare('relight'); }
     if (this.owed && Math.hypot(pos.x - LAMP.x, pos.z - LAMP.z) < 7) void this.playEnding();
   }
 }
