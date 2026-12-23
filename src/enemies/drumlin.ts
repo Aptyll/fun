@@ -109,7 +109,8 @@ export class Drumlin extends Enemy {
     this.run += step;
     this.turn += step / (0.56 * this.body.root.scale.x);
     if ((this.trail += step) > 0.55) { this.trail = 0; fx.puff(pos.clone().setY(pos.y + 0.2), new THREE.Vector3(-way.x, 0.7, -way.z), 0.6, 0.7, SNOW); }
-    if (!this.hitHero && !hero.down && Math.hypot(hero.pos.x - x, hero.pos.z - z) < radius + hero.radius + 0.1) {
+    // as wide as its painted lane
+    if (!this.hitHero && !hero.down && Math.hypot(hero.pos.x - x, hero.pos.z - z) < radius + 0.125 + hero.radius * 0.5) {
       this.hitHero = true;
       const side = (hero.pos.x - x) * way.z - (hero.pos.z - z) * way.x > 0 ? 0.6 : -0.6; // thrown ahead and out of the line
       if (fight.strike(hero, { from: null, dir: new THREE.Vector3(way.x + way.z * side, 0, way.z - way.x * side), kind: 'roll', damage: this.damage, push: 9, power: 1.5 })) { this.stop(STRUCK, false); return; }
