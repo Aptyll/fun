@@ -3,6 +3,8 @@
   --ink: #f6e6d0;        /* text */
   --ink-soft: #cfb79d;   /* labels, hints */
   --gold: #f0c878;       /* what is selected, what matters */
+  --brass: #6b4a34;      /* edges of tiles, cards and windows at rest */
+  --plate: linear-gradient(#f8ead2, #d3b691); /* what a key's name is printed on, in #2a171c */
   --ember: #e8894a;      /* fills */
   --night: #1b1320;      /* behind everything */
   --text: Alegreya, Georgia, serif;

@@ -10,13 +10,15 @@ export const OPENING = [
 /** Shown the first time the hero reaches a place, by the map's `name`. */
 export const PLACES: Record<string, string> = {
   Bellfrost: 'The bell here used to call people home. Nobody has rung it since the mist.',
-  'Moonwater Gardens': 'These gardens once fed anyone who came. Then someone shut the gates to save the water.',
+  'Moonwater Gardens': 'These gardens once fed anyone who came. Then every terrace shut its gate, to save the water.',
   'Golden Reach': 'The last ship was safely away. It turned back for the ones left behind.',
   Glasswood: 'Lamp glass grows here. It remembers every light it has ever seen.',
 };
 
 /** Shown the first time the hero finds a hidden place, by its id. */
 export const HIDDEN: Record<string, string> = {
+  'bellfrost/spring': 'Under all this snow the mountain keeps a little warmth. Rest here.',
+  'moonwater/gate': 'Someone built a door for the moon, and hung the river over it.',
   'autumn/ledge': 'The wind never found this place. It is still summer here.',
 };
 

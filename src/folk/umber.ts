@@ -2,7 +2,7 @@ import { type FolkLook, habit } from './folk';
 
 /** The old glassblower of Glasswood: a mole who taught Tallow, and is still fond of him. She sees little and hears everything. */
 export const UMBER: FolkLook = {
-  name: 'Umber', model: 'umber', scale: 1.1, height: 1.6, radius: 0.65,
+  name: 'Umber', model: 'umber', scale: 1.1, height: 1.6, radius: 0.65, portrait: { up: 0.80, show: 0.80, turn: 0.15 },
   joints: { head: [0, 0.98, 0.10], lids: [0, 0.98, 0.10], arm: [-0.33, 0.85, 0.04], lantern: [0.60, 1.44, 0.50] },
   glass: [0.005, 0.15, 0.005],
   manner({ head, arm, lantern }, { t, root, wave, talk, joy, idle, breath }) {

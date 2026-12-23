@@ -479,7 +479,7 @@ export class CombatFx {
   private drops: Drop[] = [];
   private crowd = { at: -9, n: 0 }; // blows of this instant
 
-  constructor(private pipe: Pipeline, private fx: THREE.Scene) {
+  constructor(private pipe: Pipeline, private fx: THREE.Object3D) {
     this.marks = new Marks(fx);
     this.scars = new Scars(pipe, fx);
     this.lights = new Quads(this.li, splash(pipe, /* glsl */ `attribute vec4 aPos, aVel; varying vec3 vC, vCol, vRay; varying float vR; // position+birth, colour+life
@@ -537,8 +537,8 @@ export class CombatFx {
   }
 
   /** A heavy blow meets the ground: it cracks and glows, fire bursts from the middle, and what lies around is thrown outward. `size` 1 covers about two metres. */
-  slam(at: THREE.Vector3, size = 1) {
-    const { r, litter: L } = this, c = SURFACE.ember.hot, v = new THREE.Vector3(), p = new THREE.Vector3(), none = new THREE.Vector3(), floor = at.y;
+  slam(at: THREE.Vector3, size = 1, c = SURFACE.ember.hot) {
+    const { r, litter: L } = this, v = new THREE.Vector3(), p = new THREE.Vector3(), none = new THREE.Vector3(), floor = at.y;
     const out = (a: number, d: number, up = 0.1) => p.set(at.x + Math.cos(a) * d, floor + up, at.z + Math.sin(a) * d);
     this.scars.add(this.time, at, 2.3 * size, c, r(), 1, 5);
     for (let i = 0; i < 11; i++) { // a ring of dust rolls away
@@ -579,6 +579,33 @@ export class CombatFx {
     for (let i = 0; i < 9; i++) this.sprite(Kind.Spark, to, v.copy(d).multiplyScalar(3 + r() * 7).add(TMP.set(r() - 0.5, r() * 0.7, r() - 0.5).multiplyScalar(4)), 0.18 + r() * 0.22, c, 0.04 + r() * 0.02, floor, 3);
   }
 
+  /** One stroke of light from one point to another, `wide` metres across. */
+  strand(from: THREE.Vector3, to: THREE.Vector3, wide: number, life: number, color = SURFACE.ember.hot) { this.sprite(Kind.Thrust, from, TMP.copy(to).sub(from), life, color, wide, from.y, 1); }
+
+  /** Spears of light that shoot out over the ground from one point, up to `radius` metres. `way` and `arc` narrow them to one side. */
+  spikes(at: THREE.Vector3, radius: number, count: number, color = SURFACE.ember.hot, way = 0, arc = Math.PI) {
+    const { r } = this, from = new THREE.Vector3(), to = new THREE.Vector3();
+    for (let i = 0; i < count; i++) {
+      const a = way + ((i + 0.5 + (r() - 0.5) * 0.5) / count - 0.5) * 2 * arc, far = radius * (i % 2 ? 0.72 : 1) * (0.9 + 0.1 * r());
+      from.set(at.x + Math.sin(a) * 0.3, at.y + 0.15, at.z + Math.cos(a) * 0.3);
+      to.set(at.x + Math.sin(a) * far, at.y + 0.25 + 0.5 * r(), at.z + Math.cos(a) * far);
+      this.strand(from, to, 0.34 + 0.09 * radius, 0.2 + 0.1 * r(), color);
+    }
+  }
+
+  /** Whatever lies on this map's ground is swept up in a circle and thrown outward. */
+  stir(at: THREE.Vector3, radius: number, amount: number) {
+    const { r, litter: L } = this, p = new THREE.Vector3(), v = new THREE.Vector3();
+    for (let i = 0; i < amount; i++) {
+      const a = r() * 6.283, d = radius * (0.35 + 0.4 * r()), go = radius * (1.4 + r()), side = go * 0.7;
+      p.set(at.x + Math.cos(a) * d, at.y + 0.1 + r() * 0.3, at.z + Math.sin(a) * d);
+      v.set(Math.cos(a) * go - Math.sin(a) * side, 1.6 + r() * 2.4, Math.sin(a) * go + Math.cos(a) * side);
+      if (L.leaf) this.sprite(Kind.Leaf, p, v, 1.4 + r() * 1.2, L.leaf, 0.16 + r() * 0.11, at.y, 2.6);
+      else this.sprite(Kind.Chip, p, v, 0.6 + r() * 0.5, L.lump, 0.07 + r() * r() * 0.16, at.y, 1.6);
+      if (i % 4 === 0) this.sprite(Kind.Puff, p, v.setY(0.4).multiplyScalar(0.6), 0.6 + r() * 0.4, L.dust, 0.9 + r() * 0.6, at.y, 3);
+    }
+  }
+
   /** An enemy falls apart: what it was made of flies up and settles, around one last burst. `size` is its height in metres. */
   shatter(at: THREE.Vector3, surface: Surface, dir: THREE.Vector3, size: number, floor: number) {
     const S = SURFACE[surface], { r } = this, v = new THREE.Vector3(), p = new THREE.Vector3(), none = new THREE.Vector3(), k = Math.min(1.7, 0.55 + 0.45 * size), living = surface === 'leaf';
@@ -599,8 +626,8 @@ export class CombatFx {
   }
 
   /** A blow slips past: a thin ring of light and a few embers, with no flash, so it never looks like a hit. */
-  slip(at: THREE.Vector3, floor: number) {
-    const c = SURFACE.ember.hot, v = new THREE.Vector3(), r = this.r;
+  slip(at: THREE.Vector3, floor: number, c = SURFACE.ember.hot) {
+    const v = new THREE.Vector3(), r = this.r;
     this.sprite(Kind.Ring, at, v, 0.3, c, 2.6, floor, 1);
     this.sprite(Kind.GroundRing, v.set(at.x, floor + 0.06, at.z).clone(), v.set(0, 0, 0), 0.36, c, 1.5, floor, 1);
     for (let i = 0; i < 14; i++) { const a = r() * 6.283; this.sprite(Kind.Ember, at, v.set(Math.cos(a) * 2.6, 0.4 + r(), Math.sin(a) * 2.6), 0.4 + r() * 0.4, c, 0.07 + r() * 0.05, floor, 3); }
@@ -619,8 +646,8 @@ export class CombatFx {
   }
 
   /** A ring of fire racing outward over the ground. */
-  nova(at: THREE.Vector3, radius: number) {
-    const v = new THREE.Vector3(), c = SURFACE.ember.hot, floor = at.y;
+  nova(at: THREE.Vector3, radius: number, c = SURFACE.ember.hot) {
+    const v = new THREE.Vector3(), floor = at.y;
     this.sprite(Kind.GroundRing, v.copy(at).setY(floor + 0.08), new THREE.Vector3(), 0.45, c, radius * 1.05, floor, 1);
     for (let i = 0; i < 34; i++) {
       const a = (i / 34) * 6.283 + this.r() * 0.2, life = 0.3 + this.r() * 0.3, go = radius / life * 1.1;
