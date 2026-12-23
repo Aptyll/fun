@@ -49,9 +49,13 @@ talk.add({ who: nell, news: () => 'new', begin: () => NELL });
 - **When things happen.** `run` of an answer that leads on happens at once. Everything else (`accept`, `finish`, `run`) waits until the window is gone, so a scene or a shop can follow. With `yes`, `accept` happens at once.
 - **Leaving** (Escape, B, the cross) never accepts anything and never loses anything. A last page without a question counts as heard.
 - **Plain lines** still work: `begin: () => ({ lines, then })`. One line with no `then` is a bubble, everything else opens the window.
+- **A pause.** `{ pause: 1.2, face: 'sad' }` between two pages: the face changes, nobody speaks, and the talk moves on by itself. A key skips it. A part cannot end on one.
+- **A call from afar.** `talk.add({ who, news, begin, calls: { line: 'You there, with the flame!', remember: 'barnaby.called' } })` is a bubble the first time the hero comes within 9 metres (`reach`), once per hero and never into a fight.
+- **Who has been helped.** Give the part that thanks the hero `remember: 'nell.helped'`; from then on lines can call them "little ember" instead of "traveller".
 
 ## Rules for the words
 
+- Say less. Most talks fit in one or two pages, a question may stay unanswered, and a page may end on a pause. Only what happened and what to do must be plain.
 - A page has at most 140 characters, an answer at most 40. At most three pages before the player can answer or the talk ends. `tools/checks/dialogue.mjs` measures what the game's characters say.
 - An answer must change the reply, be remembered, or start something. If two lead to the same line, cut one.
 - No answer is a trap: none locks a task or a reward away.

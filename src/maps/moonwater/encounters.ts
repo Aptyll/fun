@@ -12,7 +12,7 @@ export const ENCOUNTERS: Encounter[] = [
   { at: at(-34, 0), wake: 6.8, level: 1, waves: [
     [foe('nightbloom', -33.2, -5)],
     [foe('padcroak', -39.4, 2.4), foe('padcroak', -34.6, 5.2), foe('padcroak', -30, -3.8)],
-    [{ ...foe('nightbloom', -39.2, -1.8, true), power: 'tethered' }, foe('padcroak', -29.4, 3.2)],
+    [{ ...foe('nightbloom', -39.2, -1.8, true), power: 'drawing' }, foe('padcroak', -29.4, 3.2)],
   ] },
   // upper walk
   { at: at(-16, -13), wake: 5, level: 2, waves: [[foe('nightbloom', -14.4, -14), foe('padcroak', -10.4, -10.4)], [foe('padcroak', -6.4, -10.6)]] },

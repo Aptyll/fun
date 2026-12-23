@@ -70,7 +70,7 @@ async function until(what, test, arg = null, seconds = 60) {
   }
 }
 const act = (type, id, actions, more = {}) => post('/actions', { actions: [{ type, id, actions, ...more }] });
-const KEY = { enter: '\uE007', escape: '\uE00C', space: ' ', down: '\uE015' };
+const KEY = { enter: '\uE007', escape: '\uE00C', space: '\uE00D', down: '\uE015' };
 const key = { down: (k) => act('key', 'keys', [{ type: 'keyDown', value: KEY[k] ?? k }]), up: (k) => act('key', 'keys', [{ type: 'keyUp', value: KEY[k] ?? k }]) };
 /** In one go, because Safari's driver seems to lose a release that comes in a call of its own. */
 key.hold = (k, ms) => act('key', 'keys', [{ type: 'keyDown', value: KEY[k] ?? k }, { type: 'pause', duration: ms }, { type: 'keyUp', value: KEY[k] ?? k }]);
@@ -129,8 +129,12 @@ async function play() {
   await check('no sound before the player does something', async () => must(await run(() => fun.mixer.ctx === null), 'Sound was started on arrival, which browsers refuse'));
   await picture('title');
   await check('Enter leads from the title into the game', async () => {
-    await key.press('enter');
-    await until('The title stayed', () => !document.querySelector('.ui-screen:not([hidden]):not([inert])'), null, 20);
+    const open = () => document.querySelector('.ui-screen:not([hidden]):not([inert])')?.dataset.screen ?? null; // the title, then the choice of a hero
+    let pages = 0;
+    for (; pages < 8 && await run(open); pages++) { await key.press('enter'); await wait(1500); }
+    const left = await run(open);
+    must(!left, `The "${left}" screen was still open after pressing Enter ${pages} times`);
+    return `${pages} presses`;
   });
   await check('two key presses skip the opening', async () => {
     await until('No opening scene began', () => fun.stage.on, null, 20);
@@ -184,9 +188,10 @@ async function play() {
     await until('Clicking the ground did not move the hero', (x) => fun.hero.pos.x < x - 0.3, x);
     await idle();
   });
+  await run(() => { window.__acts = []; fun.fight.on('act', (a) => { if (a.hero === fun.hero) window.__acts.push(a.move); }); }); // a short move is easily over before a slow machine looks
   await check('the right button strikes and opens no browser menu', async () => {
     await mouse(move(w * 0.7, h * 0.5), press(2), lift(2));
-    await until('Nothing began', () => fun.hero.doing);
+    await until('Nothing began', () => window.__acts.includes('whirl'));
     must(await run(() => !['attack', 'skill1', 'skill2', 'skill3'].some((a) => fun.input.isHeld(a))), 'The game still thinks the button is down');
     must(await run(() => window.__menus === 0), "The browser's own menu opened over the game");
     await until('The attack never ended', () => !fun.hero.doing, null, 40);
@@ -195,7 +200,6 @@ async function play() {
   const home = () => run(() => { const { spawn } = places.world.map; fun.hero.place(spawn.x, spawn.z, spawn.heading); });
   await check('Space dodges, F attacks', async () => {
     await home();
-    await run(() => { window.__acts = []; fun.fight.on('act', (a) => { if (a.hero === fun.hero) window.__acts.push(a.move); }); }); // a short move is easily over before a slow machine looks
     await key.press('space');
     await until('No dodge', () => window.__acts.includes('roll')).catch(heard);
     await until('The dodge never ended', () => !fun.hero.doing, null, 40);
@@ -316,13 +320,14 @@ async function maps() {
     await check(`map ${id}`, async () => {
       if (!first) await run((id) => fun.travel(id).then(() => {}), id);
       const { data, mean, spread, error } = await run(() => {
-        const { spawn } = places.world.map, view = document.querySelector('#view'), small = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }), g = small.getContext('2d'), gl = fun.renderer.getContext();
+        const { spawn } = places.world.map, view = document.querySelector('#view'), gl = fun.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
         while (gl.getError()); // earlier trouble is not this map's
         fun.shot({ x: spawn.x, z: spawn.z, h: spawn.heading });
         const error = gl.getError();
-        g.drawImage(view, 0, 0, 64, 36);
-        const px = g.getImageData(0, 0, 64, 36).data, l = [];
-        for (let i = 0; i < px.length; i += 4) l.push(px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11);
+        const px = new Uint8Array(w * h * 4), l = []; // straight from the graphics card: Safari refuses to read a copy on a second canvas
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        for (let i = 0; i < px.length; i += 4 * 97) l.push(px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11);
         const mean = l.reduce((a, b) => a + b) / l.length;
         return { data: view.toDataURL('image/jpeg', 0.9), mean, spread: Math.sqrt(l.reduce((a, b) => a + (b - mean) ** 2, 0) / l.length), error };
       });

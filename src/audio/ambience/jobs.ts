@@ -1,6 +1,7 @@
-import { echo, type Grain, type Space, strike } from './grains';
+import type { Grain, Space } from './grains';
+import { take } from './ring';
 import { weave, type Woven } from './textures';
 
-export type Job = { make: 'texture'; name: Woven } | { make: 'grain'; name: Grain } | { make: 'echo'; name: Space };
+export type Job = { make: 'texture'; name: Woven } | { make: 'grain'; name: Grain; space: Space };
 export const make = (job: Job, sr: number): Float32Array<ArrayBuffer>[] =>
-  (job.make === 'texture' ? [weave(job.name, sr)] : job.make === 'grain' ? [strike(job.name, sr)] : echo(job.name, sr)) as Float32Array<ArrayBuffer>[];
+  (job.make === 'texture' ? [weave(job.name, sr)] : take(job.name, job.space, sr)) as Float32Array<ArrayBuffer>[];

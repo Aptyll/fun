@@ -59,6 +59,9 @@ export async function visits({ browser, serve, check, must }) {
     await page.goto(url);
     await ready();
     must(/^Begin,/.test(await words()) && !/New game/.test(await words()), `A first visit offers ${await words()}`);
+    await page.reload();
+    await ready();
+    must(/^Begin,/.test(await words()), `Only looking at the title makes the next visit offer ${await words()}`);
     await page.evaluate(() => { fun.loot.gear.gain(17); localStorage.setItem('fun.settings', '{"quality":"low"}'); });
     await page.reload();
     await ready();
@@ -86,6 +89,39 @@ export async function visits({ browser, serve, check, must }) {
     await again.close({ runBeforeUnload: false });
     const back = await visit(), now = await owned(back);
     must(JSON.stringify(now) === JSON.stringify(mine) && await back.evaluate(() => !fun.quests.log.of('road').found.length), 'The first hero did not come back as they were');
+  });
+  await check('a controller alone chooses another hero on the title', async () => {
+    const own = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await own.newPage();
+    page.setDefaultTimeout(90000);
+    page.on('pageerror', (e) => errors.push(e.message));
+    await own.addInitScript(blind);
+    await own.addInitScript(() => {
+      window.pad = { index: 0, id: 'Xbox Wireless Controller', mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+      Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.pad] });
+    });
+    const [A, B, LEFT, RIGHT] = [0, 1, 14, 15], ready = () => page.waitForFunction(() => window.fun?.loot && document.querySelector('#veil')?.classList.contains('gone'), null, { timeout: 90000 });
+    const frames = () => page.evaluate(() => new Promise((done) => { let n = 3; const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }));
+    const tap = async (b) => { for (const v of [1, 0]) { await page.evaluate(([i, value]) => { window.pad.buttons[i] = { pressed: !!value, value }; }, [b, v]); await frames(); } };
+    const at = () => page.evaluate(() => document.activeElement?.dataset.hero ?? document.activeElement?.textContent.trim()), choosing = () => page.evaluate(() => !!document.querySelector('[data-screen="heroes"]'));
+    const on = async (hero, after) => { const now = await at(); must(now === hero, `${after}, "${now}" was selected instead of ${hero}`); };
+    await page.goto(`http://127.0.0.1:${server.address().port}/?debug&classes`);
+    await ready();
+    await frames();
+    await tap(A);
+    must(await choosing(), `A on "${await at()}" did not open the choice of heroes`);
+    await on('emberblade', 'On opening');
+    await tap(RIGHT); await on('wayfinder', 'After right');
+    await tap(LEFT); await on('emberblade', 'After left');
+    await tap(B);
+    must(!await choosing(), 'B did not go back to the title');
+    await tap(A); await tap(RIGHT);
+    await page.evaluate(() => { window.old = true; });
+    await tap(A).catch(() => { /* the page is already loading again */ });
+    await page.waitForFunction(() => !window.old, null, { timeout: 90000 });
+    await ready();
+    await page.waitForFunction(() => !document.querySelector('[data-screen="title"]:not(.leaving)'), null, { timeout: 60000 });
+    must(await page.evaluate(() => localStorage.getItem('fun.hero')) === 'wayfinder', 'The chosen hero was not the one played');
+    await own.close();
   });
   await check('the walk, the level and the time played are there on the next visit', async () => {
     const page = await visit();

@@ -15,7 +15,7 @@ export default {
     return wrong.join('; ');
   },
   'every use keeps a key of its own, whatever was saved': () => {
-    const { keys, set } = fun, uses = ['walkTo', 'up', 'left', 'down', 'right', 'attack', 'dodge', 'skill1', 'skill2', 'skill3', 'skill4', 'skill5', 'interact', 'inventory', 'map', 'stand', 'mute'];
+    const { keys, set } = fun, uses = ['walkTo', 'up', 'left', 'down', 'right', 'attack', 'dodge', 'skill1', 'skill2', 'skill3', 'skill4', 'skill5', 'interact', 'welcome', 'decline', 'inventory', 'map', 'stand', 'mute'];
     try {
       for (const saved of [{}, { 'dodge.0': 'KeyI' }, { 'dodge.0': 'ArrowUp', 'skill1.0': 'ArrowUp' }, { 'dodge.0': 5, 'skill2.0': 'Escape', nonsense: null }, { 'up.0': 'Mouse2', 'mute.0': 'KeyG' }]) {
         set('keys', saved);

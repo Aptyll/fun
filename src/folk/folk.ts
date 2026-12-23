@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { type Kit, kit } from '../world/assets';
 import { twin } from '../render/material';
+import { prepare } from '../render/usher';
 import { damp, wrap } from '../game/ease';
 import { floorAt } from '../game/ground';
 import { block } from '../world/layout';
@@ -8,6 +9,8 @@ import { block } from '../world/layout';
 /** What a friendly character looks like and how it is jointed. Metres, facing +z, feet at 0. */
 export interface FolkLook {
   name: string;
+  /** Where people know them from, such as "at the Loaf": stands beside the name in the talk window. */
+  from?: string;
   /** File in public/models, without the ending. */
   model: string;
   /** Where each part of the model turns: the same numbers as JOINTS in the Blender script, as [x, z, -y] there. */
@@ -61,11 +64,12 @@ export class Folk {
   speaking = false;
   /** 0 to 1: how brightly their lantern burns. */
   flame = 0;
+  /** Their light. It is in the world from the start, dark, because a lamp more or less makes every shader start over. */
   readonly lamp = new THREE.PointLight(new THREE.Color(1.0, 0.5, 0.18), 0, 7, 1.8);
   private parts: Record<string, THREE.Mesh> = {};
   private mats: THREE.MeshStandardMaterial[] = [];
   private coming?: Promise<void>;
-  private gone = false;
+  private gone = false; private hidden = false;
   private waited = 0;
   private heading: number;
   private told = 0;
@@ -79,6 +83,7 @@ export class Folk {
     this.root.scale.setScalar(def.scale);
     this.root.userData.folk = def.name;
     this.root.rotation.y = home;
+    this.root.add(this.lamp);
     block(x, z, def.radius);
   }
 
@@ -92,28 +97,31 @@ export class Folk {
     while (!this.gone && !this.here) {
       try {
         const model = await kit(this.def.model, { hero: true }, 0);
-        if (!this.gone) this.build(model);
+        if (!this.gone) await this.build(model);
       } catch { await new Promise((r) => setTimeout(r, 5000)); }
     }
   }
 
-  private build({ geo, mat }: Kit) {
-    const { def } = this, glass = twin(mat);
+  private async build({ geo, mat }: Kit) {
+    const { def } = this, glass = twin(mat), parts: Record<string, THREE.Mesh> = {};
     for (const [n, g] of Object.entries(geo)) {
-      const m = (this.parts[n] = new THREE.Mesh(g, n === 'lantern' ? glass : mat));
+      const m = (parts[n] = new THREE.Mesh(g, n === 'lantern' ? glass : mat));
       m.castShadow = m.receiveShadow = true;
       m.position.set(...(def.joints[n as keyof FolkLook['joints']] ?? def.more?.[n]?.at ?? [0, 0, 0]));
       m.rotation.order = n === 'arm' ? 'ZYX' : 'YXZ'; // the arm lifts first, then swings sideways
-      this.root.add(m);
     }
+    await prepare(Object.values(parts));
+    if (this.gone) { mat.dispose(); glass.dispose(); return; }
+    this.parts = parts;
+    this.root.add(...Object.values(parts));
     // eyelids ride on the head
-    const { head, lids, lantern } = this.parts;
+    const { head, lids, lantern } = parts;
     lids.position.set(0, 0, 0);
     lids.castShadow = false;
     head.add(lids);
-    for (const [n, m] of Object.entries(def.more ?? {})) if (m.head) { this.parts[n].position.sub(head.position); head.add(this.parts[n]); }
+    for (const [n, m] of Object.entries(def.more ?? {})) if (m.head) { parts[n].position.sub(head.position); head.add(parts[n]); }
     this.lamp.position.set(...(def.glass ?? HANGING));
-    lantern.add(this.lamp);
+    if (this.lamp.parent) lantern.add(this.lamp); // a quest that lights them its own way has taken it out
     this.mats = [mat, glass];
   }
 
@@ -164,9 +172,17 @@ export class Folk {
     this.joy = damp(this.joy, this.cheering > 0 ? 1 : 0, 7, dt);
     this.def.manner?.(this.parts, { t, root: this.root, wave: w, talk: this.talk, joy: this.joy, idle: (1 - w) * (1 - this.talk) * (1 - this.joy), glad: this.flame, breath });
     this.mats[1].emissiveIntensity = 1.6 * f;
-    this.lamp.intensity = 13 * f;
+    this.lamp.intensity = this.hidden ? 0 : 13 * f;
+  }
+
+  /** Scenes hide everyone for a while. The lamp stays in the world, dark, for the same reason it was there from the start. */
+  show(on: boolean) {
+    this.hidden = !on;
+    this.root.visible = on;
+    this.lamp.intensity = 0; // until the next update
+    if (this.lamp.parent) (on ? this.parts.lantern ?? this.root : this.root.parent ?? this.root).add(this.lamp);
   }
 
   /** Frees what is only this character's; the model itself stays loaded. */
-  dispose() { this.gone = true; this.root.removeFromParent(); this.mats.forEach((m) => m.dispose()); }
+  dispose() { this.gone = true; this.root.removeFromParent(); this.lamp.removeFromParent(); this.mats.forEach((m) => m.dispose()); }
 }

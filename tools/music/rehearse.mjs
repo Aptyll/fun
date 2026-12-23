@@ -19,6 +19,10 @@ const SCENES = {
   ending: { from: 27, seconds: 80, script: [[1, 'prepare'], [5, 'ending']] },
   skipped: { from: 27, seconds: 50, script: [[1, 'prepare'], [5, 'ending'], [21, null]] },
   bellfrost: { from: 27, seconds: 60, script: [[8, 'to bellfrost'], [34, 0.5], [40, 0], [40.1, 'won']] }, // the map's own theme takes over, a fight interrupts it, and it returns
+  // a sleeping village: nothing, the scene, and then its own tune, which had been waiting
+  hearthwick: { from: 27, seconds: 112, script: [[4, 'to hearthwick asleep'], [14, 'prepare relight'], [16, 'relight'], [23, 'to hearthwick'], [70, null]] },
+  relightcut: { from: 27, seconds: 60, script: [[4, 'to hearthwick asleep'], [6, 'prepare relight'], [8, 'relight'], [16, 'to hearthwick'], [32, null]] },
+  tour: { from: 27, seconds: 75, script: [[4, 'to moonwater'], [28, 'to reach'], [52, 'to glasswood']] },
   bossfall: { from: 27, seconds: 50, script: [[0.5, 'near'], [4, 0.5], [12, 'start'], [31, 0], [32, 'reset']] },
 };
 const name = args[0] ?? 'fight', scene = SCENES[name], out = args[1] ?? `shots/${name}.wav`;
@@ -58,9 +62,9 @@ const [log, data] = await page.evaluate(async ({ from, seconds, script, boss = '
     while (todo.length && ctx.currentTime >= todo[0][0] - 1e-6) {
       const what = todo.shift()[1];
       log.push(`${ctx.currentTime.toFixed(2)}: -- ${what}`);
-      if (what === 'prepare') { music.prepare('ending'); await music.tapes.one_flame; }
-      else if (what === 'ending' || what === null) { void music.scene(what); await new Promise((r) => setTimeout(r, 20)); }
-      else if (String(what).startsWith('to ')) { music.visit(what.slice(3)); await until(() => music.walk?.voice); }
+      if (String(what).startsWith('prepare')) { music.prepare(what.split(' ')[1] ?? 'ending'); await Promise.all(Object.values(music.tapes)); }
+      else if (what === 'ending' || what === 'relight' || what === null) { void music.scene(what); await new Promise((r) => setTimeout(r, 20)); }
+      else if (String(what).startsWith('to ')) { const [map, asleep] = what.slice(3).split(' '); music.visit(map, !!asleep); if (!asleep) await until(() => music.walk && (music.staged || music.walk.voice)); }
       else if (what === 'won') music.won();
       else if (what === 'fall') { heat = 0; heard.death({ target: { side: 'hero' } }); }
       else if (typeof what === 'number' && what <= 1) heat = what;

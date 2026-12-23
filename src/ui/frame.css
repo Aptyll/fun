@@ -1,0 +1,5 @@
+/* The brass frame of every window that lies over the world, and the paper things are written on. Full-screen views have no frame. docs/MENUS.md */
+:root { --plum: #1b1320f2; --paper: #ead7b4; --paper-ink: #38222a; --paper-red: #7a2f1c; }
+.ui-frame { position: relative; background: var(--plum); box-shadow: 0 16px 50px #000a; }
+.ui-frame::after { content: ''; position: absolute; inset: -13px; border: 56px solid transparent; border-image: var(--frame) 168 stretch; pointer-events: none; } /* 168 pixels of the picture are 56 here */
+.ui-paper { color: var(--paper-ink); background: radial-gradient(ellipse at 30% 20%, #f3e4c600, #c79a5a55 130%), var(--grain) center / 480px, var(--paper); box-shadow: inset 0 0 14px #8a5a3055, 0 2px 6px #0007; }
