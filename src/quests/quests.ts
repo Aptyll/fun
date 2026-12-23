@@ -34,7 +34,8 @@ export interface Here {
 
 /** A quest with its characters, running on one map. */
 export interface Errand {
-  folk: (Folk | Villager)[];
+  /** Who stands here now. Whoever has not come home yet is left out. */
+  readonly folk: readonly (Folk | Villager)[];
   /** Hides everyone for a while. Left out, `folk` are hidden one by one. */
   show?(on: boolean): void;
   /** Models still on their way. */

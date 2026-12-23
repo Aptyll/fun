@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { at, BENCHES, FIRE, FORGE, home, house, KEEPERS, LANTERNS, LOGS, OVEN, POSTBOX, STALLS, SUPPER } from '../maps/town/plan';
+import { hammer } from '../maps/town/buildings';
 import type { Village } from '../village/village';
 import { stepOf } from '../village/walk';
 import { floorAt, glide } from '../game/ground';
@@ -38,7 +39,8 @@ const SEAT: number = 0, SLING = 0.3, HIGH = SEAT ? SEAT - SLING : 0, UP_THERE: P
 const loaf = home('loaf'), kettle = home('kettle'), foxes = home('foxes'), hare = home('hare'), keep = house('keep');
 
 /** Those who come home when the lamp burns, and what they do from then on. */
-const AWAKE: Record<Neighbour, (carry: (what: Thing, how: Carry) => Pick<Chore, 'start' | 'end'>) => Chore[]> = {
+type Hands = Pick<Chore, 'start' | 'end'>;
+const AWAKE: Record<Neighbour, (carry: (what: Thing, how: Carry) => Hands, hammers: Hands) => Chore[]> = {
   nell: (carry) => [
     { at: by(OVEN, 0.9, 1.5), long: 26, work: 'knead', does: ['wipe'] },
     { at: by(loaf, 0.6, 4.4, 0), long: 9, watch: NORTH, mood: 'worried', does: ['heart'] },
@@ -64,10 +66,10 @@ const AWAKE: Record<Neighbour, (carry: (what: Thing, how: Carry) => Pick<Chore, 
     { at: bench(0, 1), long: 22, be: 'sit', seat: BENCH, work: 'read', does: ['think', 'sigh'] },
     { at: by(hare, 0.6, 4.4, 0), long: 8, watch: SOUTH, does: ['wave'] },
   ],
-  orla: () => [
-    { at: { ...KEEPERS.smith }, long: 34, work: 'hammer', does: ['wipe'] },
+  orla: (_, hammers) => [
+    { at: { ...KEEPERS.smith }, long: 34, work: 'hammer', does: ['wipe'], ...hammers },
     { at: by(FORGE, 0, 1.7), long: 12, work: 'warm' },
-    { at: { ...KEEPERS.smith }, long: 26, work: 'hammer', does: ['hips'] },
+    { at: { ...KEEPERS.smith }, long: 26, work: 'hammer', does: ['hips'], ...hammers },
     { at: bench(3, 1), long: 18, be: 'sit', seat: BENCH, work: 'twist' },
   ],
   pim: () => [
@@ -125,6 +127,7 @@ const SUPPER_ENDS: [Neighbour, Spot, number, number][] = [
 const LATER: [Neighbour, number, number, number][] = [['wenna', 56, 0.5, 1.15], ['bean', 56.6, -0.5, 1.15], ['nib', 60, 0.2, 1.5]];
 const SCENE_ENDS = 63;
 
+const FIST = new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -0.13, 0.02);
 const BODY = 0.3; // metres: how much room a walking villager takes
 
 /**
@@ -146,8 +149,8 @@ export class HearthwickFolk {
   constructor(private village: Village | null) {
     const p = { x: 0, z: 0 };
     const ways = this.ways = findWays((x, z) => { p.x = x; p.z = z; glide(p, 0, 0, BODY); return Math.hypot(p.x - x, p.z - z) < 0.02; });
-    for (const [id, day] of Object.entries(AWAKE) as [Neighbour, (typeof AWAKE)['nell']][]) {
-      const chores = day((what, how) => this.carry(id, what, how)), first = id === 'nell' ? ASLEEP[0] : chores[0];
+    for (const id of Object.keys(AWAKE) as Neighbour[]) {
+      const chores = this.day(id), first = id === 'nell' ? ASLEEP[0] : chores[0];
       const who = (this.people[id] = new Villager(PEOPLE[id], first.at.x, first.at.z, first.at.heading));
       if (id === 'nib') { who.lift = HIGH; who.place(PERCH.x, PERCH.z, PERCH.heading); }
       who.visible = id === 'nell';
@@ -161,7 +164,11 @@ export class HearthwickFolk {
     else village.on('lit', () => { for (const who of Object.values(this.people)) void who.arrive(); });
   }
 
-  private first(id: Neighbour) { return AWAKE[id](() => ({}))[0]; }
+  private day(id: Neighbour) {
+    // the hammer lies across the fist, head forwards, and stays at the anvil when she goes
+    return AWAKE[id]((what, how) => this.carry(id, what, how), { start: () => this.people[id].hold(hammer(), 'handR', FIST), end: () => this.people[id].drop(hammer()) });
+  }
+  private first(id: Neighbour) { return this.day(id)[0]; }
   private carry(id: Neighbour, what: Thing, how: Carry): Pick<Chore, 'start' | 'end'> {
     let have: THREE.Object3D | undefined, busy = false;
     return {
@@ -175,7 +182,7 @@ export class HearthwickFolk {
     this.home = true;
     for (const id of Object.keys(this.people) as Neighbour[]) {
       const who = this.people[id];
-      if (id === 'nell') this.lives.nell.change(AWAKE.nell((what, how) => this.carry('nell', what, how)));
+      if (id === 'nell') this.lives.nell.change(this.day('nell'));
       who.visible = true;
       void who.arrive();
       if (!this.lent.has(id)) this.lives[id].settle();
@@ -187,7 +194,7 @@ export class HearthwickFolk {
     this.t = t;
     for (const [id, seat, at, chore] of SUPPER_ENDS) {
       const who = this.people[id], life = this.lives[id];
-      if (id === 'nell') life.change(AWAKE.nell((what, how) => this.carry('nell', what, how)));
+      if (id === 'nell') life.change(this.day('nell'));
       life.pause();
       let sits = false;
       this.due.push(() => {

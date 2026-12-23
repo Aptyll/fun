@@ -34,8 +34,11 @@ function items(ours, base, theirs) {
   } finally { rmSync(dir, { recursive: true }); }
 }
 
+/** The pictures tools/look.mjs compares with. Two changes to one view: the later one is closer to how it looks now, and the next comparison tells. */
+const VIEW = /^docs\/look\/[\w-]+\.jpg$/;
 /** Settles a file with marked clashes, in the diff3 style. False, and nothing written, if any of them needs a person. */
 export function settle(file) {
+  if (VIEW.test(file)) { execFileSync('git', ['checkout', '--theirs', '--', file], { stdio: 'ignore' }); return true; }
   if (!/\.(ts|mjs)$/.test(file)) return false;
   const text = readFileSync(file, 'utf8');
   let left = 0;

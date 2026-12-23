@@ -6,7 +6,7 @@ export function peopleLive({ world, hero, talk }: Here): Errand {
   const all = folkOf(world), folk = Object.values(all.people);
   world.solid.add(all.root);
   return {
-    folk,
+    get folk() { return folk.filter((who) => who.visible); },
     show: (on) => all.show(on),
     update(dt) {
       for (const who of folk) who.speaking = talk.with === who;
