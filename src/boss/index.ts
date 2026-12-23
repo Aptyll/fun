@@ -1,46 +1,62 @@
 import * as THREE from 'three';
-import type { Gatewarden, Stage } from './gatewarden';
+import type { Boss, Stage } from './boss';
 import { tellBoss } from './events';
-import { PLACE } from './tuning';
+import type { OpenLamp, Snuffer } from './snuffer/snuffer';
+import { PLACE as GROTTO } from './snuffer/tuning';
+import { PLACE as YARD } from './tuning';
 
-/** Brings the boss to its map and takes it away again. The model is only downloaded once the hero has settled in, or heads that way. */
+/** Which boss lives on which map. A boss's code comes with its model, so neither delays the start of the game. */
+const POSTS: Record<string, { boss: string; home: { x: number; z: number }; arrive: (s: Stage) => Promise<Boss> }> = {
+  autumn: { boss: 'gatewarden', home: YARD.home, arrive: async (s) => (await import('./gatewarden')).Gatewarden.arrive(s) },
+  glasswood: { boss: 'snuffer', home: GROTTO.home, arrive: async (s) => (await import('./snuffer/snuffer')).Snuffer.arrive(s) },
+};
+
+/** Brings each map its boss and takes it away again. The model is only downloaded once the hero has settled in, or heads that way. */
 export class BossFights {
-  now: Gatewarden | null = null;
+  now: Boss | null = null;
   private map = '';
   private since = 0;
-  private asked = false;
+  private coming: Promise<void> | null = null;
   private near = false;
 
   constructor(private stage: Stage) {
-    stage.fight.on('before', ({ target, blow }) => { if (target === this.now) blow.damage = this.now.limit(blow.damage); });
+    stage.fight.on('before', ({ target, blow }) => { if (this.now && target === this.now) blow.damage = this.now.limit(blow.damage); });
   }
 
   /** Call when a map opens. */
   enter(map: string) {
     this.now?.dispose();
-    this.now = null; this.map = map; this.since = 0; this.asked = this.near = false;
+    this.now = null; this.map = map; this.since = 0; this.coming = null; this.near = false;
   }
 
-  /** Fetches the boss now. Resolves once it stands at its post. */
-  async load() {
-    this.asked = true;
+  /** Fetches the map's boss now. Resolves once it stands at its post. */
+  load() { return POSTS[this.map] ? (this.coming ??= this.fetch()) : Promise.resolve(); }
+
+  private async fetch() {
     const { map } = this;
     try {
-      const { Gatewarden } = await import('./gatewarden'); // its code comes with its model, so neither delays the start
-      const g = await Gatewarden.arrive(this.stage);
-      if (map === this.map && !this.now) { this.now = g; void this.stage.warm(); } else g.dispose(); // shaders ready before it is first seen
+      const b = await POSTS[map].arrive(this.stage);
+      if (map === this.map && !this.now) { this.now = b; void this.stage.warm(); } else b.dispose(); // shaders ready before it is first seen
     } catch (e) {
       console.warn('The boss could not load', e);
-      this.since = 0; this.asked = false; // try again in a while
+      if (map === this.map) { this.since = 0; this.coming = null; } // try again in a while
     }
+  }
+
+  /** Glasswood's great lamp, standing open as after the last fight. Null on any other map, or when it could not load. */
+  async finale(): Promise<OpenLamp | null> {
+    if (this.map !== 'glasswood') return null;
+    await this.load();
+    return this.now?.kind === 'snuffer' ? (this.now as Snuffer).stand() : null;
   }
 
   update(dt: number, t: number) {
     this.now?.update(dt, t);
-    if (this.map !== 'autumn') return;
-    const { pos } = this.stage.hero, far = Math.hypot(pos.x - PLACE.home.x, pos.z - PLACE.home.z);
-    if (!this.near && this.now?.state === 'asleep' && far < 36) { this.near = true; tellBoss('near', { boss: 'gatewarden', phase: 0 }); }
-    if (this.asked) return;
+    const post = POSTS[this.map];
+    if (!post) return;
+    const { pos } = this.stage.hero, far = Math.hypot(pos.x - post.home.x, pos.z - post.home.z);
+    if (!this.near && this.now?.state === 'asleep' && far < 36) { this.near = true; tellBoss('near', { boss: post.boss, phase: 0 }); }
+    if (this.coming) return;
     this.since += dt;
     if (this.since > 8 || (this.since > 1 && far < 42)) void this.load();
   }
