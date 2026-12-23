@@ -1,3 +1,4 @@
+import { decode, element } from './picture';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshopt-decoder';
@@ -46,9 +47,9 @@ async function picture(p: GLTFParser, i: number, model: string): Promise<THREE.T
   const { bufferView, mimeType, extras } = (p.json as { images: { bufferView: number; mimeType: string; extras?: { full?: string } }[] }).images[i];
   const own = new Blob([await p.getDependency('bufferView', bufferView) as ArrayBuffer], { type: mimeType });
   // small copies are AVIF. A browser that cannot read those waits for the full picture, which is WebP
-  const { image, spare, blob } = await decode(own).catch(async (e) => {
+  const { image, spare, blob } = await both(own).catch(async (e) => {
     if (!extras?.full) throw e;
-    return decode(await (await fetch(new URL(extras.full, new URL(model, document.baseURI)))).blob());
+    return both(await (await fetch(new URL(extras.full, new URL(model, document.baseURI)))).blob());
   });
   const t = new THREE.Texture(image);
   t.needsUpdate = true;
@@ -56,15 +57,9 @@ async function picture(p: GLTFParser, i: number, model: string): Promise<THREE.T
   return t;
 }
 
-async function decode(blob: Blob) {
-  const spare = new Image(), address = URL.createObjectURL(blob);
-  try {
-    const [image] = await Promise.all([
-      createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }),
-      new Promise((done, failed) => { spare.onload = done; spare.onerror = failed; spare.src = address; }),
-    ]);
-    return { image, spare, blob };
-  } finally { URL.revokeObjectURL(address); }
+async function both(blob: Blob) {
+  const plain = element(blob), [image, spare] = await Promise.all([decode(blob, plain), plain]);
+  return { image, spare, blob };
 }
 
 /** Packed normals arrive as small integers. Turned back into floats, a published model is the same to the rest of the game as one from Blender. */

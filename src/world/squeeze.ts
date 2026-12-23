@@ -3,6 +3,7 @@
  * the formats a card reads directly would be three times the download. Colour and shine become BC7, bumps become BC5, both 16 bytes for 4 x 4 pixels.
  * Every desktop card of the last ten years reads them; `able()` says whether this one does.
  */
+import type { Decoded } from './picture';
 import * as THREE from 'three';
 
 /** `shine` keeps only green and blue, roughness and metal. `relief` keeps red and green, for stone whose height hides in the red and that has no metal. */
@@ -196,6 +197,7 @@ void main(){
   block = uvec4(channel(x), channel(y));
 }`;
 
+const LONG = 1000, OFTEN = 3; // a card that leaves a small step waiting this many ms, this many times, has no time for compressing
 const STRIP = 256; // rows of pixels sent in one go, so that no frame has to wait for a whole picture
 
 export class Press {
@@ -205,6 +207,7 @@ export class Press {
   private paper: THREE.DataTexture | null = null; private sheet: THREE.WebGLRenderTarget | null = null;
   /** Rows of blocks compressed in one go. Finds its own size: see `breathe`. */
   private rows = 16;
+  private waits = 0;
 
   constructor(private r: THREE.WebGLRenderer) {
     const make = (fragmentShader: string) => new THREE.ShaderMaterial({
@@ -216,25 +219,30 @@ export class Press {
     this.scene.add(this.quad);
   }
 
+  /** Then the rest had better stay plain: more memory, but the picture gets sharp in seconds instead of minutes. */
+  get slow() { return this.waits >= OFTEN; }
+
   /** Lets frames of play through, and learns from how long the card was busy how much to give it next time. */
   private async breathe() {
+    if (this.slow) return; // finish this one without waiting
     const gl = this.r.getContext() as WebGL2RenderingContext, done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), from = performance.now();
     gl.flush();
     if (!done) return; // the card was taken away
     do await wait(2); while (gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED);
     gl.deleteSync(done);
     const ms = performance.now() - from; // includes any frame that was in line before this
+    if (ms > LONG && !document.hidden) this.waits++;
     if (ms < 9) this.rows = Math.min(128, this.rows * 2); else if (ms > 40) this.rows = Math.max(8, this.rows / 2);
     await wait(6);
   }
 
   /** `hurry` does it without pauses, for when nothing is being played. */
-  async squeeze(image: ImageBitmap, use: Use, hurry: () => boolean): Promise<Squeezed> {
+  async squeeze(image: Decoded, use: Use, hurry: () => boolean): Promise<Squeezed> {
     const { r } = this, { width: w, height: h } = image, levels = Math.floor(Math.log2(Math.max(w, h))) + 1, rest = async () => { if (!hurry()) await this.breathe(); };
     const paper = this.sizePaper(w, h, use), two = use === 'bumps' || use === 'relief', m = this.mats[two ? 'bumps' : 'colour'], u = m.uniforms;
     const part = new THREE.Texture(image);
     for (let y = 0, step = 0; y < h; y += step) {
-      step = Math.min(h - y, hurry() ? h : STRIP);
+      step = Math.min(h - y, hurry() || !(image instanceof ImageBitmap) ? h : STRIP); // an <img> is unpacked anew for each strip
       paper.generateMipmaps = y + step >= h; // the smaller sizes are made once, when the picture is whole
       r.copyTextureToTexture(part, paper, new THREE.Box2(new THREE.Vector2(0, y), new THREE.Vector2(w, y + step)), new THREE.Vector2(0, y));
       await rest();
