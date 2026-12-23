@@ -33,13 +33,14 @@ export const ATTACKS: Partial<Record<Move, Attack>> = {
   leap: { damage: 2.6, reach: 2.4, ahead: 1.2, arc: Math.PI, push: 9, power: 1.9, range: 7 },
   wave: { damage: 1.6, reach: 1.1, ahead: 0, arc: Math.PI, push: 5, power: 1.3, range: 9 },
   star: { damage: 4.2, reach: 3.2, ahead: 0, arc: Math.PI, push: 8, power: 2.2, range: 11 }, // the ember guard deals its own, in emberguard.ts
+  watchfire: { damage: 1.1, reach: 3.4, ahead: 0, arc: Math.PI, push: 3, power: 1.2, turns: false }, // as it is set down; what it does later is in watchfire.ts
   ...STYLE_ATTACKS,
 };
 /** Whether a move, as fight events name it, is the last blow of a chain. */
 export const closes = (move: string) => !!ATTACKS[move as Move]?.closes;
 
 /** Seconds before an ability can be used again. The dodge has its own number in the stats. */
-export const WAIT: Partial<Record<Move, number>> = { whirl: 4, wave: 5, leap: 7, guard: 9, star: 14 };
+export const WAIT: Partial<Record<Move, number>> = { whirl: 4, wave: 5, leap: 7, guard: 9, star: 14, watchfire: 8 };
 
 /** How fast each move plays compared with its keyframes. Quick wind-ups make a press feel answered. */
 export const TEMPO: Partial<Record<Move, number>> = { slash: 1.35, backslash: 1.35, slam: 1.6, reap: 1.2, fell: 1.2, whirl: 1.2, wave: 1.2, leap: 1.1, roll: 1.1 };

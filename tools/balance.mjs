@@ -155,7 +155,7 @@ function install() {
         if (foe !== mark) { mark = foe; noticed = t + Math.max(0.1, normal(P.react)) * (foes.length > 1 ? 0.7 : 1.3); } // it takes a moment to turn to someone new
         if (t < noticed) return want;
         const aim = angle + normal([0, P.aim]);
-        for (const [m, close] of [['whirl', 2.4], ['leap', 6], ['wave', 7], ['star', 9]]) if (d < close && hero.ready(m) === 1 && Math.random() < P.skills * dt) { hero.act(m, aim, d); return want; }
+        for (const [m, close] of [[hero.forms.list[0].move, 2.4], ['leap', 6], ['wave', 7], ['star', 9]]) if (d < close && hero.ready(m) === 1 && Math.random() < P.skills * dt) { hero.act(m, aim, d); return want; }
         if (P.patient && d > 2.0) { // walks round mist
           const x = pos.x + to.x * 1.2, z = pos.z + to.z * 1.2, p = bad().find((p) => Math.hypot(p.at.x - x, p.at.z - z) < p.radius + 0.3);
           if (p) { want.set(to.z, 0, -to.x).multiplyScalar(Math.sign((x - p.at.x) * to.z - (z - p.at.z) * to.x) || 1); return want; }

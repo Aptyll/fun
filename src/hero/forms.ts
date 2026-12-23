@@ -18,14 +18,18 @@ export interface AbilityInfo {
 }
 
 /** An ability that can grow. */
-export type Ability = Extract<Move, 'whirl' | 'leap' | 'wave' | 'guard' | 'star' | 'roll'>;
-export type FormId = 'sweep' | 'unbroken' | 'hearth' | 'twice' | 'fan' | 'homing' | 'charge' | 'escape' | 'mend' | 'carry' | 'shower' | 'draw';
+export type Ability = Extract<Move, 'whirl' | 'leap' | 'wave' | 'guard' | 'star' | 'roll' | 'watchfire'>;
+export type FormId = 'sweep' | 'unbroken' | 'hearth' | 'twice' | 'fan' | 'homing' | 'charge' | 'escape' | 'mend' | 'carry' | 'shower' | 'draw' | 'twin' | 'recall';
 
 /** The Emberblade's. Other classes have theirs in src/classes. */
 export const ABILITIES: AbilityInfo[] = [
   { move: 'whirl', role: 'around', name: 'Spin', short: 'spin', forms: [
     { id: 'sweep', name: 'Sweeping spin', does: 'Reaches much further and throws enemies back.' },
     { id: 'unbroken', name: 'Unbroken spin', does: 'Keeps turning, for three times as many blows.' },
+  ] },
+  { move: 'watchfire', role: 'around', name: 'Watchfire', short: 'watchfire', does: 'Sets down a fire. It strikes whenever you land a blow near it.', forms: [
+    { id: 'twin', name: 'Twin fires', does: 'Two smaller fires, one on each side of you.' },
+    { id: 'recall', name: 'Homeward fire', does: 'Press again: it flies back to you through all in its way.' },
   ] },
   { move: 'leap', role: 'arrive', name: 'Leap', short: 'leap', forms: [
     { id: 'hearth', name: 'Burning ground', does: 'The ground burns for four seconds where you land.' },

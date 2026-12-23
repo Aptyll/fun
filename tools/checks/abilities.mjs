@@ -188,7 +188,7 @@ export default {
     if (!f.take('around', 'mastery.both') || !f.has('sweep') || !f.has('unbroken')) return 'Mastery did not bring both shapes';
   },
   'two abilities share a key and its sparks, and each keeps its own choices': () => {
-    const F = fun.hero.forms.constructor, one = fun.hero.forms.all, two = { move: 'other', role: 'around', name: 'Other', short: 'other', forms: [{ id: 'x1', name: 'x', does: '' }, { id: 'x2', name: 'y', does: '' }] }, f = new F([one[0], two, ...one.slice(1)]);
+    const F = fun.hero.forms.constructor, one = fun.hero.forms.all.filter((a, i, all) => all.findIndex((b) => b.role === a.role) === i), two = { move: 'other', role: 'around', name: 'Other', short: 'other', forms: [{ id: 'x1', name: 'x', does: '' }, { id: 'x2', name: 'y', does: '' }] }, f = new F([one[0], two, ...one.slice(1)]);
     f.fill({ earned: fun.climb.TOTAL[7] });
     if (f.knows('other') || f.put('other') || f.offered || f.list.length !== one.length) return 'The second ability came before level 10';
     f.take('around', 'sweep');
