@@ -63,7 +63,7 @@ export default {
     sky.nextWeather = () => asked.push('other weather');
     const press = (code, more = {}) => { const e = new KeyboardEvent('keydown', { code, cancelable: true, bubbles: true, ...more }); dispatchEvent(e); dispatchEvent(new KeyboardEvent('keyup', { code })); return e.defaultPrevented; };
     const kept = ['KeyR', 'Digit1', 'KeyE'].filter((c) => press(c, { ctrlKey: true }) || press(c, { metaKey: true }));
-    press('KeyT'); press('KeyY');
+    press('KeyU'); press('KeyY');
     const wrong = asked.splice(0);
     press('KeyR');
     delete hero.act; delete sky.nextHour; delete sky.nextWeather;

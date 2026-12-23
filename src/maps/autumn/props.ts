@@ -49,7 +49,7 @@ export function buildProps(A: Assets, lamps: Lamp[]): THREE.Group {
   D.machine('pod', -13.4, 0.9, 0.4, 1.15, -0.05, 1.2);
   D.machine('pod', -26.2, 10.4, -0.5, 1.1, -0.05, 1.2);
   D.machine('wreck', -44.6, -6.0, -0.4, 1.3, -0.3, 2.1); block(-46.6, -6.9, 1.5); block(-42.8, -5.1, 1.4); D.machine('ring_post', -37, 11.4, 2.2, 1.2, -0.05, 0.7); D.machine('ring_post', -28.4, -13.2, 1.2, 1.1, -0.05, 0.7);
-  for (const l of lamps) D.machine('lamp', l[0], l[1], l[2], 1.05, -0.05, 0.45);
+  D.lamps(lamps);
 
   // a raised shoulder behind the wall gives the clearing a backdrop
   D.put(C, 'cliff1', place(-1.2, 2.6, -13.6, 0.35, [0.8, 0.9, 0.9])); D.put(C, 'cliff0', place(-5.4, 3.8, -15.8, 0.1, [0.9, 0.9, 0.9])); D.put(C, 'cliff2', place(2.2, 0.9, -11.8, 0.5, [0.65, 0.8, 0.7]));
