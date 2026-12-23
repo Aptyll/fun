@@ -8,7 +8,7 @@ import type { WildlifePlan } from '../../wildlife';
 import type { Assets } from '../../world/assets';
 import { buildBrook, type Fall } from '../../world/brook';
 import { Dresser } from '../../world/dress';
-import { Builder, canopy, col, grassMaterial, leaf, leafMaterial, type Pad, type Palette, petalMaterial, shuffle, tagged, tuft, UP } from '../../world/foliage';
+import { Builder, canopy, col, crowns, grassMaterial, leaf, leafMaterial, type Pad, type Palette, petalMaterial, shuffle, tagged, tuft, UP } from '../../world/foliage';
 import { block, edgeDist, fbm2, heightAt, type Ledge, LEDGES, type P2, noise2, rimDist, rng, smooth } from '../../world/layout';
 import type { SunPool } from '../../world/light';
 import { instanced, place, type Placement } from '../../world/scatter';
@@ -184,9 +184,8 @@ function grow(A: Assets, steps: P2[]): THREE.Group {
 
   // trees: an apple in blossom over the strongbox, green ones where the shelf ends
   for (const [k, x, z, s, ry, pal, seed] of [['treeB', -44.0, 29.0, 1.0, 0.7, BLOSSOM, 31], ['treeB', -18.9, 32.4, 0.85, 2.4, LEAF, 32], ['treeC', -23.2, 35.0, 1.05, 1.2, LEAF, 33], ['treeC', -34.6, 25.6, 0.95, 4.2, BLOSSOM, 34]] as const) {
-    const at = [{ m: place(x, y(x, z) - 0.05, z, ry, s) }], crown = canopy(A.pads[k], pal, seed, 40, 0.6), g = instanced(crown, leafMat, at);
-    for (const m of g.children) { m.onBeforeShadow = () => crown.setDrawRange(0, crown.userData.shadowCount); m.onAfterShadow = () => crown.setDrawRange(0, Infinity); }
-    root.add(instanced(A.trees.geo[k], A.trees.mat, at), g);
+    const at = [{ m: place(x, y(x, z) - 0.05, z, ry, s) }];
+    root.add(instanced(A.trees.geo[k], A.trees.mat, at), crowns(canopy(A.pads[k], pal, seed, 40, 0.6), leafMat, at));
     block(x, z, (k === 'treeB' ? 0.85 : 0.6) * s);
   }
 

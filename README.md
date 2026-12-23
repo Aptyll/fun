@@ -54,6 +54,8 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
 | `src/wildlife/` | Birds, animals, butterflies and fireflies. Each map lists its own; `docs/WILDLIFE.md` says how |
 | `src/world/*` | Terrain, foliage and effects shared by all maps |
+| `src/classes/` | The heroes a player can choose from. `who.ts` says which one is played and keeps their progress apart, `classes.ts` lists them. `docs/CLASSES.md` says how to build one; `?classes` shows the unfinished ones |
+| `src/ui/heroes.ts` | The screen where a hero is chosen, from the title and the pause menu |
 | `src/hero/hero.ts` | Movement, collision and which animation plays; `act()` starts a move, `attacks.ts` says what each attack does |
 | `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |
 | `src/hero/styles.ts` | How each kind of blade is fought with: its stance, its chain of blows and what they do |
@@ -89,11 +91,10 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/enemies/enemies.ts` | Places a map's fights, wakes enemies in waves and shares out turns to attack. `docs/ENEMIES.md` says how each one fights |
 | `src/enemies/enemy.ts`, `body.ts` | What all enemies share: senses, walking, reactions; joints, planted feet and falling apart |
 | `src/enemies/hazards.ts` | Lobbed shells and lingering mist |
-| `src/boss/` | The Gatewarden, first boss, and in `snuffer/` the last one. Each has a `tuning.ts` with its numbers, lines and place; `events.ts` is what others can listen to. `docs/BOSS.md` and `docs/SNUFFER.md` describe the fights |
+| `src/boss/` | The Gatewarden, first boss, in `harbour/` the Harbourmaster of Golden Reach, and in `snuffer/` the last one. Each has a `tuning.ts` with its numbers, lines and place; `events.ts` is what others can listen to. `docs/BOSS.md`, `docs/HARBOURMASTER.md` and `docs/SNUFFER.md` describe the fights |
 | `src/ui/bossbar.ts` | The boss's name, health and spoken lines, on screen only during its fight |
 | `src/game/health.ts` | Hit points, for the hero and enemies |
 | `src/game/fall.ts` | Zero health: the fall, and rising again at the way in |
-| `src/ui/skillrow.ts` | The abilities the hero has learned, beside the health bar, filling up as they become ready |
 | `src/items/art.ts` | Item art by kind and rarity, such as `greatsword-rare`: icon address, blade for the hero's hand, model lying on the ground |
 | `src/ui/screens.ts`, `theme.css` | Opening, closing and pausing for anything that covers the world, and its look. `docs/MENUS.md` has the markup |
 | `src/ui/atlas.ts`, `src/game/journey.ts` | The travel map a teleporter opens, and which places have been reached |
@@ -101,7 +102,8 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/ui/title.ts`, `pause.ts`, `options.ts`, `credits.ts` | The title over the living world, the pause menu, settings and credits. The name is in `src/game/name.ts`; `?play` skips the title |
 | `src/game/settings.ts` | What the player chose, such as picture quality, remembered in the browser |
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
-| `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
+| `src/ui/hud.ts`, `orb.ts` | Health, energy, abilities and experience along the bottom; `docs/HUD.md` says what belongs on screen |
+| `src/hero/energy.ts` | What abilities cost, and how energy comes back |
 | `src/story/lines.ts` | The story lines players read; `docs/STORY.md` is the story guide. `src/ui/caption.ts` shows each once, `?story` replays them |
 | `src/scenes/` | Story scenes in the game's own world: the opening and the ending. `docs/SCENES.md` shows how to make one |
 | `src/input/gamepad.ts` | Controllers: sticks and buttons (`pad.ts`), moving through screens marked `data-screen` (`padmenu.ts`), vibration (`rumble.ts`), and `<button-hint for="attack">` labels plus the button layout (`hints.ts`) |
@@ -116,13 +118,16 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `tools/textures/` | Scripts that paint the ground and noise textures, and the leaf sprays tree crowns are built from |
 | `tools/ambience.mjs` | Renders each map's ambience to a WAV and measures its loudness |
 | `tools/check.mjs` | The automatic check on every pull request: starts, walks, attacks, crosses every map, download size. Rules live in `tools/checks/` |
+| `tools/keep-old.mjs` | Run when publishing: keeps the code of versions replaced in the last 12 hours, so an update does not break a game in progress |
 | `tools/atlas/` | Paints the travel map from the running game: `node tools/atlas/render.mjs [place]` with the dev server up, then `python3 tools/atlas/paint.py`. Run it again when a place changes much |
 | `tools/look.mjs` | Guards the look: compares fixed views of all maps with the accepted pictures in `docs/look/` and fails if one got darker, greyer, softer or lost a light. Run it before merging anything visible; `--accept` keeps a new look that is better |
 | `tools/merge-line.mjs` | Merges pull requests labelled `merge`, several tested together. Runs on GitHub, see `.github/workflows/merge.yml` |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison; `--map=bellfrost` for another map |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world, `--wear=cloak-rare,mail-rare` puts gear on |
+| `tools/blender/classes.py`, `portraits.py` | Shapes of the other classes, and the pictures on the choice screen |
 | `tools/worn.mjs` | Every rarity of worn gear from the game camera |
 | `tools/abilities.mjs` | Contact sheets of every ability form among enemies |
+| `tools/hud.mjs` | The on-screen display in several states and window sizes |
 | `tools/quest.mjs` | Plays the first quest from start to finish, checks each step and takes pictures |
 | `tools/quests.mjs` | Plays the quests of the four later maps on foot, checks every step and takes pictures |
 | `tools/folk.mjs` | Photographs a friendly character on its map: talking, waving, celebrating, at rest |
@@ -145,7 +150,8 @@ Each map's own items come from `tools/blender/finds.py [map ...]`, one kit for e
 ## Download size
 
 Commit plain `.glb` files from Blender. `npm run build` packs everything in `public/models` by itself (`tools/pack.ts`): shapes are compressed, and
-each large texture is split into a small copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play.
+each large texture is split into a small copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play, compressed on the
+graphics card to save memory (see docs/PERFORMANCE.md).
 The build prints the totals. `npm run dev` skips all of this and loads the plain files.
 
 - Load models with `kit()` from `src/world/assets.ts`, or `openModel()` from `src/world/model.ts` for anything with its own structure. Published models are packed,
@@ -169,16 +175,17 @@ Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps
 
 ## Music
 
-Six original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
+Seven original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
 one, built on the same call upside down. *Sparks on the Road* is the fight theme: Amber Road's waltz at a gallop, in two layers that the game
 fades between as a fight grows. *The Gatewarden* is the boss: the upside-down call as something heavy and sad, in three parts, with an ending
-where both forms of the tune meet. *One Flame* is the ending, written second by second to its scene.
+where both forms of the tune meet. *The Great Snuffer* is the last boss, a heavy waltz for a lamp on three legs: the call A, D, E, F, put out
+on its last note, with a second layer that fades as its lamps go out. Freed, it leaves that note unplayed for the next piece. *One Flame* is the ending, written second by second to its scene.
 *First Light* is Bellfrost's own theme, a slow carol on the same call. Maps are given their pieces in `WALKS` at the top of `src/audio/music.ts`, and a
 map's theme downloads only on that map. Maps without one share Amber Road and Above the Mist.
 
 `src/audio/music.ts` moves between them. Fights start on the next beat of the exploration piece and leave at the end of a bar. The game calls
 `music.fight(heat)` every frame while the hero is hunted (blows count by themselves), `music.won()` when the last enemy falls, and
-`music.gatewarden(step)` for the boss. Staged scenes call `music.scene(name)`, and `music.scene(null)` when cut short. `src/audio/score.json` holds the beat and cue times and is written by `build.py`.
+`music.bossFight(who, step)` for a boss; one without a piece in `BOSSES` borrows the Gatewarden's. Staged scenes call `music.scene(name)`, and `music.scene(null)` when cut short. `src/audio/score.json` holds the beat and cue times and is written by `build.py`.
 
 To change a piece, edit its file in `tools/music/`, then:
 

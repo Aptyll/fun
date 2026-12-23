@@ -631,7 +631,7 @@ export class CombatFx {
   }
 
   /** Dust thrown outward along the ground: footfalls, landings, heavy blows. `reach` is roughly how far it rolls, in metres. */
-  billow(at: THREE.Vector3, reach: number, amount = 10, color = SURFACE.stone.smoke) {
+  billow(at: THREE.Vector3, reach: number, amount = 10, color = this.litter.dust) {
     const v = new THREE.Vector3(), p = new THREE.Vector3(), r = this.r;
     for (let i = 0; i < amount; i++) {
       const a = ((i + r()) / amount) * 6.283, s = reach * (1.6 + r() * 2);

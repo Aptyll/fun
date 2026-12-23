@@ -3,6 +3,7 @@ import { DIFFICULTY } from '../game/difficulty';
 import type { Pipeline } from '../render/pipeline';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import type { Surface } from '../world/combatfx';
+import { damp, wrap } from '../game/ease';
 import { floorAt } from '../game/ground';
 import type { Health } from '../game/health';
 import type { Hero } from '../hero/hero';
@@ -12,10 +13,9 @@ import type { CombatFx, Rarity } from '../world/combatfx';
 import type { Telegraph, Telegraphs, Warning } from '../world/telegraph';
 import { type BossMoment, tellBoss } from './events';
 import { type Clip, mix, type Pose, sample } from './keys';
-import { wrap } from './puppet';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
+export { damp };
 
 /** What a fight needs from the game around it. */
 export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Scene; /** Effects drawn after the mist. */ glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
@@ -39,6 +39,7 @@ const GLOW = 0.5;
 export abstract class Boss<C extends string = string> implements Fighter {
   readonly side = 'enemy'; readonly weight = Infinity;
   /** It hands out its own rewards, so nothing random drops as well. */ readonly noLoot = true;
+  slowed = 0;
   abstract readonly kind: string; abstract readonly radius: number; abstract readonly height: number;
   abstract readonly health: Health;
   abstract readonly pos: THREE.Vector3;
@@ -181,7 +182,7 @@ export abstract class Boss<C extends string = string> implements Fighter {
 
   protected walk(dt: number, to: { x: number; z: number } | null, speed: number) {
     const v = V();
-    if (to) v.set(to.x - this.pos.x, 0, to.z - this.pos.z).normalize().multiplyScalar(speed);
+    if (to) v.set(to.x - this.pos.x, 0, to.z - this.pos.z).normalize().multiplyScalar(speed * (1 - this.slowed));
     this.vel.x = damp(this.vel.x, v.x, 5, dt); this.vel.z = damp(this.vel.z, v.z, 5, dt);
     this.shiftBy(this.vel.x * dt, this.vel.z * dt);
   }

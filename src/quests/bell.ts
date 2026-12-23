@@ -38,7 +38,11 @@ const LINES = {
     'They say a woman found them. Maren. She told them to sit close and wait for a bell. There was no bell. She said there would be.',
   ],
   thanks: ['I’m going to ring it every night now. Sorry. No. I’m not sorry.'],
-  after: ['They’re warm now. Listen to them. So noisy. It’s nice.', 'Go on, little ember. If you get lost, I’ll ring.'],
+  after: [
+    ['They’re warm now. Listen to them. So noisy. It’s nice.', 'Go on, little ember. If you get lost, I’ll ring.'],
+    ['I rang it. Myself. Just once. Then once more.'],
+    ['I made soup. Four bowls. I never needed four bowls before.'],
+  ],
   // the boss on the lake (docs/BELLWETHER.md): nobody has to meet it
   sheep: ['There was a sheep. A big one. It walked ahead of everyone. It followed my bell.', 'It’s out on the lake now, by the falls. Its own bell froze. I think it’s waiting to hear it again.'],
   freed: ['Two bells last night. Mine and the sheep’s. Sorry. We’re both very happy.'],
@@ -117,7 +121,7 @@ export function ringTheBell({ world, hero, fight, log, sparks, talk, pipe, fx, c
         talk.say(ansel, LINES.thanks, 'Blows hurt you less: armour grows by 10');
       } };
       if (p.step === Step.Unasked) return { lines: LINES.ask, then: () => step(Step.Asked) };
-      return { lines: p.step === Step.Asked ? LINES.asked : p.step === Step.Calling ? LINES.calling : found.has('boss/bellwether') ? [...LINES.freed, ...LINES.after] : LINES.sheep };
+      return { lines: p.step === Step.Asked ? LINES.asked : p.step === Step.Calling ? LINES.calling : ansel.next([found.has('boss/bellwether') ? LINES.freed : LINES.sheep, ...LINES.after]) };
     },
   });
 

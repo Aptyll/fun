@@ -1,5 +1,5 @@
 import { sounds } from '../audio/sounds';
-import { ABILITIES, type Forms } from '../hero/forms';
+import type { Forms } from '../hero/forms';
 import { busy, close, isOpen, open } from './screens';
 
 const CSS = `
@@ -37,10 +37,10 @@ export class AbilityScreen {
     root.className = 'ui-dim';
     root.setAttribute('aria-label', 'Abilities');
     root.innerHTML = `<div class="ui-panel"><h2 class="ui-heading">Abilities</h2><div class="state"><div class="words" role="status"></div><div class="way"></div></div>
-      <div class="ways">${ABILITIES.map((a) => `<h3 data-row="${a.move}" data-move="${a.move}">${a.name}</h3><div class="ui-choices" data-row="${a.move}" role="group" aria-label="${a.name}">${a.forms.map((f) => `<button class="ui-item" data-form="${f.id}"><b>${f.name}</b><span>${f.does}</span></button>`).join('')}</div>`).join('')}</div>
+      <div class="ways">${forms.list.map((a) => `<h3 data-row="${a.move}" data-move="${a.move}">${a.name}</h3><div class="ui-choices" data-row="${a.move}" role="group" aria-label="${a.name}">${a.forms.map((f) => `<button class="ui-item" data-form="${f.id}"><b>${f.name}</b><span>${f.does}</span></button>`).join('')}</div>`).join('')}</div>
       <div class="ui-list"><button class="ui-item" data-back>Back</button></div></div>`;
     root.querySelector<HTMLElement>('[data-back]')!.onclick = () => close(root);
-    for (const a of ABILITIES) for (const f of a.forms) root.querySelector<HTMLElement>(`[data-form="${f.id}"]`)!.onclick = () => { if (!forms.pick(f.id)) sounds.play('ui.deny'); };
+    for (const a of forms.list) for (const f of a.forms) root.querySelector<HTMLElement>(`[data-form="${f.id}"]`)!.onclick = () => { if (!forms.pick(f.id)) sounds.play('ui.deny'); };
     note.id = 'newability';
     document.body.append(note);
     forms.watch(() => this.show());
@@ -53,7 +53,7 @@ export class AbilityScreen {
 
   private show() {
     const { forms, root } = this, { spare, progress } = forms;
-    for (const a of ABILITIES) {
+    for (const a of forms.list) {
       for (const o of root.querySelectorAll<HTMLElement>(`[data-row="${a.move}"]`)) o.hidden = !forms.knows(a.move);
       const has = forms.of(a.move);
       root.querySelector(`[data-move="${a.move}"]`)!.classList.toggle('set', !!has);
@@ -68,7 +68,7 @@ export class AbilityScreen {
     words.parentElement!.classList.toggle('free', spare > 0);
     way.hidden = spare > 0 || progress === null;
     way.style.setProperty('--v', `${Math.round((progress ?? 1) * 100)}%`);
-    const { fresh } = forms, line = fresh ? `${fresh === 'guard' ? 'skill4' : 'skill5'}|New ability: ${ABILITIES.find((a) => a.move === fresh)!.name}` : spare ? 'forms|New ability form' : '';
+    const { fresh } = forms, line = fresh ? `skill${forms.list.findIndex((a) => a.move === fresh) + 1}|New ability: ${forms.list.find((a) => a.move === fresh)!.name}` : spare ? 'forms|New ability form' : '';
     if (line && line !== this.line) { // one thing at a time, and the ability first
       const [use, words] = line.split('|');
       this.note.innerHTML = `${words} &nbsp;<span class="ui-key"><button-hint for="${use}"></button-hint></span>`;

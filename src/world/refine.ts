@@ -1,65 +1,142 @@
 /**
- * Published models carry small copies of their textures so that play can start early. This fetches the full ones and swaps them in while the
- * hero is already walking, a few at a time, whatever covers most of the screen first. Runs of `npm run dev` load full textures straight away.
+ * Looks after the textures of models. Published models carry small copies so that play can start early; this fetches the full ones and swaps them
+ * in while the hero is already walking, whatever covers most of the screen first. On the way they are compressed to a quarter of the memory
+ * (see squeeze.ts), if the card can. When the hero leaves a map, what the next one does not use goes back to its small copy and off the card.
+ * Runs of `npm run dev` load full textures straight away, and only compress them.
  */
+import { CLASS } from '../classes/classes';
 import * as THREE from 'three';
+import { able, Press, type Use } from './squeeze';
 
-interface Job { texture: THREE.Texture; url: string; rank: number; small: unknown; tries: number }
+type Slot = 'map' | 'normalMap' | 'emissiveMap' | 'other';
+interface Job {
+  kit: string; texture: THREE.Texture;
+  /** Where the full version is, if the model holds a small copy. */
+  url?: string;
+  use: Use; rank: number; small: { image: unknown; format: THREE.AnyPixelFormat }; tries: number; state: 'small' | 'queued' | 'full';
+}
 
-const KITS = ['hero', 'paving', 'stone', 'trees', 'cliffs', 'machines'], LAST = ['canyon'];
+const KITS = [CLASS.model, 'paving', 'stone', 'trees', 'cliffs', 'machines'], LAST = ['canyon'];
+const RELIEF = 'paving'; // the one kit whose shine picture hides the height of the stone in its red channel, for paving.ts and sand.ts
 const AT_ONCE = 2, PAUSE = 90; // the pause spreads uploads out, so no single frame has to take two
-const queue: Job[] = [], done = new Set<Job>();
-let going = false, busy = 0, idle: (() => void)[] = [];
+const TINY = 256; // no point in compressing less
+const queue: Job[] = [], jobs = new Map<THREE.Texture, Job>();
+let begun = false, going = false, busy = 0, idle: (() => void)[] = [], hurried = false;
+let press: Press | null = null, turn: Promise<unknown> = Promise.resolve();
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Remembers that a texture has a full version at `url`. `slot` is what it does: colour first, then bumps, then shine. */
-export function later(kit: string, slot: 'map' | 'normalMap' | 'other', texture: THREE.Texture, url: string) {
+/** Takes charge of a model's texture. `slot` is what it does: colour first, then bumps, then shine and glow. */
+export function later(kit: string, slot: Slot, texture: THREE.Texture, url?: string) {
+  if (jobs.has(texture)) return;
+  if (slot === 'normalMap') texture.format = THREE.RGFormat; // half the memory, and the same shader as the compressed one: z is worked out from the other two
   const near = KITS.indexOf(kit), order = near >= 0 ? near : LAST.includes(kit) ? 20 : 10;
-  queue.push({ texture, url, rank: { map: 0, normalMap: 100, other: 200 }[slot] + order, small: texture.image, tries: 0 });
+  const job: Job = {
+    kit, texture, url, rank: { map: 0, normalMap: 100, emissiveMap: 200, other: 200 }[slot] + order, tries: 0, state: 'small',
+    use: slot === 'normalMap' ? 'bumps' : slot !== 'other' ? 'colour' : kit === RELIEF ? 'relief' : 'shine', small: { image: texture.image, format: texture.format },
+  };
+  jobs.set(texture, job);
+  want(job);
+}
+
+function want(job: Job) {
+  if (job.state !== 'small') return;
+  job.state = 'queued';
+  if (!queue.includes(job)) queue.push(job);
   if (going) run();
 }
 
 /** Starts fetching full textures. Resolves when none are left, or none that can be reached. */
 export function refine(): Promise<void> {
-  going = true;
+  begun = going = true;
   return new Promise((r) => { idle.push(r); run(); });
 }
 
+/** Works without pauses until `until` is over, for when the picture is covered anyway. */
+export async function hurry(until: Promise<unknown>) {
+  hurried = true;
+  try { await until; } finally { hurried = false; }
+}
+
 function run() {
-  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) queue.length = 0; // the player asked to use little data
+  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) for (const j of queue) j.url = undefined; // the player asked to use little data
   queue.sort((a, b) => a.rank - b.rank);
   while (busy < AT_ONCE && queue.length) {
-    busy++;
     const job = queue.shift()!;
+    if (job.state !== 'queued') continue; // let go in the meantime
+    if (!job.url && !press) continue;
+    busy++;
     void sharpen(job).catch(async (e) => {
-      if (++job.tries < 3) { await wait(3000 * job.tries); queue.push(job); } else console.warn('Kept a small texture', job.url, e); // softer, but the game goes on
+      if (job.state !== 'queued') return;
+      if (++job.tries < 3) { await wait(3000 * job.tries); if (job.state === 'queued') queue.push(job); } else console.warn('Kept a plain texture', job.url ?? job.kit, e); // softer, but the game goes on
     }).then(() => { busy--; run(); });
   }
-  if (!busy && !queue.length) { idle.forEach((f) => f()); idle = []; }
+  if (!busy && !queue.length) { press?.rest(); idle.forEach((f) => f()); idle = []; }
 }
 
 async function sharpen(job: Job) {
-  const reply = await fetch(job.url, { priority: 'low' });
-  if (!reply.ok) throw new Error(`HTTP ${reply.status}`);
-  const image = await createImageBitmap(await reply.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); // decodes off the main thread
-  show(job.texture, image);
-  job.texture.onUpdate = () => { image.close(); job.texture.onUpdate = null; }; // on the graphics card now, so free the 16 MB copy
-  done.add(job);
-  await wait(PAUSE);
+  const { texture: t, small, url, use } = job, from = small.image as HTMLImageElement;
+  if (!url && from.width * from.height < TINY * TINY) return;
+  let source: ImageBitmapSource = from;
+  if (url) {
+    const reply = await fetch(url, { priority: 'low' });
+    if (!reply.ok) throw new Error(`HTTP ${reply.status}`);
+    source = await reply.blob();
+  }
+  const image = await createImageBitmap(source, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); // decodes off the main thread
+  if (!press) {
+    if (job.state !== 'queued') { image.close(); return; }
+    show(job, image, () => image.close()); // on the graphics card now, so free the 16 MB copy
+    await wait(hurried ? 0 : PAUSE);
+    return;
+  }
+  const mine = turn.then(() => press!.squeeze(image, use, () => hurried)); // one at a time: they share the working memory
+  turn = mine.catch(() => {});
+  const s = await mine.finally(() => image.close());
+  if (job.state !== 'queued') return;
+  show(job, { width: s.width, height: s.height }, () => { t.mipmaps = []; }, s);
 }
 
-function show(t: THREE.Texture, image: unknown) {
-  t.dispose(); // a texture cannot change size in place
+/** A texture cannot change size or format in place, so the old one is let go first. */
+function show(job: Job, image: unknown, sent: () => void, packed?: { format: THREE.CompressedPixelFormat; mipmaps: THREE.CompressedTextureMipmap[] }) {
+  const { texture: t } = job;
+  t.dispose();
   t.image = image;
+  t.format = packed?.format ?? job.small.format;
+  t.mipmaps = packed?.mipmaps ?? [];
+  t.generateMipmaps = !packed;
+  (t as { isCompressedTexture?: boolean }).isCompressedTexture = !!packed;
+  t.onUpdate = () => { sent(); t.onUpdate = null; };
   t.needsUpdate = true;
+  job.state = 'full';
 }
 
-/** After the browser takes the graphics card away, textures are sent again: go back to the small copies, which are still in memory, and refetch. */
-export function survive(canvas: HTMLCanvasElement) {
-  canvas.addEventListener('webglcontextlost', () => {
-    for (const job of done) { job.texture.onUpdate = null; show(job.texture, job.small); queue.push(job); }
-    done.clear();
-  });
-  canvas.addEventListener('webglcontextrestored', () => { if (going) run(); });
+/** Back to the small copy, which is still in ordinary memory. It is sent to the card, and the full one fetched, only if it is drawn again. */
+function soften(job: Job) {
+  if (job.state === 'full') { show(job, job.small.image, () => {}); job.texture.onUpdate = null; } else job.texture.dispose();
+  job.state = 'small';
+  job.texture.onUpdate = () => { job.texture.onUpdate = null; want(job); };
+}
+
+/** Takes every texture off the card that nothing under `roots` wears, except those of the kits in `keep`. */
+export function letGo(roots: THREE.Object3D[], keep: (kit: string) => boolean) {
+  const worn = new Set<unknown>();
+  for (const root of roots) root.traverse((o) => { for (const m of [(o as THREE.Mesh).material].flat()) if (m) for (const v of Object.values(m)) if (v instanceof THREE.Texture) worn.add(v); });
+  for (const job of jobs.values()) if (job.state !== 'small' && !worn.has(job.texture) && !keep(job.kit)) soften(job);
+}
+
+/** The hero is about to need this kit, or may be soon. */
+export function ready(kit: string) { for (const job of jobs.values()) if (job.kit === kit) want(job); }
+
+/** A model is gone for good. */
+export function drop(texture: THREE.Texture | null) {
+  const job = texture && jobs.get(texture);
+  if (job) { job.state = 'small'; jobs.delete(texture); texture.onUpdate = null; }
+}
+
+/** Learns what the card can do. After the browser takes the card away, textures are sent again: go back to the small copies and refetch. */
+export function survive(r: THREE.WebGLRenderer) {
+  press = able(r) ? new Press(r) : null;
+  r.domElement.addEventListener('webglcontextlost', () => { going = false; for (const job of jobs.values()) if (job.state === 'full') { soften(job); want(job); } });
+  r.domElement.addEventListener('webglcontextrestored', () => { press &&= new Press(r); going = begun; if (going) run(); });
 }

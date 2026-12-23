@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CLASS } from '../classes/classes';
 import { usePaint } from './paint';
 import { patch, type PatchOptions } from '../render/material';
 import type { RigData } from '../hero/rig';
@@ -6,6 +7,7 @@ import { DUSTY } from './paving';
 import { track } from '../ui/loading';
 import { size, url } from './files';
 import { openModel } from './model';
+import { drop, ready } from './refine';
 
 export type Pads = Record<string, [number, number, number, number, number][]>;
 
@@ -36,6 +38,7 @@ export const ownedByKits = (g: THREE.BufferGeometry) => shared.has(g);
 function file(name: string, quiet = false): Promise<Kit> {
   let p = files.get(name);
   if (!p) files.set(name, (p = download(name, quiet)));
+  else ready(name); // it may have been let go since
   p.catch(() => files.delete(name)); // a dropped connection should not stick
   return p;
 }
@@ -69,7 +72,7 @@ export function forget(name: string) {
   files.delete(name);
   p?.then(({ geo, mat }) => {
     for (const g of Object.values(geo)) { g.dispose(); shared.delete(g); }
-    for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) t?.dispose();
+    for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) { drop(t); t?.dispose(); }
     mat.dispose();
   }, () => {});
 }
@@ -112,6 +115,13 @@ function texture(f: string, srgb: boolean, quiet = false) {
   return p;
 }
 
+const ALWAYS = ['noise.png', 'leaves.webp', 'fx.webp'];
+/** Takes data textures off the card that a map does not use. They stay in ordinary memory and are sent again when needed. */
+export function spare(skin: Skin = {}) {
+  const used = [...ALWAYS, ...(skin.groundFiles ?? ['ground.webp', 'ground_n.webp']), ...(skin.textures ?? [])];
+  for (const [f, p] of textures) if (!used.includes(f)) void p.then((t) => t.dispose(), () => {});
+}
+
 const json = async (f: string) => (await fetch(url(`models/${f}`))).json();
 let hero: Promise<Kit> | undefined; // the hero walks through every map, so their material is made once
 
@@ -120,8 +130,8 @@ export async function loadAssets(skin: Skin = {}): Promise<Assets> {
   const own = Promise.all(Object.entries(skin.own ?? {}).map(async ([n, o]) => [n, await kit(n, o, 1.6)] as const));
   const [stone, paving, cliffs, canyon, trees, machines, props, heroKit, mine, pads, rig, ground, groundN, noise, leaves, , tex] = await Promise.all([
     worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), worn('trees'), worn('machines', 1.25), worn('props', 1.6),
-    (hero ??= kit('hero', { abyss: true, hero: true }, 4)), own,
-    json('trees.json'), json('hero.json'), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
+    (hero ??= kit(CLASS.model, { abyss: true, hero: true }, 4)), own,
+    json('trees.json'), json(`${CLASS.model}.json`), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
     texture('fx.webp', false).then(usePaint),
     Promise.all((skin.textures ?? []).map(async (f) => [f, await texture(f, false)] as const)),
   ]);

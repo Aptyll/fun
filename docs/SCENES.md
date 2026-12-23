@@ -4,12 +4,12 @@ Short scenes played in the game's own world, with its own hero and light. No vid
 
 | Scene | When | Length |
 | --- | --- | --- |
-| `opening.ts` | A new game, after Begin. The lamps go out one by one, the hero wakes under the last and turns to the road | 25 s |
+| `opening.ts` | A new game, after Begin. The lamps go out one by one, the hero wakes under the last and embers lead the eye west, to the first fight | 25 s |
 | `ending.ts` | After the Great Snuffer. The hero gives its flame to the great lamp and goes dark. The lamps it lit shine back and wake it | 62 s |
 
 - The first key, click or button shows "Press again to skip", the second skips. The ending ignores both for its first 5 seconds, because
   the player has just been fighting.
-- The controls are off and the health bar is hidden while a scene plays. Enemies stand still.
+- The controls are off and the display is hidden while a scene plays. Enemies stand still.
 - Each plays once per browser. `?story` plays them again. `?map=glasswood&scene=ending` shows the ending without the fight.
 - Leaving Glasswood before the ending keeps it waiting: it starts when the hero comes near the great lamp.
 - After the ending the lamp stays lit, the four crystals stay and the glass stays warm, on later visits too.

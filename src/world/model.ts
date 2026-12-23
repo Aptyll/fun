@@ -29,10 +29,10 @@ export async function openModel(name: string, quiet = false): Promise<GLTF> {
   });
   await Promise.all(waits);
   const { textures = [], images = [] } = g.parser.json as { textures?: { source?: number; extensions?: { EXT_texture_webp?: { source: number } } }[]; images?: { extras?: { full?: string } }[] };
-  for (const m of mats) for (const [slot, t] of [['map', m.map], ['normalMap', m.normalMap], ['other', m.roughnessMap], ['other', m.emissiveMap]] as const) {
+  for (const m of mats) for (const [slot, t] of [['map', m.map], ['normalMap', m.normalMap], ['other', m.roughnessMap], ['emissiveMap', m.emissiveMap]] as const) {
     if (!t) continue;
     const x = textures[g.parser.associations.get(t)?.textures ?? -1], full = images[x?.extensions?.EXT_texture_webp?.source ?? x?.source ?? -1]?.extras?.full;
-    if (full) later(name, slot, t, new URL(full, new URL(address, document.baseURI)).href);
+    later(name, slot, t, full && new URL(full, new URL(address, document.baseURI)).href);
   }
   return g;
 }

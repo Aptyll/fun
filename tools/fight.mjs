@@ -1,19 +1,11 @@
 // Plays fights with a simple scripted hero and photographs moments of them, to check enemies without a graphics card.
 // Usage: node tools/fight.mjs [--map=autumn] [--at=x,z] [--hero=stand|fight|dodge] [--from=0] [--to=6] [--every=0.5] [--zoom=0.5] [--size=960x540] [--out=shots/fight] [--stats]
 // --stats draws nothing and prints how the fight went instead.   (needs playwright and a running `npm run dev`)
-import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const [width, height] = (flags.size ?? '960x540').split('x').map(Number), out = flags.out ?? 'shots/fight', stats = 'stats' in flags;
+import { flags, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
+const { width, height } = size('960x540'), out = flags.out ?? 'shots/fight', stats = 'stats' in flags;
 const [x, z] = (flags.at ?? '-9,3').split(',').map(Number), from = +(flags.from ?? 0), to = +(flags.to ?? 6), every = +(flags.every ?? 0.5);
-mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width, height } });
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.stack));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${flags.map ? `&map=${flags.map}` : ''}`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
+const browser = await openBrowser();
+const page = await openGame(browser, `still${flags.map ? `&map=${flags.map}` : ''}`, { width, height });
 await page.evaluate(({ x, z, mode }) => {
   const { fun } = window, { hero, enemies, fight, warnings, combat, U, THREE } = fun, log = { beaten: [], taken: {}, falls: 0, evades: 0 };
   hero.place(x, z, -1.6);
@@ -57,7 +49,7 @@ if (stats) {
       window.fun.frame(hero.pos.x, hero.pos.z, zoom, t);
       return document.querySelector('#view').toDataURL('image/jpeg', 0.92);
     }, { every, first: n === 0, zoom: +(flags.zoom ?? 0.5) });
-    writeFileSync(`${out}/${String(n).padStart(3, '0')}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+    savePicture(`${out}/${String(n).padStart(3, '0')}.jpg`, data);
   }
   console.log(JSON.stringify(await page.evaluate(() => window.report())));
 }

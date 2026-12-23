@@ -1,18 +1,13 @@
 // Plays the quests of the later maps on foot, checks every step and takes pictures (shots/quest-<map>-*.jpg).
 // Usage: node tools/quests.mjs [bellfrost moonwater reach glasswood] [--size=1280x720] [--scale=2] [--pictures=4-ring,9-home] [--out=shots] [--url=http://localhost:5173/]   (needs playwright and a running `npm run dev`)
-import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const [width, height] = (flags.size ?? '1280x720').split('x').map(Number), out = flags.out ?? 'shots';
-mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+import { flags, names, openBrowser, openPage, size, visit } from './lib/game.mjs';
+const { width, height } = size('1280x720'), out = flags.out ?? 'shots';
+const browser = await openBrowser();
 let page, failed = 0, map = '';
 const ok = (what, good, got = '') => { if (!good) failed++; console.log(good ? 'ok  ' : 'FAIL', `${map}: ${what}`, good ? '' : JSON.stringify(got)); };
 
 const load = async () => {
-  await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${map}`);
-  await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
+  await visit(page, `still&map=${map}`);
   await page.evaluate(async () => {
     const { fun } = window;
     fun.enemies.clear(); // the real enemies would stop a scripted walk
@@ -169,10 +164,8 @@ const PLAYS = {
     ok('it is all still there next time', (await quest('glass')).step === 3 && (await stats()).damage > before * 1.1, await quest('glass'));
   },
 };
-for (map of only.length ? only : Object.keys(PLAYS)) {
-  page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: +(flags.scale ?? 1) });
-  page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 800)); });
-  page.on('pageerror', (e) => { failed++; console.log('[pageerror]', e.message); });
+for (map of names.length ? names : Object.keys(PLAYS)) {
+  page = await openPage(browser, { width, height, scale: +(flags.scale ?? 1), onError: () => failed++ });
   await load();
   await PLAYS[map]();
   await page.close();

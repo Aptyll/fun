@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CombatFx, Surface } from '../world/combatfx';
 import { HOSTILE } from '../world/telegraph';
+import { wrap } from './ease';
 import type { Health } from './health';
 
 // Who can be hit, what a blow does, and who hears about it. The hero, enemies and loot only meet here.
@@ -138,7 +139,7 @@ export class Combat {
     };
     this.fx.impact(at, { dir: hit.dir, surface: turned ? 'metal' : target.surface, tint: target.side === 'hero' ? HOSTILE : undefined, power: turned ? 0.7 : power, floor: target.pos.y });
     if (target.side === 'prop') this.pause(0.015);
-    else if (hit.fatal || power >= 0.5) this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.045); // small burns must not make the game stutter
+    else if (hit.fatal || power >= 0.5) this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.02 * power); // quick blows barely hold the action and small burns not at all, or fights stutter
     target.hurt?.(hit);
     this.tell('hit', hit);
     if (hit.fatal) this.tell('death', hit);
@@ -163,4 +164,3 @@ export class Combat {
   }
 }
 
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

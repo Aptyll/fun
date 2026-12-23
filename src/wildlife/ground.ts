@@ -7,8 +7,6 @@ export const footing = (x: number, z: number) => {
   return Math.max(SHEET, heightAt(x, z) + (pathDist(x, z) < 0 ? 0.075 : 0.015));
 };
 export const safe = (x: number, z: number, room = 1) => edgeDist(x, z) > room;
-export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 /** Beyond this distance from the hero nothing is moved or drawn. The camera sees about 20 m at its widest, and a little more up the screen. */
 export const NEAR = 34;
 

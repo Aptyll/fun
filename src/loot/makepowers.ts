@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
+import { roleOf } from '../classes/classes';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
-import { closes, WAIT } from '../hero/attacks';
+import { slow as slowFor } from '../game/slow';
+import { closes } from '../hero/attacks';
 import type { Hero } from '../hero/hero';
 import type { CombatFx } from '../world/combatfx';
 import { Art, type MakeFx } from '../world/makefx';
@@ -19,11 +21,11 @@ const ahead = (heading: number) => V(Math.sin(heading), 0, Math.cos(heading));
 const fade = (age: number, life: number, a = 0.25, b = 0.6) => Math.max(0, Math.min(1, age / a, (life - age) / b));
 const share = (i: number) => (i * 0.618034) % 1;
 
-const isAbility = (move: string) => Object.hasOwn(WAIT, move);
+const isAbility = (move: string) => { const role = roleOf(move); return !!role && role !== 'dodge'; };
 /** A swing of the blade, as opposed to an ability or a dodge. */
 const isSwing = (move: string) => !isAbility(move) && move !== 'roll';
 
-interface Chill { until: number; blows: number }
+interface Chill { until: number; blows: number; slow: number }
 interface Gust { at: THREE.Vector3; way: THREE.Vector3; left: number; puff: number; struck: Set<Fighter> }
 interface Drift { at: THREE.Vector3; born: number }
 interface Moon { at: THREE.Vector3; way: THREE.Vector3; gone: number; back: boolean; struck: Set<Fighter>; spin: number }
@@ -102,7 +104,7 @@ export class MakePowers {
   private swung(move: string, heading: number) {
     const { has, hero } = this;
     if (isSwing(move) && has.backswing && ++this.swings % MAKE.backswing.every === 0) this.twice = this.time;
-    if (move === 'whirl' && has.mainspring && this.turns) {
+    if (roleOf(move) === 'around' && has.mainspring && this.turns) {
       this.spring = { left: this.turns, next: this.time + 0.1, damage: MAKE.mainspring.damage * has.mainspring };
       this.turns = 0;
       sounds.play('puzzle.lantern', { pitch: -7 });
@@ -150,11 +152,12 @@ export class MakePowers {
     }
   }
 
-  private chill(f: Fighter, slow: number, seconds: number) {
-    const c = this.cold.get(f) ?? { until: 0, blows: 0 };
+  private chill(f: Fighter, share: number, seconds: number) {
+    const c = this.cold.get(f) ?? { until: 0, blows: 0, slow: 0 };
     c.until = this.time + seconds;
     if (!f.health.dead) this.cold.set(f, c);
-    f.slowed = Math.max(f.slowed ?? 0, slow);
+    c.slow = Math.max(c.slow, share);
+    slowFor(f, 'chill', c.slow);
     return c;
   }
 
@@ -231,7 +234,7 @@ export class MakePowers {
   /** Puts everything out, for travel, after a fall and when an item comes off. The hourglass stays spent. */
   clear() {
     const { stats } = this.hero;
-    for (const f of this.cold.keys()) f.slowed = 0;
+    for (const f of this.cold.keys()) slowFor(f, 'chill', 0);
     this.cold.clear(); this.planted.clear();
     this.later = []; this.gusts = []; this.drifts = []; this.moons = []; this.beams = []; this.path = []; this.rings = []; this.glints = []; this.thrown = [];
     this.swings = this.turns = this.climb = this.still = this.grown = this.spring.left = 0;
@@ -267,7 +270,7 @@ export class MakePowers {
 
   private freeze() {
     for (const [f, c] of this.cold) {
-      if (this.time > c.until || f.health.dead || !this.fight.fighters.has(f)) { f.slowed = 0; this.cold.delete(f); continue; }
+      if (this.time > c.until || f.health.dead || !this.fight.fighters.has(f)) { slowFor(f, 'chill', 0); this.cold.delete(f); continue; }
       const k = Math.min(1, (c.until - this.time) * 2);
       for (let i = 0; i < 5; i++) { // a few flakes that sink around it
         const h = (share(i + 1) + this.time * 0.35) % 1, a = i * 2.4 + this.time * 0.6;

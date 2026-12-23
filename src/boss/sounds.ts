@@ -6,13 +6,24 @@ import { BLOW } from './poses';
 type Mood = 'wake' | 'phase' | 'calm' | 'end' | 'rest';
 interface Voice { moods: Partial<Record<Mood, SoundName>>; warnings: Record<string, SoundName>; blows: Record<string, SoundName> }
 
-/** What each boss sounds like: iron and motors for the Gatewarden, copper, shutters and breath for the Snuffer, wool, snow and a stopped bell for the Bellwether. */
+/** What each boss sounds like: iron and motors for the Gatewarden, brass and water for the Heron, copper, shutters and breath for the Snuffer, a concertina, ropes and timber for the Harbourmaster, wool, snow and a stopped bell for the Bellwether. */
 const VOICES: Record<string, Voice> = {
   gatewarden: {
     moods: { wake: 'boss.wake', phase: 'boss.burst', calm: 'boss.calm', end: 'boss.gate', rest: 'boss.rest' },
     warnings: { slam: 'warn.slam', sweep: 'warn.sweep', toss: 'warn.toss', charge: 'warn.charge', stomp: 'warn.stomp', waves: 'warn.waves' },
     blows: {
       step: 'boss.step', slam: 'boss.slam', pound: 'boss.slam', sweep: 'boss.sweep', stomp: 'boss.stomp', wave: 'boss.wave', charge: 'boss.charge', crash: 'boss.crash', stone: 'boss.stone',
+    },
+  },
+  heron: {
+    moods: { wake: 'boss.heron.wake', phase: 'boss.heron.phase', calm: 'boss.heron.calm', rest: 'boss.heron.rest' },
+    warnings: {
+      stab: 'warn.heron.stab', beat: 'warn.heron.beat', jet: 'warn.heron.jet', fly: 'warn.heron.fly', dive: 'warn.heron.dive', pour: 'warn.heron.pour', surge: 'warn.heron.surge', drink: 'warn.heron.drink',
+    },
+    blows: {
+      step: 'boss.step.heron', land: 'boss.heron.land', burst: 'boss.heron.land', stab: 'boss.heron.stab', beat: 'boss.heron.beat', jet: 'boss.heron.jet', fly: 'boss.heron.fly', dive: 'boss.heron.dive',
+      stuck: 'boss.heron.stuck', free: 'boss.heron.free', pour: 'boss.heron.pour', surge: 'boss.heron.surge', drink: 'boss.heron.drink', choke: 'boss.heron.choke', cough: 'boss.heron.cough', wave: 'boss.heron.wave',
+      fount: 'boss.heron.fount',
     },
   },
   snuffer: { // nothing at its end: the ending scene begins there
@@ -33,6 +44,16 @@ const VOICES: Record<string, Voice> = {
     blows: {
       step: 'boss.step.bellwether', butt: 'boss.bellwether.butt', leap: 'boss.bellwether.leap', land: 'boss.bellwether.land', kick: 'boss.bellwether.kick', run: 'boss.bellwether.run', stuck: 'boss.bellwether.stuck', skid: 'boss.bellwether.skid',
       shake: 'boss.bellwether.shake', roll: 'boss.bellwether.roll', puff: 'boss.bellwether.puff', stamp: 'boss.bellwether.stamp', crack: 'boss.bellwether.crack', chip: 'boss.bellwether.chip', ring: 'boss.bellwether.ring', chime: 'boss.bellwether.chime',
+    },
+  },
+  harbour: {
+    moods: { wake: 'boss.harbour.wake', phase: 'boss.harbour.phase', calm: 'boss.harbour.calm', rest: 'boss.harbour.rest' },
+    warnings: {
+      cast: 'warn.harbour.cast', haul: 'warn.harbour.haul', whirl: 'warn.harbour.whirl', reel: 'warn.harbour.reel', pinch: 'warn.harbour.pinch', stamp: 'warn.harbour.stamp', gale: 'warn.harbour.gale', devils: 'warn.harbour.devils',
+    },
+    blows: {
+      step: 'boss.step.harbour', land: 'boss.harbour.land', cast: 'boss.harbour.cast', haul: 'boss.harbour.haul', snag: 'boss.harbour.snag', uproot: 'boss.harbour.uproot', whirl: 'boss.harbour.whirl',
+      reel: 'boss.harbour.reel', pinch: 'boss.harbour.pinch', stamp: 'boss.harbour.stamp', gale: 'boss.harbour.gale', devils: 'boss.harbour.devils', scuttle: 'boss.harbour.scuttle', set: 'boss.harbour.set',
     },
   },
 };

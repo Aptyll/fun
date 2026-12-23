@@ -5,12 +5,9 @@
 // Each scene gives NAME.f32 (32 bit, 48 kHz, 12 channels: pairs of mix, music, ambience, effects, interface, and the watched sounds alone), NAME.json (what was played) and NAME.wav.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { createServer } from 'vite';
-
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const only = process.argv.slice(2).filter((a) => !a.startsWith('--')), out = flags.out ?? 'shots/mix';
+import { flags, names, openBrowser, openGame } from './lib/game.mjs';
+const only = names, out = flags.out ?? 'shots/mix';
 mkdirSync(out, { recursive: true });
 
 /** `from` is where in Amber Road the scene begins. `map` is where it plays, `hunt` goes from fight to fight there. `walk` is a list of places, `script` a list of [second, what, value]. */
@@ -19,6 +16,7 @@ const SCENES = {
   rain: { seconds: 60, from: 60, weather: 'rain,gust', start: [-24, 5], fight: true, walk: [[-34, 2]], unhurt: true },
   boss: { seconds: 90, from: 60, start: [-43, 7.6], fight: true, boss: true, unhurt: true, script: [[30, 'boss', 0.67], [55, 'boss', 0.34], [80, 'boss', 0.01]] },
   snuffer: { seconds: 90, from: 60, map: 'glasswood', start: [-43, -1], fight: true, boss: true, unhurt: true, script: [[30, 'boss', 0.67], [60, 'boss', 0.33], [84, 'boss', 0.01]] },
+  heron: { seconds: 90, from: 60, map: 'moonwater', start: [-45.4, 15.6], fight: true, boss: true, unhurt: true, script: [[25, 'boss', 0.69], [55, 'boss', 0.35], [84, 'boss', 0.01]] },
   travel: { seconds: 40, from: 90, peaceful: true, start: [-1, -0.4], walk: [[3, -2], [8.2, -3.9]], next: [[12, 1], [16, 3]] },
   menus: { seconds: 24, from: 40, peaceful: true, start: [-12, 4.2], script: [[5, 'play', 'ui.open'], [6, 'play', 'ui.move'], [6.4, 'play', 'ui.move'], [6.8, 'play', 'ui.move'], [7.6, 'play', 'ui.select'], [9, 'play', 'ui.equip'], [10, 'play', 'ui.upgrade'], [12.5, 'play', 'ui.deny'], [14, 'play', 'ui.back'], [15, 'play', 'ui.close']], still: [5, 15] },
   snow: { seconds: 60, from: 60, map: 'bellfrost', fight: true, hunt: true, unhurt: true },
@@ -30,15 +28,11 @@ const SCENES = {
 
 const server = await createServer({ server: { port: 5198 }, logLevel: 'error' });
 await server.listen();
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await openBrowser();
 
 const queue = Object.entries(SCENES).filter(([name]) => !only.length || only.includes(name)).sort((a, b) => b[1].seconds - a[1].seconds);
 const record = async ([name, scene]) => {
-  const page = await browser.newPage({ viewport: { width: 64, height: 40 }, acceptDownloads: true });
-  page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 600)); });
-  page.on('pageerror', (e) => { console.log('[pageerror]', e.stack); process.exitCode = 1; });
-  await page.goto(`${server.resolvedUrls.local[0]}?still&soft`, { waitUntil: 'commit' });
-  await page.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: 300000 });
+  const page = await openGame(browser, 'still&soft', { width: 64, height: 40, url: server.resolvedUrls.local[0], onError: () => { process.exitCode = 1; } });
   const got = page.waitForEvent('download', { timeout: 900000 });
   const log = await page.evaluate(async ({ scene, name, watch }) => {
     const RATE = 48000, FPS = 60, { fun, places } = window, { hero, enemies, fight, warnings, combat, THREE } = fun;
@@ -86,7 +80,7 @@ const record = async ([name, scene]) => {
     if (scene.peaceful) enemies.clear();
     if (scene.weather) fun.world.sky.hold('day', scene.weather);
     if (scene.map) { await fun.travel(scene.map); sounds.needAll(); await until(() => sounds.ready); }
-    if (scene.boss) { enemies.clear(); await fun.boss.load(); music.gatewarden('near'); await music.tapes.the_gatewarden; }
+    if (scene.boss) { enemies.clear(); await fun.boss.load(); music.bossFight(fun.boss.now.kind, 'near'); await Promise.all(Object.values(music.tapes)); }
     /** Stands the hero a few steps from the nearest enemy still asleep. */
     const next = () => { const foe = enemies.all.filter((e) => e.asleep).sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0]; if (foe) { hero.place(foe.pos.x + 3.5, foe.pos.z + 1, -1.6); foe.rouse(); } for (const e of enemies.all) if (e.asleep || e === foe) e.health.max = e.health.current = 400; }; // long lived, so that every attack is heard
     let calm = 9;
