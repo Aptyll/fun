@@ -3,7 +3,7 @@ export default {
   'the Amber Cliffs enemies take one clear pose early in an attack and hold it': async () => {
     const { hero, enemies, combat, warnings, THREE, U } = fun, { spawn } = places.world.map, wrong = [], x = -24, z = 3, way = 1.2, t0 = U.uTime.value;
     // attack: kind, metres from the hero, what keeps it from choosing another one, seconds until it strikes, metres its parts must move on average
-    const attacks = { leap: ['rustling', 3.2, {}, 0.62, 0.1], bite: ['scrapjaw', 2.8, { reload: 99, hunger: 0 }, 0.55, 0.25], mortar: ['scrapjaw', 6, { reload: 0, hunger: 99 }, 0.95, 0.12], toss: ['lampwright', 5, { reload: 0, scared: 99 }, 0.7, 0.2], flash: ['lampwright', 2.2, { reload: 99, scared: 0 }, 0.71, 0.12] };
+    const attacks = { leap: ['rustling', 3.2, {}, 0.62, 0.1], bite: ['scrapjaw', 2.8, { reload: 99, hunger: 0 }, 0.55, 0.25], mortar: ['scrapjaw', 6, { reload: 0, hunger: 99 }, 0.95, 0.2], toss: ['lampwright', 5, { reload: 0, scared: 99 }, 0.7, 0.2], flash: ['lampwright', 2.2, { reload: 99, scared: 0 }, 0.71, 0.12] };
     await enemies.bring(['rustling', 'scrapjaw', 'lampwright']);
     let t = 1900;
     hero.place(x, z, way);

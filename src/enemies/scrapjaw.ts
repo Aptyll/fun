@@ -134,7 +134,7 @@ export class Scrapjaw extends Enemy {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x + this.home.z * 1.3, hidden = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
     const load = state === 'load' ? ease(0, LOAD, age) : 0, brace = state === 'load' ? ease(0, 0.26, age) : 0, recoil = state === 'recoil' ? Math.exp(-age * 6) : 0;
     const drop = state === 'bite' ? ease(OPEN - DROP, OPEN, age) : 0, open = state === 'bite' ? ease(0, 0.2, age) * (0.92 + 0.08 * ease(0.2, OPEN, age)) * (1 - drop) : 0, snap = state === 'chewed' ? 1 - ease(AFTER * 0.6, AFTER, age) : 0, hit = state === 'stagger' ? 1 - ease(0.2, 0.75, age) : 0;
-    this.sink = damp(this.sink, hidden ? 1 : brace * 1.05 + recoil * 0.5 + snap * 0.45 + hit * 0.35, hidden ? 3 : state === 'wake' ? 6 : 18, dt);
+    this.sink = damp(this.sink, hidden ? 1 : brace * 1.35 + recoil * 0.5 + snap * 0.45 + hit * 0.35, hidden ? 3 : state === 'wake' ? 6 : 18, dt);
     this.jaw = damp(this.jaw, open * 1.05 + brace * 0.3 + (hidden ? -0.1 : 0.08 + 0.05 * Math.sin(t * 2.4 + seed)) + hit * 0.4, drop || (snap && age < 0.15) ? 60 : 22, dt);
     this.barrel = damp(this.barrel, load * -0.22 + recoil * 0.3 + (hidden ? 0.5 : 0), 20, dt);
     this.pitch = damp(this.pitch, open * -0.72 + Math.max(drop, snap) * 0.32 - hit * 0.3 - brace * 0.2 - recoil * 0.1 + (hidden ? 0.12 : 0), drop || snap ? 40 : 22, dt);
@@ -147,7 +147,9 @@ export class Scrapjaw extends Enemy {
     const hum = hidden ? 0 : Math.sin(t * 31 + seed) * 0.004 + load * Math.sin(t * 70) * 0.012, sway = Math.sin(t * 1.4 + seed) * 0.02 * (hidden ? 0 : 1);
     body.pose('body', this.pitch, sway, sway + hit * Math.sin(age * 20) * 0.12, 0, -this.sink * 0.5 + hum - this.clank * 0.035 + this.rear * 0.34, this.lunge);
     body.pose('jaw', this.jaw, 0, 0, 0, -Math.max(0, this.jaw) * 0.06, 0);
-    body.pose('mortar', this.barrel, 0, 0, 0, -recoil * 0.22 - this.squat * 0.12 - (hidden ? 0.1 : 0), 0, 1 + this.squat * 0.08 + load * 0.1);
+    body.pose('mortar', this.barrel + this.squat * 0.12, 0, 0, 0, -recoil * 0.22 + this.squat * 0.16 - (hidden ? 0.1 : 0), 0);
+    const wide = 1 + this.squat * 0.04 + load * 0.08, long = this.squat * 0.6 - recoil * 0.15; // the barrel slides out, so it stands clear of its back
+    body.stretch('mortar', wide, wide + long, wide + long * 0.6);
     body.pose('stack', Math.sin(t * 40) * 0.02 * (v + load), 0, 0);
     for (const [n, x] of [['shell_l', 1], ['shell_r', -1]] as const) body.pose(n, 0, 0, x * (this.squat * 1.0 - hit * 0.12), x * this.squat * 0.08, this.squat * 0.05, 0);
     body.pose('shell_b', this.squat * 0.9, 0, 0, 0, this.squat * 0.05, -this.squat * 0.06);
