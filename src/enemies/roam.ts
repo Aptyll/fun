@@ -3,7 +3,9 @@ import type { Encounter, Spot } from './enemies';
 
 /** How many packs roam a map on each walk, from the first on, and the last number for all that follow. */
 const PACKS = [0, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10];
-const APART = { packs: 11, arrival: 15, keep: 17 }; // metres between the middles of two fights, from where the hero arrives, and from places that must stay quiet
+/** On a small map packs may stand closer together, until there are this many. */
+const FEW = 5;
+const APART = { packs: 11, close: 8, arrival: 15, keep: 17 }; // metres between the middles of two fights (`close` where room is short), from where the hero arrives, and from places that must stay quiet
 const S = 1; // metres between two points looked at
 
 interface Place { x: number; z: number }
@@ -37,7 +39,7 @@ export function roam(plans: Encounter[], walk: number, start: Place, keep: Place
   const middles: Place[] = plans.map(({ at: [x, z] }) => ({ x, z }));
   for (let k = 0; k < 400 && out.length < count && roomy.length; k++) {
     const at = roomy[Math.floor(rnd() * roomy.length)];
-    if (middles.some((m) => far(m, at) < APART.packs)) continue;
+    if (middles.some((m) => far(m, at) < (k > 200 && out.length < FEW ? APART.close : APART.packs))) continue;
     const near = ground.filter((p) => far(p, at) < 5 && open(p.x, p.z, 1)), model = models[Math.floor(rnd() * models.length)], taken: Place[] = [];
     const waves = model.waves.map((w) => w.flatMap(({ kind, noLoot }): Spot[] => {
       const free = near.filter((p) => taken.every((o) => far(o, p) > 1.7)), p = free[Math.floor(rnd() * free.length)];
