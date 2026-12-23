@@ -1,5 +1,6 @@
 import { own } from '../classes/who';
-import { PLACES } from '../story/lines';
+import type { Hidden } from '../maps/map';
+import { HIDDEN, PLACES } from '../story/lines';
 import { busy } from './screens';
 
 const CSS = `
@@ -39,6 +40,11 @@ export class Caption {
 
   /** A line that is not part of the story and may come again. */
   say(line: string) { this.queue.push({ id: '', line }); }
+
+  /** Call every frame with where the hero is. */
+  find(places: Hidden[] | undefined, x: number, z: number) {
+    for (const { id, at, r } of places ?? []) if (!seen.has(id) && HIDDEN[id] && Math.hypot(x - at[0], z - at[1]) < r) this.once(id, [HIDDEN[id]]);
+  }
 
   private once(id: string, lines: string[]) {
     if (seen.has(id)) return;
