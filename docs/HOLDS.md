@@ -8,7 +8,7 @@ People live in a land where mist rises every evening and only light keeps it off
 
 - **The way** between the hands points at the great lamp, so its light passes straight through every home.
 - **The homemark** stands where the wrists meet: a slice of a great maple, the family's sign cut through it and filled with amber. The lamp throws the sign, many times larger, onto the mist behind the house. You walk towards yours.
-- **The rope** is golden grass. Everybody twists one length each evening while they talk, and work is counted in evenings. New straw is gold; rain and years make it silver.
+- **The rope** is golden grass. Everybody twists one length each evening while they talk, and work is counted in evenings. New straw is pale gold; rain turns it grey-brown on top, and it stays golden underneath.
 - **The warm hand** is the larger one, open to the way: hearth, table, work. **The quiet hand** is lower: beds, one round-headed door.
 - Straw without a fire rots, so a house is mended the day its people come home. A new house begins with a length of rope cut from the parents' house.
 
@@ -37,6 +37,8 @@ The unfinished house shows steps 1 to 3 side by side. Nobody in the village says
 - Every home is one kit, `hold_<name>`: a baked mesh, its door and its straw. The straw has no picture of its own; it wears the kit `rope`, with colour and shade kept per corner.
 - The script also writes `src/maps/town/holds.json`: where nobody can walk, where the door hangs, where Nell's sill is.
 - The signs are in `src/maps/town/marks.json`. Boards and thrown pictures are cut from the same file. Keep every gap at least 8 of 100 wide, or it closes up in the mist.
+- Smooth, yellow, tapered ropes look like bananas from the game's camera. What keeps them rope: the coarse twist, blunt tips bound in dark cord, weathered tops, and ropes that lie pressed together until their last third. The twist is faint at a home's back (`calm`, kept in a second UV map), so that the eye can rest; not on the unfinished house, whose few loose ropes need all of it. After changing `make_rope.py`, put the picture's new middle colour into `STRAW_ROPE` in `src/maps/town/index.ts`.
+- Relief and roughness are saved at half size, since nobody can tell from this far. The whole game has a size limit (`tools/check.mjs`).
 - Firelight inside is worked out while baking and kept in the glow map, so it costs no lamp and wakes with the village.
 - Front is -Y in Blender and +Z in the game, and faces the great lamp. The origin is on the ground in the middle of the way.
 - For homes south of the lamp the quiet hand is on the camera's side. They are seen from behind, so their backs have to tell about the people too.
