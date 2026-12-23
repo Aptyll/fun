@@ -37,6 +37,9 @@ export class Eye {
   /** Angle down at the ground in degrees, or the usual one. */
   tilt(degrees?: number) { this.pitch = degrees ? THREE.MathUtils.degToRad(degrees) : PITCH; }
 
+  /** Half the height of the picture in metres, at this zoom. */
+  reach(zoom: number) { return DIST * zoom * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)); }
+
   /** Mouse wheel. */
   scroll(by: number) { this.chosen = THREE.MathUtils.clamp(this.chosen * Math.exp(by * 0.001), 0.5, 1.35); }
 

@@ -43,7 +43,7 @@ const LOW = 0.3; // below this share of health the screen edges warn
 const art = (name: string) => `${import.meta.env.BASE_URL}hud/${name}.webp`;
 
 /** A mouse with one button filled in. */
-const mouse = (b: string) => `<svg width="13" height="16" viewBox="0 0 13 16" fill="none" stroke="currentColor" stroke-width="1.4"><path fill="${b === 'Mouse0' ? 'currentColor' : 'none'}" d="M6.5 1C3 1 1.2 3 1.2 6.4h5.3z"/><path fill="${b === 'Mouse2' ? 'currentColor' : 'none'}" d="M6.5 1C10 1 11.8 3 11.8 6.4H6.5z"/><path d="M1.2 6.4v3.4a5.3 5.3 0 0 0 10.6 0V6.4"/>${b === 'Mouse1' ? '<path stroke-width="2.6" d="M6.5 3v2.5"/>' : ''}</svg>`;
+export const mouse = (b: string) => `<svg width="13" height="16" viewBox="0 0 13 16" fill="none" stroke="currentColor" stroke-width="1.4"><path fill="${b === 'Mouse0' ? 'currentColor' : 'none'}" d="M6.5 1C3 1 1.2 3 1.2 6.4h5.3z"/><path fill="${b === 'Mouse2' ? 'currentColor' : 'none'}" d="M6.5 1C10 1 11.8 3 11.8 6.4H6.5z"/><path d="M1.2 6.4v3.4a5.3 5.3 0 0 0 10.6 0V6.4"/>${b === 'Mouse1' ? '<path stroke-width="2.6" d="M6.5 3v2.5"/>' : ''}</svg>`;
 /** Names that fit the plate: "Caps Lock" becomes "CL". */
 const short = (name: string) => (name.length <= 5 ? name : name.includes(' ') ? name.split(' ').map((w) => w[0]).join('') : name.slice(0, 4));
 
