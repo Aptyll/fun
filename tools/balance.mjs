@@ -202,9 +202,8 @@ function install() {
 
   const FORMS = ['sweep', 'unbroken', 'hearth', 'twice', 'fan', 'homing', 'charge', 'escape', 'mend', 'carry', 'shower', 'draw'];
   const grow = () => {
-    const { forms } = hero, any = () => FORMS[Math.floor(Math.random() * FORMS.length)];
-    for (let n = 0; n < 500 && forms.spare + forms.seconds > 0; n++) { const id = any(); if (!forms.has(id) && (forms.spare > 0 || forms.seconds > 0)) forms.pick(id); }
-    for (let n = 0; n < 500 && forms.points; n++) forms.raise(forms.list[Math.floor(Math.random() * forms.list.length)].move);
+    const { forms } = hero;
+    for (let n = 0; n < 500 && forms.spare; n++) { const id = FORMS[Math.floor(Math.random() * FORMS.length)]; if (!forms.has(id)) forms.pick(id); }
   }; // a new form for an ability, whichever takes their fancy
   /** What the maps before this one gave: nine finds from each, a level higher for the later ones, and the first boss's rewards. */
   const AT = [1, 10, 11, 12, 14, 15, 17, 18, 20, 21, 22, 24, 25, 26, 28, 29, 30, 30, 30, 30, 30]; // the hero's level as each walk begins, from docs/LEVELS.md

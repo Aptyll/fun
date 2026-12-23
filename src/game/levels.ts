@@ -14,18 +14,12 @@ export const TOTAL = [
   21500, 36000, 52500, 72000, 94000, 120000, 145000, 175000, 210000, 245000, 285000, 325000, 375000, 425000, 485000, 550000, 615000, 690000, 770000, 855000,
 ];
 
-/** What a level brings besides strength. form: a choice between two forms. second: an ability may have both. rank: one ability grows stronger. */
-export type Gift = 'form' | 'guard' | 'call' | 'rank' | 'second';
-export const GIFTS: Record<number, Gift> = {
-  2: 'form', 3: 'guard', 4: 'form', 5: 'call', 6: 'form', 7: 'form', 8: 'form', 9: 'form',
-  10: 'rank', 11: 'rank', 12: 'rank', 13: 'second', 14: 'rank', 15: 'rank', 16: 'second', 17: 'rank', 18: 'rank', 19: 'second', 20: 'rank', 21: 'rank',
-  22: 'second', 23: 'rank', 24: 'rank', 25: 'rank', 26: 'second', 27: 'rank', 28: 'rank', 29: 'rank', 30: 'second',
-};
+/** What the first levels bring besides strength: an ability, or a choice between two forms of one. Choices beyond these belong to the ability system. */
+export type Gift = 'form' | 'guard' | 'call';
+export const GIFTS: Record<number, Gift> = { 2: 'form', 3: 'guard', 4: 'form', 5: 'call', 6: 'form', 7: 'form', 8: 'form', 9: 'form' };
 
 /** Share of health and damage each level after the first adds. */
 export const EACH = 0.02;
-/** What each rank does for its ability, and how many one ability can take. */
-export const RANK = { most: 5, damage: 0.1, sooner: 0.05 };
 
 /** No single enemy counts for more than this on the first walk, so an elite or a boss is worth a good part of a level and not several. */
 const MOST = { enemy: 600, boss: 1500 };

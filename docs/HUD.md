@@ -10,8 +10,8 @@ within seconds and the world cannot show it.
   ability cost stays pale for a moment. Exact numbers appear when the mouse rests on it, and so do the words for everything else.
 - **Abilities**, in the order of their keys, the dodge apart at the end. Dark with a number: seconds until it is ready. Blue: not enough energy.
   "Level 3": what comes with that level. The plate shows the player's own key, or the button of the controller in use.
-- **Experience**, the golden bar, and the level in its middle. Every level adds health and damage and also brings an ability, a form or a rank, never
-  only a number (`GIFTS` in `src/game/levels.ts`, and `docs/LEVELS.md`). At level 30 the bar is full and stays so.
+- **Experience**, the golden bar, and the level in its middle. Every level adds health and damage, and the first ones also bring
+  an ability or a form (`GIFTS` in `src/game/levels.ts`, and `docs/LEVELS.md`). Resting the mouse on it shows the time played. At level 30 the bar is full and stays so.
 
 Energy lives in `src/hero/energy.ts`: what each ability costs, how fast it returns, and what a plain attack that lands brings back. The dodge is always free.
 The display takes its abilities from a list (`slots()` in `src/ui/hud.ts`). The frame is modelled in `tools/blender/hud.py` and the ability pictures are
@@ -29,7 +29,7 @@ painted by `tools/textures/make_abilities.py`. Look at it with `node tools/hud.m
 | At the start, and on first reaching a place | One short story line, low on the screen, once ever | Says why the journey matters without stopping play |
 | Near someone friendly | A speech bubble over their head, with their name | Talk happens in the world; nothing stops, and walking away ends it |
 | From learning an ability until its first use | One line above the display with its name and key | Teaches at the moment it helps, and never again |
-| While a form or a rank is waiting to be chosen | One line above the display with the key to press | A choice the player has earned and can make now |
+| While an ability form is waiting to be chosen | One line above the display with the key to press | A choice the player has earned and can make now |
 
 **The gear screen** (I) opens over the right side with the hero in view, so a new blade or cloak is seen at once. The fight waits meanwhile.
 It answers one question: is this better for me? One line says so, and below it are only the hero's numbers that would change, and the power gained or lost.
