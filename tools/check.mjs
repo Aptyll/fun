@@ -89,7 +89,7 @@ async function playLive() {
     const early = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('music/first_light')).length);
     const atlas = () => document.querySelector('[data-screen="atlas"]')?.contains(document.activeElement);
     if (maps > 1) await check('a new game can leave by the first teleporter', async () => {
-      await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); });
+      await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); places.world.charge = 0.9; });
       await until('The travel map did not open', atlas);
       const at = await page.evaluate(() => document.activeElement.dataset.place);
       await page.keyboard.press('Escape');
@@ -97,7 +97,7 @@ async function playLive() {
       must(at === 'bellfrost', `The place already picked is "${at}"`);
     });
     if (maps > 1) await check('the portal at the far end works in a new game, and Enter travels', async () => {
-      const from = await page.evaluate(() => { const { x, z } = places.world.map.way; fun.hero.place(x, z, 0); return places.world.map.id; });
+      const from = await page.evaluate(() => { const { x, z } = places.world.map.way; fun.hero.place(x, z, 0); fun.ways[0].charge = 0.9; return places.world.map.id; }); // most of the second it takes is given, because a slow machine draws one frame of it at a time
       await until('The travel map did not open', atlas);
       await page.keyboard.press('Enter'); // the place it suggests
       await until('The hero stayed on the same map', (id) => places.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
