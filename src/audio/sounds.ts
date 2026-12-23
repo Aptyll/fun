@@ -38,6 +38,8 @@ const NEAR = 7, FAR = 32; // metres: half as loud at NEAR, silent from FAR
 const WIDE = 15; // metres to the side for the widest pan
 const MARK = 0.1; // seconds into the tape where its click sits
 const names = Object.keys(bank) as SoundName[];
+/** Enemies that stay silent until their sounds are remade soft, because Noah found the first ones sharp and like static (2026-12-23). */
+const SILENT = new Set(['ruinbound', 'lampwright']);
 const COMMON = ''; // the file with everything that is not an enemy's
 /** Which file a sound is in: its enemy's, as in warn.scrapjaw.bite or enemy.step.scrapjaw. */
 const home = (name: SoundName) => (name in foes ? name.split('.').find((part) => `./bank/foes/${part}.mp3` in TAPES)! : COMMON);
@@ -68,7 +70,7 @@ export class Sounds {
     await Promise.all([...this.wanted].map((w) => this.loading.get(w)));
   }
   /** Asks for an enemy's sounds. Safe to call often. */
-  need(foe: string) { if (!this.wanted.has(foe) && `./bank/foes/${foe}.mp3` in TAPES) { this.wanted.add(foe); void this.load(); } }
+  need(foe: string) { if (!SILENT.has(foe) && !this.wanted.has(foe) && `./bank/foes/${foe}.mp3` in TAPES) { this.wanted.add(foe); void this.load(); } }
 
   /** Asks for every enemy's sounds, for the sound board. */
   needAll() { for (const n of names) this.need(home(n)); }
