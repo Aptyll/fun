@@ -269,6 +269,37 @@ class Villager:
         os.makedirs(kit.OUT, exist_ok=True)
         self.write()
         bake(self.name, parts, res, spp=8, emissive=False, draft=draft, attributes=True, settle=back, closer=self.closer)
+        smaller_relief(os.path.join(kit.OUT, self.name + ".glb"), res * 3 // 4)
+
+
+def smaller_relief(path, wide):
+    """Saves a model's relief and roughness smaller than its colours. With so many people that is 6 MB of the download, and even a portrait doesn't show it."""
+    import io
+    import struct
+    from PIL import Image
+    d = open(path, "rb").read()
+    n = struct.unpack_from("<I", d, 12)[0]
+    js, blob = json.loads(d[20:20 + n]), d[28 + n:]
+    source = lambda t: next(iter(js["textures"][t["index"]]["extensions"].values()))["source"] if "extensions" in js["textures"][t["index"]] else js["textures"][t["index"]]["source"]
+    size = {}
+    for m in js["materials"]:
+        size[js["images"][source(m["normalTexture"])]["bufferView"]] = (wide, 84)
+        size[js["images"][source(m["pbrMetallicRoughness"]["metallicRoughnessTexture"])]["bufferView"]] = (wide * 2 // 3, 80)
+    out = b""
+    for i, v in enumerate(js["bufferViews"]):
+        b = blob[v.get("byteOffset", 0):][:v["byteLength"]]
+        if i in size:
+            im, (w, q) = Image.open(io.BytesIO(b)).convert("RGB"), size[i]
+            f = io.BytesIO()
+            im.resize((min(w, im.width),) * 2, Image.LANCZOS).save(f, "WEBP", quality=q, method=5)
+            b = min(f.getvalue(), b, key=len)
+        v["byteOffset"], v["byteLength"] = len(out), len(b)
+        out += b + bytes(-len(b) % 4)
+    js["buffers"][0]["byteLength"] = len(out)
+    t = json.dumps(js, separators=(",", ":")).encode()
+    t += b" " * (-len(t) % 4)
+    with open(path, "wb") as f:
+        f.write(b"glTF" + struct.pack("<II", 2, 28 + len(t) + len(out)) + struct.pack("<I", len(t)) + b"JSON" + t + struct.pack("<I", len(out)) + b"BIN\0" + out)
 
 
 def bleed(im):
