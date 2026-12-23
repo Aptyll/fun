@@ -51,6 +51,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/world/*` | Terrain, foliage and effects shared by all maps |
 | `src/hero/hero.ts` | Movement, collision and which animation plays; `act()` starts a move, `attacks.ts` says what each attack does |
 | `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |
+| `src/hero/body.ts` | Weight and footing: leaning into every change of speed, feet that hold the ground, and smooth joins between moves |
 | `src/hero/gait.ts` | Walk, run, sidestep and backpedal, driven by real speed so planted feet stay put |
 | `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging tail of the hood |
 | `src/hero/forms.ts`, `formplay.ts`, `formfx.ts` | Ability forms: the two ways each ability can grow and when choices open; what they do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K, or the right stick pressed in) |
@@ -110,6 +111,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/abilities.mjs` | Contact sheets of every ability form among enemies |
 | `tools/quest.mjs` | Plays the first quest from start to finish, checks each step and takes pictures |
 | `tools/folk.mjs` | Photographs a friendly character on its map: talking, waving, celebrating, at rest |
+| `tools/motion.mjs` | Films the hero starting, stopping, turning and chaining blows; `--numbers` measures slipping feet and jolts |
 | `tools/fight.mjs` | Plays and photographs fights with a scripted hero, or prints how they went |
 | `tools/balance.mjs` | Three imagined players, from weak to strong, play the first map many times and it prints how hard each fight was. Targets are in `docs/BALANCE.md` |
 | `tools/boss.mjs`, `bossbot.mjs` | Contact sheets of each boss move, and a test player that fights it many times and prints how it went |
