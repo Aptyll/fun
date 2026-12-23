@@ -9,7 +9,7 @@ interface Eye { at: THREE.Vector3; ids: number[]; from: Float32Array; slant: num
 /** The hero's two eyes, which are part of the head's own mesh: finds them there, and opens, closes and turns them. */
 export class Eyes {
   private eyes: Eye[];
-  private shown = { lids: 1, x: 0, y: 0, gentle: 0 };
+  private shown = { lids: 1, x: 0, y: 0, gentle: 0, bow: 0 };
   private turn = new THREE.Matrix4();
   private pivot = new THREE.Vector3();
 
@@ -35,14 +35,15 @@ export class Eyes {
   /** How many corners of the model each eye was found to have. */
   get found() { return this.eyes.map((e) => e.ids.length); }
 
-  /** `lids` 0 shut to 1 open; `x` and `y` -1 to 1, towards his left and up; `gentle` 1 is level and round instead of slanted for a fight. */
-  set(lids: number, x: number, y: number, gentle = 0) {
+  /** `lids` 0 shut to 1 open; `x` and `y` -1 to 1, towards his left and up; `gentle` 1 is level and round instead of slanted for a fight.
+   *  `bow` is how far the head hangs, in radians: the outer ends of the eyes lie further back, so on a bowed head they seem to rise, which looks cross. Gentle eyes make up for it. */
+  set(lids: number, x: number, y: number, gentle = 0, bow = 0) {
     const { shown } = this;
-    lids = THREE.MathUtils.clamp(lids, 0, 1); x = THREE.MathUtils.clamp(x, -1, 1); y = THREE.MathUtils.clamp(y, -1, 1); gentle = THREE.MathUtils.clamp(gentle, 0, 1);
-    if (Math.abs(lids - shown.lids) + Math.abs(x - shown.x) + Math.abs(y - shown.y) + Math.abs(gentle - shown.gentle) < 1e-3 && (lids > 0) === (shown.lids > 0) && (lids < 1) === (shown.lids < 1) && (gentle > 0) === (shown.gentle > 0)) return;
-    Object.assign(shown, { lids, x, y, gentle });
+    lids = THREE.MathUtils.clamp(lids, 0, 1); x = THREE.MathUtils.clamp(x, -1, 1); y = THREE.MathUtils.clamp(y, -1, 1); gentle = THREE.MathUtils.clamp(gentle, 0, 1); bow = gentle && THREE.MathUtils.clamp(bow, 0, 1.1);
+    if (Math.abs(lids - shown.lids) + Math.abs(x - shown.x) + Math.abs(y - shown.y) + Math.abs(gentle - shown.gentle) + Math.abs(bow - shown.bow) < 1e-3 && (lids > 0) === (shown.lids > 0) && (lids < 1) === (shown.lids < 1) && (gentle > 0) === (shown.gentle > 0)) return;
+    Object.assign(shown, { lids, x, y, gentle, bow });
     this.turn.makeRotationFromEuler(new THREE.Euler(-y * NOD, x * TURN, 0, 'YXZ'));
-    const pos = this.body.getAttribute('position') as THREE.BufferAttribute, p = new THREE.Vector3(), mid = this.pivot.clone().add(this.rest);
+    const pos = this.body.getAttribute('position') as THREE.BufferAttribute, p = new THREE.Vector3(), drop = 1.35 * Math.tan(bow) * gentle, mid = this.pivot.clone().add(this.rest);
     pos.clearUpdateRanges();
     for (const { at, ids, from, slant, long } of this.eyes) {
       const level = -slant * (1 + 0.65 * long) * gentle, // the upper edge of a long eye is steeper than the eye
@@ -53,6 +54,7 @@ export class Eyes {
         p.fromArray(from, i * 3).sub(at);
         const u = (c * p.x - n * p.y) * wide, v = (n * p.x + c * p.y) * tall, l = u * ax + v * ay; // the rest of u and v is height between the lids
         p.x = ax * l + (u - ax * l) * lids; p.y = ay * l + (v - ay * l) * lids;
+        p.y += p.z * drop;
         if (lids === 0) p.set(0, 0, 0); // nothing left to draw
         p.add(at).sub(mid).applyMatrix4(this.turn).add(mid);
         pos.setXYZ(id, p.x, p.y, p.z);

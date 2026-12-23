@@ -18,7 +18,7 @@ import { ramp, swell } from './track';
 const FIRE = new THREE.Color(1.0, 0.46, 0.15), EMBER = new THREE.Color(1.0, 0.5, 0.13);
 
 // Seconds
-const HELD = [1.4, 2.8], GIVE = 5.4, SIGNS = 9.6, GLASS = 6, FOXES = 12.9, SILENCE = 16, DOUBTS = 17.8, LANTERN = 21, NEAR = 27, POSY = 28.4, SEARCH = 32.6, TABLE = 35.2, CORIN = 37, SEEN = 39.6, DUCK = 41, MEET = 42, HELP = 45.4, HOLD = 46.6, NELL = 51.4, WIDE = 55;
+const HELD = [1.4, 2.8], GIVE = 5.4, SIGNS = 9.6, GLASS = 6, FOXES = 12.9, SILENCE = 17, DOUBTS = 18.4, LANTERN = 21, NEAR = 27, POSY = 28.4, SEARCH = 32.6, TABLE = 35.2, CORIN = 37, SEEN = 39.6, DUCK = 41, MEET = 42, HELP = 45.4, HOLD = 46.6, NELL = 51.4, WIDE = 55;
 
 /** Where the hero lights the lamp, and where they stand to watch the road. */
 const STAND = { x: 0.35, z: 3.1 }, WATCH = { x: -1.0, z: 5.3 }, ASIDE = { x: -3.5, z: 2.7 };
