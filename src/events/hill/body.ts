@@ -60,6 +60,17 @@ export class HillBody extends Puppet {
 
   constructor(kit: Kit, joints: Joints, pads: Pad[], A: Assets) {
     super(kit, joints);
+    // its shadow is drawn with fewer triangles over the same points: the lighter versions that tools/lod.ts works out
+    const g = this.mesh.geometry, full = g.index!, light: number[] = [];
+    let base = 0;
+    for (const n of this.names) {
+      const { index } = (kit.geo[n].userData.lighter as { geo: THREE.BufferGeometry }[] | undefined)?.at(-1)?.geo ?? kit.geo[n];
+      for (let i = 0; i < index!.count; i++) light.push(index!.getX(i) + base);
+      base += kit.geo[n].getAttribute('position').count;
+    }
+    g.setIndex([...full.array, ...light]); g.setDrawRange(0, full.count);
+    this.mesh.onBeforeShadow = () => g.setDrawRange(full.count, light.length);
+    this.mesh.onAfterShadow = () => g.setDrawRange(0, full.count);
     this.glow.tint.set(1, 1, 1); // its crystals and eyes are painted in their own colours
     const limb = (name: LimbName): Limb => ({ name, front: name.startsWith('hand'), at: V(), yaw: 0, k: 1, from: V(), to: V(), yaw0: 0, time: 1, held: false, tip: 0 });
     this.limbs = { handL: limb('handL'), footR: limb('footR'), handR: limb('handR'), footL: limb('footL') };

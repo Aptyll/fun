@@ -16,7 +16,7 @@ export const MERCY = 25;
 /** Seconds each blow is announced before it lands. */
 export const WARN = { stomp: 1.25, sweep: 1.35, boulder: 1.45 };
 /** Seconds between two moves before `bossTempo`, with no crystal gone and with all but the last. */
-export const REST = { first: 2.5, last: 1.5 };
+export const REST = { first: 3.4, last: 1.5 };
 /** After a crystal breaks it stumbles: so many seconds on its knees, and what it takes meanwhile is multiplied by this. */
 export const STUMBLE = { time: 5.5, takes: 1.5 };
 

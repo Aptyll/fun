@@ -30,7 +30,7 @@ for (let n = 0; n < +(flags.fights ?? 3); n++) {
         const area = live.find((w) => w.size.shape !== 'wave' && w.covers(hero.pos, 0.3)), w = area ?? ring;
         if (w && !dread.has(w)) dread.set(w, Math.random() < skill);
         if (w && dread.get(w)) {
-          const out = new V().subVectors(hero.pos, w.at).setY(0); if (out.length() < 0.1) out.set(1, 0, 0); out.normalize();
+          const out = new V().subVectors(hero.pos, w.at).setY(0); if (w !== ring) out.add(new V().subVectors(hero.pos, hill.at).setY(0).normalize().multiplyScalar(0.8)); out.normalize(); // and away from its body, which stands in the way
           want = w === ring ? out.negate() : out; face = Math.atan2(want.x, want.z);
           if ((w === ring || w.end - clock < 0.35) && hero.doing !== 'roll') { hero.vel.copy(want).multiplyScalar(5); hero.act('roll'); }
         } else if (foe) {
