@@ -45,10 +45,11 @@ export function useLayout(l: Layout) {
   BLOCKERS.length = 0;
 }
 
-function segDist(px: number, pz: number, a: P2, b: P2) {
-  const dx = b[0] - a[0], dz = b[1] - a[1];
-  const t = Math.min(1, Math.max(0, ((px - a[0]) * dx + (pz - a[1]) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(px - a[0] - dx * t, pz - a[1] - dz * t);
+/** Squared distance to a line piece. Asked millions of times while a map is built, so no Math.hypot here: it is many times slower. */
+function segDist2(px: number, pz: number, a: P2, b: P2) {
+  const x = px - a[0], z = pz - a[1], dx = b[0] - a[0], dz = b[1] - a[1], k = (x * dx + z * dz) / (dx * dx + dz * dz || 1), t = k < 0 ? 0 : k > 1 ? 1 : k;
+  const u = x - dx * t, v = z - dz * t;
+  return u * u + v * v;
 }
 
 /** Metres to the cliff edge: positive on solid ground, negative over the chasm. */
@@ -56,9 +57,10 @@ export function edgeDist(x: number, z: number): number {
   let d = Infinity, inside = false;
   for (let i = 0, j = OUTLINE.length - 1; i < OUTLINE.length; j = i++) {
     const a = OUTLINE[i], b = OUTLINE[j];
-    d = Math.min(d, segDist(x, z, a, b));
+    d = Math.min(d, segDist2(x, z, a, b));
     if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
   }
+  d = Math.sqrt(d);
   return inside ? d : -d;
 }
 
@@ -66,7 +68,11 @@ export function edgeDist(x: number, z: number): number {
 export function pathDist(x: number, z: number): number {
   let d = Infinity;
   for (const p of PLAZAS) d = Math.min(d, Math.hypot(x - p.x, z - p.z) - p.r);
-  for (const p of PATH_LINES) for (let i = 1; i < p.pts.length; i++) d = Math.min(d, segDist(x, z, p.pts[i - 1], p.pts[i]) - p.w);
+  for (const p of PATH_LINES) {
+    let near = Infinity;
+    for (let i = 1; i < p.pts.length; i++) near = Math.min(near, segDist2(x, z, p.pts[i - 1], p.pts[i]));
+    d = Math.min(d, Math.sqrt(near) - p.w);
+  }
   return Math.min(d, Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]) - 4.3);
 }
 
