@@ -7,6 +7,7 @@ import { loadAssets } from './world/assets';
 import { TELEPORTER } from './world/layout';
 import { thinGrass } from './world/foliage';
 import { World } from './world/world';
+import type { FullMood } from './sky/blend';
 import { CombatFx } from './world/combatfx';
 import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
@@ -53,15 +54,19 @@ Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, n
 scene.add(sun, sun.target, sky);
 
 let envTarget: THREE.WebGLRenderTarget | undefined;
-/** Sets sun, sky and reflections for a map. */
-function light({ mood }: MapDef) {
+/** Sun and sky for this moment. */
+function shine(mood: FullMood) {
   sun.color.copy(mood.sun); sun.intensity = mood.sunPower;
   sky.color.copy(mood.sky); sky.groundColor.copy(mood.bounce); sky.intensity = mood.skyPower;
+  scene.environmentIntensity = mood.envPower;
   scene.background = mood.backdrop; // mist tone, so edges against the open drop blend without a dark outline
+}
+/** Bakes what metal reflects on a map. */
+function reflect({ mood }: MapDef) {
   // soft gradient studio so metal has something to reflect
   const s = new THREE.Scene(), ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide,
-    uniforms: { uLow: { value: mood.envLow }, uHigh: { value: mood.envHigh }, uSunCol: { value: mood.envSun }, uDir: { value: sunDir } },
+    uniforms: { uLow: { value: mood.envLow }, uHigh: { value: mood.envHigh }, uSunCol: { value: mood.envSun }, uDir: { value: new THREE.Vector3(...mood.sunDir).normalize() } },
     vertexShader: 'varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec3 p; uniform vec3 uLow, uHigh, uSunCol, uDir; void main(){ vec3 d=normalize(p); vec3 c=mix(uLow,uHigh,smoothstep(-.25,.35,d.y));
       c+=uSunCol*pow(max(0.,dot(d,uDir)),24.); c+=vec3(.7,.6,.9)*smoothstep(.55,.95,d.y); gl_FragColor=vec4(c,1.); }`,
@@ -72,7 +77,6 @@ function light({ mood }: MapDef) {
   envTarget?.dispose();
   envTarget = t;
   scene.environment = t.texture;
-  scene.environmentIntensity = mood.envPower;
 }
 
 const focus = new THREE.Vector3(), kick = new THREE.Vector3(); // kick: small camera push from hits
@@ -107,7 +111,7 @@ function resize() {
 async function start() {
   const fx = new THREE.Scene();
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
-  const enter = () => { light(world.map); scene.add(world.solid); fx.add(world.glow); };
+  const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
@@ -160,6 +164,7 @@ async function start() {
     U.uTime.value = t;
     U.uHero.value.copy(hero.pos);
     world.update(t);
+    shine(world.sky.live);
     aim();
     pipe.render(scene, fx, camera, focus);
   };
@@ -222,6 +227,7 @@ async function start() {
           const dir = new THREE.Vector3(want[0], 0, want[1]);
           hero.update(dt, t, preview?.steer(dir) ?? dir);
           follow(dt);
+          world.sky.advance(dt);
           tick(t);
         },
         /** Renders one deterministic frame: hero at (x,z) facing `h`, after running for `run` seconds and then playing `acts` ([time, move] pairs) for `after` seconds. */
@@ -266,6 +272,7 @@ async function start() {
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     healthBar.update(dt, t);
     follow(dt);
+    world.sky.advance(dt);
     tick(t);
     acc += raw; frames++;
     if (acc > 0.75) {
