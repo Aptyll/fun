@@ -37,6 +37,7 @@ export class Practice implements Demonstration {
   on = false;
   yard: Yard | null = null;
   private before = 0;
+  private spots = new Map<string, ReturnType<typeof clearing>>(); // the search takes a moment, and a map does not change
 
   constructor(private p: Parts) {}
 
@@ -46,7 +47,8 @@ export class Practice implements Demonstration {
     this.on = true;
     this.before = U.uTime.value;
     this.yard ??= new Yard(A, pipe, scene, fx); // made when first needed, so nobody waits for it at the start
-    this.yard.enter(clearing(map.arrive), map.id);
+    if (!this.spots.has(map.id)) this.spots.set(map.id, clearing(map.arrive));
+    this.yard.enter(this.spots.get(map.id)!, map.id);
     dress(this.yard.hero);
     hero.root.visible = hero.effects.visible = false;
     company(false);

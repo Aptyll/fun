@@ -26,13 +26,14 @@
 @keyframes spark { 50% { transform: scale(.72) rotate(45deg); } }
 
 /* the path of one ability */
-[data-screen='abilities'] .path { grid-area: 1 / 2 / 3 / 3; align-self: center; max-height: 100vh; overflow: auto; padding: 26px 48px 26px 10px; zoom: var(--z); scrollbar-width: thin; }
+[data-screen='abilities'] .path { grid-area: 1 / 2 / 3 / 3; align-self: center; max-height: calc(100vh / var(--z)); overflow: auto; padding: 26px 48px 26px 10px; zoom: var(--z); scrollbar-width: thin; }
 [data-screen='abilities'] .path h3 { margin: 0; font: 400 40px/1.1 var(--display); color: var(--ink); }
 [data-screen='abilities'] .path .does { margin: 4px 0 0; text-wrap: pretty; }
 [data-screen='abilities'] .path .cost { margin: 2px 0 0; color: var(--ink-soft); font-size: 17px; font-variant-numeric: lining-nums; }
 [data-screen='abilities'] .step { position: relative; margin-top: 20px; padding-left: 30px; }
-[data-screen='abilities'] .step::before { content: ''; position: absolute; left: 7px; top: -22px; bottom: 0; width: 2px; background: #6b4a34; }
-[data-screen='abilities'] .step:last-of-type::before { bottom: auto; height: 34px; }
+[data-screen='abilities'] .step::before { content: ''; position: absolute; left: 7px; top: -12px; bottom: 0; width: 2px; background: #6b4a34; }
+[data-screen='abilities'] .step:last-of-type::before { bottom: auto; height: 24px; }
+[data-screen='abilities'] .step + .step::before { top: -30px; }
 [data-screen='abilities'] .step::after { content: ''; position: absolute; left: 1px; top: 6px; width: 14px; height: 14px; rotate: 45deg; background: #2b1d28; box-shadow: 0 0 0 2px #6b4a34; }
 [data-screen='abilities'] .step.taken::after { background: linear-gradient(#ffe2a0, #d98a3c); box-shadow: 0 0 0 2px var(--gold); }
 [data-screen='abilities'] .step.open::after { box-shadow: 0 0 0 2px var(--gold), 0 0 14px #ff9a3c; }
@@ -63,7 +64,7 @@
 @media (max-width: 1100px) { [data-screen='abilities'] .bar { zoom: .72; } [data-screen='abilities'] .path { padding-right: 24px; } [data-screen='abilities'] .head { left: 24px; } }
 
 /* these would only repeat what the screen says */
-body:has([data-screen='abilities']:not([hidden])) :is(#hud, #health, #skills, #hint, #newability, #caption, #sign, #boss, #says, #hudtip) { opacity: 0 !important; transition: none; }
+body:has([data-screen='abilities']:not([hidden])) :is(#hud, #health, #skills, #hint, #newability, #caption, #sign, #boss, #says, #hudtip, #risen) { opacity: 0 !important; transition: none; }
 
 #newability { position: fixed; left: 50%; bottom: 62px; display: flex; align-items: center; gap: 10px; transform: translateX(-50%); transform-origin: 50% 100%; zoom: var(--text-size, 1); white-space: nowrap; color: var(--gold); font: 500 18px/1.2 var(--text); text-shadow: 0 1px 5px #1b1320, 0 0 2px #1b1320; pointer-events: none; opacity: 0; transition: opacity .5s; }
 #newability img { width: 30px; height: 30px; border-radius: 5px; box-shadow: 0 0 0 1px var(--gold); }
@@ -72,6 +73,7 @@ body:has([data-screen='abilities']:not([hidden])) :is(#hud, #health, #skills, #h
 #newability.on { opacity: 1; }
 #newability.news { animation: news 4.5s ease-in-out; }
 @keyframes news { 0% { transform: translateX(-50%) translateY(-60px) scale(1.2); opacity: 0; filter: brightness(2.4); } 9% { transform: translateX(-50%) translateY(-60px) scale(1.75); opacity: 1; } 18% { filter: none; } 84% { transform: translateX(-50%) translateY(-60px) scale(1.7); } 100% { transform: translateX(-50%); } }
+body:has(#newability.on) #risen { bottom: calc(var(--hud, 150px) + 122px); } /* the level stands above what it brought */
 body:has(#newability.on) #hint { opacity: 0 !important; } /* both use the same line */
 [data-title] #newability { opacity: 0; animation: none; }
 [data-calm] #newability.news { animation: none; }

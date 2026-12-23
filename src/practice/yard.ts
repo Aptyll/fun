@@ -115,20 +115,27 @@ export class Yard {
   get view() { return { at: this.middle, wide: this.wide, kick: this.fx.kick }; }
 }
 
-/** The nearest place to `from` where nothing stands in the way of a leap: level, open ground, well inside the rim. */
+/** The nearest place to `from` where nothing stands in the way of a leap: level, open ground, well inside the rim. Takes some hundredths of a second. */
 export function clearing(from: { x: number; z: number }) {
-  const clear = (x: number, z: number, room: number) => BLOCKERS.every((b) => Math.hypot(b.x - x, b.z - z) > b.r + room), free = (x: number, z: number, room: number) => edgeDist(x, z) > room + 0.8 && clear(x, z, room);
   let best = { ...from, heading: 1.2 }, least = Infinity;
-  for (let r = 0; r < 26; r += 1) for (let i = 0; i < Math.max(1, r * 5); i++) for (const heading of [1.25, 0.95, 1.55]) {
-    const a = (i / Math.max(1, r * 5)) * Math.PI * 2, x = from.x + Math.sin(a) * r, z = from.z + Math.cos(a) * r, sx = Math.sin(heading), sz = Math.cos(heading), y = floorAt(x, z);
-    let bad = r * 0.08 + Math.abs(heading - 1.25);
-    for (let d = -2; d <= 7 && bad < least; d += 1) {
-      const px = x + sx * d, pz = z + sz * d;
-      if (!free(px, pz, 1.6)) bad += 4; else if (!free(px, pz, 2.6)) bad += 0.5;
-      bad += Math.abs(floorAt(px, pz) - y) * 4;
-      for (const side of [2.5, 4, 5.5, 7]) if (!clear(px, pz + side, 1)) bad += 1.2; // whatever stands there would be in front of the camera
+  for (let r = 0; r < 40 && r * 0.05 < least; r += 1) for (let i = 0; i < Math.max(1, r * 4); i++) {
+    const a = (i / Math.max(1, r * 4)) * Math.PI * 2, x = from.x + Math.sin(a) * r, z = from.z + Math.cos(a) * r;
+    if (edgeDist(x, z) < 2.4) continue;
+    const near = BLOCKERS.filter((b) => Math.abs(b.x - x) < 14 && Math.abs(b.z - z) < 18), broad = near.filter((b) => b.r > 0.6); // pots and posts hide little
+    const free = (px: number, pz: number, room: number) => near.every((b) => Math.hypot(b.x - px, b.z - pz) > b.r + room) && edgeDist(px, pz) > room + 0.8;
+    if (!free(x, z, 1.6)) continue;
+    const y = floorAt(x, z);
+    for (const heading of [1.25, 0.95, 1.55]) {
+      const sx = Math.sin(heading), sz = Math.cos(heading);
+      let bad = r * 0.05 + Math.abs(heading - 1.25);
+      for (let d = -2; d <= 7 && bad < least; d += 1) {
+        const px = x + sx * d, pz = z + sz * d;
+        if (!free(px, pz, 1.6)) bad += 4; else if (!free(px, pz, 2.6)) bad += 0.5;
+        bad += Math.abs(floorAt(px, pz) - y) * 4;
+        for (const side of [2.5, 4, 5.5, 7]) if (broad.some((b) => Math.hypot(b.x - px, b.z - pz - side) < b.r + 0.8)) bad += 2; // it would be in front of the camera
+      }
+      if (bad < least) { least = bad; best = { x, z, heading }; }
     }
-    if (bad < least) { least = bad; best = { x, z, heading }; }
   }
   return best;
 }
