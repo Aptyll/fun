@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PatchOptions } from '../render/material';
 import type { Kit } from './assets';
+import { perLand, type Pieces } from './land';
 import { edgeDist, hash, heightAt, noise2, OUTLINE, pathDist, rng, smooth } from './layout';
 import { instanced, place, type Placement } from './scatter';
 
@@ -29,7 +30,8 @@ export const dusty = (tint: string, level = 0.5, extra = '', more: PatchOptions 
 export const DUSTY = dusty('vec3(1.22,0.90,0.68)');
 
 /** Joints where grass has taken root: x, z, size. Read by the foliage builder. */
-export const CRACKS: [number, number, number][] = [];
+export let CRACKS: [number, number, number][] = [];
+perLand(() => CRACKS, (v) => { CRACKS = v; }, () => []);
 
 /** Enlarges the modelled 0.8 m cells. */
 const SLAB = 1.22, TOP = 0.3 * SLAB;
@@ -37,7 +39,7 @@ const SLAB = 1.22, TOP = 0.3 * SLAB;
 const KINDS = [{ n: 'x', a: 3, b: 2, v: 2 }, { n: 'l', a: 2, b: 2, v: 3 }, { n: 'm', a: 2, b: 1, v: 4 }, { n: 's', a: 1, b: 1, v: 4 }];
 
 /** Interlocking flagstones in a rotated grid that crack, sink and crumble away toward the path edges. */
-export function buildPaving(K: Kit): THREE.Group {
+export function* buildPaving(K: Kit): Pieces<THREE.Group> {
   const root = new THREE.Group(), r = rng(77), cell = 0.8 * SLAB, ang = 0.3, ca = Math.cos(ang), sa = Math.sin(ang);
   const lists: Record<string, Placement[]> = {}, used = new Set<string>();
   const put = (n: string, p: Placement) => (lists[n] ??= []).push(p);
@@ -58,7 +60,7 @@ export function buildPaving(K: Kit): THREE.Group {
       put(`chip${Math.floor(r() * 4)}`, { m: place(px, heightAt(px, pz) - 0.05 * s, pz, r() * 6.28, s, (r() - 0.5) * 0.7, (r() - 0.5) * 0.7), c: tone() });
     }
   };
-  for (let j = -100; j < 100; j++) for (let i = -100; i < 100; i++) {
+  for (let j = -100; j < 100; j++, yield) for (let i = -100; i < 100; i++) {
     if (!ok(i, j)) continue;
     const [cx, cz] = toW((i + 0.5) * cell, (j + 0.5) * cell), rim = smooth(-1.7, 0.1, pathDist(cx, cz));
     if (hash(i, j, 5) < rim * 0.42 + 0.012) {
@@ -93,6 +95,6 @@ export function buildPaving(K: Kit): THREE.Group {
       break;
     }
   }
-  for (const [n, l] of Object.entries(lists)) root.add(instanced(K.geo[n], K.mat, l, { cell: 30, cast: false, order: 2 }));
+  for (const [n, l] of Object.entries(lists)) { yield; root.add(instanced(K.geo[n], K.mat, l, { cell: 30, cast: false, order: 2 })); }
   return root;
 }

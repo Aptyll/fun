@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CANYON_COLOR } from '../../world/assets';
 import { buildCanyon, tinyTree } from '../../world/canyon';
+import { piece } from '../../world/land';
 import { edgeDist, fbm2, heightAt, pathDist, smooth } from '../../world/layout';
 import { dusty } from '../../world/paving';
 import { bedded } from '../../world/rock';
@@ -13,7 +14,7 @@ import { buildCragPlants } from './crags';
 import { along } from '../../world/light';
 import { FIND_POOLS, FINDS } from './finds';
 import { at, CRAGS, LAMPS, LAYOUT, level, ROADS, turning, uv, pool } from './plan';
-import { buildPlants, garden } from './plants';
+import { buildPlants, seed } from './plants';
 import { buildProps, buildWheel } from './props';
 import { WILDLIFE } from './wildlife';
 import { buildFalls, buildWater } from './water';
@@ -71,7 +72,7 @@ export const moonwater: MapDef = {
   spawn: { x: sx, z: sz, heading: 2.2 }, arrive: { x: ax, z: az, heading: 4.9 },
   way: { x: wx, z: wz },
   lamps: LAMPS, pools: [...FIND_POOLS, ...along(LAYOUT.paths.map((p) => p.pts), 2.8, 0.34)], ground, props: FINDS, encounters: ENCOUNTERS, edgeFrom: [-0.62, 0.42, -0.66],
-  get glowPools() { return [...garden().lights, ...SKYLIGHT]; },
+  *glowPools() { return [...(yield* seed()).lights, ...SKYLIGHT]; },
   mood: {
     sunDir: [-0.60, 0.95, -0.22], sun: rgb(0.56, 0.76, 1.0), sunPower: 5.6,
     sky: rgb(0.20, 0.33, 0.66), bounce: rgb(0.10, 0.17, 0.24), skyPower: 1.0,
@@ -91,11 +92,11 @@ export const moonwater: MapDef = {
     own: { garden: { ground: 0.4, rim: 0.4, branch: true }, waterworks: { rim: 0.45, branch: true }, millstone: { ground: 0.3, rim: 0.4, branch: true } },
   },
   wildlife: WILDLIFE,
-  build: (A) => [
-    (solid = new THREE.Group().add(buildProps(A), buildPlants(A), (wheel = buildWheel(A)))),
-    buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#12363c', '#1f5c58', '#4a9484'), tinyTree(8, 7, '#432a5c', '#80508c', '#c088bc'), tinyTree(14, 5, '#123040', '#24606a', '#5ea6a0')] }),
-    buildCragPlants(A),
-  ],
+  *build(A) { return [
+    (solid = new THREE.Group().add(yield* piece(() => buildProps(A)), yield* buildPlants(A), (wheel = buildWheel(A)))),
+    yield* buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#12363c', '#1f5c58', '#4a9484'), tinyTree(8, 7, '#432a5c', '#80508c', '#c088bc'), tinyTree(14, 5, '#123040', '#24606a', '#5ea6a0')] }),
+    yield* buildCragPlants(A),
+  ]; },
   live: (dt) => { wheel.rotation.x -= dt * 0.55 * turning.value; },
-  air: (A, pipe) => [buildWater(A, pipe, solid), ...buildFalls(A, pipe), buildHalos(pipe), buildFireflies(pipe)],
+  *air(A, pipe) { return [yield* buildWater(A, pipe, solid), ...yield* buildFalls(A, pipe), yield* piece(() => buildHalos(pipe)), yield* piece(() => buildFireflies(pipe))]; },
 };

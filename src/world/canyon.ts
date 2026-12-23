@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { patch } from '../render/material';
 import type { Assets, Kit } from './assets';
+import type { Pieces } from './land';
 import { edgeDist, heightAt, LEDGES, noise2, OUTLINE, rimDist, rng } from './layout';
 import { pebbles } from './probe';
 import { instanced, place, type Placement } from './scatter';
@@ -54,7 +55,7 @@ export function tinyTree(seed: number, lobes: number, deep: string, mid: string,
   return g;
 }
 
-export function buildCanyon(A: Assets, plan: CanyonPlan): THREE.Group {
+export function* buildCanyon(A: Assets, plan: CanyonPlan): Pieces<THREE.Group> {
   const root = new THREE.Group(), r = rng(4242), K = A.canyon, R = plan.rock ?? K, bag: Record<string, Placement[]> = {};
   const put = (n: string, m: THREE.Matrix4, tint = 1) => { (bag[n] ??= []).push({ m, c: new THREE.Color(tint, tint, tint) }); };
   const trees: Placement[][] = [[], [], []];
@@ -68,6 +69,7 @@ export function buildCanyon(A: Assets, plan: CanyonPlan): THREE.Group {
     return h?.face && h.face.normal.y > 0.8 ? h.point : null;
   };
   for (const c of plan.crags) {
+    yield;
     const s = c.s ?? 1, m = place(c.x, c.y, c.z, c.ry, s);
     put(c.k, m, 0.9 + r() * 0.15);
     const box = R.geo[c.k].boundingBox ?? (R.geo[c.k].computeBoundingBox(), R.geo[c.k].boundingBox!);

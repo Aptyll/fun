@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { U, patch, type PatchOptions } from '../render/material';
 import type { Assets } from './assets';
+import type { Pieces } from './land';
 import { edgeDist, heightAt, pathDist, smooth, soilDepth } from './layout';
 import { buildPaving } from './paving';
 
@@ -8,9 +9,9 @@ import { buildPaving } from './paving';
 export type Rect = readonly [number, number, number, number];
 /** Broad painted colour of the ground; grass roots and prop bases sample the same map. */
 export type GroundPaint = (x: number, z: number, out: THREE.Color) => THREE.Color;
-function buildGroundMap([minX, minZ, sx, sz]: Rect, groundColor: GroundPaint) {
+function* buildGroundMap([minX, minZ, sx, sz]: Rect, groundColor: GroundPaint): Pieces<void> {
   const W = sx * 4, H = sz * 4, d = new Uint16Array(W * H * 4), pd = new Uint16Array(W * H), c = new THREE.Color(), hf = THREE.DataUtils.toHalfFloat;
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+  for (let j = 0; j < H; j++, yield) for (let i = 0; i < W; i++) {
     const x = minX + ((i + 0.5) / W) * sx, z = minZ + ((j + 0.5) / H) * sz, o = (j * W + i) * 4;
     groundColor(x, z, c);
     d[o] = hf(c.r); d[o + 1] = hf(c.g); d[o + 2] = hf(c.b); d[o + 3] = hf((heightAt(x, z) + 2) / 4);
@@ -39,14 +40,28 @@ export const GROUND_COLOR = /* glsl */ `{
   diffuseColor.rgb = mix(c, t*0.95, leaf);
 }`;
 
-export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, dress?: PatchOptions): THREE.Group {
+/** What `computeVertexNormals` would answer, to the last bit, but in pieces. */
+function* normals(pos: number[], idx: number[]): Pieces<THREE.BufferAttribute> {
+  const n = new THREE.BufferAttribute(new Float32Array(pos.length), 3), [a, b, c, na] = [0, 1, 2, 3].map(() => new THREE.Vector3());
+  const p = Float32Array.from(pos);
+  for (let i = 0; i < idx.length; i += 3) {
+    if (i % 9000 === 0) yield;
+    c.fromArray(p, idx[i + 2] * 3).sub(b.fromArray(p, idx[i + 1] * 3)).cross(a.fromArray(p, idx[i] * 3).sub(b));
+    for (let k = 0; k < 3; k++) { const v = idx[i + k]; na.fromBufferAttribute(n, v).add(c); n.setXYZ(v, na.x, na.y, na.z); }
+  }
+  yield;
+  for (let i = 0; i < n.count; i++) { na.fromBufferAttribute(n, i).normalize(); n.setXYZ(i, na.x, na.y, na.z); }
+  return n;
+}
+
+export function* buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, dress?: PatchOptions): Pieces<THREE.Group> {
   const root = new THREE.Group(), [minX, minZ, sx, sz] = bounds;
-  buildGroundMap(bounds, paint);
+  yield* buildGroundMap(bounds, paint);
   U.uGroundTex.value = A.ground;
 
   const step = 0.4, nx = Math.round(sx / step), nz = Math.round(sz / step);
   const pos: number[] = [], uv: number[] = [], idx: number[] = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+  for (let j = 0; j <= nz; j++, yield) for (let i = 0; i <= nx; i++) {
     const x = minX + i * step, z = minZ + j * step, e = edgeDist(x, z);
     if (e < -1.4) continue;
     id[j * (nx + 1) + i] = pos.length / 3;
@@ -62,7 +77,9 @@ export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, dress?
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  g.computeVertexNormals();
+  yield;
+  g.setAttribute('normal', yield* normals(pos, idx));
+  yield;
   const mat = patch(new THREE.MeshStandardMaterial({ map: A.ground, normalMap: A.groundN, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.95 }), {
     color: GROUND_COLOR,
     ...dress,
@@ -71,6 +88,6 @@ export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, dress?
   mesh.receiveShadow = true;
   mesh.renderOrder = 3; // mostly hidden under everything else
   root.add(mesh);
-  root.add(buildPaving(A.paving));
+  root.add(yield* buildPaving(A.paving));
   return root;
 }

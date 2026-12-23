@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Assets } from '../../world/assets';
 import { Builder, col, flower, grassMaterial, petalMaterial, shuffle, tagged, tuft } from '../../world/foliage';
+import { piece, type Pieces } from '../../world/land';
 import { block, edgeDist, fbm2, heightAt, pathDist, rng, smooth } from '../../world/layout';
 import { instanced, place, type Placement } from '../../world/scatter';
 import { trodden } from './finds';
@@ -65,7 +66,7 @@ const PALMS: Palm[] = [
   ['palm1', -11.8, 9.4, 1.2, 1.0], ['palm0', 6.6, 6.6, 3.6, 0.9],
 ];
 
-export function buildPlants(A: Assets): THREE.Group {
+export function* buildPlants(A: Assets): Pieces<THREE.Group> {
   const root = new THREE.Group(), r = rng(808), K = A.own.reach, petal = petalMaterial(), grass = grassMaterial();
   const free = (x: number, z: number, m = 0.5) => edgeDist(x, z) > 0.9 && pathDist(x, z) > m && poolDepth(x, z) < -0.04;
 
@@ -76,7 +77,8 @@ export function buildPlants(A: Assets): THREE.Group {
     for (const { m } of list) { const p = TOPS[k].clone().applyMatrix4(m); heads[k].push({ m: place(p.x, p.y, p.z, r() * 6.28, 0.95 + r() * 0.15) }); }
   }
   for (const [, x, z] of PALMS) block(x, z, 0.45);
-  root.add(instanced(crown(5, 19, 3.0), petal, heads.palm0, { cell: 24 }), instanced(crown(9, 16, 2.5), petal, heads.palm1, { cell: 24 }));
+  root.add(instanced(yield* piece(() => crown(5, 19, 3.0)), petal, heads.palm0, { cell: 24 }), instanced(yield* piece(() => crown(9, 16, 2.5)), petal, heads.palm1, { cell: 24 }));
+  yield;
 
   // cacti stand in small groups away from the road; agaves hug rocks and the road's edge
   const cactus: Record<string, Placement[]> = { cactus_tall: [], cactus_ball: [], cactus_pear: [] }, stand = (n: string, x: number, z: number, s: number) => { cactus[n].push({ m: place(x, heightAt(x, z), z, r() * 6.28, s) }); block(x, z, 0.45 * s); };
@@ -90,6 +92,7 @@ export function buildPlants(A: Assets): THREE.Group {
 
   const agaves: Placement[] = [];
   for (let i = 0; i < 1500 && agaves.length < 85; i++) {
+    if (i % 250 === 0) yield;
     const x = -60 + r() * 72, z = -24 + r() * 45, p = pathDist(x, z);
     if (!free(x, z, 0.35) || r() > smooth(0.52, 0.7, fbm2(x * 0.22, z * 0.22, 95)) * 0.7 + smooth(1.6, 0.4, p) * 0.12 + smooth(-0.6, -0.15, poolDepth(x, z)) * 0.3 || trodden(x, z) > 0.1) continue;
     agaves.push({ m: place(x, heightAt(x, z) - 0.03, z, r() * 6.28, 0.7 + r() * 0.7), c: new THREE.Color().setScalar(0.85 + r() * 0.3) });
@@ -99,7 +102,7 @@ export function buildPlants(A: Assets): THREE.Group {
   // grass: bleached tussocks in the open, a green collar round the water
   const tufts: Placement[][] = [[], [], []], blooms: Placement[] = [], reeds: Placement[] = [];
   const straw = col('#c9a45e'), pale = col('#e2c98a'), olive = col('#93904a'), green = col('#5f8f3c');
-  for (let x = -61; x < 14; x += 0.30) for (let z = -25; z < 23; z += 0.30) {
+  for (let x = -61; x < 14; x += 0.30, yield) for (let z = -25; z < 23; z += 0.30) {
     const wx = x + (r() - 0.5) * 0.34, wz = z + (r() - 0.5) * 0.34, d = poolDepth(wx, wz), wet = smooth(-0.75, -0.12, d);
     if (edgeDist(wx, wz) < 0.4 || d > 0.05) continue;
     const p = pathDist(wx, wz), n = fbm2(wx * 0.24, wz * 0.24, 61), f = fbm2(wx * 0.9, wz * 0.9, 62);
@@ -111,6 +114,7 @@ export function buildPlants(A: Assets): THREE.Group {
     if (r() < 0.05 + wet * 0.06) blooms.push({ m: place(wx, heightAt(wx, wz), wz, r() * 6.28, 0.6 + r() * 0.45) });
   }
   [tuft(1, 11, 0.46, 0.034, 0.16), tuft(2, 10, 0.74, 0.03, 0.14), tuft(3, 12, 0.30, 0.036, 0.2)].forEach((g, i) => root.add(tagged(instanced(g, grass, shuffle(tufts[i], r), { cell: 12, cast: false }))));
+  yield;
   root.add(tagged(instanced(tuft(6, 9, 1.35, 0.045, 0.16), grass, shuffle(reeds, r), { cell: 12, cast: false })), instanced(flower(5), petal, blooms, { cast: false }));
   return root;
 }

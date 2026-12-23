@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { patch } from '../../render/material';
 import type { Assets } from '../../world/assets';
-import { Builder, canopy, col, crowns, EMBER, flower, grassMaterial, leaf, leafMaterial, petalMaterial, shuffle, tagged, tuft, UP, YELLOW } from '../../world/foliage';
+import { Builder, col, crown, crowns, EMBER, flower, grassMaterial, leaf, leafMaterial, petalMaterial, shuffle, tagged, tuft, UP, YELLOW } from '../../world/foliage';
+import { type Pieces } from '../../world/land';
 import { block, rimDist as edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { trodden } from './finds';
@@ -23,12 +24,13 @@ const TREES: TreeSpot[] = [
 ];
 
 /** Loose leaves lying on stone and soil, thickest under the canopies. */
-function litter(): THREE.Group {
+function* litter(): Pieces<THREE.Group> {
   const b = new Builder();
   leaf(b, new THREE.Vector3(-0.5, 0, 0), new THREE.Vector3(1, 0, 0), UP, 1, 0.6, UP, new THREE.Color(1, 1, 1), 0, 0);
   const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
   const r = rng(333), out: Placement[] = [];
   for (let i = 0; i < 15000; i++) {
+    if (i % 250 === 0) yield;
     const near = r() < 0.6, t = TREES[Math.floor(r() * TREES.length)], a = r() * 6.28, q = Math.pow(r(), 0.7) * 5.5;
     const x = near ? t.x + Math.cos(a) * q : -61 + r() * 74, z = near ? t.z + Math.sin(a) * q : -24 + r() * 46, p = pathDist(x, z);
     if (edgeDist(x, z) < 0.3 || (!near && r() > (p < 0.6 ? 0.75 : 0.3))) continue;
@@ -43,7 +45,7 @@ function litter(): THREE.Group {
 /** Sun passed from leaf to leaf inside a crown, so its shaded side stays orange instead of turning crimson under the violet sky. */
 const GLOW = 'outgoingLight += diffuseColor.rgb * uThrough * 0.13;';
 
-export function buildFoliage(A: Assets): THREE.Group {
+export function* buildFoliage(A: Assets): Pieces<THREE.Group> {
   const root = new THREE.Group();
   const leafMat = leafMaterial(A, { translucent: 0.40, lit: 0.22, late: GLOW }), petalMat = petalMaterial(), grassMat = grassMaterial({ translucent: 0.3, lit: 0.2 });
 
@@ -54,21 +56,24 @@ export function buildFoliage(A: Assets): THREE.Group {
     for (const y of [false, true]) {
       const list = spots.filter((t) => !!t.yellow === y).map(at);
       if (!list.length) continue;
-      root.add(crowns(canopy(A.pads[k], y ? YELLOW : EMBER, 11, 40, 0.62), leafMat, list));
+      yield;
+      root.add(crowns(yield* crown(A.pads[k], y ? YELLOW : EMBER, 11, 40, 0.62), leafMat, list));
     }
     for (const t of spots) block(t.x, t.z, (k === 'treeA' ? 1.15 : k === 'treeB' ? 0.85 : 0.6) * t.s);
   }
 
-  root.add(litter());
+  root.add(yield* litter());
+  yield;
 
   // low yellow shrubs hug the path and the drop
   const r = rng(900), shrubs: Placement[][] = [[], [], []];
   const shrubGeo = [
-    canopy([[0, 0.18, 0, 0.75, 0.38], [0.6, 0.12, 0.25, 0.5, 0.3], [-0.5, 0.14, 0.3, 0.52, 0.3]], YELLOW, 21, 42, 0.52),
-    canopy([[0, 0.2, 0, 0.6, 0.42], [0.45, 0.1, -0.3, 0.42, 0.28]], YELLOW, 22, 42, 0.5),
-    canopy([[0, 0.25, 0, 0.62, 0.5], [-0.5, 0.15, 0.1, 0.45, 0.34], [0.4, 0.15, 0.35, 0.4, 0.3]], EMBER, 23, 42, 0.54),
+    yield* crown([[0, 0.18, 0, 0.75, 0.38], [0.6, 0.12, 0.25, 0.5, 0.3], [-0.5, 0.14, 0.3, 0.52, 0.3]], YELLOW, 21, 42, 0.52),
+    yield* crown([[0, 0.2, 0, 0.6, 0.42], [0.45, 0.1, -0.3, 0.42, 0.28]], YELLOW, 22, 42, 0.5),
+    yield* crown([[0, 0.25, 0, 0.62, 0.5], [-0.5, 0.15, 0.1, 0.45, 0.34], [0.4, 0.15, 0.35, 0.4, 0.3]], EMBER, 23, 42, 0.54),
   ];
   for (let i = 0; i < 6000; i++) {
+    if (i % 250 === 0) yield;
     const x = -62 + r() * 76, z = -25 + r() * 49, e = edgeDist(x, z), p = pathDist(x, z);
     if (e < 0.7 || p < 0.45 || trodden(x, z) > 0.1) continue;
     const want = smooth(0.56, 0.74, fbm2(x * 0.3, z * 0.3, 55)) * 0.55 + smooth(2.4, 0.6, e) * 0.12 + smooth(2.0, 0.5, p) * 0.10;
@@ -77,13 +82,13 @@ export function buildFoliage(A: Assets): THREE.Group {
   }
   for (const [x, z, s, k] of [[4.6, 2.6, 1.25, 0], [5.8, 1.7, 1.1, 1], [3.2, 3.8, 1.3, 0], [2.0, 4.6, 1.1, 1], [6.6, 3.0, 1.0, 0], [0.9, -3.9, 1.1, 0], [2.4, -4.6, 1.0, 1], [-1.0, -3.4, 0.9, 1]] as const)
     shrubs[k].push({ m: place(x, heightAt(x, z) - 0.05, z, x * 7, s) });
-  shrubGeo.forEach((g, i) => root.add(instanced(g, leafMat, shrubs[i])));
+  for (const [i, g] of shrubGeo.entries()) { yield; root.add(instanced(g, leafMat, shrubs[i])); }
 
   // grass
   const geos = [tuft(1, 9, 0.5, 0.05, 0.24), tuft(2, 8, 0.72, 0.045, 0.2), tuft(3, 10, 0.34, 0.05, 0.28)], lists: Placement[][] = [[], [], []];
   const fl: Placement[] = [], flG = flower(5);
   const c1 = col('#b57e42'), c2 = col('#a26334'), c3 = col('#cda360'), c4 = col('#7c5638');
-  for (let x = -62; x < 15; x += 0.27) for (let z = -25; z < 23; z += 0.27) {
+  for (let x = -62; x < 15; x += 0.27, yield) for (let z = -25; z < 23; z += 0.27) {
     const wx = x + (r() - 0.5) * 0.3, wz = z + (r() - 0.5) * 0.3, e = edgeDist(wx, wz);
     if (e < 0.25) continue;
     const p = pathDist(wx, wz), n = fbm2(wx * 0.35, wz * 0.35, 61);
@@ -100,7 +105,7 @@ export function buildFoliage(A: Assets): THREE.Group {
     return { m: place(x, heightAt(x, z), z, r() * 6.28, s), c };
   });
   root.add(tagged(instanced(tuft(4, 7, 0.24, 0.032, 0.09), grassMat, shuffle(sprig, r), { cell: 12, cast: false })));
-  geos.forEach((g, i) => root.add(tagged(instanced(g, grassMat, shuffle(lists[i], r), { cell: 12, cast: false }))));
+  for (const [i, g] of geos.entries()) { yield; root.add(tagged(instanced(g, grassMat, shuffle(lists[i], r), { cell: 12, cast: false }))); }
   root.add(instanced(flG, petalMat, fl, { cast: false }));
   return root;
 }

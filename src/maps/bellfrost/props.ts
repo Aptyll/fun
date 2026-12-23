@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { sounds } from '../../audio/ambience/sources';
 import type { Assets } from '../../world/assets';
 import { Dresser } from '../../world/dress';
-import { Builder, canopy, col, grassMaterial, leafMaterial, shuffle, tagged, tuft, type Palette } from '../../world/foliage';
+import { Builder, col, crown, grassMaterial, leafMaterial, shuffle, tagged, tuft, type Palette } from '../../world/foliage';
+import { piece, type Pieces } from '../../world/land';
 import { block, edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth, TELEPORTER } from '../../world/layout';
 import { instanced, place, type Placement } from '../../world/scatter';
 import { TURN } from './bell';
@@ -33,18 +34,20 @@ const JUNIPER: Palette = { gap: col('#0f1d20'), deep: col('#22453f'), mid: col('
 const ROWAN: Palette = { gap: col('#251416'), deep: col('#7a3a14'), mid: col('#c8701c'), top: col('#dfc9a8'), accent: col('#ffb040') };
 const ROWAN_CROWN: Palette = { gap: col('#30110f'), deep: col('#a42e12'), mid: col('#ec6218'), top: col('#ff9a3e'), accent: col('#ffc070') };
 
-function growth(A: Assets): THREE.Object3D[] {
+function* growth(A: Assets): Pieces<THREE.Object3D[]> {
   const out: THREE.Object3D[] = [], needles = needleMaterial(A), bark = barkMaterial(), heap = heapMaterial();
-  const shape = [pine(3, HEIGHT[0], 3.1, 17), pine(7, HEIGHT[1], 2.8, 15), pine(12, HEIGHT[2], 2.2, 12, 0.08), pine(18, HEIGHT[3], 1.35, 8, 0.03)];
-  shape.forEach((g, k) => {
+  const shape = [yield* piece(() => pine(3, HEIGHT[0], 3.1, 17)), yield* piece(() => pine(7, HEIGHT[1], 2.8, 15)), yield* piece(() => pine(12, HEIGHT[2], 2.2, 12, 0.08)), yield* piece(() => pine(18, HEIGHT[3], 1.35, 8, 0.03))];
+  for (const [k, g] of shape.entries()) {
+    yield;
     const at = PINES.filter((p) => p[0] === k).map(([, x, z, s, ry]): Placement => ({ m: place(x, heightAt(x, z) - 0.1, z, ry, s) }));
     out.push(instanced(g.boughs, needles, at, { cell: 24 }), instanced(g.heaps, heap, at, { cell: 34, cast: false }), instanced(trunk(HEIGHT[k], TRUNK[k]), bark, at, { cell: 24 }));
-  });
+  }
   for (const [k, x, z, s] of PINES) block(x, z, [0.75, 0.65, 0.5, 0.45][k] * s);
 
   // low growth: snow-dusted juniper, and rowan still holding its orange leaves
   const r = rng(610), low: Placement[][] = [[], [], []];
   for (let i = 0; i < 5200; i++) {
+    if (i % 250 === 0) yield;
     const x = -37 + r() * 75, z = -19 + r() * 38, e = edgeDist(x, z), p = pathDist(x, z), l = lakeDist(x, z);
     if (e < 0.9 || p < 0.6 || l < 0.9 || trodden(x, z) > 0.1 || Math.hypot(x - CABIN.x, z - CABIN.z) < 4.6) continue;
     const want = smooth(0.56, 0.72, fbm2(x * 0.28, z * 0.28, 255)) * 0.30 + smooth(2.2, 0.9, l) * 0.05 + smooth(2.4, 0.8, e) * 0.05;
@@ -53,17 +56,19 @@ function growth(A: Assets): THREE.Object3D[] {
   }
   const leaves = leafMaterial(A);
   for (const k of ['treeB', 'treeC'] as const) {
+    yield;
     const at = ROWANS.filter((t) => t[0] === k).map(([, x, z, s, ry]): Placement => ({ m: place(x, heightAt(x, z) - 0.12, z, ry, s) }));
-    out.push(instanced(A.trees.geo[k], A.trees.mat, at, { cell: 24 }), instanced(canopy(A.pads[k].map(([x, y, z, q, h]) => [x, y, z, q * 0.94, h * 0.94]), ROWAN_CROWN, 29, 38, 0.52), leaves, at, { cell: 24 }));
+    out.push(instanced(A.trees.geo[k], A.trees.mat, at, { cell: 24 }), instanced(yield* crown(A.pads[k].map(([x, y, z, q, h]) => [x, y, z, q * 0.94, h * 0.94]), ROWAN_CROWN, 29, 38, 0.52), leaves, at, { cell: 24 }));
   }
   for (const [, x, z] of ROWANS) block(x, z, 0.6);
-  [canopy([[0, 0.16, 0, 0.8, 0.36], [0.62, 0.1, 0.25, 0.5, 0.28], [-0.5, 0.12, 0.3, 0.52, 0.28]], JUNIPER, 71, 40, 0.42),
-    canopy([[0, 0.2, 0, 0.55, 0.36], [0.4, 0.1, -0.3, 0.4, 0.26]], JUNIPER, 72, 40, 0.4),
-    canopy([[0, 0.28, 0, 0.55, 0.46], [-0.42, 0.16, 0.1, 0.4, 0.3]], ROWAN, 73, 26, 0.44)].forEach((g, i) => out.push(instanced(g, leaves, low[i])));
+  yield;
+  for (const [i, g] of [yield* crown([[0, 0.16, 0, 0.8, 0.36], [0.62, 0.1, 0.25, 0.5, 0.28], [-0.5, 0.12, 0.3, 0.52, 0.28]], JUNIPER, 71, 40, 0.42),
+    yield* crown([[0, 0.2, 0, 0.55, 0.36], [0.4, 0.1, -0.3, 0.4, 0.26]], JUNIPER, 72, 40, 0.4),
+    yield* crown([[0, 0.28, 0, 0.55, 0.46], [-0.42, 0.16, 0.1, 0.4, 0.3]], ROWAN, 73, 26, 0.44)].entries()) out.push(instanced(g, leaves, low[i]));
 
   // straw standing through the snow, reeds round the shore
   const straw: Placement[] = [], reeds: Placement[] = [], c1 = col('#a98d62'), c2 = col('#7d6a58'), frost = col('#c9d2df');
-  for (let x = -37; x < 38; x += 0.34) for (let z = -19; z < 19; z += 0.34) {
+  for (let x = -37; x < 38; x += 0.34, yield) for (let z = -19; z < 19; z += 0.34) {
     const wx = x + (r() - 0.5) * 0.4, wz = z + (r() - 0.5) * 0.4, l = lakeDist(wx, wz), p = pathDist(wx, wz);
     if (edgeDist(wx, wz) < 0.4 || l < 0.15 || trodden(wx, wz) > 0.5) continue;
     const n = fbm2(wx * 0.32, wz * 0.32, 261), c = c1.clone().lerp(c2, r()).lerp(frost, r() * 0.55);
@@ -90,9 +95,10 @@ export function farPine(seed: number, snow: number): THREE.BufferGeometry {
   return b.geo();
 }
 
-export function buildProps(A: Assets): THREE.Object3D[] {
+export function* buildProps(A: Assets): Pieces<THREE.Object3D[]> {
   const D = new Dresser({ ...A, cliffs: A.own.bluffs }, 5150, A.own.caps), { r } = D, F = A.own.frost, I = A.own.ice, [tx, tz] = TELEPORTER;
   D.skirt();
+  yield;
   const ty = D.terrace(-1);
   D.put(A.machines, 'ring_gate', place(tx - 4.9, ty - 1.9, tz + 4.4, 2.2, 1.0, 0.1, 0.25));
   D.put(A.machines, 'handles', place(tx - 0.6, ty - 0.4, tz + 4.2, 2.6, 1.2));
@@ -144,7 +150,8 @@ export function buildProps(A: Assets): THREE.Object3D[] {
     const big = r() < 0.2, s = big ? 0.8 + r() * 0.5 : 0.35 + r() * 0.35;
     D.ruin(r() < 0.25 ? D.pick('block', 5) : D.pick('rock', 5), x, z, r() * 6.28, s, -0.22 * s, big ? 0.7 : 0);
   }
-  return [D.build(), ...growth(A)];
+  yield;
+  return [D.build(), ...yield* growth(A)];
 }
 
 const near3 = ([x, z]: [number, number], y: number): [number, number, number] => [x, y, z];

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { patch } from '../../render/material';
 import type { Assets } from '../../world/assets';
-import { Builder, canopy, col, crowns, grassMaterial, leaf, leafMaterial, type Pad, type Palette, petalMaterial, shuffle, tagged, tuft, UP } from '../../world/foliage';
+import { Builder, col, crown, crowns, grassMaterial, leaf, leafMaterial, type Pad, type Palette, petalMaterial, shuffle, tagged, tuft, UP } from '../../world/foliage';
+import { finish, piece, type Pieces } from '../../world/land';
 import { block, edgeDist, fbm2, heightAt, noise2, pathDist, type P2, rng, smooth } from '../../world/layout';
 import type { GlowPool } from '../../world/light';
 import { CRACKS } from '../../world/paving';
@@ -38,7 +39,8 @@ interface Garden { pads: Placement[][]; lotus: Placement[]; bud: Placement[]; be
 let grown: Garden | null = null;
 
 /** Lilies and every flower that gives light. Asked for early by the light pools, so it depends only on the ground. */
-export function garden(): Garden {
+export const garden = (): Garden => finish(seed());
+export function* seed(): Pieces<Garden> {
   if (grown) return grown;
   const r = rng(2024), g: Garden = { pads: [[], [], []], lotus: [], bud: [], bells: [], stars: [], blooms: [], lights: [] };
   const white = new THREE.Color(1, 1, 1);
@@ -46,6 +48,7 @@ export function garden(): Garden {
   // lily rafts: big leaves first, small ones fill in round them
   const heart = (x: number, z: number) => smooth(0.52, 0.70, fbm2(x * 0.28, z * 0.28, 410));
   for (let i = 0; i < 9000; i++) {
+    if (i % 250 === 0) yield;
     const q = POOLS[Math.floor(Math.pow(r(), 0.8) * POOLS.length)], [x, z] = at(q.u[0] + r() * (q.u[1] - q.u[0]), q.v[0] + r() * (q.v[1] - q.v[0]));
     const w = wetAt(x, z), s = (i < 1700 ? 0.36 + r() * 0.26 : 0.15 + r() * 0.17);
     if (!w || w.deep < 0.14 || pathDist(x, z) < s * 0.5 || r() > heart(x, z) * (q.y === LOWER ? 1 : 0.8) + 0.015 || built(...uv(x, z))) continue;
@@ -73,6 +76,7 @@ export function garden(): Garden {
     g.lights.push(pool(x, z, 2.6 * k, CYAN, 0.55));
   };
   for (let i = 0, n = 0; i < 6000 && n < 70; i++) {
+    if (i % 250 === 0) yield;
     const u = -54 + r() * 64, v = -19 + r() * 39, [x, z] = at(u, v), p = pathDist(x, z);
     if (edgeDist(x, z) < 0.9 || p < 0.5 || built(u, v) || trodden(x, z) > 0.1) continue;
     const w = wetAt(x, z), shore = w ? smooth(0.12, 0.0, Math.abs(w.deep + 0.02)) : 0, patch = smooth(0.5, 0.66, fbm2(x * 0.22, z * 0.22, 420));
@@ -85,6 +89,7 @@ export function garden(): Garden {
   }
   // violet stars climb the terrace walls
   for (const run of RUNS) {
+    yield;
     if (run.face !== 'v') continue;
     for (let u = run.a[0]; u < run.b[0]; u += 0.16) {
       const grow = smooth(0.52, 0.68, noise2(u * 0.33, run.a[1], 431));
@@ -239,7 +244,7 @@ const afloat = (m: THREE.MeshStandardMaterial) => {
 /** Flowers that open round the mill court once its heron pours again (src/boss/heron). Lotus for the water, moonbells for the ground. */
 export const courtFlowers = () => ({ lotus: [lotus(1, 1), glowing(1.5)] as const, bell: [moonbell(3), glowing(0.8)] as const });
 
-export function buildPlants(A: Assets): THREE.Group {
+export function* buildPlants(A: Assets): Pieces<THREE.Group> {
   const root = new THREE.Group(), G = garden(), r = rng(515), leafMat = leafMaterial(A), grassMat = grassMaterial(), petals = petalMaterial();
   const crownStars: Placement[] = [];
 
@@ -250,9 +255,10 @@ export function buildPlants(A: Assets): THREE.Group {
     for (const willow of [false, true]) {
       const list = mine.filter((t) => !!t.willow === willow);
       if (!list.length) continue;
+      yield;
       const pads: Pad[] = willow ? A.pads[k].map(([x, y, z, q, h]) => [x * 0.86, y + 0.15, z * 0.86, q * 0.74, h * 0.7]) : A.pads[k], pal = willow ? WILLOW : BLOSSOM, at2 = list.map(spot);
-      root.add(crowns(canopy(pads, pal, 31, willow ? 46 : 40, willow ? 0.42 : 0.52), leafMat, at2));
-      if (willow) root.add(instanced(strands(pads, pal, 77, 27, [1.5, 3.3], 0.15, 0.75), leafMat, at2, { cell: 24 }));
+      root.add(crowns(yield* crown(pads, pal, 31, willow ? 46 : 40, willow ? 0.42 : 0.52), leafMat, at2));
+      if (willow) root.add(instanced(yield* piece(() => strands(pads, pal, 77, 27, [1.5, 3.3], 0.15, 0.75)), leafMat, at2, { cell: 24 }));
       else for (const p of at2) for (const [x, y, z, pr, ph] of pads) for (let i = 0; i < pr * 9; i++) {
         const a = r() * 6.28, q = Math.sqrt(r()) * pr * 0.95, h = Math.sqrt(Math.max(0, 1 - (q / pr) ** 2)) * ph;
         crownStars.push({ m: p.m.clone().multiply(place(x + Math.cos(a) * q, y + h + 0.05, z + Math.sin(a) * q, r() * 6.28, 0.42 + r() * 0.36, Math.sin(a) * q / pr, -Math.cos(a) * q / pr)), c: new THREE.Color(1.1, 0.8, 1.0) });
@@ -261,6 +267,7 @@ export function buildPlants(A: Assets): THREE.Group {
     for (const t of mine) { const [x, z] = at(t.u, t.v); block(x, z, (k === 'treeA' ? 1.1 : k === 'treeB' ? 0.85 : 0.6) * t.s); }
   }
 
+  yield;
   // --- water plants
   const padMat = afloat(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }), { rim: 0.5, vertexBody: '#ifdef USE_INSTANCING\n transformed.y += 0.012*sin(uTime*0.9 + instanceMatrix[3].x*1.3 + instanceMatrix[3].z*1.7);\n#endif' }));
   G.pads.forEach((l, i) => root.add(instanced(flat(lily(i + 1)), padMat, l, { cast: false, cell: 36 })));
@@ -268,21 +275,24 @@ export function buildPlants(A: Assets): THREE.Group {
   const lit = glowing(0.8);
   root.add(instanced(moonbell(3), lit, G.bells, { cast: false, cell: 24 }));
 
+  yield;
   // --- wisteria over the pergola, and stars along walls and crowns
   const [px, pz] = at(-11.2, -14.9), top = UPPER + 3.2, beams: Pad[] = [];
   for (let i = 0; i < 9; i++) beams.push([-1.9 + (i % 3) * 1.9, 0, -1.6 + Math.floor(i / 3) * 1.6, 0.92 + r() * 0.25, 0.3]);
   const over = [{ m: place(px, top, pz, 0.3 + Math.PI / 2 - 0.12) }];
-  root.add(instanced(canopy(beams, WISTERIA, 61, 44, 0.46), leafMat, over), instanced(strands(beams, WISTERIA, 62, 17, [0.5, 1.25], 0.13), leafMat, over));
+  root.add(instanced(yield* crown(beams, WISTERIA, 61, 44, 0.46), leafMat, over), instanced(yield* piece(() => strands(beams, WISTERIA, 62, 17, [0.5, 1.25], 0.13)), leafMat, over));
   for (const b of beams) for (let i = 0; i < 9; i++) crownStars.push({ m: over[0].m.clone().multiply(place(b[0] + (r() - 0.5) * 1.6, 0.32, b[2] + (r() - 0.5) * 1.6, r() * 6, 0.5 + r() * 0.5)), c: new THREE.Color(0.9, 0.85, 1.2) });
   root.add(instanced(flat(star()), glowing(1.1), [...G.stars, ...crownStars], { cast: false }));
 
+  yield;
   // and one more, grown over the shoulder of the round gate
   const [gx, gz] = at(GATE.u, GATE.v), swag: Pad[] = [];
   for (let i = 0; i < 6; i++) { const a = 0.95 + i * 0.36; swag.push([Math.cos(a) * 2.5, 1.72 + Math.sin(a) * 2.5, 0, 0.62 + r() * 0.3, 0.32]); }
   swag.push([-3.0, 2.85, 0.1, 0.8, 0.34], [-3.9, 3.1, 0, 0.75, 0.4]);
   const draped = [{ m: place(gx, UPPER, gz, TURN) }];
-  root.add(instanced(canopy(swag, WISTERIA, 63, 60, 0.4), leafMat, draped), instanced(strands(swag, WISTERIA, 64, 16, [0.4, 1.1], 0.12), leafMat, draped));
+  root.add(instanced(yield* crown(swag, WISTERIA, 63, 60, 0.4), leafMat, draped), instanced(yield* piece(() => strands(swag, WISTERIA, 64, 16, [0.4, 1.1], 0.12)), leafMat, draped));
 
+  yield;
   // --- clipped hedges line the walk; round bushes mark the corners
   const box: Pad[] = [];
   for (let i = 0; i < 5; i++) box.push([-1 + i * 0.5, 0.5, 0, 0.5, 0.42]);
@@ -290,12 +300,13 @@ export function buildPlants(A: Assets): THREE.Group {
   const row = (u0: number, u1: number, v: number) => { for (let u = u0 + 1; u < u1 - 0.8; u += 2.0) { const [x, z] = at(u, v); if (r() < 0.1 || edgeDist(x, z) < 1) continue; hedges.push({ m: place(x, heightAt(x, z) - 0.05, z, 0.3, [1.02, 1 + r() * 0.12, 1]) }); block(x - 0.5, z + 0.15, 0.5); block(x + 0.5, z - 0.15, 0.5); } };
   row(-14, -10.6, 3.0); row(-3.2, 4.4, -2.9); row(-31, -24.5, -13.0); row(-27, -23, 3.2);
   for (const [u, v] of [[-14.6, -2.5], [-2.8, -4.2], [-24.6, 3.2], [-24.8, -2.6], [-37.2, -8.4], [-30.8, -8.4], [-42.2, 4.6], [-6.6, -9.0], [-35.6, 7.6], [4.6, -4.4]] as P2[]) { const [x, z] = at(u, v); balls.push({ m: place(x, heightAt(x, z) - 0.05, z, r() * 6, 0.9 + r() * 0.25) }); block(x, z, 0.6); }
-  root.add(instanced(canopy(box, HEDGE, 71, 150, 0.2), leafMat, hedges), instanced(canopy([[0, 0.55, 0, 0.68, 0.6]], HEDGE, 72, 150, 0.18), leafMat, balls));
+  root.add(instanced(yield* crown(box, HEDGE, 71, 150, 0.2), leafMat, hedges), instanced(yield* crown([[0, 0.55, 0, 0.68, 0.6]], HEDGE, 72, 150, 0.18), leafMat, balls));
 
+  yield;
   // --- grass and reeds
   const geos = [flat(tuft(1, 7, 0.42, 0.054, 0.24)), flat(tuft(2, 7, 0.66, 0.049, 0.2)), flat(tuft(3, 9, 0.26, 0.05, 0.28))], lists: Placement[][] = [[], [], []], tall: Placement[] = [];
   const c1 = col('#3c7f74'), c2 = col('#2a5f66'), c3 = col('#6fae8e'), c4 = col('#3a4a78');
-  for (let u = -57; u < 15; u += 0.27) for (let v = -21; v < 21; v += 0.27) {
+  for (let u = -57; u < 15; u += 0.27, yield) for (let v = -21; v < 21; v += 0.27) {
     const [x, z] = at(u + (r() - 0.5) * 0.3, v + (r() - 0.5) * 0.3), e = edgeDist(x, z);
     if (e < 0.25) continue;
     const w = wetAt(x, z), p = pathDist(x, z), n = fbm2(x * 0.35, z * 0.35, 61), v2 = fbm2(x * 0.2, z * 0.2, 71);
@@ -314,13 +325,15 @@ export function buildPlants(A: Assets): THREE.Group {
   lists.forEach((l, i) => { lists[i] = l.filter(bare); });
   const sprig: Placement[] = CRACKS.filter(([x, z]) => (wetAt(x, z)?.deep ?? -1) < 0).map(([x, z, s]) => ({ m: place(x, heightAt(x, z), z, r() * 6.28, s), c: c2.clone().lerp(c3, r() * 0.7).multiplyScalar(0.8 + r() * 0.3) })).filter(bare);
   root.add(tagged(instanced(flat(tuft(4, 7, 0.22, 0.032, 0.09)), grassMat, shuffle(sprig, r), { cell: 20, cast: false })));
-  geos.forEach((g, i) => root.add(tagged(instanced(g, grassMat, shuffle(lists[i], r), { cell: 16, cast: false }))));
+  for (const [i, g] of geos.entries()) { yield; root.add(tagged(instanced(g, grassMat, shuffle(lists[i], r), { cell: 16, cast: false }))); }
+  yield;
   root.add(tagged(instanced(reeds(9), grassMat, shuffle(tall, r), { cell: 24, cast: false })));
 
   // --- fallen blossom, on stone, lawn and water alike
   const fallen: Placement[] = [], pb = new Builder(), from = TREES.filter((t) => !t.willow);
   leaf(pb, new THREE.Vector3(-0.5, 0, 0), new THREE.Vector3(1, 0, 0), UP, 1, 0.75, UP, new THREE.Color(1, 1, 1), 0, 0);
   for (let i = 0; i < 6500; i++) {
+    if (i % 250 === 0) yield;
     const t = from[Math.floor(r() * from.length)], a = r() * 6.28, q = Math.pow(r(), 0.7) * 6, [tx, tz] = at(t.u, t.v), x = tx + Math.cos(a) * q, z = tz + Math.sin(a) * q;
     if (edgeDist(x, z) < 0.3 || built(...uv(x, z))) continue;
     const w = wetAt(x, z), floats = w && w.deep > 0.02, y = floats ? w.y + 0.012 : heightAt(x, z) + (pathDist(x, z) < 0 ? 0.10 : 0.05) + r() * 0.02, tip = floats ? 0 : 0.6;

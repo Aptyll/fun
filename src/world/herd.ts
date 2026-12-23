@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { perLand } from './land';
 
 /**
  * Draws many copies of one model, but only those the camera can see. Copies are kept in small map cells; when a new cell
@@ -38,12 +39,15 @@ export function simplify(on: boolean) {
   const to = on ? 0.6 : 0;
   if (to === fine) return;
   fine = to;
-  for (const h of herds) h.refill();
+  regather();
 }
 
 interface Cell { x: number; y: number; z: number; r: number; from: number; n: number; scale: number; way: number }
 
-const herds = new Set<Herd>();
+let herds = new Set<Herd>();
+perLand(() => herds, (v) => { herds = v; }, () => new Set<Herd>());
+/** Has every model of this land picked anew, after something changed while the hero was elsewhere. */
+export const regather = () => { for (const h of herds) h.refill(); };
 const planes: THREE.Vector4[] = Array.from({ length: 5 }, () => new THREE.Vector4());
 const inside = (c: Cell, pad: number) => {
   for (const p of planes) if (p.x * c.x + p.y * c.y + p.z * c.z + p.w < -c.r - pad) return false;
@@ -112,8 +116,9 @@ export class Herd {
     whole.instanceMatrix.array.set(this.mats);
     if (this.tints) whole.instanceColor!.array.set(this.tints);
     whole.count = n;
-    herds.add(this);
-    this.meshes[0].addEventListener('dispose', () => herds.delete(this));
+    const ours = herds; // another land may be in place by the time this one goes
+    ours.add(this);
+    this.meshes[0].addEventListener('dispose', () => ours.delete(this));
   }
 
   /** Draws only the first `part` of each cell, 0 to 1, and with `plain` only the lightest version. */

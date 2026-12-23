@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildCanyon, tinyTree } from '../../world/canyon';
 import { CANYON_COLOR } from '../../world/assets';
+import { piece } from '../../world/land';
 import { edgeDist, fbm2, pathDist, smooth } from '../../world/layout';
 import { bedded } from '../../world/rock';
 import type { GroundPaint } from '../../world/terrain';
@@ -58,10 +59,10 @@ export const autumn: MapDef = {
   skin: { own: { refuge: { ground: 0.25, rim: 0.35, tall: true }, paving: { rim: 0.2 } }, dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR), machines: { ground: 0.25, rim: 0.6, lit: 0.3, color: BLEACHED } } },
   mood, sky: autumnSky(mood), lanterns: LANTERNS, lastLight: LAST_LIGHT,
   hidden: [LEDGE_FOUND],
-  build: (A) => [
-    buildProps(A, [...LAMPS, ...LANTERNS]),
-    buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')] }),
-    buildFoliage(A), buildFallingLeaves(), buildLedge(A),
-  ],
+  *build(A) { return [
+    yield* piece(() => buildProps(A, [...LAMPS, ...LANTERNS])),
+    yield* buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')] }),
+    yield* buildFoliage(A), yield* piece(buildFallingLeaves), yield* buildLedge(A),
+  ]; },
   air: (_, pipe) => ledgeWater(pipe),
 };
