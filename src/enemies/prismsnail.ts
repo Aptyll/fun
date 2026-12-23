@@ -29,6 +29,7 @@ export class Prismsnail extends Enemy {
   private lane: Extract<Warning, { shape: 'lane' }> = { shape: 'lane', length: REACH, width: WIDE };
   private beam: Beam;
   private reload: number; private flashIn = 3.5; /* the beam comes first */ private firm = 4; /* its first beam holds */ private burn = 0;
+  private blind = 0; private round = 1; // how long something has stood between it and the hero, and which way round it goes
   private tucked = 1; private droop = 0; private bright = 0; private rear = 0; private glide = 0; private squash = 0;
 
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
@@ -62,13 +63,16 @@ export class Prismsnail extends Enemy {
         break;
       case 'stalk':
         this.face = facing;
-        this.travel(Q.copy(to).multiplyScalar(d < 4.5 ? -1 : d > 8 ? 1 : 0), 1.25);
+        if (lightReach(this.pos.x, this.pos.z, facing, d) >= d - 0.5) this.blind = 0;
+        else if ((this.blind += dt) > 5) { this.blind = 1; this.round *= -1; }
+        if (this.blind > 1) this.travel(Q.set(to.z * this.round, 0, -to.x * this.round).addScaledVector(to, 0.6), 1.5); // comes round what hides the hero, or it would wait there for good
+        else this.travel(Q.copy(to).multiplyScalar(d < 4.5 ? -1 : d > 8 ? 1 : 0), 1.25);
         if (hero.down) break;
         if (d < BURST && this.flashIn < 0 && this.arena.turn(this, [GATHER])) {
           this.warning = warnings.start({ shape: 'circle', radius: BURST }, this.pos, 0, GATHER);
           sounds.play('hit.arcane', { at: this.pos, pitch: 5, gain: -4 });
           this.go('gather');
-        } else if (d < REACH - 1.5 && this.reload < 0 && lightReach(this.pos.x, this.pos.z, facing, d) >= d - 0.5
+        } else if (d < REACH - 1.5 && this.reload < 0 && !this.blind
           && !crowd.some((o) => o !== this && o instanceof Prismsnail && o.shining) && this.arena.turn(this, [CHARGE + REACHES], true)) { // one beam at a time, or there is no way out
           this.way = this.arena.rnd() < 0.5 ? -1 : 1;
           this.left = this.elite ? 2 : 1;

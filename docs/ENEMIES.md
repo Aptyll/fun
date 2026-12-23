@@ -25,10 +25,11 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
 - **Turns:** one attacks at a time, two once three are awake, three with six, and blows land at least 0.42 s apart, shells in the air included, so every warning can be read (`turn` in `src/enemies/enemies.ts`; pass it the seconds until each blow lands).
 - **Readable:** an awake enemy has a thin light outline; a sleeping one has none, so its disguise holds. Every blow rocks the body, also one too light to interrupt it. The first of a group attacks as soon as it is awake.
 - **On slopes:** a warning's paint follows the ground under it (`lieOf` in `src/world/telegraph.ts`), at most 0.4 m higher where the ground is broken, so it stays off bodies. Before that, a third of the warnings in the dunes had gaps. Still pick flat, open ground for a fight.
+- **Later waves** can't be struck while they sleep and an earlier wave still fights: a greatsword used to fell the next wave before it woke. Before the fight starts, striking any of them still wakes everyone.
 - **Leaving or falling:** those still standing walk home, mend and hide again. Beaten ones stay beaten. A cleared fight refills one level higher after four minutes with the hero far away, up to four levels above where it began.
 
 - **Prismsnail:** shows a line, then turns its beam toward the hero for two seconds and never back (an elite turns once more). Roll through it, run round
-  behind, or stand where rock stops it. Close up it gathers light and bursts in a circle. After either it droops for 1.7 s. Only one beam shines at a time.
+  behind, or stand where rock stops it (after a second without a clear line it comes round). Close up it gathers light and bursts in a circle. After either it droops for 1.7 s. Only one beam shines at a time.
   The beam always comes first, and light blows cannot break that first one: a quick player used to win without ever seeing it.
 - **Geodling:** rears up and crushes a circle, then a ring runs out along the floor. Beaten, it cracks into two halves with a third of its health in all, which lunge along
   a line. If both still stand after about 7 s they run to each other and close up at half health, but only once.

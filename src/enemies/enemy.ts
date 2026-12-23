@@ -199,7 +199,7 @@ export abstract class Enemy implements Fighter {
     body.outlined = damp(body.outlined, this.hunting ? 1 : 0, 6, dt); // a sleeper keeps its disguise
     if (this.health.dead) { this.gone ||= body.scatter(dt, floorAt); return; }
     this.age += dt;
-    if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) this.go('wake'); }
+    if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) { this.arena.fight.add(this); this.go('wake'); } }
     this.want.set(0, 0, 0); this.pace = 0; this.face = null;
     this.firmly -= dt;
     if (this.state === 'return') this.walkHome(dt);
