@@ -22,6 +22,7 @@ const SCENES = {
   water: { seconds: 60, from: 60, map: 'moonwater', fight: true, hunt: true, unhurt: true },
   desert: { seconds: 60, from: 60, map: 'reach', fight: true, hunt: true, unhurt: true },
   crystal: { seconds: 60, from: 60, map: 'glasswood', fight: true, hunt: true, unhurt: true },
+  elites: { seconds: 100, from: 60, start: [-12, 3.4], fight: true, unhurt: true, clear: true, script: ['ringing', 'brimming', 'tethered', 'drawing', 'smouldering'].map((p, i) => [1 + i * 20, 'elite', p]) },
   loot: { seconds: 26, from: 40, peaceful: true, start: [-12, 4.2], script: [[3, 'loot', 'common'], [6, 'loot', 'magic'], [9, 'loot', 'rare'], [13, 'loot', 'legendary'], [18, 'loot', 'common'], [18.1, 'loot', 'common'], [18.2, 'loot', 'magic'], [18.3, 'loot', 'rare']] },
 };
 
@@ -79,6 +80,7 @@ const record = async ([name, scene]) => {
     if (scene.peaceful) enemies.clear();
     if (scene.weather) fun.world.sky.hold('day', scene.weather);
     if (scene.map) { await fun.travel(scene.map); sounds.needAll(); await until(() => sounds.ready); }
+    if (scene.clear) { enemies.clear(); sounds.needAll(); await until(() => sounds.ready); }
     if (scene.boss) { enemies.clear(); await fun.boss.load(); music.gatewarden('near'); await music.tapes.the_gatewarden; }
     /** Stands the hero a few steps from the nearest enemy still asleep. */
     const next = () => { const foe = enemies.all.filter((e) => e.asleep).sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0]; if (foe) { hero.place(foe.pos.x + 3.5, foe.pos.z + 1, -1.6); foe.rouse(); } for (const e of enemies.all) if (e.asleep || e === foe) e.health.max = e.health.current = 400; }; // long lived, so that every attack is heard
@@ -119,6 +121,7 @@ const record = async ([name, scene]) => {
         const [, what, value] = script.shift();
         if (what === 'play') sounds.play(value);
         if (what === 'boss') { const b = fun.boss.now; b.health.current = Math.min(b.health.current, b.health.max * value); }
+        if (what === 'elite') { enemies.clear(); for (const [dx, power] of [[-3, value], [3]]) { const e = enemies.spawn(power ? 'rustling' : 'scrapjaw', hero.pos.x + dx, hero.pos.z + 1, { level: 3, elite: !!power, power }, true); e.health.max = e.health.current = power === 'brimming' ? 500 : 900; e.rouse(0, true); } }
         if (what === 'loot') { const at = hero.pos.clone(); at.x -= 1.6; const l = combat.loot(hero.pos.clone().setY(1), at, value); drops.push([now + 1.6, l]); }
       }
       for (const [when, l] of drops) if (now >= when) l.take(hero.pos.clone().setY(1));

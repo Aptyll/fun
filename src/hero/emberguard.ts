@@ -63,7 +63,7 @@ export class EmberGuard {
   /** Share of walking speed while guarding. */
   get pace() { return this.forms.has('carry') ? FORM.carry.pace : 0; }
 
-  begin() { this.extra = this.forms.has('carry') ? FORM.carry.seconds : 0; this.caught = 0; this.due = null; }
+  begin() { this.extra = this.forms.has('carry') ? FORM.carry.seconds : 0; this.caught = 0; this.due = null; sounds.play('guard.raise'); }
 
   /** True while the clip should wait where it is. */
   holds(at: number, dt: number) {
@@ -80,8 +80,7 @@ export class EmberGuard {
     const reach = ANSWER.reach * hero.stats.now.reach, damage = ANSWER.damage * (first ? 1 : GUARD.later) * (forms.has('carry') ? FORM.carry.damage : 1);
     combat.fx.nova(pos.clone(), reach);
     combat.fx.embers(pos.clone().setY(pos.y + 0.9), first ? 40 : 16, { spread: 0.9, speed: 2.4, size: 1.2, light: 1.7 });
-    sounds.play('hit.metal', { at: pos, pitch: -4, gain: 2 });
-    sounds.play('puzzle.lantern', { at: pos, pitch: first ? 5 : 9 });
+    sounds.play(first ? 'guard.catch' : 'guard.again');
     if (first) combat.linger(0.3); // a moment to see that it worked
     if (forms.has('mend') && this.caught <= FORM.mend.most) hero.health.heal(hero.health.max * FORM.mend.share);
     for (const side of ['enemy', 'prop'] as const) for (const f of combat.within(side, pos, reach)) this.cut(f, { ...ANSWER, damage, power: first ? ANSWER.power : 1.2 });
