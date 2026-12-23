@@ -15,7 +15,7 @@ export const U = {
   uPathMap: { value: null as THREE.Texture | null }, // distance to paving in metres, same rectangle as uGroundMap
   uGroundTex: { value: null as THREE.Texture | null },
   uCharge: { value: 0 }, // teleporter gathering for a jump, 0 to 1
-  uAwake: { value: 1 }, // the teleporter: 1 is awake, 0 asleep with only its rings aglow
+  uAwake: { value: 1 }, // the teleporter: 1 is awake, 0.4 asleep, with a faint beam
   uThrough: { value: new THREE.Color() }, // set per map, see Mood in src/maps/map.ts
   uRimTint: { value: new THREE.Color() },
   uEdgeDir: { value: new THREE.Vector3() },

@@ -2,29 +2,17 @@
 // Metres in its own axes: +x its left, +y up, +z forward, measured from between its feet.
 // Turns are [pitch forward, yaw left, roll] in radians.
 
-const LAYOUT = {
+import { type Clip, poser } from './keys';
+export { mix, type Pose, sample } from './keys';
+
+export const { AT, blank, pose, clips } = poser({
   hip: 3, hipR: 3, waist: 3, head: 3,
   /** -1 worried, 1 stern. */ brow: 1,
   /** Furnace doors, 0 shut to 1 open. */ doors: 1,
   /** Claw, 0 open to 1 closed. */ grip: 1,
   /** Hammer hand and claw hand, with a turn at the wrist. */ handR: 3, handL: 3, wristR: 3, wristL: 3,
   /** Metres it lunges during a move. */ travel: 1,
-} as const;
-type Channel = keyof typeof LAYOUT;
-export type Pose = Float64Array;
-type Spec = { [K in Channel]?: number | number[] };
-
-export const AT = {} as Record<Channel, number>;
-let size = 0;
-for (const k of Object.keys(LAYOUT) as Channel[]) { AT[k] = size; size += LAYOUT[k]; }
-export const blank = (): Pose => new Float64Array(size);
-
-const pose = (s: Spec, base: Pose = blank()): Pose => {
-  const p = base.slice();
-  for (const k of Object.keys(s) as Channel[]) { const v = s[k]!; if (typeof v === 'number') p[AT[k]] = v; else p.set(v, AT[k]); }
-  return p;
-};
-export function mix(out: Pose, a: Pose, b: Pose, w: number) { for (let i = 0; i < size; i++) out[i] = a[i] + (b[i] - a[i]) * w; return out; }
+});
 
 /** Ready to fight. */
 export const GUARD = pose({ hip: [0, -0.17, 0], waist: [0.10, -0.12, 0], head: [0.04, 0.1, 0], brow: 0.8, grip: 0.25, handR: [-2.0, 1.25, 0.75], handL: [1.75, 1.5, 1.05], wristR: [-0.25, 0, 0], wristL: [-0.5, 0, 0] });
@@ -38,24 +26,9 @@ export const DAZED = pose({ hip: [0, -0.42, -0.1], waist: [0.36, 0.1, 0.10], hea
 export const CALM = pose({ hip: [0, -0.62, -0.12], waist: [0.10, 0.05, 0], head: [0.02, 0.0, 0.10], brow: -0.9, doors: 0.45, grip: 0.8, handR: [-1.8, 0.99, 0.6], handL: [1.12, 3.18, 1.0], wristL: [-0.4, 0, 0.3] });
 export const REST = pose({ handL: [1.72, 1.0, 0.7] }, CALM);
 
-type Ease = 'in' | 'out' | 'io';
-export interface Clip { length: number; keys: { t: number; p: Pose; e: Ease }[] }
-const EASE: Record<Ease, (k: number) => number> = { in: (k) => k * k * k, out: (k) => 1 - (1 - k) ** 3, io: (k) => k * k * (3 - 2 * k) };
+const clip = clips(GUARD);
 
-export function sample(c: Clip, t: number, out: Pose): Pose {
-  const K = c.keys;
-  let i = 0;
-  while (i + 1 < K.length && K[i + 1].t <= t) i++;
-  if (i + 1 === K.length) { out.set(K[i].p); return out; }
-  return mix(out, K[i].p, K[i + 1].p, EASE[K[i + 1].e]((t - K[i].t) / (K[i + 1].t - K[i].t)));
-}
-
-/** Keys as [time, changes from the guard stance, easing into it]. The first key is the guard stance itself. */
-const clip = (length: number, base: Pose, ...keys: [number, Spec | Pose, Ease?][]): Clip => ({
-  length, keys: [{ t: 0, p: base, e: 'io' as Ease }, ...keys.map(([t, s, e]) => ({ t, p: s instanceof Float64Array ? s : pose(s, GUARD), e: e ?? 'io' }))],
-});
-
-const DOWN: Spec = { hip: [0, -0.42, 0.28], waist: [0.66, 0.16, 0], head: [-0.30, 0, 0], handR: [-0.55, 0.78, 2.3], wristR: [-0.92, 0, 0], handL: [1.7, 1.2, 0.2], travel: 1.0, brow: 1 };
+const DOWN = { hip: [0, -0.42, 0.28], waist: [0.66, 0.16, 0], head: [-0.30, 0, 0], handR: [-0.55, 0.78, 2.3], wristR: [-0.92, 0, 0], handL: [1.7, 1.2, 0.2], travel: 1.0, brow: 1 };
 /** Seconds into each move at which the blow lands. */
 export const BLOW = { slam: 1.10, sweep: 0.98, toss: 1.20, stomp: 1.0, pound: 1.62, burst: 1.0 };
 export const CLIPS = {
