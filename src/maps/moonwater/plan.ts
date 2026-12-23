@@ -140,5 +140,6 @@ export const ROADS: CanyonPlan['roads'] = [
 
 /** Every flower that gives light. Plants add to it as they are placed; light pools and halos are made from it. */
 export interface Bloom { x: number; y: number; z: number; size: number; c: THREE.Color }
-export const PINK = new THREE.Color(1.0, 0.36, 0.72), CYAN = new THREE.Color(0.22, 0.86, 1.0), VIOLET = new THREE.Color(0.62, 0.36, 1.0);
+// hot pink light belongs to enemies, so the lotus glow is a pale rose
+export const ROSE = new THREE.Color(1.0, 0.58, 0.56), CYAN = new THREE.Color(0.22, 0.86, 1.0), VIOLET = new THREE.Color(0.62, 0.36, 1.0);
 export const pool = (x: number, z: number, r: number, c: THREE.Color, k: number): GlowPool => [x, z, r, c.clone().multiplyScalar(k)];

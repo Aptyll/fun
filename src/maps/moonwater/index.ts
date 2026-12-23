@@ -9,6 +9,7 @@ import { buildFireflies, buildHalos } from './air';
 import { at, CRAGS, LAMPS, LAYOUT, level, MOON_POOLS, ROADS, uv } from './plan';
 import { buildPlants, garden } from './plants';
 import { buildProps } from './props';
+import { WILDLIFE } from './wildlife';
 import { buildFalls, buildWater } from './water';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
@@ -37,7 +38,7 @@ const LAWN = /* glsl */ `{
 }`;
 
 const [sx, sz] = at(-3.4, 0.3), [ax, az] = at(4.6, -0.4);
-/** Flooded garden terraces under a full moon: silver and teal, lit from below by pink lotus and blue moonbells. */
+/** Flooded garden terraces under a full moon: silver and teal, lit from below by pearl lotus and blue moonbells. */
 export const moonwater: MapDef = {
   id: 'moonwater', name: 'Moonwater Gardens', loading: 'Waiting for moonrise',
   layout: LAYOUT, bounds: [-66, -32, 86, 72], sunRect: [-70, -38, 94, 84],
@@ -62,6 +63,7 @@ export const moonwater: MapDef = {
     },
     own: { garden: { ground: 0.4, rim: 0.4, branch: true } },
   },
+  wildlife: WILDLIFE,
   build: (A) => [
     buildProps(A), buildPlants(A),
     buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#12363c', '#1f5c58', '#4a9484'), tinyTree(8, 7, '#432a5c', '#80508c', '#c088bc'), tinyTree(14, 5, '#123040', '#24606a', '#5ea6a0')] }),

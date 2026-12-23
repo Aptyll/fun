@@ -6,7 +6,7 @@ import { block, edgeDist, fbm2, heightAt, noise2, pathDist, type P2, rng, smooth
 import type { GlowPool } from '../../world/light';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
-import { at, type Bloom, built, CYAN, LOWER, PINK, pool, POOLS, RUNS, UPPER, URNS, uv, VIOLET, waterLevel } from './plan';
+import { at, type Bloom, built, CYAN, LOWER, ROSE, pool, POOLS, RUNS, UPPER, URNS, uv, VIOLET, waterLevel } from './plan';
 
 const BLOSSOM: Palette = { gap: col('#1b1230'), deep: col('#54306e'), mid: col('#a765ad'), top: col('#e9aedb'), accent: col('#fff0fb') };
 const WILLOW: Palette = { gap: col('#06141a'), deep: col('#12424a'), mid: col('#2c7a74'), top: col('#79c4ae'), accent: col('#c6f2dc') };
@@ -59,8 +59,8 @@ export function garden(): Garden {
       const a = r() * 6.28, [cx, cz] = at((q.u[0] + q.u[1]) / 2, (q.v[0] + q.v[1]) / 2), in0 = q.built ? Math.atan2(cz - z, cx - x) : a, bx = x + Math.cos(in0) * s * 0.75, bz = z + Math.sin(in0) * s * 0.75, k = 1.0 + r() * 0.6;
       if (r() < 0.75) {
         g.lotus.push({ m: place(bx, w.y + 0.05, bz, r() * 6.28, k, (r() - 0.5) * 0.3, (r() - 0.5) * 0.3), c: white });
-        g.blooms.push({ x: bx, y: w.y + 0.25, z: bz, size: 1.5 * k, c: PINK });
-        g.lights.push(pool(bx, bz, 2.3 * k, PINK, 0.85));
+        g.blooms.push({ x: bx, y: w.y + 0.25, z: bz, size: 1.5 * k, c: ROSE });
+        g.lights.push(pool(bx, bz, 2.3 * k, ROSE, 0.85));
       } else g.bud.push({ m: place(bx, w.y, bz, r() * 6.28, k), c: white });
     }
   }
@@ -121,7 +121,7 @@ function lily(seed: number): THREE.BufferGeometry {
 
 /** Cupped petals in rings round a gold heart. `open` runs from a closed bud to a full flower. */
 function lotus(seed: number, open: number): THREE.BufferGeometry {
-  const b = new Builder(), r = rng(seed), base = col('#ffe9f4'), tip = col('#f07ac0'), side = new THREE.Vector3(), d = new THREE.Vector3(), c = new THREE.Color();
+  const b = new Builder(), r = rng(seed), base = col('#fff3ea'), tip = col('#f2b0b8'), side = new THREE.Vector3(), d = new THREE.Vector3(), c = new THREE.Color();
   for (const [n, tilt, L, W, y] of [[9, 0.32, 0.36, 0.15, 0.02], [8, 0.75, 0.34, 0.15, 0.04], [6, 1.12, 0.29, 0.13, 0.06]]) for (let i = 0; i < n; i++) {
     const a = (i / n) * 6.283 + tilt * 4 + (r() - 0.5) * 0.12, rise = 1.45 - (1.45 - tilt) * open;
     side.set(-Math.sin(a), 0, Math.cos(a));
