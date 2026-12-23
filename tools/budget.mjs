@@ -1,17 +1,12 @@
 // Counts what each view asks the graphics card to draw and compares it with the budget in docs/PERFORMANCE.md.
 // Usage: node tools/budget.mjs [--url=http://localhost:5173/] [--map=autumn]   (needs playwright and a running `npm run dev`; the picture is tiny, so it is quick)
-import { createRequire } from 'node:module';
-const { chromium } = createRequire(import.meta.url)('playwright');
+import { flags, openBrowser, openGame } from './lib/game.mjs';
 
 /** Per frame, standing still on the high setting. */
 const LIMIT = { triangles: 2.4e6, calls: 300, moving: 300e3, lamps: 6 };
-const flags = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 64, height: 36 } });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${flags.map ? `&map=${flags.map}` : ''}`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
+const browser = await openBrowser();
+const page = await openGame(browser, `still${flags.map ? `&map=${flags.map}` : ''}`, { width: 64, height: 36 });
 const rows = await page.evaluate(async () => {
   await window.fun.quests.everyone(); window.fun.quests.update(0.03, 1); // characters and quest models come a moment after play starts, and they count too
   const { world, scene, quality, shot } = window.fun, { map } = world, out = [];

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CombatFx, Surface } from '../world/combatfx';
 import { HOSTILE } from '../world/telegraph';
+import { wrap } from './ease';
 import type { Health } from './health';
 
 // Who can be hit, what a blow does, and who hears about it. The hero, enemies and loot only meet here.
@@ -165,4 +166,3 @@ export class Combat {
   }
 }
 
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

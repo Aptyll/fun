@@ -49,6 +49,30 @@ export async function visits({ browser, serve, check, must }) {
     await first.waitForFunction(() => window.fun?.loot && document.querySelector('#veil')?.classList.contains('gone'), null, { timeout: 90000 });
     must((await owned(first)).embers === had.embers + 100, 'Going back to the first tab lost what was earned in the second');
   });
+  await check('New game on the title asks first, then erases and goes straight in', async () => {
+    const own = await browser.newContext({ viewport: { width: 320, height: 180 } }), page = await own.newPage();
+    page.setDefaultTimeout(90000);
+    page.on('pageerror', (e) => errors.push(e.message));
+    await own.addInitScript(blind);
+    const url = `http://127.0.0.1:${server.address().port}/?debug`, ready = () => page.waitForFunction(() => window.fun?.loot && document.querySelector('#veil')?.classList.contains('gone'), null, { timeout: 90000 });
+    const words = () => page.evaluate(() => [...document.querySelectorAll('[data-screen="title"] button')].map((b) => b.textContent).join());
+    await page.goto(url);
+    await ready();
+    must(/^Begin,/.test(await words()) && !/New game/.test(await words()), `A first visit offers ${await words()}`);
+    await page.evaluate(() => { fun.loot.gear.gain(17); localStorage.setItem('fun.settings', '{"quality":"low"}'); });
+    await page.reload();
+    await ready();
+    must(/^Continue,.*New game/.test(await words()), `A visit with progress offers ${await words()}`);
+    await page.evaluate(() => { window.old = true; [...document.querySelectorAll('[data-screen="title"] button')].find((b) => b.textContent === 'New game').click(); });
+    must(await page.evaluate(() => document.activeElement.hasAttribute('data-back') && fun.loot.gear.embers === 17), 'It did not ask first, with the safe answer chosen');
+    await page.evaluate(() => { [...document.querySelectorAll('[data-screen="newgame"] button')].find((b) => /Erase/.test(b.textContent)).click(); });
+    await page.waitForFunction(() => !window.old, null, { timeout: 90000 });
+    await ready();
+    await page.waitForFunction(() => !document.querySelector('[data-screen="title"]:not(.leaving)'), null, { timeout: 60000 });
+    must(await page.evaluate(() => fun.loot.gear.embers === 0 && !localStorage.getItem('fun.save.gear')), 'Progress came back after starting over');
+    must(await page.evaluate(() => /low/.test(localStorage.getItem('fun.settings'))), 'Starting over forgot the settings');
+    await own.close();
+  });
   await check('another hero starts with nothing, and both keep their own progress', async () => {
     const mine = await owned(first), before = await stored(first);
     await first.close({ runBeforeUnload: false });

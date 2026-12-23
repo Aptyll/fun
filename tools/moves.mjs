@@ -1,8 +1,6 @@
 // Contact sheets of the hero's animations: one row of frames per move, saved to shots/moves-<name>.jpg.
 // Usage: node tools/moves.mjs [--cell=360] [--zoom=0.2] [--low=25] [--h=1.2] [--studio] [--class=sage] [--wear=cloak-rare,mail-rare] [--blade=cleaver-rare] [name ...]   (needs playwright and a running `npm run dev`)
-import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
+import { flags, names, openBrowser, openGame, savePicture } from './lib/game.mjs';
 
 const span = (a, b, n) => Array.from({ length: n }, (_, i) => +(a + ((b - a) * i) / (n - 1)).toFixed(3));
 const still = (acts, times) => times.map((after) => ({ acts, after }));
@@ -42,16 +40,9 @@ const SETS = {
   beacon: still([[0, 'beacon']], [0.14, 0.24, 0.32, 0.45, 0.7]),
   runslash: [0.18, 0.26, 0.3, 0.34, 0.42, 0.5].map((x) => ({ run: 1 + x, acts: [[1, 'attack']] })),
 };
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const cell = +(flags.cell ?? 360), out = flags.out ?? 'shots';
-mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: cell, height: cell } });
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${flags.class ? `&class=${flags.class}` : ''}`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
+const browser = await openBrowser();
+const page = await openGame(browser, `still${flags.class ? `&class=${flags.class}` : ''}`, { width: cell, height: cell });
 await page.evaluate(() => window.fun.hero.forms.fill({ earned: 1e9 })); // knows every ability
 if ('studio' in flags) await page.evaluate(() => { // bare floor, for judging poses quickly
   const { scene, hero, THREE } = window.fun;
@@ -75,7 +66,7 @@ for (const n of names.length ? names : Object.keys(SETS)) {
     set.forEach((o, i) => { window.fun.shot({ ...base, ...o }); g.drawImage(document.querySelector('#view'), (i % cols) * cell, Math.floor(i / cols) * cell, cell, cell); });
     return c.toDataURL('image/jpeg', 0.9);
   }, { set: SETS[n], cell, base: { x: -7, z: 2, h: +(flags.h ?? 0.9), zoom: +(flags.zoom ?? 0.22), ...(flags.low ? { low: +flags.low } : {}) } });
-  writeFileSync(`${out}/moves-${n}${tag}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+  savePicture(`${out}/moves-${n}${tag}.jpg`, data);
   console.log(n, `${Date.now() - t0} ms`);
 }
 await browser.close();
