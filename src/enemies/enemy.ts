@@ -13,13 +13,14 @@ import type { Telegraph, Telegraphs } from '../world/telegraph';
 import type { Beams } from './beams';
 import type { Gusts } from './gusts';
 import type { Hazards } from './hazards';
+import type { Shelter } from './shelter';
 import { Body, type Model } from './body';
 import { type Power, type PowerName, TINT, TOUGH } from './powers';
 
 /** What an enemy can see and use. One per game, handed to every enemy. */
 export interface Arena {
   /** Whom the one who asks is after: the hero, or an ally who came too close. */ readonly hero: Prey;
-  /** Everyone its blows can hurt, the hero first. A blow that covers ground hurts all who stand there. */ readonly prey: readonly Prey[]; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams; readonly gusts: Gusts;
+  /** Everyone its blows can hurt, the hero first. A blow that covers ground hurts all who stand there. */ readonly prey: readonly Prey[]; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams; readonly gusts: Gusts; readonly shelter: Shelter;
   /** Every enemy still standing. */
   readonly crowd: readonly Enemy[];
   /**
@@ -46,9 +47,12 @@ export interface Nature {
 /** `power`: what an elite can do beyond its kind, see powers.ts. */
 export interface Rank { level: number; elite: boolean; power?: PowerName }
 
+const SHELTERED = 100; // armour: half of every blow gets through
+
 export { damp, wrap };
 export const ease = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
-const T = new THREE.Vector3(), TILT = new THREE.Quaternion();
+const DAZED = 0.4; // how fast one with light in its eyes still lives
+const STILL = new THREE.Vector3(), T = new THREE.Vector3(), TILT = new THREE.Quaternion();
 
 /** True when a body of `radius` can go straight from a to b: no props in the way and solid ground at the end. `over` ignores what is low enough to reach across. */
 export function clearWay(a: { x: number; z: number }, b: { x: number; z: number }, radius: number, over = false) {
@@ -74,6 +78,10 @@ export abstract class Enemy implements Fighter {
   readonly level: number; readonly elite: boolean;
   /** Set for summoned helpers, which drop nothing. */
   noLoot = false;
+  /** 0 to 1: how far it stands in the light of a Lampwright, which takes most of every blow. See shelter.ts. */
+  sheltered = 0;
+  /** It carries such a light itself, and stands in nobody's. */
+  readonly keepsLight: boolean = false;
   slowed = 0;
   /** Set by whoever places it, when its rank names one. */
   power: Power | null = null;
@@ -141,6 +149,8 @@ export abstract class Enemy implements Fighter {
   /** Called when a blow broke its balance. Return false to stand firm. */
   protected abstract stagger(hit: Hit): boolean;
 
+  get armour() { return this.sheltered > 0.5 ? SHELTERED : 0; }
+
   get asleep() { return this.state === 'asleep'; }
   /** It knows about the hero and means harm. */
   get hunting() { return !this.asleep && this.state !== 'return' && !this.health.dead; }
@@ -157,6 +167,13 @@ export abstract class Enemy implements Fighter {
   /** Stands still and gives itself to its power. */
   channel(seconds: number) { this.go('channel'); this.trance = seconds; }
   private trance = 0;
+  /** Light in its eyes: for so many seconds it moves slowly and starts no attack. One already begun goes on, so its warning stays true. */
+  dazzle(seconds: number) { if (!this.health.dead) this.dazed = Math.max(this.dazed, seconds * (this.elite ? 0.5 : 1)); }
+  get dazzled() { return this.dazed > 0; }
+  private dazed = 0;
+  /** For so many seconds it goes for a place instead of the hero. */
+  lure(at: THREE.Vector3, seconds: number) { if (this.hunting && !this.attacking && !this.warning) this.bait = { at, left: seconds }; }
+  private bait: { at: THREE.Vector3; left: number } | null = null;
   /** Holds one of the few turns to attack. */
   abstract readonly attacking: boolean;
 
@@ -184,12 +201,15 @@ export abstract class Enemy implements Fighter {
     this.animate(0);
   }
 
-  protected toHero(out = T) { return out.subVectors(this.arena.hero.pos, this.pos).setY(0); }
+  /** Whom it is after: the hero, or a light that lured it away. */
+  protected get prey(): { pos: THREE.Vector3; vel: THREE.Vector3 } { return this.bait ? { pos: this.bait.at, vel: STILL } : this.arena.hero; }
+  protected toHero(out = T) { return out.subVectors(this.bait?.at ?? this.arena.hero.pos, this.pos).setY(0); }
 
   hurt(hit: Hit) {
-    this.body.flash.value = settings.calm ? 0.25 : 0.6;
+    this.body.flash.value = settings.calm || hit.lingering ? 0.25 : 0.6;
     this.voice.hurt(hit);
     if (this.taste.grudge && hit.from && !hit.lingering) { const on = this.arena.prey.find((p) => p === hit.from); if (on) { this.grudge = { on, until: this.arena.time + this.taste.grudge }; this.mind = 0; } }
+    if (this.sheltered > 0.5 && !hit.lingering) this.arena.fx.impact(hit.at, { dir: hit.dir, surface: 'arcane', power: 0.5, floor: this.pos.y });
     this.shove.add(hit.shove);
     this.slanting.addScaledVector(hit.dir, 6.5 * Math.min(1.4, hit.power)).setY(0);
     if (hit.fatal) {
@@ -231,8 +251,12 @@ export abstract class Enemy implements Fighter {
   update(dt: number) {
     const { body } = this, { root } = body;
     body.flash.value = Math.max(0, body.flash.value - dt * 6);
-    body.outlined = damp(body.outlined, this.hunting ? 1 : 0, 6, dt); // a sleeper keeps its disguise
+    body.outlined = damp(body.outlined, this.hunting ? 1 + this.sheltered * 1.3 : 0, 6, dt); // a sleeper keeps its disguise
     if (this.health.dead) { this.gone ||= body.scatter(dt, floorAt); return; }
+    const real = dt;
+    this.dazed = Math.max(0, this.dazed - dt);
+    if (this.bait && (this.bait.left -= dt) <= 0 && !this.attacking && !this.warning) this.bait = null;
+    if (this.dazed > 0 && this.hunting && !this.attacking && !this.warning && !this.reeling) dt *= DAZED; // it lives more slowly, but is pushed about as ever
     this.age += dt;
     this.voice.update(dt);
     if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) { this.arena.fight.add(this); this.go('wake'); } }
@@ -246,22 +270,23 @@ export abstract class Enemy implements Fighter {
 
     // --- travel
     const { nimble, turning } = this.nature;
-    this.vel.x = damp(this.vel.x, this.want.x * this.pace, nimble, dt);
-    this.vel.z = damp(this.vel.z, this.want.z * this.pace, nimble, dt);
+    const pace = (this.pace * dt) / (real || 1);
+    this.vel.x = damp(this.vel.x, this.want.x * pace, nimble, dt);
+    this.vel.z = damp(this.vel.z, this.want.z * pace, nimble, dt);
     let x = this.vel.x + this.shove.x, z = this.vel.z + this.shove.z;
     if (!this.asleep) for (const o of this.arena.crowd) { // room for each other, without hard edges
       if (o === this) continue;
       const ex = this.pos.x - o.pos.x, ez = this.pos.z - o.pos.z, d = Math.hypot(ex, ez), m = this.radius + o.radius + 0.25;
       if (d < m && d > 1e-3) { const k = (((m - d) / m) * 7 * o.weight) / (this.weight + o.weight) / d; x += ex * k; z += ez * k; }
     }
-    this.shove.multiplyScalar(Math.exp(-8 * dt));
-    if (Math.abs(x) + Math.abs(z) > 1e-3) glide(this.pos, x * dt, z * dt, this.radius * 0.8, this.arena.prey.filter((p) => !p.down).map((p) => ({ x: p.pos.x, z: p.pos.z, r: p.radius })));
+    this.shove.multiplyScalar(Math.exp(-8 * real));
+    if (Math.abs(x) + Math.abs(z) > 1e-3) glide(this.pos, x * real, z * real, this.radius * 0.8, this.arena.prey.filter((p) => !p.down).map((p) => ({ x: p.pos.x, z: p.pos.z, r: p.radius })));
     this.unstick(dt);
-    this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 14, dt);
+    this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 14, real);
     if (this.face !== null) this.heading += wrap(this.face - this.heading) * (1 - Math.exp(-turning * dt));
     root.position.copy(this.pos);
     root.rotation.set(0, this.heading, 0);
-    this.rock(dt);
+    this.rock(real);
     this.animate(dt);
   }
 

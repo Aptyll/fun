@@ -63,6 +63,8 @@ export interface Blow {
   /** Fire and the like that keeps burning: it hurts, but nobody flinches or loses their footing. */
   lingering?: boolean;
   crit?: boolean;
+  /** Shows no flash, sparks and light of its own, because whoever deals it draws the whole effect. */
+  quiet?: boolean;
   /** Way the blow travels. Left out: from attacker to target. */
   dir?: THREE.Vector3;
   /** Middle of a blast. The target is pushed away from here instead of from the attacker. */
@@ -152,7 +154,7 @@ export class Combat {
       shove: away.multiplyScalar((blow.push ?? 0) / target.weight),
     };
     const apart = target.side === 'ally' || blow.from?.side === 'ally'; // the camera and the held action answer to the player's own blows only
-    this.fx.impact(at, { dir: hit.dir, surface: turned ? 'metal' : target.surface, tint: target.side === 'hero' ? HOSTILE : undefined, power: turned ? 0.7 : power, floor: target.pos.y, apart });
+    if (!blow.quiet || turned) this.fx.impact(at, { dir: hit.dir, surface: turned ? 'metal' : target.surface, tint: target.side === 'hero' ? HOSTILE : undefined, power: turned ? 0.7 : power, floor: target.pos.y, apart });
     if (target.side === 'prop') this.pause(0.015);
     else if (!apart && (hit.fatal || power >= 0.5)) this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.02 * power); // quick blows barely hold the action and small burns not at all, or fights stutter
     target.hurt?.(hit);

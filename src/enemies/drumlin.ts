@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import type { Blow, Hit, Prey } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { BLOCKERS, edgeDist } from '../world/layout';
@@ -6,7 +7,7 @@ import { Feet, type Model } from './body';
 import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const DRUMLIN: Nature = {
-  kind: 'drumlin', surface: 'ice', health: 46, damage: 13, radius: 0.55, height: 1.0, weight: 1.3, scale: 1.2, nimble: 7, turning: 9, menace: 0.32, skittish: true,
+  kind: 'drumlin', surface: 'ice', health: 46, damage: 22, radius: 0.55, height: 1.0, weight: 1.3, scale: 1.2, nimble: 7, turning: 9, menace: 0.32, skittish: true,
 };
 
 const AIM = 0.5, CURL = 0.85; // seconds: follows the hero, then the line stays where it is
@@ -55,7 +56,7 @@ export class Drumlin extends Enemy {
         break;
       case 'stalk': {
         this.face = facing;
-        this.wait -= dt;
+        this.wait -= dt * DIFFICULTY.tempo;
         if ((this.rethink -= dt) < 0) {
           this.rethink = 1 + rnd() * 1.6;
           this.range = 5 + rnd() * 2.2;
@@ -108,7 +109,8 @@ export class Drumlin extends Enemy {
     this.run += step;
     this.turn += step / (0.56 * this.body.root.scale.x);
     if ((this.trail += step) > 0.55) { this.trail = 0; fx.puff(pos.clone().setY(pos.y + 0.2), new THREE.Vector3(-way.x, 0.7, -way.z), 0.6, 0.7, SNOW); }
-    for (const hero of prey) if (!this.met.has(hero) && !hero.down && Math.hypot(hero.pos.x - x, hero.pos.z - z) < radius + hero.radius + 0.1) {
+    // as wide as its painted lane
+    for (const hero of prey) if (!this.met.has(hero) && !hero.down && Math.hypot(hero.pos.x - x, hero.pos.z - z) < radius + 0.125 + hero.radius * 0.5) {
       this.met.add(hero);
       const side = (hero.pos.x - x) * way.z - (hero.pos.z - z) * way.x > 0 ? 0.6 : -0.6; // thrown ahead and out of the line
       if (fight.strike(hero, { from: null, dir: new THREE.Vector3(way.x + way.z * side, 0, way.z - way.x * side), kind: 'roll', damage: this.damage, push: 9, power: 1.5 })) { this.stop(STRUCK, false); return; }

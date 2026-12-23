@@ -20,17 +20,20 @@ import { Galewing } from './galewing';
 import { Geodling } from './geodling';
 import { Gusts } from './gusts';
 import { Hazards } from './hazards';
+import { Lampwright } from './lampwright';
 import { Nightbloom } from './nightbloom';
 import { Padcroak } from './padcroak';
 import { Prismsnail } from './prismsnail';
 import { gather } from './prey';
 import { forget, reveal } from './reveal';
+import { Ruinbound } from './ruinbound';
 import { Rustling } from './rustling';
 import { Scrapjaw } from './scrapjaw';
+import { Shelter } from './shelter';
 
 /** Every enemy the game knows. Its model is public/models/enemies/<name>.glb. */
 const KINDS = {
-  rustling: Rustling, scrapjaw: Scrapjaw,
+  rustling: Rustling, scrapjaw: Scrapjaw, ruinbound: Ruinbound, lampwright: Lampwright,
   drumlin: Drumlin, floeguard: Floeguard,
   padcroak: Padcroak, nightbloom: Nightbloom,
   prismsnail: Prismsnail, geodling: Geodling,
@@ -53,6 +56,7 @@ export interface Spot { kind: Kind; x: number; z: number; /** Stronger, with a p
 const APART = 0.42; // seconds between two blows, long enough to dodge one and see the next
 const ASIDE = 9; // metres from the hero at which someone else's fight does not concern them
 const FORGET = 21; // metres from the fight at which enemies give up the chase
+const CLOSE = 20; // metres from where the hero starts: these fights must stand before the game begins
 const REST = 240; // seconds until a beaten fight fills again, once the hero is far away
 const PACK = 4; // from so many enemies on, a fight may bring forth an elite that is not planned
 const CHANCE = { first: 0.3, again: 0.65 }; // of that, on the first visit and when the place has filled again
@@ -64,10 +68,13 @@ interface Fight { plan: Encounter; level: number; /** Its level on the first vis
 export class Enemies {
   private fights: Fight[] = [];
   private readonly prey: Prey[] = []; // everyone who can be hurt now, the hero first
+  /** Fights further off, whose models still have to come. See `follow`. */
+  private waiting: { plan: Encounter; level: number }[] = [];
+  private shown = true;
   private models: Partial<Record<Kind, Model>> = {};
   private all: Enemy[] = [];
   private standing: Enemy[] = [];
-  private hazards: Hazards; private beams: Beams; private gusts: Gusts; private bars: Bars;
+  private hazards: Hazards; private beams: Beams; private gusts: Gusts; private shelter: Shelter; private bars: Bars;
   private light: EliteFx; private names: Names; private powers: Power[] = [];
   /** Decides about unplanned elites, 0 to 1. Tests and pictures set it to `() => 1`, so nothing comes by chance. */
   luck: () => number = Math.random;
@@ -87,11 +94,12 @@ export class Enemies {
     this.hazards = new Hazards(pipe, glow, fight, fx, warnings, this.prey);
     this.beams = new Beams(pipe, glow);
     this.gusts = new Gusts(pipe, glow);
+    this.shelter = new Shelter(pipe, glow);
     this.bars = new Bars(glow);
     this.light = new EliteFx(pipe, glow, fight, this.prey);
     this.names = new Names(camera);
     this.arena = {
-      hero, prey: this.prey, fight, fx, warnings, hazards: this.hazards, beams: this.beams, gusts: this.gusts, rnd: rng(4711), time: 0,
+      hero, prey: this.prey, fight, fx, warnings, hazards: this.hazards, beams: this.beams, gusts: this.gusts, shelter: this.shelter, rnd: rng(4711), time: 0,
       get crowd() { return own.standing; },
       turn: (e, lands, flies) => this.turn(e, lands, flies),
       join: (e, beside) => { this.add(e); const f = this.fights.find((f) => f.waves.some((w) => w.includes(beside))); if (f) { e.brace(f.company); f.waves.find((w) => w.includes(beside))!.push(e); } },
@@ -105,24 +113,46 @@ export class Enemies {
     return Object.fromEntries(await Promise.all(kinds.map(async (k) => [k, await loadModel(k)] as const)));
   }
 
-  /** Loads and places the enemies of a map. Call after the world is built, since props decide where they can walk. */
-  async enter(plans: Encounter[] = [], extra = 0) {
+  /** The fights a hero who starts at `from` can reach at once. The kinds that only stand further off are downloaded during play, so the game begins sooner. */
+  static close(plans: Encounter[] = [], from: { x: number; z: number }) { return plans.filter((p) => Math.hypot(p.at[0] - from.x, p.at[1] - from.z) < CLOSE); }
+
+  /** Loads and places the enemies of a map. Call after the world is built, since props decide where they can walk. With `from`, call `follow` once the game runs. */
+  async enter(plans: Encounter[] = [], extra = 0, from?: { x: number; z: number }) {
     this.clear();
-    this.models = { ...this.models, ...(await Enemies.fetch(plans)) };
-    this.fights = plans.map((plan) => this.fill(plan, (plan.level ?? 1) + extra));
+    this.models = { ...this.models, ...(await Enemies.fetch(from ? Enemies.close(plans, from) : plans)) };
+    for (const plan of plans) {
+      const level = (plan.level ?? 1) + extra;
+      if (plan.waves.flat().every((s) => this.models[s.kind])) this.fights.push(this.fill(plan, level)); else this.waiting.push({ plan, level });
+    }
   }
 
-  /** Scenes hide everyone for a while. */
+  /** Brings the fights `enter` left out. True when there were any, and they are placed. */
+  async follow() {
+    const { waiting } = this;
+    if (!waiting.length) return false;
+    for (let pause = 4; ; pause = Math.min(60, pause * 2)) {
+      const models = await Enemies.fetch(waiting.map((w) => w.plan)).catch(() => null); // a lost connection: try again later
+      if (this.waiting !== waiting) return false; // the hero has gone to another map
+      if (models) { this.models = { ...this.models, ...models }; break; }
+      await new Promise((done) => setTimeout(done, pause * 1000));
+    }
+    this.waiting = [];
+    for (const { plan, level } of waiting) this.fights.push(this.fill(plan, level));
+    this.show(this.shown);
+    return true;
+  }
+
   /** Those who are up and after somebody. */
   get awake() { return this.standing.filter((e) => e.hunting); }
 
-  show(on: boolean) { for (const e of this.all) e.body.root.visible = on; }
+  /** Scenes hide everyone for a while. */
+  show(on: boolean) { this.shown = on; for (const e of this.all) e.body.root.visible = on; }
 
   clear() {
     for (const p of this.powers) p.dispose();
     for (const e of this.all) e.dispose();
     this.powers = []; this.light.clear(); this.names.clear();
-    this.due = []; this.all = []; this.standing = []; this.fights = [];
+    this.due = []; this.all = []; this.standing = []; this.fights = []; this.waiting = [];
     this.hazards.clear();
     this.heat = 0; this.lastTurn = -1e9;
     forget();
@@ -159,6 +189,7 @@ export class Enemies {
   private turn(e: Enemy, lands: readonly number[] = [0.8], flies = false) {
     if (this.aside(e)) return true;
     const { time } = this.arena;
+    if (e.dazzled) return false;
     this.due = this.due.filter((b) => b.at > time && (b.flies || (b.by.attacking && !b.by.health.dead)));
     if (lands.some((s) => this.due.some((b) => Math.abs(b.at - time - s) < APART))) return false;
     // a party draws one more at once, but never more at the hero than there would be alone
@@ -174,6 +205,7 @@ export class Enemies {
     f.on = true;
     f.since = this.arena.time;
     f.waves.forEach((w, i) => { for (const e of w) this.stands(e, i <= f.wave); }); // a wide swing at this wave must not fell the next one in its sleep
+    for (const e of f.waves.slice(0, f.wave).flat()) e.rouse(); // whoever is left of an earlier wave comes along
     f.waves[f.wave].forEach((e, i) => e.rouse(i * 0.16 + (i ? this.arena.rnd() * 0.12 : 0), i === 0));
   }
 
@@ -198,7 +230,7 @@ export class Enemies {
       return;
     }
     if (d > FORGET) { this.rest(f); return; }
-    const alive = left(now), last = f.wave === f.waves.length - 1;
+    const last = f.wave === f.waves.length - 1, alive = left(last ? f.waves.flat() : now);
     if (!alive.length || (!last && alive.length === 1 && now.length > 2)) { // the next wave overlaps the last of this one
       f.wave++;
       if (last) { f.done = arena.time; f.on = false; this.onBeaten(f.plan); } else this.stir(f);
@@ -223,6 +255,7 @@ export class Enemies {
     this.names.update(t, this.standing, pos);
     this.beams.update();
     this.gusts.update(t);
+    this.shelter.update(dt, this.standing);
     this.bars.update(dt, this.standing);
     reveal(dt, this.standing, pos);
     const near = this.standing.reduce((n, e) => n + (e.hunting ? e.nature.menace * (e.elite ? 2 : 1) : 0), 0);

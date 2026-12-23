@@ -15,7 +15,7 @@ await page.evaluate(() => {
   window.empty = () => { for (const a of [...A.here]) A.go(a); };
   window.sheet = (n, cols, cell, each) => { const c = document.createElement('canvas'), g = c.getContext('2d'), v = document.querySelector('#view'); c.width = cols * cell; c.height = Math.ceil(n / cols) * cell; const s = Math.min(v.width, v.height); for (let i = 0; i < n; i++) { each(i); g.drawImage(v, (v.width - s) / 2, (v.height - s) / 2, s, s, (i % cols) * cell, Math.floor(i / cols) * cell, cell, cell); } return c.toDataURL('image/jpeg', 0.92); };
 });
-await page.evaluate(async () => { const { loadBlades } = await import('/src/items/art.ts'); fun.adventurers.figures[0].parts.blades = await loadBlades(); });
+await page.evaluate(async () => { const { loadLook } = await import('/src/items/art.ts'); fun.adventurers.figures[0].parts.blades = await loadLook('greatsword'); });
 const shots = {
   line: () => page.evaluate(() => { const v = document.querySelector('#view'); empty(); fun.hero.place(-5.5, 2, 0.5); ['wren', 'bram', 'pip', 'tobin'].forEach((id, i) => { come(id, -8.6 + i * 1.25 + (i > 1 ? 1.4 : 0), 2.4 - i * 0.35, 0.5); }); run(0.4, 0.42); run(1.2, 0.42); return v.toDataURL('image/jpeg', 0.92); }),
   tobin: () => page.evaluate((cell) => { empty(); const a = fun.adventurers, t = a.find('tobin'); a.p.lit = () => false; a.kept.told = 0; const p = { x: -40.6, z: -2.4, heading: -0.94, as: 'sit' }; a.come(t, p, p.heading); t.bound = p; fun.hero.root.visible = false; fun.hero.place(-40.7, -1.7, 0); run(3, 0.2); const pic = sheet(4, 2, cell * 1.5, (i) => run(0.7, [0.16, 0.16, 0.3, 0.8][i])); fun.hero.root.visible = true; return pic; }, cell),

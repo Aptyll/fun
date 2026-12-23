@@ -13,7 +13,7 @@ import type { Telegraph, Telegraphs } from '../world/telegraph';
 const SHELLS = 24, TRAIL = 14, POOLS = 16, PUFFS = 9;
 const BITE = 0.8; // seconds between the sting of standing in mist
 
-interface Shell { by: Fighter; from: THREE.Vector3; to: THREE.Vector3; start: number; time: number; damage: number; warning: Telegraph; radius: number }
+interface Shell { by: Fighter; from: THREE.Vector3; to: THREE.Vector3; start: number; time: number; damage: number; warning: Telegraph; radius: number; mist: boolean }
 interface Pool { by: Fighter; at: THREE.Vector3; radius: number; start: number; life: number; damage: number }
 
 const quads = (n: number, attrs: string[]) => {
@@ -61,22 +61,23 @@ export class Hazards {
     clouds.renderOrder = 1; bolts.renderOrder = 3;
   }
 
-  /** Throws a shell that lands `time` seconds from now, with its landing place warned from the start. */
-  lob(by: Fighter, from: THREE.Vector3, to: THREE.Vector3, time: number, radius: number, damage: number) {
+  /** Throws a shell that lands `time` seconds from now, with its landing place warned from the start. Without `mist` it is a spark that is gone when it lands. */
+  lob(by: Fighter, from: THREE.Vector3, to: THREE.Vector3, time: number, radius: number, damage: number, mist = true) {
     if (this.shells.length === SHELLS) return;
     to.y = floorAt(to.x, to.z);
-    this.shells.push({ by, from: from.clone(), to: to.clone(), start: U.uTime.value, time, damage, radius, warning: this.warnings.start({ shape: 'circle', radius }, to, 0, time) });
+    this.shells.push({ by, from: from.clone(), to: to.clone(), start: U.uTime.value, time, damage, radius, mist, warning: this.warnings.start({ shape: 'circle', radius }, to, 0, time) });
   }
 
   private land(s: Shell) {
     const { fight } = this;
-    sounds.play('enemy.scrapjaw.shell', { at: s.to });
-    this.fx.impact(s.to.clone().setY(s.to.y + 0.3), { dir: new THREE.Vector3(0, 1, 0), surface: 'arcane', power: 1.3, floor: s.to.y });
+    sounds.play(s.mist ? 'enemy.scrapjaw.shell' : 'enemy.lampwright.spark', { at: s.to });
+    this.fx.impact(s.to.clone().setY(s.to.y + 0.3), { dir: new THREE.Vector3(0, 1, 0), surface: 'arcane', power: s.mist ? 1.3 : 0.9, floor: s.to.y });
     for (const p of this.prey) if (s.warning.covers(p.pos, p.radius * 0.5)) {
       const dir = p.pos.clone().sub(s.to).setY(0);
-      fight.strike(p, { from: null, dir: dir.lengthSq() > 0.01 ? dir : undefined, damage: s.damage, kind: 'mortar', push: 4, power: 1.2 });
+      fight.strike(p, { from: null, dir: dir.lengthSq() > 0.01 ? dir : undefined, damage: s.damage, kind: s.mist ? 'mortar' : 'glint', push: 4, power: 1.2 });
     }
     for (const prop of fight.within('prop', s.to, s.radius)) fight.strike(prop, { from: null, dir: prop.pos.clone().sub(s.to), damage: s.damage, kind: 'mortar', power: 1 });
+    if (!s.mist) return;
     if (this.pools.length === POOLS) this.pools.shift();
     this.pools.push({ by: s.by, at: s.to, radius: s.radius * 0.95, start: this.time, life: 3.4, damage: s.damage * 0.16 });
   }

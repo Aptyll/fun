@@ -19,7 +19,7 @@ export const POWER = {
   /** After each of its attacks a ring runs out along the ground. Roll through it. */
   ringing: { glow: 0.55, radius: 7, width: 0.75, seconds: 1.05, share: 0.85 },
   /** The ground burns where it has walked. Don't let it draw a circle around you. */
-  smouldering: { step: 0.8, wide: 0.52, waits: 0.45, lasts: 4.2, share: 0.4, again: 0.7 },
+  smouldering: { step: 0.8, wide: 0.52, waits: 0.45, lasts: 4.2, share: 0.22, again: 0.7 },
   /** Lets out a burst at these shares of its health, and a last one after it falls. Back away in time. */
   brimming: { at: [0.75, 0.5, 0.25], radius: 3.1, last: 3.6, warn: 1.05, hold: 0.45, share: 1.5 },
   /** A line of light ties it to a companion, reaches out past both, and burns whoever stands in it. Fight from the side. Beat the companion and it snaps back. */
@@ -32,6 +32,8 @@ export const POWER = {
 const SUITS: Record<string, readonly PowerName[]> = {
   rustling: ['smouldering', 'ringing', 'tethered', 'brimming'],
   scrapjaw: ['ringing', 'drawing', 'brimming', 'tethered'],
+  ruinbound: ['drawing', 'brimming', 'ringing'], // too slow for a trail
+  lampwright: ['tethered', 'brimming'], // it lives by its companions
   drumlin: ['smouldering', 'tethered', 'ringing'],
   floeguard: ['drawing', 'ringing', 'brimming'],
   padcroak: ['ringing', 'brimming'],

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import type { Hit, Prey } from '../game/combat';
 import { floorAt } from '../game/ground';
 import type { Telegraph } from '../world/telegraph';
@@ -6,7 +7,7 @@ import { Feet, type Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const NIGHTBLOOM: Nature = {
-  kind: 'nightbloom', surface: 'petal', health: 105, damage: 12, radius: 0.65, height: 1.5, weight: 3.5, scale: 1.25, nimble: 5, turning: 4, menace: 0.42,
+  kind: 'nightbloom', surface: 'petal', health: 105, damage: 18, radius: 0.65, height: 1.5, weight: 3.5, scale: 1.25, nimble: 5, turning: 4, menace: 0.42,
 };
 
 const OPEN = 0.85, GAP = 1.05; // seconds to unfold, and between rings
@@ -65,7 +66,7 @@ export class Nightbloom extends Enemy {
         break;
       case 'stalk': {
         this.face = facing;
-        this.wait -= dt;
+        this.wait -= dt * DIFFICULTY.tempo;
         const far = THREE.MathUtils.clamp((d - 4) * 0.7, -0.8, 1);
         this.travel(Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * 0.5 * (1 - Math.abs(far))).addScaledVector(to, far), d > 8 ? 3.4 : 1.9);
         if (hero.down) { this.wait = 1; break; }
@@ -128,7 +129,7 @@ export class Nightbloom extends Enemy {
     const { prey, fight, time } = this.arena;
     for (const r of this.rings) for (const p of prey) if (!r.hit.has(p) && Math.abs(p.pos.y - this.pos.y) < 0.8 && r.warning.covers(p.pos, 0) && !p.safe) {
       r.hit.add(p);
-      fight.strike(p, { from: this, kind: 'ring', damage: this.damage * 0.8, push: 4, power: 1.1 });
+      fight.strike(p, { from: this, kind: 'ring', damage: this.damage * 0.35, push: 4, power: 1.1 });
     }
     this.rings = this.rings.filter((r) => time < r.end);
   }

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { CanyonPlan } from '../../world/canyon';
 import type { Lamp } from '../../world/dress';
-import { edgeDist, fbm2, type Layout, pathDist, type P2, smooth } from '../../world/layout';
+import { rimDist as edgeDist, fbm2, type Layout, pathDist, type P2, smooth } from '../../world/layout';
+import { LOWER, SHELF, shelfHead } from './shelfplan';
 import type { GlowPool, SunPool } from '../../world/light';
 
 // The garden is drawn on its own axes, turned to match the paving: u runs right along the terraces, v runs toward the camera.
@@ -11,7 +12,8 @@ const CA = Math.cos(TURN), SA = Math.sin(TURN);
 export const at = (u: number, v: number): P2 => [u * CA + v * SA, -u * SA + v * CA];
 export const uv = (x: number, z: number): P2 => [x * CA - z * SA, x * SA + z * CA];
 
-export const UPPER = 1.3, LOWER = -1.0;
+export const UPPER = 1.3;
+export { LOWER };
 /** Water stands this far below the terrace it lies on. */
 const SUNK = 0.12;
 
@@ -99,7 +101,7 @@ function dip(p: Pool, x: number, z: number, u: number, v: number, off: number): 
 }
 
 /** Terraces, stairs, pool beds and the hump under the bridge. Replaces the rolling ground of the wild maps. */
-function relief(x: number, z: number): number {
+export function land(x: number, z: number): number {
   const [u, v] = uv(x, z), base = level(u, v), off = smooth(0.2, 4, pathDist(x, z)); // 0 on paving, 1 away from it
   let h = base + off * (0.02 + 0.10 * fbm2(x * 0.3, z * 0.3, 302));
   for (const p of POOLS) if (p.y === base) h -= dip(p, x, z, u, v, off) * p.depth;
@@ -108,6 +110,8 @@ function relief(x: number, z: number): number {
   if (Math.abs(v - BRIDGE.v) < 1.45 && Math.abs(u - BRIDGE.u) < 3.4) h = bridgeRise(u - BRIDGE.u) - 0.06;
   return h;
 }
+/** The garden's own ground, made level where the stair to the hidden shelf begins. */
+const relief = (x: number, z: number) => { const h = land(x, z); return h + (LOWER + 0.02 - h) * shelfHead(x, z); };
 
 const path = (w: number, ...pts: P2[]) => ({ w, pts: pts.map(([u, v]) => at(u, v)) });
 const TELE = at(8.7, -0.6), PLAZA = at(-34, 0);
@@ -127,7 +131,7 @@ export const LAYOUT: Layout = {
     path(1.6, [-9, 11.2], [-12, 13.4], [-22, 14.2], [-32, 14.2], [-38, 13.2]),
     path(1.6, [-9, 1.5], [-9, 4.9]), path(1.6, [-38, 5], [-38, 7]),
   ],
-  relief,
+  relief, ledges: [SHELF],
 };
 
 const lamp = (u: number, v: number, turn: number): Lamp => { const [x, z] = at(u, v); return [x, z, turn]; };

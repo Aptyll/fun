@@ -37,6 +37,8 @@ export class Sky {
   readonly weather: Readonly<typeof now> = now;
   /** The last word on light and weather, for scenes: may change both in place. Called every frame while set. */
   touch: ((mood: FullMood, weather: typeof now) => void) | null = null;
+  /** What lies over a map for a long time, such as a village without its light. Runs before `touch`. */
+  veil: ((mood: FullMood) => void) | null = null;
   private hours: { name: string; mood: FullMood; hold: number; turn: number }[];
   private spells: Partial<Record<Weather, Spell>>;
   private time = asked.get('time');
@@ -121,6 +123,7 @@ export class Sky {
     at.from = h.name; at.to = next.name; at.k = k;
     mixMood(live, h.mood, next.mood, k);
     this.cloud();
+    this.veil?.(live);
     this.touch?.(live, now);
   }
 

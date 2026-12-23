@@ -5,7 +5,7 @@ import type { Model } from './body';
 import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const GALEWING: Nature = {
-  kind: 'galewing', surface: 'metal', health: 62, damage: 14, radius: 0.6, height: 2, weight: 1.6, scale: 1.1, nimble: 3.5, turning: 6, menace: 0.34,
+  kind: 'galewing', surface: 'metal', health: 62, damage: 17, radius: 0.6, height: 2, weight: 1.6, scale: 1.1, nimble: 3.5, turning: 6, menace: 0.34,
 };
 
 const LIFT = 0.85, AIM = 0.55, WIND = 7.6, OPEN = 0.36; // wings go up, follows the hero until AIM, then a gust this far and this wide

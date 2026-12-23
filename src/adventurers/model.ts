@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loadBlades } from '../items/art';
+import { loadLook } from '../items/art';
 import type { RigData } from '../hero/rig';
 import { kit, type Kit } from '../world/assets';
 import { url } from '../world/files';
@@ -24,7 +24,7 @@ export function loadParts(): Promise<Parts> {
     const dressed = { abyss: true, hero: true };
     const [k, plain, rig] = await Promise.all([
       kit(EMBERBLADE_MODEL, { ...dressed, color: DYE, fragHead: 'uniform vec3 uCloth, uPlate;' }, 4, true), kit(EMBERBLADE_MODEL, dressed, 4, true),
-      fetch(url(`models/${EMBERBLADE_MODEL}.json`)).then((r) => r.json() as Promise<RigData>), 
+      fetch(url(`models/${EMBERBLADE_MODEL}.json`)).then((r) => r.json() as Promise<RigData>),
     ]);
     return { geo: together(k, rig), sword: k.geo.sword, mat: k.mat, steel: plain.mat, rig, blades: null };
   })();
@@ -33,7 +33,7 @@ export function loadParts(): Promise<Parts> {
 }
 
 /** Fetches the blades. Called once somebody is about to be seen, because the first visit waits for nothing it does not need. */
-export const arm = (p: Parts) => loadBlades().then((k) => { p.blades = k; });
+export const arm = (p: Parts) => loadLook('greatsword').then((k) => { p.blades = k; });
 
 const ease = (lo: number, hi: number, v: number) => { const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 
