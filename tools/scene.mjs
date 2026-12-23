@@ -13,7 +13,7 @@ page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 page.on('console', (m) => { if (m.type() === 'error') console.log('[error]', m.text().slice(0, 1200)); });
 await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${name === 'ending' ? '&map=glasswood' : ''}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
-await page.addStyleTag({ content: '#stage *, #stage { transition: none !important; } #health, #skills { visibility: hidden; }' });
+await page.addStyleTag({ content: '#stage *, #stage { transition: none !important; } #hud { visibility: hidden; }' });
 const length = await page.evaluate(async (name) => {
   const { fun } = window;
   await fun.quests?.everyone();
