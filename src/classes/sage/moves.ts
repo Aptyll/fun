@@ -2,27 +2,28 @@ import type { Attack } from '../../hero/attacks';
 import { REST } from '../../hero/moves';
 import { clip, pose, type Clip } from '../../hero/pose';
 
-// The Lantern Sage's stances, moves and numbers. The crook is held in the right hand with its bend turned forward, so the lamp hangs where the light goes.
+// The Lantern Sage's stances, moves and numbers. The staff is held in the right hand.
 // Everything is cast with the legs free: a lamp bearer keeps walking.
 
-const AHEAD = [-0.92, 0, -0.4]; // which way the crook's flat faces when its bend points ahead
+// Which way the flat of the staff faces. With its bend ahead it is a mere line to anyone in front or behind, so while nothing is cast it opens to his right and its outline shows.
+const AHEAD = [-0.92, 0, -0.4], OUT = [-0.6, 0, -0.8];
 
 /** At rest: the crook stands beside the right foot like a walking staff. */
 export const SAGE_REST = pose({
   hip: [-0.02, -0.02, 0], hipR: [0, -0.1, 0.02], spine: [0.01, 0.06, -0.03], head: [0.0, 0.06, 0],
   footL: [0.02, 0, 0.09, 0, 0.16], footR: [-0.03, 0, -0.05, 0, -0.32],
-  grip: [-0.42, 1.12, 0.24], blade: [-0.03, 1, 0.04], flat: AHEAD, free: [0.36, 0.92, 0.12], two: 0, elbow: [0.12, 0.05],
+  grip: [-0.42, 1.12, 0.24], blade: [-0.03, 1, 0.04], flat: OUT, free: [0.36, 0.92, 0.12], two: 0, elbow: [0.12, 0.05],
 }, REST);
 
 /** In a fight: side on, the lamp held forward, the open hand gathering light. */
 export const SAGE_GUARD = pose({
   hip: [0, -0.1, -0.02], hipR: [0.04, -0.4, 0], spine: [0.08, -0.05, 0], head: [0.03, 0.36, 0],
   footL: [0.03, 0, 0.26, 0, 0.1], footR: [-0.06, 0, -0.24, 0.1, -0.62],
-  grip: [-0.34, 1.2, 0.32], blade: [0.08, 0.93, 0.34], flat: AHEAD, free: [0.34, 1.2, 0.36], two: 0, elbow: [0.18, 0.12], knees: 0.1,
+  grip: [-0.34, 1.2, 0.32], blade: [0.08, 0.93, 0.34], flat: OUT, free: [0.34, 1.2, 0.36], two: 0, elbow: [0.18, 0.12], knees: 0.1,
 }, SAGE_REST);
 
 /** Running: the lamp goes ahead and lights the way. The crook hangs from the chest, which leans forward, so here it leans back. */
-export const SAGE_RUN = pose({ grip: [-0.43, 1.14, 0.12], blade: [-0.2, 0.97, -0.1], flat: AHEAD, two: 0, elbow: [0.2, 0] }, SAGE_REST);
+export const SAGE_RUN = pose({ grip: [-0.43, 1.14, 0.12], blade: [-0.2, 0.97, -0.1], flat: OUT, two: 0, elbow: [0.2, 0] }, SAGE_REST);
 
 /** The lamp is drawn back over the shoulder and flicked forward; its light flies on. */
 const mote = clip('mote', SAGE_GUARD, [
@@ -51,6 +52,16 @@ const gleam = clip('gleam', glint.keys[glint.keys.length - 1].p, [
   [0.46, { hip: [0, -0.26, 0.1], spine: [0.33, 0.05, 0] }],
   [0.8, { hip: [0, -0.1, -0.02], hipR: [0.04, -0.4, 0], spine: [0.08, -0.05, 0], head: [0.03, 0.36, 0], grip: [-0.34, 1.2, 0.32], blade: [0.08, 0.93, 0.34], two: 0, free: [0.34, 1.2, 0.36], footL: [0.03, 0, 0.46, 0, 0.1], footR: [-0.06, 0, -0.04, 0.1, -0.62], knees: 0.1 }],
 ], { free: 0.47, layered: true, strikes: [0.33] });
+
+/** A heavy lamp cannot be flicked: both hands swing it round from behind the hip, and its light flies on when it stops. */
+const toss = clip('toss', SAGE_GUARD, [
+  [0, {}],
+  [0.15, { hip: [-0.06, -0.2, -0.1], hipR: [0.06, -0.85, 0], spine: [0.04, -0.5, 0.06], head: [0, 0.95, 0], grip: [-0.44, 1.14, -0.02], blade: [-0.62, 0.66, -0.42], two: 1, footR: [-0.1, 0, -0.34, 0.2, -0.7], knees: 0.16 }],
+  [0.2, { grip: [-0.46, 1.12, -0.05], blade: [-0.66, 0.6, -0.45] }],
+  [0.3, { hip: [0.02, -0.22, 0.1], hipR: [0.12, -0.05, 0], spine: [0.2, 0.3, -0.04], head: [-0.06, -0.1, 0], grip: [-0.1, 1.24, 0.6], blade: [-0.02, 0.6, 0.8], footL: [0.06, 0, 0.5, 0, 0.1], footR: [-0.08, 0, -0.26, 0.45, -0.5], knees: 0.14, travel: 0.14 }],
+  [0.42, { hipR: [0.1, 0.12, 0], spine: [0.18, 0.44, -0.05], grip: [0.02, 1.2, 0.54], blade: [0.34, 0.72, 0.6] }],
+  [0.78, { hip: [0, -0.1, -0.02], hipR: [0.04, -0.4, 0], spine: [0.08, -0.05, 0], head: [0.03, 0.36, 0], grip: [-0.34, 1.2, 0.32], blade: [0.08, 0.93, 0.34], two: 0, free: [0.34, 1.2, 0.36], footL: [0.03, 0, 0.36, 0, 0.1], footR: [-0.06, 0, -0.12, 0.1, -0.62], knees: 0.1 }],
+], { free: 0.44, layered: true, strikes: [0.3] });
 
 /** The crook goes up, and its foot comes down on the stones. */
 const flare = clip('flare', SAGE_GUARD, [
@@ -98,7 +109,7 @@ const beacon = clip('beacon', SAGE_GUARD, [
   [0.86, { hip: [0, -0.1, -0.02], hipR: [0.04, -0.4, 0], spine: [0.08, -0.05, 0], head: [0.03, 0.36, 0], grip: [-0.34, 1.2, 0.32], blade: [0.08, 0.93, 0.34], free: [0.34, 1.2, 0.36], footR: [-0.06, 0, -0.24, 0.1, -0.62], knees: 0.1 }],
 ], { free: 0.5, layered: true, strikes: [0.3] });
 
-export const SAGE_CLIPS = { mote, glint, gleam, flare, lightstep, beam, haven, beacon } satisfies Record<string, Clip>;
+export const SAGE_CLIPS = { mote, glint, gleam, toss, flare, lightstep, beam, haven, beacon } satisfies Record<string, Clip>;
 type Own = keyof typeof SAGE_CLIPS;
 
 /** What each does to one enemy it reaches, for one beat. `reach` is how far around its light counts; how lights fly and where they go is in craft.ts. */
@@ -106,6 +117,7 @@ export const SAGE_ATTACKS: Partial<Record<Own, Attack>> = {
   mote: { damage: 0.8, reach: 0.34, ahead: 0, arc: Math.PI, push: 1.6, power: 0.9, range: 12, pace: 0.86 },
   glint: { damage: 0.8, reach: 0.34, ahead: 0, arc: Math.PI, push: 1.6, power: 0.9, range: 12, pace: 0.86 },
   gleam: { damage: 1.35, reach: 1.9, ahead: 0, arc: Math.PI, push: 4, power: 1.45, range: 12, pace: 0.6, closes: true },
+  toss: { damage: 1.05, reach: 1.6, ahead: 0, arc: Math.PI, push: 4, power: 1.3, range: 12, pace: 0.6 },
   flare: { damage: 1.5, reach: 4.2, ahead: 0, arc: Math.PI, push: 9, power: 1.6, turns: false, pace: 0.5 },
   lightstep: { damage: 0.9, reach: 1.1, ahead: 0, arc: Math.PI, push: 2, power: 1.1, range: 8, placed: true },
   beam: { damage: 0.62, reach: 8.5, ahead: 0, arc: 0.2, push: 3.4, power: 0.5, range: 10, pace: 0.35 },
@@ -113,6 +125,6 @@ export const SAGE_ATTACKS: Partial<Record<Own, Attack>> = {
 };
 /** As in hero/attacks.ts: seconds between uses, and speed compared with the keyframes. */
 export const SAGE_WAIT: Partial<Record<Own, number>> = { flare: 6, lightstep: 7, beam: 6, haven: 11, beacon: 15 };
-export const SAGE_TEMPO: Partial<Record<Own, number>> = { mote: 1.15, glint: 1.15, gleam: 1.15, flare: 1.15 };
+export const SAGE_TEMPO: Partial<Record<Own, number>> = { mote: 1.15, glint: 1.15, gleam: 1.15, toss: 1.15, flare: 1.15 };
 
 export type SageForm = 'farlight' | 'afterglow' | 'decoy' | 'daybreak' | 'sweeping' | 'lens' | 'mirror' | 'resting' | 'string' | 'longwatch' | 'lamptrail';

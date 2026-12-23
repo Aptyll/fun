@@ -3,7 +3,7 @@ import { sounds } from '../audio/ambience/sources';
 import type { Assets, Kit } from './assets';
 import { block, BLOCKERS, edgeDist, heightAt, ledgeAt, OUTLINE, type P2, pathDist, rimDist, rng, TELEPORTER } from './layout';
 import { twin } from '../render/material';
-import { instanced, place, type Placement } from './scatter';
+import { instanced, place, type Placement, welded } from './scatter';
 
 /** x, z, facing */
 export type Lamp = [number, number, number];
@@ -122,9 +122,15 @@ export class Dresser {
     });
   }
 
-  build(): THREE.Group {
+  /** `weld`: kits whose models stand here only once or a few times. They become one mesh for each half of the map. */
+  build(weld: Kit[] = []): THREE.Group {
     this.stop(this.bag.get(this.A.stone) ?? {});
     const root = new THREE.Group();
+    for (const k of weld) {
+      const all = Object.entries(this.bag.get(k) ?? {}).flatMap(([n, list]) => list.map(({ m }) => ({ geo: k.geo[n], m })));
+      this.bag.delete(k);
+      for (const half of [all.filter((p) => p.m.elements[12] < 0), all.filter((p) => p.m.elements[12] >= 0)]) if (half.length) root.add(welded(half, k.mat));
+    }
     for (const [k, b] of this.bag) for (const [n, list] of Object.entries(b)) { const g = instanced(k.geo[n], k.mat, list, { cell: k === this.caps ? 50 : 22 }); g.name = n; root.add(g); }
     if (this.single.length) root.add(...this.single);
     return root;

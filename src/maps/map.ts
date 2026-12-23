@@ -11,7 +11,9 @@ import type { Layout } from '../world/layout';
 import type { GlowPool, SunPool } from '../world/light';
 import type { GroundPaint, Rect } from '../world/terrain';
 import type { TracePlan } from '../lore/traces';
+import type { Haunt } from '../social/haunts';
 import type { VillageDef } from '../village/plan';
+import type { Village } from '../village/village';
 import type { WildlifePlan } from '../wildlife';
 
 /** Every colour and light level that gives a map its weather and time of day. */
@@ -118,10 +120,12 @@ export interface MapDef {
   veil?: number;
   /** A village that sleeps until its great lamp burns. */
   village?: VillageDef;
+  /** Places to sit, warm up or stop for a talk, for adventurers and villagers. See src/social/haunts.ts. */
+  haunts?: Haunt[];
   /** Everything specific to the map. Runs after the ground and paving exist. */
   build(A: Assets): THREE.Object3D[];
   /** Extra objects for the glow layer, drawn after the mist: water, falls, light. `pipe.soft` holds the finished world's depth and colour. */
   air?(A: Assets, pipe: Pipeline): THREE.Object3D[];
-  /** Called every frame with the hero's position and the current light and weather. */
-  live?(dt: number, hero: THREE.Vector3, sky: Sky): void;
+  /** Called every frame with the hero's position, the current light and weather, and the village if there is one. */
+  live?(dt: number, hero: THREE.Vector3, sky: Sky, village: Village | null): void;
 }

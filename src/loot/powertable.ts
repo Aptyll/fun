@@ -3,7 +3,7 @@ import type { Kind, Slot } from './items';
 import { MAKEPOWERS, type Make, type MakePowerId } from './maketable';
 
 export type PowerId = 'wave' | 'spark' | 'gather' | 'wake' | 'riposte' | 'answer' | 'lastlight' | 'lamp' | 'kindling' | 'measure'
-  | 'suns' | 'bell' | 'swallows' | 'hush' | 'glass' | 'road' | 'oak' | 'leaves' | 'farsight' | 'wren' | 'plough' | MakePowerId;
+  | 'suns' | 'bell' | 'swallows' | 'hush' | 'glass' | 'road' | 'oak' | 'leaves' | 'farsight' | 'wren' | 'plough' | 'stray' | 'rounds' | 'corner' | MakePowerId;
 export interface PowerInfo {
   slot: Slot;
   /** Set for the signature power of a legendary item: the one kind that carries it. What it does is in legends.ts. */ kind?: Kind;
@@ -35,6 +35,9 @@ export const LEGEND = {
   farsight: { from: 5, full: 10, damage: 0.6 },
   wren: { each: 0.04, most: 8, rest: 0.5 },
   plough: { damage: 0.9, range: 2.8 },
+  stray: { apart: 4.5, damage: 0.45 },
+  rounds: { sooner: 0.3 },
+  corner: { still: 1, damage: 0.25, armour: 30, range: 2.2 },
 };
 export const POWERS: Record<PowerId, PowerInfo> = {
   ...MAKEPOWERS,
@@ -54,6 +57,9 @@ export const POWERS: Record<PowerId, PowerInfo> = {
   farsight: { slot: 'blade', kind: 'longbow', legend: 'Far Lamplight', lore: 'Seen from the hill, it was enough to walk toward.', text: (s) => `The further a foe is from you, the harder you hit: from ${LEGEND.farsight.from} metres on, up to ${pc(LEGEND.farsight.damage * s)} more damage at ${LEGEND.farsight.full}.` },
   wren: { slot: 'blade', kind: 'shortbow', legend: 'The Wren', lore: 'Smallest of the choir, and first to sing.', text: (s) => `Each blow you land on the move makes you attack ${pc(LEGEND.wren.each * s)} faster, up to ${LEGEND.wren.most} times. Standing still lets it go.` },
   plough: { slot: 'blade', kind: 'greatbow', legend: 'The Ploughshare', lore: 'It was a better tool than it had been a weapon.', text: (s) => `The last arrow of each chain and your ${called('ahead')} burst where they strike, dealing ${pc(LEGEND.plough.damage * s)} damage around the foe.` },
+  stray: { slot: 'blade', kind: 'crook', legend: 'The Ninety-Nine', lore: 'They were safe on the hill, so it went out for the one.', text: (s) => `Foes with no other foe within ${LEGEND.stray.apart} metres take ${pc(LEGEND.stray.damage * s)} more damage from you.` },
+  rounds: { slot: 'blade', kind: 'hoopstaff', legend: 'The Evening Round', lore: 'One lamp after another, down the whole street.', text: (s) => `Each attack that lands brings your abilities back ${+(LEGEND.rounds.sooner * s).toFixed(2)} seconds sooner.` },
+  corner: { slot: 'blade', kind: 'lamppost', legend: 'The Corner Light', lore: 'You could always see the door from there.', text: (s) => `Stand your ground for ${LEGEND.corner.still} second and light gathers around you: ${pc(LEGEND.corner.damage * s)} more damage and ${Math.round(LEGEND.corner.armour * s)} armour, until you walk away.` },
   hush: { slot: 'cloak', kind: 'cloak', legend: 'The Long Autumn', lore: 'For a moment, not one leaf touched the ground.', text: (s) => `Dodge through a blow and the world slows for ${tenth(LEGEND.hush.seconds * s)} seconds, while you do not. Ready every ${LEGEND.hush.wait} seconds.` },
   glass: { slot: 'mail', kind: 'mail', legend: 'Lampglass', lore: 'Made to keep the wind off a small flame.', text: (s) => `Every ${LEGEND.glass.blows} blows you land build a shell of glass. It takes one hit for you, then bursts for ${pc(LEGEND.glass.damage * s)} damage.` },
   road: { slot: 'keepsake', kind: 'lantern', legend: 'The Lamp Road', lore: 'Nobody should have to travel in the dark.', text: (s) => `Your ${called('around')}, ${called('arrive')} and ${called('ahead')} leave a lamp where you stand, up to ${LEGEND.road.most}. Light runs between them and burns what it touches for ${pc(LEGEND.road.damage * s)} damage twice a second.` },

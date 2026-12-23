@@ -23,7 +23,7 @@ A material of its own for the bridge comes from the land's `dress.stone` (kit `b
 | `src/world/causeway.ts` | The bridge, its ground, its light, and the mist at its end. Distances are in `MIST` |
 | `src/game/crossing.ts` | Which bridges a land has; leads the hero into the mist and ashore |
 | `src/ui/mist.ts` | The mist over the picture. The browser's compositor moves it, so it doesn't stop while the next land is built |
-| `src/main.ts`, `jump` | Changes the land. With a crossing it uses the mist, otherwise the loading screen |
+| `src/game/portals.ts`, `cross` | Changes the land, behind the mist instead of the loading screen |
 
 The next land's files are fetched when the hero comes within 26 m of a bridge. If they can't be loaded, the hero walks back out of the mist.
 

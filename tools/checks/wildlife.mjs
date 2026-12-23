@@ -15,6 +15,19 @@ export default {
     if (up < flock.birds.length) return `Only ${up} of ${flock.birds.length} birds took off with the hero among them`;
     if (down < flock.birds.length) return `Only ${down} of ${flock.birds.length} birds had landed after 40 seconds`;
   },
+  'birds frightened while they come down fly off at their own speed': () => {
+    const { wildlife: life } = places.world, at = fun.U.uHero.value, flock = life.flocks[0];
+    if (!flock) return;
+    let t = 5000, fastest = 0;
+    const step = () => { life.update((t += 1 / 60)); for (const b of flock.birds) fastest = Math.max(fastest, b.vel.length()); };
+    at.copy(flock.birds[0].at); for (let i = 0; i < 90; i++) step();
+    at.set(500, 0, 500);
+    for (let i = 0; i < 3600 && !flock.birds.some((b) => b.doing === 'land' && b.wait <= 0 && b.at.y < b.spot.y + 1.5); i++) step();
+    at.copy(flock.birds.find((b) => b.doing === 'land')?.spot ?? at);
+    for (let i = 0; i < 300; i++) step();
+    at.copy(fun.hero.pos);
+    if (fastest > 14) return `A ${flock.kind} flew at ${fastest.toFixed(0)} m a second`;
+  },
   'animals never leave the ground or stand inside things': () => {
     const { world, layout } = places, life = world.wildlife, at = fun.U.uHero.value;
     let t = 2000, x = world.map.spawn.x, z = world.map.spawn.z, way = 0, wrong = '';

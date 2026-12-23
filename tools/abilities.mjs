@@ -2,7 +2,7 @@
 // Usage: node tools/abilities.mjs [--class=wayfinder|sage] [--cell=480] [--zoom=0.42] [--steps=4] [--quiet] [whirl | sweep | guard ...]   (needs playwright and a build; it serves dist/ itself unless given --url)
 import { builtGame, flags, names, openBrowser, openGame, savePicture } from './lib/game.mjs';
 // --steps shows the ability as if that many steps had been taken (0 to 4), and --quiet keeps the enemies asleep, so no warnings lie over the picture.
-// `acts`: [second, move, metres away]. Everything points along the road, away from the camera's left.
+// `acts`: [second, move, metres away]. `back`: from when he walks backwards for a while. Everything points along the road, away from the camera's left.
 const SETS = {
   whirl: { acts: [[0, 'whirl']], times: [0.08, 0.2, 0.32, 0.46] },
   leap: { acts: [[0, 'leap', 3]], times: [0.4, 0.55, 0.7, 1.0] },
@@ -20,6 +20,9 @@ const SETS = {
   star: { acts: [[0, 'star', 4]], times: [0.3, 0.75, 1.06, 1.16, 1.24, 1.4, 1.7, 2.3], ahead: 3, zoom: 0.62 },
   shower: { acts: [[0, 'star', 4]], times: [0.7, 1.06, 1.3, 1.6, 1.9, 2.4], ahead: 3, zoom: 0.7 },
   draw: { acts: [[0, 'star', 4]], times: [0.4, 0.7, 1.0, 1.2], ahead: 3, zoom: 0.62 },
+  watchfire: { acts: [[0, 'watchfire'], [0.7, 'attack'], [1.0, 'attack']], times: [0.1, 0.17, 0.24, 0.4, 0.95, 1.02, 1.3, 2.4], zoom: 0.5 },
+  twin: { acts: [[0, 'watchfire'], [0.7, 'attack']], times: [0.17, 0.24, 0.5, 0.95], zoom: 0.55 },
+  homefire: { acts: [[0, 'watchfire'], [1.2, 'watchfire']], times: [0.6, 1.24, 1.3, 1.36], back: 0.35, zoom: 0.62, ahead: 0 },
   charge: { acts: [[0, 'roll']], times: [0.12, 0.22, 0.34, 0.5] },
   escape: { acts: [[0, 'roll']], times: [0.15, 0.22, 0.32, 0.45], dodged: 0.1 },
 };
@@ -66,7 +69,8 @@ for (const n of names.length ? names : Object.keys(SHOWN)) {
   const data = await page.evaluate(({ id, S, cell, zoom, t0, steps, quiet }) => {
     const { hero, enemies, fight, combat, warnings, U, THREE } = fun, still = new THREE.Vector3(), H = -1.9, x = -9, z = 3;
     enemies.clear(); combat.clear();
-    hero.forms.fill({ earned: 1e9 }); { const a = hero.forms.list.find((o) => o.forms.some((f) => f.id === id)); if (a) hero.forms.take(a.role, id); }
+    hero.forms.fill({ earned: 1e9 });
+    { const a = hero.forms.all.find((o) => o.move === id || o.forms.some((f) => f.id === id)); hero.forms.put(a.move); if (a.move !== id) hero.forms.take(a.role, id); }
     if (steps) hero.forms.lit = () => steps; else delete hero.forms.lit;
     hero.place(x, z, H);
     const foes = [[-2.6, 0.5], [-3.6, -1.2], [-1.2, 3.2], [2.6, -1.6], [-4.4, 1.6]].map(([dx, dz]) => S.far ? [dx - 3, dz + (dx > 0 ? 6 : -1)] : [dx, dz]).map(([dx, dz]) => enemies.spawn('rustling', x + dx, z + dz));
@@ -75,7 +79,7 @@ for (const n of names.length ? names : Object.keys(SHOWN)) {
     const cols = S.times.length > 4 ? S.times.length / 2 : S.times.length;
     c.width = cols * cell; c.height = S.times.length > 4 ? cell * 2 : cell;
     let now = -0.8, shot = 0, dodged = false, struck = false;
-    const on = new THREE.Vector3(Math.sin(H), 0, Math.cos(H));
+    const on = new THREE.Vector3(Math.sin(H), 0, Math.cos(H)), off = on.clone().negate();
     while (shot < S.times.length) {
       const dt = 1 / 60; now += dt;
       const t = t0 + now;
@@ -84,7 +88,7 @@ for (const n of names.length ? names : Object.keys(SHOWN)) {
       if (S.dodged && !dodged && now > S.dodged) { dodged = true; fight.strike(hero, { from: foes[0], damage: 5, kind: 'test' }); }
       if (S.struck && !struck && now > S.struck) { struck = true; fight.strike(hero, { from: foes[0], damage: 5, kind: 'test' }); }
       U.uTime.value = t;
-      warnings.update(t); combat.update(dt, t); hero.update(dt, t, S.walk && now > 0 ? on : still); enemies.update(dt, t);
+      warnings.update(t); combat.update(dt, t); hero.update(dt, t, S.walk && now > 0 ? on : S.back && now > S.back && now < 1.15 ? off : still); enemies.update(dt, t);
       if (now >= S.times[shot]) { fun.frame(hero.pos.x + (S.ahead ?? 1.2) * Math.sin(H), hero.pos.z + (S.ahead ?? 1.2) * Math.cos(H), S.zoom ?? zoom, t); g.drawImage(document.querySelector('#view'), (shot % cols) * cell, Math.floor(shot / cols) * cell); shot++; }
     }
     hero.forms.fill(null);

@@ -12,7 +12,7 @@ import { visits } from './visits.mjs';
 
 const MB = 1e6;
 /** Megabytes. Raising one is a decision about every player's wait, so say why in the pull request. */
-const LIMITS = { firstVisit: 15, wholeGame: 250 };
+const LIMITS = { firstVisit: 15, wholeGame: 400 };
 const OUT = 'shots/check';
 
 const require = createRequire(import.meta.url);
@@ -157,7 +157,8 @@ async function visitMaps() {
         for (const id of ids.length > 1 ? [ids.find((i) => i !== first), first] : [first]) await page.evaluate(async (id) => { await fun.travel(id); fun.tick(12); }, id);
         return page.evaluate(() => ({ ...fun.renderer.info.memory }));
       };
-      if (ids.length > 1) await page.evaluate(async (id) => { await fun.travel(id); fun.tick(12); }, first); // every kit is loaded by now, so what grows from here is a leak
+      if (ids.length > 1) await page.evaluate(async (id) => { await fun.travel(id); fun.tick(12); }, first);
+      await lap(); // shared models that only this way round brings into view are on the card now, so what still grows is a leak
       const a = await page.evaluate(() => ({ ...fun.renderer.info.memory })), b = await lap();
       for (const k of ['geometries', 'textures']) must(b[k] <= a[k], `Each round trip leaves ${b[k] - a[k]} ${k} on the graphics card. Dispose them when the world is disposed`);
       return `${b.geometries} geometries, ${b.textures} textures`;

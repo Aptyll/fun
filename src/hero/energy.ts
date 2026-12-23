@@ -12,7 +12,7 @@ export const COST: Record<Role, number> = { around: 20, arrive: 25, ahead: 20, g
 export const ENERGY = { max: 100, rate: 4, rest: 14, blow: 5 };
 
 /** The plain attacks of every kind of blade, and how heavy each one is. */
-const PLAIN = new Map<string, number>(Object.values(STYLES).flatMap((s) => s.chain).map((m) => [m, ({ ...ATTACKS, ...STYLE_ATTACKS } as Record<string, { damage: number }>)[m].damage]));
+export const PLAIN = new Map<string, number>(Object.values(STYLES).flatMap((s) => s.chain).map((m) => [m, ({ ...ATTACKS, ...STYLE_ATTACKS } as Record<string, { damage: number }>)[m].damage]));
 
 /** What abilities are paid with. It returns by itself, and faster by landing plain attacks. */
 export class Energy {

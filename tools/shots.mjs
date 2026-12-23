@@ -1,10 +1,25 @@
 // Renders fixed viewpoints to shots/<name>.jpg so visual passes can be compared like for like.
-// Usage: node tools/shots.mjs [--size=1280x720] [--out=shots] [--map=autumn] [--time=night] [--soft=1] [name ...]   (needs playwright and a running `npm run dev`)
+// Usage: node tools/shots.mjs [--size=1280x720] [--out=shots] [--map=autumn] [--time=night] [--soft=1] [--lit=1] [name ...]   (needs playwright and a running `npm run dev`)
 // --soft=1 with --url=<a built game> shows the first seconds of a visit, before full textures arrive.
 import { flags, names, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
 
 // name: hero x, z and heading h, zoom, and optionally where to look (fx, fz) instead of at the hero
 const PLACES = {
+  hearthwick: {
+    square: { x: 1.6, z: 5.6, h: 3.3, fx: 0, fz: 0.4, zoom: 1.15 },
+    south: { x: 0, z: 26, h: 3.14, run: 0.9, fz: 22, zoom: 1.2 },
+    loaf: { x: 0.6, z: -6.8, h: 3.3, fx: -1.4, fz: -12.6, zoom: 1.05 },
+    kettle: { x: -9.6, z: -5, h: 4, fx: -13, fz: -8.6, zoom: 1.15 },
+    foxes: { x: 8.4, z: -3.4, h: 2.1, fx: 12, fz: -6.6, zoom: 1.05 },
+    unfinished: { x: -5.4, z: 8.6, h: 5.4, fx: -9.4, fz: 12, zoom: 1.15 },
+    hare: { x: 6, z: 8.4, h: 0.7, fx: 9.4, fz: 13.4, zoom: 1.1 },
+    smith: { x: 19, z: 11.6, h: 2.8, fx: 21, fz: 9, zoom: 1.1 },
+    keep: { x: -22.6, z: 12.4, h: 3.3, fx: -23.6, fz: 9, zoom: 1.1 },
+    chapel: { x: -24, z: -2.8, h: 3.5, fx: -25, fz: -6, zoom: 1.15 },
+    gate: { x: 9, z: -17.6, h: 3.1, fz: -20, zoom: 1.15 },
+    fire: { x: 0.9, z: 7.9, h: 2.4, fx: 3.6, fz: 5.6, zoom: 0.55 },
+    all: { x: 0, z: 3, h: 3.1, zoom: 2.6 },
+  },
   bellfrost: {
     spring: { x: -0.4, z: 28.4, h: 2.6, fx: 1.6, fz: 27, zoom: 1.2 },
     pools: { x: 3.4, z: 25.4, h: 0.6, zoom: 0.75 },
@@ -108,6 +123,7 @@ const out = flags.out ?? 'shots';
 
 const browser = await openBrowser();
 const page = await openGame(browser, `still${['map', 'time', 'weather', 'soft'].map((k) => (flags[k] ? `&${k}=${flags[k]}` : '')).join('')}`, { width, height });
+if (flags.lit) await page.evaluate(() => window.places.world.village?.settle()); // a village as it looks once its lamp burns
 for (const n of names.length ? names : Object.keys(SHOTS).filter((n) => !/\d$/.test(n))) {
   const [info, data] = await page.evaluate((o) => {
     const i = window.fun.shot(o);
