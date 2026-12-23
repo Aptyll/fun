@@ -381,7 +381,7 @@ def _route(mode):
 
 # ------------------------------------------------------------------ bake + export
 
-def bake(name, objs, res=1024, spp=12, emissive=False, margin=0.004, draft=False):
+def bake(name, objs, res=1024, spp=12, emissive=False, margin=0.004, draft=False, attributes=False):
     """Pack UVs for all objs in one atlas, bake it, and export public/models/<name>.glb."""
     if draft:
         res, spp = res // 2, 3
@@ -459,7 +459,7 @@ def bake(name, objs, res=1024, spp=12, emissive=False, margin=0.004, draft=False
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), use_selection=True,
                               export_image_format="WEBP", export_image_quality=88, export_yup=True,
-                              export_apply=False, export_animations=False, export_extras=True)
+                              export_apply=False, export_animations=False, export_extras=True, export_attributes=attributes)
     print(f"exported {name}: {len(objs)} meshes, {tris} tris, "
           f"{os.path.getsize(os.path.join(OUT, name + '.glb')) // 1024} KB", flush=True)
 

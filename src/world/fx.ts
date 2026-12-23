@@ -3,6 +3,7 @@ import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
 import { LAMPS, lampHead } from './props';
 import { heightAt, rng, TELEPORTER } from './layout';
+import { SUN_POOLS } from './light';
 
 const HEAD = /* glsl */ `
 uniform sampler2D tDepth; uniform vec2 uRes, uNF; uniform float uTime; uniform sampler2D uNoise;
@@ -13,7 +14,7 @@ float softDepth(float fade){
   return clamp((s-m)/fade, 0.0, 1.0);
 }`;
 
-function additive(pipe: Pipeline, vert: string, frag: string, extra: Record<string, THREE.IUniform> = {}) {
+export function additive(pipe: Pipeline, vert: string, frag: string, extra: Record<string, THREE.IUniform> = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, ...extra },
     vertexShader: vert, fragmentShader: HEAD + frag,
@@ -64,8 +65,8 @@ export function buildFx(pipe: Pipeline): THREE.Scene {
       float v = ring(r,1.98,0.03)*arcs(a,3.0,0.72,0.05) + ring(r,1.84,0.02) *0.5+ ring(r,1.50,0.05)*arcs(a,6.0,0.55,-0.08)
               + smoothstep(0.06,0.0,abs(r-1.68))*arcs(a,60.0,0.35,0.012)*0.8 + ring(r,1.2,0.02) + ring(r,0.93,0.05)*arcs(a,4.0,0.8,0.14);
       float wave = fract(uTime*0.42); v += ring(r, 0.4+wave*1.7, 0.10)*(1.0-wave)*0.9;
-      float core = exp(-r*r*9.0)*1.3 + exp(-r*r*1.2)*0.20;
-      vec3 c = vec3(0.30,0.55,1.0)*v*1.15 + mix(vec3(0.22,0.42,1.0), vec3(0.62,0.92,1.0), exp(-r*2.0))*core;
+      float core = exp(-r*r*9.0)*0.8 + exp(-r*r*1.2)*0.20;
+      vec3 c = vec3(0.30,0.55,1.0)*v*1.15 + mix(vec3(0.22,0.42,1.0), vec3(0.62,0.92,1.0), exp(-r*2.0))*core*0.8;
       gl_FragColor = vec4(c*(0.92+0.08*sin(uTime*3.1))*softDepth(0.12)*smoothstep(3.2,2.4,r), 1.0);
     }`);
   add(disc, sigil, tx, ty + 0.58, tz);
@@ -106,9 +107,10 @@ export function buildFx(pipe: Pipeline): THREE.Scene {
       vec4 v=viewMatrix*vec4(p,1.); v.xy+=position.xy*(0.03+0.05*aR.w*aR.w); gl_Position=projectionMatrix*v; }`,
   /* glsl */ `varying vec2 vUv; varying float vA; void main(){ float r=length(vUv-0.5)*2.; gl_FragColor=vec4(vec3(1.0,0.66,0.34)*max(vA,0.)*pow(max(0.,1.-r),2.)*1.1*softDepth(0.2),1.0); }`, { uHero: U.uHero }), 0, 0, 0);
 
-  // slanted sun shafts
+  // slanted sun shafts, standing in the strongest pools
   const sun = U.uSunDir.value;
-  for (const [x, z, w, k] of [[-10, -7.5, 3.2, 1], [-3.4, -4.8, 2.2, 0.8], [-14, 5, 3.0, 0.7], [1.6, 5.4, 2.4, 0.6], [-24, 2, 4, 1], [-31, -3, 3.4, 0.9], [-37, 6, 3, 0.8], [-44, 2, 3.6, 0.9]]) {
+  for (const [x, z, radius, k] of SUN_POOLS.filter((p) => p[3] >= 0.85)) {
+    const w = radius * 0.8;
     const g = new THREE.PlaneGeometry(w, 15, 1, 1);
     const up = sun.clone().normalize(), side = new THREE.Vector3(1, 0, 0.25).cross(up).cross(up).normalize();
     const m = new THREE.Matrix4().makeBasis(side, up, side.clone().cross(up).normalize());
@@ -116,7 +118,7 @@ export function buildFx(pipe: Pipeline): THREE.Scene {
     add(g, additive(pipe, UVV, /* glsl */ `varying vec2 vUv; varying vec3 vP; uniform float uK;
       void main(){ float n=texture2D(uNoise, vec2(vUv.x*0.35+uK*3.0+uTime*0.004, uTime*0.006)).r;
         float a=smoothstep(0.,.3,vUv.x)*smoothstep(1.,.7,vUv.x)*smoothstep(0.0,0.22,vUv.y)*pow(1.0-vUv.y,1.3);
-        gl_FragColor=vec4(vec3(1.0,0.55,0.26)*a*(0.2+n)*0.11*uK*softDepth(1.5),1.0); }`, { uK: { value: k } }), x, heightAt(x, z), z);
+        gl_FragColor=vec4(vec3(1.0,0.55,0.26)*a*(0.2+n)*0.15*uK*softDepth(1.5),1.0); }`, { uK: { value: k } }), x, heightAt(x, z), z);
   }
   return fx;
 }

@@ -52,6 +52,7 @@ float inscatter(vec3 ro, vec3 rd, vec3 c, float t){ // light scattered along the
   vec3 q = ro - c; float b = dot(rd,q), h = 1.0/sqrt(max(dot(q,q)-b*b, 0.25));
   return h*(atan((t+b)*h) - atan(b*h));
 }
+float depthHaze(float y, float dy){ float below = max(0.0, -1.2 - y); return 1.0 - exp(-below*(0.006 + 0.00021*below)/max(-dy, 0.1)); }
 void main(){
   vec3 col = texture2D(tColor, vUv).rgb;
   float d = texture2D(tDepth, vUv).r;
@@ -69,39 +70,51 @@ void main(){
   }
   // --- mist ---
   float along = dot(wp.xz-uFocus.xz, vec2(0.45,-0.9));
-  vec3 deep = vec3(0.082,0.062,0.084), pale = vec3(0.335,0.255,0.300), warm = vec3(0.36,0.23,0.21);
+  vec3 deep = vec3(0.155,0.120,0.165), pale = vec3(0.58,0.48,0.585), warm = vec3(0.60,0.42,0.42);
   // where the ray meets the mist sea far below, used for colour and for the backdrop
-  float tSea = (uCam.y+26.0)/max(-rd.y, 0.02);
-  vec2 sea = uCam.xz + rd.xz*min(tSea, 160.0);
-  float big = texture2D(uNoise, sea*0.0075 + vec2(uTime*0.0011, 0.0)).b;
-  float mid = texture2D(uNoise, sea*0.021 + vec2(-uTime*0.0022, uTime*0.0012)).r;
-  vec3 air = mix(deep, pale, smoothstep(0.22, 0.85, big*0.65 + mid*0.45));
+  float tSea = (uCam.y+64.0)/max(-rd.y, 0.02);
+  vec2 sea = uCam.xz + rd.xz*min(tSea, 260.0);
+  float big = texture2D(uNoise, sea*0.0042 + vec2(uTime*0.0007, 0.0), 2.0).b;
+  float mid = texture2D(uNoise, sea*0.0095 + vec2(-uTime*0.0022, uTime*0.0012), 3.0).r;
+  vec3 air = mix(deep, pale, smoothstep(0.22, 0.85, big*0.85 + mid*0.25));
   air = mix(air, warm, 0.35*smoothstep(0.55, 0.95, mid)*smoothstep(0.3,0.8,big));
   // depth haze below the plateau
-  float below = max(0.0, -1.2 - wp.y);
-  float path = below/max(-rd.y, 0.1);
-  float f = 1.0 - exp(-path*0.125);
-  f = max(f, 1.0-exp(-max(0.0, t-46.0)*0.028));
+  // thin near the rim and thicker with depth, so distance shows as steps of fading tone instead of a solid lid
+  float f = depthHaze(wp.y, rd.y);
+  if (d < 1.0) {
+    // a smoothed edge pixel already holds some of the rock far behind it, which still needs its own share of mist
+    vec2 far = vec2(0.0); float dm = d;
+    for (int i=0;i<4;i++){
+      vec2 o = (i<2 ? vec2(float(i)*2.0-1.0, 0.0) : vec2(0.0, float(i)*2.0-5.0))*uTexel;
+      float q = texture2D(tDepth, vUv+o).r; if (q > dm) { dm = q; far = o; }
+    }
+    vec3 fp = viewPos(vUv+far);
+    if (-fp.z > -vp.z*1.12 + 1.0) {
+      vec3 cn = texture2D(tColor, vUv-far).rgb, cf = texture2D(tColor, vUv+far).rgb - cn, raw = texture2D(tColor, vUv).rgb;
+      float share = clamp(dot(raw-cn, cf)/max(dot(cf,cf), 1e-4), 0.0, 1.0);
+      f = mix(f, dm >= 1.0 ? 1.0 : depthHaze((uInvView*vec4(fp,1.0)).y, rd.y), share);
+    }
+  }
   if (d >= 1.0) f = 1.0;
   col = mix(col, air, f);
   // drifting sheets at several depths, each only in front of what is already there
   float jitter = ign(gl_FragCoord.xy)*0.6;
   for (int i=0;i<5;i++){
-    float h = -2.4 - float(i)*3.1 - jitter;
+    float h = -6.0 - float(i)*(7.0 + 1.6*float(i)) - jitter;
     float ts = (h-uCam.y)/min(rd.y,-0.02);
     if (ts > 0.0){
       vec2 p = uCam.xz + rd.xz*ts;
       float sp = 0.006 + float(i)*0.002;
-      float n = texture2D(uNoise, p*(0.017+0.003*float(i)) + vec2(uTime*sp, uTime*sp*0.4) + float(i)*0.37).r;
-      float n2 = texture2D(uNoise, p*0.052 - vec2(uTime*sp*1.7, 0.0) + float(i)*0.71).g;
-      float a = smoothstep(0.42, 0.95, n*0.7+n2*0.36) * 0.34 * clamp((t-ts)*0.35, 0.0, 1.0);
-      if (d >= 1.0) a = smoothstep(0.42, 0.95, n*0.7+n2*0.36)*0.34;
-      col = mix(col, air*1.18 + pale*0.16, a);
+      float n = texture2D(uNoise, p*(0.0105-0.0010*float(i)) + vec2(uTime*sp, uTime*sp*0.4) + float(i)*0.37, 2.5).r;
+      float n2 = texture2D(uNoise, p*(0.030-0.003*float(i)) - vec2(uTime*sp*1.7, 0.0) + float(i)*0.71, 2.0).g;
+      float a = smoothstep(0.38, 1.0, n*0.82+n2*0.22) * 0.22 * clamp((t-ts)*0.10, 0.0, 1.0);
+      if (d >= 1.0) a = smoothstep(0.38, 1.0, n*0.82+n2*0.22)*0.22;
+      col = mix(col, air*1.12 + pale*0.06, a);
     }
   }
   // thin ground haze lifts the far side of the plateau
-  float haze = (1.0-exp(-max(0.0,t-26.0)*0.014))*0.32;
-  col = mix(col, mix(pale, warm, 0.55)*0.95, haze*step(d,0.99999)*(1.0-f));
+  float haze = (1.0-exp(-max(0.0,t-30.0)*0.014))*0.22;
+  col = mix(col, vec3(0.33,0.23,0.24), haze*step(d,0.99999)*(1.0-f));
   for (int i=0;i<4;i++) if (uGlow[i].w > 0.0) col += uGlowCol[i]*uGlow[i].w*inscatter(uCam, rd, uGlow[i].xyz, min(t, 90.0));
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -140,12 +153,13 @@ void main(){
   if (bl > 0.02){ vec3 s=c; for(int i=1;i<10;i++){ float a=float(i)*2.4; s+=texture2D(tColor, vUv+vec2(cos(a),sin(a))*sqrt(float(i)/9.0)*uTexel*bl).rgb; } c=s/10.0; }
   c += texture2D(tBloom, vUv).rgb*0.15;
   c *= uExposure;
-  c *= mix(1.0, 0.24, smoothstep(0.07, 0.50, r2));
+  c *= mix(1.0, 0.36, smoothstep(0.09, 0.52, r2));
   c = film(c);
   float l = dot(c, vec3(0.2126,0.7152,0.0722));
   c = mix(vec3(l), c, 0.92);
+  c *= l/(l+0.011); // toe: deep shade settles to near black
   // violet shadows, amber lights
-  c += vec3(0.018,0.006,0.026)*(1.0-smoothstep(0.0,0.42,l));
+  c += vec3(0.0035,0.0012,0.0065)*(1.0-smoothstep(0.0,0.30,l));
   c *= mix(vec3(1.0), vec3(1.045,1.0,0.93), smoothstep(0.25,0.85,l));
   c = clamp(c, 0.0, 1.0);
   c = mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c));
@@ -157,7 +171,7 @@ const LEVELS = 6;
 
 /** Opaque world in HDR with MSAA, then AO + mist, additive effects, bloom, and the grade. */
 export class Pipeline {
-  exposure = 0.70;
+  exposure = 0.60;
   aoEnabled = true;
   glows: { pos: THREE.Vector3; color: THREE.Color; power: number }[] = [];
   private world!: THREE.WebGLRenderTarget;
