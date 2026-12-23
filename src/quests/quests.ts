@@ -14,13 +14,17 @@ import { sendTheLight } from './glass';
 import { QuestLog } from './log';
 import type { Parts } from './parts';
 import { lightTheRoad } from './road';
+import { keepShop } from './shops';
 import { Sparks } from './sparks';
+
+/** The screens and embers a shopkeeper deals in. */
+export interface Shop { forge(): void; market(name: string): void; store(): void; gain(embers: number): void }
 
 /** What a quest may touch while its map is the one being played. */
 export interface Here {
   world: World; hero: Hero; fight: Combat; log: QuestLog; sparks: Sparks; talk: Talk;
   /** For things a quest builds itself: the renderer, the layer light is drawn in, and the effects of blows. */
-  pipe: Pipeline; fx: THREE.Scene; combat: CombatFx;
+  pipe: Pipeline; fx: THREE.Scene; combat: CombatFx; shop: Shop;
 }
 
 /** A quest with its characters, running on one map. */
@@ -31,7 +35,7 @@ export interface Errand {
   update(dt: number, t: number): void; dispose(): void }
 
 /** Quests by map id. Each one sets itself up from saved progress every time the hero arrives. */
-const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [lightTheRoad], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight] };
+const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [lightTheRoad], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight], hearthwick: [keepShop] };
 
 /** The friendly side of a map: who is there, what they say and what they ask for. */
 export class Quests {
@@ -40,7 +44,7 @@ export class Quests {
   private errands: Errand[] = [];
   private sparks?: Sparks;
 
-  constructor(private pipe: Pipeline, private fx: THREE.Scene, private hero: Hero, private fight: Combat, private combat: CombatFx, input: Input, view: HTMLCanvasElement, camera: THREE.Camera) {
+  constructor(private pipe: Pipeline, private fx: THREE.Scene, private hero: Hero, private fight: Combat, private combat: CombatFx, input: Input, view: HTMLCanvasElement, camera: THREE.Camera, private shop: Shop) {
     this.talk = new Talk(input, view, camera, hero);
   }
 
@@ -49,9 +53,9 @@ export class Quests {
     this.leave();
     const make = ERRANDS[world.map.id];
     if (!make) return;
-    const { hero, fight, log, talk, pipe, fx, combat } = this, sparks = (this.sparks = new Sparks(this.pipe));
+    const { hero, fight, log, talk, pipe, fx, combat, shop } = this, sparks = (this.sparks = new Sparks(this.pipe));
     this.fx.add(sparks.group);
-    this.errands = make.map((m) => m({ world, hero, fight, log, sparks, talk, pipe, fx, combat }));
+    this.errands = make.map((m) => m({ world, hero, fight, log, sparks, talk, pipe, fx, combat, shop }));
   }
 
   /** Call before the old map is freed. */

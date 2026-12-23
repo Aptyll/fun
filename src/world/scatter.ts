@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { castOnly } from '../render/shadow';
 import { Herd, type Placement } from './herd';
 
@@ -41,4 +42,21 @@ export function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, items:
     g.add(castOnly(im));
   }
   return g;
+}
+
+/** Welds models that never move into one, so that a street full of single things costs one draw. All must share a material. */
+export function welded(parts: { geo: THREE.BufferGeometry; m: THREE.Matrix4 }[], mat: THREE.Material): THREE.Mesh {
+  const all = parts.map(({ geo, m }) => {
+    const g = new THREE.BufferGeometry();
+    for (const [n, a] of Object.entries(geo.attributes)) { // packed numbers cannot hold a place in the world, so they are unpacked first
+      const out = new Float32Array(a.count * a.itemSize);
+      for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
+      g.setAttribute(n, new THREE.BufferAttribute(out, a.itemSize));
+    }
+    g.setIndex(geo.index);
+    return g.applyMatrix4(m);
+  });
+  const o = new THREE.Mesh(mergeGeometries(all), mat);
+  o.castShadow = o.receiveShadow = true;
+  return o;
 }

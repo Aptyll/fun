@@ -1,19 +1,20 @@
 import type { Stats } from '../game/stats';
 import { settings } from '../game/settings';
-import { keyName, keys, type KeyUse } from '../input/bindings';
+import { keyName } from '../input/bindings';
 import { buttonName, drawButton, familyInUse, nameOf as hintName, onButtons } from '../input/hints';
 import { BTN } from '../input/pad';
 import { RARITY } from '../world/combatfx';
-import { compare, remade, strengthened, type Change } from '../loot/compare';
+import { compare, remade, strengthened } from '../loot/compare';
 import { reworks } from '../loot/craft';
 import { BAG, type Gear } from '../loot/gear';
-import { aboutOf, lines, MAX_TEMPER, meltValue, nameOf, powerScale, SLOTS, slotOf, STATS, temperCost, written, type Item, type Slot } from '../loot/items';
+import { lines, MAX_TEMPER, meltValue, nameOf, SLOTS, slotOf, STATS, temperCost, written, type Item, type Slot } from '../loot/items';
 import type { Look } from '../loot/look';
 import { POWERS } from '../loot/powertable';
 import { piecesOf, SETS, type SetId } from '../loot/sets';
 import { ORDERS, precious, spare } from '../loot/tidy';
 import { sounds } from '../audio/sounds';
 import { Bench } from './bench';
+import { changes, count, el, powerOf, stepTo, title, versus, wayOf } from './itemcard';
 import css from './gearscreen.css?inline';
 import { busy, close, isOpen, open } from './screens';
 
@@ -22,21 +23,10 @@ import { busy, close, isOpen, open } from './screens';
 // item on the hero. There are no buttons beside the details, because the way to them leads over other slots.
 
 const SLOT_NAME: Record<Slot, string> = { blade: 'Blade', cloak: 'Cloak', mail: 'Mail', keepsake: 'Keepsake' };
-const RARITY_NAME: Record<Item['rarity'], string> = { common: 'Common', magic: 'Magic', rare: 'Rare', legendary: 'Legendary' };
-const WAYS: Partial<Record<KeyUse, [number, number]>> = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] };
-const ARROWS: Record<string, KeyUse> = { ArrowRight: 'right', ArrowLeft: 'left', ArrowDown: 'down', ArrowUp: 'up' }; // always, and the player's own walking keys too
 const TRY_ON = 90;  // ms an item is looked at before the hero puts it on, so sweeping across the bag does not flicker
 const SETTLE = 400; // ms before the button that melts several takes a press: it stands where "Clear out" was
 
 type Place = Slot | number;
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text) e.textContent = text;
-  return e;
-}
-const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`;
-
 export class GearScreen {
   private root = el('section');
   private purse = el('span', 'purse'); private card = el('div', 'card'); private keys = el('p', 'keys');
@@ -75,7 +65,7 @@ export class GearScreen {
     root.addEventListener('keydown', (e) => {
       this.hint(true);
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const use = ARROWS[e.code] ?? keys.use(e.code), way = use && WAYS[use];
+      const way = wayOf(e.code);
       if (way) { e.preventDefault(); this.step(way); } else if ((e.code === 'Delete' || e.code === 'KeyX') && !e.repeat) this.melt(this.shown);
     });
     gear.watch(() => { if (this.open) this.draw(); });
@@ -121,17 +111,7 @@ export class GearScreen {
     return b;
   }
 
-  /** To the next filled slot or button that way. Up and down never skip a row, so the buttons above the bag are met from every column. */
-  private step([dx, dy]: [number, number]) {
-    const at = document.activeElement?.getBoundingClientRect();
-    if (!at) return;
-    const ahead = [...this.root.querySelectorAll<HTMLElement>('.slot.has:not([tabindex="-1"]), .tools button:not([hidden]), .bench button')].filter((b) => b.offsetParent).map((b) => {
-      const r = b.getBoundingClientRect(), x = r.x + r.width / 2 - at.x - at.width / 2, y = r.y + r.height / 2 - at.y - at.height / 2;
-      return { b, along: x * dx + y * dy, off: Math.abs(x * dy) + Math.abs(y * dx) };
-    }).filter((o) => o.along > 8 && (dy || o.off < at.height / 2));
-    const row = Math.min(...ahead.map((o) => o.along)) + (dy ? 12 : 0);
-    ahead.filter((o) => o.along <= row).sort((a, b) => a.off - b.off)[0]?.b.focus();
-  }
+  private step(way: [number, number]) { stepTo(this.root, '.slot.has:not([tabindex="-1"]), .tools button:not([hidden]), .bench button', way); }
 
   private show(place: Place) {
     if (place === this.shown || !this.at(place) || this.making || (this.going && typeof place !== 'number')) return;
@@ -275,21 +255,14 @@ export class GearScreen {
     card.replaceChildren();
     if (!i) { card.append(el('p', 'kind', 'Beaten foes drop gear. Walk over it to pick it up.')); this.legend(); return; }
     card.style.setProperty('--c', RARITY[i.rarity].css);
-    card.append(el('h3', '', nameOf(i)), el('p', 'kind', `${RARITY_NAME[i.rarity]}, level ${i.level}. ${aboutOf(i)}`));
+    card.append(...title(i));
     if (this.making) { this.offer(i); this.legend(); return; }
-    const power = () => { if (i.power) card.append(el('p', 'power', POWERS[i.power].text(powerScale(i)))); };
-    // the answer comes first, so that a long description never pushes it out of a low window
-    if (typeof this.shown === 'number') {
-      const c = compare(i, gear.worn, stats), old = gear.worn[slotOf(i)];
-      card.append(el('p', `says ${c.verdict}`, c.says), this.table(c.changes));
-      power();
-      if (c.broken) card.append(el('p', 'down', `Gives up: ${SETS[c.broken].three}`));
-      if (c.lost && old) card.append(el('p', 'down', `Gives up: ${POWERS[c.lost].text(powerScale(old))}`));
-    } else {
+    if (typeof this.shown === 'number') card.append(...versus(i, gear, stats));
+    else {
       card.append(el('p', '', lines(i).map((l) => `${written(l.stat, l.value)} ${STATS[l.stat].name}`).join(', ')));
-      power();
+      if (i.power) card.append(powerOf(i));
       const full = i.temper >= MAX_TEMPER;
-      card.append(el('p', 'says', full ? 'As strong as it can be' : `Strengthen, ${i.temper} of ${MAX_TEMPER} done`), this.table(strengthened(i, stats)));
+      card.append(el('p', 'says', full ? 'As strong as it can be' : `Strengthen, ${i.temper} of ${MAX_TEMPER} done`), changes(strengthened(i, stats)));
       if (i.temper || gear.canTemper(i)) card.append(el('p', 'kind', 'It stays here for whatever you wear next.'));
       if (!full && !gear.canTemper(i)) card.append(el('p', 'kind', `Needs ${count(temperCost(i), 'ember')}. Melt gear from your bag to get them.`));
     }
@@ -312,14 +285,8 @@ export class GearScreen {
     const { card, gear, bench } = this, r = bench.now;
     if (!r) { card.append(el('p', '', 'There is nothing more to change.')); return; }
     const next = r.at === undefined ? undefined : lines({ ...i, extra: [r.after.extra[r.at]] }).at(-1);
-    card.append(el('p', 'says', next ? `Change to ${written(next.stat, next.value)} ${STATS[next.stat].name}` : `From level ${i.level} to level ${r.after.level}`), this.table(remade(r.after, this.stats)));
+    card.append(el('p', 'says', next ? `Change to ${written(next.stat, next.value)} ${STATS[next.stat].name}` : `From level ${i.level} to level ${r.after.level}`), changes(remade(r.after, this.stats)));
     if (gear.embers < r.cost) card.append(el('p', 'kind', `Needs ${count(r.cost, 'ember')}. Melt gear from your bag to get them.`));
-  }
-
-  private table(list: Change[]) {
-    const t = el('table');
-    for (const c of list) { const r = t.insertRow(); r.append(el('td', '', STATS[c.stat].name), el('td', '', c.from), el('td', '', '→'), el('td', c.good ? 'up' : 'down', settings.marks ? `${c.to} ${c.good ? '▲' : '▼'}` : c.to)); }
-    return t;
   }
 
   /** The hero wears what is being looked at, until something else is or the screen closes. */

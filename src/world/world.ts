@@ -125,7 +125,7 @@ export class World {
   }
 
   update(dt: number, t: number, hero: THREE.Vector3) {
-    this.map.live?.(dt, hero, this.sky);
+    this.map.live?.(dt, hero, this.sky, this.village);
     this.village?.update(dt, t);
     if (this.village) this.burn.forEach((b, i) => { b.value = this.flame[i].value * this.village!.wokenAt(...this.post(i)); });
     this.shine(this.sky);

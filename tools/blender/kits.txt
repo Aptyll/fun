@@ -30,6 +30,9 @@ umber
 finds
 refuge
 errands
+town
+market
+supper
 wayfinder
 bows
 sage
