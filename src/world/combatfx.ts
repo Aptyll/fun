@@ -662,7 +662,7 @@ export class CombatFx {
     const v = new THREE.Vector3(), p = new THREE.Vector3(), r = this.r;
     for (let i = 0; i < amount; i++) {
       const a = ((i + r()) / amount) * 6.283, s = reach * (1.6 + r() * 2);
-      this.sprite(Kind.Puff, p.set(at.x + Math.cos(a) * reach * 0.25, at.y + 0.2 + r() * 0.3, at.z + Math.sin(a) * reach * 0.25), v.set(Math.cos(a) * s, 0.5 + r() * 0.8, Math.sin(a) * s), 0.7 + r() * 0.7, SURFACE.stone.smoke, (0.6 + r() * 0.5) * Math.sqrt(reach), at.y, 3.2);
+      this.sprite(Kind.Puff, p.set(at.x + Math.cos(a) * reach * 0.25, at.y + 0.2 + r() * 0.3, at.z + Math.sin(a) * reach * 0.25), v.set(Math.cos(a) * s, 0.5 + r() * 0.8, Math.sin(a) * s), 0.7 + r() * 0.7, this.litter.dust, (0.6 + r() * 0.5) * Math.sqrt(reach), at.y, 3.2);
     }
   }
 
