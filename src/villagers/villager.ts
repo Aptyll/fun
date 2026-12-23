@@ -475,7 +475,7 @@ export class Villager {
     const t = this.t, aim = this.speaking && hero ? undefined : typeof this.target === 'function' ? this.target() : this.target;
     let yaw = 0, pitch = 0, keen = 3, on = false;
     const away = this.speaking && this._mood === 'sad';
-    const see = (away && this.aside) || aim ?? (hero && (this.stance === 'stand' || this.stance === 'sit' || this.speaking) ? spot.set(hero.x, hero.y + 1.45, hero.z) : undefined);
+    const see = (away ? this.aside : undefined) ?? aim ?? (hero && (this.stance === 'stand' || this.stance === 'sit' || this.speaking) ? spot.set(hero.x, hero.y + 1.45, hero.z) : undefined);
     if (see) {
       this.at('head', here, 0, this.def.height * 0.12, 0);
       local.copy(see).sub(here);

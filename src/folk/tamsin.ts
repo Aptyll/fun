@@ -2,7 +2,7 @@ import { type FolkLook, habit } from './folk';
 
 /** The last hand of the sky-ship at Golden Reach: a jerboa keeping watch in her captain's coat. */
 export const TAMSIN: FolkLook = {
-  name: 'Tamsin', model: 'tamsin', scale: 1.05, height: 1.75, radius: 0.5,
+  name: 'Tamsin', model: 'tamsin', scale: 1.05, height: 1.75, radius: 0.5, portrait: { up: 0.70, show: 0.66 },
   joints: { head: [0, 0.80, 0.04], lids: [0, 0.80, 0.04], arm: [-0.20, 0.74, 0.02], lantern: [0.575, 1.30, 0.36] },
   more: { ears: { at: [0, 1.17, -0.02], head: true }, tail: { at: [0, 0.20, -0.24] } },
   manner({ head, arm, ears, tail }, { t, root, wave, talk, joy, idle }) {

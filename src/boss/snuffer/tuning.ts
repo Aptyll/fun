@@ -12,7 +12,7 @@ export const LINES = {
 };
 
 /** About two minutes for a careful hero in the gear the four maps before give (level 5 to 9). Without that gear it is close to hopeless. */
-export const HEALTH = 7500;
+export const HEALTH = 10500;
 /** Shares of health at which part 2 and part 3 begin. */
 export const PARTS = [0.68, 0.34];
 /** Damage it takes is multiplied by 100 / (100 + armour). `shut` counts while the lamps are out, `open` while its shutters are flung open. */

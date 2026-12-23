@@ -14,6 +14,7 @@ export default {
       }
       return false;
     };
+    for (let i = 0; i < 240; i++) fun.fall.update(1 / 60); // a fall left over from an earlier check would carry the hero off in the middle of this one
     hero.place(-36, 2, -1.6); snufferRun(1);
     if (boss.now.state !== 'asleep') return `It was ${boss.now.state} with the hero far away`;
     hero.place(-47, 0, -1.6);

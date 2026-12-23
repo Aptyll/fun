@@ -6,7 +6,7 @@ import { additive } from './fx';
 // All of them are one draw call, and none while nothing flies.
 
 export interface RibbonLook {
-  /** Light along the middle, and the colour it cools to. */
+  /** Light along the middle, white only near the head, and the colour it cools to. */
   core: THREE.Color; tail: THREE.Color;
   /** Metres across at the head, and seconds until a piece of it has faded. */
   width: number; life: number;
@@ -44,7 +44,7 @@ export class Ribbons {
         v.xy+=vec2(-d.y,d.x)*aWay.w; gl_Position=projectionMatrix*v; }`,
       /* glsl */ `varying vec4 vCore, vTail; varying float vSide, vAlong; void main(){ float k=vCore.a, x=abs(vSide), f=1.0-k;
         float n=texture2D(uNoise, vec2(vAlong*1.3, vSide*0.12+uTime*0.3)).r, wide=pow(max(0.0,1.0-x),1.6), core=exp(-x*x*22.0);
-        vec3 c=mix(vTail.rgb,vCore.rgb,f*f)*wide*smoothstep(k*0.8-0.1,k*0.8+0.25,n+0.12)*1.5+mix(vCore.rgb,vec3(1.0,0.86,0.62),0.55)*core*f*f*1.9;
+        vec3 c=mix(vTail.rgb,vCore.rgb,f*f)*wide*smoothstep(k*0.8-0.1,k*0.8+0.25,n+0.12)*1.5+mix(vCore.rgb,vec3(1.0,0.86,0.62),0.6*f*f*f*f*f*f)*core*f*f*mix(1.15,1.9,f*f*f*f*f*f);
         gl_FragColor=vec4(c*f*vTail.a*softDepth(0.12),1.0); }`));
     const q = new THREE.PlaneGeometry(1, 1), many = () => new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
     this.heads.index = q.index; this.heads.setAttribute('position', q.getAttribute('position'));

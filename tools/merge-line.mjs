@@ -38,8 +38,8 @@ function typeErrors() {
 }
 function plan() {
   const all = waiting(), urgent = all.filter((p) => p.first && !p.suspect), suspects = all.filter((p) => p.suspect), search = suspects.length > 0 && !urgent.length, taken = [], typed = !typeErrors();
-  const most = search ? Math.ceil(suspects.length / 2) : MOST; // after a failure: half of that group, and nobody else but what is urgent
-  for (const p of search ? suspects : suspects.length ? urgent : all) {
+  const most = search ? Math.ceil(suspects.length / 2) : MOST; // after a failure: half of that group, unless something urgent waits: then everyone but that group
+  for (const p of search ? suspects : all.filter((p) => !p.suspect)) {
     if (taken.length === most) break;
     git('fetch', '-q', 'origin', p.sha);
     if (works('merge-base', '--is-ancestor', p.sha, 'origin/main')) continue;

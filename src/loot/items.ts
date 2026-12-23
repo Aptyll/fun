@@ -8,7 +8,7 @@ import { SETS, type SetId } from './sets';
 // What an item is, how one is made, and what it gives. No graphics and no storage here.
 
 export type Slot = 'blade' | 'cloak' | 'mail' | 'keepsake';
-export type Kind = 'greatsword' | 'cleaver' | 'longblade' | 'cloak' | 'mail' | 'lantern' | 'acorn' | 'leaf';
+export type Kind = 'greatsword' | 'cleaver' | 'longblade' | 'longbow' | 'shortbow' | 'greatbow' | 'cloak' | 'mail' | 'lantern' | 'acorn' | 'leaf';
 export const SLOTS: Slot[] = ['blade', 'cloak', 'mail', 'keepsake'];
 export const RARITIES: Rarity[] = ['common', 'magic', 'rare', 'legendary'];
 export const MAX_TEMPER = 5;
@@ -35,6 +35,9 @@ export const KINDS: Record<Kind, KindInfo> = {
   greatsword: { for: 'emberblade', slot: 'blade', noun: 'Greatsword', about: 'Two sweeps, then a leaping slam', weight: 3, main: ['damage'] },
   cleaver: { for: 'emberblade', slot: 'blade', noun: 'Cleaver', about: 'Slow, wide and heavy. Blows do not stop your swing', weight: 2, main: ['damage'], fixed: { more: { damage: 0.35, attackSpeed: -0.2, reach: 0.12 } } },
   longblade: { for: 'emberblade', slot: 'blade', noun: 'Longblade', about: 'Quick cuts on the move, then a long thrust', weight: 2, main: ['damage'], fixed: { more: { damage: -0.14, attackSpeed: 0.25 } } },
+  longbow: { for: 'wayfinder', slot: 'blade', noun: 'Longbow', about: 'Two quick arrows, then a strong one', weight: 3, main: ['damage'] },
+  shortbow: { for: 'wayfinder', slot: 'blade', noun: 'Shortbow', about: 'A stream of arrows at a full run', weight: 2, main: ['damage'], fixed: { more: { damage: -0.2, attackSpeed: 0.25 } } },
+  greatbow: { for: 'wayfinder', slot: 'blade', noun: 'Greatbow', about: 'Slow, heavy arrows that go through the first enemy', weight: 2, main: ['damage'], fixed: { more: { damage: 0.12, attackSpeed: -0.2, reach: 0.12 } } },
   cloak: { slot: 'cloak', noun: 'Cloak', about: 'Worn on the back', weight: 6, main: ['moveSpeed'] },
   mail: { slot: 'mail', noun: 'Mail', about: 'Worn on the body', weight: 6, main: ['armour'] },
   lantern: { slot: 'keepsake', noun: 'Lantern', about: 'Keepsake', weight: 2, main: ['healthOnKill'] },
@@ -134,7 +137,7 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 /** Whether the hero being played has a use for this kind. A class without weapons of its own yet finds the Emberblade's. */
 const useful = (k: Kind) => !KINDS[k].for || KINDS[k].for === (Object.values(KINDS).some((i) => i.for === playing) ? playing : 'emberblade');
 
-/** What a place makes that fits. Plain things are the same everywhere. */
+/** What a place makes that fits and that the hero being played can use. Plain things are the same everywhere. */
 export const findsFor = (make: Make, rarity: Rarity, slot?: Slot) => (rarity === 'common' ? [] : MAKES[make].finds.filter((f) => useful(f.kind) && (!slot || KINDS[f.kind].slot === slot)));
 
 /** Makes a random item. `slot` narrows it down, and `make` asks for something that place makes, if it makes anything that fits. */

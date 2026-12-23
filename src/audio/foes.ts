@@ -22,6 +22,17 @@ const FOES: Record<string, Foe> = {
     says: { wake: 'enemy.scrapjaw.wake', bite: 'warn.scrapjaw.bite', chewed: 'enemy.scrapjaw.bite', load: 'warn.scrapjaw.mortar', recoil: 'enemy.scrapjaw.fire', beaten: 'enemy.scrapjaw.end' },
     hit: 'enemy.scrapjaw.hit', step: 'enemy.step.scrapjaw',
   },
+  ruinbound: {
+    says: {
+      wake: 'enemy.ruinbound.wake', slam: 'warn.ruinbound.slam', sweep: 'warn.ruinbound.sweep', drag: 'warn.ruinbound.ridge', swung: 'enemy.ruinbound.sweep',
+      open: 'enemy.ruinbound.slam', stagger: 'enemy.ruinbound.open', beaten: 'enemy.ruinbound.end',
+    },
+    hit: 'enemy.ruinbound.hit', step: 'enemy.step.ruinbound',
+  },
+  lampwright: { // it says for itself when each spark leaves
+    says: { wake: 'enemy.lampwright.wake', toss: 'warn.lampwright.toss', flash: 'warn.lampwright.flash', spent: 'enemy.lampwright.flash', stagger: 'enemy.lampwright.dark', beaten: 'enemy.lampwright.end' },
+    hit: 'enemy.lampwright.hit',
+  },
   drumlin: { // it says for itself when it runs into something
     says: { wake: 'enemy.drumlin.wake', curl: 'warn.drumlin.roll', roll: { play: 'enemy.drumlin.roll', held: true }, beaten: 'enemy.drumlin.end' },
     hit: 'enemy.drumlin.hit',
