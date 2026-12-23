@@ -38,7 +38,7 @@ export const bellfrost: MapDef = {
   id: 'bellfrost', name: 'Bellfrost', loading: 'Looking for the bell in the snow',
   layout: LAYOUT, bounds: BOUNDS, sunRect: [-50, -32, 100, 64],
   footing: { open: 'snow' },
-  spawn: { x: -27.4, z: -1.4, heading: 1.4 }, arrive: { x: -27.6, z: -1.5, heading: 1.4 },
+  spawn: { x: -26.8, z: -1.3, heading: 1.4 }, arrive: { x: -26.9, z: -1.4, heading: 1.4 },
   lamps: LAMPS, lampReach: [0.76, 1.95],
   fires: [[BELL[0] - 0.3, 2.5, BELL[1] + 2.5], [CABIN.x + 0.4, 1.5, CABIN.z + 3.5]],
   pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, encounters: ENCOUNTERS, wildlife: WILDLIFE, edgeFrom: [-0.66, 0.42, -0.62],

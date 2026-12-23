@@ -13,6 +13,7 @@ interface Entry {
   /** Random pitch either way, so repeats do not sound mechanical. */ spread?: number;
   /** How many may sound at once. The oldest gives way. */ most?: number;
   /** Seconds in which a second one is dropped, for blows that land together. */ gap?: number;
+  /** Metres at which it is half as loud, for things so big that they carry. */ near?: number;
   group?: Group;
 }
 export interface PlayOptions {
@@ -62,7 +63,7 @@ export class Sounds {
     if (d >= FAR) return;
     const n = s.takes.length, take = o.take ?? (before && n > 1 ? (before.take + 1 + Math.floor(Math.random() * (n - 1))) % n : Math.floor(Math.random() * n));
     const [start, length, gain] = s.takes[take % n];
-    const level = 10 ** ((gain + (o.gain ?? 0)) / 20) * (1 - d / FAR) / (1 + (d / NEAR) ** 2);
+    const level = 10 ** ((gain + (o.gain ?? 0)) / 20) * (1 - d / FAR) / (1 + (d / (s.near ?? NEAR)) ** 2);
     if (!this.room(name, s.most ?? 4, level)) return;
     this.last.set(name, { time: when, take });
 
