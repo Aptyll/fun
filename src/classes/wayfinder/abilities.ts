@@ -22,27 +22,33 @@ export const WAY = {
 };
 
 export const WAY_ABILITIES: AbilityInfo[] = [
-  { move: 'fan', role: 'around', name: 'Arrow ring', short: 'arrow ring', forms: [
+  { move: 'fan', role: 'around', name: 'Arrow ring', short: 'arrow ring', icon: 'wayfinder-around',
+    does: 'Looses arrows to every side at once.', forms: [
     { id: 'thornring', name: 'Ring of thorns', does: 'Arrows stay in the ground around you and strike whoever comes near.' },
     { id: 'whirlwind', name: 'Whirlwind', does: 'Twice as many arrows, which fly further and through everyone.' },
   ] },
-  { move: 'vault', role: 'arrive', name: 'Vault', short: 'vault', forms: [
+  { move: 'vault', role: 'arrive', name: 'Vault', short: 'vault', icon: 'wayfinder-arrive',
+    does: 'A long jump the way you are running, or back from your target. Arrows fly as you go.', forms: [
     { id: 'caltrops', name: 'Parting gift', does: 'Leaves arrows standing where you jumped, for whoever follows.' },
     { id: 'secondwind', name: 'Second wind', does: 'Vault again within three seconds.' },
   ] },
-  { move: 'piercer', role: 'ahead', name: 'Piercing arrow', short: 'piercing arrow', forms: [
+  { move: 'piercer', role: 'ahead', name: 'Piercing arrow', short: 'piercing arrow', icon: 'wayfinder-ahead',
+    does: 'One heavy arrow that goes through every enemy in its way.', forms: [
     { id: 'splinter', name: 'Splintering arrow', does: 'Bursts into five more behind the first enemy.' },
     { id: 'recall', name: 'Returning arrow', does: 'Comes back to you and strikes again on the way.' },
   ] },
-  { move: 'thicket', role: 'guard', name: 'Leaf veil', short: 'leaf veil', forms: [
+  { move: 'thicket', role: 'guard', name: 'Leaf veil', short: 'leaf veil', icon: 'wayfinder-guard',
+    does: 'Blows pass through you for a moment, and you answer each with an arrow.', forms: [
     { id: 'ambush', name: 'Ambush', does: 'Your next arrow out of the leaves hits more than twice as hard.' },
     { id: 'windrun', name: 'Running leaves', does: 'Lasts twice as long, and you run much faster.' },
   ] },
-  { move: 'rainfall', role: 'call', name: 'Arrow rain', short: 'arrow rain', forms: [
+  { move: 'rainfall', role: 'call', name: 'Arrow rain', short: 'arrow rain', icon: 'wayfinder-call',
+    does: 'Arrows rain on the place you aim at.', forms: [
     { id: 'gale', name: 'Following rain', does: 'Moves along with the nearest enemy.' },
     { id: 'snare', name: 'Gathering rain', does: 'Drives enemies together in the middle.' },
   ] },
-  { move: 'roll', role: 'dodge', name: 'Dodge', short: 'dodge', forms: [
+  { move: 'roll', role: 'dodge', name: 'Dodge', short: 'dodge', icon: 'wayfinder-dodge',
+    does: 'Out of the way. Blows pass through you at first.', forms: [
     { id: 'parting', name: 'Parting shot', does: 'Looses an arrow at the nearest enemy as you roll.' },
     { id: 'escape', name: 'Narrow escape', does: 'Dodge a blow, and your abilities return three seconds sooner.' },
   ] },

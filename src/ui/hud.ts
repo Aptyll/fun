@@ -18,7 +18,7 @@ export interface Slot {
   move: Move;
   /** What the player presses for it. */
   use: Action;
-  /** Picture in public/hud/, painted by tools/textures/make_abilities.py. */
+  /** Picture in public/hud/, painted by tools/textures/make_abilities.py and make_wayfinder_abilities.py. */
   icon: string;
   name: string;
   does: string;
@@ -32,8 +32,8 @@ const DOES: Record<Role, string> = {
   call: 'Calls down a star where you aim. It lands after a moment.',
   dodge: 'Out of the way. Blows pass through you at first.',
 };
-/** A class's abilities in the order of their keys, the dodge last. Pictures go by role until a class brings its own. */
-export const slots = (list: AbilityInfo[]): Slot[] => list.map(({ move, name, role }, i) => ({ move, name, icon: role, does: DOES[role], use: role === 'dodge' ? 'dodge' : `skill${i + 1}` as Action }));
+/** A class's abilities in the order of their keys, the dodge last. Pictures and words go by role where a class has none of its own. */
+export const slots = (list: AbilityInfo[]): Slot[] => list.map(({ move, name, role, does = DOES[role], icon = role }, i) => ({ move, name, icon, does, use: role === 'dodge' ? 'dodge' : `skill${i + 1}` as Action }));
 
 /** Places in the frame, in pixels from its top left. The same numbers are in tools/blender/hud.py. */
 const L = { w: 820, h: 184, orb: [132, 104, 52], slots: [218, 57, 54, 9, 14], rail: 46 } as const;
