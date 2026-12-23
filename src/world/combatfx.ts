@@ -8,6 +8,9 @@ import { Marks } from './marks';
 import { CELLS, PAINT, PAINT_GLSL } from './paint';
 import { Scars } from './scars';
 import { rng } from './layout';
+import { TouchFx, type TouchKind } from './touchfx';
+import type { Fighter } from '../game/combat';
+import { floorAt } from '../game/ground';
 
 // Combat and loot effects. Everything is drawn in the glow layer, after the mist.
 // All motion runs on the GPU from a birth time, so the CPU only touches a buffer when something new happens,
@@ -468,6 +471,7 @@ export class CombatFx {
   private trails: SwordTrail[] = [];
   private marks: Marks;
   private scars: Scars;
+  private touches: TouchFx;
   private litter = LITTER.autumn;
 
   private sp = { aPos: vec4s(SPRITES), aVel: vec4s(SPRITES), aCol: vec4s(SPRITES), aMisc: vec4s(SPRITES) };
@@ -482,6 +486,8 @@ export class CombatFx {
   constructor(private pipe: Pipeline, private fx: THREE.Scene) {
     this.marks = new Marks(fx);
     this.scars = new Scars(pipe, fx);
+    this.touches = new TouchFx(pipe, this);
+    fx.add(this.touches.mesh);
     this.lights = new Quads(this.li, splash(pipe, /* glsl */ `attribute vec4 aPos, aVel; varying vec3 vC, vCol, vRay; varying float vR; // position+birth, colour+life
       void main(){ float k = (uTime-aPos.w)/abs(aVel.w); if (k < 0.0 || k >= 1.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
         float r = 2.9; vec3 c = aPos.xyz; vCol = aVel.rgb*pow(1.0-k,1.6); ${SPLASH_QUAD} }`), -2);
@@ -578,6 +584,33 @@ export class CombatFx {
     d.normalize();
     for (let i = 0; i < 9; i++) this.sprite(Kind.Spark, to, v.copy(d).multiplyScalar(3 + r() * 7).add(TMP.set(r() - 0.5, r() * 0.7, r() - 0.5).multiplyScalar(4)), 0.18 + r() * 0.22, c, 0.04 + r() * 0.02, floor, 3);
   }
+
+  /** What an ability left on an enemy, and what another ability makes of it. See touchfx.ts. */
+  touch(f: Fighter, kind: TouchKind | null, seconds?: number) { this.touches.touch(f, kind, seconds); }
+  followup(kind: TouchKind, x: number, z: number, reach: number, dx?: number, dz?: number) { this.touches.followup(kind, x, z, reach, dx, dz, floorAt(x, z)); }
+
+  /** Fire breaks out of one spot and leaps outward to `radius`: a burst in the middle, jets of flame, scorched ground. `full` false is the same with a third of the pieces. */
+  eruption(at: THREE.Vector3, radius: number, full: boolean, c = SURFACE.ember.hot) {
+    const { r } = this, p = new THREE.Vector3(), v = new THREE.Vector3(), jets = full ? 14 : 7, turn = r() * 6.283;
+    this.sprite(Kind.GroundRing, p.copy(at).setY(at.y + 0.08), v.set(0, 0, 0), 0.42, c, radius * 1.05, at.y, 1);
+    for (let i = 0; i < (full ? 3 : 1); i++) this.sprite(Kind.Fire, p.set(at.x + (r() - 0.5) * 0.7, at.y + 0.7 + i * 0.35, at.z + (r() - 0.5) * 0.7), v.set((r() - 0.5) * 2, 2, (r() - 0.5) * 2), 0.5 + r() * 0.15, c, 2.3 - 0.4 * i, at.y, 3);
+    for (let i = 0; i < jets; i++) { const a = turn + (i / jets) * 6.283, go = radius * 3.1 * (i % 2 ? 0.7 : 1); this.sprite(Kind.Flame, p.copy(at).setY(at.y + 0.04), v.set(Math.cos(a) * go, 0, Math.sin(a) * go), 0.42 + r() * 0.2, c, 1.2 + r() * 0.5, at.y, 3); }
+    if (full) for (let i = 0; i < 16; i++) { const a = r() * 6.283, go = 3 + r() * 5; this.sprite(Kind.Spark, p.copy(at).setY(at.y + 0.6), v.set(Math.cos(a) * go, 3 + r() * 4, Math.sin(a) * go), 0.4 + r() * 0.4, c, 0.06, at.y, 1.6); }
+    this.scorch(p.copy(at), Math.min(1.8, radius * 0.6), 0.8, 2.6, c);
+    this.light(p.copy(at).setY(at.y + 0.7), c, 1.8 * this.share(), 0.4);
+  }
+
+  /** Something that bound snaps: splinters of light fly the way it gives. */
+  snap(at: THREE.Vector3, dir: THREE.Vector3, count: number, c: THREE.Color, floor: number) {
+    const { r } = this, p = new THREE.Vector3(), v = new THREE.Vector3(), a = Math.atan2(dir.x, dir.z);
+    for (let i = 0; i < count; i++) { const w = a + (r() - 0.5) * 1.5, go = 4 + r() * 8; this.sprite(Kind.Shard, p.set(at.x + (r() - 0.5) * 0.6, at.y + (r() - 0.5) * 0.8, at.z + (r() - 0.5) * 0.6), v.set(Math.sin(w) * go, 1.5 + r() * 3, Math.cos(w) * go), 0.5 + r() * 0.4, c, 0.16 + r() * 0.16, floor, 2.2); }
+    this.spikes(p.set(at.x, floor, at.z), 2.6, 3, c, a, 0.45);
+    this.sprite(Kind.Ring, p.copy(at), v.set(0, 0, 0), 0.26, c, 2.0, floor, 1);
+    this.light(at, c, 1.3 * this.share(), 0.28);
+  }
+
+  /** A thin ring that runs over the ground. */
+  ripple(at: THREE.Vector3, radius: number, c: THREE.Color) { this.sprite(Kind.GroundRing, TMP2.copy(at).setY(at.y + 0.08), TMP.set(0, 0, 0), 0.45, c, radius, at.y, 1); }
 
   /** One stroke of light from one point to another, `wide` metres across. */
   strand(from: THREE.Vector3, to: THREE.Vector3, wide: number, life: number, color = SURFACE.ember.hot) { this.sprite(Kind.Thrust, from, TMP.copy(to).sub(from), life, color, wide, from.y, 1); }
@@ -737,12 +770,14 @@ export class CombatFx {
     this.sp.aVel.array.fill(0); this.sp.aVel.needsUpdate = true;
     this.trails.forEach((t) => t.clear());
     this.scars.clear();
+    this.touches.clear();
     this.kick.set(0, 0, 0); this.kickVel.set(0, 0, 0);
   }
 
   update(dt: number, time: number) {
     this.time = time;
     this.scars.update(time);
+    this.touches.update(time);
     // critically damped spring
     const w = 26;
     this.kickVel.addScaledVector(this.kick, -w * w * dt).multiplyScalar(Math.exp(-2 * w * dt));
