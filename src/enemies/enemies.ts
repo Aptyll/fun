@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import type { Combat } from '../game/combat';
 import type { Hero } from '../hero/hero';
 import type { Pipeline } from '../render/pipeline';
@@ -54,11 +55,11 @@ export interface Spot { kind: Kind; x: number; z: number; /** Stronger, with a p
 const APART = 0.42; // seconds between two blows, long enough to dodge one and see the next
 const FORGET = 21; // metres from the fight at which enemies give up the chase
 const REST = 240; // seconds until a beaten fight fills again, once the hero is far away
-const PACK = 3; // from so many enemies on, a fight may bring forth an elite that is not planned
+const PACK = 4; // from so many enemies on, a fight may bring forth an elite that is not planned
 const CHANCE = { first: 0.3, again: 0.65 }; // of that, on the first visit and when the place has filled again
-const CLIMB = 4; // levels it can gain that way, so a long stay on one map does not run away
+const CLIMB = 2; // levels it can gain that way, so a long stay on one map does not run away
 
-interface Fight { plan: Encounter; level: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number }
+interface Fight { plan: Encounter; level: number; /** Its level on the first visit. */ first: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number }
 
 /** All enemies of the current map: places them, wakes them in waves and shares out turns to attack. */
 export class Enemies {
@@ -103,10 +104,10 @@ export class Enemies {
   }
 
   /** Loads and places the enemies of a map. Call after the world is built, since props decide where they can walk. */
-  async enter(plans: Encounter[] = []) {
+  async enter(plans: Encounter[] = [], extra = 0) {
     this.clear();
     this.models = { ...this.models, ...(await Enemies.fetch(plans)) };
-    this.fights = plans.map((plan) => this.fill(plan, plan.level ?? 1));
+    this.fights = plans.map((plan) => this.fill(plan, (plan.level ?? 1) + extra));
   }
 
   /** Scenes hide everyone for a while. */
@@ -122,13 +123,13 @@ export class Enemies {
     forget();
   }
 
-  private fill(plan: Encounter, level: number): Fight {
-    const again = level > (plan.level ?? 1), all = plan.waves.flat(), late = plan.waves.at(-1)!;
+  private fill(plan: Encounter, level: number, first = level): Fight {
+    const again = level > first, all = plan.waves.flat(), late = plan.waves.at(-1)!;
     // where many fight, one of the last wave may be more than it seems; easy places stay easy the first time
     const risen = !all.some((s) => s.elite) && all.length >= PACK && level > 1 && this.luck() < (again ? CHANCE.again : CHANCE.first) ? late[Math.floor(this.luck() * late.length)] : null;
     const rank = (s: Spot, w: Spot[]) => (s.elite || s === risen ? { level, elite: true, power: (!again && s.power) || pickPower(s.kind, w.length < 2, this.luck) } : { level, elite: false });
     const waves = plan.waves.map((w) => w.map((s) => this.spawn(s.kind, s.x, s.z, rank(s, w), s.noLoot)));
-    return { plan, level, wave: 0, waves, on: false, since: 0, done: 0 };
+    return { plan, level, first, wave: 0, waves, on: false, since: 0, done: 0 };
   }
 
   /** Puts one enemy into the world, asleep. */
@@ -152,7 +153,7 @@ export class Enemies {
     this.due = this.due.filter((b) => b.at > time && (b.flies || (b.by.attacking && !b.by.health.dead)));
     if (lands.some((s) => this.due.some((b) => Math.abs(b.at - time - s) < APART))) return false;
     const busy = this.standing.filter((o) => o !== e && o.attacking).length, awake = this.standing.filter((o) => o.hunting).length;
-    if (busy >= 1 + Math.floor(awake / 3) || time - this.lastTurn < 0.2) return false;
+    if (busy >= 1 + Math.floor(awake / DIFFICULTY.crowd) || time - this.lastTurn < 0.2) return false;
     this.lastTurn = time;
     for (const s of lands) this.due.push({ by: e, at: time + s, flies });
     return true;
@@ -172,7 +173,7 @@ export class Enemies {
     const { hero, arena } = this, { at, wake } = f.plan, d = Math.hypot(hero.pos.x - at[0], hero.pos.z - at[1]), left = (w: Enemy[]) => w.filter((e) => !e.health.dead);
     if (f.wave >= f.waves.length) {
       if (arena.time - f.done > REST && d > 30) { // the place fills again, a little tougher
-        const next = this.fill(f.plan, Math.min(f.level + 1, (f.plan.level ?? 1) + CLIMB));
+        const next = this.fill(f.plan, Math.min(f.level + 1, f.first + CLIMB), f.first);
         this.fights[this.fights.indexOf(f)] = next;
       }
       return;

@@ -38,8 +38,9 @@ The Lampwright is a lamp-keeping machine that has lost its way. All four fight i
 - **Together:** the lamp makes the stone and the pack last, sparks and mortar keep the hero moving, and the Ruinbound stands in the way. Reaching the lamp first is the answer.
 - **Turns:** one attacks at a time, two once three are awake, three with six, and blows land at least 0.42 s apart, shells in the air included, so every warning can be read (`turn` in `src/enemies/enemies.ts`; pass it the seconds until each blow lands).
 - **Readable:** an awake enemy has a thin light outline; a sleeping one has none, so its disguise holds. Every blow rocks the body, also one too light to interrupt it. The first of a group attacks as soon as it is awake.
+- **How hard:** damage, pace and level by map are set for all of them in `src/game/difficulty.ts`, see `docs/BALANCE.md`. Each map starts two levels above the one before.
 - **On slopes:** a warning's paint follows the ground under it (`lieOf` in `src/world/telegraph.ts`), at most 0.4 m higher where the ground is broken, so it stays off bodies. Before that, a third of the warnings in the dunes had gaps. Still pick flat, open ground for a fight.
-- **Leaving or falling:** those still standing walk home, mend and hide again. Beaten ones stay beaten. Whoever is left of an earlier wave fights on in the next, and the fight is won when all have fallen. A cleared fight refills one level higher after four minutes with the hero far away, up to four levels above where it began.
+- **Leaving or falling:** those still standing walk home, mend and hide again. Beaten ones stay beaten. Whoever is left of an earlier wave fights on in the next, and the fight is won when all have fallen. A cleared fight refills one level higher after four minutes with the hero far away, up to two levels above where it began.
 
 - **Prismsnail:** shows a line, then turns its beam toward the hero for two seconds and never back (an elite turns once more). Roll through it, run round
   behind, or stand where rock stops it. Close up it gathers light and bursts in a circle. After either it droops for 1.7 s. Only one beam shines at a time.

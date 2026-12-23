@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { settings } from '../game/settings';
@@ -7,7 +8,7 @@ import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 import type { Shine } from './shelter';
 
 export const LAMPWRIGHT: Nature = {
-  kind: 'lampwright', surface: 'metal', health: 76, damage: 8, radius: 0.5, height: 2.55, weight: 1.3, scale: 0.98, nimble: 6, turning: 6, menace: 0.4,
+  kind: 'lampwright', surface: 'metal', health: 76, damage: 5, radius: 0.5, height: 2.55, weight: 1.3, scale: 0.98, nimble: 6, turning: 6, menace: 0.4,
 };
 
 const LIGHT = 6; // metres its shelter reaches
@@ -59,7 +60,7 @@ export class Lampwright extends Enemy {
     const { hero, warnings, crowd, rnd } = this.arena, to = this.toHero(P), d = to.length(), size = this.body.root.scale.x;
     if (d > 1e-3) to.divideScalar(d);
     const facing = Math.atan2(to.x, to.z);
-    this.reload -= dt; this.scared -= dt; this.firm -= dt; this.dark -= dt;
+    this.reload -= dt * DIFFICULTY.tempo; this.scared -= dt; this.firm -= dt; this.dark -= dt;
     this.face = facing;
     switch (this.state) {
       case 'wake':
@@ -83,7 +84,7 @@ export class Lampwright extends Enemy {
           this.many = this.elite ? SPARKS + 1 : SPARKS;
           if (!this.arena.turn(this, Array.from({ length: this.many }, (_, i) => LOAD + AIR + i * GAP))) { this.reload = 0.15; break; }
           this.thrown = 0;
-          this.reload = (friends ? 4.2 : 2.6) + rnd() * 1.2; // alone, all its light goes into sparks
+          this.reload = (friends ? 6 : 3.4) + rnd() * 1.2; // alone, all its light goes into sparks
           this.go('toss');
         }
         break;

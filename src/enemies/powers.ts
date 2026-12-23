@@ -12,7 +12,7 @@ import type { Arena, Enemy } from './enemy';
 export type PowerName = 'ringing' | 'smouldering' | 'brimming' | 'tethered' | 'drawing';
 
 /** `health` comes on top of what every elite gets, so that a small one also lives long enough to use its power. `damage` is times that of a plain one. */
-export const TOUGH = { health: 150, damage: 1.35, size: 1.36 };
+export const TOUGH = { health: 150, damage: 1.1, size: 1.36 };
 /** All numbers of the powers. `share` is damage as a part of the enemy's own. */
 export const POWER = {
   /** After each of its attacks a ring runs out along the ground. Roll through it. */

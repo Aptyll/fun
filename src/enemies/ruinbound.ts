@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
 
 export const RUINBOUND: Nature = {
-  kind: 'ruinbound', surface: 'stone', health: 290, damage: 27, radius: 1.05, height: 2.9, weight: 9, scale: 1, nimble: 3, turning: 1.7, menace: 0.7,
+  kind: 'ruinbound', surface: 'stone', health: 290, damage: 15, radius: 1.05, height: 2.9, weight: 9, scale: 1, nimble: 3, turning: 1.7, menace: 0.7,
 };
 
 const SHUT = 0.6, OPEN = 1.6; // share of a blow that gets through while its chest is closed, and while it stands open
@@ -59,7 +60,7 @@ export class Ruinbound extends Enemy {
     const { hero, warnings, rnd } = this.arena, to = this.toHero(P), d = to.length(), size = this.body.root.scale.x;
     if (d > 1e-3) to.divideScalar(d);
     const facing = Math.atan2(to.x, to.z), off = Math.abs(wrap(facing - this.heading));
-    this.wait -= dt; this.ridge -= dt;
+    this.wait -= dt * DIFFICULTY.tempo; this.ridge -= dt * DIFFICULTY.tempo;
     if ((this.jolted -= dt) < 0) this.jolts = 0;
     switch (this.state) {
       case 'wake':
