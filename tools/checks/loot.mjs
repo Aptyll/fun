@@ -59,4 +59,24 @@ export default {
       loot.leave(); loot.gear.reset();
     }
   },
+  'each rank of find lands in its own time, and can be picked up only once it lies there': () => {
+    const { hero, loot, combat, THREE } = fun, still = new THREE.Vector3(), { x, z } = hero.pos, landed = {}, taken = {}; let t = 130;
+    loot.leave(); loot.gear.reset();
+    for (const rarity of ['common', 'magic', 'rare', 'legendary']) {
+      combat.update(1 / 60, t); loot.update(1 / 60, t);
+      const item = loot.loot.drop({ x, z }, { rarity, slot: 'cloak', exact: true }), of = loot.loot.lying.find((l) => l.item === item);
+      for (let i = 1; i < 150 && taken[rarity] === undefined; i++) {
+        t += 1 / 60; combat.update(1 / 60, t); hero.update(1 / 60, t, still); loot.update(1 / 60, t);
+        const there = loot.loot.lying.includes(of);
+        if (landed[rarity] === undefined && of.beam.landed()) landed[rarity] = i;
+        if (!there) taken[rarity] = i;
+      }
+      loot.leave();
+    }
+    loot.gear.reset();
+    const order = Object.values(landed);
+    if (order.length < 4 || order.some((v, i) => i && v < order[i - 1])) return `Landed after ${JSON.stringify(landed)} frames`;
+    for (const r in landed) if (!(taken[r] >= landed[r])) return `The ${r} find landed after ${landed[r]} frames and was taken after ${taken[r]}`;
+    if (taken.common > 60 || taken.legendary > 75) return `Picking up took too long: ${JSON.stringify(taken)}`;
+  },
 };

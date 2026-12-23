@@ -28,7 +28,7 @@ export class Look {
   /** A model to lie on the ground. It appears once its file is here; until then the light marks the spot. */
   lying(item: Item): THREE.Object3D {
     const g = new THREE.Group();
-    loadLook(id(item)).then(async () => { const o = lying(id(item)); if (!o) return; await prepare([o]); g.add(o); }).catch(() => {});
+    loadLook(id(item)).then(async () => { const o = lying(id(item), item.rarity === 'rare' || item.rarity === 'legendary'); if (!o) return; await prepare([o]); g.add(o); }).catch(() => {});
     return g;
   }
 
