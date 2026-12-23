@@ -197,7 +197,16 @@ export default {
       wait(2.5);
       if (talk.shout?.who !== nell) return 'Nell does not call';
       if (!quests.goal) return 'The guide stays silent after her call';
-      if (!speak('Nell')) return 'Nell has nothing to say';
+      // with the talk key alone, as somebody who only taps through: it comes to its end, and the last press does not begin it again
+      hero.place(nell.pos.x + 1, nell.pos.z + 1.4, 0); press();
+      const lines = []; let taps = 0;
+      for (; taps < 40 && talk.with; taps++) {
+        lines.push(talk.chat?.page.text);
+        await new Promise((r) => setTimeout(r, 300)); // longer than the window waits before it takes an answer
+        document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', bubbles: true, cancelable: true }));
+      }
+      if (talk.with) return `Tapping the talk key never ends the talk with Nell: ${lines.slice(-6).join(' ')}`;
+      if (new Set(lines.filter(Boolean)).size !== lines.filter(Boolean).length) return `Tapping the talk key hears something twice: ${lines.join(' ')}`;
       const { lamp } = places.world.village, dx = nell.pos.x - lamp.x, dz = nell.pos.z - lamp.z, d = Math.hypot(dx, dz);
       for (const k of [2.9, d - 0.9, d + 0.9]) { hero.place(lamp.x + dx / d * k, lamp.z + dz / d * k, 0); wait(0.1); if (Math.hypot(hero.pos.x - lamp.x, hero.pos.z - lamp.z) < places.world.map.village.near && !/^Light/.test(talk.chore()?.label() ?? '')) return `Nell has said "You do it", but ${k.toFixed(1)} m from the lamp the button does not light it`; }
       wait(0.1);

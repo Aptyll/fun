@@ -22,6 +22,7 @@ export class Limelight {
     if (this.depth < 0.02) this.at.copy(this.to); else this.at.lerp(this.to, 1 - Math.exp(-3 * dt));
     this.depth = damp(this.depth, want.depth, want.depth > this.depth ? 1.6 : 0.8, dt);
     this.reach = damp(this.reach, want.reach, 1.5, dt);
+    this.pipe.feet.value = damp(this.pipe.feet.value, hero.y, 6, dt);
     this.pipe.stage.set(this.at.x, this.at.y, this.reach, this.depth < 0.004 ? 0 : this.depth);
   }
 

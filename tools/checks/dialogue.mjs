@@ -36,7 +36,8 @@ export default {
     key('Space'); document.activeElement.click(); same('back at the question', words(), 'Two.');
     if (!document.querySelector('#converse .asked')) wrong.push('an answer already given looks new');
     await wait(320);
-    key('KeyS'); key('KeyT'); same('walking key, then talk key', `${words()}${texts()}`, 'Will you?Accept|Not now');
+    same('what is selected after one answer', document.activeElement.querySelector('span').textContent, 'Yes.');
+    key('KeyW'); key('KeyS'); key('KeyT'); same('walking key, then talk key', `${words()}${texts()}`, 'Will you?Accept|Not now');
     await wait(320);
     key('Digit2'); same('not now', words(), 'Fine.');
     key('Escape'); same('after leaving the last page', `${did}`, 'fine');
