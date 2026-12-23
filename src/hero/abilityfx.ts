@@ -32,7 +32,7 @@ export class AbilityFx {
   /** The end of a mastered ability. `radius` is how far it really reached. */
   crown(role: Role, at: THREE.Vector3, radius: number, tint: THREE.Color) {
     if (this.forms.lit(role) < 4) return;
-    this.rings.raise(at, { radius: [radius * 0.45, radius * 0.96], tall: 1.7, spin: 0.12, lean: 0.3, tint, life: 0.75 });
+    this.rings.raise(at, { radius: [radius * 0.68, radius * 0.96], tall: 1.6, spin: 0.12, lean: 0.3, tint, life: 0.6 });
     this.fx.embers(V.copy(at).setY(at.y + 0.3), 26, { spread: radius * 0.6, speed: 3.4, size: 1.3, color: TONE.gold });
   }
 
