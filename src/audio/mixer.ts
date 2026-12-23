@@ -1,4 +1,5 @@
 import { keys } from '../input/bindings';
+import { FIGHT, LEVELLER, ROOM } from './mix';
 
 /**
  * Everything audible runs through here: one AudioContext, one volume per group, one mute.
@@ -6,8 +7,6 @@ import { keys } from '../input/bindings';
  * How loud things are against each other, and who gives way to whom, is decided in mix.ts.
  * N (or the player's own key) mutes everything. A hidden tab goes quiet too. Both fade and then freeze the context, so sounds carry on from the same place.
  */
-import { FIGHT, LEVELLER, ROOM } from './mix';
-
 export type Group = 'music' | 'ambience' | 'effects' | 'interface';
 const GROUPS: Group[] = ['music', 'ambience', 'effects', 'interface'];
 const KEY = 'fun.sound', FADE = 0.25; // seconds

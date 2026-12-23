@@ -26,9 +26,9 @@ export default {
           }
           if (!warned) { wrong.add(`${id}: the ${kind} never attacked in 15 seconds`); continue; }
           if (!of(kind, ['wake'])) wrong.add(`${id}: the ${kind} woke in silence`);
-          heard = [];
-          fight.strike(foe, { from: hero, damage: 0.01, kind: 'test' });
-          if (!of(kind)) wrong.add(`${id}: a blow on the ${kind} was silent`);
+          let struck = false; // some spend a while out of reach underground, so keep trying
+          for (let i = 0; i < 600 && !struck; i++) { heard = []; fight.strike(foe, { from: hero, damage: 0.01, kind: 'test' }); struck = of(kind, ['hit', 'block', 'shut']); step(); }
+          if (!struck) wrong.add(`${id}: a blow on the ${kind} was silent`);
           heard = [];
           for (let i = 0; i < 1200 && !foe.health.dead; i++) { fight.strike(foe, { from: hero, damage: 1e6, kind: 'test' }); step(); }
           if (!of(kind, ['end', 'split'])) wrong.add(`${id}: the ${kind} fell in silence`);
