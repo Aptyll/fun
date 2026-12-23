@@ -22,6 +22,8 @@ export class Sparks {
   private route = new Route();
   /** Where the guiding light leads, or led last. */
   readonly target = new THREE.Vector3();
+  /** Whether it was given a target this frame. */
+  leads = false;
   private lost = true; // the guide has no position yet
 
   constructor(pipe: Pipeline) {
@@ -63,6 +65,7 @@ export class Sparks {
 
   /** Moves the guiding light: it keeps a few steps ahead of the hero on a way to `target` that can be walked, and fades out on arrival or with no target. It would rather walk along `tracks`, if there are any. */
   lead(hero: THREE.Vector3, target: THREE.Vector3 | null, dt: number, t: number, tracks?: P2[]) {
+    this.leads = !!target;
     if (target) this.target.copy(target);
     const next = target && Math.hypot(target.x - hero.x, target.z - hero.z) > 3.6 ? this.route.ahead(hero, target, 3.0, tracks) : null, on = next ? 1 : 0;
     if (next) {
