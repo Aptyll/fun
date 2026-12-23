@@ -26,6 +26,7 @@ import { Worn, type Sheet } from './worn';
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const SAFE = 0.42; // clip seconds of a dodge in which blows pass through
+const OUT = 0.44; // clip seconds of a dodge after which he may run or strike: just past the safe part
 const GAIN = 24, BRAKE = 20; // how quickly he gets up to speed, and stops
 const SPEED = 7, SCALE = 1.06, STEP = 1 / 120;
 const buffer = (): Pose => new Float64Array(SIZE);
@@ -357,13 +358,14 @@ export class Hero implements Fighter {
       this.last[AT.spin] -= Math.PI * 2;
     }
 const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborne && this.move !== 'roll' && this.move !== 'rise'; // a dodge breaks off anything but a leap
-    const open = !M || cut || this.moveT >= M.free;
+    const early = this.move === 'roll' ? OUT : M?.free ?? 0, open = !M || cut || this.moveT >= early;
     if (Q && open && (Q.move === 'attack' || this.left(Q.move) <= 0)) { this.begin(Q.move, Q.aim, Q.far); M = CLIPS[this.move!]; was = 0; }
-    else if (M && !M.hold && (this.moveT >= M.length || (this.moveT > M.free && want.lengthSq() > 0.1))) { this.comboUntil = t + 0.45; if (this.move === 'roll') this.runOut(want); this.blend(M.layered ? 0.3 : 0.32); this.move = this.aim = M = null; this.feet.mode = null; }
+    else if (M && !M.hold && (this.moveT >= M.length || (this.moveT > early && want.lengthSq() > 0.1))) { this.comboUntil = t + 0.45; if (this.move === 'roll') this.runOut(want); this.blend(want.lengthSq() > 0.1 ? 0.2 : 0.3); this.move = this.aim = M = null; this.feet.mode = null; }
     if (!M && !this.queued && t > this.comboUntil) this.combo = 0;
 
     // --- travel
-    const rooted = M && !M.layered ? 0 : M ? ATTACKS[this.move!]?.pace ?? 0.72 : 1;
+    const kept = M ? ATTACKS[this.move!]?.pace : 1; // share of his speed a move leaves him
+    const rooted = !M ? 1 : M.layered ? kept ?? 0.85 : this.moveT < (M.impact ?? 0) ? kept ?? 0 : 0;
     const pace = SPEED * (this.move === 'whirl' ? this.play.pace : this.move === 'guard' && this.guard.up ? this.guard.pace : rooted) * this.stats.now.moveSpeed;
     const grip = M ? 11 : want.lengthSq() > 0.01 ? GAIN : BRAKE;
     this.vel.x = damp(this.vel.x, want.x * pace, grip, dt);
