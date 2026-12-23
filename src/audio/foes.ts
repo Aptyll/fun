@@ -100,7 +100,7 @@ export class FoeVoice {
     if (cue) this.stop = sounds.play(cue.play, { at: this.who.pos, delay: cue.delay, pitch: cue.play.startsWith('warn.') || cue.held ? 0 : this.size });
   }
 
-  hurt(hit: Hit) { if (this.foe && !hit.fatal) sounds.play((hit.turned && this.foe.turned) || this.foe.hit, { at: hit.at, pitch: this.size, gain: hit.echo ? -6 : 0 }); }
+  hurt(hit: Hit) { if (this.foe && !hit.fatal && !hit.lingering) sounds.play((hit.turned && this.foe.turned) || this.foe.hit, { at: hit.at, pitch: this.size, gain: hit.echo ? -6 : 0 }); }
 
   /** It leaves without falling, for example to another map. */
   hush() { this.stop?.(); this.stop = this.cue = undefined; }
