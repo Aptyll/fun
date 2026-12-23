@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
+import { roleOf } from '../classes/classes';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
-import { closes, WAIT } from '../hero/attacks';
+import { closes } from '../hero/attacks';
 import type { Hero } from '../hero/hero';
 import type { CombatFx } from '../world/combatfx';
 import { Art, type MakeFx } from '../world/makefx';
@@ -19,7 +20,7 @@ const ahead = (heading: number) => V(Math.sin(heading), 0, Math.cos(heading));
 const fade = (age: number, life: number, a = 0.25, b = 0.6) => Math.max(0, Math.min(1, age / a, (life - age) / b));
 const share = (i: number) => (i * 0.618034) % 1;
 
-const isAbility = (move: string) => Object.hasOwn(WAIT, move);
+const isAbility = (move: string) => { const role = roleOf(move); return !!role && role !== 'dodge'; };
 /** A swing of the blade, as opposed to an ability or a dodge. */
 const isSwing = (move: string) => !isAbility(move) && move !== 'roll';
 
@@ -102,7 +103,7 @@ export class MakePowers {
   private swung(move: string, heading: number) {
     const { has, hero } = this;
     if (isSwing(move) && has.backswing && ++this.swings % MAKE.backswing.every === 0) this.twice = this.time;
-    if (move === 'whirl' && has.mainspring && this.turns) {
+    if (roleOf(move) === 'around' && has.mainspring && this.turns) {
       this.spring = { left: this.turns, next: this.time + 0.1, damage: MAKE.mainspring.damage * has.mainspring };
       this.turns = 0;
       sounds.play('puzzle.lantern', { pitch: -7 });

@@ -29,6 +29,12 @@ const GROUPS: [string, string, Partial<Record<SoundName, string>>][] = [
     'warn.heron.jet': 'Warning: jet, water climbs a pipe', 'boss.heron.jet': 'Jet of water', 'warn.heron.fly': 'Warning: takes off', 'boss.heron.fly': 'In the air', 'warn.heron.dive': 'Warning: comes down on you', 'boss.heron.dive': 'Lands in water', 'boss.heron.stuck': 'Bill stuck in a millstone: strike now', 'boss.heron.free': 'Pulls free',
     'warn.heron.pour': 'Warning: tips to flood the court', 'boss.heron.pour': 'Pours', 'warn.heron.surge': 'Warning: get onto a dry stone', 'boss.heron.surge': 'Strikes the water', 'warn.heron.drink': 'Bends down to drink', 'boss.heron.drink': 'Drinks and mends: strike now', 'boss.heron.choke': 'Chokes', 'boss.heron.cough': 'Coughs up water',
     'boss.heron.wave': 'Ring through the water', 'boss.heron.phase': 'Next part of the fight', 'boss.heron.calm': 'Beaten and set free', 'boss.heron.fount': 'Becomes a fountain', 'boss.heron.rest': 'Goes back to sleep',
+    }],
+  ['The Harbourmaster', 'Boss of Golden Reach: a wheezing concertina, plucked ropes and knocks on ship timber. What it is about to do is heard in what its ropes do.', {
+    'boss.harbour.wake': 'Wakes', 'boss.harbour.land': 'Stamps as it wakes', 'boss.step.harbour': 'Footstep', 'boss.harbour.scuttle': 'Scuttles away', 'warn.harbour.cast': 'Warning: throws its anchor', 'boss.harbour.cast': 'Anchor bites',
+    'warn.harbour.haul': 'Warning: pulls itself along the chain', 'boss.harbour.haul': 'Arrives', 'boss.harbour.snag': 'Chain caught on a post: strike now', 'boss.harbour.uproot': 'Tears the post out', 'warn.harbour.whirl': 'Warning: swings the anchor wide', 'boss.harbour.whirl': 'Wide swing',
+    'warn.harbour.reel': 'Warning: swings it close', 'boss.harbour.reel': 'Close swing', 'warn.harbour.pinch': 'Warning: pincer', 'boss.harbour.pinch': 'Pincer snaps', 'warn.harbour.stamp': 'Warning: six feet at once', 'boss.harbour.stamp': 'Stamp',
+    'warn.harbour.gale': 'Warning: gale, get behind a post', 'boss.harbour.gale': 'Gale', 'warn.harbour.devils': 'Warning: whirlwinds', 'boss.harbour.devils': 'Whirlwinds let loose', 'boss.harbour.phase': 'Next part of the fight', 'boss.harbour.calm': 'Beaten: the winch lets go', 'boss.harbour.set': 'Lays its anchor down', 'boss.harbour.rest': 'Goes back to its post',
   }],
   ['The Great Snuffer', 'The last boss: a walking lamp of copper, wooden shutters and a horn that breathes light in. It should never be mistaken for the Gatewarden.', {
     'boss.snuffer.wake': 'Wakes', 'boss.step.snuffer': 'Footstep', 'warn.snuffer.snuff': 'Warning: hood slam, the hood goes up on its chain', 'boss.snuffer.snuff': 'Hood slam', 'warn.snuffer.sweep': 'Warning: wide sweep, the rim is dragged back',
@@ -64,6 +70,8 @@ const SCENES: Record<string, Cue[]> = {
   'Thirsty Heron: its warnings and what follows': [[0, 'warn.heron.stab'], [0.86, 'boss.heron.stab'], [2.4, 'warn.heron.beat'], [3.45, 'boss.heron.beat'], [5, 'warn.heron.jet'], [6, 'boss.heron.jet'], [8.2, 'warn.heron.fly'], [8.95, 'boss.heron.fly'], [10.4, 'warn.heron.dive'], [11.4, 'boss.heron.stuck'], [15.5, 'boss.heron.free']],
   'Thirsty Heron: floods the court, drinks it, chokes': [[0, 'warn.heron.pour'], [0.7, 'boss.heron.pour'], [4, 'warn.heron.surge'], [6.3, 'boss.heron.surge'], [9, 'warn.heron.drink'], [9.8, 'boss.heron.drink'], [12.6, 'boss.heron.choke'], [13.65, 'boss.heron.cough'], [14.75, 'boss.heron.cough']],
   'Thirsty Heron: beaten and set free': [[0, 'hit.metal'], [0, 'hit.heavy'], [0.05, 'boss.heron.calm'], [6, 'boss.heron.fount']],
+  'Harbourmaster: its warnings and what follows': [[0, 'warn.harbour.cast'], [1.2, 'boss.harbour.cast'], [1.6, 'warn.harbour.haul'], [2.55, 'boss.harbour.haul'], [4.5, 'warn.harbour.whirl'], [5.85, 'boss.harbour.whirl'], [5.85, 'warn.harbour.reel'], [7.2, 'boss.harbour.reel'], [8.6, 'warn.harbour.pinch'], [9.52, 'boss.harbour.pinch'], [11, 'warn.harbour.stamp'], [12.05, 'boss.harbour.stamp'], [13.5, 'warn.harbour.devils'], [14.5, 'boss.harbour.devils'], [16, 'warn.harbour.gale'], [19, 'boss.harbour.gale']],
+  'Harbourmaster: its chain is caught on a post': [[0, 'warn.harbour.cast'], [1.2, 'boss.harbour.snag'], [5.8, 'boss.harbour.uproot']],
   'Great Snuffer: its warnings and what follows': [[0, 'warn.snuffer.snuff'], [1.12, 'boss.snuffer.snuff'], [3, 'warn.snuffer.sweep'], [4, 'boss.snuffer.sweep'], [5.8, 'warn.snuffer.glare'], [6.95, 'boss.snuffer.glare'], [8.6, 'warn.snuffer.sparks'], ...[0, 0.2, 0.4, 0.6].flatMap((t): Cue[] => [[9.15 + t, 'warn.snuffer.spark'], [10.1 + t, 'boss.snuffer.spark']]), [12, 'warn.snuffer.draw'], [14.45, 'boss.snuffer.draw']],
   'Great Snuffer: lamps out, lit again, dazzled': [[0, 'warn.snuffer.hush'], [1.5, 'boss.snuffer.out'], [1.5, 'boss.snuffer.hush'], [3.4, 'boss.snuffer.lit'], [4.6, 'boss.snuffer.lit'], [5.8, 'boss.snuffer.lit'], [5.85, 'boss.snuffer.dazzle']],
   'Great Snuffer: beaten and set free': [[0, 'hit.metal'], [0, 'hit.heavy'], [0.05, 'boss.snuffer.calm'], [6, 'boss.snuffer.set']],
@@ -124,7 +132,7 @@ if (left.size) group('New', 'Not described yet.', [...left].map((n) => [n, n]));
 const warnings = [...takes.keys()].filter((n) => /^warn\.\w+\.\w+$/.test(n)) as SoundName[], who = (n: string) => n.split('.')[1];
 const mixed = new Set<string>(), names = [...new Set(warnings.map(who))];
 let secret: SoundName | null = null, last: SoundName | null = null, right = 0, asked = 0;
-const named = (n: string) => (n === 'snuffer' ? 'Great Snuffer' : n === 'heron' ? 'Thirsty Heron' : n[0].toUpperCase() + n.slice(1));
+const named = (n: string) => (n === 'snuffer' ? 'Great Snuffer' : n === 'heron' ? 'Thirsty Heron' : n === 'harbour' ? 'Harbourmaster' : n[0].toUpperCase() + n.slice(1));
 const answers = names.map((n) => {
   const b = el('button', named(n));
   b.disabled = true;

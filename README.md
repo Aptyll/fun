@@ -54,6 +54,8 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
 | `src/wildlife/` | Birds, animals, butterflies and fireflies. Each map lists its own; `docs/WILDLIFE.md` says how |
 | `src/world/*` | Terrain, foliage and effects shared by all maps |
+| `src/classes/` | The heroes a player can choose from. `who.ts` says which one is played and keeps their progress apart, `classes.ts` lists them. `docs/CLASSES.md` says how to build one; `?classes` shows the unfinished ones |
+| `src/ui/heroes.ts` | The screen where a hero is chosen, from the title and the pause menu |
 | `src/hero/hero.ts` | Movement, collision and which animation plays; `act()` starts a move, `attacks.ts` says what each attack does |
 | `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |
 | `src/hero/styles.ts` | How each kind of blade is fought with: its stance, its chain of blows and what they do |
@@ -89,7 +91,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `src/enemies/enemies.ts` | Places a map's fights, wakes enemies in waves and shares out turns to attack. `docs/ENEMIES.md` says how each one fights |
 | `src/enemies/enemy.ts`, `body.ts` | What all enemies share: senses, walking, reactions; joints, planted feet and falling apart |
 | `src/enemies/hazards.ts` | Lobbed shells and lingering mist |
-| `src/boss/` | The Gatewarden, first boss, and in `snuffer/` the last one. Each has a `tuning.ts` with its numbers, lines and place; `events.ts` is what others can listen to. `docs/BOSS.md` and `docs/SNUFFER.md` describe the fights |
+| `src/boss/` | The Gatewarden, first boss, in `harbour/` the Harbourmaster of Golden Reach, and in `snuffer/` the last one. Each has a `tuning.ts` with its numbers, lines and place; `events.ts` is what others can listen to. `docs/BOSS.md`, `docs/HARBOURMASTER.md` and `docs/SNUFFER.md` describe the fights |
 | `src/ui/bossbar.ts` | The boss's name, health and spoken lines, on screen only during its fight |
 | `src/game/health.ts` | Hit points, for the hero and enemies |
 | `src/game/fall.ts` | Zero health: the fall, and rising again at the way in |
@@ -121,6 +123,7 @@ on every map, with a number for how clearly enemy warnings stand out in it. How 
 | `tools/merge-line.mjs` | Merges pull requests labelled `merge`, several tested together. Runs on GitHub, see `.github/workflows/merge.yml` |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison; `--map=bellfrost` for another map |
 | `tools/moves.mjs` | Contact sheets of every animation; `--studio` hides the world, `--wear=cloak-rare,mail-rare` puts gear on |
+| `tools/blender/classes.py`, `portraits.py` | Shapes of the other classes, and the pictures on the choice screen |
 | `tools/worn.mjs` | Every rarity of worn gear from the game camera |
 | `tools/abilities.mjs` | Contact sheets of every ability form among enemies |
 | `tools/quest.mjs` | Plays the first quest from start to finish, checks each step and takes pictures |
