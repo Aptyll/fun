@@ -48,7 +48,7 @@ export class FxPreview {
     put(A.stone.geo.block2, A.stone.mat, 'stone', -10.2, 1.6, [0.85, 1.05, 1.1]);
     put(A.machines.geo.pod, A.machines.mat, 'metal', -14.6, 4.2, [0.72, 1.0, 0.72]);
     put(A.stone.geo.rock3, tint(A.stone.mat, 0x8f7fb0, 0x1a0a48), 'arcane', -6.2, 3.4, [0.5, 1.05, 0.5]);
-    addEventListener('keydown', (e) => { if (e.code !== 'KeyF') this.taken = this.time; if (e.code === 'Digit5' && !e.repeat) this.shower(); });
+    addEventListener('keydown', (e) => { if (e.code !== 'F3') this.taken = this.time; if (e.code === 'Digit5' && !e.repeat) this.shower(); });
     addEventListener('pointerdown', () => { this.taken = this.time; });
   }
 

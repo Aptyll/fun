@@ -84,8 +84,8 @@ function install() {
         // warnings on the ground
         let threat = null;
         for (const w of warnings.live) {
-          if (t >= w.end || w.gone < t) continue;
-          if (!seen.has(w)) seen.set(w, Math.random() < P.notice ? { from: w.start + Math.max(0.12, normal(P.react) * (w.size.shape === 'wave' ? 0.5 : 1)), // rings come to a beat, so they are half expected
+          if (t >= w.end || w.gone < t || (w.size.radius === 1.7 && guard())) continue; // that size is the glow before a ring, not a blow
+          if (!seen.has(w)) seen.set(w, Math.random() < P.notice ? { from: w.start + Math.max(0.12, normal(P.react) * (w.size.shape === 'wave' ? 0 : 1)), // a glow at the boss's feet announces each ring
             roll: w.end - Math.max(0.08, normal(P.lead)) } : null);
           const plan = seen.get(w);
           if (w.size.shape === 'wave') { // a ring: jump through it towards its middle as it arrives
