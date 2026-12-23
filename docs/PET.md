@@ -4,7 +4,7 @@ A small owl with a warm light in its belly. It keeps the hero company, brings wh
 It never fights and gives no strength, so nobody has to feed it. It is an animal, not a spirit, and it never speaks.
 
 ## Its story in the game
-1. Nothing is seen of it before Hearthwick's lamp is lit: the first road is meant to be lonely. `journey.restored(log, 'autumn')` decides.
+1. Nothing is seen of it before Hearthwick's lamp is lit: the first road is meant to be lonely. `log.restored('autumn')` decides.
 2. A quiet while later, on the way out, it follows as a stranger. It comes closer while the hero walks and lands when they stop.
 3. After about eleven seconds of walking it is a friend. One line, once: "Something small has been following you." Two apples come with it.
 4. From then on it is on every map, with every hero. All heroes share one owlet, and starting a new game keeps it.
