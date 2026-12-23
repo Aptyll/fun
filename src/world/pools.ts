@@ -101,6 +101,7 @@ export function buildPoolWater(pipe: Pipeline, pools: Pool[]): THREE.Object3D[] 
         vec2 cell=floor(vP.xz*1.1), f=fract(vP.xz*1.1)-0.5; vec3 h=fract(sin(vec3(dot(cell,vec2(12.7,78.2)),dot(cell,vec2(39.3,11.1)),dot(cell,vec2(73.1,52.2)))+vE.y)*4375.5);
         float beat=fract(t*0.35+h.x), br=length(f-(h.xy-0.5)*0.5), ring=h.z>0.6 ? smoothstep(0.05,0.0,abs(br-beat*0.36))*(1.0-beat) : 0.0;
         vec2 hd=vP.xz-uHero.xz; float hr=length(hd); if (hr<2.6 && abs(uHero.y-vP.y)<0.9) n+=normalize(hd+1e-3)*sin(hr*12.0-t*8.0)*0.7*exp(-hr*1.7);
+        n+=ringed(vP.xz).xy*1.5;
         vec3 N=normalize(vec3(n.x*0.3+ring*f.x,1.0,n.y*0.3+ring*f.y));
         vec2 bent=suv+n*vec2(1.0,0.7)*0.012*smoothstep(0.0,0.15,vE.x); float bz=viewZ(texture2D(tDepth,bent).r); if (bz<mz-0.004){ bent=suv; bz=sz; }
         float sunny=day(vP), under=clamp(bz-mz,0.0,1.0);

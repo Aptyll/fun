@@ -64,7 +64,7 @@ export function* buildFoliage(A: Assets): Pieces<THREE.Group> {
     const c = EMBER.deep.clone().lerp(near && t.yellow ? YELLOW.top : EMBER.top, r()).multiplyScalar(0.7 + r() * 0.4);
     litter.push({ m: place(x, heightAt(x, z) + (p < 0 ? 0.1 : 0.05) + r() * 0.02, z, r() * 6.28, 0.13 + r() * 0.11, (r() - 0.5) * 0.6, (r() - 0.5) * 0.6), c });
   }
-  root.add(instanced(lb.geo(), patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })), litter, { cast: false, order: 1 }));
+  root.add(instanced(lb.geo(), patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), { loose: true }), litter, { cast: false, order: 1 }));
 
   // shrubs hug the walls and the drop
   const shapes = [

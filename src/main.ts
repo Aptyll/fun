@@ -11,6 +11,7 @@ import { openHouse, send } from './render/usher';
 import { leadsTo } from './quests/goals';
 import { after, depth, FIRST, MAPS, ROUTE } from './maps';
 import type { MapDef } from './maps/map';
+import { answers } from './world/answers';
 import { loadAssets, prefetch, spare } from './world/assets';
 import { Press } from './world/squeeze';
 import { hurry, letGo, refine, survive } from './world/refine';
@@ -242,6 +243,7 @@ async function start() {
   input.on('attack', () => strike('attack'));
   input.on('dodge', () => hero.act('roll'));
   fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
+  answers(fight, pipe, fx, () => world.map);
   const SKILLS = hero.forms.list.flatMap((a, i) => (a.role === 'dodge' ? [] : [[`skill${i + 1}` as Action, () => hero.forms.list[i].move] as const])); // a key can change its ability
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move()));
   hud.follow(input);

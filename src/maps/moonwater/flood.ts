@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { onSetting } from '../../game/settings';
+import { DRAFT } from '../../render/draft';
 import { U } from '../../render/material';
 import type { Pipeline } from '../../render/pipeline';
 import { HOSTILE } from '../../world/telegraph';
@@ -55,12 +56,13 @@ export function buildFlood(pipe: Pipeline, mirror: THREE.Texture): THREE.Mesh {
     ...premultiplied,
     defines: { STONES: STONES.length },
     uniforms: {
-      ...pipe.soft, uMarks, uTime: U.uTime, uNoise: U.uNoise, uHero: U.uHero, uGroundMap: U.uGroundMap, uGroundRect: U.uGroundRect, uGlowMap: U.uGlowMap, uSunMap: U.uSunMap, uSunRect: U.uSunRect, tMirror: { value: mirror },
+      ...pipe.soft, uMarks, uTime: U.uTime, uNoise: U.uNoise, uHero: U.uHero, uDrafts: U.uDrafts, uGroundMap: U.uGroundMap, uGroundRect: U.uGroundRect, uGlowMap: U.uGlowMap, uSunMap: U.uSunMap, uSunRect: U.uSunRect, tMirror: { value: mirror },
       uLevel: flood.level, uCharge: flood.charge, uStruck: flood.struck, uHeart: flood.heart, uHostile: { value: HOSTILE }, uStone: { value: STONES.map((s) => new THREE.Vector4(s.x, s.z, s.r, s.h)) },
     },
     vertexShader: /* glsl */ `uniform float uLevel; varying vec3 vP; void main(){ vP = position; vec2 o = vP.xz - vec2(${CX.toFixed(3)}, ${CZ.toFixed(3)}); float a = atan(o.y, o.x), r = length(o) + 0.34*sin(a*3.0 + 1.0) + 0.22*sin(a*7.0 + 2.3) + 0.12*sin(a*13.0), k = 1.0 - smoothstep(${(EDGE - 1.6).toFixed(2)}, ${EDGE.toFixed(2)}, r); vP.y = uLevel*k - 0.25*(1.0 - k); gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.0); }`,
     fragmentShader: HEAD + NIGHT + /* glsl */ `
       varying vec3 vP; uniform sampler2D tMirror, uGroundMap, uGlowMap, uSunMap; uniform vec4 uGroundRect, uSunRect, uStone[STONES]; uniform vec3 uHero, uHeart, uHostile; uniform float uLevel, uCharge, uStruck, uMarks;
+      ${DRAFT.water}
       void main(){
         vec2 suv = gl_FragCoord.xy/uRes; float mz = viewZ(gl_FragCoord.z), sz = viewZ(texture2D(tDepth, suv).r);
         if (sz < mz - 0.004) discard;
@@ -74,6 +76,7 @@ export function buildFlood(pipe: Pipeline, mirror: THREE.Texture): THREE.Mesh {
         n += rings(fromHeart, 5.0, 9.0)*(0.05*exp(-fr*0.5) + 0.12*uCharge*exp(-fr*0.16) + 0.25*uStruck);
         vec2 hd = vP.xz - uHero.xz; float hr = length(hd);
         if (uHero.y < vP.y + 0.05 && hr < 4.0) { n += rings(hd, 10.0, 8.0)*0.13*exp(-hr*1.25); foam += 0.5*smoothstep(0.06, 0.0, abs(hr - 0.36 - 0.03*sin(uTime*7.0))); }
+        vec3 ring=ringed(vP.xz); n+=ring.xy*0.30; foam+=ring.z*0.55;
         vec3 N = normalize(vec3(n.x, 1.0, n.y));
         float under = max(0.0, sz - mz);
         vec2 bent = suv + n*0.5*min(under, 0.6)/dist*22.0; float bz = viewZ(texture2D(tDepth, bent).r);

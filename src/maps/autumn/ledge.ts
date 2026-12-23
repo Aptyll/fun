@@ -243,7 +243,7 @@ function* grow(A: Assets, steps: P2[]): Pieces<THREE.Group> {
 
   yield;
   // blossom that has drifted down: petals on grass, stone and water's edge
-  const b = new Builder(), fallen: Placement[] = [], flat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), { lit: 0.3 });
+  const b = new Builder(), fallen: Placement[] = [], flat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), { lit: 0.3, loose: true });
   leaf(b, new THREE.Vector3(-0.5, 0, 0), new THREE.Vector3(1, 0, 0), UP, 1, 0.8, UP, new THREE.Color(1, 1, 1), 0, 0);
   for (let i = 0; i < 1500; i++) {
     const [tx, tz, R] = r() < 0.7 ? [-43.2, 30.2, 4.6] : [-34.4, 27, 3.2], a = r() * 6.28, q = Math.pow(r(), 0.6) * R, x = tx + Math.cos(a) * q, z = tz + Math.sin(a) * q;

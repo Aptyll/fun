@@ -6,6 +6,7 @@ import { sounds } from '../audio/sounds';
 import type { Pipeline } from '../render/pipeline';
 import { Marks } from './marks';
 import { CELLS, PAINT, PAINT_GLSL } from './paint';
+import { stillAir } from '../render/draft';
 import { calmRoad, LASTS, shakeRoad } from './quake';
 import { Scars } from './scars';
 import { rng } from './layout';
@@ -881,7 +882,7 @@ export class CombatFx {
     this.sp.aVel.array.fill(0); this.sp.aVel.needsUpdate = true;
     this.trails.forEach((t) => t.clear());
     this.scars.clear();
-    calmRoad();
+    calmRoad(); stillAir();
     this.touches.clear();
     this.kick.set(0, 0, 0); this.kickVel.set(0, 0, 0);
   }

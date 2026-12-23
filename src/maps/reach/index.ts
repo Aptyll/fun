@@ -56,4 +56,5 @@ export const reach: MapDef = {
   },
   *air(A, pipe) { return [yield* buildSandfalls(A, pipe), ...yield* piece(() => buildAir(pipe))]; },
   live(_, hero) { tracks?.walk(hero); },
+  brushed(at, radius) { tracks?.sweep(at.x, at.z, radius); },
 };

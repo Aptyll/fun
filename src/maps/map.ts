@@ -129,4 +129,6 @@ export interface MapDef {
   air?(A: Assets, pipe: Pipeline): Pieces<THREE.Object3D[]>;
   /** Called every frame with the hero's position, the current light and weather, and the village if there is one. */
   live?(dt: number, hero: THREE.Vector3, sky: Sky, village: Village | null): void;
+  /** A blade went all the way round just above the ground, `radius` metres out: soft ground keeps a mark. */
+  brushed?(at: THREE.Vector3, radius: number): void;
 }

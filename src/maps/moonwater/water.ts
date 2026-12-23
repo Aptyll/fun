@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pebbles } from '../../world/probe';
+import { DRAFT } from '../../render/draft';
 import { U } from '../../render/material';
 import type { Pipeline } from '../../render/pipeline';
 import type { Assets } from '../../world/assets';
@@ -94,11 +95,11 @@ export function* buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): P
   const m = new THREE.ShaderMaterial({
     ...premultiplied,
     defines: { LANDINGS: LANDINGS.length },
-    uniforms: { ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, uHero: U.uHero, uGroundMap: U.uGroundMap, uGroundRect: U.uGroundRect, uGlowMap: U.uGlowMap, uSunMap: U.uSunMap, uSunRect: U.uSunRect, uLand: { value: LANDINGS }, uDrained: drained, tMirror: { value: mirror.target.texture } },
+    uniforms: { ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, uHero: U.uHero, uDrafts: U.uDrafts, uGroundMap: U.uGroundMap, uGroundRect: U.uGroundRect, uGlowMap: U.uGlowMap, uSunMap: U.uSunMap, uSunRect: U.uSunRect, uLand: { value: LANDINGS }, uDrained: drained, tMirror: { value: mirror.target.texture } },
     vertexShader: 'attribute float aEdge; uniform float uDrained; varying float vEdge; varying vec3 vP; void main(){ vEdge=aEdge; vP=position; if (vP.y<-1.0) vP.y-=uDrained; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
     fragmentShader: HEAD + /* glsl */ `
       varying vec3 vP; varying float vEdge; uniform sampler2D tMirror; uniform float uDrained; uniform vec3 uHero; uniform sampler2D uGroundMap, uGlowMap, uSunMap; uniform vec4 uGroundRect, uSunRect, uLand[LANDINGS];
-      ${NIGHT}
+      ${NIGHT} ${DRAFT.water}
       void main(){
         vec2 suv=gl_FragCoord.xy/uRes; float mz=viewZ(gl_FragCoord.z), sz=viewZ(texture2D(tDepth,suv).r);
         if (sz<mz-0.004) discard;
@@ -119,6 +120,7 @@ export function* buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): P
         }
         vec2 hd=vP.xz-uHero.xz; float hr=length(hd);
         if (uHero.y<vP.y+0.05 && hr<4.0) { n+=rings(hd,10.0,8.0)*0.11*exp(-hr*1.25); foam+=0.5*smoothstep(0.06,0.0,abs(hr-0.34-0.03*sin(uTime*7.0))); }
+        vec3 ring=ringed(vP.xz); n+=ring.xy*0.30; foam+=ring.z*0.55;
         vec3 N=normalize(vec3(n.x,1.0,n.y));
         // --- under the surface
         float under=max(0.0,sz-mz);

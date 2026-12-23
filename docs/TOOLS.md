@@ -54,6 +54,7 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | `between.mjs` | Films a change of place: start, portal, gate and fall, or the picture of each land (`views`) |
 | `moves.mjs`, `motion.mjs`, `film.mjs` | The hero: every move frame by frame; starting, stopping, turning and chaining blows; a short film |
 | `worn.mjs`, `arms.mjs` | Gear on the hero in every rarity; each item held, shouldered and lying under its beam |
+| `land.mjs` | Six moments of one strong move, to see what grass, leaves, snow and water do. `--move=whirl`, `leap` or `roll`, `--at=x,z` |
 | `treasure.mjs` | One find of each rank thrown, landing and lying, at game size and close. `--fight` puts them into a fight with live warnings |
 | `gear.mjs` | The gear screen with a full bag, in several states and sizes |
 | `hud.mjs` | The display along the bottom of the screen, in several states and window sizes |
