@@ -10,6 +10,7 @@ import type { Layout } from '../world/layout';
 import type { GlowPool, SunPool } from '../world/light';
 import type { GroundPaint, Rect } from '../world/terrain';
 import type { Haunt } from '../social/haunts';
+import type { TracePlan } from '../lore/traces';
 import type { VillageDef } from '../village/plan';
 import type { Village } from '../village/village';
 import type { WildlifePlan } from '../wildlife';
@@ -87,6 +88,8 @@ export interface MapDef {
   footing?: Partial<Record<'open' | 'path' | 'pad', Footing>>;
   /** Things to break, open and solve. */
   props?: PropPlan;
+  /** Things to find and read, and what people left behind (docs/LORE.md). */
+  traces?: TracePlan;
   /** Average linear brightness of the ground texture, if the skin brings its own. */
   soilMean?: number;
   mood: Mood;
