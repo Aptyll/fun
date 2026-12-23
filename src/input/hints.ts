@@ -14,7 +14,8 @@ const MIDDLE: Record<Family, string[]> = { xbox: ['View', 'Menu', 'LS', 'RS'], p
 export function nameOf(what: HintName, family: Family): string {
   if (what === 'move' || what === 'aim') return (what === 'move') === settings.swapSticks ? 'Right stick' : 'Left stick';
   const swap = family === 'nintendo';
-  return buttonName(what === 'yes' ? (swap ? 1 : 0) : what === 'no' ? (swap ? 0 : 1) : buttons.of(what)[0], family);
+  const b = what === 'yes' ? (swap ? 1 : 0) : what === 'no' ? (swap ? 0 : 1) : buttons.of(what)[0];
+  return b === undefined ? '' : buttonName(b, family); // some things have no button
 }
 /** The name of one button by its position. */
 export function buttonName(b: number, family: Family): string {
@@ -68,7 +69,8 @@ export class ButtonHint extends HTMLElement {
   disconnectedCallback() { live.delete(this); }
   draw() {
     const what = this.getAttribute('for') as HintName;
-    this.innerHTML = family ? drawButton(nameOf(what, family)) : '';
+    const name = family && nameOf(what, family);
+    this.innerHTML = name ? drawButton(name) : '';
     if (!family) this.textContent = KEYLESS[what] ?? (what === 'move' ? walkKeys() : keyName(keys.of(what as Action)[0] ?? ''));
   }
 }
