@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Gatewarden, Stage } from './gatewarden';
+import { tellBoss } from './events';
 import { PLACE } from './tuning';
 
 /** Brings the boss to its map and takes it away again. The model is only downloaded once the hero has settled in, or heads that way. */
@@ -8,6 +9,7 @@ export class BossFights {
   private map = '';
   private since = 0;
   private asked = false;
+  private near = false;
 
   constructor(private stage: Stage) {
     stage.fight.on('before', ({ target, blow }) => { if (target === this.now) blow.damage = this.now.limit(blow.damage); });
@@ -16,7 +18,7 @@ export class BossFights {
   /** Call when a map opens. */
   enter(map: string) {
     this.now?.dispose();
-    this.now = null; this.map = map; this.since = 0; this.asked = false;
+    this.now = null; this.map = map; this.since = 0; this.asked = this.near = false;
   }
 
   /** Fetches the boss now. Resolves once it stands at its post. */
@@ -35,10 +37,12 @@ export class BossFights {
 
   update(dt: number, t: number) {
     this.now?.update(dt, t);
-    if (this.map !== 'autumn' || this.asked) return;
-    const { pos } = this.stage.hero;
+    if (this.map !== 'autumn') return;
+    const { pos } = this.stage.hero, far = Math.hypot(pos.x - PLACE.home.x, pos.z - PLACE.home.z);
+    if (!this.near && this.now?.state === 'asleep' && far < 36) { this.near = true; tellBoss('near', { boss: 'gatewarden', phase: 0 }); }
+    if (this.asked) return;
     this.since += dt;
-    if (this.since > 8 || (this.since > 1 && Math.hypot(pos.x - PLACE.home.x, pos.z - PLACE.home.z) < 42)) void this.load();
+    if (this.since > 8 || (this.since > 1 && far < 42)) void this.load();
   }
 
   private none = new THREE.Vector3();

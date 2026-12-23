@@ -38,11 +38,11 @@ def db(x):
 class Clock:
     """Maps beats to seconds. `points` is [(beat, bpm)], eased between points, so ritardandi are smooth."""
 
-    def __init__(self, points, end):
+    def __init__(self, points, end, lead=0.0):  # lead: silence before beat 0
         self.b = np.arange(0, end + 24, 1 / 48)
         bpm = np.interp(self.b, [p[0] for p in points], [p[1] for p in points])
         bpm = uniform_filter1d(bpm, 48, mode='nearest')
-        self.t = np.concatenate([[0], np.cumsum(60 / bpm / 48)])[:-1]
+        self.t = np.concatenate([[0], np.cumsum(60 / bpm / 48)])[:-1] + lead
 
     def __call__(self, beat):
         return np.interp(beat, self.b, self.t)
@@ -77,7 +77,7 @@ def pitch_of(x, near):
 
 
 class Zone:
-    __slots__ = ('x', 'note', 'layer', 'start')
+    __slots__ = ('x', 'note', 'layer', 'start', 'label')
 
     def __init__(self, path, note, layer, sustain, tune):
         x, sr = sf.read(path, dtype='float32', always_2d=True)
@@ -102,17 +102,18 @@ class Zone:
         else:
             x = x[max(0, on - 24):]
         self.x, self.layer = x.astype('f4'), layer
-        self.note = pitch_of(m, note) if tune else float(note)
+        self.note, self.label = pitch_of(m, note) if tune else float(note), note
 
 
 class Sampler:
     """`spec`: list of (glob, regex giving note name, octave shift, layer or None to read group 2)."""
 
     def __init__(self, pattern, regex, octave=0, sustain=True, tune=True, layers=None, attack=.09, release=.22,
-                 legato=(.10, .16), skip=.12, blend=0.0, width=1.0):
+                 legato=(.10, .16), skip=.12, blend=0.0, width=1.0, takes=1, cents=None):
         self.args = (pattern, regex, octave, sustain, tune, layers)
         self.sustain, self.attack, self.release, self.legato, self.skip = sustain, attack, release, legato, skip
-        self.blend, self.width = blend, width
+        self.blend, self.width, self.takes = blend, width, takes  # takes: recordings of each note to alternate between
+        self.cents = cents or {}  # known tuning of each labelled note, for sounds too noisy to measure
         self._zones = None
         self._cache = {}
 
@@ -129,6 +130,8 @@ class Sampler:
                 if layer is None:
                     continue
                 self._zones.append(Zone(p, midi(m[1]) + 12 * octave, layer, sustain, tune))
+            for z in self._zones:
+                z.note += self.cents.get(z.label, 0) / 100
             if not self._zones:
                 raise SystemExit(f'No samples for {pattern} in {SAMPLES}. Run tools/music/fetch_samples.sh first.')
         return self._zones
@@ -137,6 +140,9 @@ class Sampler:
         # a semitone of stretch costs as much as a small mismatch in playing strength
         want = min((abs(z.note - note) + 14 * abs(z.layer - dyn), z.layer) for z in self.zones)[1]
         c = sorted((z for z in self.zones if z.layer == want), key=lambda z: abs(z.note - note) + (.01 if z.note < note else 0))
+        if self.takes > 1:
+            c = [z for z in c if z.label == c[0].label]
+            return c[rank % len(c)]
         return c[min(rank, len(c) - 1)]
 
     def pitched(self, z, note, cents=0):
@@ -147,6 +153,21 @@ class Sampler:
             x = z.x if abs(ratio - 1) < 2e-4 else signal.resample_poly(z.x, fr.numerator, fr.denominator, axis=0).astype('f4')
             self._cache[key] = (x, int(z.start / ratio))
         return self._cache[key]
+
+
+@lru_cache(None)
+def strike(path):
+    """An unpitched recording, trimmed to its first sound and brought to a common peak."""
+    x, sr = sf.read(path, dtype='float32', always_2d=True)
+    if sr != SR:
+        fr = Fraction(SR, sr)
+        x = signal.resample_poly(x, fr.numerator, fr.denominator, axis=0).astype('f4')
+    x = np.repeat(x, 2, 1) if x.shape[1] == 1 else x
+    pk = np.abs(x).max(1)
+    x = x[max(0, int(np.argmax(pk > pk.max() * .03)) - 24):] / pk.max()
+    r = min(len(x), int(.1 * SR))
+    x[-r:] *= np.linspace(1, 0, r)[:, None]
+    return x.astype('f4')
 
 
 def tile(x, start, n):
@@ -197,6 +218,10 @@ class Stage:
 
     def soundfont(self, name, program, notes, **kw):
         self._queue('_soundfont', name, program, notes, **kw)
+
+    def drum(self, name, hits):
+        """Unpitched percussion: [(beat, what, strength 0..1)], with names from KIT."""
+        self.jobs.append(('_drum', name, None, hits, (), {}, self.seed * 1000 + len(self.jobs)))
 
     def glow(self, name, notes, dyn, **kw):
         self._queue('_glow', name, None, notes, dyn, **kw)
@@ -267,14 +292,14 @@ class Stage:
     def _pluck(self, name, inst, notes, loose=.006, ring=None, release=.35):
         """Struck or plucked notes: [(beat, beats, midi, velocity 0..1)]. `ring` lifts the pedal at those beats."""
         lifts = np.asarray(sorted(ring)) if ring is not None else None
-        for b, d, p, v in notes:
+        for i, (b, d, p, v) in enumerate(notes):
             v = float(np.clip(v * (1 + self.rng.normal(0, .035)), .03, 1))
             end = b + d
             if lifts is not None:
                 k = np.searchsorted(lifts, b + .05)
                 end = max(end, lifts[k]) if k < len(lifts) else end + 12
             t0, t1 = self.clock(b) + self.rng.normal(0, loose), self.clock(end) + .06
-            z = inst.pick(p, v)
+            z = inst.pick(p, v, i if inst.takes > 1 else 0)
             x, _ = inst.pitched(z, p)
             n = min(len(x), int((t1 - t0 + release) * SR))
             y = x[:n].copy()
@@ -284,6 +309,19 @@ class Stage:
                 y[hold:] *= (np.exp(-5 * np.linspace(0, 1, r)) * (1 - np.linspace(0, 1, r)))[:, None]
             # between recorded layers, volume follows the played strength
             self.add(name, y * (v ** 1.35 / max(.05, z.layer) ** .75), t0 * SR)
+
+    def _drum(self, name, inst, hits, loose=.004):
+        for i, (b, what, v) in enumerate(hits):
+            pattern, gain, swells = KIT[what]
+            files = sorted(glob.glob(os.path.join(SAMPLES, pattern)))
+            if not files:
+                raise SystemExit(f'No samples for {pattern} in {SAMPLES}. Run tools/music/fetch_samples.sh first.')
+            x = strike(files[i % len(files)])
+            v = float(np.clip(v * (1 + self.rng.normal(0, .04)), .02, 1.1))
+            # softer strokes are duller as well as quieter
+            y = x if v > .85 else lowpass(x, 1200 + 13000 * v ** 1.6).astype('f4')
+            lead = int(np.argmax(uniform_filter1d((x ** 2).mean(1), int(.12 * SR)))) if swells else 0  # a swell peaks on its beat
+            self.add(name, y * np.float32(db(gain) * v ** 1.5), (self.clock(b) + self.rng.normal(0, loose)) * SR - lead)
 
     def _glow(self, name, inst, notes, dyn, rise=1.4, fall=2.2):
         """The one invented sound: soft glass-like tones that shimmer slowly, for the machinery and the portal."""
@@ -301,16 +339,16 @@ class Stage:
                     y[:, c] += g * (.75 + .25 * np.sin(6.28 * rate * t + ph[0])) * np.sin(2 * np.pi * f * h * 2 ** (cents / 1200) * t + ph[1])
             self.add(name, (.05 * y * (env * level)[:, None]).astype('f4'), t0 * SR)
 
-    def _soundfont(self, name, program, notes, loose=.006, bank=0):
+    def _soundfont(self, name, program, notes, loose=.006, bank=0, channel=0):
         """Same note format as pluck, played by FluidSynth without its own reverb."""
         import mido
         mid = mido.MidiFile(ticks_per_beat=1000)
         tr = mido.MidiTrack()
         mid.tracks.append(tr)
         tr.append(mido.MetaMessage('set_tempo', tempo=1000000))
-        tr.append(mido.Message('control_change', control=0, value=bank))
-        tr.append(mido.Message('program_change', program=program))
-        tr.append(mido.Message('control_change', control=7, value=110))
+        tr.append(mido.Message('control_change', channel=channel, control=0, value=bank))
+        tr.append(mido.Message('program_change', channel=channel, program=program))
+        tr.append(mido.Message('control_change', channel=channel, control=7, value=110))
         ev, played = [], []
         for b, d, p, v in notes:
             v = float(np.clip(v * (1 + self.rng.normal(0, .04)), .05, 1))
@@ -326,7 +364,7 @@ class Stage:
         last = 0
         for t, on, p, v in sorted(ev):
             tick = int(t * 1000)
-            tr.append(mido.Message('note_on' if on else 'note_off', note=p, velocity=v, time=tick - last))
+            tr.append(mido.Message('note_on' if on else 'note_off', channel=channel, note=p, velocity=v, time=tick - last))
             last = tick
         with tempfile.TemporaryDirectory() as td:
             mid.save(td + '/a.mid')
@@ -401,14 +439,15 @@ def loudness(x):
     return -.691 + 10 * np.log10(e[(lk > -70) & (lk > lk_gate)].mean())
 
 
-def mix(stage, desk, balance, ride=((0, 0),)):
-    """desk: {stem: dict(pan, width, send dB, eq)}, balance: {stem: LUFS while playing} -> (mix, dry stems)."""
+def mix(stage, desk, balance, ride=((0, 0),), only=None):
+    """desk: {stem: dict(pan, width, send dB, eq)}, balance: {stem: LUFS while playing} -> (mix, dry stems).
+    `only` picks the stems of one layer, for music whose layers are switched in the game."""
     def channel(name):
         d = desk[name]
         y = d['eq'](stage.stems[name].astype('f8'))
         return (place(y, d.get('pan', 0), d.get('width', 1)) * db(balance[name] - loudness(y))).astype('f4')
 
-    names = list(stage.stems)
+    names = [k for k in stage.stems if only is None or k in only]
     parts = dict(zip(names, spread(channel, names)))
     dry = sum(parts.values())
     wet = sum(y * np.float32(db(desk[k].get('send', -12))) for k, y in parts.items())
@@ -423,15 +462,22 @@ def mix(stage, desk, balance, ride=((0, 0),)):
 def master(x, lufs=-20.0, ceiling=-1.5):
     """Gentle levelling of the loudest passages, a loudness target, then a look-ahead peak limiter."""
     x = highpass(x, 28)
+    return (x * levels(x, lufs, ceiling)[:, None]).astype('f4')
+
+
+def levels(x, lufs, ceiling=-1.5):
+    """The gain curve master() applies, so layers of one piece can share it."""
+    dry = x
     e = np.sqrt(uniform_filter1d((x ** 2).mean(1), int(.4 * SR)) + 1e-12)
     over = np.maximum(1, e / np.percentile(e, 80))
-    x = x * uniform_filter1d(over ** -.25, int(.2 * SR))[:, None]
-    x *= db(lufs - loudness(x))
+    gain = uniform_filter1d(over ** -.25, int(.2 * SR))
+    gain = gain * db(lufs - loudness(dry * gain[:, None]))
+    x = dry * gain[:, None]
     c, pk, w = db(ceiling), np.abs(x).max(1), int(.006 * SR)
     if pk.max() > c:
         g = np.minimum(1, c / np.maximum(maximum_filter1d(pk, 2 * w + 1), 1e-9))
-        x = x * uniform_filter1d(g, w)[:, None]
-    return x.astype('f4')
+        gain = gain * uniform_filter1d(g, w)
+    return gain
 
 
 # ------------------------------------------------------------------ the players
@@ -445,8 +491,35 @@ PLAYERS = {
     'flute': Sampler('orchestra/flute/*.mp3', r'^([A-G]s?\d)', attack=.05, release=.2, legato=(.05, .09), skip=.12),
     'oboe': Sampler('orchestra/oboe/*.mp3', r'^([A-G]s?\d)', attack=.05, release=.18, legato=(.05, .09), skip=.12),
     'clarinet': Sampler('orchestra/clarinet/*.mp3', r'^([A-G]s?\d)', attack=.06, release=.2, legato=(.05, .09), skip=.12),
+    # shorter bows and more breath, for fast music
+    'violins quick': Sampler('vsco2/Strings/Violin Section/susVib/*.wav', r'susVib_(?!D5_v2|B2_v2)([A-G]#?\d)_(v\d)', 1, layers={'v1': .3, 'v2': .75}, attack=.07, release=.28, legato=(.06, .11), skip=.35, blend=.55),
+    'violins edge': Sampler('orchestra/violins/*.mp3', r'^([A-G]s?\d)-(\w)', layers={'p': .45, 'f': .85}, attack=.03, release=.22, legato=(.04, .08), skip=.05),
+    'cellos quick': Sampler('vsco2/Strings/Cello Section/susvib/*.wav', r'susvib_(?!F2_v|E3_v3)([A-G]#?\d)_(v\d)', 1, layers={'v1': .3, 'v3': .85}, attack=.07, release=.28, legato=(.06, .11), skip=.3, blend=.55),
+    'horns': Sampler('vsco2/Brass/F Horn/sus/*.wav', r'sus_(?!A0)([A-G]#?\d)_(v\d)', 1, layers={'v1': .2, 'v2': .5, 'v3': .8, 'v4': None}, attack=.05, release=.25, legato=(.05, .09), skip=.12, blend=.7),
+    'trombones': Sampler('vsco2/Brass/Tenor Trombone/sus/*.wav', r'sus_([A-G]#?\d)_(v\d)', 1, layers={'v1': .3, 'v2': .55, 'v3': .85}, attack=.05, release=.25, legato=(.05, .09), skip=.12, blend=.5),
+    'tuba': Sampler('vsco2/Brass/Tuba/sus/*.wav', r'sus_([A-G]#?\d)_(v\d)', 1, layers={'v1': .3, 'v2': .55, 'v3': .85}, attack=.05, release=.25, legato=(.05, .09), skip=.12),
+    'trumpets': Sampler('orchestra/trumpet/*.mp3', r'^([A-G]s?\d)', attack=.03, release=.2, legato=(.04, .08), skip=.1, blend=.5),
+    'bassoon': Sampler('orchestra/bassoon/*.mp3', r'^([A-G]s?\d)', attack=.05, release=.18, legato=(.05, .09), skip=.12),
+    'short strings': Sampler('vsco2/Strings/Cello Section/spic/*.wav', r'spic_([A-G]#?\d)_(v\d)', 1, sustain=False, tune=False, layers={'v1': .35, 'v2': .75}, takes=2),
+    'pizzicato': Sampler('orchestra/celliPizz/*.mp3', r'^([A-G]s?\d)', sustain=False),
+    'pizzicato high': Sampler('orchestra/violinsPizz/*.mp3', r'^([A-G]s?\d)', sustain=False),
+    'timpani': Sampler('orchestra/timpani/*.mp3', r'^([A-G]s?\d)', sustain=False, tune=False, cents={41: 46, 47: -16, 49: 49, 52: 44, 55: -44}),
+    'timpani roll': Sampler('orchestra/timpaniRoll/*.mp3', r'^([A-G]s?\d)', sustain=False, tune=False, cents={42: -29, 45: -24, 48: -34, 49: 11, 52: 6}),
+    'marimba': Sampler('orchestra/marimba/*.mp3', r'^([A-G]s?\d)', sustain=False),
     'harp': Sampler('orchestra/harp/*.mp3', r'^([A-G]s?\d)', sustain=False),
     'glock': Sampler('orchestra/glockenspiel/*.mp3', r'^([A-G]s?\d)', sustain=False),
     'piano': Sampler('piano/*.ogg', r'^([A-G]#?\d)v(\d+)', sustain=False, tune=False,
                      layers={'3': .2, '5': .34, '7': .48, '9': .62, '11': .78}),
+}
+# Unpitched percussion: files that take turns, level in dB, and whether the sound swells towards its beat.
+KIT = {
+    'boom': ('vsco2/VSCO 1 Percussion/drums/bass/bdrum_ff*.wav', 0, False),
+    'thud': ('vsco2/VSCO 1 Percussion/drums/bass/bdrum_mp*.wav', -2, False),
+    'snare': ('orchestra/snare/hit*.mp3', -3, False),
+    'roll': ('orchestra/snareRoll/*.mp3', -8, False),
+    'crash': ('orchestra/cymbal/crash*.mp3', -5, False),
+    'swell': ('orchestra/cymbal/swell*.mp3', -4, True),
+    'triangle': ('orchestra/triangle/hit*.mp3', -8, False),
+    'tick': ('orchestra/triangle/muted*.mp3', -8, False),
+    'wood': ('orchestra/woodblock/hit*.mp3', -6, False),
 }

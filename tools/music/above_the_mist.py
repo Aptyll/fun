@@ -35,6 +35,7 @@ for name, n in (('intro', 4), ('a1', 12), ('b1', 8), ('a2', 12), ('memory', 8), 
     at[name] = _b
     _b += n * BAR
 END = _b
+RESUME = [at[k] + 8 * BAR for k in ('a1', 'a2')]  # besides section starts, phrases that can be picked up after a fight
 
 
 def bars(section, n):

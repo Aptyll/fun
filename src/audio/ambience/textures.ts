@@ -1,6 +1,6 @@
 // Endless textures, computed once and looped under a filter. Two loops of different lengths never line up, so no repeat is heard.
 
-export type Texture = 'pink' | 'brown' | 'leaves' | 'grit' | 'water' | 'crickets';
+export type Texture = 'pink' | 'brown' | 'leaves' | 'grit' | 'water' | 'crickets' | 'patter';
 
 const TAU = Math.PI * 2;
 const white = () => Math.random() * 2 - 1;
@@ -60,6 +60,12 @@ const MAKE: Record<Texture, (sr: number) => Float32Array> = {
     const amp = 0.15 + Math.random() ** 4, f = 330 * 6 ** Math.random(), fall = sr * (9 / f) * (0.6 + Math.random()), rise = 0.1 + Math.random() * 0.5;
     let p = 0;
     return { len: Math.round(fall * 5), one: (i) => { p += (TAU * f * (1 + (rise * i) / (fall * 5))) / sr; return Math.sin(p) * amp * Math.min(1, i / 40) * Math.exp(-i / fall); } };
+  }),
+  /** Rain landing close by: drops on leaves, stone and wet ground. */
+  patter: (sr) => scatter(Math.round(sr * 10.3), sr, 420, () => {
+    const amp = Math.random() ** 3, fall = sr * (0.0012 + Math.random() * 0.005), soft = 0.12 + Math.random() * 0.45;
+    let low = 0;
+    return { len: Math.round(fall * 5), one: (i) => { low += (white() - low) * soft; return low * amp * Math.min(1, i / (fall * 0.3)) * Math.exp(-i / fall); } };
   }),
   crickets(sr) {
     const n = Math.round(sr * 13.1), out = new Float32Array(n);

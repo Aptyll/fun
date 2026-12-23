@@ -17,7 +17,8 @@ export class PadMenu {
   private at: HTMLElement | null = null;
   private spot: DOMRect | null = null; // where the selection was, in case its element goes away
   private way: Way = [0, 0];
-  private next = 0;
+  private wait = 0; // ms until a held direction repeats
+  private last = 0;
 
   constructor() {
     const s = document.createElement('style');
@@ -33,14 +34,15 @@ export class PadMenu {
   /** Call once a frame while the controller is in use. Returns true while a screen is open and takes the buttons. */
   update(pad: Pad, now: number): boolean {
     const screen = PadMenu.open();
+    this.wait -= Math.min(50, now - this.last); // a slow frame must not turn one press into two
+    this.last = now;
     if (screen !== this.screen) {
       this.leave();
       this.screen = screen;
       this.spot = null;
-      const [x, y] = this.lean(pad);
-      this.way = [x, y]; this.next = now + FIRST; // a stick still pushed from walking should not jump down the list at once
+      this.wait = FIRST; // a stick still pushed from walking should not jump down the list at once
     }
-    if (!screen) return false;
+    if (!screen) { this.way = this.lean(pad); return false; }
 
     const all = this.controls(screen), focused = document.activeElement as HTMLElement | null;
     if (focused && focused !== this.at && all.includes(focused)) this.select(focused);
@@ -50,7 +52,7 @@ export class PadMenu {
 
     const way = this.lean(pad), fresh = way[0] !== this.way[0] || way[1] !== this.way[1];
     if (way[0] || way[1]) {
-      if (fresh || now >= this.next) { this.next = now + (fresh ? FIRST : AGAIN); this.go(all, way, fresh); }
+      if (fresh || this.wait <= 0) { this.wait = fresh ? FIRST : AGAIN; this.go(all, way, fresh); }
     }
     this.way = way;
     if (pad.aim.push > 0.2) this.scroll(pad.aim.y * 14);

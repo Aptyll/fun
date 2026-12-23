@@ -615,6 +615,7 @@ export class Gatewarden implements Fighter {
 
   /** Takes it off the map. */
   dispose() {
+    if (this.fighting) this.tell('reset');
     this.gone = true;
     this.calmDown();
     this.s.fight.remove(this);

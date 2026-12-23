@@ -19,7 +19,7 @@ It stands in the yard at the far west of the autumn map and wakes when the hero 
 - Freed, it stays freed until the page is reloaded; that should move to the saved game. It drops six items and unseals the chest behind the gate.
 
 ## Connecting to it
-`bossEvents` in `src/boss/events.ts` announces `start`, `phase`, `calm`, `end`, `reset`, `warn` and `blow`, for music, sound and story.
+`bossEvents` in `src/boss/events.ts` announces `near`, `start`, `phase`, `calm`, `end`, `reset`, `warn` and `blow`, for music, sound and story.
 Numbers, lines and places are all in `src/boss/tuning.ts`.
 
 ## Changing it

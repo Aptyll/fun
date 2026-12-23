@@ -12,6 +12,8 @@ export interface Layer {
   rim?: Range;
   /** Drifts on its own slow swell of about this many seconds, instead of following the wind. */
   swell?: number;
+  /** Follows the weather or the hour instead of the wind, and is silent without it. */
+  by?: 'rain' | 'night';
 }
 
 export interface Event {
@@ -40,6 +42,7 @@ export const BEDS: Record<string, Bed> = {
       // the canyon breathing: hollow notes on D and A
       { of: 'pink', pass: 'bandpass', hz: [146.8, 148], q: 16, db: [-14, -7], rim: [-20, 0], swell: 17 },
       { of: 'pink', pass: 'bandpass', hz: [219, 222], q: 20, db: [-20, -11], rim: [-20, 0], swell: 23 },
+      { of: 'crickets', pass: 'bandpass', hz: [4200, 4200], q: 0.7, db: [-60, -36], by: 'night', rim: [0, -5] },
     ],
     events: [
       { play: 'skitter', every: [3, 9], db: [-37, -29], speed: [0.8, 1.25], windy: true },
@@ -100,6 +103,12 @@ export const BEDS: Record<string, Bed> = {
     ],
   },
 };
+
+/** Heard wherever it rains. */
+export const RAIN: Layer[] = [
+  { of: 'pink', pass: 'highpass', hz: [2600, 1500], db: [-60, -26], by: 'rain' },
+  { of: 'patter', pass: 'highpass', hz: [900, 500], db: [-60, -19], by: 'rain' },
+];
 
 /** Finds a map's bed whatever punctuation its id uses, such as golden-reach. A map without one gets plain wind. */
 export function bedFor(id: string): Bed {

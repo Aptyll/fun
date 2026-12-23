@@ -3,6 +3,7 @@
  *   bossEvents.addEventListener('phase', (e) => (e as BossEvent).detail.phase)
  */
 export type BossMoment =
+  /** The hero is on the way, some seconds before it wakes: time to download. Once per visit. */ | 'near'
   /** It wakes and the fight begins. */ | 'start'
   /** Part 2 or 3 begins (`phase`). */ | 'phase'
   /** Beaten: pink turns to gold, it sets its gate down. */ | 'calm'
