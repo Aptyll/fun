@@ -20,6 +20,7 @@ export class Rustling extends Enemy {
   private feet: Feet;
   private spin: number; // which way it circles
   private range = 4; private rethink = 0; private wait: number;
+  private cuts = false; private bend = 0; private way = 0; private steady = 0; // see `watch`
   private lead = 0.16; // seconds of the hero's running it reckons with: some land where the hero is, some where they are going
   private from = new THREE.Vector3(); private to = new THREE.Vector3();
   private air = 0;
@@ -42,6 +43,7 @@ export class Rustling extends Enemy {
   protected stagger(hit: Hit) { return !this.attacking || hit.power > 1.4; }
 
   protected think(dt: number) {
+    this.watch(dt);
     const { hero, warnings, rnd } = this.arena, to = this.toHero(P), d = to.length();
     if (d > 1e-3) to.divideScalar(d);
     const facing = Math.atan2(to.x, to.z);
@@ -57,10 +59,12 @@ export class Rustling extends Enemy {
           this.rethink = 0.8 + rnd() * 1.4;
           this.range = 3.2 + rnd() * 1.6;
           if (rnd() < 0.35) this.spin *= -1;
-          this.lead = rnd() < 0.5 ? 0.16 : 0.4 + rnd() * 0.3;
+          this.lead = rnd() < 0.5 ? 0.16 : 0.45 + rnd() * 0.25;
+          this.cuts = rnd() < 0.5;
         }
         const far = d - this.range, dir = Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * (1 - ease(0.5, 3, Math.abs(far))) * 0.75).addScaledVector(to, THREE.MathUtils.clamp(far * 0.9, -1, 1));
-        this.travel(dir, d > 7 ? 5.4 : 4.2);
+        if (this.cuts && this.steady > 0.5) this.travel(this.ahead(1.0, Q).sub(this.pos).setY(0), 5.6); // cuts off a hero who keeps running
+        else this.travel(dir, d > 7 ? 5.4 : 4.2);
         if (hero.down) { this.wait = 0.8; break; }
         if (this.wait > 0 || d < NEAR || d > FAR) break;
         if (this.aim() && this.arena.turn(this, [COIL + FLIGHT])) {
@@ -100,10 +104,27 @@ export class Rustling extends Enemy {
   }
 
   /** Lands just short of where the hero is heading, so the hero stands well inside the circle. */
+  /** Learns how the hero runs: how fast the path bends (radians a second), and for how long they have kept running. */
+  private watch(dt: number) {
+    const { vel } = this.arena.hero, way = Math.atan2(vel.x, vel.z);
+    if (dt < 1e-4) return;
+    if (Math.hypot(vel.x, vel.z) < 2.5) { this.steady = 0; this.bend = 0; }
+    else {
+      if (this.steady > 0) this.bend = damp(this.bend, THREE.MathUtils.clamp(wrap(way - this.way) / dt, -3, 3), 5, dt);
+      this.steady += dt;
+    }
+    this.way = way;
+  }
+
+  /** Where the hero will be in `seconds` if they carry on like this, along a curve as well as a straight line. A change of direction or a dodge makes it wrong. */
+  private ahead(seconds: number, out: THREE.Vector3) {
+    const { pos, vel } = this.arena.hero, a = this.bend * seconds, s = Math.abs(a) < 1e-3 ? 1 : Math.sin(a) / a, c = Math.abs(a) < 1e-3 ? 0 : (1 - Math.cos(a)) / a;
+    return out.set(pos.x + (vel.x * s + vel.z * c) * seconds, pos.y, pos.z + (vel.z * s - vel.x * c) * seconds);
+  }
+
   /** Sets where it will land. False, and no change, when something is in the way or the cliff edge is too close. */
   private aim() {
-    const { hero } = this.arena;
-    LAND.copy(hero.pos).addScaledVector(hero.vel, this.lead).sub(this.pos).setY(0);
+    this.ahead(this.lead, LAND).sub(this.pos).setY(0);
     const d = LAND.length() || 1;
     LAND.multiplyScalar(THREE.MathUtils.clamp(d - 0.6, NEAR - 0.8, FAR) / d).add(this.pos);
     if (!clearWay(this.pos, LAND, this.radius * 0.8)) return false;
