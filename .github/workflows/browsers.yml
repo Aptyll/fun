@@ -41,6 +41,7 @@ jobs:
         if: matrix.browser == 'safari'
       - run: node tools/browsers.mjs ${{ matrix.browser }} ${{ matrix.part }}
         env:
+          NO_SPEAKERS: ${{ matrix.on == 'windows' && matrix.browser == 'firefox' && '1' || '' }}
           SOFTWARE_GL: ${{ matrix.on == 'windows' && matrix.browser == 'firefox' && '1' || '' }}
       - run: for f in title settings size-1280x720 map-autumn map-glasswood; do for g in shots/browsers/safari/$f.*; do sips -s format jpeg -s formatOptions 60 -Z 900 "$g" --out /tmp/p.jpg >/dev/null; echo "PIC $f $(base64 -i /tmp/p.jpg | tr -d '\n')"; done; done # temporary
         if: always() && matrix.browser == 'safari'

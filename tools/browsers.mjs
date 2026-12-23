@@ -4,8 +4,10 @@
 //        node tools/browsers.mjs firefox play                    one part again: play, sizes or maps
 //        SCALE=1.5 node tools/browsers.mjs firefox sizes         as on a screen set to 150%
 // Drivers are looked for on the PATH and where GitHub's machines keep them. FIREFOX_BINARY and the like pick another copy of the browser.
+// NO_DRAW=1 leaves out the drawing in the play part, where software drawing takes seconds a frame. NO_SPEAKERS=1 is for Firefox on a machine
+// without any sound device, where it never starts sound.
 // Pictures land in shots/browsers/<name>/.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
@@ -71,7 +73,16 @@ const act = (type, id, actions, more = {}) => post('/actions', { actions: [{ typ
 const KEY = { enter: '\uE007', escape: '\uE00C', space: ' ', down: '\uE015' };
 const key = { down: (k) => act('key', 'keys', [{ type: 'keyDown', value: KEY[k] ?? k }]), up: (k) => act('key', 'keys', [{ type: 'keyUp', value: KEY[k] ?? k }]) };
 key.press = async (k) => { await key.down(k); await key.up(k); };
-const mouse = (...actions) => act('pointer', 'mouse', actions, { parameters: { pointerType: 'mouse' } });
+const pointer = (...actions) => act('pointer', 'mouse', actions, { parameters: { pointerType: 'mouse' } });
+/** WebKitGTK's driver lets go of the left button whichever was down, so there the X server moves the mouse (needs xdotool). */
+const xmouse = async (...actions) => {
+  await run(() => { window.__at = null; addEventListener('pointermove', (e) => { window.__at = [e.screenX - e.clientX, e.screenY - e.clientY]; }, { once: true, capture: true }); });
+  await pointer(move(5, 5)); await pointer(move(9, 9));
+  await until('The mouse could not be placed', () => window.__at);
+  const [ox, oy] = await run(() => window.__at);
+  execFileSync('xdotool', actions.flatMap((a) => (a.type === 'pointerMove' ? ['mousemove', `${a.x + ox}`, `${a.y + oy}`] : [a.type === 'pointerDown' ? 'mousedown' : 'mouseup', `${a.button + 1}`]).concat('sleep', '0.05')));
+};
+const mouse = name === 'webkit' ? xmouse : pointer;
 const move = (x, y) => ({ type: 'pointerMove', duration: 0, x: Math.round(x), y: Math.round(y) }), press = (button) => ({ type: 'pointerDown', button }), lift = (button) => ({ type: 'pointerUp', button });
 const click = async (selector, i = 0) => { const [x, y] = await run((s, i) => { const b = document.querySelectorAll(s)[i].getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, selector, i); await mouse(move(x, y), press(0), lift(0)); };
 const picture = async (file) => { const data = await get('/screenshot'); writeFileSync(`${OUT}/${file}.png`, Buffer.from(data, 'base64')); };
@@ -92,8 +103,10 @@ const WATCH = `(()=>{const w=window.__wrong=[],say=(x)=>w.push(String(x&&x.stack
 addEventListener('error',(e)=>say(e.error||e.message||'a file did not load: '+(e.target.src||e.target.href)),true);addEventListener('unhandledrejection',(e)=>say(e.reason));
 for(const [k,to] of [['error',w],['warn',window.__warned]]){const real=console[k];console[k]=(...a)=>{to.push(a.map((x)=>x&&x.stack||String(x)).join(' ').slice(0,600));real.apply(console,a);};}
 window.__menus=0;addEventListener('contextmenu',(e)=>{if(!e.defaultPrevented)window.__menus++;});})();`;
+/** Everything but the drawing itself: shaders still compile and the game still runs. */
+const BLIND = `for(const f of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','drawRangeElements'])WebGL2RenderingContext.prototype[f]=()=>{};`;
 const missing = [];
-const server = await serve(0, (path, status) => { if (status === 404 && path !== '/favicon.ico') missing.push(path); }, WATCH);
+const server = await serve(0, (path, status) => { if (status === 404 && path !== '/favicon.ico') missing.push(path); }, WATCH + (env.NO_DRAW && asked.join() === 'play' ? BLIND : ''));
 const visit = (query) => post('/url', { url: `http://127.0.0.1:${server.address().port}/?${query}` });
 const clean = async () => { const wrong = [...missing.map((m) => `missing file ${m}`), ...await run(() => window.__wrong)]; missing.length = 0; must(!wrong.length, [...new Set(wrong)].slice(0, 5).join('\n          ')); const n = await run(() => window.__warned); return n.length ? `warnings: ${[...new Set(n)].slice(0, 3).join(' | ')}` : ''; };
 const loaded = () => until('The loading screen never lifted', () => window.fun && document.querySelector('#veil')?.classList.contains('gone'), null, 150).catch(async (e) => { throw new Error(`${e.message}. ${(await run(() => window.__wrong)).join(' | ')}`); });
@@ -116,7 +129,8 @@ async function play() {
     await key.press('enter');
     await until('The title stayed', () => !document.querySelector('.ui-screen:not([hidden]):not([inert])'), null, 20);
   });
-  await check('sound starts with the first key', async () => {
+  if (env.NO_SPEAKERS) await check('sound left out, as this machine has no sound device', () => run(async () => `${(await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput').length} outputs, sound is ${fun.mixer.ctx?.state}`));
+  else await check('sound starts with the first key', async () => {
     await until('The browser kept the sound switched off', () => fun.mixer.ctx?.state === 'running', null, 20);
     const t = await run(() => fun.mixer.ctx.currentTime);
     await until('The sound clock stands still', (t) => fun.mixer.ctx.currentTime > t + 0.3, t, 10);
@@ -127,7 +141,7 @@ async function play() {
     for (const f of list) { const r = await fetch(f), b = await fun.mixer.ctx.decodeAudioData(await r.arrayBuffer()); out.push(b.duration.toFixed(0)); }
     return `music of ${out.join(', ')} s`;
   }));
-  await check('something is heard', () => run(async () => {
+  if (!env.NO_SPEAKERS) await check('something is heard', () => run(async () => {
     const { ctx } = fun.mixer, ear = ctx.createAnalyser(), d = new Float32Array(ear.fftSize);
     fun.mixer.out('effects').connect(ear);
     // drawing without a graphics card leaves seconds between two looks at the sound, so it waits meanwhile
@@ -161,8 +175,9 @@ async function play() {
     await idle();
   });
   await check('the right button attacks and opens no browser menu', async () => {
-    await mouse(move(w * 0.7, h * 0.5), press(2));
-    await until('No attack began', () => fun.hero.doing === 'slash').finally(() => mouse(lift(2)));
+    await mouse(move(w * 0.7, h * 0.5), press(2), lift(2));
+    await until('No attack began', () => fun.hero.doing === 'slash');
+    must(await run(() => !fun.input.isHeld('attack')), 'The game still thinks the button is down');
     must(await run(() => window.__menus === 0), "The browser's own menu opened over the game");
     await until('The attack never ended', () => !fun.hero.doing, null, 40);
   });
