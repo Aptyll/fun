@@ -81,14 +81,15 @@ function plan() {
 }
 
 /** What failed in this round: each part of the check that did, with what its log says about it. */
-const failures = () => api(`actions/runs/${RUN}/jobs?per_page=50`).jobs.filter((j) => j.conclusion === 'failure').map((j) => {
+/** Every part of the check that did not pass. One that was called off or ran out of time counts too: nobody knows how it would have ended. */
+const failures = () => api(`actions/runs/${RUN}/jobs?per_page=50`).jobs.filter((j) => !['success', 'skipped', null].includes(j.conclusion)).map((j) => {
   // curl, because gh refuses text with colours in it
   const log = run('curl', ['-sSfL', '-H', `Authorization: Bearer ${process.env.GH_TOKEN}`, `https://api.github.com/repos/${REPO}/actions/jobs/${j.id}/logs`]).split('\n').map((l) => l.replace(/^\S+Z /, ''));
   return { part: j.name.match(/^check \((.*)\)$/)?.[1], lines: log.flatMap((l, i) => (/ FAIL /.test(l) ? [l, log[i + 1]] : /error TS\d+/.test(l) ? [l] : [])) };
 });
 
 /**
- * Repeats only what failed. Passes this time, on another machine: it was luck, and the group may go in. Fails again: every pull request
+ * Repeats only what did not pass. Passes this time, on another machine: it was luck, and the group may go in. Fails again: every pull request
  * gets the same check alone on top of main, and the ones that fail it are at fault. Runs their code, so it may only read.
  */
 function blame() {

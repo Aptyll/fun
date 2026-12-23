@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
-      fail-fast: true # the round is lost anyway, and `blame` finds out why
+      fail-fast: false # when the failure turns out to be luck the group goes in, so every other part has to finish
       matrix:
         part: [live, visits, maps, 'rules:1/5', 'rules:2/5', 'rules:3/5', 'rules:4/5', 'rules:5/5']
     steps:
