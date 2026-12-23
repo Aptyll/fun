@@ -8,7 +8,7 @@ export const WALKS = 20;
 /** Levels: `step` between two walks, and `rise` from one map to the next on every walk after the first. */
 const LATER = { from: 9, step: 1.5, rise: 0.35 };
 
-/** Levels a map adds to its enemies and finds on a walk. `place` counts the maps from 0. */
+/** Levels a map adds to its enemies and finds on a walk. `place` counts the maps with fights from 0: `depth` in src/maps/index.ts. */
 export const levels = (walk: number, place: number) => (walk < 2 ? place * DIFFICULTY.climb : Math.floor(LATER.from + (walk - 2) * LATER.step + place * LATER.rise));
 
 const saved = read('walk') as { now?: unknown } | null, whole = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= WALKS;

@@ -452,8 +452,7 @@ export class Bellwether extends Boss<ClipName> {
     this.act = null; this.ease(0.4); this.up = 0;
     this.state = 'leave'; this.listening = false;
     this.bar.show(false);
-    this.health.heal(this.health.max);
-    this.part = 0; this.sinceStorm = 0; this.regrow();
+    this.mend(); this.sinceStorm = 0; this.regrow();
     this.tell('reset');
   }
 
@@ -510,7 +509,7 @@ export class Bellwether extends Boss<ClipName> {
       if (at === 'walking' && this.settling) this.nudge(dt);
       if (at === 'there') {
         if (this.settling) { this.settling = false; this.play('lie', { then: () => { this.block(); this.sound(0.5); this.tell('end'); } }, 0.4); }
-        else { this.doze(1.4); body.shards.fill(1); }
+        else { this.doze(1.4); body.shards.fill(1, this.part); }
       }
     }
     if (this.fighting) {

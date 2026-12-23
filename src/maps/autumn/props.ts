@@ -4,7 +4,7 @@ import { Dresser, type Lamp } from '../../world/dress';
 import { block, rimDist as edgeDist, pathDist, TELEPORTER } from '../../world/layout';
 import { place } from '../../world/scatter';
 import { hideaway } from './finds';
-import { dressOrchard, EAST, ORCHARD } from './orchard';
+import { dressOrchard, EAST } from './orchard';
 import { PLAZA } from './plan';
 import { kept } from './traces';
 
@@ -35,7 +35,7 @@ export function buildProps(A: Assets, lamps: Lamp[]): THREE.Group {
   D.ruin('pillar_broken', -15.2, 1.4, 0.4, 1, -0.1); D.ruin('pillar', -21.5, 9.2, 0.2, 1, -0.1); D.ruin('pillar_broken', -3.8, 4.4, 1.2, 0.95, -0.1);
   D.ruin('steps', -14.6, -13.4, -1.4, 1, -0.1, 0); for (const z of [-14.3, -13.4, -12.5]) block(-14.2, z, 0.7);
   block(-9.0, 12.6, 0.5); block(-2.6, -11.4, 0.55); block(-7.0, -7.4, 0.55); block(tx - 1.7, tz - 2.3, 0.45); // wall ends, the wreck's tail and the pad's pipes
-  for (const [x, z, s] of [[-2.6, 3.4, 1], [-1.6, 4.0, 0.7], [0.6, 6.2, 1.1], [ORCHARD ? 9.4 : 7.2, ORCHARD ? 3.6 : 4.4, 1.1], [-8.4, -1.2, 1.1], [-17, 8.2, 1.1], [-24, 1.4, 1.1], [-28, -9.4, 1.2], [-47, -1.4, 1.2]] as const) {
+  for (const [x, z, s] of [[-2.6, 3.4, 1], [-1.6, 4.0, 0.7], [0.6, 6.2, 1.1], [9.4, 3.6, 1.1], [-8.4, -1.2, 1.1], [-17, 8.2, 1.1], [-24, 1.4, 1.1], [-28, -9.4, 1.2], [-47, -1.4, 1.2]] as const) {
     D.ruin('rockpile', x, z, x * 3.1, s * 0.8, -0.1, 0.9 * s);
   }
   const scatter = (from: number, to: number, n: number) => { for (let i = 0; i < n; i++) {
@@ -60,7 +60,7 @@ export function buildProps(A: Assets, lamps: Lamp[]): THREE.Group {
 
   hideaway(D);
   dressOrchard(D);
-  if (ORCHARD) scatter(12, EAST, 90);
+  scatter(12, EAST, 90);
 
   return D.build();
 }

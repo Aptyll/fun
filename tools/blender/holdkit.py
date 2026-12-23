@@ -28,7 +28,7 @@ class Hand:
     """One hood. Local axes: the open side is the plane x = 0, the body lies towards +x, the wrist (where every rope is
     gathered) at +y beside the homemark, the fingertips at -y towards the lamp."""
 
-    def __init__(self, side, gap, wrist, splay, b, r0, r1, h0, jamb, top, skew=0.0, foot=0.42, fingers=4, each=4, seed=1, eyes=()):
+    def __init__(self, side, gap, wrist, splay, b, r0, r1, h0, jamb, top, skew=0.0, foot=0.42, fingers=4, each=4, seed=1, panes=()):
         self.__dict__.update(locals())
         self.m = Matrix.Translation((side * gap / 2, wrist, 0)) @ Matrix.Rotation(math.radians(side * splay), 4, "Z") @ Matrix.Diagonal((side, 1, 1, 1)) @ Matrix.Translation((0, -b, 0))
         self.ts = 0.24  # share of the ropes that stand as a wall before the hood starts to curl
@@ -181,7 +181,7 @@ def hood(h, upto=1.0, whole=False, fresh=False, ends=None):
         for i in range(seg + 1):
             th = -HALF + math.pi * i / seg
             t = (k + 0.5) / n
-            for (ec, et, ew, eh) in h.eyes:  # ropes part around a window like eyelids
+            for (ec, et, ew, eh) in h.panes:  # ropes part around a window
                 d = t - et
                 pull = math.exp(-((th - ec) / ew) ** 2 * 1.4)
                 t += eh * pull * (1 if d > 0 else -1) * math.exp(-abs(d) / (eh * 2.2))
@@ -579,26 +579,34 @@ def lashing(p, axis, r, mat="wool", turns=4, thick=0.024):
     return tube(P, thick, mat, sides=4, subdiv=1)
 
 
-def eye(h, th, t, w=0.4, tall=0.24):
-    """A window: amber poured into a ring of bent ash, set where the ropes part."""
-    p, n = h.on(th, t, 0.27), (h.m.to_3x3() @ h.norm(th, t)).normalized()
+def window(h, th, t, w=0.44, tall=0.70, shut=1):
+    """A window where the ropes part: small panes of amber under an arch, on a flat sill, its shutter in the family's colour thrown open to one side (`shut`).
+    One to a hand and never in the middle. Two almond shapes side by side on a round body were a face, and one would still be an eye."""
+    p, n = h.on(th, t, 0.25), (h.m.to_3x3() @ h.norm(th, t)).normalized()
     along = (h.on(th + 0.03, t) - h.on(th - 0.03, t)).normalized()
     up = n.cross(along).normalized()
     if up.z < 0:
-        up = -up
-        along = -along
+        up, along = -up, -along
     m = Matrix((along, up, n)).transposed().to_4x4()
     m.translation = p
-    N = 18
-    shape = [((abs(math.cos(a)) ** 1.15) * math.copysign(1, math.cos(a)) * w, math.sin(a) * tall * (1 - 0.15 * abs(math.cos(a)))) for a in (TAU * i / N for i in range(N))]
-    ring = tube([m @ Vector((x * 1.06, y * 1.1, 0.02)) for x, y in shape + shape[:1]], 0.055, "maple", sides=6, subdiv=1, cap=False)
-    rows = [[m @ Vector((x * s, y * s, 0.02 + 0.09 * (1 - s * s))) for x, y in shape + shape[:1]] for s in (1.0, 0.7, 0.36, 0.0)]
+    low, spring = -0.45 * tall, 0.12 * tall
+    top = 0.55 * tall - spring
+    arch = [(w * math.cos(math.pi * i / 10), spring + top * math.sin(math.pi * i / 10)) for i in range(11)]
+    shape = [(-w, (low + spring) / 2), (-w, low), (0, low), (w, low), (w, (low + spring) / 2)] + arch
+    ring = tube([m @ Vector((x * 1.05, y * 1.05, 0.03)) for x, y in shape + shape[:1]], 0.06, "maple", sides=6, subdiv=1, cap=False)
+    rows = [[m @ Vector((x * s, y * s, 0.03 + 0.05 * (1 - s * s))) for x, y in shape + shape[:1]] for s in (1.0, 0.6, 0.0)]
     glass = sheet(rows, "amber")
-    if sum(p.normal.dot(n) for p in glass.data.polygons) < 0:
+    if sum(q.normal.dot(n) for q in glass.data.polygons) < 0:
         glass.data.flip_normals()
-    bar = tube([m @ Vector((x, 0.0, 0.115 - 0.09 * (x / w) ** 2)) for x in (-w, -w / 2, 0, w / 2, w)], 0.022, "maple", sides=5, subdiv=1)
-    bar2 = tube([m @ Vector((0.02, y, 0.125 - 0.1 * (y / tall) ** 2)) for y in (-tall, 0, tall)], 0.02, "maple", sides=5, subdiv=1)
-    return [ring, glass, bar, bar2]
+    bars = [tube([m @ Vector((x, low, 0.07)), m @ Vector((x, spring + top * 0.94, 0.07))], 0.022, "maple", sides=5, subdiv=1) for x in (-w / 3, w / 3)]
+    bars += [tube([m @ Vector((-w, y, 0.07)), m @ Vector((w, y, 0.07))], 0.022, "maple", sides=5, subdiv=1) for y in (low + tall * 0.27, spring)]
+    sill = b((w * 2.5, 0.10, 0.24), "plank", (0, low - 0.06, 0.09), bevel=0.02)
+    # the shutter lies open against the ropes, two boards on two ledges
+    leaf = [b((w * 0.80, tall * 0.92, 0.045), "teal", (shut * w * 1.62, low + tall * 0.48, 0.17), bevel=0.02)]
+    leaf += [b((w * 0.86, 0.075, 0.035), "maple", (shut * w * 1.62, low + tall * y, 0.205), bevel=0.012) for y in (0.22, 0.74)]
+    for o in [sill] + leaf:
+        o.data.transform(m)
+    return [ring, glass, sill] + bars + leaf
 
 
 # ------------------------------------------------------------------ homemarks
@@ -955,8 +963,8 @@ def set_up(hands, sign, inner, y=3.15, z=1.98, r=1.42, seed=2, lips=(0.115, 0.10
         p += plinth(h, h.seed)
         p.append(shell(h))
         p += boards(h, 0.02)
-        for e in h.eyes:
-            p += eye(h, e[0], e[1], h.r0 * 0.155, h.r0 * 0.09)
+        for q in h.panes:
+            p += window(h, q[0], q[1], 0.17 * h.r0 + 0.04, 0.27 * h.r0 + 0.06, 1 if q[0] > 0 else -1)
         p += ribs(h, at, r=0.075 if h is hands[0] else 0.065, tips=0.55)
     if sign:
         bp, amber, m = slab("board", sign, y, z, r=r, seed=seed)

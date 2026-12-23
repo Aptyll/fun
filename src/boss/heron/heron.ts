@@ -389,15 +389,14 @@ export class Heron extends Boss<ClipName> {
     this.s.opened(this.kind);
   }
 
-  /** The hero fell or walked off: it drinks up its flood and goes back to sleep, mended. */
+  /** The hero fell or walked off: it drinks up its flood and goes back to sleep, mended as far as `mend` lets it. */
   leave() {
     if (!this.fighting) return;
     this.drop();
     this.act = null; this.ease(0.4);
     this.state = 'leave'; this.tide = 0; this.pace = 0.2;
     this.bar.show(false);
-    this.health.heal(this.health.max);
-    this.part = 0;
+    this.mend();
     this.tell('reset');
   }
 
