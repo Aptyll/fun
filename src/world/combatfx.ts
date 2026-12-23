@@ -524,7 +524,7 @@ export class CombatFx {
     for (let i = 0; i < S.sparks * amt; i++) this.sprite(Kind.Spark, at, cone(0.75, (4 + r() * r() * 14) * amt, r() * 3), 0.2 + r() * 0.36, S.hot, 0.045 + r() * 0.035, floor, 3.4);
     for (let i = 0; i < S.embers * amt; i++) this.sprite(Kind.Ember, at, cone(1.5, 1 + r() * 2.4, 0.6), 0.6 + r() * 0.7, S.hot, 0.07 + r() * 0.07, floor, 2.6);
     if (!small) this.sprite(Kind.Slash, at, dir, heavy ? 0.24 : 0.19, S.hot, (heavy ? 2.3 : 2.0) * amt * (0.6 + 0.4 * glare), floor, 1);
-    if (heavy && glare > 0.4 && !settings.calm) this.sprite(Kind.Flash, at, none, 0.16, S.hot, 1.7 * amt * Math.sqrt(glare), floor, 1);
+    if (heavy && glare > 0.4 && !settings.calm) this.sprite(Kind.Flash, at, none, 0.16, S.hot, 1.4 * amt * Math.sqrt(glare), floor, 1);
     if (heavy) this.sprite(Kind.GroundRing, p.set(at.x, floor + 0.06, at.z), none, 0.42, S.hot, 1.35 * amt, floor, 1);
     this.light(at, S.hot, 1.1 * amt * glare, 0.26);
     if (!settings.calm) { // about 2.5 pixels for a normal blow and 7 for a heavy one at 1080p; blows that land together share one push

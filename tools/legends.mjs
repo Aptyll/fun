@@ -14,7 +14,7 @@ const SCENES = {
   hush: { wear: ['cloak'], do: [[0.3, 'roll'], [1.0, A]], slip: 0.42, see: [0.45, 1.0, 1.25, 1.6] },
   glass: { wear: ['mail'], do: [0, 0.35, 0.7, 1.6, 1.95, 2.3, 3.2, 3.55, 3.9, 4.8, 5.15, 5.5, 6.4, 6.75, 7.1, 7.9, 8.3, 8.7, 9.6, 10, 10.4, 11.3, 11.7].map((s) => [s, A]), hurt: 13, calm: 1, see: [6, 12.9, 13.05] },
   road: { wear: ['lantern'], do: [[0, 'wave'], [1.6, 'whirl'], [3.6, 'leap']], go: [[0.7, 0, 0], [1.6, 1, -0.2], [2.4, 0, 0], [3.5, -0.4, 0.9]], see: [0.6, 2.4, 4.4, 5.2], zoom: 0.62, calm: 1 },
-  oak: { wear: ['acorn'], do: [0, 0.35, 0.7, 1.6, 1.95, 2.3, 3.2, 3.55, 3.9, 4.8, 5.15, 5.5, 6.4, 6.75, 7.1, 7.9, 8.3, 8.7, 9.2].map((s) => [s, A]), see: [9.4, 10.6, 13], zoom: 0.8, calm: 1 },
+  oak: { wear: ['acorn'], do: [0, 0.35, 0.7, 1.6, 1.95, 2.3, 3.2, 3.55, 3.9, 4.8, 5.15, 5.5, 6.4, 6.75, 7.1, 7.9, 8.3, 8.7, 9.2].map((s) => [s, A]), see: [9.4, 10.6, 13], zoom: 0.8, calm: 1, grow: 9 },
   leaves: { wear: ['leaf'], do: [], go: [[1.6, 0.8, -0.6], [2.4, 0, 0]], see: [0.9, 1.4, 1.9], calm: 1 },
   all: { wear: ['greatsword', 'cloak', 'mail', 'leaf'], do: [[0, A], [0.4, A], [0.8, A], [1.8, A], [2.2, A], [2.6, A], [3.3, 'whirl'], [4.5, 'leap']], go: [[4.4, 0, 0], [6.5, 0.7, 0.4]], see: [2.2, 3.7, 5.6] },
 };
@@ -47,6 +47,7 @@ for (const name of names.length ? names : Object.keys(SCENES)) {
     for (const end of S.see) {
       for (; at < end; at += dt) {
         while (todo.length && at >= todo[0][0]) hero.act(todo.shift()[1]);
+        if (S.grow && at >= S.grow) { S.grow = 0; loot.legends.grow(99); } // should the blows have missed
         const leg = (S.go ?? []).find((l) => at < l[0]), w = leg ? new THREE.Vector3(leg[1], 0, leg[2]) : still, held = fight.pace(dt);
         t += held;
         hero.update(held, t, w);

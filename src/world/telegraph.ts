@@ -93,7 +93,7 @@ void main(){
   float white = uMarks*max(in_*smoothstep(0.17 + px, 0.11, d), 0.55*stripe*in_*(kind == 3 ? 0.0 : 1.0)*(0.35 + 0.65*step(0.0, e)));
   col = mix(col, vec3(1.1), white); a = mix(a, 0.95, white);
   if (uOver > 0.5) { // drawn again above fire and smoke: only the outline and the moving edge, so where and when stay readable in any brawl
-    float edge = kind == 3 ? in_*smoothstep(0.16 + px, 0.08, d) : max(line, lip*0.55);
+    float edge = kind == 3 ? in_*smoothstep(0.16 + px, 0.08, d) : max(max(line, lip*0.55), fill*0.24*urge); // and in its last moments a share of the fill
     col = mix(uColor*2.4, vec3(1.1), uMarks*in_*smoothstep(0.17 + px, 0.11, d)); a = min(0.92, edge + rim*0.35); col *= edge*0.9;
   }
   gl_FragColor = vec4(col*on, clamp(a, 0.0, uOver > 0.5 ? 0.92 : 0.8)*on);

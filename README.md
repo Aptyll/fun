@@ -23,7 +23,8 @@ To try the light and weather, add `?debug` to the address: U hurries on to the n
 Stand on the glowing teleporter to open the travel map, and choose any place you have reached or the next one along the road. Add `?map=bellfrost` or `?map=moonwater` to the address to start there.
 
 Add `?fx` to the address for the combat effects preview: practice targets that break and drop loot. It plays itself until you take over
-(5 drops one of each rarity). `node tools/fx.mjs` renders each effect moment by moment.
+(5 drops one of each rarity). `node tools/fx.mjs` renders each effect moment by moment, and `node tools/brawl.mjs` one staged fight
+on every map, with a number for how clearly enemy warnings stand out in it. How effects are painted: docs/EFFECTS.md.
 
 ## How it is put together
 
@@ -55,7 +56,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging tail of the hood |
 | `src/hero/forms.ts`, `formplay.ts`, `formfx.ts` | Ability forms: the two ways each ability can grow and when choices open; what they do, with every number in `FORM`; and how they look. `src/ui/abilities.ts` is the screen (K, or the right stick pressed in) |
 | `src/hero/cloth.ts` | Cape, coat tails and tabard simulation |
-| `src/hero/effects.ts` | Slam burst, eye glow and the embers the hero sheds in a fight |
+| `src/hero/effects.ts` | Eye glow, the embers the hero sheds in a fight, and the wave of fire |
 | `src/folk/` | Friendly characters: `folk.ts` moves them, one file each for their looks and their lines |
 | `src/quests/` | Quests by map. `road.ts` is the first one; `log.ts` remembers progress. How to add one: `docs/QUESTS.md` |
 | `src/ui/talk.ts` | Speech bubbles, in the world and never in the way |

@@ -40,7 +40,8 @@ const worker = async () => {
         warnings.update(t); combat.update(d, t); hero.update(d, t, still); enemies.update(d, t);
         if (now < see[n]) continue;
         const grab = () => { combat.kick.set(0, 0, 0); fun.frame(hero.pos.x + 0.9, hero.pos.z + 0.2, zoom, t); g.drawImage(view, (n % 3) * view.width, Math.floor(n / 3) * view.height); return g.getImageData((n % 3) * view.width, Math.floor(n / 3) * view.height, view.width, view.height).data; };
-        warnings.mesh.visible = false; const a = grab(); warnings.update(t); const b = grab(), diff = new Float32Array(a.length / 4);
+        grab(); // the first picture still moves the world on; the next two show one and the same moment
+        warnings.update = () => { warnings.mesh.visible = false; }; const a = grab(); delete warnings.update; warnings.update(t); const b = grab(), diff = new Float32Array(a.length / 4);
         for (let i = 0; i < diff.length; i++) diff[i] = Math.hypot(a[i * 4] - b[i * 4], a[i * 4 + 1] - b[i * 4 + 1], a[i * 4 + 2] - b[i * 4 + 2]);
         diff.sort(); const top = diff.subarray(Math.floor(diff.length * 0.985)); clear.push(warnings.live.length ? Math.round(top.reduce((s, v) => s + v, 0) / top.length) : '-');
         n++;
