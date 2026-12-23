@@ -1,0 +1,83 @@
+import * as THREE from 'three';
+import { sounds } from '../audio/sounds';
+import { U } from '../render/material';
+import { fullMood, mixMood } from '../sky/blend';
+import { OPENING } from '../story/lines';
+import { lampHead } from '../world/dress';
+import { drop, Streams } from './lights';
+import { ASLEEP, hold, lay, wake } from './poses';
+import type { Script, Set } from './stage';
+import { ramp } from './track';
+
+export const OPENING_SEEN = 'opening';
+/** Where the hero wakes: beside the last lamp, at the edge of the clearing. */
+const BED = { x: 0.2, z: -1.95, heading: 0.5 };
+const OUT = 7.2, LAST = 14.0, EYES = 16.3, UP = 16.9, CATCH = 20.1; // seconds: the first lamp goes out, the last one, the eyes open, the hero gets up, the lamp catches
+const EMBER = new THREE.Color(1.0, 0.5, 0.13);
+
+/** Puts the hero where play begins, as the opening would. */
+export const openingEnd = ({ hero }: Pick<Set, 'hero'>) => hero.place(BED.x, BED.z, BED.heading);
+
+/** The road at night with every lamp burning; the mist comes and they go out one by one; one ember is left, and wakes. */
+export const opening: Script = ({ world, hero, pipe, fx }) => {
+  const { map, sky, lit } = world, posts = [...map.lamps, ...(map.lanterns ?? [])], last = posts.length - 1, head = lampHead(posts[last], map.lampReach);
+  // west to east, each with the moment it goes out
+  const order = posts.map((p, i) => ({ i, x: p[0] })).filter((p) => p.i !== last).sort((a, b) => a.x - b.x).map((p, n, all) => ({ ...p, t: OUT + ((LAST - 0.9 - OUT) * n ** 0.9) / (all.length - 1) ** 0.9 }));
+  const night = fullMood(sky.mood('night')), streams = new Streams(pipe), chest = new THREE.Vector3(), before = lit.map((l) => l.value);
+  fx.add(streams.mesh);
+  openingEnd({ hero });
+  hero.staged = hold(ASLEEP);
+  hero.life = 0;
+  world.sweep = true;
+  let day = 0, mist = 0;
+  sky.touch = (m, w) => {
+    mixMood(m, night, fullMood(m), day);
+    m.lampPower *= 1.15;
+    w.fog = Math.max(w.fog * day, mist); w.rain *= day; w.wet *= day;
+    m.sunPower *= 1 - 0.35 * mist;
+  };
+  const front = (t: number) => { let x = -90; order.forEach((p, n) => { const to = n + 1 < order.length ? (p.x + order[n + 1].x) / 2 : map.lastLight!; x += (to - x) * ramp(p.t, p.t + 0.35, t); }); return x; };
+  /** A flame that gutters before it dies at `at`. */
+  const dying = (t: number, at: number) => (t > at ? 0 : t < at - 0.7 ? 1 : 0.55 + 0.45 * Math.sin(t * 41) * Math.sin(t * 17));
+
+  return {
+    length: 24.5, home: [20.2, 24.5],
+    lines: [{ t: 1.2, for: 4.9, text: OPENING[0] }, { t: 7.0, for: 5.4, text: OPENING[1] }, { t: 15.0, for: 4.2, text: OPENING[2] }],
+    shots: [
+      { t: 0, v: { x: -37, y: 1.6, z: 1.4, zoom: 1.12, pitch: 29, yaw: -16 } },
+      { t: 6.5, v: { x: -26, y: 1.4, z: 4.0, zoom: 1.0, pitch: 27, yaw: -8 } },
+      { t: 12.4, v: { x: -6, y: 1.3, z: 0.4, zoom: 0.8, pitch: 25, yaw: 4 } },
+      { t: 15.6, v: { x: 0.1, y: 1.15, z: -2.2, zoom: 0.36, pitch: 17, yaw: 15 } },
+      { t: 19.0, v: { x: 0.15, y: 1.1, z: -2.1, zoom: 0.30, pitch: 14, yaw: 18 } },
+      { t: 22.5, v: { x: 0.2, y: 1.2, z: -2.0, zoom: 0.5, pitch: 24, yaw: 8 } },
+    ],
+    dark: (t) => 1 - ramp(0.1, 1.8, t),
+    cues: [
+      ...order.map((p): [number, () => void] => [p.t, () => sounds.play('puzzle.out', { gain: -7 })]), [LAST, () => sounds.play('puzzle.out', { gain: -2 })],
+      [UP, () => sounds.play('rise', { gain: -4 })], [CATCH, () => { sounds.play('puzzle.lantern'); }],
+    ],
+    frame(t, dt, clock) {
+      day = ramp(18.2, 23.6, t);
+      mist = 0.9 * ramp(5.5, 12, t) * (1 - ramp(17.5, 22.5, t));
+      for (const p of order) lit[p.i].value = dying(t, p.t);
+      const own = t < CATCH ? dying(t, LAST) : 1 + 1.7 * Math.exp(-(t - CATCH) * 2.6);
+      lit[last].value = own;
+      U.uLit.value.set(front(t), 0, own);
+      // the eyes open, close once, and stay open
+      const eyes = ramp(EYES, EYES + 0.5, t) * (1 - 0.9 * ramp(EYES + 0.75, EYES + 0.87, t) * (1 - ramp(EYES + 0.93, EYES + 1.1, t)));
+      hero.life = eyes * (0.7 + 0.3 * ramp(UP, UP + 2, t));
+      hero.staged = t < UP ? hold(ASLEEP) : lay(wake, t - UP, 1 - ramp(wake.length - 0.2, wake.length + 0.6, t - UP));
+      hero.rig.point('chest', chest, 0, 0.1, 0.1);
+      if (t > CATCH - 1.1 && t < CATCH) streams.pour(chest, head, dt, clock, 46, 0.6, EMBER, 0.3);
+    },
+    end() {
+      sky.touch = null;
+      world.sweep = false;
+      before.forEach((v, i) => { if (i !== last) lit[i].value = v; });
+      lit[last].value = 1;
+      hero.staged = null; hero.life = 1;
+      openingEnd({ hero });
+      drop(streams.mesh);
+    },
+  };
+};

@@ -42,7 +42,11 @@ import { SkillRow } from './ui/skillrow';
 import * as loading from './ui/loading';
 import { pauseMenu } from './ui/pause';
 import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
-import { Title, type View } from './ui/title';
+import { type Script, Stage, type View } from './scenes/stage';
+import { ENDING_SEEN, ending } from './scenes/ending';
+import { opening, OPENING_SEEN, openingEnd } from './scenes/opening';
+import { seen } from './scenes/seen';
+import { Title } from './ui/title';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
@@ -107,15 +111,16 @@ const PITCH = THREE.MathUtils.degToRad(47), DIST = 33;
 let pitch = PITCH; // only the test viewpoints lower the camera
 let intro: { view: View; share: number } | null = null; // the title's camera, and how much of it is mixed in
 function aim() {
-  let d = DIST * zoom, tilt = pitch;
+  let d = DIST * zoom, tilt = pitch, turn = 0;
   look.copy(focus);
   if (intro) {
     const { view, share: k } = intro;
     look.lerp(new THREE.Vector3(view.x, view.y, view.z), k);
     d += (DIST * view.zoom - d) * k;
     tilt += (view.pitch - tilt) * k;
+    turn = (view.yaw ?? 0) * k;
   }
-  camera.position.set(look.x, look.y + Math.sin(tilt) * d, look.z + Math.cos(tilt) * d);
+  camera.position.set(look.x + Math.sin(turn) * Math.cos(tilt) * d, look.y + Math.sin(tilt) * d, look.z + Math.cos(turn) * Math.cos(tilt) * d);
   camera.lookAt(look);
   camera.position.add(kick);
   camera.updateMatrixWorld();
@@ -165,7 +170,10 @@ async function start() {
   const slots: Partial<Record<Action, Move>> = { dodge: 'roll', skill1: 'whirl', skill2: 'leap', skill3: 'wave' };
   input.add(new Touch(input, canvas, (a) => (slots[a] ? hero.ready(slots[a]) : 1)));
   input.add(new Desktop(input, canvas, camera));
-  onScreens(() => { input.paused = busy(); });
+  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx }));
+  onScreens(() => { input.paused = busy() || stage.on; });
+  stage.changed = () => { input.paused = busy() || stage.on; };
+  stage.jumped = () => { intro = null; focus.set(hero.pos.x, 0.8, hero.pos.z); };
   input.on('pause', back);
   // attacks go where the device points; left alone, the hero picks what is in front. A dodge goes the way he is walking
   const strike = (m: Move | 'attack') => {
@@ -218,6 +226,7 @@ async function start() {
     U.uTime.value = t;
     U.uHero.value.copy(hero.pos);
     quests?.update(dt, t);
+    if (stage.on) { stage.update(dt, t); intro = stage.view(); }
     world.update(dt, t, hero.pos);
     shine(world.sky.live);
     aim();
@@ -289,7 +298,7 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, enemies, boss, preview, camera, sun, quality, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, enemies, boss, stage, scenes: { opening, ending: ending() } as Record<string, Script>, preview, camera, sun, quality, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -297,7 +306,7 @@ async function start() {
           if (act) hero.act(act);
           if (z) zoomTo = z;
           const dir = new THREE.Vector3(want[0], 0, want[1]);
-          hero.update(dt, t, preview?.steer(dir) ?? dir);
+          hero.update(dt, t, stage.steer ?? preview?.steer(dir) ?? dir);
           enemies.update(dt, t);
           follow(dt);
           world.sky.advance(dt);
@@ -381,7 +390,7 @@ async function start() {
     portal(dt);
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
-    hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
+    hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     enemies.update(dt, t);
     music.fight(enemies.heat);
     music.update(dt);

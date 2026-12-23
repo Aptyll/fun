@@ -1,0 +1,49 @@
+// Plays a story scene step by step and saves pictures or a film of it, lines and frame included.
+// Usage: node tools/scene.mjs opening [--at=2,8,14.5] [--film=1] [--fps=24] [--from=0] [--to=end] [--size=1280x720] [--out=shots/scene] [--sheet=1]   (needs playwright, ffmpeg and a running `npm run dev`)
+import { createRequire } from 'node:module';
+import { mkdirSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), name = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'opening';
+const [width, height] = (flags.size ?? '1280x720').split('x').map(Number), out = `${flags.out ?? 'shots/scene'}/${name}`, FPS = +(flags.fps ?? 24), STEP = 1 / 48;
+rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width, height } });
+page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+page.on('console', (m) => { if (m.type() === 'error') console.log('[error]', m.text().slice(0, 1200)); });
+await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${name === 'ending' ? '&map=glasswood' : ''}`);
+await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
+await page.addStyleTag({ content: '#stage *, #stage { transition: none !important; } #health, #skills { visibility: hidden; }' });
+const length = await page.evaluate(async (name) => {
+  const { fun } = window;
+  await fun.quests?.everyone();
+  Object.assign(window, { clock: 5, film: 0 });
+  const s = fun.scenes[name];
+  let length = 0;
+  void fun.stage.play((set) => { const it = s(set); length = it.length; return it; });
+  await new Promise((r) => setTimeout(r, 800)); // pictures shown inside a scene
+  return length;
+}, name);
+const times = flags.at ? flags.at.split(',').map(Number) : Array.from({ length: Math.ceil((+(flags.to ?? length) - +(flags.from ?? 0)) * (flags.film ? FPS : 0.5)) }, (_, i) => +(flags.from ?? 0) + i / (flags.film ? FPS : 0.5));
+let n = 0;
+for (const at of times) {
+  await page.evaluate(({ at, STEP }) => {
+    const { fun } = window, none = new fun.THREE.Vector3();
+    while (film < at - STEP * 1.5) { // unseen steps: everything moves, nothing is drawn
+      film += STEP; clock += STEP; fun.U.uTime.value = clock;
+      fun.hero.update(STEP, clock, fun.stage.steer ?? none);
+      fun.world.sky.advance(STEP);
+      if (fun.stage.on) fun.stage.update(STEP, clock);
+    }
+    const dt = Math.max(1e-3, at - film);
+    film = at; clock += dt;
+    fun.stage.t = at - Math.min(0.05, clock - (window.drawn ?? 0)); // the game never moves further than this in one picture
+    window.drawn = clock;
+    fun.step(dt, clock, [0, 0]);
+  }, { at, STEP });
+  await page.screenshot({ path: `${out}/${String(n++).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 92 });
+}
+await browser.close();
+if (flags.film) execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', `${out}/%04d.jpg`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${out}.mp4`]);
+if (flags.sheet) execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${out}/%04d.jpg`, '-vf', `scale=640:-1,tile=${flags.sheet}x${Math.ceil(n / +flags.sheet)}`, '-frames:v', '1', '-q:v', '3', `${out}-sheet.jpg`]);
+console.log(`${n} pictures of ${name} (${length} s) in ${out}`);

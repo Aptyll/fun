@@ -61,7 +61,7 @@ export const glasswood: MapDef = {
       paving: { ...DUSTY, color: `${DUSTY.color}{ float l = dot(diffuseColor.rgb, vec3(0.333)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.92, 1.12)*l, 0.88); }` },
       machines: { ground: 0.25, rim: 0.4 },
     },
-    own: { glasswood: { branch: true, ground: 0.25, rim: 0.3, color: 'totalEmissiveRadiance *= 1.5 + 0.2*sin(uTime*0.8 + vWPos.x*0.4 + vWPos.z*0.3);', late: rising(0.0, 0.6) } },
+    own: { glasswood: { branch: true, ground: 0.25, rim: 0.3, color: 'totalEmissiveRadiance *= uHush*(1.5 + 0.2*sin(uTime*0.8 + vWPos.x*0.4 + vWPos.z*0.3));', late: rising(0.0, 0.6) } },
   },
   build: (A) => [
     ...hard(A), buildFungi(A), buildSedge(),

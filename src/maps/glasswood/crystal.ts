@@ -102,6 +102,13 @@ export function cluster(seed: number, n: number, tint: Tint, spread = 0.75): THR
   return f.geo();
 }
 
+/** One tall crystal standing upright, for something to be seen in. Its root is at the origin. */
+export function shard(seed: number, height: number, width: number, tint: Tint): THREE.BufferGeometry {
+  const f = new Facets(rng(seed));
+  prism(f, V(0, -0.4, 0), V(0, 1, 0.02), height + 0.4, width / 2, tint, { sides: 6, waist: 0.86 });
+  return f.geo();
+}
+
 /** x, y, z, radius, thickness of one plate of leaves */
 type Plate = [number, number, number, number, number];
 export interface TreeShape { h: number; r: number; lean: [number, number]; plates: Plate[]; seed: number; leaf: number; tint: Tint }
@@ -181,7 +188,11 @@ export function crystalMaterial(o: { open?: boolean; glow?: number } = {}) {
       // the light comes from below, so it thins out toward the crown
       float well = ${o.open ? 'mix(0.55, 1.5, smoothstep(0.0, -26.0, vWPos.y))' : 'mix(1.45, 0.72, smoothstep(0.0, 7.0, vWPos.y))'};
       vec3 inner = mix(sea, tint, 0.10 + 0.60*vGem.x)*(0.04 + below*below*(0.45 + 0.60*rise)*(0.35 + h.y*1.1))*(0.4 + 1.2*cloud);
-      totalEmissiveRadiance += ${(o.glow ?? 1).toFixed(2)}*breath*well*(inner*1.25 + mix(sea*1.5, vec3(0.62,1.05,1.0), vGem.x)*(bevel*0.26 + soft*soft*0.12 + 0.12*(1.0 - smoothstep(0.0, 0.03, abs(split)))));
+      // light from far away, spreading from glass to glass: first a bright front, then a warm glow that stays
+      float from = distance(vWPos.xz, uKindle.xy) + (h.y - 0.5)*2.5, lit = smoothstep(uKindle.z, uKindle.z - 5.0, from)*uKindle.w, front = exp(-pow((from - uKindle.z + 1.5)*0.55, 2.0))*uKindle.w;
+      vec3 amber = mix(vec3(1.0, 0.42, 0.10), vec3(1.0, 0.80, 0.42), vGem.x);
+      totalEmissiveRadiance += amber*(lit*(0.10 + 0.5*below*(0.4 + h.y) + 0.35*soft*soft + 0.5*bevel) + front*(0.5 + 1.2*h.x + bevel));
+      totalEmissiveRadiance += uHush*${(o.glow ?? 1).toFixed(2)}*breath*well*(inner*1.25 + mix(sea*1.5, vec3(0.62,1.05,1.0), vGem.x)*(bevel*0.26 + soft*soft*0.12 + 0.12*(1.0 - smoothstep(0.0, 0.03, abs(split)))));
       diffuseColor.rgb = tint*mix(0.07, 0.78, vGem.x*vGem.x)*(0.6 + 0.7*h.x);
     }`,
   });

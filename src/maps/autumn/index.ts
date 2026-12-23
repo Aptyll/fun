@@ -7,7 +7,7 @@ import { ENCOUNTERS } from './encounters';
 import { FIND_POOLS, FINDS } from './finds';
 import { buildFoliage } from './foliage';
 import { buildFallingLeaves } from './leaves';
-import { CRAGS, LAMPS, LANTERNS, LAYOUT, ROADS, SUN_POOLS } from './plan';
+import { CRAGS, LAMPS, LANTERNS, LAST_LIGHT, LAYOUT, ROADS, SUN_POOLS } from './plan';
 import { buildProps } from './props';
 import { autumnSky } from './sky';
 import { WILDLIFE } from './wildlife';
@@ -41,7 +41,7 @@ export const autumn: MapDef = {
   spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 4.4, z: -2.6, heading: 4.9 },
   lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, encounters: ENCOUNTERS,
   wildlife: WILDLIFE,
-  mood, sky: autumnSky(mood), lanterns: LANTERNS,
+  mood, sky: autumnSky(mood), lanterns: LANTERNS, lastLight: LAST_LIGHT,
   build: (A) => [
     buildProps(A, [...LAMPS, ...LANTERNS]),
     buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')] }),
