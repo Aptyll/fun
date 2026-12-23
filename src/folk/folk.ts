@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { type Kit, kit } from '../world/assets';
 import { twin } from '../render/material';
+import { damp, wrap } from '../game/ease';
 import { floorAt } from '../game/ground';
 import { block } from '../world/layout';
 
@@ -42,8 +43,6 @@ export const habit = (t: number, every: number, from: number, long: number) => {
 const HANGING: [number, number, number] = [0, -0.24, 0]; // the glass of a lantern, from its hook
 const SETTLE = 0.5; // seconds of play before the model is fetched
 
-const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = THREE.MathUtils.clamp;
 
 /**

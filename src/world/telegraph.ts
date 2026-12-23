@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wrap } from '../game/ease';
 import { floorAt } from '../game/ground';
 import { onSetting } from '../game/settings';
 import { U } from '../render/material';
@@ -16,8 +17,8 @@ export type Warning =
   | { shape: 'fan'; radius: number; arc: number; from?: number }
   /** From the position straight ahead. */
   | { shape: 'lane'; length: number; width: number }
-  /** A band that travels outward and reaches `radius` when the time is up. It has no fill: the band itself is the danger. */
-  | { shape: 'wave'; radius: number; width: number };
+  /** A band that travels outward and reaches `radius` when the time is up. It has no fill: the band itself is the danger. It sets out from `from` metres (0 if left out). */
+  | { shape: 'wave'; radius: number; width: number; from?: number };
 
 export interface Telegraph {
   /** Move or turn it while the enemy still aims. */
@@ -35,7 +36,6 @@ export interface Telegraph {
 export const HOSTILE = new THREE.Color(1.0, 0.055, 0.30);
 
 const MAX = 48, FADE = 0.28, KIND = { circle: 0, fan: 1, lane: 2, wave: 3 } as const;
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 interface Live extends Telegraph { size: Warning; start: number; end: number; gone: number; seed: number; /** The ground under it, and where that was measured. */ lie: number[]; lieAt: number[] }
 
@@ -96,7 +96,7 @@ void main(){
     if (vSize.z > 3.1) side = 9.0;
     d = min(min(R - r, r - vSize.w), side); e = mix(vSize.w, R, k) - r;
   } else if (kind == 2) { d = min(min(q.y, R - q.y), vSize.z*0.5 - abs(q.x)); e = R*k - q.y; }
-  else { d = vSize.z*0.5 - abs(r - R*k); e = 1.0; }
+  else { d = vSize.z*0.5 - abs(r - mix(vSize.w, R, k)); e = 1.0; }
   float px = fwidth(r) + 0.012; if (px > 0.2) px = 0.02; // a jump in depth is not a wide pixel
   float in_ = smoothstep(-px, px, d);
   float grain = texture2D(uNoise, (p.xz + vAt.xz)*0.21 + vTime.w).r*0.6 + texture2D(uNoise, (p.xz + vAt.xz)*0.63).g*0.4;
@@ -110,7 +110,7 @@ void main(){
   if (kind == 3) {
     float crest = in_*(0.55 + 0.75*grain);
     float out_ = 1.0 - smoothstep(0.82, 1.0, k)*0.6;
-    col = uColor*(crest*2.4 + halo*0.8)*out_ + vec3(1.0,0.72,0.80)*in_*exp(-pow(abs(r - R*k)/(vSize.z*0.16), 2.0))*1.5*out_; a = in_*0.55;
+    col = uColor*(crest*2.4 + halo*0.8)*out_ + vec3(1.0,0.72,0.80)*in_*exp(-pow(abs(r - mix(vSize.w, R, k))/(vSize.z*0.16), 2.0))*1.5*out_; a = in_*0.55;
   } else {
     col = uColor*(line*2.6 + glow*0.55 + halo*0.30 + in_*0.13 + fill*(0.42 + 0.55*grain)*(1.0 + urge*0.9) + lip*1.1) + vec3(1.0,0.75,0.82)*(line*0.35*urge + in_*blow*0.40);
     a = in_*0.22 + fill*0.26 + line*0.4 + rim*0.5;
@@ -165,7 +165,7 @@ export class Telegraphs {
       covers(p, radius = 0) {
         const x = p.x - w.at.x, z = p.z - w.at.z, r = Math.hypot(x, z);
         if (size.shape === 'circle') return r - radius <= size.radius;
-        if (size.shape === 'wave') return Math.abs(r - size.radius * w.progress) <= size.width / 2 + radius;
+        if (size.shape === 'wave') return Math.abs(r - THREE.MathUtils.lerp(size.from ?? 0, size.radius, w.progress)) <= size.width / 2 + radius;
         if (size.shape === 'fan') {
           if (r - radius > size.radius || r + radius < (size.from ?? 0)) return false;
           return Math.abs(wrap(Math.atan2(x, z) - w.heading)) - Math.asin(Math.min(1, radius / Math.max(r, 1e-3))) <= size.arc;
@@ -196,7 +196,7 @@ export class Telegraphs {
       aLie.setXYZW(i, w.lie[0], w.lie[1], w.lie[2], w.lie[3]); aBend.setXYZW(i, w.lie[4], w.lie[5], w.lie[6], w.lie[7]);
       aAt.setXYZW(i, w.at.x, w.at.y, w.at.z, w.heading);
       if (s.shape === 'lane') aSize.setXYZW(i, KIND.lane, s.length, s.width, 0);
-      else aSize.setXYZW(i, KIND[s.shape], s.radius, s.shape === 'fan' ? s.arc : s.shape === 'wave' ? s.width : 0, s.shape === 'fan' ? s.from ?? 0 : 0);
+      else aSize.setXYZW(i, KIND[s.shape], s.radius, s.shape === 'fan' ? s.arc : s.shape === 'wave' ? s.width : 0, s.shape === 'fan' || s.shape === 'wave' ? s.from ?? 0 : 0);
       aTime.setXYZW(i, w.start, w.end, w.gone, w.seed);
     });
     if (this.live.length) for (const a of Object.values(this.data)) a.needsUpdate = true;

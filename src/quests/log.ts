@@ -1,3 +1,4 @@
+import { own } from '../classes/who';
 import { read, write } from '../game/save';
 
 /** How far one quest has come. `step` counts up and what it means is up to the quest; `found` marks single things done, such as lamps lit. */
@@ -23,5 +24,5 @@ export class QuestLog {
   save() { write('quests', { version: 1, all: this.all }); }
 
   /** The first days of the game kept quests in an entry of their own. */
-  private early() { try { return { all: JSON.parse(localStorage.getItem('fun.quests') ?? '{}') }; } catch { return null; } }
+  private early() { try { return { all: JSON.parse(localStorage.getItem(own('fun.quests')) ?? '{}') }; } catch { return null; } }
 }
