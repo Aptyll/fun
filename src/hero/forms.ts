@@ -79,6 +79,9 @@ export class Forms {
   /** Remembers that an ability was used, so nothing points at it any more. */
   tried(move: Move) { if (this.learnable.includes(move as Ability) && !this.used.has(move)) { this.used.add(move); this.changed(false); } }
 
+  /** How far the ability on this key has been taken, 0 to 4 steps. Its effects grow with it. */
+  lit(role: Role) { const a = this.list.find((x) => x.role === role); return a && this.picked.has(a.move) ? 1 : 0; }
+
   of(move: Ability) { return this.picked.get(move); }
   /** Choices earned but not made yet. */
   get spare() { return Math.max(0, given('form', this.level) - this.picked.size); }
