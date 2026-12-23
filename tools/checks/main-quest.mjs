@@ -35,14 +35,15 @@ const withVillage = (run) => fresh(`async (fun) => {
     const { stage, THREE } = fun, none = new THREE.Vector3(), faults = [], hear = (e) => faults.push(e.message);
     addEventListener('error', hear);
     try {
-      for (let i = 0; i < 200 && !stage.on; i++) await new Promise((r) => setTimeout(r, 50));
-      if (!stage.on) return 'The scene never began';
+      for (let i = 0; i < 200 && !stage.view(); i++) await new Promise((r) => setTimeout(r, 50));
+      if (!stage.view()) return 'The scene never began';
       const names = quests.folk.map((f) => f.def.name);
-      if (new Set(names).size !== names.length) return `Somebody is there twice: ${names}`;
+      if (new Set(names).size !== names.length) return 'Somebody is there twice: ' + names;
       for (let i = 0; i < 90 * 30 && stage.on; i++) { t += 1 / 30; hero.update(1 / 30, t, stage.steer ?? none); quests.update(1 / 30, t); stage.update(1 / 30, t); }
       await new Promise((r) => setTimeout(r));
-      if (faults.length) return `The game reported: ${faults[0]}`;
-      if (stage.on || input.paused || document.documentElement.dataset.scene !== undefined) return 'The player does not get the hero back';
+      if (faults.length) return 'The game reported: ' + faults[0];
+      if (stage.on) return 'The scene never ended (' + stage.t.toFixed(1) + ' s)';
+      if (input.paused || document.documentElement.dataset.scene !== undefined) return 'The player does not get the hero back';
       const { x, z } = hero.pos;
       for (let i = 0; i < 30; i++) hero.update(1 / 60, (t += 1 / 60), new THREE.Vector3(-1, 0, 0.5).normalize());
       return Math.hypot(hero.pos.x - x, hero.pos.z - z) < 0.5 ? 'The hero cannot walk' : '';
@@ -152,7 +153,7 @@ export default {
     if (quests.folk.length) return 'Barnaby is in two places';
   }),
 
-  'Hearthwick first, by portal: the lamp says what is missing, and nothing is lost': withVillage(async ({ go, speak, press, wait, free, p, quests, hero, villages }) => {
+  'Hearthwick first, by portal: the lamp says what is missing, and nothing is lost': withVillage(async ({ go, speak, press, wait, free, p, quests, hero, villages, stage }) => {
     await go('hearthwick');
     const v = places.world.village, atLamp = () => { hero.place(v.lamp.x + 1, v.lamp.z + 1, 0); press(); };
     atLamp();
@@ -167,6 +168,8 @@ export default {
     free();
     atLamp();
     if (!villages.villageLit('hearthwick')) return 'It did not burn with the wick';
+    for (let i = 0; i < 200 && !stage.view(); i++) await new Promise((r) => setTimeout(r, 50));
+    stage.finish(true); // skipped at its first second
     await go('hearthwick');
     if (!places.world.village.awake) return 'Leaving during the lighting lost it';
     if (!quests.goal.aim.includes('Nell')) return 'After leaving, nobody sends the hero to Nell';

@@ -181,11 +181,10 @@ async function start() {
     opened: (id) => props?.unseal(id),
     perform: (id, script) => !still && stage.once(id, script),
   });
-  const story = new Storyline({
-    A, pipe, hero, boss,
+  const music = new Music(), story = new Storyline({
+    A, pipe, hero, boss, music,
     get world() { return world; },
     get stage() { return stage; },
-    get music() { return music; },
   });
   const portals = new Portals({
     pipe, hero, eye, boss, caption,
@@ -452,7 +451,6 @@ async function start() {
   quality.follow();
   menuSounds();
   const action = new ActionSounds(hero, fight);
-  const music = new Music();
   music.visit(world.map.id, world.village?.lit === false); // before the first sound, so another map's music isn't fetched for nothing
   scoreBoss(music);
   music.follow(fight);
