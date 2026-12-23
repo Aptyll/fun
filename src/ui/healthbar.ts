@@ -1,4 +1,6 @@
 import type { Health } from '../game/health';
+import { settings } from '../game/settings';
+import { hudScale, onHudScale } from './scale';
 
 // The rules this follows are in docs/HUD.md.
 const W = 300, H = 18, TIP = 9;  // CSS pixels at full size; TIP is how far the ends taper
@@ -16,7 +18,6 @@ export class HealthBar {
   private view = document.createElement('canvas');
   private danger = document.createElement('div');
   private g = this.view.getContext('2d')!;
-  private calm = matchMedia('(prefers-reduced-motion: reduce)');
   private shown: number;  // red level on screen
   private trail: number;  // pale level that lingers after a hit, showing what it cost
   private wait = 0;       // seconds before the trail drains
@@ -34,12 +35,11 @@ export class HealthBar {
     this.view.setAttribute('aria-label', 'Health');
     this.view.setAttribute('aria-valuemin', '0');
     before.before(this.danger, this.view);
-    this.resize();
-    addEventListener('resize', () => this.resize());
+    onHudScale(() => this.resize());
   }
 
   private resize() {
-    const size = Math.min(1.4, Math.max(0.8, innerHeight / 900)), pr = Math.min(3, devicePixelRatio) * size;
+    const size = hudScale(), pr = Math.min(3, devicePixelRatio) * size;
     this.view.style.width = `${W * size}px`;
     this.view.style.height = `${H * size}px`;
     this.view.width = Math.round(W * pr);
@@ -61,7 +61,7 @@ export class HealthBar {
     if (this.wait <= 0) this.trail -= dt * (0.12 + (trail - this.shown) * 3.2);
     this.trail = Math.max(this.shown, this.trail);
 
-    const low = Math.max(0, 1 - ratio / LOW), breath = this.calm.matches || health.dead ? 1 : 0.8 + 0.2 * Math.sin(t * 5);
+    const low = Math.max(0, 1 - ratio / LOW), breath = settings.calm || health.dead ? 1 : 0.8 + 0.2 * Math.sin(t * 5);
     this.danger.style.opacity = (Math.sqrt(low) * breath).toFixed(3);
 
     if (this.stale || this.shown !== shown || this.trail !== trail) this.draw();
