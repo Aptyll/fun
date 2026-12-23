@@ -4,6 +4,8 @@ import type { Layout } from '../../world/layout';
 import type { SunPool } from '../../world/light';
 
 export const PLAZA = { x: -34, z: 2, r: 7.5 };
+/** Where the road ends at the cliff and the Gatewarden keeps its post. Its fight is in src/boss. */
+export const GATE_YARD = { x: -51.4, z: 8.6, r: 7.2 };
 
 export const LAYOUT: Layout = {
   outline: [
@@ -11,7 +13,7 @@ export const LAYOUT: Layout = {
     [12.6, -0.5], [9.4, 2.4], [8.6, 6.5], [10.5, 11], [7.5, 16], [0, 19.5], [-10, 21], [-22, 20], [-32, 22], [-44, 23], [-55, 20], [-61, 9], [-60, -8],
   ],
   teleporter: [8.4, -3.9],
-  plazas: [PLAZA],
+  plazas: [PLAZA, GATE_YARD],
   paths: [
     { w: 2.7, pts: [[-62, 11], [-50, 10], [-41, 6], [-34, 2], [-26, 5.4], [-17, 5.2], [-9, 3.2], [-2.5, 0.4], [3, -2], [8, -3.9]] },
     { w: 1.9, pts: [[-34, 2], [-31, -6], [-24, -12], [-14, -13.5]] },
@@ -22,7 +24,7 @@ export const LAYOUT: Layout = {
 export const LAMPS: Lamp[] = [[-9.6, 6.6, 0.5], [-21.6, 2.4, 2.6], [-29.2, 9.6, 0.9], [-39.4, -3.6, 4.0]];
 
 /** Lamps that come into their own after dark. Kept off the first view, which is tuned to the reference by day. */
-export const LANTERNS: Lamp[] = [[-15.4, 7.4, 0.8], [-13.2, -11.4, 4.6], [-26.4, -10.6, 5.4], [-14.8, 13.0, 0.3], [-3.6, 14.2, 4.4], [-44.6, 11.4, 0.7], [-52.4, 7.4, 4.4]];
+export const LANTERNS: Lamp[] = [[-15.4, 7.4, 0.8], [-13.2, -11.4, 4.6], [-26.4, -10.6, 5.4], [-14.8, 13.0, 0.3], [-3.6, 14.2, 4.4], [-44.6, 11.4, 0.7], [-50.6, 0.0, 4.4]];
 
 /** Placed by hand so light leads along the road to the teleporter. */
 export const SUN_POOLS: SunPool[] = [
@@ -32,7 +34,7 @@ export const SUN_POOLS: SunPool[] = [
   [-9.0, 3.4, 2.8, 0.7], [-17.4, 4.6, 4.2, 1], [-25.6, 5.6, 2.8, 0.75], [-22.6, -4.4, 3.2, 0.7], [-26.6, 12.2, 2.8, 0.75], [-17.2, 9.6, 1.8, 0.7],
   // plaza, side paths and the far west
   [-34.0, 2.0, 6.0, 1], [-30.4, -7.4, 2.8, 0.7], [-21.0, -12.6, 3.6, 0.85], [-14.0, 13.6, 3.2, 0.8], [-3.0, 16.0, 4.0, 0.9],
-  [-46.0, 6.4, 5.0, 1], [-44.6, -8.0, 3.4, 0.7], [-55.0, 9.6, 3.6, 0.8], [-34.0, 14.4, 2.8, 0.75], [-42.6, 14.0, 2.8, 0.75],
+  [-51.6, 8.4, 6.6, 1], [-44.4, 7.4, 2.6, 0.8], [-44.6, -8.0, 3.4, 0.7], [-34.0, 14.4, 2.8, 0.75], [-42.6, 14.0, 2.8, 0.75],
 ];
 
 export const CRAGS: CanyonPlan['crags'] = [
