@@ -15,11 +15,19 @@ export interface Assets {
   stone: Kit; paving: Kit; cliffs: Kit; canyon: Kit; trees: Kit; machines: Kit; hero: Kit;
   /** Kits only the current map uses, by name. */
   own: Record<string, Kit>;
+  /** Data textures only the current map uses, by file name. */
+  tex: Record<string, THREE.Texture>;
   pads: Pads; rig: RigData; ground: THREE.Texture; groundN: THREE.Texture; noise: THREE.Texture; leaves: THREE.Texture;
 }
 
-/** How a map changes the shared kits: extra material options for each and for the ground, and kits of its own. */
-export interface Skin { dress?: Partial<Record<Shared | 'ground', PatchOptions>>; own?: Record<string, PatchOptions> }
+/**
+ * How a map changes the shared kits: extra material options for each and for the ground, kits of its own,
+ * its own ground texture and normal map (`groundFiles`), and other data textures (`textures`, read back from Assets.tex).
+ */
+export interface Skin {
+  dress?: Partial<Record<Shared | 'ground', PatchOptions>>; own?: Record<string, PatchOptions>;
+  groundFiles?: [string, string]; textures?: string[];
+}
 
 const files = new Map<string, Promise<Kit>>();
 const shared = new Set<THREE.BufferGeometry>();
@@ -33,9 +41,11 @@ function file(name: string, quiet = false): Promise<Kit> {
   return p;
 }
 
-/** Fetches models only another map uses, without showing progress, so that travelling there is quick. */
+/** Fetches what only another map uses, without showing progress, so that travelling there is quick. */
 export async function prefetch(skin: Skin = {}) {
-  for (const name of Object.keys(skin.own ?? {})) await file(name, true).catch(() => {}); // travelling tries again and reports it
+  const [ground, bumps] = skin.groundFiles ?? [];
+  const jobs = [...Object.keys(skin.own ?? {}).map((n) => () => file(n, true)), ...(ground ? [() => texture(ground, true, true)] : []), ...[bumps, ...(skin.textures ?? [])].flatMap((f) => (f ? [() => texture(f, false, true)] : []))];
+  for (const job of jobs) await job().catch(() => {}); // one at a time; travelling tries again and reports it
 }
 
 async function download(name: string, quiet: boolean): Promise<Kit> {
@@ -100,10 +110,10 @@ const DRESS = {
 type Shared = keyof typeof DRESS;
 
 const textures = new Map<string, Promise<THREE.Texture>>();
-function texture(f: string, srgb: boolean) {
+function texture(f: string, srgb: boolean, quiet = false) {
   let p = textures.get(f);
   if (!p) {
-    const progress = track(`textures/${f}`);
+    const progress = quiet ? () => {} : track(`textures/${f}`);
     textures.set(f, (p = new THREE.TextureLoader().loadAsync(url(`textures/${f}`)).then((t) => {
       progress(size(`textures/${f}`)); // images only report when they are complete
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -121,11 +131,12 @@ let hero: Promise<Kit> | undefined; // the hero walks through every map, so thei
 
 export async function loadAssets(skin: Skin = {}): Promise<Assets> {
   const worn = (n: Shared, glow = 1) => kit(n, { ...DRESS[n], ...skin.dress?.[n] }, glow);
-  const own = Promise.all(Object.entries(skin.own ?? {}).map(async ([n, o]) => [n, await kit(n, o)] as const));
-  const [stone, paving, cliffs, canyon, trees, machines, heroKit, mine, pads, rig, ground, groundN, noise, leaves] = await Promise.all([
+  const own = Promise.all(Object.entries(skin.own ?? {}).map(async ([n, o]) => [n, await kit(n, o, 1.6)] as const));
+  const [stone, paving, cliffs, canyon, trees, machines, heroKit, mine, pads, rig, ground, groundN, noise, leaves, tex] = await Promise.all([
     worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), worn('trees'), worn('machines', 1.25),
     (hero ??= kit('hero', { abyss: true, hero: true }, 4)), own,
-    json('trees.json'), json('hero.json'), texture('ground.webp', true), texture('ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
+    json('trees.json'), json('hero.json'), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
+    Promise.all((skin.textures ?? []).map(async (f) => [f, await texture(f, false)] as const)),
   ]);
-  return { stone, paving, cliffs, canyon, trees, machines, hero: heroKit, own: Object.fromEntries(mine), pads, rig, ground, groundN, noise, leaves };
+  return { stone, paving, cliffs, canyon, trees, machines, hero: heroKit, own: Object.fromEntries(mine), pads, rig, ground, groundN, noise, leaves, tex: Object.fromEntries(tex) };
 }
