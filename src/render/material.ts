@@ -327,6 +327,12 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           outgoingLight += (diffuseColor.rgb*0.7+0.12) * uRimTint ${village ? '* mix(uAsleepSky, vec3(1.0), woke) ' : ''}* fr * smoothstep(-0.3,0.8,wn.y) * ${o.rim.toFixed(2)};
         }` : ''}
         ${o.hero ? `{
+          // his shaded side never sinks below a share of its own colour, so the cape stays red with the sun behind it; folds still show, and light is untouched
+          const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
+          float has = dot(outgoingLight, LUM) / max(dot(diffuseColor.rgb, LUM), 0.004), turned = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+          outgoingLight += diffuseColor.rgb * max(0.0, 0.85*(0.35 + 0.65*turned*turned) - has) * 0.8;
+        }` : ''}
+        ${o.hero ? `{
           // sun-side edge in warm light, a faint violet one opposite
           float e = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
           vec3 wn = inverseTransformDirection(normal, viewMatrix);

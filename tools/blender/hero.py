@@ -32,11 +32,11 @@ def mats():
     paint("ivory", dark="#7e6874", mid="#b39e92", light="#d9c6ae", edge="#fff2dc", cavity="#3c2838", wear=0.7, wear_r=0.014, bump=0.10, ao_dist=0.10, scale=4, streak=(1, 1, 0.3), rough=0.72, calm=0.4, rise=(0.85, 1.60, 0.25))
     paint("crimson", dark="#741122", mid="#b62434", light="#e24c42", edge="#ff9d80", cavity="#22071a", wear=0.6, wear_r=0.012, bump=0.10, rough=0.74, rise=(0.35, 1.40, 0.36), **cloth)
     paint("plum", dark="#2f1526", mid="#4c2036", light="#6d3044", cavity="#180814", wear=0.2, wear_r=0.012, bump=0.1, rough=0.8, **cloth)
-    paint("steel", dark="#3c4360", mid="#616b8a", light="#94a0c0", edge="#e4ecff", cavity="#110d1a", wear=1.0, wear_r=0.014, bump=0.06, ao_dist=0.10, scale=4, rough=0.36, metal=0.45, calm=0.45, rise=(0.0, 1.35, 0.25))
+    paint("steel", dark="#4b5474", mid="#7984a4", light="#aab6d2", edge="#e4ecff", cavity="#110d1a", wear=1.0, wear_r=0.014, bump=0.06, ao_dist=0.10, scale=4, rough=0.36, metal=0.45, calm=0.45, rise=(0.0, 1.35, 0.25))
     paint("blade", dark="#5a6078", mid="#7d86a0", light="#aab4cf", edge="#f4f7ff", cavity="#1c1826", wear=1.0, wear_r=0.012, bump=0.05, ao_dist=0.05, scale=2.2, streak=(1.5, 1, 0.25), rough=0.3, metal=0.6)
     paint("gold", dark="#80491a", mid="#cf9038", light="#f7cd6c", edge="#fff3c0", cavity="#30141c", wear=0.8, wear_r=0.008, bump=0.04, ao_dist=0.05, scale=5, rough=0.33, metal=0.75)
     paint("leather", dark="#33212a", mid="#573a38", light="#80594a", edge="#b8906e", cavity="#160a12", wear=0.7, wear_r=0.01, bump=0.15, ao_dist=0.08, scale=5, rough=0.72)
-    paint("trouser", dark="#2a2733", mid="#443e4c", light="#5f5663", edge="#82788a", cavity="#120e18", wear=0.4, wear_r=0.01, bump=0.12, ao_dist=0.09, scale=5, streak=(1, 1, 0.4), rough=0.85)
+    paint("trouser", dark="#3a2a34", mid="#5a4048", light="#7a585a", edge="#82788a", cavity="#120e18", wear=0.4, wear_r=0.01, bump=0.12, ao_dist=0.09, scale=5, streak=(1, 1, 0.4), rough=0.85)
     paint("hood", dark="#5a0c1e", mid="#9a1e2e", light="#cf3a3c", edge="#ff927a", cavity="#1c0412", wear=0.8, wear_r=0.014, bump=0.12, rough=0.78, rise=(1.35, 1.95, 0.24), **dict(cloth, ao_dist=0.15))
     paint("char", dark="#1c1518", mid="#2c2124", light="#43322f", edge="#7a4a34", cavity="#0a0607", wear=0.6, wear_r=0.01, bump=0.25, ao_dist=0.05, scale=6, rough=0.8, embers="#ff7a1c")
     paint("singe", dark="#1a0c10", mid="#2e1216", light="#4a1a1a", edge="#ff8a3c", cavity="#0a0406", wear=0.8, wear_r=0.010, bump=0.2, ao_dist=0.05, scale=5, rough=0.9, embers="#ff6a14", ember_scale=1.6)
@@ -205,7 +205,7 @@ def cuisse(s):
     a, b = AT["thigh" + n], AT["shin" + n]
     out = []
     for t0, t1, r0, r1 in ((0.52, 0.80, 0.103, 0.095), (0.30, 0.58, 0.116, 0.107)):
-        out += plate(sleeve(a, b, [(t0, r0), (t1, r1)], -80, 80, (s * 0.75, -1, 0), 0.006), 12, 4, 0.008, "steel", "gold", 0.0055, sides="B")
+        out += plate(sleeve(a, b, [(t0, r0), (t1, r1)], -80, 80, (s * 0.75, -1, 0), 0.006), 12, 4, 0.008, "steel", "gold" if t0 < 0.4 else None, 0.0055, sides="B")
     return skin(out, "thigh" + n, ORDER)
 
 
@@ -319,7 +319,7 @@ def armour():
     skin(chest, "chest", ORDER)
     waist = []
     for z0, z1, g in ((1.005, 1.075, 0.014), (1.055, 1.13, 0.020), (1.11, 1.19, 0.024)):
-        waist += plate(round_plate(z0, z1, 66, g, keel=0.008, dip=0.018), 16, 3, 0.008, "steel", "gold", 0.0055, sides="B")
+        waist += plate(round_plate(z0, z1, 66, g, keel=0.008, dip=0.018), 16, 3, 0.008, "steel", None)
     skin(waist, along(("hips", None, 0), ("spine", 1.05, 0.1), ("chest", 1.17, 0.1))(lambda q: q.z), ORDER)
     # belts, buckle, pouches, a health vial and a rolled map
     belt = []
@@ -536,7 +536,7 @@ def tails(s, cloth="ivory", trim="crimson"):
 def tabard_shape():
     def F(u, v):
         x = 1 - 2 * u
-        return (x * (0.075 + 0.030 * v), -0.150 - 0.035 * math.sin(v * 1.8) + 0.018 * x * x, 0.955 - 0.50 * v * (1 - 0.10 * abs(x)))
+        return (x * (0.094 + 0.044 * v), -0.150 - 0.035 * math.sin(v * 1.8) + 0.018 * x * x, 0.955 - 0.50 * v * (1 - 0.10 * abs(x)))
     return F
 
 
