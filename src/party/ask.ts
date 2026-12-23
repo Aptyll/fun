@@ -16,7 +16,6 @@ export class AskCard {
   /** `taken`: the talk button already has something to do here, so on a controller it does not also say yes. */
   constructor(private party: Party, private input: Input, private taken: () => boolean, before: Element) {
     this.root.id = 'asks';
-    this.root.className = 'ui-frame';
     this.root.setAttribute('role', 'status');
     before.before(this.root);
     this.root.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -36,6 +35,7 @@ export class AskCard {
   private show() {
     const { asking } = this.party, on = !!asking;
     if (on === this.root.classList.contains('on')) return;
+    if (asking) this.root.classList.add('ui-frame'); // only now, so that its picture is no part of the first download
     if (asking) { this.total = asking.left; this.draw(); sounds.play('ui.open'); }
     this.root.classList.toggle('on', on);
   }
