@@ -179,7 +179,7 @@ async function start() {
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings, camera);
   if (still) enemies.luck = () => 1;
   if (!previewFx) await enemies.enter(world.map.encounters);
-  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, owe: (rarities, level) => loot.loot.owe(rarities.map((rarity) => ({ rarity, level }))), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
+  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level, piece: i === rarities.indexOf('rare') /* the first rare one belongs to the map's set */ }))), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
   let lamp: GreatLamp | null = null, owed = false;
   const openLamp = async () => { lamp = await boss.finale(); };
@@ -208,7 +208,6 @@ async function start() {
   fight.on('act', ({ hero: h, move }) => { if (h === hero && move === 'roll') help.did('dodge'); });
   fight.on('swing', () => help.did('attack'));
   const loot = setupLoot({ A, pipe, scene, glow: fx, camera, fight, combat, hero, input, help, keep }), { screen } = loot;
-  loot.loot.here = world.map.id;
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero, loot.loot) : null;
   // attacks go where the device points; left alone, the hero picks what is in front. A dodge goes the way he is walking
   const strike = (m: Move | 'attack') => {
@@ -222,7 +221,7 @@ async function start() {
   const SKILLS = [['skill1', 'whirl'], ['skill2', 'leap'], ['skill3', 'wave'], ['skill4', 'guard'], ['skill5', 'star']] as const;
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move));
   skills.follow(input);
-  const quests = preview ? null : new Quests(pipe, fx, hero, fight, input, canvas, camera);
+  const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
   quests?.enter(world);
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
@@ -265,7 +264,7 @@ async function start() {
     U.uEmber.value.multiplyScalar(hero.worn.light);
     shine(world.sky.live);
     aim();
-    quests?.talk.update();
+    quests?.talk.update(dt);
     quality.clock.start();
     pipe.render(scene, fx, camera, look);
     quality.clock.stop();
@@ -298,6 +297,7 @@ async function start() {
     focus.set(hero.pos.x, 0.8, hero.pos.z);
     if (!still) void prefetch(after(next).skin);
   };
+  loot.loot.here = world.map.id;
   journey.arrive(world.map.id);
   for (const m of ROUTE) if (visited(m.name)) journey.arrive(m.id); // places seen before the game kept this list
   const jump = async (next: MapDef) => {

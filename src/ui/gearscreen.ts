@@ -4,13 +4,16 @@ import { keyName, keys, type KeyUse } from '../input/bindings';
 import { buttonName, drawButton, familyInUse, nameOf as hintName, onButtons } from '../input/hints';
 import { BTN } from '../input/pad';
 import { RARITY } from '../world/combatfx';
-import { compare, strengthened, type Change } from '../loot/compare';
+import { compare, remade, strengthened, type Change } from '../loot/compare';
+import { reworks } from '../loot/craft';
 import { BAG, type Gear } from '../loot/gear';
 import { aboutOf, lines, MAX_TEMPER, meltValue, nameOf, powerScale, SLOTS, slotOf, STATS, temperCost, written, type Item, type Slot } from '../loot/items';
 import type { Look } from '../loot/look';
 import { POWERS } from '../loot/powertable';
+import { piecesOf, SETS, type SetId } from '../loot/sets';
 import { ORDERS, precious, spare } from '../loot/tidy';
 import { sounds } from '../audio/sounds';
+import { Bench } from './bench';
 import css from './gearscreen.css?inline';
 import { busy, close, isOpen, open } from './screens';
 
@@ -42,6 +45,7 @@ export class GearScreen {
   private shown: Place = 'blade';     // whose details are on the card
   private sure = false;               // a good item needs a second press to melt
   private going: Set<Item> | null = null; private since = 0; // chosen for melting while clearing out, and when that began
+  private bench: Bench; private making = false; // reworking a worn item: the bag makes room for what it could become
   private typed = false; private pad = false; // used last: the keyboard, a controller. Hints name what it has
   private trying = 0;
   onOpen?: () => void;
@@ -62,7 +66,8 @@ export class GearScreen {
     this.right.onclick = () => this.clear();
     tools.append(this.held, this.left, this.right);
     this.card.setAttribute('aria-live', 'polite');
-    root.append(head, worn, tools, bag, this.card, this.keys);
+    this.bench = new Bench(() => this.detail(), (r) => { const i = this.at(this.shown); if (i) gear.rework(i, r); });
+    root.append(head, worn, tools, bag, this.bench.root, this.card, this.keys);
     root.addEventListener('padstep', (e) => { e.preventDefault(); this.step((e as CustomEvent<[number, number]>).detail); });
     addEventListener('resize', () => { if (this.open) this.fit(); });
     root.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -86,7 +91,7 @@ export class GearScreen {
   toggle(show = !this.open) {
     const { root, gear } = this;
     if (show === this.open || (show && busy())) return;
-    if (!show) { this.going = null; gear.fresh.clear(); clearTimeout(this.trying); this.look.wear(gear.worn); close(root); return; }
+    if (!show) { this.going = null; this.making = false; gear.fresh.clear(); clearTimeout(this.trying); this.look.wear(gear.worn); close(root); return; }
     this.sure = false;
     gear.known = true;
     gear.sort(); // only here and on request, so nothing moves under the pointer; also stores
@@ -99,8 +104,8 @@ export class GearScreen {
     this.onOpen?.();
   }
 
-  /** Escape and a controller's back button: out of clearing first, then out of the screen. */
-  private back() { if (this.going) this.settle(); else this.toggle(false); }
+  /** Escape and a controller's back button: out of clearing or reworking first, then out of the screen. */
+  private back() { if (this.going) this.settle(); else if (this.making) this.leave(); else this.toggle(false); }
 
   private at(place: Place): Item | undefined { return typeof place === 'number' ? this.gear.bag[place] : this.gear.worn[place]; }
   private focus() { this.slots.find((s) => s.place === this.shown)?.b.focus({ preventScroll: true }); }
@@ -120,7 +125,7 @@ export class GearScreen {
   private step([dx, dy]: [number, number]) {
     const at = document.activeElement?.getBoundingClientRect();
     if (!at) return;
-    const ahead = [...this.root.querySelectorAll<HTMLElement>('.slot.has:not([tabindex="-1"]), .tools button:not([hidden])')].map((b) => {
+    const ahead = [...this.root.querySelectorAll<HTMLElement>('.slot.has:not([tabindex="-1"]), .tools button:not([hidden]), .bench button')].filter((b) => b.offsetParent).map((b) => {
       const r = b.getBoundingClientRect(), x = r.x + r.width / 2 - at.x - at.width / 2, y = r.y + r.height / 2 - at.y - at.height / 2;
       return { b, along: x * dx + y * dy, off: Math.abs(x * dy) + Math.abs(y * dx) };
     }).filter((o) => o.along > 8 && (dy || o.off < at.height / 2));
@@ -129,7 +134,7 @@ export class GearScreen {
   }
 
   private show(place: Place) {
-    if (place === this.shown || !this.at(place) || (this.going && typeof place !== 'number')) return;
+    if (place === this.shown || !this.at(place) || this.making || (this.going && typeof place !== 'number')) return;
     this.shown = place;
     this.sure = false;
     this.mark();
@@ -139,7 +144,7 @@ export class GearScreen {
   /** Wears an item from the bag, strengthens a worn one, or while clearing out chooses one. */
   private use(place: Place) {
     const i = this.at(place), { gear, going } = this;
-    if (!i) return;
+    if (!i || this.making) return;
     if (going) { this.pick(place, i); return; }
     this.shown = place;
     this.sure = false;
@@ -148,7 +153,8 @@ export class GearScreen {
 
   private melt(place: Place) {
     const i = this.at(place);
-    if (!i || typeof place !== 'number') return;
+    if (!i || this.making) return;
+    if (typeof place !== 'number') { if (!this.going) this.rework(place); return; }
     if (this.going) { this.pick(place, i); return; }
     const asked = this.sure && this.shown === place;
     this.shown = place;
@@ -158,6 +164,19 @@ export class GearScreen {
     this.gear.melt(i);
     if (this.gear.bag.length || document.activeElement?.classList.contains('slot')) this.focus();
   }
+
+  // --- reworking a worn item
+
+  private rework(place: Slot) {
+    const i = this.gear.worn[place];
+    this.shown = place;
+    if (!i || !reworks(i, this.gear.reach).length) { sounds.play('ui.deny'); return; }
+    this.making = true;
+    this.draw();
+    this.bench.focus();
+  }
+
+  private leave() { this.making = false; this.draw(); this.focus(); }
 
   // --- several at once
 
@@ -194,6 +213,7 @@ export class GearScreen {
 
   private sort() {
     if (this.going) { this.settle(); return; }
+    if (this.making) { this.leave(); return; }
     const { gear } = this, i = this.at(this.shown);
     gear.sort(gear.order === 'best' ? 'place' : 'best');
     if (typeof this.shown === 'number' && i) { this.shown = gear.bag.indexOf(i); this.mark(); }
@@ -214,33 +234,37 @@ export class GearScreen {
   }
 
   private draw() {
-    const { gear, stats, going } = this;
+    const { gear, stats, going } = this, done = this.making && !reworks(this.at(this.shown)!, gear.reach).length;
+    if (done) this.making = false; // nothing left to change
+    const making = this.making && this.at(this.shown);
     if (!this.at(this.shown)) this.shown = typeof this.shown === 'number' && gear.bag.length ? Math.min(this.shown, gear.bag.length - 1) : SLOTS.find((s) => gear.worn[s]) ?? 'blade';
     for (const { b, img, plus, gems, place } of this.slots) {
       const i = this.at(place), carried = typeof place === 'number', better = !!i && carried && !going && compare(i, gear.worn, stats).verdict === 'better';
       b.className = `slot${i ? ' has' : ''}${i && gear.fresh.has(i.id) ? ' fresh' : ''}${better ? ' better' : ''}${i && going?.has(i) ? ' going' : ''}`;
-      b.tabIndex = i && (carried || !going) ? 0 : -1;
+      b.tabIndex = i && !making && (carried || !going) ? 0 : -1;
       b.dataset.sound = going ? 'ui.select' : carried ? 'ui.equip' : i && gear.canTemper(i) ? 'ui.upgrade' : 'ui.deny';
       if (!i) { b.replaceChildren(carried ? '' : SLOT_NAME[place]); b.style.removeProperty('--c'); b.setAttribute('aria-label', carried ? 'Empty' : `${SLOT_NAME[place]}: empty`); continue; }
       const src = this.look.picture(i);
       if (img.getAttribute('src') !== src) img.src = src;
-      plus.textContent = i.temper ? `+${i.temper}` : '';
-      gems.textContent = settings.marks ? '◆'.repeat(RARITY[i.rarity].tier) : ''; // rarity without its colour
+      plus.textContent = i.temper && !carried ? `+${i.temper}` : '';
+      gems.textContent = (i.set ? '❖' : '') + (settings.marks ? '◆'.repeat(RARITY[i.rarity].tier) : ''); // part of a set, and rarity without its colour
       if (img.parentNode !== b) b.replaceChildren(img, plus, gems);
       b.style.setProperty('--c', RARITY[i.rarity].css);
-      b.setAttribute('aria-label', `${nameOf(i)}, ${i.rarity}${better ? ', better than worn' : ''}`);
+      b.setAttribute('aria-label', `${nameOf(i)}, ${i.rarity}${i.set ? `, part of ${SETS[i.set].name}` : ''}${better ? ', better than worn' : ''}`);
       if (going && carried) b.setAttribute('aria-pressed', `${going.has(i)}`); else b.removeAttribute('aria-pressed');
     }
     this.purse.textContent = gear.embers ? count(gear.embers, 'ember') : '';
     const n = gear.bag.length, chosen = going ? [...going] : [];
-    this.held.textContent = going ? 'Faded items go' : `Bag ${n} of ${BAG}`;
-    this.held.className = n >= BAG && !going ? 'full' : '';
-    this.left.hidden = !going && n < 2; this.right.hidden = !n;
-    this.left.textContent = going ? 'Keep all' : `Sort: ${ORDERS[gear.order]}`;
+    this.root.classList.toggle('making', !!making);
+    if (making) this.bench.show(making, gear);
+    this.held.textContent = making ? 'Change one thing at a time' : going ? 'Faded items go' : `Bag ${n} of ${BAG}`;
+    this.held.className = n >= BAG && !going && !making ? 'full' : '';
+    this.left.hidden = !going && !making && n < 2; this.right.hidden = !n || !!making;
+    this.left.textContent = making ? 'Done' : going ? 'Keep all' : `Sort: ${ORDERS[gear.order]}`;
     const good = chosen.filter(precious).length, worth = chosen.reduce((sum, i) => sum + meltValue(i), 0);
     this.right.textContent = !going ? 'Clear out' : !chosen.length ? 'Nothing chosen' : this.sure ? `Yes, melt ${good} fine ${good === 1 ? 'item' : 'items'} too` : `Melt ${chosen.length} for ${count(worth, 'ember')}`;
     this.right.classList.toggle('burn', chosen.length > 0);
-    if (this.right.hidden && document.activeElement === document.body) this.focus();
+    if (done || (this.right.hidden && document.activeElement === document.body)) this.focus();
     this.mark();
     this.detail();
   }
@@ -252,24 +276,46 @@ export class GearScreen {
     if (!i) { card.append(el('p', 'kind', 'Beaten foes drop gear. Walk over it to pick it up.')); this.legend(); return; }
     card.style.setProperty('--c', RARITY[i.rarity].css);
     card.append(el('h3', '', nameOf(i)), el('p', 'kind', `${RARITY_NAME[i.rarity]}, level ${i.level}. ${aboutOf(i)}`));
+    if (this.making) { this.offer(i); this.legend(); return; }
     const power = () => {
       if (!i.power) return;
       card.append(el('p', 'power', POWERS[i.power].text(powerScale(i))));
       if (i.rarity === 'legendary') card.append(el('p', 'lore', POWERS[i.power].lore ?? ''));
     };
+    if (i.set) this.kit(i.set);
     if (typeof this.shown === 'number') {
       const c = compare(i, gear.worn, stats), old = gear.worn[slotOf(i)];
       power();
       card.append(el('p', `says ${c.verdict}`, c.says), this.table(c.changes));
+      if (c.broken) card.append(el('p', 'down', `Gives up: ${SETS[c.broken].three}`));
       if (c.lost && old) card.append(el('p', 'down', `Gives up: ${POWERS[c.lost].text(powerScale(old))}`));
     } else {
       card.append(el('p', '', lines(i).map((l) => `${written(l.stat, l.value)} ${STATS[l.stat].name}`).join(', ')));
       power();
       const full = i.temper >= MAX_TEMPER;
       card.append(el('p', 'says', full ? 'As strong as it can be' : `Strengthen, ${i.temper} of ${MAX_TEMPER} done`), this.table(strengthened(i, stats)));
+      if (i.temper || gear.canTemper(i)) card.append(el('p', 'kind', 'It stays here for whatever you wear next.'));
       if (!full && !gear.canTemper(i)) card.append(el('p', 'kind', `Needs ${count(temperCost(i), 'ember')}. Melt gear from your bag to get them.`));
     }
     this.legend();
+  }
+
+  /** A set: which places it fills, and what it gives with two pieces and with all three. */
+  private kit(id: SetId) {
+    const S = SETS[id], { worn } = this.gear, n = piecesOf(id, worn), box = el('div', 'kit'), places = el('p');
+    places.append(el('b', '', S.name), ...S.slots.map((s) => el('span', worn[s]?.set === id ? 'on' : '', SLOT_NAME[s])));
+    box.append(places, el('p', n >= 2 ? 'on' : '', `Two worn: ${S.twoText}`), el('p', n >= 3 ? 'on' : '', `All three: ${S.three}`));
+    if (n < 3) box.append(el('p', 'kind', `Found in ${S.where}.`));
+    this.card.append(box);
+  }
+
+  /** While reworking: what the choice in view would do. */
+  private offer(i: Item) {
+    const { card, gear, bench } = this, r = bench.now;
+    if (!r) { card.append(el('p', '', 'There is nothing more to change.')); return; }
+    const next = r.at === undefined ? undefined : lines({ ...i, extra: [r.after.extra[r.at]] }).at(-1);
+    card.append(el('p', 'says', next ? `Change to ${written(next.stat, next.value)} ${STATS[next.stat].name}` : `From level ${i.level} to level ${r.after.level}`), this.table(remade(r.after, this.stats)));
+    if (gear.embers < r.cost) card.append(el('p', 'kind', `Needs ${count(r.cost, 'ember')}. Melt gear from your bag to get them.`));
   }
 
   private table(list: Change[]) {
@@ -297,11 +343,15 @@ export class GearScreen {
       s.append(h, text);
       all.push(s);
     }, yes = hintName('yes', familyInUse());
-    if (i && going) say(yes, 'Click', 'Enter', going.has(i) ? 'Keep it' : 'Melt it too');
+    if (this.making) { const r = this.bench.now; if (r && gear.embers >= r.cost) say(yes, 'Click', 'Enter', `Change it for ${count(r.cost, 'ember')}`); }
+    else if (i && going) say(yes, 'Click', 'Enter', going.has(i) ? 'Keep it' : 'Melt it too');
     else if (i && carried) {
       say(yes, 'Click', 'Enter', 'Wear');
       say(buttonName(BTN.left, familyInUse()), 'Right click', keyName('KeyX'), this.sure ? 'Press again to melt it' : `Melt for ${count(meltValue(i), 'ember')}`, this.sure ? 'ask' : '');
-    } else if (i && gear.canTemper(i)) say(yes, 'Click', 'Enter', `Strengthen for ${count(temperCost(i), 'ember')}`);
+    } else if (i) {
+      if (gear.canTemper(i)) say(yes, 'Click', 'Enter', `Strengthen for ${count(temperCost(i), 'ember')}`);
+      if (reworks(i, gear.reach).length) say(buttonName(BTN.left, familyInUse()), 'Right click', keyName('KeyX'), 'Rework');
+    }
     this.keys.replaceChildren(...all);
   }
 }

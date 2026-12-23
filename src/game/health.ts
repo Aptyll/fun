@@ -2,6 +2,9 @@
 export class Health {
   current: number;
 
+  /** Told how much of a healing found no room. */
+  spill?: (amount: number) => void;
+
   constructor(public max: number) { this.current = max; }
 
   get ratio() { return this.max > 0 ? this.current / this.max : 0; }
@@ -10,7 +13,11 @@ export class Health {
   /** Removes health and returns how much was really lost. */
   hit(amount: number) { return -this.shift(-Math.max(0, amount)); }
   /** Restores health and returns how much was really gained. */
-  heal(amount: number) { return this.shift(Math.max(0, amount)); }
+  heal(amount: number) {
+    const got = this.shift(Math.max(0, amount));
+    if (this.spill && amount > got) this.spill(amount - got);
+    return got;
+  }
 
   /** Changes the maximum and keeps the same share of it filled. */
   resize(max: number) { const r = this.ratio; this.max = Math.max(1, max); this.current = r * this.max; }

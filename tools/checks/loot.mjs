@@ -27,6 +27,20 @@ export default {
     if (embers <= 0) return 'The plain find gave no embers';
     if (left.length !== 1 || left[0] !== good) return `${left.length} finds were left lying instead of the rare one`;
   },
+  'strengthening stays with the place, so a new find never starts behind': () => {
+    const { loot, hero } = fun, { gear } = loot;
+    const item = (id, temper) => ({ id, kind: 'cloak', rarity: 'magic', level: 2, roll: 0.5, extra: [['health', 0.4]], temper });
+    try {
+      gear.reset(); gear.take(item('a', 0)); gear.take(item('b', 0)); gear.gain(12);
+      gear.temper(gear.worn.cloak); gear.temper(gear.worn.cloak);
+      if (gear.embers !== 0 || gear.bag[0].temper !== 2) return `After two steps ${gear.embers} embers were left and the find in the bag counted ${gear.bag[0].temper}`;
+      const health = hero.stats.now.health;
+      gear.wear(gear.bag[0]);
+      if (Math.abs(hero.stats.now.health - health) > 0.01) return 'An equal cloak was weaker than the strengthened one';
+      gear.melt(gear.bag[0]);
+      if (gear.embers !== 3) return `Melting it gave ${gear.embers} embers instead of 3`;
+    } finally { gear.reset(); }
+  },
   'saved gear comes back, and damaged entries are dropped': () => {
     const { loot, hero } = fun, KEY = 'fun.save.gear', old = localStorage.getItem(KEY), Gear = loot.gear.constructor, stats = { set() {} };
     try {

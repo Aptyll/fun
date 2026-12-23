@@ -1,13 +1,13 @@
-// Pictures of the powers of legendary gear, one contact sheet each, against real enemies in the first map.
-// The second list is gear made in one place, where `wear` names the place and the kind; add `rare` for the lesser power.
-// Usage: npm run build, then node tools/legends.mjs [suns bell swallows hush glass road oak leaves all mainspring ...] [--cell=620] [--zoom=0.42] [--out=shots/legends]
+// Pictures of the powers of legendary gear, of gear made in one place and of whole item sets, one contact sheet each, against real enemies in the first map.
+// For gear made in one place `wear` names the place and the kind; add `rare` for the lesser power.
+// Usage: npm run build, then node tools/legends.mjs [suns bell swallows hush glass road oak leaves all mainspring ... round watch share crossing craft] [--cell=620] [--zoom=0.42] [--out=shots/legends]
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { serve } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const args = process.argv.slice(2), flags = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), out = flags.out ?? 'shots/legends';
 const A = 'attack';
-/** `do`: [second, move], `go`: [until second, x, z] steering, `see`: moments to draw. `calm` keeps the enemies from attacking. `slip` lets a blow meet the hero in a dodge, `hurt` lands one. */
+/** `do`: [second, move], `go`: [until second, x, z] steering, `see`: moments to draw. `calm` keeps the enemies from attacking. `slip` lets a blow meet the hero in a dodge, `hurt` lands one. `set` wears the whole set of that map, `crit` makes every blow critical. */
 const SCENES = {
   suns: { wear: ['greatsword'], do: [[0, A], [0.4, A], [0.8, A], [1.8, A], [2.2, A], [2.6, A], [3.4, 'whirl']], see: [1.35, 2.15, 3.75] },
   bell: { wear: ['cleaver'], do: [[1.5, A]], see: [1.4, 1.95, 2.05, 2.2], calm: 1 },
@@ -29,6 +29,11 @@ const SCENES = {
   geode: { wear: ['glasswood:mail'], do: [[1.4, 'whirl']], hurt: 0.4, times: 3, see: [1.35, 1.65, 1.8], zoom: 0.55, calm: 1 },
   drift: { wear: ['bellfrost:cloak'], rare: 1, do: [], see: [0.7, 1.6], calm: 1 },
   chill: { wear: ['bellfrost:cleaver'], rare: 1, do: [[0, A]], see: [1.0, 1.6], calm: 1 },
+  round: { wear: [], set: 'autumn', do: [[0, 'whirl'], [1.3, 'leap'], [3, 'wave']], see: [1.2, 2.8, 3.35], calm: 1 },
+  watch: { wear: [], set: 'bellfrost', do: [[0.4, A], [0.8, A]], see: [0.3, 1.0], calm: 1 },
+  share: { wear: [], set: 'moonwater', do: [], fill: 1, hurt: 0.6, see: [0.5, 1.0], calm: 1 },
+  crossing: { wear: [], set: 'reach', do: [[0, 'roll'], [0.7, 'roll'], [1.4, A]], see: [0.5, 1.2, 1.6], calm: 1 },
+  craft: { wear: [], set: 'glasswood', crit: 1, do: [[0, A], [0.4, A], [1.6, 'whirl']], see: [1.4, 2.15, 2.25], calm: 1 },
   all: { wear: ['greatsword', 'cloak', 'mail', 'leaf'], do: [[0, A], [0.4, A], [0.8, A], [1.8, A], [2.2, A], [2.6, A], [3.3, 'whirl'], [4.5, 'leap']], go: [[4.4, 0, 0], [6.5, 0.7, 0.4]], see: [2.2, 3.7, 5.6] },
 };
 const names = args.filter((a) => !a.startsWith('--'));
@@ -46,11 +51,12 @@ for (const name of names.length ? names : Object.keys(SCENES)) {
     enemies.clear();
     const slots = { greatsword: 'blade', cleaver: 'blade', longblade: 'blade', cloak: 'cloak', mail: 'mail' };
     for (const name of S.wear) { const [kind, make = null] = name.split(':').reverse(); let i; do { i = loot.loot.drop(hero.pos, { rarity: S.rare ? 'rare' : 'legendary', slot: slots[kind] ?? 'keepsake', make }); } while (i.kind !== kind); loot.gear.take(i); }
+    if (S.set) { const home = loot.loot.here; loot.loot.here = S.set; for (let n = 0; n < 3; n++) loot.gear.take(loot.loot.drop(hero.pos, { piece: true })); loot.loot.here = home; }
     loot.loot.lying.splice(0).forEach((l) => { loot.loot.group.remove(l.model); l.beam.take(); l.label.remove(); });
-    hero.stats.set('test', { add: { damage: -6 } }); // so the crowd lasts for the picture
+    hero.stats.set('test', { add: { damage: -6, critChance: S.crit ?? 0 } }); // so the crowd lasts for the picture
     let t = (window.__t = (window.__t ?? 40) + 60), at = 0;
     hero.place(x, z, 0.95);
-    hero.health.heal(1e9);
+    for (let n = 0; n <= (S.fill ?? 0); n++) hero.health.heal(1e9);
     const crowd = [[1.5, 0.9], [2.6, -0.3], [1.0, 2.6], [-1.8, 1.6]].map(([a, b], i) => enemies.spawn(i === 1 ? 'scrapjaw' : 'rustling', x + a, z + b, { level: 9, elite: false }, true));
     crowd.forEach((e) => { e.rouse(0); if (S.calm) Object.assign(e, { arena: { ...e.arena, turn: () => false } }); });
     const todo = [...S.do], strip = document.createElement('canvas'), g = strip.getContext('2d');

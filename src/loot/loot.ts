@@ -5,9 +5,10 @@ import { settings } from '../game/settings';
 import type { Hero } from '../hero/hero';
 import { RARITY, type CombatFx, type LootDrop, type Rarity } from '../world/combatfx';
 import type { Gear } from './gear';
-import { makeItem, meltValue, nameOf, RARITIES, SLOTS, slotOf, type Item, type Slot } from './items';
+import { makeItem, makePiece, meltValue, nameOf, RARITIES, SLOTS, slotOf, type Item, type Slot } from './items';
 import type { Look } from './look';
 import { isMake, MAKES, type Make } from './maketable';
+import { nextPiece, setOf } from './sets';
 
 const FLIGHT = 0.52, REACH = 1.0, NEAR = 3.4; // seconds in the air (as combatfx draws it), metres to pick up, metres to show the name
 
@@ -17,6 +18,8 @@ const chanceOf = (health: number) => Math.min(0.5, 0.1 + health * 0.0021);
 const LOCAL = 0.35, FOREIGN = 0.06;
 const ELITE = { legendary: 0.12, second: 0.6 }; // an elite with a power: how often its rare find is a legendary one, and how often there is a second
 const SHARE: Record<Rarity, number> = { common: 0.44, magic: 0.37, rare: 0.155, legendary: 0.035 };
+/** Share of rare finds that belong to the map's set: while pieces are missing, and once it is complete. */
+const PIECE = { missing: 0.45, more: 0.2 };
 
 export interface DropOptions {
   level?: number;
@@ -25,6 +28,7 @@ export interface DropOptions {
   /** Exactly this. */ rarity?: Rarity;
   slot?: Slot;
   /** Made in this place if it makes something that fits, or null for ordinary gear only. Left out: mostly ordinary, often local. */ make?: Make | null;
+  /** A piece of the set of this map. */ piece?: boolean;
   /** Land right on the spot instead of somewhere beside it. */ exact?: boolean;
   /** Where it flies out from, such as an open lid. Default: just above the landing spot. */ from?: THREE.Vector3;
   /** A finished item instead of a random one. */ item?: Item;
@@ -42,7 +46,7 @@ const CSS = `
 /** Items on the ground: who drops them, how they lie there, and picking them up by walking over them. */
 export class Loot {
   readonly group = new THREE.Group();
-  /** Id of the map the hero is on. */
+  /** Id of the map the hero is on. It decides which set turns up, and whose own items. */
   here = '';
   private lying: Lying[] = [];
   private time = 0;
@@ -99,14 +103,18 @@ export class Loot {
   }
 
   private make(o: DropOptions) {
-    const make = o.make !== undefined ? o.make ?? undefined : this.maker();
-    return makeItem(o.level ?? 1, o.rarity ?? this.luck(o.best), o.slot ?? this.wanted(), Math.random, make);
+    const { empty } = this, level = o.level ?? 1, rarity = o.rarity ?? this.luck(o.best), set = setOf(this.here); // luck() counts, so ask it once
+    if (set && (o.piece || (o.make === undefined && rarity === 'rare' && !o.rarity && !o.slot && !empty))) {
+      const { gear } = this, next = nextPiece(set, [...Object.values(gear.worn), ...gear.bag, ...gear.ground]);
+      if (o.piece || Math.random() < (next.missing ? PIECE.missing : PIECE.more)) return makePiece(set, next.slot, level);
+    }
+    return makeItem(level, rarity, o.slot ?? this.wanted(), Math.random, o.make !== undefined ? o.make ?? undefined : this.maker(empty));
   }
 
   /** Which place a find was made in. The very first is an ordinary blade, so that everyone starts with the same lesson. */
-  private maker(): Make | undefined {
+  private maker(first: boolean): Make | undefined {
     const r = Math.random(), all = Object.keys(MAKES) as Make[];
-    if (this.empty) return;
+    if (first) return;
     if (r < LOCAL) return isMake(this.here) ? this.here : undefined;
     return r < LOCAL + FOREIGN ? all[Math.floor(Math.random() * all.length)] : undefined;
   }

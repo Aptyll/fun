@@ -187,6 +187,8 @@ export class Hero implements Fighter {
 
   /** Brings every ability back this much sooner. */
   hasten(seconds: number) { for (const m of Object.keys(WAIT) as Move[]) if (this.again[m]) this.again[m] -= seconds; }
+  /** Makes a move usable again at once. */
+  renew(m: Move) { this.again[m] = this.clock; }
 
   /** Seconds until a move may start again; zero or less when it may. */
   private left(m: Move) { return m === 'leap' && this.play.encore ? 0 : (this.again[m] ?? 0) - this.clock; }
