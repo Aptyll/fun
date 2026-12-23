@@ -16,7 +16,7 @@ export default {
     } finally {
       p.found.length = 0;
       quests.log.save();
-      await enemies.enter(world.map.encounters);
+      enemies.clear(); // so nobody joins in the checks that follow
     }
   },
 };
