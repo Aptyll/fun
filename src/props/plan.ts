@@ -25,6 +25,8 @@ export type Puzzle =
 export interface PropPlan {
   /** Groups of breakables: centre, spread in metres, what stands there. */
   clutter: [x: number, z: number, spread: number, what: string][];
+  /** False where breakables must not stand, such as under water. */
+  dry?(x: number, z: number): boolean;
   /** Loose rubble that takes a few blows. Good for closing a gap to a hidden corner. */
   rubble: [x: number, z: number, ry: number, size: number][];
   chests: ChestSpot[];

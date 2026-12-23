@@ -1,0 +1,58 @@
+// The Gatewarden's fight, played in the page without drawing. See combat.mjs for how checks work. In order: each goes on from the one before.
+export default {
+  'the Gatewarden wakes as the hero comes near, and can be fought': async () => {
+    const { boss, hero, THREE } = fun, still = new THREE.Vector3();
+    if (places.world.map.id !== 'autumn') await fun.travel('autumn');
+    if (!boss.now) await boss.load();
+    if (!boss.now) return 'The model did not load';
+    let clock = 100;
+    window.bossRun = (seconds, until = () => false) => {
+      for (let i = 0; i < seconds * 60; i++) {
+        clock += 1 / 60;
+        hero.update(1 / 60, clock, still); fun.fall.update(1 / 60); fun.combat.update(1 / 60, clock); fun.warnings.update(clock); boss.update(1 / 60, clock);
+        if (until()) return true;
+      }
+      return false;
+    };
+    hero.place(-30, 5, -1.6); bossRun(1);
+    if (boss.now.state !== 'asleep') return `It was ${boss.now.state} with the hero far away`;
+    hero.place(-49, 9, -1.6);
+    if (!bossRun(6, () => boss.now.state !== 'asleep' && boss.now.state !== 'wake')) return `It never finished waking (${boss.now.state})`;
+  },
+  'a fallen hero sends it back to its post, healed': () => {
+    const { boss, hero, fight } = fun;
+    fight.strike(boss.now, { from: hero, damage: 200, kind: 'test' });
+    if (boss.now.health.ratio === 1) return 'A blow took no health from it';
+    fight.strike(hero, { from: null, damage: 1e6, kind: 'test' });
+    bossRun(3);
+    hero.place(-30, 5, -1.6);
+    if (!bossRun(40, () => boss.now.state === 'asleep')) return `It never went back to rest (${boss.now.state})`;
+    if (boss.now.health.ratio < 1) return 'It rested without mending';
+    bossRun(10);
+    if (hero.down) return 'The hero stayed down';
+  },
+  'one huge blow cannot skip a part of the fight, and the last one frees it': () => {
+    const { boss, hero, fight } = fun, b = boss.now, seen = [];
+    hero.place(-49, 9, -1.6);
+    bossRun(6, () => b.state === 'ready');
+    for (let i = 0; i < 60 && !b.health.dead; i++) { hero.health.heal(1000); fight.strike(b, { from: hero, damage: 1e5, kind: 'test' }); bossRun(1); if (seen.at(-1) !== b.part) seen.push(b.part); }
+    if (!b.health.dead) return `It was still fighting in part ${b.part + 1} after a minute of huge blows`;
+    if (!(seen.includes(1) && seen.includes(2))) return `Parts seen: ${seen.map((p) => p + 1)}`;
+    hero.health.heal(1000);
+    bossRun(16);
+    if (b.state !== 'calm') return `After the fight it was ${b.state}`;
+    if (hero.health.ratio < 1) return 'It hurt the hero after being freed';
+    const got = fun.loot.loot.lying.map((l) => l.item.rarity);
+    fun.loot.leave(); fun.loot.gear.reset(); // the checks after this one start without gear
+    if (got.length !== 6 || !got.includes('legendary')) return `Its rewards were ${got.join(', ') || 'missing'}`;
+  },
+  'it stays freed when the hero returns': async () => {
+    const other = Object.keys(places.MAPS).find((id) => id !== 'autumn');
+    await fun.travel(other);
+    if (fun.boss.now) return 'It followed the hero to another map';
+    await fun.travel('autumn'); await fun.boss.load();
+    fun.hero.place(-49, 9, -1.6); bossRun(3);
+    if (fun.boss.now.state !== 'calm') return `Back on the map it was ${fun.boss.now.state}`;
+    fun.hero.place(places.world.map.spawn.x, places.world.map.spawn.z, 0);
+  },
+};

@@ -83,7 +83,7 @@ void main(){
     float out_ = 1.0 - smoothstep(0.82, 1.0, k)*0.6;
     col = uColor*(crest*2.4 + halo*0.8)*out_ + vec3(1.0,0.72,0.80)*in_*exp(-pow(abs(r - R*k)/(vSize.z*0.16), 2.0))*1.5*out_; a = in_*0.55;
   } else {
-    col = uColor*(line*2.6 + glow*0.55 + halo*0.30 + in_*0.13 + fill*(0.42 + 0.55*grain)*(1.0 + urge*0.9) + lip*1.1) + vec3(1.0,0.75,0.82)*(line*0.35*urge + in_*blow*0.9);
+    col = uColor*(line*2.6 + glow*0.55 + halo*0.30 + in_*0.13 + fill*(0.42 + 0.55*grain)*(1.0 + urge*0.9) + lip*1.1) + vec3(1.0,0.75,0.82)*(line*0.35*urge + in_*blow*0.40);
     a = in_*0.22 + fill*0.26 + line*0.4;
   }
   gl_FragColor = vec4(col*on, clamp(a, 0.0, 0.8)*on);

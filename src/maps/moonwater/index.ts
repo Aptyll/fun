@@ -6,7 +6,8 @@ import { dusty } from '../../world/paving';
 import type { GroundPaint } from '../../world/terrain';
 import type { MapDef } from '../map';
 import { buildFireflies, buildHalos } from './air';
-import { at, CRAGS, LAMPS, LAYOUT, level, MOON_POOLS, ROADS, uv } from './plan';
+import { FIND_POOLS, FINDS } from './finds';
+import { at, CRAGS, LAMPS, LAYOUT, level, ROADS, uv } from './plan';
 import { buildPlants, garden } from './plants';
 import { buildProps } from './props';
 import { WILDLIFE } from './wildlife';
@@ -43,7 +44,7 @@ export const moonwater: MapDef = {
   id: 'moonwater', name: 'Moonwater Gardens', loading: 'Waiting for moonrise',
   layout: LAYOUT, bounds: [-66, -32, 86, 72], sunRect: [-70, -38, 94, 84],
   spawn: { x: sx, z: sz, heading: 2.2 }, arrive: { x: ax, z: az, heading: 4.9 },
-  lamps: LAMPS, pools: MOON_POOLS, ground, edgeFrom: [-0.62, 0.42, -0.66],
+  lamps: LAMPS, pools: FIND_POOLS, ground, props: FINDS, edgeFrom: [-0.62, 0.42, -0.66],
   get glowPools() { return garden().lights; },
   mood: {
     sunDir: [-0.60, 0.95, -0.22], sun: rgb(0.56, 0.76, 1.0), sunPower: 4.6,
@@ -59,7 +60,7 @@ export const moonwater: MapDef = {
   skin: {
     dress: {
       ground: { color: LAWN }, paving: SILTED, stone: { color: COOL(0.28, 0.84, 1.0, 1.06) },
-      cliffs: { color: COOL(0.25, 0.80, 1.0, 1.18) }, canyon: { color: `${COOL(0.22, 0.74, 0.98, 1.20)}\n${CANYON_COLOR}` }, trees: { color: COOL(0.5, 0.9, 0.95, 1.2) },
+      cliffs: { color: COOL(0.25, 0.80, 1.0, 1.18) }, canyon: { color: `${COOL(0.22, 0.74, 0.98, 1.20)}\n${CANYON_COLOR}` }, trees: { color: COOL(0.5, 0.9, 0.95, 1.2) }, props: { color: COOL(0.75, 0.92, 1.0, 1.08) },
     },
     own: { garden: { ground: 0.4, rim: 0.4, branch: true } },
   },
