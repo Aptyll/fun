@@ -18,7 +18,7 @@ interface Step { state: State; says: string; options: { id: FormId; name: string
 
 /**
  * Where the player shapes the abilities. The hero shows what is pointed at, the bar below him is the one from the fight, and on the right runs the
- * path of one ability. See docs/ABILITIES.md.
+ * path of one ability. See docs/ABILITY_SCREEN.md.
  */
 export class AbilityScreen {
   private root = el('section');
