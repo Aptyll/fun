@@ -13,7 +13,7 @@ const EASY = 0.35;   // metres beside a body that still count as pointing at it
 export function pointedAt(ray: THREE.Ray, fighters: Iterable<Fighter>): Fighter | null {
   let best: Fighter | null = null, score = 1;
   for (const f of fighters) {
-    if (f.side === 'hero' || f.health.dead) continue;
+    if (f.side === 'hero' || f.side === 'ally' || f.health.dead) continue;
     FEET.copy(f.pos).y += Math.min(f.radius, f.height / 2);
     HEAD.copy(f.pos).y += Math.max(f.radius, f.height - f.radius);
     const s = Math.sqrt(ray.distanceSqToSegment(FEET, HEAD)) / (f.radius + EASY);

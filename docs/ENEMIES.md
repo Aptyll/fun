@@ -118,3 +118,9 @@ What their models offer beyond ordinary limbs (names are parts in the model):
 - The size line-up needs the current hero: run `node tools/pose.mjs` with the dev server up, then `concept.py OUT lineup`.
 - Keep their paint light: the level has deep shade, and the game camera sees small figures. Load them with
   `patch(material, { hero: true })`, the same option that keeps the hero readable out of the sun.
+
+## Whom an enemy goes for
+
+The hero is not the only one who can be hurt: adventurers and other friends stand on the side `ally` (`Prey` in `src/game/combat.ts`). An enemy looks for someone only between two blows, takes the nearest, and rather the hero. In a subclass `this.arena.hero` is whoever this enemy is after, and `this.arena.prey` is everyone a blow that covers ground can hurt, so a sweep or a puddle must go through all of `prey`.
+
+An enemy with a taste of its own sets `taste`: `likes` weighs each target, `grudge` is how many seconds it stays with whoever struck it. With the hero alone nothing of this changes a fight.

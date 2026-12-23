@@ -33,7 +33,9 @@ function water(pipe: Pipeline): THREE.Mesh {
         float fres = 0.03 + 0.97*pow(1.0 - max(0.0, dot(n, V)), 5.0);
         vec3 R = reflect(-V, n);
         col = mix(col, vec3(0.62, 0.66, 0.86)*(0.7 + 0.5*R.y), min(1.0, fres*2.2));
-        float sp = max(0.0, dot(R, uSunDir)); col += vec3(1.0, 0.82, 0.55)*(pow(sp, 160.0)*9.0 + pow(sp, 20.0)*0.22);
+        // glints gather in a few drifting patches: strewn evenly they look like static, most of all under the moon
+        float sp = max(0.0, dot(R, uSunDir)), gather = smoothstep(0.54, 0.72, texture2D(uNoise, vP.xz*0.055 + vec2(uTime*0.006, -uTime*0.004)).r);
+        col += vec3(1.0, 0.82, 0.55)*(pow(sp, 160.0)*(0.25 + 5.0*gather) + pow(sp, 20.0)*0.22);
         float foam = smoothstep(0.16, 0.0, thick - 0.05*texture2D(uNoise, vP.xz*0.6 + uTime*0.01).r);
         col = mix(col, vec3(0.95, 0.88, 0.72), foam*0.10);
         gl_FragColor = vec4(col*uAirlit, smoothstep(0.0, 0.16, thick));

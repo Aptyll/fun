@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
-import type { Hit } from '../game/combat';
+import type { Hit, Prey } from '../game/combat';
 import { floorAt } from '../game/ground';
 import type { Telegraph } from '../world/telegraph';
 import { Feet, type Model } from './body';
@@ -25,7 +25,7 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3(), UP = new THREE.Vector3(0
 export class Geodling extends Enemy {
   private feet: Feet;
   private wait: number; private stomps = 0; private firm = 0;
-  private ring: Telegraph | null = null; private rang = false;
+  private ring: Telegraph | null = null; private rang = new Set<Prey>();
   private sink = 1; private lift = 0; private bright = 0; private crack = 0; private step = 0;
 
   /** `mended`: closed up again after breaking once. The next time it breaks for good. */
@@ -72,7 +72,7 @@ export class Geodling extends Enemy {
         if (this.age > REAR) {
           this.blow('stomp', 6, 1.6);
           this.ring = warnings.start({ shape: 'wave', radius: RING, width: 0.75 }, this.pos, 0, SPREAD);
-          this.rang = false;
+          this.rang.clear();
           this.arena.fx.impact(Q.copy(this.pos).addScaledVector(P.set(Math.sin(this.heading), 0, Math.cos(this.heading)), 0.5).setY(this.pos.y + 0.15), { dir: UP.clone(), surface: 'stone', power: 1.3, floor: this.pos.y });
           this.go('set');
         }
@@ -94,11 +94,11 @@ export class Geodling extends Enemy {
 
   /** The ring keeps running whatever happens to the one that sent it, so the paint never lies. */
   private spread() {
-    const { hero, fight } = this.arena, { ring } = this;
+    const { prey, fight } = this.arena, { ring } = this;
     if (!ring) return;
-    if (!this.rang && !hero.down && ring.progress > 0.12 && ring.covers(hero.pos, hero.radius * 0.4)) {
-      this.rang = true;
-      fight.strike(hero, { from: null, dir: hero.pos.clone().sub(ring.at).setY(0), kind: 'quake', damage: this.damage * 0.6, push: 3, power: 1 });
+    if (ring.progress > 0.12) for (const p of prey) if (!this.rang.has(p) && !p.down && ring.covers(p.pos, p.radius * 0.4)) {
+      this.rang.add(p);
+      fight.strike(p, { from: null, dir: p.pos.clone().sub(ring.at).setY(0), kind: 'quake', damage: this.damage * 0.6, push: 3, power: 1 });
     }
     if (ring.progress >= 1) this.ring = null;
   }
@@ -143,7 +143,7 @@ class Half extends Enemy {
   twin: Half | null = null;
   private feet: Feet;
   private wait: number; private spin: number; private apart = APART;
-  private from = new THREE.Vector3(); private way = new THREE.Vector3(); private dealt = false;
+  private from = new THREE.Vector3(); private way = new THREE.Vector3(); private dealt = new Set<Prey>();
   private roll = 0; private hop = 0; private bright = 1; private sink = 0; private tilt = 0;
 
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank, readonly half: 1 | -1, scale: number, push: THREE.Vector3) {
@@ -195,15 +195,15 @@ class Half extends Enemy {
       case 'crouch':
         if (this.age < CROUCH * 0.5) { this.way.copy(to); if (this.warning) { this.warning.heading = facing; this.warning.at.copy(this.pos); } }
         this.face = Math.atan2(this.way.x, this.way.z);
-        if (this.age > CROUCH) { this.from.copy(this.pos); this.dealt = false; this.go('dash'); }
+        if (this.age > CROUCH) { this.from.copy(this.pos); this.dealt.clear(); this.go('dash'); }
         break;
       case 'dash': {
         const k = Math.min(1, this.age / DASH);
         this.vel.set(0, 0, 0);
         this.pos.x = this.from.x + this.way.x * LONG * k; this.pos.z = this.from.z + this.way.z * LONG * k;
-        if (!this.dealt && this.pos.distanceTo(hero.pos) < this.radius + hero.radius + 0.25 && this.warning?.covers(hero.pos, hero.radius * 0.5)) {
-          this.dealt = true;
-          this.arena.fight.strike(hero, { from: this, kind: 'dash', damage: this.damage, push: 4, power: 1 });
+        for (const p of this.arena.prey) if (!this.dealt.has(p) && this.pos.distanceTo(p.pos) < this.radius + p.radius + 0.25 && this.warning?.covers(p.pos, p.radius * 0.5)) {
+          this.dealt.add(p);
+          this.arena.fight.strike(p, { from: this, kind: 'dash', damage: this.damage, push: 4, power: 1 });
         }
         if (k === 1) { this.warning = null; this.feet.plant(); this.go('rest'); }
         break;
