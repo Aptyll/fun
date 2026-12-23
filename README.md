@@ -244,8 +244,9 @@ For a new sound, a good name is enough:
 To check a change, record real stretches of play and measure them. Nothing is drawn, so all six scenes take about a minute:
 
 ```sh
-node tools/mix.mjs --out=/tmp/mix                # or one scene: explore, rain, boss, travel, menus, loot. --watch=warn.,hurt picks sounds to follow
-python3 tools/mix_report.py /tmp/mix             # needs numpy and scipy
+node tools/mix.mjs --out=/tmp/mix                # or one scene: explore, rain, boss, harbour, heron, snuffer, snow, water, desert, crystal, travel, menus, loot. --watch=warn.,hurt picks sounds to follow
+python3 tools/mix_report.py /tmp/mix             # says TOO SHARP past the limits below. Needs numpy and scipy
+python3 tools/mix_report.py public/music/*.mp3   # the same limits for finished recordings, and where each is sharpest
 ```
 
 | What | Aim |
