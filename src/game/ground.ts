@@ -1,4 +1,17 @@
-import { BLOCKERS, edgeDist, heightAt, pathDist, TELEPORTER } from '../world/layout';
+import * as THREE from 'three';
+import { BLOCKERS, edgeDist, heightAt, LEDGES, pathDist, TELEPORTER } from '../world/layout';
+
+const LEVEL = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+/** The ground a ray points at, such as the mouse's. Maps with ledges are searched from the top down, so the shelf below a rim can be pointed at; elsewhere the ground counts as level. */
+export function underRay(ray: THREE.Ray, out: THREE.Vector3): boolean {
+  if (LEDGES.length && ray.direction.y < -0.1) {
+    for (let y = 1; y > -9; y -= 0.25) {
+      ray.at((y - ray.origin.y) / ray.direction.y, out);
+      if (edgeDist(out.x, out.z) > 0 && heightAt(out.x, out.z) > y - 0.25) return true;
+    }
+  }
+  return ray.intersectPlane(LEVEL, out) !== null;
+}
 
 /** Height to stand at, paving and the teleporter's steps included. */
 export function floorAt(x: number, z: number) {

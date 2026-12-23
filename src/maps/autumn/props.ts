@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { Assets } from '../../world/assets';
 import { Dresser, type Lamp } from '../../world/dress';
-import { block, edgeDist, pathDist, TELEPORTER } from '../../world/layout';
+import { block, rimDist as edgeDist, pathDist, TELEPORTER } from '../../world/layout';
 import { place } from '../../world/scatter';
 import { hideaway } from './finds';
 import { PLAZA } from './plan';
