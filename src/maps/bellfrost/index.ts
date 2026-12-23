@@ -10,6 +10,7 @@ import { buildLake, ICE_LOOK } from './ice';
 import { BELL, CABIN, CRAGS, LAMPS, LAYOUT, ROADS, SUN_POOLS } from './plan';
 import { buildProps, farPine } from './props';
 import { buildWeather } from './weather';
+import { WILDLIFE } from './wildlife';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 const SNOW = rgb(0.74, 0.77, 0.83), SHADE = rgb(0.56, 0.66, 0.84), TROD = rgb(0.47, 0.50, 0.57), SOIL = C('#6a5b58');
@@ -35,10 +36,11 @@ let tracks: Tracks | undefined;
 export const bellfrost: MapDef = {
   id: 'bellfrost', name: 'Bellfrost', loading: 'Looking for the bell in the snow',
   layout: LAYOUT, bounds: BOUNDS, sunRect: [-50, -32, 100, 64],
+  footing: { open: 'snow' },
   spawn: { x: -27.4, z: -1.4, heading: 1.4 }, arrive: { x: -27.6, z: -1.5, heading: 1.4 },
   lamps: LAMPS, lampReach: [0.76, 1.95],
   fires: [[BELL[0] - 0.3, 2.5, BELL[1] + 2.5], [CABIN.x + 0.4, 1.5, CABIN.z + 3.5]],
-  pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, edgeFrom: [-0.66, 0.42, -0.62],
+  pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, wildlife: WILDLIFE, edgeFrom: [-0.66, 0.42, -0.62],
   mood: {
     sunDir: [-0.66, 0.80, -0.36], sun: rgb(1.0, 0.63, 0.33), sunPower: 6.2,
     sky: rgb(0.19, 0.37, 1.05), bounce: rgb(0.20, 0.29, 0.62), skyPower: 0.92,
