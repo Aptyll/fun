@@ -85,6 +85,7 @@ void main(){
   float over = p.y - dot(vLie.xy, p.xz) - dot(vBend.xyz, vec3(p.x*p.x, p.x*p.z, p.z*p.z)); // height above the ground, not above the warning's middle
   float low = smoothstep(vLie.z - 1.0, vLie.z - 0.7, over)*smoothstep(vLie.w + 0.95, vLie.w + 0.45, over); // grass tips are painted, bodies above the knee are not
   if (low <= 0.0) discard;
+  float flat_ = mix(0.3, 1.0, smoothstep(vLie.w + 0.55, vLie.w + 0.15, over)); // the fill stays on the ground: whoever stands in it keeps their own colours, only the outline crosses their feet
   float s = sin(vAt.w), c = cos(vAt.w), T = max(vTime.y - vTime.x, 1e-3), k = clamp((uTime - vTime.x)/T, 0.0, 1.0);
   vec2 q = vec2(c*p.x - s*p.z, s*p.x + c*p.z); // x to its side, y ahead
   int kind = int(vSize.x + 0.5); float r = length(q), R = vSize.y;
@@ -112,8 +113,10 @@ void main(){
     float out_ = 1.0 - smoothstep(0.82, 1.0, k)*0.6;
     col = uColor*(crest*2.4 + halo*0.8)*out_ + vec3(1.0,0.72,0.80)*in_*exp(-pow(abs(r - mix(vSize.w, R, k))/(vSize.z*0.16), 2.0))*1.5*out_; a = in_*0.55;
   } else {
-    col = uColor*(line*2.6 + glow*0.55 + halo*0.30 + in_*0.13 + fill*(0.42 + 0.55*grain)*(1.0 + urge*0.9) + lip*1.1) + vec3(1.0,0.75,0.82)*(line*0.35*urge + in_*blow*0.40);
-    a = in_*0.22 + fill*0.26 + line*0.4 + rim*0.5;
+    // the paint is thickest at the front that travels and thins out behind it, in brushed patches, so the ground still shows through
+    float brush = smoothstep(0.34, 0.62, grain), body = fill*(0.10 + 0.55*exp(-max(e, 0.0)*3.2/R))*(0.30 + 0.85*brush)*(1.0 + urge*0.4)*flat_;
+    col = uColor*(line*3.0 + glow*0.62 + halo*0.30 + in_*0.05*flat_ + body + lip*1.5*flat_) + vec3(1.0,0.75,0.82)*(line*(0.22 + 0.35*urge) + in_*blow*0.34*flat_);
+    a = (in_*0.20 + fill*0.12)*flat_ + line*0.45 + rim*0.5;
   }
   // with marks on, a white outline and stripes say "danger" without the colour
   float stripe = smoothstep(0.42, 0.50, abs(fract((p.x + p.z)*0.9) - 0.5)*2.0)*smoothstep(0.98, 0.90, abs(fract((p.x + p.z)*0.9) - 0.5)*2.0);
