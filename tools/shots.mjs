@@ -1,10 +1,34 @@
 // Renders fixed viewpoints to shots/<name>.jpg so visual passes can be compared like for like.
-// Usage: node tools/shots.mjs [--size=1280x720] [--out=shots] [--map=autumn] [name ...]   (needs playwright and a running `npm run dev`)
+// Usage: node tools/shots.mjs [--size=1280x720] [--out=shots] [--map=autumn] [--time=night] [name ...]   (needs playwright and a running `npm run dev`)
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const SHOTS = {
+// name: hero x, z and heading h, zoom, and optionally where to look (fx, fz) instead of at the hero
+const PLACES = {
+  bellfrost: {
+    arrive: { x: -27.4, z: -1.4, h: 1.4, zoom: 1.12 },
+    road: { x: -17, z: 1.8, h: 1.5, run: 1.1, fx: -14, zoom: 1.0 },
+    cabin: { x: -15.4, z: -4.2, h: 2.6, fz: -7, zoom: 0.95 },
+    lake: { x: -4, z: 1.6, h: 1.3, run: 1.3, fx: 1.5, fz: -2.6, zoom: 1.15 },
+    bell: { x: 23.6, z: -1.6, h: 2.2, fx: 26, fz: -4.4, zoom: 1.12 },
+    south: { x: -4, z: 13, h: 1.4, run: 0.8, zoom: 1.1 },
+    ice: { x: 3, z: 2.6, h: 0.8, zoom: 0.5 },
+    east: { x: 32, z: -2.4, h: 1.4, fx: 34, zoom: 1.3 },
+  },
+  glasswood: {
+    key: { x: 3.4, z: 3.6, h: 4.4, fx: 3.0, fz: 2.0, zoom: 1.12 },
+    elder: { x: -3.4, z: 1.6, h: 3.9, fx: -7.4, fz: -2.2, zoom: 1.25 },
+    close: { x: -12.6, z: 2.4, h: 0.9, zoom: 0.55 },
+    neck: { x: -29, z: 4.4, h: 4.6, fx: -29.5, fz: 0.5, zoom: 1.2 },
+    grotto: { x: -48, z: -0.4, h: 3.6, fx: -48.5, fz: -3.6, zoom: 1.2 },
+    south: { x: -8.4, z: 11.4, h: 0.6, zoom: 1.15 },
+    gulf: { x: -26, z: -7, h: 4.0, fx: -28, fz: -12, zoom: 1.2 },
+    walls: { x: -3, z: -13, h: 0.4, zoom: 1.0 },
+    east: { x: 11.4, z: 1.2, h: 1.4, fx: 13, fz: 1, zoom: 1.3 },
+  },
+};
+const AUTUMN = {
   key: { x: 2.6, z: -1.2, h: 2.0, fx: 3.6, fz: -0.6, zoom: 1.12 },
   portal: { x: 5.4, z: -1.4, h: 0.6, fx: 8.2, fz: -3.4, zoom: 0.62 },
   hero: { x: -1.2, z: 1.0, h: 0.7, zoom: 0.4 },
@@ -22,20 +46,9 @@ const SHOTS = {
   east: { x: 11, z: -1.5, h: 1.2, zoom: 1.3 },
   south: { x: -3, z: 16, h: 0.4, zoom: 1.1 },
 };
-// other maps have their own viewpoints: --map=glasswood
-const GLASSWOOD = {
-  key: { x: 3.4, z: 3.6, h: 4.4, fx: 3.0, fz: 2.0, zoom: 1.12 },
-  elder: { x: -3.4, z: 1.6, h: 3.9, fx: -7.4, fz: -2.2, zoom: 1.25 },
-  close: { x: -12.6, z: 2.4, h: 0.9, zoom: 0.55 },
-  neck: { x: -29, z: 4.4, h: 4.6, fx: -29.5, fz: 0.5, zoom: 1.2 },
-  grotto: { x: -48, z: -0.4, h: 3.6, fx: -48.5, fz: -3.6, zoom: 1.2 },
-  south: { x: -8.4, z: 11.4, h: 0.6, zoom: 1.15 },
-  gulf: { x: -26, z: -7, h: 4.0, fx: -28, fz: -12, zoom: 1.2 },
-  walls: { x: -3, z: -13, h: 0.4, zoom: 1.0 },
-  east: { x: 11.4, z: 1.2, h: 1.4, fx: 13, fz: 1, zoom: 1.3 },
-};
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const SHOTS = PLACES[flags.map] ?? AUTUMN;
 const [width, height] = (flags.size ?? '1280x720').split('x').map(Number);
 const out = flags.out ?? 'shots';
 mkdirSync(out, { recursive: true });
@@ -44,14 +57,13 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${flags.map ? `&map=${flags.map}` : ''}`);
+await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${['map', 'time', 'weather'].map((k) => (flags[k] ? `&${k}=${flags[k]}` : '')).join('')}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
-const views = flags.map === 'glasswood' ? GLASSWOOD : SHOTS;
-for (const n of names.length ? names : Object.keys(views).filter((n) => !/\d$/.test(n))) {
+for (const n of names.length ? names : Object.keys(SHOTS).filter((n) => !/\d$/.test(n))) {
   const [info, data] = await page.evaluate((o) => {
     const i = window.fun.shot(o);
     return [i, document.querySelector('#view').toDataURL('image/jpeg', 0.93)];
-  }, views[n]);
+  }, SHOTS[n]);
   writeFileSync(`${out}/${n}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
   console.log(n, JSON.stringify(info));
 }

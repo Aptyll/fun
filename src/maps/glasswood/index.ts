@@ -38,7 +38,7 @@ const hard = (A: Assets) => { const { root, holds } = buildProps(A); return [roo
 
 /** A crystal cave: indigo rock, pale glass trees, honey and aqua mushrooms, and light welling up from below. */
 export const glasswood: MapDef = {
-  id: 'glasswood', name: 'Glasswood', loading: 'Waking the crystals', leadsTo: 'autumn',
+  id: 'glasswood', name: 'Glasswood', loading: 'Waking the crystals',
   layout: LAYOUT, bounds: [-66, -26, 84, 50], sunRect: [-72, -36, 112, 72],
   spawn: { x: 4.6, z: 4.4, heading: 4.6 }, arrive: { x: 5.2, z: 4.6, heading: 4.7 },
   lamps: LAMPS, pools: SUN_POOLS, glowPools: GLOW_POOLS, ground,
