@@ -7,7 +7,7 @@ const foe = (kind: Kind, u: number, v: number, elite = false): Spot => { const [
 /** Fights from the first pool to the fountain court: one grabber, two at the canal, one flower alone, then both kinds together. Side walks are harder. */
 export const ENCOUNTERS: Encounter[] = [
   { at: at(-11.6, -1.4), wake: 5.4, waves: [[foe('padcroak', -11.4, -4.6)]] },
-  { at: at(-21.6, 0), wake: 4.8, waves: [[foe('padcroak', -20, -4.2), foe('padcroak', -20, 4.4)]] },
+  { at: at(-21.6, 0), wake: 4.8, waves: [[foe('padcroak', -20.9, 3.7), foe('padcroak', -19, 6.3)]] },
   // the fountain court
   { at: at(-34, 0), wake: 6.8, level: 2, waves: [
     [foe('nightbloom', -33.2, -5)],
