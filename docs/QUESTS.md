@@ -16,6 +16,9 @@ follow. The hero stands beside each lamp for a second and it catches, unless an 
 lanterns off the road wake too. Back at Barnaby, his own
 lantern takes the flame and the hero gains 20 health for good. Clear `fun.quests` in the browser's local storage to start again.
 
+In a new game the teleporter here sleeps until the first lamp burns, so a new player meets the road before the way out. `woken()` in
+`src/main.ts` decides it. Anyone who has already been to another map finds it awake.
+
 ## Adding a character
 
 1. Model it like `tools/blender/barnaby.py`: parts named `body`, `head`, `lids`, `arm` and `lantern`, each around its own joint, facing -Y.
