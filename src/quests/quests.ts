@@ -21,7 +21,7 @@ import type { Parts } from './parts';
 import { keepShop } from './shops';
 import { peopleLive } from './people';
 import { Sparks } from './sparks';
-import { keepVillages } from './villages';
+import { keepVillages, villageLit } from './villages';
 
 /** The screens and embers a shopkeeper deals in. */
 export interface Shop { forge(): void; market(name: string): void; store(): void; gain(embers: number): void }
@@ -49,6 +49,10 @@ export interface Errand {
 
 /** Quests by map id. Each one sets itself up from saved progress every time the hero arrives. */
 const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [theRoadHome, leaveTraces], hearthwick: [peopleLive, theGreatLamp, keepShop], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight] };
+
+/** How many lamps the people of each map carry, now. Shaders are built for a number of lamps, so a map that is made ready ahead has to know. tools/checks/crossing.mjs counts them. */
+const CARRIED: Record<string, () => number> = { autumn: () => +!villageLit('hearthwick'), hearthwick: () => +villageLit('hearthwick'), moonwater: () => 1, reach: () => 1, glasswood: () => 1 };
+export const lampsCarried = (map: string) => CARRIED[map]?.() ?? 0;
 
 /** The friendly side of a map: who is there, what they say and what they ask for. */
 export class Quests {
