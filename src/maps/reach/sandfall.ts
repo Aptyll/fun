@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pebbles } from '../../world/probe';
 import { U } from '../../render/material';
 import type { Pipeline } from '../../render/pipeline';
 import type { Assets } from '../../world/assets';
@@ -13,12 +14,11 @@ interface Spill { x: number; y: number; z: number; heading: number; w: number; d
 
 /** Finds the front lip of a far crag at `side` metres from its middle, by feeling for its top from the camera's side. */
 function lip(A: Assets, i: number, side: number): THREE.Vector3 | null {
-  const c = CRAGS[i], m = new THREE.Mesh(A.canyon.geo[c.k], new THREE.MeshBasicMaterial()), ray = new THREE.Raycaster();
+  const c = CRAGS[i], m = new THREE.Mesh(A.canyon.geo[c.k], new THREE.MeshBasicMaterial());
   m.applyMatrix4(place(c.x, c.y, c.z, c.ry, c.s ?? 1)); m.updateMatrixWorld();
-  const box = new THREE.Box3().setFromObject(m), down = new THREE.Vector3(0, -1, 0);
+  const box = new THREE.Box3().setFromObject(m), drop = pebbles(m.geometry, m.matrixWorld);
   for (let z = box.max.z; z > c.z - 2; z -= 0.5) {
-    ray.set(new THREE.Vector3(c.x + side, box.max.y + 1, z), down);
-    const h = ray.intersectObject(m)[0];
+    const h = drop(c.x + side, box.max.y + 1, z);
     if (h && h.point.y > box.max.y - 7) return h.point;
   }
   return null;

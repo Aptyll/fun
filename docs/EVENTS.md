@@ -1,0 +1,12 @@
+# World events
+
+Now and then something happens in the world by itself. The player may join in or walk on, and adventurers can come too. `src/events/events.ts` decides when, tells
+everyone, counts who helped and thanks them. What happens is up to each event: one folder in `src/events/`, one line in `all.ts`, the shape in `event.ts`.
+
+- **When:** the first after about four to five minutes of play, then one every six to nine. One at a time. Never during a boss fight, a scene or an open menu, and none begins while the hero is down.
+- **Where:** `place()` picks the start. Ask `ctx.clear(at, radius)` (room to stand) or `ctx.allowed(at, radius)` (only away from portals, people, the boss's yard and the edge). An event never blocks the road or a portal.
+- **Helping:** blows on the event's `fighters()` count by themselves. Anything else calls `ctx.helped(who, amount)`. `worth` turns the player's share into a find, which comes down beside them. Other helpers are listed in the `ended` message.
+- **Afterwards:** `linger` keeps `update` running once the outcome is known. `end()` must take everything away, and also comes without warning when the map changes.
+- **For others:** `events.now` (or null), `events.on('announced' | 'began' | 'ended', ...)`, `events.helped(who, amount)`. `goals()` says what there is to do and which places to avoid.
+- **Shaders:** make effects when the event is created, hidden, so the first one does not freeze the picture. No new lights: see docs/PERFORMANCE.md.
+- **Try it:** `?event=<id>` begins one a few seconds after the start. With `?debug`, O begins any.
