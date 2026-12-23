@@ -402,7 +402,7 @@ def _(k):  # it opens like an egg, and the inside sings
     return room(mix(2 * cut(high(bend(src('break-rock'), 3), 250), .5), .8 * stone(0, 3), *[late(.06 + .05 * i, .45 * crystal(n, .8)) for i, n in enumerate((D6, FS6, A6))], late(.35, .7 * stone(1, 2)), late(.44, .7 * stone(1, 4))), .22)
 
 
-@sound('warn.geodling.lunge', 1, -21, spread=.03, most=2)
+@sound('warn.geodling.lunge', 1, -17, spread=.03, most=2)
 def _(k): return mix(quicken(.54, 11, lambda i, f: stone(1, 4 + 5 * f, .06), .8), .3 * grow(crackle(.55, 40, 1500, 5000, 262)[::-1], .54))
 
 
@@ -487,7 +487,7 @@ def canvas(pitch=0, seconds=.3): return cut(bend(skip(src('cloth-flag'), .23), p
 def _(k): return mix(*[late(.07 * i, .7 * cog(i % 2, 3)) for i in range(7)], late(.5, canvas(2)), late(.72, .8 * canvas(4)))
 
 
-@sound('warn.galewing.gust', 1, -20, spread=.01, most=2)
+@sound('warn.galewing.gust', 1, -17, spread=.01, most=2)
 def _(k):  # the key is wound: click by click, tighter and higher, while the canvas fills
     return mix(quicken(.84, 20, lambda i, f: mix(cog(1, 7 * f - 3), .7 * bell('music_box', int(D6 + 12 * f), .06)), .7), .45 * swell(air(.85, 350, 1100, 301), .97), late(.02, .4 * canvas(0)))
 
@@ -496,7 +496,7 @@ def _(k):  # the key is wound: click by click, tighter and higher, while the can
 def _(k): return mix(.7 * canvas(-4, .5), .8 * air(.9, 1100, 350, 302), .6 * bend(skip(src('whoosh_big-gust'), .42), -1))
 
 
-@sound('warn.galewing.swoop', 1, -20, spread=.01, most=2)
+@sound('warn.galewing.swoop', 1, -16.5, spread=.01, most=2)
 def _(k):  # a falling whistle with fast wingbeats: it is coming down, not blowing
     n = int(.9 * SR)
     turn = np.cumsum(1500 * 2 ** (-1.5 * np.linspace(0, 1, n) ** 1.3)) / SR
