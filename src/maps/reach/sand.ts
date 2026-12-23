@@ -39,7 +39,7 @@ export const SAND: PatchOptions = {
       if (eye > 0.0) {
         float c = R*1.15 + atan(q.y, q.x)*0.47746 + (m.g-0.5)*1.5 + (n.r-0.5)*3.0, h = fract(c), k = R*3.4 + atan(q.y, q.x)*0.95493 + (m.r-0.5)*3.0, j = fract(k);
         float turn = smoothstep(0.0, 0.7, h)*(1.0-smoothstep(0.7, 1.0, h))*0.055 + smoothstep(0.0, 0.7, j)*(1.0-smoothstep(0.7, 1.0, j))*0.020*amp;
-        lay = mix(lay, turn*smoothstep(0.8, 3.0, R), eye);
+        lay = mix(lay, turn*smoothstep(0.8, 3.5, R)*(0.30 + 0.70*smoothstep(0.36, 0.60, n.b*0.5 + m.g*0.5)), eye);
       }
       return lay;
     }`,
@@ -52,7 +52,7 @@ export const SAND: PatchOptions = {
     vec3 base = texture2D(uGroundMap, guv).rgb;
     vec3 fine = texture2D(uNoise, p*0.9).rgb, grit = texture2D(uNoise, p*3.7).rgb, wide = texture2D(uNoise, p*0.05).rgb;
     // painted light: pale on the crests, rosy shade in the troughs
-    float crest = smoothstep(0.01, 0.11, sandH);
+    float crest = smoothstep(0.0, 0.15, sandH);
     vec3 c = base*mix(vec3(0.80, 0.70, 0.70), vec3(1.12, 1.08, 1.02), crest*0.75 + (fine.r-0.5)*0.5 + 0.12);
     c *= 0.86 + 0.28*grit.g;
     c *= mix(vec3(0.90, 0.84, 0.86), vec3(1.06, 1.04, 1.0), smoothstep(0.35, 0.65, wide.g));
