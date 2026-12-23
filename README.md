@@ -18,7 +18,7 @@ Click or hold to walk, or use WASD. T talks to someone nearby, and so does click
 With a controller: left stick or d-pad walks, right stick aims, X or right trigger attacks, A dodges, Y, B and RB are abilities, LB talks, View is the inventory and Menu pauses (same places on PlayStation and Nintendo).
 Right mouse button or 1 attacks toward the mouse; hold it to keep swinging. Space dodges. Q spins, E leaps and slams, R sends a wave of embers.
 Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
-To try the light and weather, for now: U hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
+To try the light and weather, add `?debug` to the address: U hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
 
 Stand on the glowing teleporter to travel to the next map. Add `?map=bellfrost` or `?map=moonwater` to the address to start there.
 

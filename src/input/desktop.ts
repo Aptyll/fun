@@ -36,7 +36,7 @@ export class Desktop implements Source {
     addEventListener('pointerup', () => { for (const [, code] of BUTTONS) this.up(code); });
     view.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return; // a browser shortcut, such as reload
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+R and the like belong to the browser
       input.use('desktop');
       if (!e.repeat && this.press(e.code)) e.preventDefault();
       else if (e.repeat && this.down.has(e.code) && keys.use(e.code) && !input.paused) e.preventDefault(); // Tab or the arrows must not move the page
