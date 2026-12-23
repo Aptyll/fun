@@ -32,7 +32,7 @@ export class Gear {
   private watchers: (() => void)[] = [];
 
   /** `keep` false plays without reading or changing what is stored. */
-  constructor(private stats: Stats, private keep = true) { 
+  constructor(private stats: Stats, private keep = true) {
     if (keep) {
       const nothing = this.text();
       this.load();

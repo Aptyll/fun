@@ -5,6 +5,7 @@ import { onSetting, settings } from '../game/settings';
 const REACH = 1.9;   // metres from the hero to a target's side at which he stops walking and swings; the swing itself steps in a little
 const LOSE = 3;      // how far it must get away before he follows again
 const GIVE_UP = 5;   // seconds of chasing with something in the way
+const BLOCKED = 1.5; // seconds without getting nearer, after which a walk is over; longer than an attack or a dodge takes
 const EASY = 0.35;   // metres beside a body that still count as pointing at it
 
 /** Whatever the ray points at, nearest to its middle. Bodies are treated as upright capsules. */
@@ -32,6 +33,8 @@ export class LeftClick {
   private goal = new THREE.Vector3();
   private close = false; // near enough to swing at the prey
   private chasing = 0;
+  private nearest = Infinity; // closest the walk came to its goal,
+  private stuck = 0;          // and the seconds since
   private swinging = false;
   private going = false; // let go, but attacks go on by themselves
 
@@ -68,7 +71,7 @@ export class LeftClick {
     if (this.plan === 'walk') this.aimWalk();
   }
 
-  private aimWalk() { if (!this.ray().intersectPlane(GROUND, this.goal)) this.plan = null; }
+  private aimWalk() { this.nearest = Infinity; this.stuck = 0; if (!this.ray().intersectPlane(GROUND, this.goal)) this.plan = null; }
 
   private swing(on: boolean) { if (on !== this.swinging) { this.swinging = on; this.attack(on); } }
 
@@ -105,13 +108,14 @@ export class LeftClick {
     }
     if (this.plan !== 'walk') return false;
     if (this.held) this.aimWalk();
-    return this.walk(out, hero);
+    return this.walk(out, hero, dt);
   }
 
-  private walk(out: THREE.Vector3, hero: THREE.Vector3) {
+  private walk(out: THREE.Vector3, hero: THREE.Vector3, dt: number) {
     out.set(this.goal.x - hero.x, 0, this.goal.z - hero.z);
     const d = out.length();
     if (d < 0.25) { if (!this.held) this.plan = null; return false; }
+    if (d < this.nearest - 0.05) { this.nearest = d; this.stuck = 0; } else if ((this.stuck += dt) > BLOCKED) { this.plan = null; return false; } // something is in the way
     out.multiplyScalar(Math.min(1, d / 0.8) / d);
     return true;
   }

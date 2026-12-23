@@ -121,7 +121,7 @@ const light = () => run(() => { const { shadow } = places.sun; shadow.mapSize.se
 /** As a player gets it: title, keys, mouse, sound, saving, full screen, controller. */
 async function play() {
   await visit('debug');
-  await run(() => { localStorage.clear(); localStorage.setItem('fun.settings', '{"quality":"low"}'); });
+  await run(() => { localStorage.clear(); localStorage.setItem('fun.settings', '{"quality":"low","moveWith":"mouse"}'); }); // so that clicking the ground is tested too
   await resize(560, 320);
   await visit('debug');
   if (!await check('the game starts', loaded)) return;
