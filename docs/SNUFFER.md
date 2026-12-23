@@ -1,0 +1,40 @@
+# The Great Snuffer
+
+The last boss, at the west end of Glasswood. It is the great lamp itself: Tallow gave it legs and an arm so that it could go out and gather
+the light of every other lamp, "to keep it safe". It carries its own snuffing hood as a hammer. Tallow is in the cabin at its side.
+Beaten, it is not destroyed. It walks to the middle of the ground, kneels, lays the hood down and opens. Then its last light goes out.
+That is where the ending begins: the hero has to give their own flame.
+
+## The fight
+It wakes when the hero comes within 9.5 m. Three lamps stand round the ground.
+
+| Part | Health | New |
+| --- | --- | --- |
+| 1 | 100 to 68% | Hood slam, a wide sweep, three beams from the gaps in its shutters |
+| 2 | 68 to 34% | It puts the three lamps out and locks its shutters. Beams all round, twice. Sparks that come down where the hero is heading. It draws everything in, then lets go |
+| 3 | below 34% | Faster, three volleys of beams, and rings after the slam and the draw |
+
+- While the lamps are out it takes little damage. The hero lights one by going up to it or striking it. When all three burn, it is dazzled for
+  about five seconds with its shutters flung open, and takes half as much again.
+- Drawing in opens its shutters too, for whoever dares to stay close. Staying close for long makes it draw in sooner.
+- Every blow is marked on the ground first. Volleys never overlap. The ground glows for half a second where a ring will start.
+- One blow can't carry it past the end of a part. Each part that ends gives the hero 30 health, each lamp 4.
+- If the hero falls or walks away it returns to its post, mends and lights the lamps again.
+- Freed, it stays a lamp, saved with the other finds as `boss/snuffer`. It drops seven items of level 6.
+
+## Connecting to it
+`bossEvents` (`src/boss/events.ts`) announces the same moments as for the Gatewarden, with `boss: 'snuffer'`, and `lamp` with `lit` or `out`.
+The ending takes over at `end`: `await boss.finale()` returns `{ wick, setLight }`, the tip of the wick and a dial from 0 (cold) to 1 (burning).
+It also works on a later visit, and puts the open lamp in place at once.
+
+## Changing it
+- Numbers, lines and places: `src/boss/snuffer/tuning.ts`. Poses: `poses.ts`. Model: `tools/blender/snuffer.py` (`--draft` while iterating).
+- The ground and its three lamps: `ARENA` and `FIGHT_LAMPS` in `src/maps/glasswood/plan.ts`.
+- Look at a move: `node tools/boss.mjs out.jpg draw --map=glasswood --part=2`. `dazzle` and `calm` work too.
+- Balance: `node tools/bossbot.mjs --map=glasswood --gear=3 --rarity=magic`. The test player needs
+  0.3 s to react, like a person. In level 3 magic gear it won 8 of 8 at skill 1 (one to six light hits at most, about 175 s) and 3 of 3 at skill
+  0.75, with as little as 20 health left. In level 3 rare gear it won 3 of 3 at 0.75, in about 75 s. No person has played it yet.
+
+## A boss for another map
+Extend `Boss` (`src/boss/boss.ts`: parts, warnings, timed blows, rings, health bar) and `Puppet` (`src/boss/puppet.ts`: moving parts, limbs that reach),
+then add a line to `POSTS` in `src/boss/index.ts`.

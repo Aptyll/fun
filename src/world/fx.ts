@@ -69,7 +69,7 @@ export function buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly 
       float wave = fract(uTime*0.42 + uCharge*2.0); v += ring(r, 0.4+wave*1.7, 0.10)*(1.0-wave)*0.9*uAwake;
       float core = exp(-r*r*9.0)*0.8 + exp(-r*r*1.2)*0.20;
       vec3 c = vec3(0.30,0.55,1.0)*v*1.15 + mix(vec3(0.22,0.42,1.0), vec3(0.62,0.92,1.0), exp(-r*2.0))*core*0.8;
-      gl_FragColor = vec4(c*(0.92+0.08*sin(uTime*3.1))*(1.0+uCharge*uCharge*4.0)*mix(0.38,1.0,uAwake)*softDepth(0.12)*smoothstep(3.2,2.4,r), 1.0);
+      gl_FragColor = vec4(c*(0.92+0.08*sin(uTime*3.1))*(1.0+uCharge*uCharge*4.0)*uAwake*softDepth(0.12)*smoothstep(3.2,2.4,r), 1.0);
     }`);
   add(disc, sigil, tx, ty + 0.58, tz);
   add(disc, additive(pipe, UVV, /* glsl */ `varying vec2 vUv; varying vec3 vP;
