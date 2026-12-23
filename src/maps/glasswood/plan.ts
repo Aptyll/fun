@@ -6,6 +6,8 @@ import type { GlowPool, SunPool } from '../../world/light';
 
 /** The oldest tree stands in a spring at the heart of the cave. */
 export const ELDER = { x: -8.5, z: -4.5, pool: 4.6 };
+/** Open ground in the honey grotto for the last fight (src/boss/snuffer). Nothing solid stands inside it. */
+export const ARENA = { x: -49.5, z: -1, r: 9 };
 /** Water level of the spring. */
 export const WATER = -0.62;
 
@@ -38,7 +40,7 @@ export const LAYOUT: Layout = {
 };
 
 /** Somebody hung lamps to mark the safe way through. */
-export const LAMPS: Lamp[] = [[1.6, 5.2, 0.9], [-20.6, 1.0, 2.2], [-35.8, 1.7, 5.6], [-45.4, -2.6, 3.6]];
+export const LAMPS: Lamp[] = [[1.6, 5.2, 0.9], [-20.6, 1.0, 2.2], [-35.8, 1.7, 5.6], [-40.6, 5.2, 2.6]];
 
 /** Pale daylight falls through a few cracks overhead. */
 export const SUN_POOLS: SunPool[] = [
@@ -51,7 +53,7 @@ export const TREES: TreeSpot[] = [
   { k: 'glassA', x: 0.4, z: -9.2, s: 1.0, ry: 0.6 }, { k: 'glassB', x: 4.6, z: -5.2, s: 1.05, ry: 2.1 }, { k: 'glassC', x: 9.8, z: -4.4, s: 1.1, ry: 0.4 },
   { k: 'glassA', x: -17.0, z: -9.6, s: 1.05, ry: 3.4 }, { k: 'glassB', x: -9.6, z: -16.0, s: 1.1, ry: 4.4 }, { k: 'glassC', x: -20.2, z: -4.2, s: 1.0, ry: 5.0 },
   { k: 'glassB', x: -1.4, z: 9.4, s: 1.0, ry: 1.2 }, { k: 'glassA', x: -15.6, z: 10.4, s: 0.95, ry: 2.6 }, { k: 'glassC', x: 3.6, z: 10.6, s: 1.05, ry: 3.0 }, { k: 'glassC', x: -4.0, z: 15.4, s: 1.1, ry: 0.2 },
-  { k: 'glassA', x: -42.0, z: -8.4, s: 1.1, ry: 1.5 }, { k: 'glassB', x: -53.4, z: -9.4, s: 1.1, ry: 5.6 }, { k: 'glassA', x: -56.0, z: 4.6, s: 1.0, ry: 0.2 }, { k: 'glassB', x: -43.4, z: 12.6, s: 1.0, ry: 4.0 },
+  { k: 'glassA', x: -42.0, z: -8.4, s: 1.1, ry: 1.5 }, { k: 'glassB', x: -55.4, z: -9.8, s: 1.1, ry: 5.6 }, { k: 'glassA', x: -58.2, z: 6.0, s: 1.0, ry: 0.2 }, { k: 'glassB', x: -43.4, z: 12.6, s: 1.0, ry: 4.0 },
   { k: 'glassC', x: -38.2, z: -1.4, s: 1.0, ry: 2.4 }, { k: 'glassC', x: -53.6, z: 13.2, s: 1.1, ry: 1.0 },
 ];
 
@@ -62,7 +64,7 @@ export const CAPS: CapSpot[] = [
   { k: 'giant2', x: -19.4, z: 8.4, s: 1.05, ry: 1.8 }, { k: 'giant3', x: -13.6, z: 6.6, s: 1.0, ry: 0.9 }, { k: 'giant0', x: -10.6, z: 16.0, s: 1.0, ry: 5.2 },
   { k: 'giant1', x: 1.6, z: 13.0, s: 0.9, ry: 0.5 }, { k: 'giant2', x: -21.0, z: -12.6, s: 0.95, ry: 2.6 },
   // the far grotto is honey-lit
-  { k: 'giant0', x: -50.4, z: -13.6, s: 1.2, ry: 0.9 }, { k: 'giant3', x: -47.6, z: -13.0, s: 1.0, ry: 3.6 }, { k: 'giant0', x: -56.8, z: -3.4, s: 1.0, ry: 2.2 }, { k: 'giant3', x: -46.4, z: 9.8, s: 1.05, ry: 4.2 },
+  { k: 'giant0', x: -50.4, z: -13.6, s: 1.2, ry: 0.9 }, { k: 'giant3', x: -47.6, z: -13.0, s: 1.0, ry: 3.6 }, { k: 'giant0', x: -59.8, z: -2.4, s: 1.0, ry: 2.2 }, { k: 'giant3', x: -46.4, z: 9.8, s: 1.05, ry: 4.2 },
   { k: 'giant1', x: -40.4, z: 9.4, s: 0.95, ry: 1.4 }, { k: 'giant2', x: -57.2, z: 9.8, s: 1.1, ry: 4.6 }, { k: 'giant1', x: -39.0, z: -12.4, s: 1.05, ry: 0.4 },
 ];
 
@@ -71,7 +73,7 @@ export interface Gem { x: number; z: number; s: number; ry: number; v: number }
 export const GEMS: Gem[] = [
   { x: -12.4, z: -8.6, s: 0.8, ry: 0.5, v: 0 }, { x: -5.2, z: -8.8, s: 0.95, ry: 2.5, v: 1 }, { x: -12.0, z: -0.6, s: 0.6, ry: 4.0, v: 2 }, { x: 5.6, z: 8.8, s: 1.0, ry: 1.0, v: 1 }, { x: 12.6, z: -0.4, s: 1.3, ry: 5.2, v: 0 },
   { x: -24.2, z: 0.8, s: 1.1, ry: 2.8, v: 0 }, { x: -25.4, z: 8.0, s: 0.95, ry: 0.4, v: 2 }, { x: -35.2, z: 0.4, s: 1.15, ry: 1.4, v: 1 }, { x: -1.0, z: -17.6, s: 1.5, ry: 0, v: 0 }, { x: -14.2, z: -17.6, s: 1.3, ry: 1.7, v: 1 },
-  { x: 9.6, z: -8.6, s: 1.1, ry: 3.3, v: 2 }, { x: -20.8, z: 13.2, s: 1.2, ry: 0.7, v: 1 }, { x: -58.6, z: 0.8, s: 1.3, ry: 0.9, v: 0 }, { x: -44.8, z: -15.8, s: 1.6, ry: 2.2, v: 0 }, { x: -48.4, z: 15.4, s: 1.2, ry: 3.8, v: 1 }, { x: -54.8, z: -11.6, s: 0.9, ry: 4.9, v: 2 },
+  { x: 9.6, z: -8.6, s: 1.1, ry: 3.3, v: 2 }, { x: -20.8, z: 13.2, s: 1.2, ry: 0.7, v: 1 }, { x: -59.8, z: 1.4, s: 1.3, ry: 0.9, v: 0 }, { x: -44.8, z: -15.8, s: 1.6, ry: 2.2, v: 0 }, { x: -48.4, z: 15.4, s: 1.2, ry: 3.8, v: 1 }, { x: -54.8, z: -11.6, s: 0.9, ry: 4.9, v: 2 },
 ];
 
 const AQUA = new THREE.Color(0.10, 0.62, 0.56), ICE = new THREE.Color(0.22, 0.50, 0.62), HONEY = new THREE.Color(1.25, 0.58, 0.16);
