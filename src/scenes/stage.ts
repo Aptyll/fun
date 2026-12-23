@@ -1,15 +1,18 @@
 import { Vector3 } from 'three';
 import type * as THREE from 'three';
+import type { Folk } from '../folk/folk';
 import type { Hero } from '../hero/hero';
 import type { Pipeline } from '../render/pipeline';
 import type { World } from '../world/world';
 import type { Assets } from '../world/assets';
+import { type Actor, FolkActor, HeroActor } from './actors';
+import { breathe, Framer, inTheWay, type Shot, type View } from './camera';
 import { Curtain } from './curtain';
-import { glide, type Key } from './track';
+import { StageLight } from './light';
+import { seen } from './seen';
+import { glide } from './track';
 
-/** Where the camera looks (x, y, z), how close it is (1 is the game's own distance), and its tilt and turn in degrees. */
-export type Shot = Key<'x' | 'y' | 'z' | 'zoom' | 'pitch' | 'yaw'>;
-export interface View { x: number; y: number; z: number; zoom: number; pitch: number; yaw?: number }
+export type { Shot, View } from './camera';
 
 /** What a scene may touch. */
 export interface Set {
@@ -18,14 +21,24 @@ export interface Set {
   scene: THREE.Scene; fx: THREE.Scene;
   /** Shows or hides enemies, and friendly characters. */
   company(enemies: boolean, folk: boolean): void;
+  /** The hero as an actor. */
+  me: HeroActor;
+  /** Somebody who lives on this map, by name, as an actor for this scene. Null when they are not here. */
+  cast(name: string): Actor | null;
 }
+/** What the game gives the stage; the rest the stage adds itself. */
+export type House = Omit<Set, 'me' | 'cast'> & {
+  /** Everybody on the map who can play a part. */ people: () => Iterable<Folk | Actor>;
+};
+/** Somebody with a life of their own, such as a pet, an adventurer or a party member. Told when a scene starts and ends; see "Everyone else" in docs/SCENES.md. */
+export type Bystander = (scene: boolean) => void;
 
 /** A short piece of story played with the game's own world. docs/SCENES.md shows how to make one. */
 export interface Scene {
   /** Seconds. */
   length: number;
   /** What is written on screen: from when, for how long. */
-  lines: { t: number; for: number; text: string; /** Whose words these are. Left out, it is the story speaking. */ who?: string }[];
+  lines: { t: number; for: number; text: string; /** Whose words these are. Left out, it is the story speaking. */ who?: string; /** The same for an actor, who also moves as somebody talking. */ by?: Actor }[];
   /** A name shown large, for somebody who matters. */
   card?: { t: number; for: number; name: string; under: string };
   shots: Shot[];
@@ -38,11 +51,13 @@ export interface Scene {
   /** Things that happen at one moment. They do not happen when the scene is skipped. */
   cues?: [number, () => void][];
   /** Every frame, before the world is drawn. `t` is seconds into the scene, `clock` the game's own time. */
-  frame(t: number, dt: number, clock: number): void;
-  /** Which way the hero walks, length up to 1. Left out, they stay. */
+  frame?(t: number, dt: number, clock: number): void;
+  /** Where everyone stands once it is over: actor, x, z, heading. Holds however it ends, so nobody is left halfway by a skip. */
+  marks?: [Actor, number, number, number][];
+  /** Which way the hero walks, length up to 1. Left out, `me` decides, or they stay. */
   steer?: THREE.Vector3;
   /** Leaves everything as play goes on from here. Always runs, also when the scene is `skipped` at its first second. */
-  end(skipped: boolean): void;
+  end?(skipped: boolean): void;
   /** Seconds at the start in which nothing skips, so a button meant for the fight before does not. */
   quiet?: number;
 }
@@ -63,13 +78,19 @@ export class Stage {
   private last = 0; // when a key was last heard, since a controller's Start button arrives twice
   private done: (() => void) | null = null;
   private curtain = new Curtain(() => this.leave());
-  private seen: View = { x: 0, y: 0, z: 0, zoom: 1, pitch: 47, yaw: 0 };
+  private seen: View = { x: 0, y: 0, z: 0, zoom: 1, pitch: 47, yaw: 0, soft: 0, far: 0, dim: 0, key: 0 };
+  private framer: Framer | null = null;
+  private light: StageLight | null = null;
+  private me: HeroActor | null = null;
+  private people = new Map<string, Actor & { step?(dt: number): void; release?(): void }>();
+  /** Everyone who has to know that a scene plays. */
+  readonly bystanders: Bystander[] = [];
   /** Runs when a scene starts or ends. */
   changed = () => {};
   /** Runs when the picture has to jump to the game's own view, under black. */
   jumped = () => {};
 
-  constructor(private set: () => Set) {
+  constructor(private house: () => House) {
     addEventListener('keydown', (e) => {
       if (!this.on || e.repeat || e.code === 'Escape' || e.metaKey || e.ctrlKey || e.altKey) return; // Escape arrives through nudge
       this.nudge();
@@ -78,7 +99,7 @@ export class Stage {
   }
 
   /** Where the scene sends the hero, or null while the player decides. */
-  get steer() { return this.on ? this.now?.steer ?? STAY : null; }
+  get steer() { return this.on ? this.now?.steer ?? this.me?.steer ?? STAY : null; }
   get on() { return this.now !== null || this.closing; }
 
   /** Lets the picture go black before a scene that starts in the dark. `play` has to follow. */
@@ -90,15 +111,40 @@ export class Stage {
 
   /** Plays a scene and resolves once the player is back in the game. */
   play(script: Script): Promise<void> {
-    this.now?.end(true);
-    this.done?.();
+    this.finish(true);
     this.t = this.cue = 0;
     this.began = performance.now();
     this.leaving = this.closing = false;
-    this.now = script(this.set());
+    const house = this.house(), me = (this.me = new HeroActor(house.hero));
+    house.hero.spared = true;
+    for (const tell of this.bystanders) tell(true);
+    const now = (this.now = script({ ...house, me, cast: (name) => this.cast(house, name) }));
+    this.framer = new Framer(now.shots);
+    this.light = new StageLight(house.world, now.shots);
     this.curtain.raise();
     this.changed();
     return new Promise((r) => { this.done = r; });
+  }
+
+  /** Plays a scene that a player sees once in every saved game. False when it was seen before, or another one plays. */
+  once(id: string, script: Script): boolean {
+    if (this.on || seen.has(id)) return false;
+    seen.add(id);
+    void this.play(script);
+    return true;
+  }
+
+  private cast(house: House, name: string): Actor | null {
+    const had = this.people.get(name);
+    if (had) return had;
+    for (const p of house.people()) {
+      const folk = 'def' in p, called = folk ? p.def.name : p.name;
+      if (called !== name || (folk && !p.here)) continue;
+      const actor = folk ? new FolkActor(p) : p;
+      this.people.set(name, actor);
+      return actor;
+    }
+    return null;
   }
 
   /** Any key, click or button while a scene plays: the first one shows how to skip, the next one skips. */
@@ -119,7 +165,16 @@ export class Stage {
     const s = this.now, d = this.done;
     if (!s) return;
     this.now = this.done = null;
-    s.end(skipped);
+    for (const l of s.lines) if (l.by) l.by.talking = false;
+    for (const [who, x, z, heading] of s.marks ?? []) if (skipped || Math.hypot(who.pos.x - x, who.pos.z - z) > 0.5) who.place(x, z, heading);
+    s.end?.(skipped);
+    this.me?.release();
+    for (const p of this.people.values()) p.release?.();
+    this.people.clear();
+    this.light?.off();
+    this.me = this.framer = this.light = null;
+    this.house().hero.spared = false;
+    for (const tell of this.bystanders) tell(false);
     this.curtain.drop();
     this.changed();
     d?.();
@@ -132,10 +187,16 @@ export class Stage {
     this.t += dt;
     const { t } = this;
     if (!this.leaving) while (s.cues && this.cue < s.cues.length && t >= s.cues[this.cue][0]) s.cues[this.cue++][1]();
-    s.frame(t, dt, clock);
-    glide(s.shots, t, this.seen as Shot['v']);
     const said = s.lines.find((l) => t >= l.t && t < l.t + l.for);
-    this.curtain.show(said?.text ?? '', said?.who ?? '', s.dark?.(t) ?? 0, t > s.home[0]);
+    for (const l of s.lines) if (l.by) l.by.talking = false;
+    if (said?.by) said.by.talking = t < said.t + said.for - 0.5; // the words stay a moment longer than the voice would
+    s.frame?.(t, dt, clock);
+    this.me?.step(dt);
+    for (const p of this.people.values()) p.step?.(dt);
+    this.framer!.update(t, dt);
+    glide(this.framer!.keys, t, this.seen);
+    this.light!.set(this.seen);
+    this.curtain.show(said?.text ?? '', said?.who ?? said?.by?.name ?? '', s.dark?.(t) ?? 0, t > s.home[0]);
     this.curtain.name(s.card && t >= s.card.t && t < s.card.t + s.card.for ? s.card : null);
     if (t >= s.length && !this.leaving) this.finish();
   }
@@ -152,11 +213,16 @@ export class Stage {
     }
   }
 
+  /** What hides the picture from the camera right now, for tools and checks. */
+  get blocked() { return this.now ? inTheWay(this.seen) : null; }
+
   /** The camera for this moment and how much of it to use; null outside scenes. */
   view(): { view: View; share: number } | null {
     if (!this.now) return null;
-    const [a, b] = this.now.home, k = 1 - Math.min(1, Math.max(0, (this.t - a) / (b - a))), { x, y, z, zoom, pitch, yaw = 0 } = this.seen, rad = Math.PI / 180;
+    const [a, b] = this.now.home, k = 1 - Math.min(1, Math.max(0, (this.t - a) / (b - a))), view = { ...this.seen }, rad = Math.PI / 180;
+    breathe(view, this.t);
     const soft = (n: number) => n * n * n * (n * (6 * n - 15) + 10), left = this.now.away ? Math.min(1, Math.max(0, (this.t - this.now.away[0]) / (this.now.away[1] - this.now.away[0]))) : 1;
-    return { view: { x, y, z, zoom, pitch: pitch * rad, yaw: yaw * rad }, share: soft(k) * soft(left) };
+    view.pitch *= rad; view.yaw = (((((view.yaw + 180) % 360) + 360) % 360) - 180) * rad; // the short way back to the game's own view
+    return { view, share: soft(k) * soft(left) };
   }
 }

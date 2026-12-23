@@ -12,7 +12,7 @@ import { edgeDist } from './layout';
 
 export type Warning =
   /** Around the position. */
-  | { shape: 'circle'; radius: number }
+  | { shape: 'circle'; radius: number; /** For blows that come many at a time: the inside stays faint until the last moment, so the ground is not covered in pink. Outline and moving edge are as clear as ever. */ faint?: true }
   /** Ahead of the position. `arc` is half the opening, in radians; `from` leaves the middle free. */
   | { shape: 'fan'; radius: number; arc: number; from?: number }
   /** From the position straight ahead. */
@@ -106,6 +106,7 @@ void main(){
   float line = in_*smoothstep(0.10 + px, 0.05, d), glow = exp(-max(d, 0.0)*3.2)*in_, halo = exp(-max(-d, 0.0)*9.0)*(1.0-in_);
   float rim = (1.0-in_)*smoothstep(-0.12, -0.03, d); // dark, so warnings that overlap keep their own outlines
   float fill = in_*smoothstep(-px, px, e), lip = in_*exp(-abs(e)*7.0)*step(0.02, k);
+  float solid = kind == 0 ? 1.0 - vSize.w*mix(0.80, 0.62, smoothstep(0.80, 1.0, k)) : 1.0; fill *= solid; glow *= mix(1.0, solid, 0.5);
   float urge = smoothstep(0.72, 1.0, k), blow = step(vTime.y, uTime)*(1.0-after);
   vec3 col; float a;
   if (kind == 3) {
@@ -116,7 +117,7 @@ void main(){
     // the paint is thickest at the front that travels and thins out behind it, in brushed patches, so the ground still shows through
     float brush = smoothstep(0.34, 0.62, grain), body = fill*(0.10 + 0.55*exp(-max(e, 0.0)*3.2/R))*(0.30 + 0.85*brush)*(1.0 + urge*0.4)*flat_;
     col = uColor*(line*3.0 + glow*0.62 + halo*0.30 + in_*0.05*flat_ + body + lip*1.5*flat_) + vec3(1.0,0.75,0.82)*(line*(0.22 + 0.35*urge) + in_*blow*0.34*flat_);
-    a = (in_*0.20 + fill*0.12)*flat_ + line*0.45 + rim*0.5;
+    a = (in_*0.20*solid + fill*0.12)*flat_ + line*0.45 + rim*0.5;
   }
   // with marks on, a white outline and stripes say "danger" without the colour
   float stripe = smoothstep(0.42, 0.50, abs(fract((p.x + p.z)*0.9) - 0.5)*2.0)*smoothstep(0.98, 0.90, abs(fract((p.x + p.z)*0.9) - 0.5)*2.0);
@@ -200,7 +201,7 @@ export class Telegraphs {
       aLie.setXYZW(i, w.lie[0], w.lie[1], w.lie[2], w.lie[3]); aBend.setXYZW(i, w.lie[4], w.lie[5], w.lie[6], w.lie[7]);
       aAt.setXYZW(i, w.at.x, w.at.y, w.at.z, w.heading);
       if (s.shape === 'lane') aSize.setXYZW(i, KIND.lane, s.length, s.width, 0);
-      else aSize.setXYZW(i, KIND[s.shape], s.radius, s.shape === 'fan' ? s.arc : s.shape === 'wave' ? s.width : 0, s.shape === 'fan' || s.shape === 'wave' ? s.from ?? 0 : 0);
+      else aSize.setXYZW(i, KIND[s.shape], s.radius, s.shape === 'fan' ? s.arc : s.shape === 'wave' ? s.width : 0, s.shape === 'fan' || s.shape === 'wave' ? s.from ?? 0 : +!!s.faint);
       aTime.setXYZW(i, w.start, w.end, w.gone, w.seed);
     });
     if (this.live.length) for (const a of Object.values(this.data)) a.needsUpdate = true;
