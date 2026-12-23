@@ -7,9 +7,9 @@ src/boss/bellwether/poses.ts (or `HOLE.creak`). src/boss/sounds.ts plays them.
 """
 import numpy as np
 
-from foes import glide, grow, quicken, slow, swell
+from foes import glide, grow, quicken, slow, sound, swell
 from kit import air, band, bell, bend, crackle, cut, high, late, low, mix, room, skip, src, thump
-from recipes import A4, A5, BIG, D5, D6, E5, FS5, sound
+from recipes import A4, A5, BIG, D5, D6, E5, FS5
 
 
 def clank(k=0, seconds=.16):
