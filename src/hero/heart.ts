@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
 import { roleOf } from '../classes/classes';
 import type { Combat, Fighter } from '../game/combat';
-import { closes } from './attacks';
+import { ATTACKS, closes } from './attacks';
 import type { HeartId } from './choices';
 import type { Hero } from './hero';
 import type { Move } from './moves';
@@ -41,6 +41,9 @@ export class Heart {
       if (move !== this.huge) this.narrow();
       this.heavy = this.heavy === 'ready' && this.has('heart.momentum') && !roleOf(move) && move !== 'hit' && move !== 'fall' ? 'now' : this.heavy === 'now' ? 'no' : this.heavy;
       if (this.heavy === 'now') this.run = 0;
+    });
+    combat.on('swing', ({ hero: by, move, at }) => { // the ring shows how far it really reaches
+      if (by === hero && move === this.huge && this.wide && ['around', 'arrive', 'call'].includes(roleOf(move)!)) combat.fx.nova(at.clone(), ATTACKS[move as Move]!.reach * hero.stats.now.reach);
     });
     combat.on('before', ({ target, blow }) => {
       if (target === hero) this.spare(blow);

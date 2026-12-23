@@ -185,6 +185,8 @@ async function start() {
   tameWindow();
   input.on('forms', () => abilities.toggle());
   const help = new HelpLine(input);
+  hero.meetings.first = ({ name, does }) => help.say(`<b>${name}</b> &nbsp;${does}`);
+  if (!still && !previewFx) hero.meetings.remember();
   fight.on('act', ({ hero: h, move }) => { if (h === hero && move === 'roll') help.did('dodge'); });
   fight.on('swing', () => help.did('attack'));
   const loot = setupLoot({ A, pipe, scene, glow: fx, camera, fight, combat, hero, input, help, keep }), { screen } = loot;
