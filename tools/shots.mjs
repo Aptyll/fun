@@ -44,6 +44,7 @@ const PLACES = {
     north: { x: -21, z: -19.4, h: 2.6, zoom: 1.2 },
     hoodoos: { x: -46, z: -15.4, h: 2.2, zoom: 1.2 },
     basin: { x: -64, z: 1, h: 4.6, fx: -67, fz: -1.5, zoom: 1.3 },
+    pier: { x: -75, z: 0.6, h: 4.6, fx: -77.5, fz: -2.5, zoom: 1.2 },
     entrance: { x: -57, z: -0.6, h: 4.6, fx: -60, zoom: 1.2 },
     east: { x: 10, z: 1, h: 1.2, zoom: 1.3 },
     rim: { x: -9, z: 17, h: 0.3, zoom: 1.15 },

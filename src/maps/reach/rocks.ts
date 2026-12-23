@@ -4,13 +4,14 @@ import type { Assets } from '../../world/assets';
 import { Dresser } from '../../world/dress';
 import { block, edgeDist, heightAt, pathDist, rng, TELEPORTER } from '../../world/layout';
 import { instanced, place } from '../../world/scatter';
-import { LAMPS, POOL, poolDepth } from './plan';
+import { PIER } from './harbour';
+import { LAMPS, POOL, poolDepth, SPILLS } from './plan';
 import { FAR_ROCK } from './sand';
 
 /** Arches, fins and boulders, the plateau rim, and the giant arches far down in the haze. */
 export function buildRocks(A: Assets): THREE.Group {
   const D = new Dresser(A, 77), { r } = D, K = A.own.reach, M = A.machines, [tx, tz] = TELEPORTER;
-  D.skirt();
+  D.skirt((x, z) => Math.hypot(x - PIER.x, z - PIER.z) < 3.6 || SPILLS.rim.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 2)); // clear where the pier starts and where sand runs over
   const ty = D.terrace();
   D.put(M, 'ring_gate', place(tx + 5.7, ty - 1.9, tz + 3.7, -0.75, 1.0, 0.1, 0.25));
   D.put(M, 'rail', place(tx - 4.2, ty - 0.05, tz - 3.0, 1.9, 1.15));

@@ -12,7 +12,7 @@ const VIEWS = {
   autumn: ['key', 'asleep', 'road', 'plaza', 'east'],
   bellfrost: ['arrive', 'cabin', 'lake'],
   moonwater: ['key', 'bridge', 'plaza'],
-  reach: ['arch', 'ship', 'oasis', 'basin'],
+  reach: ['arch', 'ship', 'oasis', 'basin', 'pier'],
   glasswood: ['key', 'elder', 'grotto'],
 };
 // How far a view may drift before someone has to look at it. Fractions, except `spot`: brightness out of 255 in one of 16 x 9 squares.
