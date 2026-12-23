@@ -26,7 +26,7 @@ export const example: Script = ({ me, cast }) => {
     shots: [
       { t: 0, on: [me, barnaby], size: 'full', from: -34, pitch: 13 },
       { t: hello.t - 0.2, on: [me, barnaby], size: 'full', from: -26, pitch: 8 },
-      { t: hello.t - 0.1, cut: true, on: barnaby, over: me, size: 'bust', pitch: 7 },
+      { t: hello.t - 0.1, cut: true, on: barnaby, over: me, size: 'bust', pitch: 14, up: 0.15 },
       { t: listens, cut: true, on: me, facing: barnaby, size: 'bust', from: -24, side: -0.2, pitch: 2 },
       { t: lost.t + 1.6, on: me, facing: barnaby, size: 'face', from: -20, side: -0.16, pitch: 0 },
       { t: lost.t + 1.7, cut: true, on: barnaby, facing: me, size: 'bust', from: 20, side: 0.2, pitch: 1 },

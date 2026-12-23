@@ -99,7 +99,7 @@ export class Framer {
       if (s.facing && !pair && !s.over) turn = clear(one, s.facing, turn, (high / TALL) * 33, off);
       const yaw = k.base + turn / DEG;
       v.x = k.at.x - Math.cos(yaw) * off; v.y = k.at.y; v.z = k.at.z + Math.sin(yaw) * off;
-      v.zoom = high / TALL; v.pitch = s.pitch ?? 4; v.yaw = yaw * DEG; v.soft = s.soft ?? SOFT[s.size];
+      v.zoom = high / TALL; v.pitch = s.pitch ?? (s.over ? 14 : 4); v.yaw = yaw * DEG; v.soft = s.soft ?? SOFT[s.size];
     }
     if (before !== null) v.yaw = before + wrap((v.yaw - before) / DEG) * DEG; // the short way round
     if (s.sharp) v.far = T.copy(s.sharp.pos).setY(s.sharp.pos.y + eyes(s.sharp)).sub(U.set(v.x, v.y, v.z)).dot(toCamera(v));

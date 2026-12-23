@@ -55,6 +55,8 @@ export class Hero implements Fighter {
   life = 1;
   /** Nothing can hurt the hero while a story scene plays. */
   spared = false;
+  /** Walks through what stands in the way. A story scene sets it when the hero cannot get where the scene needs them. */
+  ghost = false;
   private shove = new THREE.Vector3(); // sliding from a blow
   readonly rig: Rig;
   /** 0 to 1 while the edge is cutting; 0 through wind-up and recovery. */
@@ -342,6 +344,7 @@ export class Hero implements Fighter {
   }
 
   private slide(dx: number, dz: number) {
+    if (this.ghost) { this.pos.x += dx; this.pos.z += dz; return; }
     const bodies = [];
     if (this.move !== 'roll' && !this.airborne) for (const f of this.combat.fighters) if (f.side === 'enemy' && !f.health.dead) bodies.push({ x: f.pos.x, z: f.pos.z, r: f.radius });
     glide(this.pos, dx, dz, this.radius, bodies);

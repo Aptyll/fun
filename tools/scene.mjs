@@ -1,5 +1,5 @@
 // Plays a story scene step by step and saves pictures or a film of it, lines and frame included.
-// Usage: node tools/scene.mjs opening|ending|example|autumn/meet|autumn/free [--at=2,8,14.5] [--film=1] [--fps=24] [--from=0] [--to=end] [--size=1280x720] [--out=shots/scene] [--sheet=1]   (needs playwright, ffmpeg and a running `npm run dev`)
+// Usage: node tools/scene.mjs opening|ending|example|autumn/meet|autumn/free [--at=2,8,14.5] [--film=1] [--fps=24] [--from=0] [--to=end] [--size=1280x720] [--out=shots/scene] [--sheet=1] [--class=wayfinder]   (needs playwright, ffmpeg and a running `npm run dev`)
 // A boss's scenes are called by its map and their name in the boss's `scenes`.
 import { createRequire } from 'node:module';
 import { mkdirSync, rmSync } from 'node:fs';
@@ -13,7 +13,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 page.on('console', (m) => { if (m.type() === 'error') console.log('[error]', m.text().slice(0, 1200)); });
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${map && `&map=${map}`}${flags.time ? `&time=${flags.time}` : ''}`);
+await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${map && `&map=${map}`}${flags.time ? `&time=${flags.time}` : ''}${flags.class ? `&class=${flags.class}` : ''}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
 await page.addStyleTag({ content: '#stage *, #stage { transition: none !important; } #hud { visibility: hidden; }' });
 const length = await page.evaluate(async ({ name, act }) => {

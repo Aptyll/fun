@@ -81,7 +81,7 @@ export class HeroActor implements Actor {
   mood(name: Mood) { this.begin(); this.feel = name; }
   place(x: number, z: number, heading: number) {
     this.hero.place(x, z, heading);
-    this.way = []; this.turn = null; this.now = this.old = null; this.eye = null; this.watch = this.yaw = this.tilt = 0;
+    this.way = []; this.hero.ghost = false; this.turn = null; this.now = this.old = null; this.eye = null; this.watch = this.yaw = this.tilt = 0;
     this.steer?.set(0, 0, 0);
   }
 
@@ -95,8 +95,9 @@ export class HeroActor implements Actor {
       if (far < (last ? NEAR : 0.5)) this.way.shift();
       else {
         steer.set(x / far, 0, z / far).multiplyScalar(last ? Math.min(full, 0.1 + far * 0.42) : full);
-        if (this.stuck > STUCK) hero.pos.addScaledVector(steer, 7 * dt); // something stands in the way: the scene has to go on
+        if (this.stuck > STUCK) hero.ghost = true; // something stands in the way: the scene has to go on
       }
+      if (!this.way.length) hero.ghost = false;
     } else if (this.turn !== null) hero.heading += wrap(this.turn - hero.heading) * (1 - Math.exp(-4.5 * dt));
     this.was.copy(hero.pos);
 
@@ -128,7 +129,7 @@ export class HeroActor implements Actor {
   /** Gives the hero back to the player. */
   release() {
     if (!this.used) return;
-    this.used = false; this.steer = null; this.way = []; this.now = this.old = null;
+    this.used = this.hero.ghost = false; this.steer = null; this.way = []; this.now = this.old = null;
     if (this.hero.staged === this.pose) this.hero.staged = null;
     if (this.feel) this.hero.life = 1;
     this.feel = null;
