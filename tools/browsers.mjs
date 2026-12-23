@@ -250,7 +250,7 @@ async function play() {
     await wait(1500);
     await until('The picture does not fill the screen', () => { const c = document.querySelector('#view').getBoundingClientRect(); return Math.abs(c.width - innerWidth) < 1 && Math.abs(c.height - innerHeight) < 1; }, null, 10);
     const size = await run(() => `${innerWidth}x${innerHeight}`);
-    await click('[data-screen=settings] .ui-item', on - 1);
+    for (let i = 0; i < 3 && await run(() => !!document.fullscreenElement); i++) { await click('[data-screen=settings] .ui-item', on - 1); await wait(1500); } // a click can fall into the long first frame of a big picture drawn without a graphics card
     await until('It did not leave full screen', () => !document.fullscreenElement, null, 20);
     return size;
   });
