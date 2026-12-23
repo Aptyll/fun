@@ -8,6 +8,8 @@ import { block } from '../world/layout';
 /** What a friendly character looks like and how it is jointed. Metres, facing +z, feet at 0. */
 export interface FolkLook {
   name: string;
+  /** Where people know them from, such as "at the Loaf": stands beside the name in the talk window. */
+  from?: string;
   /** File in public/models, without the ending. */
   model: string;
   /** Where each part of the model turns: the same numbers as JOINTS in the Blender script, as [x, z, -y] there. */

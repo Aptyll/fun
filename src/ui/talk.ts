@@ -21,6 +21,8 @@ export interface Speaker {
    * One line with nothing to follow is a passing remark in a bubble. Everything else opens the window.
    */
   begin(memory: Memory): Conversation | { lines: string[]; then?: () => void };
+  /** Called out in a bubble the first time the hero comes near, once per hero. `remember` keeps that it was said, such as 'nell.called'. */
+  calls?: { line: string; remember: string; /** Metres; 9 if left out. */ reach?: number };
 }
 
 /** What talking needs from a character. */
@@ -149,9 +151,18 @@ export class Talk {
     if (task) task.run(); else if (s) this.start(s); else if (box) this.wanted = this.people.find((p) => p.who.here && p.news()) ?? null;
   }
 
+  /** Lets whoever wants the hero's attention call out, once. Nobody does so into a fight. */
+  private greet() {
+    const s = this.people.find(({ who, calls }) => calls && who.here && !this.memory.has(calls.remember) && this.far(who) < (calls.reach ?? 9));
+    if (!s?.calls || this.danger()) return;
+    this.memory.add(s.calls.remember);
+    this.call(s.who, s.calls.line);
+  }
+
   private start(s: Speaker) {
     if (this.hero.down) return;
     this.wanted = null;
+    if (s.calls) this.memory.add(s.calls.remember); // already talking: nobody calls out for it afterwards
     if (this.danger()) { this.call(s.who, BUSY[this.warned++ % BUSY.length]); return; }
     const it = s.begin(this.memory);
     if ('lines' in it && it.lines.length === 1 && !it.then) { this.say(s.who, it.lines); return; }
@@ -200,6 +211,7 @@ export class Talk {
   /** After the camera has moved. */
   update(dt = 0) {
     if (this.with && (this.far(this.with) > LEAVE || this.hero.down)) this.stop();
+    if (!this.with && !this.shout && !this.input.paused && !this.hero.down) this.greet();
     const near = this.near(), task = this.with ? undefined : this.chore();
     this.marks.update(this.input.paused ? [] : this.people, (w) => w === this.with || w === this.shout?.who || (!task && w === near?.who));
     if (this.shout && (this.shout.left -= dt) <= 0) this.shout = null;

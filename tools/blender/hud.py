@@ -205,7 +205,7 @@ def render(path, draft):
     sc.render.film_transparent = True
     sc.cycles.samples, sc.cycles.use_denoising = (12 if draft else 32), True
     sc.view_settings.view_transform = "Standard"
-    png = "/tmp/hud-frame.png"
+    png = f"/tmp/{os.path.basename(path)}.png"
     sc.render.filepath = png
     bpy.ops.render.render(write_still=True)
     os.makedirs(os.path.dirname(path), exist_ok=True)
