@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CANYON_COLOR } from '../../world/assets';
 import { buildCanyon, tinyTree } from '../../world/canyon';
 import { edgeDist, fbm2, heightAt, pathDist, smooth } from '../../world/layout';
-import { DUSTY } from '../../world/paving';
+import { dusty } from '../../world/paving';
 import type { GroundPaint } from '../../world/terrain';
 import type { MapDef } from '../map';
 import { buildFireflies, buildHalos } from './air';
@@ -27,7 +27,8 @@ const ground: GroundPaint = (x, z, out) => {
 const COOL = (keep: number, r: number, g: number, b: number) =>
   `diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.30,0.55,0.15))), diffuseColor.rgb, ${keep.toFixed(2)})*vec3(${r.toFixed(2)},${g.toFixed(2)},${b.toFixed(2)});`;
 /** Paving dusted with this garden's soil instead of fallen leaves. */
-const SILTED = DUSTY.color!.replace(/float leaf = [^;]+;/, 'float leaf = 0.0;').replace('vec3(1.22,0.90,0.68)', 'vec3(1.05,1.0,0.95)');
+const SILTED = dusty('vec3(1.05,1.0,0.95)');
+SILTED.color = COOL(0.35, 0.92, 1.03, 1.08) + SILTED.color!.replace(/float leaf = [^;]+;/, 'float leaf = 0.0;');
 const LAWN = /* glsl */ `{
   // the shared ground picture is an autumn floor: keep its brushwork, drop its leaves
   vec3 t = diffuseColor.rgb, t2 = texture2D(map, vMapUv*0.37 + 0.31).rgb;
@@ -38,10 +39,10 @@ const LAWN = /* glsl */ `{
 const [sx, sz] = at(-3.4, 0.3), [ax, az] = at(4.6, -0.4);
 /** Flooded garden terraces under a full moon: silver and teal, lit from below by pink lotus and blue moonbells. */
 export const moonwater: MapDef = {
-  id: 'moonwater', name: 'Moonwater Gardens', loading: 'Waiting for moonrise', leadsTo: 'autumn',
+  id: 'moonwater', name: 'Moonwater Gardens', loading: 'Waiting for moonrise',
   layout: LAYOUT, bounds: [-66, -32, 86, 72], sunRect: [-70, -38, 94, 84],
   spawn: { x: sx, z: sz, heading: 2.2 }, arrive: { x: ax, z: az, heading: 4.9 },
-  lamps: LAMPS, pools: MOON_POOLS, ground,
+  lamps: LAMPS, pools: MOON_POOLS, ground, edgeFrom: [-0.62, 0.42, -0.66],
   get glowPools() { return garden().lights; },
   mood: {
     sunDir: [-0.60, 0.95, -0.22], sun: rgb(0.56, 0.76, 1.0), sunPower: 4.6,
@@ -56,7 +57,7 @@ export const moonwater: MapDef = {
   },
   skin: {
     dress: {
-      ground: { color: LAWN }, paving: { ...DUSTY, color: `${COOL(0.35, 0.92, 1.03, 1.08)}\n${SILTED}` }, stone: { color: COOL(0.28, 0.84, 1.0, 1.06) },
+      ground: { color: LAWN }, paving: SILTED, stone: { color: COOL(0.28, 0.84, 1.0, 1.06) },
       cliffs: { color: COOL(0.25, 0.80, 1.0, 1.18) }, canyon: { color: `${COOL(0.22, 0.74, 0.98, 1.20)}\n${CANYON_COLOR}` }, trees: { color: COOL(0.5, 0.9, 0.95, 1.2) },
     },
     own: { garden: { ground: 0.4, rim: 0.4, branch: true } },

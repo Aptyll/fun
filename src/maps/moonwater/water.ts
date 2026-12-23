@@ -9,10 +9,10 @@ export interface Fall { x: number; y: number; z: number; heading: number; w: num
 
 const spill = (u: number, v: number, w: number, y: number, to: number, thrown = 0.55): Fall => { const [x, z] = at(u, v); return { x, y, z, heading: TURN, w, to, throw: thrown }; };
 export const FALLS: Fall[] = [
-  spill(-20, -9.4, 0.86, UPPER + 5.55, -0.12, 2.3), // the broken aqueduct
+  spill(-20, -9.4, 0.86, UPPER + 5.79, -0.12, 2.3), // the broken aqueduct
   spill(-8.6, -7.55, 1.2, UPPER - 0.14, -0.12), spill(-20, 7.6, 1.2, -0.14, LOWER - 0.12), spill(-2.4, 7.6, 1.2, -0.14, LOWER - 0.12),
   // over the cliff: the sheet slides to the edge first, so it starts a little inland
-  ...BRINKS.map((b) => spill(b.u, b.v - 1.0, b.w, LOWER - 0.12, -46, 4.4)),
+  ...BRINKS.map((b) => spill(b.u, b.v - 1.0, b.w, LOWER - 0.12, -46, 6.2)),
 ];
 /** Where falls land in a pool: x, z, height of the water, strength. Rings spread from here. */
 const LANDINGS = FALLS.filter((f) => f.to > -5).map((f) => new THREE.Vector4(f.x + Math.sin(f.heading) * f.throw, f.z + Math.cos(f.heading) * f.throw, f.to, f.y - f.to > 3 ? 1 : 0.55));
@@ -29,14 +29,14 @@ const premultiplied = { transparent: true, depthTest: false, depthWrite: false, 
  * on screen is painted night sky with a low moon in it.
  */
 export function buildWater(pipe: Pipeline): THREE.Mesh {
-  const pos: number[] = [], idx: number[] = [], STEP = 0.5;
+  const pos: number[] = [], edge: number[] = [], idx: number[] = [], STEP = 0.5;
   for (const p of POOLS) {
     const y = waterLevel(p), nu = Math.ceil((p.u[1] - p.u[0]) / STEP), nv = Math.ceil((p.v[1] - p.v[0]) / STEP), id = new Map<number, number>();
     const corner = (i: number, j: number) => at(Math.min(p.u[0] + i * STEP, p.u[1]), Math.min(p.v[0] + j * STEP, p.v[1]));
     const vert = (i: number, j: number) => {
       const k = j * (nu + 1) + i, [x, z] = corner(i, j);
       let v = id.get(k);
-      if (v === undefined) { id.set(k, (v = pos.length / 3)); pos.push(x, y, z); }
+      if (v === undefined) { id.set(k, (v = pos.length / 3)); pos.push(x, y, z); edge.push(edgeDist(x, z)); }
       return v;
     };
     const wet: boolean[] = [];
@@ -49,30 +49,30 @@ export function buildWater(pipe: Pipeline): THREE.Mesh {
     }
   }
   const k = pos.length / 3, [c0, c1] = CHANNEL.v;
-  for (const [u, v] of [[-1, c0], [1, c0], [-1, c1], [1, c1]]) { const [x, z] = at(CHANNEL.u + u * CHANNEL.half, v); pos.push(x, CHANNEL.y, z); }
+  for (const [u, v] of [[-1, c0], [1, c0], [-1, c1], [1, c1]]) { const [x, z] = at(CHANNEL.u + u * CHANNEL.half, v); pos.push(x, CHANNEL.y, z); edge.push(9); }
   idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
   g.setIndex(idx);
   const m = new THREE.ShaderMaterial({
     ...premultiplied,
     defines: { LANDINGS: LANDINGS.length },
     uniforms: { ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, uHero: U.uHero, uGroundMap: U.uGroundMap, uGroundRect: U.uGroundRect, uGlowMap: U.uGlowMap, uSunMap: U.uSunMap, uSunRect: U.uSunRect, uLand: { value: LANDINGS } },
-    vertexShader: 'varying vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
+    vertexShader: 'attribute float aEdge; varying float vEdge; varying vec3 vP; void main(){ vEdge=aEdge; vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
     fragmentShader: HEAD + /* glsl */ `
-      varying vec3 vP; uniform mat4 projectionMatrix; uniform vec3 uHero; uniform sampler2D uGroundMap, uGlowMap, uSunMap; uniform vec4 uGroundRect, uSunRect, uLand[LANDINGS];
-      float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056,0.00583715)))); }
+      varying vec3 vP; varying float vEdge; uniform mat4 projectionMatrix; uniform vec3 uHero; uniform sampler2D uGroundMap, uGlowMap, uSunMap; uniform vec4 uGroundRect, uSunRect, uLand[LANDINGS];
       vec2 rings(vec2 d, float k, float speed){ float r=length(d)+1e-3; return d/r*sin(r*k-uTime*speed); }
       vec3 night(vec3 r){
         float up=clamp(r.y,0.,1.);
-        vec3 c=mix(vec3(0.085,0.170,0.290), vec3(0.030,0.066,0.145), smoothstep(0.3,0.9,up));
+        vec3 c=mix(vec3(0.045,0.115,0.205), vec3(0.018,0.048,0.110), smoothstep(0.3,0.9,up));
         vec2 q=r.xz/max(up,0.2);
         float cloud=texture2D(uNoise, q*0.10+vec2(uTime*0.0012,0.3)).b*0.7+texture2D(uNoise,q*0.27+0.2).r*0.3;
         const vec3 M=vec3(-0.180,0.680,-0.711);
-        float m=dot(r,M), disc=smoothstep(0.99915,0.99935,m), glow=exp(-(1.0-m)*42.0);
+        float m=dot(r,M), disc=smoothstep(0.99900,0.99945,m), glow=exp(-(1.0-m)*130.0);
         c+=vec3(0.10,0.17,0.27)*smoothstep(0.42,0.75,cloud)*(0.35+1.8*glow);
         float seas=texture2D(uNoise, r.xz*3.1).r;
-        c+=vec3(5.0,5.7,6.2)*disc*(0.6+0.6*seas)+vec3(0.34,0.56,0.86)*glow;
+        c+=vec3(1.9,2.3,2.65)*disc*(0.30+1.05*seas)+vec3(0.16,0.32,0.56)*glow;
         vec2 s=q*46.0, cell=floor(s); float h=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5);
         c+=vec3(0.8,0.95,1.2)*step(0.965,h)*smoothstep(0.22,0.0,length(fract(s)-0.5))*(0.3+0.5*sin(uTime*2.0+h*900.0));
         return c;
@@ -87,7 +87,7 @@ export function buildWater(pipe: Pipeline): THREE.Mesh {
         // --- surface: two slow swells, fine shimmer, and rings from whatever disturbs it
         vec2 t=vec2(uTime,-uTime);
         vec2 n=(texture2D(uNoise,vP.xz*0.060+t*0.0060).rg-0.5)*0.55+(texture2D(uNoise,vP.zx*0.21-t.yx*0.013).gr-0.5)*0.35;
-        n*=0.055; float foam=0.0;
+        n*=0.085; vec2 calm=n*0.35; float foam=0.0;
         for (int i=0;i<LANDINGS;i++){
           vec2 d=vP.xz-uLand[i].xy; float r=length(d);
           if (abs(uLand[i].z-vP.y)>0.05 || r>7.0) continue;
@@ -113,13 +113,14 @@ export function buildWater(pipe: Pipeline): THREE.Mesh {
         vec3 col=mix(body,seen,exp(-under*vec3(3.0,1.6,1.2)));
         // --- mirrored world
         vec3 R=reflect(ray,N); R.y=abs(R.y);
-        vec3 mirror=night(R); float s0=0.0, s1=0.18+0.12*ign(gl_FragCoord.xy); bool hit=false;
-        for (int i=0;i<16;i++){
+        vec3 R2=reflect(ray,normalize(vec3(calm.x+(n.x-calm.x)*0.25,1.0,calm.y+(n.y-calm.y)*0.25))); // the moon stays round while the shore shivers
+        vec3 mirror=night(vec3(R2.x,abs(R2.y),R2.z)); float s0=0.0, s1=0.14; bool hit=false;
+        for (int i=0;i<20;i++){
           vec3 q=toScreen(vP+R*s1);
           if (q.x<0.0||q.x>1.0||q.y>1.0) break;
           float d=q.z-viewZ(texture2D(tDepth,q.xy).r);
           if (d>0.0) { if (d<0.7+s1*0.35) hit=true; if (hit) break; }
-          s0=s1; s1=s1*1.32+0.10;
+          s0=s1; s1=s1*1.24+0.08;
         }
         if (hit) {
           for (int i=0;i<5;i++){ float h=(s0+s1)*0.5; vec3 q=toScreen(vP+R*h); if (q.z>viewZ(texture2D(tDepth,q.xy).r)) s1=h; else s0=h; }
@@ -127,14 +128,14 @@ export function buildWater(pipe: Pipeline): THREE.Mesh {
           float ok=smoothstep(0.0,0.06,min(min(q.x,1.0-q.x),1.0-q.y))*smoothstep(1.2,0.3,q.z-viewZ(texture2D(tDepth,q.xy).r));
           mirror=mix(mirror,min(texture2D(tWorld,q.xy).rgb,vec3(6.0))*vec3(0.86,0.95,1.0),ok);
         }
-        float F=0.42+0.58*pow(1.0-max(0.0,dot(-ray,N)),3.0);
+        float F=0.38+0.62*pow(1.0-max(0.0,dot(-ray,N)),3.0);
         F*=smoothstep(0.0,0.10,deep)*0.75+0.25;
         col=mix(col,mirror,F);
         // --- moving light, a thin bright lip at the shore, and foam
         float lip=smoothstep(0.045,0.0,abs(deep-0.030-0.012*sin(uTime*0.9+texture2D(uNoise,vP.xz*0.3).r*12.0)));
         foam=clamp(foam,0.0,1.0)+lip*0.16;
         col+=vec3(0.30,0.46,0.55)*foam*(0.35+0.65*moonlit+pool*0.5);
-        float a=smoothstep(0.0,0.035,deep);
+        float a=smoothstep(0.0,0.035,deep)*smoothstep(-0.1,0.9,vEdge); // thins out where it slides over the cliff
         gl_FragColor=vec4(col*a,a);
       }`,
   });
@@ -222,8 +223,8 @@ function fountain(pipe: Pipeline): THREE.Object3D[] {
       if (i < N) { const b = base + i * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
     }
   };
-  for (let i = 0; i < 10; i++) jet((i / 10) * 6.283, 0.7, 2.36, 1.15, 1.66, 0.05, 0.05);
-  for (let i = 0; i < 16; i++) jet((i / 16) * 6.283 + 0.1, 1.34, 1.66, 1.8, 0.3, 0.06, 0.06);
+  for (let i = 0; i < 10; i++) jet((i / 10) * 6.283, 0.73, 2.36, 0.88, 1.66, 0.03, 0.045);
+  for (let i = 0; i < 11; i++) { const j = Math.sin(i * 7.3); jet((i / 11) * 6.283 + 0.1 + j * 0.2, 1.34, 1.66, 1.52 + j * 0.05, 0.3, 0.03, 0.05 + 0.03 * Math.abs(Math.sin(i * 3.1))); }
   for (let i = 0; i < 5; i++) jet((i / 5) * 6.283 + 0.3, 0.05, 2.95, 0.5, 2.36, 0.32, 0.035);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFall', new THREE.Float32BufferAttribute(q, 4)); g.setIndex(idx);

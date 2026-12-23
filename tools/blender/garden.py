@@ -87,7 +87,6 @@ def aqueduct():
     yield "aq_bay1", pier(-a, 21) + arch(0, 22) + channel(-a, a, 23), BAY + 2
     # the arch has fallen: its springing stones and the last of the channel jut out over nothing
     yield "aq_end", pier(-a, 31) + arch(0, 32, a0=114) + channel(-a, -0.9, 33, ragged=True), BAY + 2
-    yield "aq_pier", pier(0, 41) + channel(-0.8, 0.8, 43), 3.2
     yield "aq_stump", pier(0, 51)[1:4] + [chisel((1.1, 1.3, 0.7), "moon", 52, 9, bevel=0.05, loc=(0.05, 0, 1.75), rot=(0, 4, 5))], 3.2
     yield "aq_leg", courses(1.3, 1.6, -9, 0, 61, 0.9, per=1), 3.2
 

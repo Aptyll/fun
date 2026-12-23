@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { CanyonPlan } from '../../world/canyon';
 import type { Lamp } from '../../world/dress';
-import { edgeDist, fbm2, noise2, type Layout, type P2, smooth } from '../../world/layout';
+import { edgeDist, fbm2, type Layout, pathDist, type P2, smooth } from '../../world/layout';
 import type { GlowPool, SunPool } from '../../world/light';
 
 // The garden is drawn on its own axes, turned to match the paving: u runs right along the terraces, v runs toward the camera.
@@ -44,16 +44,17 @@ export const POOLS: Pool[] = [
   { u: [-48.5, -43.4], v: [-8.4, -3.4], y: 0, depth: 0.36, built: true },
   { u: [-6.8, 3.4], v: [2.2, 6.7], y: 0, depth: 0.34 },
   { u: [-13.5, -4.2], v: [-12.2, -8.5], y: UPPER, depth: 0.32 },
-  { u: [-52, 2.6], v: [7.5, 21], y: LOWER, depth: 0.42 },
+  { u: [-52, 2.6], v: [7.5, 21], y: LOWER, depth: 0.5 },
 ];
 export const waterLevel = (p: Pool) => p.y - SUNK;
 
 /** Where water leaves a terrace over the cliff edge. */
 export const BRINKS: { u: number; v: number; w: number }[] = [{ u: -19.4, v: 20.2, w: 3.8 }, { u: -5.4, v: 18.6, w: 3.0 }];
 /** The stone channel along the top of the aqueduct. */
-export const CHANNEL = { u: -20, half: 0.42, v: [-52, -9.75] as P2, y: UPPER + 5.6 };
+export const CHANNEL = { u: -20, half: 0.42, v: [-52, -9.75] as P2, y: UPPER + 5.8 };
 
 export const BRIDGE = { u: -20, v: 0 };
+export const URNS: P2[] = [[-40.4, -5.2], [-27.6, -5.2], [-40.4, 5.4], [2.6, -6.4], [-16.7, 2.9]];
 export const bridgeRise = (du: number) => 0.8 * (1 - Math.min(1, Math.abs(du) / 3.3) ** 2);
 
 /** True on stairs and the bridge, where nothing should grow. */
@@ -74,22 +75,21 @@ function dip(p: Pool, x: number, z: number, u: number, v: number, off: number): 
       const k = smooth(b.w * 0.5 + 0.9, b.w * 0.5 - 0.3, Math.abs(u - b.u)) * smooth(b.v - 6, b.v - 3, v);
       rim = Math.max(rim, k); shore = Math.max(shore, k * 1.4);
     }
-    const walk = 0.34 + 0.66 * smooth(0, 0.8, off * 4);
-    return smooth(0, 1.4, shore) * rim * walk;
+    const walk = 0.29 + 0.71 * smooth(0, 0.8, off * 4);
+    return smooth(0, 1.0, shore) * rim * walk;
   }
   const n = (fbm2(x * 0.5, z * 0.5, 320) - 0.5) * 1.6;
   return smooth(0.1, 1.2, inside + n) * smooth(0, 0.3, off);
 }
 
 /** Terraces, stairs, pool beds and the hump under the bridge. Replaces the rolling ground of the wild maps. */
-function relief(x: number, z: number, off: number): number {
-  const rolling = (fbm2(x * 0.12, z * 0.12, 7) - 0.5) * 1.3 * off + (noise2(x * 0.6, z * 0.6, 9) - 0.5) * 0.16 * off;
-  const [u, v] = uv(x, z), base = level(u, v);
+function relief(x: number, z: number): number {
+  const [u, v] = uv(x, z), base = level(u, v), off = smooth(0.2, 4, pathDist(x, z)); // 0 on paving, 1 away from it
   let h = base + off * (0.02 + 0.10 * fbm2(x * 0.3, z * 0.3, 302));
   for (const p of POOLS) if (p.y === base) h -= dip(p, x, z, u, v, off) * p.depth;
   for (const s of STAIRS) if (Math.abs(u - s.u) < 2.1 && v > s.v - 0.5 && v < s.v + 2.5) h = s.low + s.rise * Math.min(1, Math.max(0, (s.v + 2.35 - v) / 2.7));
   if (Math.abs(v - BRIDGE.v) < 1.45 && Math.abs(u - BRIDGE.u) < 3.4) h = bridgeRise(u - BRIDGE.u) - 0.06;
-  return h - rolling;
+  return h;
 }
 
 const path = (w: number, ...pts: P2[]) => ({ w, pts: pts.map(([u, v]) => at(u, v)) });

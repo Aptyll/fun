@@ -6,7 +6,7 @@ import { block, edgeDist, fbm2, heightAt, noise2, pathDist, type P2, rng, smooth
 import type { GlowPool } from '../../world/light';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
-import { at, type Bloom, built, CYAN, LOWER, PINK, pool, POOLS, RUNS, UPPER, uv, VIOLET, waterLevel } from './plan';
+import { at, type Bloom, built, CYAN, LOWER, PINK, pool, POOLS, RUNS, UPPER, URNS, uv, VIOLET, waterLevel } from './plan';
 
 const BLOSSOM: Palette = { gap: col('#1b1230'), deep: col('#54306e'), mid: col('#a765ad'), top: col('#e9aedb'), accent: col('#fff0fb') };
 const WILLOW: Palette = { gap: col('#06141a'), deep: col('#12424a'), mid: col('#2c7a74'), top: col('#79c4ae'), accent: col('#c6f2dc') };
@@ -15,15 +15,15 @@ const WISTERIA: Palette = { gap: col('#140d2c'), deep: col('#3a2a80'), mid: col(
 
 interface Tree { k: 'treeA' | 'treeB' | 'treeC'; u: number; v: number; s: number; ry: number; willow?: boolean }
 export const TREES: Tree[] = [
-  { k: 'treeA', u: -15.6, v: -11.4, s: 0.92, ry: 0.4 }, { k: 'treeB', u: -4.4, v: -13.4, s: 0.95, ry: 2.2 }, { k: 'treeC', u: -3.6, v: -10.3, s: 0.9, ry: 1.0 },
+  { k: 'treeA', u: -15.4, v: -17.8, s: 0.92, ry: 0.4 }, { k: 'treeB', u: -4.4, v: -13.4, s: 0.95, ry: 2.2 }, { k: 'treeC', u: -3.6, v: -10.3, s: 0.9, ry: 1.0 },
   { k: 'treeB', u: -25.2, v: -12.2, s: 0.95, ry: 4.1 }, { k: 'treeA', u: -29.4, v: -17.6, s: 0.95, ry: 5.0 }, { k: 'treeA', u: -40.2, v: -16.6, s: 0.9, ry: 2.4, willow: true },
-  { k: 'treeC', u: -15.0, v: -18.2, s: 1.1, ry: 0.6 }, { k: 'treeB', u: -48.6, v: -11.4, s: 0.9, ry: 1.1 },
+  { k: 'treeC', u: -15.8, v: -10.2, s: 0.8, ry: 0.6 }, { k: 'treeB', u: -48.6, v: -11.4, s: 0.9, ry: 1.1 },
   // middle terrace
-  { k: 'treeB', u: -15.4, v: 5.2, s: 0.92, ry: 0.9, willow: true }, { k: 'treeC', u: 7.4, v: 7.6, s: 1.0, ry: 3.3 }, { k: 'treeB', u: -51.6, v: 5.4, s: 1.0, ry: 0.2 },
+  { k: 'treeB', u: -14.6, v: 5.5, s: 0.92, ry: 0.9, willow: true }, { k: 'treeC', u: 7.4, v: 7.6, s: 1.0, ry: 3.3 }, { k: 'treeB', u: -51.6, v: 5.4, s: 1.0, ry: 0.2 },
   { k: 'treeC', u: -26.0, v: -6.8, s: 0.95, ry: 2.0 }, { k: 'treeA', u: -52.0, v: -5.0, s: 0.85, ry: 3.8, willow: true }, { k: 'treeC', u: -43.6, v: 6.6, s: 1.05, ry: 5.1 },
   // drowned lawn
-  { k: 'treeA', u: -15.4, v: 10.4, s: 0.88, ry: 1.7, willow: true }, { k: 'treeB', u: -28.8, v: 17.4, s: 0.95, ry: 4.4 }, { k: 'treeA', u: -44.6, v: 15.6, s: 0.95, ry: 0.8 },
-  { k: 'treeB', u: -33.4, v: 11.2, s: 0.8, ry: 3.0, willow: true }, { k: 'treeC', u: -1.0, v: 15.6, s: 1.1, ry: 0.1 },
+  { k: 'treeA', u: -26.2, v: 11.4, s: 0.82, ry: 1.7, willow: true }, { k: 'treeB', u: -28.8, v: 17.4, s: 0.95, ry: 4.4 }, { k: 'treeA', u: -44.6, v: 15.6, s: 0.95, ry: 0.8 },
+  { k: 'treeB', u: -44.0, v: 11.6, s: 0.8, ry: 3.0, willow: true }, { k: 'treeC', u: -1.0, v: 15.6, s: 1.1, ry: 0.1 },
 ];
 
 const wetAt = (x: number, z: number) => {
@@ -48,13 +48,15 @@ export function garden(): Garden {
     const q = POOLS[Math.floor(Math.pow(r(), 0.8) * POOLS.length)], [x, z] = at(q.u[0] + r() * (q.u[1] - q.u[0]), q.v[0] + r() * (q.v[1] - q.v[0]));
     const w = wetAt(x, z), s = (i < 1700 ? 0.36 + r() * 0.26 : 0.15 + r() * 0.17);
     if (!w || w.deep < 0.14 || pathDist(x, z) < s * 0.5 || r() > heart(x, z) * (q.y === LOWER ? 1 : 0.8) + 0.015 || built(...uv(x, z))) continue;
+    const [pu, pv] = uv(x, z), wall = Math.min(pu - q.u[0], q.u[1] - pu, pv - q.v[0], q.v[1] - pv);
+    if (q.built && wall < s + 0.5) continue;
     if (Math.abs(uv(x, z)[0] + 20) < 1.6 && uv(x, z)[1] < -4) continue; // under the aqueduct's fall
     if (taken.some(([a, b, c]) => Math.hypot(a - x, b - z) < (c + s) * 0.86)) continue;
     taken.push([x, z, s]);
     const c = new THREE.Color().setScalar(0.75 + r() * 0.5).lerp(new THREE.Color(0.75, 0.55, 0.8), r() * 0.35);
     g.pads[Math.floor(r() * 3)].push({ m: place(x, w.y + 0.012 + r() * 0.012, z, r() * 6.28, s), c });
-    if (s > 0.36 && r() < 0.26) {
-      const a = r() * 6.28, bx = x + Math.cos(a) * s * 0.75, bz = z + Math.sin(a) * s * 0.75, k = 0.75 + r() * 0.5;
+    if (s > 0.34 && r() < 0.5) {
+      const a = r() * 6.28, [cx, cz] = at((q.u[0] + q.u[1]) / 2, (q.v[0] + q.v[1]) / 2), in0 = q.built ? Math.atan2(cz - z, cx - x) : a, bx = x + Math.cos(in0) * s * 0.75, bz = z + Math.sin(in0) * s * 0.75, k = 1.0 + r() * 0.6;
       if (r() < 0.75) {
         g.lotus.push({ m: place(bx, w.y + 0.05, bz, r() * 6.28, k, (r() - 0.5) * 0.3, (r() - 0.5) * 0.3), c: white });
         g.blooms.push({ x: bx, y: w.y + 0.25, z: bz, size: 1.5 * k, c: PINK });
@@ -69,12 +71,14 @@ export function garden(): Garden {
     g.blooms.push({ x, y: y + 0.5 * k, z, size: 1.9 * k, c: CYAN });
     g.lights.push(pool(x, z, 2.6 * k, CYAN, 0.55));
   };
-  for (let i = 0, n = 0; i < 6000 && n < 95; i++) {
+  for (let i = 0, n = 0; i < 6000 && n < 70; i++) {
     const u = -54 + r() * 64, v = -19 + r() * 39, [x, z] = at(u, v), p = pathDist(x, z);
     if (edgeDist(x, z) < 0.9 || p < 0.5 || built(u, v)) continue;
     const w = wetAt(x, z), shore = w ? smooth(0.12, 0.0, Math.abs(w.deep + 0.02)) : 0, patch = smooth(0.5, 0.66, fbm2(x * 0.22, z * 0.22, 420));
-    if (w && w.deep > 0.06) continue;
+    if (w && (w.p.built || w.deep > 0.06)) continue;
+    if (POOLS.some((q) => q.built && u > q.u[0] - 0.8 && u < q.u[1] + 0.8 && v > q.v[0] - 0.8 && v < q.v[1] + 0.8) || RUNS.some((q) => q.a[1] === q.b[1] && Math.abs(v - q.a[1]) < 0.9)) continue;
     if (r() > shore * 0.5 * (0.3 + patch) + patch * smooth(2.4, 0.6, p) * 0.10) continue;
+    if (URNS.some((q) => Math.hypot(q[0] - u, q[1] - v) < 1.2)) continue;
     if (g.blooms.some((b) => b.c === CYAN && Math.hypot(b.x - x, b.z - z) < 1.5)) continue;
     bell(x, z, 0.8 + r() * 0.5); n++;
   }
@@ -137,25 +141,25 @@ function lotus(seed: number, open: number): THREE.BufferGeometry {
 
 /** Tall stems bowed under rows of hanging bells. */
 function moonbell(seed: number): THREE.BufferGeometry {
-  const b = new Builder(), r = rng(seed), green = col('#1c5a50'), pale = col('#d8fbff'), blue = col('#4cc8f0'), n = new THREE.Vector3(0, 1, 0.2).normalize();
+  const b = new Builder(), r = rng(seed), green = col('#3f8f7c'), pale = col('#c4f4ff'), blue = col('#3a9ae0'), n = new THREE.Vector3(0, 1, 0.2).normalize();
   for (let i = 0; i < 3; i++) {
     const a = r() * 6.28, h = 0.62 + r() * 0.4, ph = r() * 6.28, bend = 0.34 + r() * 0.16, dx = Math.cos(a), dz = Math.sin(a), ox = dx * 0.06, oz = dz * 0.06;
     const p = (t: number) => new THREE.Vector3(ox + dx * bend * t * t, h * (t * 1.25 - 0.32 * t * t * t), oz + dz * bend * t * t);
     let last: number[] | null = null;
     for (let k = 0; k <= 5; k++) {
-      const q = p(k / 5), w = 0.012, row = [b.v(q.clone().add(new THREE.Vector3(-dz * w, 0, dx * w)), n, green, k / 5, ph), b.v(q.clone().add(new THREE.Vector3(dz * w, 0, -dx * w)), n, green, k / 5, ph)];
+      const q = p(k / 5), w = 0.018, row = [b.v(q.clone().add(new THREE.Vector3(-dz * w, 0, dx * w)), n, green, k / 5, ph), b.v(q.clone().add(new THREE.Vector3(dz * w, 0, -dx * w)), n, green, k / 5, ph)];
       if (last) b.i.push(last[0], last[1], row[0], row[0], last[1], row[1]);
       last = row;
     }
-    for (let k = 0; k < 5; k++) {
-      const t = 0.5 + k * 0.12, top = p(t), S = 0.10 - k * 0.009, N = 6, ring = [0, 1, 2].map((j) => Array.from({ length: N }, (_, m) => {
+    for (let k = 0; k < 4; k++) {
+      const t = 0.46 + k * 0.17, top = p(t), S = 0.155 - k * 0.018, N = 6, ring = [0, 1, 2].map((j) => Array.from({ length: N }, (_, m) => {
         const g = (m / N) * 6.283, rad = [0.25, 0.72, 1.0][j] * S * 0.62;
         return b.v(top.clone().add(new THREE.Vector3(Math.cos(g) * rad, -0.02 - [0, 0.45, 1.05][j] * S, Math.sin(g) * rad)), new THREE.Vector3(Math.cos(g), 0.35, Math.sin(g)).normalize(), [pale, blue, pale][j], t, ph);
       }));
       for (let j = 0; j < 2; j++) for (let m = 0; m < N; m++) { const q = (m + 1) % N; b.i.push(ring[j][m], ring[j][q], ring[j + 1][m], ring[j + 1][m], ring[j][q], ring[j + 1][q]); }
     }
   }
-  for (let i = 0; i < 6; i++) { const a = r() * 6.28; leaf(b, new THREE.Vector3(0, 0, 0), new THREE.Vector3(Math.cos(a), 0.7 + r() * 0.5, Math.sin(a)).normalize(), UP, 0.34 + r() * 0.14, 0.09, UP, green, 0.4, a); }
+  for (let i = 0; i < 6; i++) { const a = r() * 6.28; leaf(b, new THREE.Vector3(0, 0, 0), new THREE.Vector3(Math.cos(a), 0.7 + r() * 0.5, Math.sin(a)).normalize(), UP, 0.42 + r() * 0.16, 0.11, UP, green, 0.4, a); }
   return b.geo();
 }
 
@@ -234,7 +238,7 @@ export function buildPlants(A: Assets): THREE.Group {
   const padMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide }), { rim: 0.5, vertexBody: '#ifdef USE_INSTANCING\n transformed.y += 0.012*sin(uTime*0.9 + instanceMatrix[3].x*1.3 + instanceMatrix[3].z*1.7);\n#endif' });
   G.pads.forEach((l, i) => root.add(instanced(lily(i + 1), padMat, l, { cast: false })));
   root.add(instanced(lotus(1, 1), glowing(1.5), G.lotus, { cast: false }), instanced(lotus(2, 0.12), glowing(1.0), G.bud, { cast: false }));
-  const lit = glowing(2.2);
+  const lit = glowing(1.5);
   root.add(instanced(moonbell(3), lit, G.bells, { cast: false }));
 
   // --- wisteria over the pergola, and stars along walls and crowns
@@ -247,12 +251,12 @@ export function buildPlants(A: Assets): THREE.Group {
 
   // --- clipped hedges line the walk; round bushes mark the corners
   const box: Pad[] = [];
-  for (let i = 0; i < 5; i++) box.push([-1 + i * 0.5, 0.36, 0, 0.42, 0.40]);
+  for (let i = 0; i < 5; i++) box.push([-1 + i * 0.5, 0.5, 0, 0.5, 0.42]);
   const hedges: Placement[] = [], balls: Placement[] = [];
   const row = (u0: number, u1: number, v: number) => { for (let u = u0 + 1; u < u1 - 0.8; u += 2.0) { const [x, z] = at(u, v); if (r() < 0.1 || edgeDist(x, z) < 1) continue; hedges.push({ m: place(x, heightAt(x, z) - 0.05, z, 0.3, [1.02, 1 + r() * 0.12, 1]) }); block(x - 0.5, z + 0.15, 0.5); block(x + 0.5, z - 0.15, 0.5); } };
   row(-14, -10.6, 3.0); row(-3.2, 4.4, -2.9); row(-31, -24.5, -13.0); row(-27, -23, 3.2);
   for (const [u, v] of [[-14.6, -2.5], [-2.8, -4.2], [-24.6, 3.2], [-24.8, -2.6], [-37.2, -8.4], [-30.8, -8.4], [-42.2, 4.6], [-6.6, -9.0], [-35.6, 7.6], [4.6, -4.4]] as P2[]) { const [x, z] = at(u, v); balls.push({ m: place(x, heightAt(x, z) - 0.05, z, r() * 6, 0.9 + r() * 0.25) }); block(x, z, 0.6); }
-  root.add(instanced(canopy(box, HEDGE, 71, 190, 0.17), leafMat, hedges), instanced(canopy([[0, 0.55, 0, 0.68, 0.6]], HEDGE, 72, 150, 0.18), leafMat, balls));
+  root.add(instanced(canopy(box, HEDGE, 71, 150, 0.2), leafMat, hedges), instanced(canopy([[0, 0.55, 0, 0.68, 0.6]], HEDGE, 72, 150, 0.18), leafMat, balls));
 
   // --- grass and reeds
   const geos = [tuft(1, 9, 0.42, 0.05, 0.24), tuft(2, 8, 0.66, 0.045, 0.2), tuft(3, 10, 0.26, 0.05, 0.28)], lists: Placement[][] = [[], [], []], tall: Placement[] = [];
