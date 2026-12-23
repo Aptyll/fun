@@ -167,9 +167,11 @@ export class Stage {
     const s = this.now, d = this.done;
     if (!s) return;
     this.now = this.done = null;
-    for (const l of s.lines) if (l.by) l.by.talking = false;
-    for (const [who, x, z, heading] of s.marks ?? []) if (skipped || Math.hypot(who.pos.x - x, who.pos.z - z) > 0.5) who.place(x, z, heading);
-    s.end?.(skipped);
+    try {
+      for (const l of s.lines) if (l.by) l.by.talking = false;
+      for (const [who, x, z, heading] of s.marks ?? []) if (skipped || Math.hypot(who.pos.x - x, who.pos.z - z) > 0.5) who.place(x, z, heading);
+      s.end?.(skipped);
+    } catch (e) { reportError(e); } // a fault in one scene must never leave the player without their hero
     this.me?.release();
     for (const p of this.people.values()) p.release?.();
     this.people.clear();

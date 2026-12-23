@@ -5,13 +5,13 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { flags, names, openBrowser, openGame, size } from './lib/game.mjs';
 const [name = 'opening'] = names;
-const [map, act] = name.includes('/') ? name.split('/') : [name === 'ending' ? 'glasswood' : '', ''];
+const [map, act] = name.includes('/') ? name.split('/') : [{ ending: 'glasswood', homecoming: 'hearthwick' }[name] ?? '', ''];
 const { width, height } = size('1280x720'), out = `${flags.out ?? 'shots/scene'}/${name}`, FPS = +(flags.fps ?? 24), STEP = 1 / 48;
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 const browser = await openBrowser();
 const page = await openGame(browser, `still${map && `&map=${map}`}${flags.time ? `&time=${flags.time}` : ''}${flags.class ? `&class=${flags.class}` : ''}${flags.query ? `&${flags.query}` : ''}`, { width, height });
 await page.addStyleTag({ content: '#stage *, #stage { transition: none !important; } #hud { visibility: hidden; }' });
-const length = await page.evaluate(async ({ name, act }) => {
+const length = await page.evaluate(async ({ name, act, wait }) => {
   const { fun } = window;
   await fun.quests?.everyone();
   if (name === 'ending') await fun.openLamp();
@@ -27,9 +27,9 @@ const length = await page.evaluate(async ({ name, act }) => {
   const s = act ? fun.boss.now.scenes[act]() : fun.scenes[name];
   let length = 0;
   void fun.stage.play((set) => { const it = s(set); length = it.length; return it; });
-  await new Promise((r) => setTimeout(r, 800)); // pictures shown inside a scene
+  await new Promise((r) => setTimeout(r, wait)); // pictures shown inside a scene, and people who are still on their way
   return length;
-}, { name, act });
+}, { name, act, wait: +(flags.wait ?? 800) });
 const times = flags.at ? flags.at.split(',').map(Number) : Array.from({ length: Math.ceil((+(flags.to ?? length) - +(flags.from ?? 0)) * (flags.film ? FPS : 0.5)) }, (_, i) => +(flags.from ?? 0) + i / (flags.film ? FPS : 0.5));
 let n = 0;
 for (const at of times) {

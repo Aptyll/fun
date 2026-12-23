@@ -21,6 +21,7 @@ def mats():
     paint("green", dark="#3f5a2c", mid="#6f8a3c", light="#a8bc5c", edge="#dce28c", cavity="#1f2c20", wear=0.3, bump=0.3, ao_dist=0.1, scale=5, island=0.8)
     paint("glassy", dark="#c98a4a", mid="#eec07c", light="#fff0c8", edge="#ffffff", cavity="#6a4430", emit="#6a3410", wear=0.8, wear_r=0.02, bump=0.05, rough=0.2)
     paint("wickcold", dark="#5a4a44", mid="#8a7466", light="#b8a08a", edge="#e8d8bc", cavity="#2a1c1e", wear=0.6, wear_r=0.02, bump=0.4, scale=4, streak=(3, 3, 0.4))
+    paint("tealroof", dark="#234a52", mid="#3b7478", light="#6aa6a0", edge="#c0e0d0", cavity="#14202c", wear=0.8, wear_r=0.03, bump=0.3, ao_dist=0.3, scale=2, rough=0.5, runs=0.4, run_col="#8ac4b0")
 
 
 # ------------------------------------------------------------------ the great lamp
@@ -310,7 +311,6 @@ if __name__ == "__main__":
     draft, prev = args()
     reset()
     mats()
-    paint("tealroof", dark="#234a52", mid="#3b7478", light="#6aa6a0", edge="#c0e0d0", cavity="#14202c", wear=0.8, wear_r=0.03, bump=0.3, ao_dist=0.3, scale=2, rough=0.5, runs=0.4, run_col="#8ac4b0")
     o = [seen(group(n, f(), at)) for n, (f, at) in PARTS.items()]
     print({x.name: sum(len(q.vertices) - 2 for q in x.data.polygons) for x in o}, flush=True)
     if prev:
