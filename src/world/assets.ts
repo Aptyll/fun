@@ -130,7 +130,7 @@ function texture(f: string, srgb: boolean, quiet = false) {
   return p;
 }
 
-const ALWAYS = ['noise.png', 'leaves.webp', 'fx.webp'];
+const ALWAYS = ['noise.webp', 'leaves.webp', 'fx.webp'];
 /** Takes data textures off the card that a map does not use. They stay in ordinary memory and are sent again when needed. */
 export function spare(skin: Skin = {}) {
   const used = [...ALWAYS, ...(skin.groundFiles ?? ['ground.webp', 'ground_n.webp']), ...(skin.textures ?? [])];
@@ -146,7 +146,7 @@ export async function loadAssets(skin: Skin = {}): Promise<Assets> {
   const [stone, paving, cliffs, canyon, bridge, trees, machines, props, heroKit, mine, pads, rig, ground, groundN, noise, leaves, , tex] = await Promise.all([
     worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), kit('canyon', { rim: 0.35, color: BRIDGE_COLOR, ...skin.dress?.stone, open: true }), worn('trees'), worn('machines', 1.25), worn('props', 1.6),
     (hero ??= kit(CLASS.model, { abyss: true, hero: true, vertexHead: 'uniform vec4 uEyes;', vertexBody: GENTLE }, 4)), own,
-    json('trees.json'), json(`${CLASS.model}.json`), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
+    json('trees.json'), json(`${CLASS.model}.json`), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.webp', false), texture('leaves.webp', false),
     texture('fx.webp', false).then(usePaint),
     Promise.all((skin.textures ?? []).map(async (f) => [f, await texture(f, false)] as const)),
   ]);
