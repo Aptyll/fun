@@ -79,6 +79,9 @@ export class Talk {
     });
   }
 
+  /** Whether the talk button has something to do here. */
+  get taken() { return !!(this.with || this.near() || this.task()); }
+
   add(s: Speaker) { this.people.push(s); }
 
   /** Adds something to do by hand. */

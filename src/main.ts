@@ -52,6 +52,7 @@ import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { AbilityScreen } from './ui/abilities';
+import { setupParty } from './party';
 import { Quests } from './quests/quests';
 import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
@@ -113,7 +114,7 @@ async function start() {
   const hud = new Hud(hero, slots(hero.forms.list), document.querySelector('#hint')!), caption = new Caption();
   if (!still && !previewFx) remember(hero.forms);
   const abilities = new AbilityScreen(hero.forms);
-  fight.on('death', ({ target }) => { if (target.side === 'enemy' && !(target as { noLoot?: boolean }).noLoot) hero.forms.learn(target.health.max); });
+  fight.on('death', ({ target }) => { if (target.side === 'enemy' && !(target as { noLoot?: boolean }).noLoot) hero.forms.learn(target.health.worth); });
   let home = spawn; // where the hero comes back after falling
   const fall = new Fall(fight, hero, () => {
     hero.place(home.x, home.z, home.heading);
@@ -183,6 +184,7 @@ async function start() {
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
   quests?.enter(world);
   social.begin({ hero, camera, view: canvas, input, talk: quests?.talk, keep });
+  const together = setupParty({ hero, input, enemies, boss: () => boss.now, taken: () => !!quests?.talk.taken, keep, before: document.querySelector('#hint')! }), { party } = together;
   const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
@@ -322,6 +324,8 @@ async function start() {
         Ambience,
         mixer,
         openLamp,
+        party,
+        together,
         pipe,
         Press,
         preview,
@@ -353,6 +357,7 @@ async function start() {
             hero.update(dt, t, stage.steer ?? preview?.steer(want) ?? want);
             enemies.update(dt, t);
             loot.update(dt, t);
+            together.update(dt);
             follow(dt);
             events.update(dt, false);
             world.sky.advance(dt);
@@ -397,6 +402,7 @@ async function start() {
     loot,
     mixer,
     music,
+    party,
     quests,
     social,
     sounds,
@@ -470,6 +476,7 @@ async function start() {
     music.fight(enemies.heat);
     music.update(dt);
     loot.update(held, t);
+    together.update(held);
     hud.update(dt, t);
     action.update(dt, world.map);
     if (!stage.on) {
