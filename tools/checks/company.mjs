@@ -18,7 +18,9 @@ export default {
       if (fight) { wrong.push(`talking to ${name} would wake the fight at ${fight.at.join(', ')}`); continue; }
       hero.place(...spots[0], 0);
       let said = 0;
-      do { input.press('interact', 'desktop'); input.release('interact'); } while (talk.with?.def.name === name && ++said < 20);
+      const long = new Set();
+      do { input.press('interact', 'desktop'); input.release('interact'); for (const l of talk.lines) if (l.length > 140) long.add(l); } while (talk.with?.def.name === name && ++said < 20);
+      for (const l of long) wrong.push(`${name} says ${l.length} letters at once, more than 140: "${l}"`);
       if (!said || said >= 20) wrong.push(said ? `${name} never stops talking` : `${name} does not answer`);
       talk.clear();
     }
