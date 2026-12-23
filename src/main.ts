@@ -7,11 +7,14 @@ import { buildTerrain } from './world/terrain';
 import { buildFoliage, thinGrass } from './world/foliage';
 import { buildProps, lampHead, LAMPS } from './world/props';
 import { buildFallingLeaves, buildFx } from './world/fx';
+import { CombatFx } from './world/combatfx';
+import { FxPreview } from './dev/fxpreview';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
+const previewFx = query.has('fx') || import.meta.env.VITE_FX === '1'; // practice targets for combat effects
 const still = query.has('still'); // frames are requested one at a time by tools/shots.mjs
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
@@ -51,7 +54,7 @@ function environment() {
   return t;
 }
 
-const focus = new THREE.Vector3();
+const focus = new THREE.Vector3(), kick = new THREE.Vector3(); // kick: small camera push from hits
 let zoom = 1;
 const PITCH = THREE.MathUtils.degToRad(47), DIST = 33;
 let pitch = PITCH; // only the test viewpoints lower the camera
@@ -59,6 +62,7 @@ function aim() {
   const d = DIST * zoom;
   camera.position.set(focus.x, focus.y + Math.sin(pitch) * d, focus.z + Math.cos(pitch) * d);
   camera.lookAt(focus);
+  camera.position.add(kick);
   camera.updateMatrixWorld();
   // snap the shadow frustum to whole texels so edges do not crawl while walking
   const texel = 48 / 4096, right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(), up = new THREE.Vector3().crossVectors(sunDir, right);
@@ -89,6 +93,7 @@ async function start() {
   scene.add(hero.root);
   const fx = buildFx(pipe);
   fx.add(hero.effects);
+  const combat = new CombatFx(pipe, fx), preview = previewFx ? new FxPreview(A, scene, combat, hero) : null;
 
   const tp = new THREE.Vector3(TELEPORTER[0], heightAt(...TELEPORTER) + 1.5, TELEPORTER[1]);
   const blue = new THREE.PointLight(new THREE.Color(0.30, 0.50, 1.0), 95, 15, 1.8);
@@ -148,7 +153,13 @@ async function start() {
     focus.y = 0.8;
     zoom += (zoomTo - zoom) * k;
   };
+  let ticked = 0;
   const tick = (t: number) => {
+    const dt = THREE.MathUtils.clamp(t - ticked, 0, 0.05);
+    ticked = t;
+    preview?.update(dt, t);
+    combat.update(dt, t);
+    kick.copy(combat.kick);
     U.uTime.value = t;
     U.uHero.value.copy(hero.pos);
     const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2);
@@ -162,12 +173,15 @@ async function start() {
   if (still) {
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, hero, camera, sun, U,
+        THREE, renderer, scene, pipe, hero, combat, preview, camera, sun, U, tick,
+        /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
+        frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
         step(dt: number, t: number, want: [number, number], act?: Move | 'attack', z?: number) {
           if (act) hero.act(act);
           if (z) zoomTo = z;
-          hero.update(dt, t, new THREE.Vector3(want[0], 0, want[1]));
+          const dir = new THREE.Vector3(want[0], 0, want[1]);
+          hero.update(dt, t, preview?.steer(dir) ?? dir);
           follow(dt);
           tick(t);
         },
@@ -203,7 +217,7 @@ async function start() {
   const loop = (now: number) => {
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw);
     last = now; t += dt;
-    hero.update(dt, t, steer());
+    hero.update(dt, t, preview?.steer(steer()) ?? steer());
     follow(dt);
     tick(t);
     acc += raw; frames++;
@@ -221,7 +235,9 @@ async function start() {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame((n) => { last = n; loop(n); veil.classList.add('gone'); });
-  setTimeout(() => { document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; }, 9000);
+  const hint = document.querySelector<HTMLElement>('#hint')!;
+  if (preview) hint.textContent = 'Plays by itself. Take over any time: 1 attack, 2 spin, 5 drop one of each rarity, WASD or click to walk.';
+  setTimeout(() => { hint.style.opacity = '0'; }, preview ? 20000 : 9000);
 }
 
 start().catch((e) => {

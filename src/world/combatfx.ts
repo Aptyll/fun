@@ -13,17 +13,17 @@ export type Surface = 'metal' | 'stone' | 'flesh' | 'arcane';
 /** One table for loot colours, so beams, name labels and icons always agree. `beam` is metres, 0 for none. */
 export const RARITY: Record<Rarity, { css: string; color: THREE.Color; beam: number; tier: number }> = {
   common: { css: '#e9dfd2', color: new THREE.Color(0.80, 0.74, 0.66), beam: 0, tier: 0 },
-  magic: { css: '#7fb2ff', color: new THREE.Color(0.16, 0.42, 1.0), beam: 3.4, tier: 1 },
-  rare: { css: '#c79bff', color: new THREE.Color(0.56, 0.20, 1.0), beam: 4.8, tier: 2 },
-  legendary: { css: '#ffc14d', color: new THREE.Color(1.0, 0.50, 0.07), beam: 7.4, tier: 3 },
+  magic: { css: '#7fb2ff', color: new THREE.Color(0.08, 0.32, 1.0), beam: 3.4, tier: 1 },
+  rare: { css: '#c79bff', color: new THREE.Color(0.46, 0.10, 1.0), beam: 4.8, tier: 2 },
+  legendary: { css: '#ffc14d', color: new THREE.Color(1.0, 0.33, 0.03), beam: 7.4, tier: 3 },
 };
 
 interface SurfaceLook { hot: THREE.Color; sparks: number; chips: number; dust: number; embers: number; chip: THREE.Color; smoke: THREE.Color }
 const SURFACE: Record<Surface, SurfaceLook> = {
-  metal: { hot: new THREE.Color(1.0, 0.56, 0.18), sparks: 26, chips: 0, dust: 2, embers: 7, chip: new THREE.Color(0.1, 0.1, 0.1), smoke: new THREE.Color(0.20, 0.15, 0.15) },
-  stone: { hot: new THREE.Color(1.0, 0.66, 0.34), sparks: 12, chips: 12, dust: 6, embers: 3, chip: new THREE.Color(0.24, 0.19, 0.19), smoke: new THREE.Color(0.40, 0.31, 0.27) },
-  flesh: { hot: new THREE.Color(1.0, 0.34, 0.16), sparks: 9, chips: 15, dust: 2, embers: 3, chip: new THREE.Color(0.42, 0.02, 0.03), smoke: new THREE.Color(0.22, 0.05, 0.05) },
-  arcane: { hot: new THREE.Color(0.62, 0.34, 1.0), sparks: 16, chips: 0, dust: 3, embers: 16, chip: new THREE.Color(0.1, 0.1, 0.1), smoke: new THREE.Color(0.17, 0.10, 0.27) },
+  metal: { hot: new THREE.Color(1.0, 0.36, 0.07), sparks: 26, chips: 0, dust: 2, embers: 7, chip: new THREE.Color(0.1, 0.1, 0.1), smoke: new THREE.Color(0.20, 0.15, 0.15) },
+  stone: { hot: new THREE.Color(1.0, 0.45, 0.16), sparks: 12, chips: 12, dust: 6, embers: 3, chip: new THREE.Color(0.22, 0.14, 0.12), smoke: new THREE.Color(0.44, 0.30, 0.25) },
+  flesh: { hot: new THREE.Color(1.0, 0.13, 0.05), sparks: 9, chips: 15, dust: 2, embers: 3, chip: new THREE.Color(0.42, 0.02, 0.03), smoke: new THREE.Color(0.22, 0.05, 0.05) },
+  arcane: { hot: new THREE.Color(0.46, 0.16, 1.0), sparks: 16, chips: 0, dust: 3, embers: 16, chip: new THREE.Color(0.1, 0.1, 0.1), smoke: new THREE.Color(0.17, 0.10, 0.27) },
 };
 
 const HEAD = /* glsl */ `
@@ -134,10 +134,10 @@ void main(){
 const SPRITE_FRAG = /* glsl */ `
 varying vec2 vUv; varying vec4 vCol; varying float vK, vSeed; flat varying int vKind;
 void main(){
-  float r = length(vUv), k = vK, f = 1.0-k; vec3 c = vCol.rgb, hot = mix(c, vec3(1.0,0.93,0.80), 0.72); vec4 o = vec4(0.0);
+  float r = length(vUv), k = vK, f = 1.0-k; vec3 c = vCol.rgb, hot = sqrt(c); vec4 o = vec4(0.0);
   if (vKind == ${Kind.Spark}) {
     float w = smoothstep(1.0,0.15,abs(vUv.y))*smoothstep(-1.0,0.7,vUv.x)*smoothstep(1.0,0.8,vUv.x);
-    o.rgb = mix(c, hot, w*f)*w*9.0*pow(f,0.8)*softDepth(0.06);
+    o.rgb = mix(c, hot, w*f)*w*7.0*pow(f,0.8)*softDepth(0.06);
   } else if (vKind == ${Kind.Ember}) {
     o.rgb = mix(c,hot,0.3)*smoothstep(1.0,0.1,r)*5.0*f*(0.65+0.35*sin(uTime*21.0+vSeed*60.0))*softDepth(0.08);
   } else if (vKind == ${Kind.Chip}) {
@@ -146,19 +146,19 @@ void main(){
   } else if (vKind == ${Kind.Flash}) {
     float a = atan(vUv.y,vUv.x), n = 5.0, spike = pow(0.5+0.5*cos(a*n), 14.0) + 0.65*pow(0.5+0.5*cos(a*(n+2.0)+vSeed*30.0), 22.0);
     float star = spike*pow(max(0.0,1.0-r),1.7) + exp(-r*r*26.0)*1.5;
-    o.rgb = (mix(c,hot,exp(-r*4.0))*star*7.0 + c*pow(max(0.0,1.0-r),3.0)*0.8)*f*f*softDepth(0.3);
+    o.rgb = (mix(c,hot,exp(-r*5.0))*star*4.6 + c*pow(max(0.0,1.0-r),3.0)*0.7)*f*f*softDepth(0.3);
   } else if (vKind == ${Kind.Slash}) {
     float w = pow(max(0.0,1.0-vUv.x*vUv.x),1.5), y = abs(vUv.y)/max(w,1e-3), b = smoothstep(1.0,0.0,y);
-    o = vec4(mix(c,hot,b*b)*b*b*9.0, b*0.35)*w*f*softDepth(0.25);
+    o = vec4(mix(c,hot,b*b*f)*b*b*5.0, b*0.35)*w*f*softDepth(0.25);
   } else if (vKind == ${Kind.Ring}) {
-    float R = 0.25+0.68*(1.0-pow(f,3.0)), n = texture2D(uNoise, vec2(atan(vUv.y,vUv.x)*0.32, vSeed)).r, w = 0.13*f+0.015;
-    float d = (r-R)/w; o.rgb = mix(c,hot,0.25)*exp(-d*d)*smoothstep(k*0.75,k*0.75+0.3,n+0.12)*3.0*f*softDepth(0.25);
+    float R = 0.25+0.68*(1.0-pow(f,3.0)), n = texture2D(uNoise, vec2(atan(vUv.y,vUv.x)*0.32, vSeed)).r, w = 0.075*f+0.012;
+    float d = (r-R)/w; o.rgb = c*exp(-d*d)*smoothstep(k*0.75,k*0.75+0.3,n+0.12)*1.3*f*softDepth(0.25);
   } else if (vKind == ${Kind.GroundRing}) {
     float R = 0.12+0.82*(1.0-pow(f,3.0)), n = texture2D(uNoise, vec2(atan(vUv.y,vUv.x)*0.48, vSeed)).r;
-    float d = (r-R)/(0.10*f+0.012); o.rgb = (mix(c,hot,0.3)*exp(-d*d)*3.4 + c*smoothstep(R,0.0,r)*0.30)*smoothstep(k*0.7,k*0.7+0.35,n+0.15)*f*softDepth(0.10);
+    float d = (r-R)/(0.10*f+0.012); o.rgb = (mix(c,hot,0.3)*exp(-d*d)*2.6 + c*smoothstep(R,0.0,r)*0.30)*smoothstep(k*0.7,k*0.7+0.35,n+0.15)*f*softDepth(0.10);
   } else {
     float n = texture2D(uNoise, vUv*0.16+vSeed*7.0+vec2(0.0,-k*0.05)).r*0.65 + texture2D(uNoise, vUv*0.42+vSeed*3.0).g*0.35;
-    float a = smoothstep(1.0,0.25,r)*smoothstep(0.22+k*0.42,0.60+k*0.42,n+0.30*(1.0-r))*f*smoothstep(0.0,0.06,k)*0.62*softDepth(0.45);
+    float a = smoothstep(1.0,0.25,r)*smoothstep(0.22+k*0.42,0.60+k*0.42,n+0.30*(1.0-r))*f*smoothstep(0.0,0.06,k)*0.45*softDepth(0.45);
     o = vec4(c*(0.75+0.55*n+0.35*vUv.y), 1.0)*a;
   }
   gl_FragColor = o;
@@ -172,11 +172,13 @@ export interface TrailLook {
   /** Seconds a slice of the sweep stays visible. */ life: number;
 }
 
-const SAMPLES = 48, SUB = 6;
+const SAMPLES = 64, SUB = 4, GAP = 1 / 240;
+
+const EMBER: TrailLook = { edge: new THREE.Color(1.0, 0.40, 0.10), tail: new THREE.Color(1.0, 0.11, 0.02), life: 0.24 };
 
 /**
- * Ribbon swept by a blade. Call `sample` once a frame after the blade is posed.
- * A smooth curve is drawn through the samples, so a fast swing stays round at low frame rates.
+ * Ribbon swept by a blade. Each frame, `add` one or more blade positions in time order, then `update`.
+ * A smooth curve is drawn through them, so a fast swing stays round at low frame rates.
  */
 export class SwordTrail {
   readonly mesh: THREE.Mesh;
@@ -186,7 +188,7 @@ export class SwordTrail {
   private idx = new THREE.BufferAttribute(new Uint16Array(SAMPLES * SUB * 6), 1);
   private live = false;
 
-  constructor(pipe: Pipeline, readonly look: TrailLook) {
+  constructor(pipe: Pipeline, readonly look: TrailLook = EMBER) {
     const g = new THREE.BufferGeometry();
     for (const a of [this.pos, this.dat, this.idx]) a.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('position', this.pos);
@@ -204,8 +206,8 @@ export class SwordTrail {
         float worn = smoothstep(a*0.95-0.12, a*0.95+0.22, n1*0.55+n2*0.35+v*0.18);
         float edge = smoothstep(0.86, 0.965, v)*smoothstep(1.0, 0.985, v);
         float head = exp(-a*9.0);
-        vec3 c = mix(uTail, uEdge, clamp(f*f*0.8+edge*0.5, 0.0, 1.0));
-        vec3 col = c*body*(0.35+1.7*streak)*f*1.5 + mix(uEdge, vec3(1.0,0.95,0.86), 0.65*f)*edge*pow(f,1.3)*5.5 + uEdge*head*body*1.1;
+        vec3 c = mix(uTail, uEdge, clamp(f*f*0.8+edge*0.3*f, 0.0, 1.0));
+        vec3 col = c*body*(0.35+1.7*streak)*f*1.5 + mix(c, sqrt(uEdge), f*f)*edge*pow(f,1.2)*(1.6+3.2*head) + uEdge*head*body*0.9;
         float k = vD.z*worn*softDepth(0.12);
         gl_FragColor = vec4(col*k, clamp(body*(0.25+0.5*streak)*f*0.6, 0.0, 0.6)*k);
       }`);
@@ -217,15 +219,21 @@ export class SwordTrail {
   }
 
   /** `base` and `tip` are world positions; `power` is 0 while the blade is not cutting. */
-  sample(time: number, base: THREE.Vector3, tip: THREE.Vector3, power: number) {
-    const s = this.s, last = s[s.length - 1];
-    while (s.length && time - s[0].born > this.look.life) s.shift();
-    if (power > 0.001) {
-      if (s.length === SAMPLES) s.shift();
-      s.push({ b: base.clone(), t: tip.clone(), born: time, k: power, dist: this.live && last ? last.dist + last.t.distanceTo(tip) : Math.random() * 20, cut: !this.live });
-    }
-    this.live = power > 0.001;
-    this.build();
+  add(time: number, base: THREE.Vector3, tip: THREE.Vector3, power: number) {
+    const s = this.s, on = power > 0.02;
+    if (!on && !this.live) return;
+    let last = s[s.length - 1];
+    if (this.live && s.length > 1 && !last.cut && last.born - s[s.length - 2].born < GAP) { s.pop(); last = s[s.length - 1]; } // high frame rates: move the newest slice instead
+    if (s.length === SAMPLES) s.shift();
+    s.push({ b: base.clone(), t: tip.clone(), born: time, k: power, dist: this.live && last ? last.dist + last.t.distanceTo(tip) : Math.random() * 20, cut: !this.live });
+    this.live = on;
+  }
+
+  update(time: number) {
+    const s = this.s;
+    while (s.length && (time - s[0].born > this.look.life || s[0].born > time + 1e-3)) s.shift();
+    if (!s.length) this.live = false;
+    if (s.length || this.mesh.visible) this.build();
   }
 
   clear() { this.s.length = 0; this.live = false; this.mesh.visible = false; }
@@ -300,16 +308,16 @@ void main(){
   float n = texture2D(uNoise, vec2(vUv.x*0.16+seed, y*0.10-uTime*0.10)).g, m = texture2D(uNoise, vec2(vUv.x*0.42+seed*1.7, y*0.05-uTime*0.16)).r;
   float streak = smoothstep(0.40,0.85,n)*0.8 + smoothstep(0.52,0.92,m)*1.3;
   float wide = exp(-x*x*6.0)*(1.0-x*x), core = exp(-x*x*(170.0-24.0*tier))*(0.85+0.15*sin(uTime*2.6+seed*20.0));
-  vec3 c = vCol.rgb, hot = mix(c, vec3(1.0,0.96,0.90), 0.60+0.06*tier);
-  vec3 o = c*wide*(0.30+streak*(0.7+0.25*tier))*f*1.7 + hot*core*f*(2.6+0.9*tier) + c*exp(-y*13.0)*wide*1.5;
+  vec3 c = vCol.rgb, hot = mix(c, vec3(1.0,0.92,0.84), 0.42);
+  vec3 o = c*wide*(0.45+streak*(0.9+0.25*tier))*f*2.3 + hot*core*f*(1.9+0.5*tier) + c*exp(-y*13.0)*wide*1.5;
   float k = softDepth(0.25)*(1.0-vS.w)*(1.0+0.45*vS.z);
-  gl_FragColor = vec4(o*k, clamp(wide*f*0.42+core*f*0.4,0.0,0.7)*k);
+  gl_FragColor = vec4(o*k, clamp(wide*f*0.60+core*f*0.3,0.0,0.75)*k);
 }`;
 
 const SEAL_VERT = /* glsl */ `${DROP_HEAD} varying vec2 vUv; varying vec4 vCol; varying vec4 vS; varying float vT;
 void main(){ vT = uTime-aAt.w; vUv = position.xy*2.0; vCol = aCol; vS = vec4(aSt.xyw, gone());
   if (vT < 0.0 || vS.w >= 1.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
-  float s = 0.62+0.26*aSt.y; vec3 p = aAt.xyz + vec3(position.x,0.0,-position.y)*2.0*s; p.y += 0.05;
+  float s = 0.62+0.26*aSt.y; vec3 p = aAt.xyz + vec3(position.x,0.0,-position.y)*2.0*s; p.y += 0.09;
   gl_Position = projectionMatrix*viewMatrix*vec4(p,1.0); }`;
 const SEAL_FRAG = /* glsl */ `varying vec2 vUv; varying vec4 vCol; varying vec4 vS; varying float vT;
 void main(){
@@ -320,7 +328,7 @@ void main(){
   float arcs = exp(-pow((r-0.62)/0.018,2.0))*step(fract(a*(2.0+tier)+uTime*0.07),0.62);
   float rays = pow(0.5+0.5*cos((a+uTime*0.018+seed)*6.28318*8.0),10.0)*smoothstep(0.98,0.10,r)*(0.6+0.4*sin(uTime*1.7+seed*30.0));
   float v = pool + step(0.5,tier)*ring*0.9 + step(1.5,tier)*arcs*0.9 + step(2.5,tier)*rays*0.75;
-  gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0,0.95,0.88), 0.35*pool)*v*(1.1+0.35*tier)*on*(1.0-vS.w)*(1.0+0.5*vS.z)*softDepth(0.10), 0.0);
+  gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0,0.95,0.88), 0.12*pool)*v*(1.5+0.35*tier)*on*(1.0-vS.w)*(1.0+0.5*vS.z)*softDepth(0.05), 0.0);
 }`;
 
 const MOTE_VERT = /* glsl */ `${DROP_HEAD} varying vec2 vUv; varying vec4 vCol; varying float vA;
@@ -348,7 +356,7 @@ void main(){ float r = length(vUv); vec3 hot = mix(vCol.rgb, vec3(1.0,0.96,0.9),
 const DROP_LIGHT = /* glsl */ `${DROP_HEAD} varying vec3 vC, vCol, vRay; varying float vR;
 void main(){
   float t = uTime-aAt.w, g = gone(), r = 1.5+0.55*aSt.y; if (g >= 1.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
-  vCol = aCol.rgb*(0.55+0.55*aSt.y)*(t < 0.0 ? 0.6 : 1.0+3.0*exp(-t*5.0)+0.4*aSt.w)*(0.93+0.07*sin(uTime*2.6+aSt.x*20.0))*(1.0-g);
+  vCol = aCol.rgb*(0.55+0.55*aSt.y)*(t < 0.0 ? 0.6 : 1.0+1.7*exp(-t*5.0)+0.4*aSt.w)*(0.93+0.07*sin(uTime*2.6+aSt.x*20.0))*(1.0-g);
   vec3 c = item()+vec3(0.0,0.45,0.0); ${SPLASH_QUAD}
 }`;
 
@@ -402,9 +410,9 @@ export class CombatFx {
     fx.add(this.lights.mesh, this.sprites.mesh, this.motes.mesh, ...this.dropQuads.map((q) => q.mesh));
   }
 
-  /** Makes a trail for one blade; the caller feeds it with `sample` every frame. */
+  /** Makes a trail for one blade; the caller feeds it with `add` and `update` every frame. */
   trail(look: Partial<TrailLook> = {}): SwordTrail {
-    const t = new SwordTrail(this.pipe, { edge: new THREE.Color(1.0, 0.62, 0.26), tail: new THREE.Color(0.95, 0.13, 0.05), life: 0.26, ...look });
+    const t = new SwordTrail(this.pipe, { ...EMBER, ...look });
     this.trails.push(t);
     this.fx.add(t.mesh);
     return t;
@@ -421,11 +429,11 @@ export class CombatFx {
     for (let i = 0; i < S.chips * amt; i++) this.sprite(Kind.Chip, at, cone(1.1, 2.5 + r() * 4 * amt, 1.5 + r() * 2.5), 0.55 + r() * 0.5, S.chip, 0.05 + r() * r() * 0.14, floor, 1.6);
     for (let i = 0; i < S.sparks * amt; i++) this.sprite(Kind.Spark, at, cone(0.85, (4 + r() * r() * 13) * amt, r() * 3), 0.22 + r() * 0.42, S.hot, 0.035 + r() * 0.03, floor, 3.4);
     for (let i = 0; i < S.embers * amt; i++) this.sprite(Kind.Ember, at, cone(1.5, 1 + r() * 2.4, 0.6), 0.6 + r() * 0.7, S.hot, 0.06 + r() * 0.06, floor, 2.6);
-    this.sprite(Kind.Ring, at, v.set(0, 0, 0), 0.26, S.hot, 1.7 * amt, floor, 1);
-    this.sprite(Kind.Slash, at, dir, 0.17, S.hot, 2.5 * amt, floor, 1);
+    this.sprite(Kind.Ring, at, v.set(0, 0, 0), 0.22, S.hot, 1.5 * amt, floor, 1);
+    this.sprite(Kind.Slash, at, dir, 0.17, S.hot, 1.9 * amt, floor, 1);
     this.sprite(Kind.Flash, at, v.set(0, 0, 0), 0.13, S.hot, 1.9 * amt, floor, 1);
     if (heavy) this.sprite(Kind.GroundRing, p.set(at.x, floor + 0.06, at.z), v.set(0, 0, 0), 0.42, S.hot, 1.6 * amt, floor, 1);
-    this.light(at, S.hot, 3.2 * pw, 0.24);
+    this.light(at, S.hot, 3 * amt, 0.24);
     if (!this.calm) this.kickVel.addScaledVector(dir, heavy ? 3.4 : 0.9);
   }
 
