@@ -63,6 +63,12 @@
 [data-screen='abilities'] .step.next .card.shown { box-shadow: inset 0 0 0 1px #8d6f58; }
 [data-screen='abilities'] .step.next .card b { color: var(--ink-soft); }
 [data-screen='abilities'] .step.next .card:focus-visible { box-shadow: inset 0 0 0 2px #cfb79d; }
+[data-screen='abilities'] .card:has(img) { min-height: 68px; padding-left: 76px; }
+[data-screen='abilities'] .card img { position: absolute; left: 12px; top: 50%; width: 48px; height: 48px; margin-top: -24px; border-radius: 6px; }
+[data-screen='abilities'] .step.next .card img { filter: grayscale(.8) brightness(.6); }
+[data-screen='abilities'] .chip { display: flex; align-items: center; gap: 8px; }
+[data-screen='abilities'] .chip img { width: 28px; height: 28px; margin-left: -6px; border-radius: 4px; }
+[data-screen='abilities'] .chip[aria-pressed='false']:not(.shown) img { filter: brightness(.65); }
 /* steps already lit are one line of names, and below them what the chosen one does */
 [data-screen='abilities'] .ways:has(.chip) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 [data-screen='abilities'] .two { margin-top: 14px; }

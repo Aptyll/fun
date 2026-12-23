@@ -269,7 +269,12 @@ export class AbilityScreen {
   }
 
   private choice(id: string, name: string, on: boolean, does = '') {
-    const b = el('button', does ? 'card' : 'chip', `<b>${name}</b>${does && `<span>${does}</span>`}`);
+    const b = el('button', does ? 'card' : 'chip', `<b>${name}</b>${does && `<span>${does}</span>`}`), img = el('img');
+    img.alt = '';
+    img.onerror = () => img.remove(); // not every choice has a picture yet
+    const second = id.startsWith(PUT) && this.forms.all.find((a) => a.move === id.slice(PUT.length));
+    img.src = art(second ? this.icon(second) : `choices/${id}`);
+    b.prepend(img);
     b.dataset.choice = id;
     b.setAttribute('aria-pressed', `${on}`);
     b.addEventListener('focus', () => this.point(id));
