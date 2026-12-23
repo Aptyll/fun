@@ -12,7 +12,7 @@ export const LINES = {
     'I came out of that mist following my own kettle. The folk behind me haven’t got a kettle.',
     'Light the four old lamps and the whole road wakes. Would you? You’re the only fire for miles.',
   ],
-  first: ['Start with the one beside me. Go and stand close, and share a little of what you have.'],
+  first: ['Start with the nearest, just down the road. Stand close and share a little of what you have. And mind the bushes. Some of them bite.'],
   going: ['That’s the way! Follow the road west. Somebody out there can see that light already.'],
   last: ['Just one more. I’d come along, but you’ve seen how I walk.'],
   done: [

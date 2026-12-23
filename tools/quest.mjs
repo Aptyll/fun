@@ -17,7 +17,9 @@ const load = async () => {
   await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
   await page.evaluate(() => {
-    const { fun } = window, draw = fun.pipe.render.bind(fun.pipe);
+    const { fun } = window; // the real enemies would stop a scripted walk; one is put back below
+    fun.enemies.clear();
+    const draw = fun.pipe.render.bind(fun.pipe);
     let clock = 12, on = false;
     fun.pipe.render = (...a) => { if (on) draw(...a); };
     /** Walks towards (x, z) for up to `s` seconds, or just waits. Only the last frame is drawn, and only if asked. */
@@ -42,14 +44,14 @@ await go(0.5);
 ok('all lamps start dark', (await state()).lit.every((v) => v < 0.05), JSON.stringify(await state()));
 ok('Barnaby shows he has news', (await bubble()) === '…', await bubble());
 await picture('1-start');
-await go(3, -5.6, 3.9, { stop: 0.2 });
+await go(3, -3.2, -0.6, { stop: 0.2 });
 ok('his name shows up close', (await bubble()).includes('Barnaby'), await bubble());
 await page.keyboard.press('t');
 await go(0.5);
 await picture('2-talk', 0.6);
 const asked = await listen();
 ok('he asks for help', asked.length === 3 && (await state()).step === 1, JSON.stringify([asked, await state()]));
-await go(1.2, -9.4, 5.0);
+await go(3, -9.4, 5.0);
 await picture('3-kindling', 0.6);
 await go(2);
 ok('the first lamp catches', (await state()).found.length === 1, JSON.stringify(await state()));
@@ -80,8 +82,8 @@ await go(2);
 ok('all four lamps burn', (await state()).lit.slice(0, 4).every((v) => v > 0.9), JSON.stringify([await state(), await page.evaluate(() => window.fun.hero.pos)]));
 await picture('5-last-lamp');
 await go(4, -34, 2);
-await go(10, -9, 3.6);
-await go(1.5, -6.2, 3.4, { stop: 0.2 });
+await go(10, -9, 3.2);
+await go(3, -3.4, -0.4, { stop: 0.2 });
 const told = await listen();
 ok('he tells of Maren and asks for a light', told.length === 3, JSON.stringify(told));
 await go(0.7);
