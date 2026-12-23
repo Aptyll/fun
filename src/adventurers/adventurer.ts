@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { ClassId } from '../classes/who';
+import type { Boss } from '../boss/boss';
 import type { Enemy } from '../enemies/enemy';
 import type { Combat, Hit, Prey } from '../game/combat';
 import { fierceness, toughness } from '../game/difficulty';
@@ -11,6 +12,7 @@ import { type Emote, Gestures } from '../hero/gestures';
 import type { Move } from '../hero/moves';
 import type { Answer, Leader, Member } from '../party/party';
 import type { Person } from '../social/social';
+import type { Telegraphs } from '../world/telegraph';
 import type { Role } from './cast';
 import type { Place } from './places';
 import type { Roads, Spot } from './roads';
@@ -19,19 +21,25 @@ import { Walker } from './walker';
 
 /** What an adventurer sees of the world, handed in every frame by the one who keeps them all. */
 export interface Scene {
-  fight: Combat; roads: Roads;
+  fight: Combat; roads: Roads; warnings: Telegraphs;
+  /** Ways for whoever goes with the hero: also where the others never go, such as a boss's yard. */ trails: Roads;
+  /** Something stands in the way that was not there when the ways were drawn. */ redraw(): void;
   hero: { pos: THREE.Vector3; down: boolean; level: number };
   /** Enemies that are awake. */ foes: readonly Enemy[];
+  /** The boss, while it fights. Only companions take part in that. */ boss: Boss | null;
   /** Everybody's bodies, to walk around. */ others: readonly Adventurer[];
   /** Says something about a topic, in their own words. */ tell(who: Adventurer, topic: 'greet' | 'idle' | 'fight' | 'won' | 'hurt' | 'fell' | 'helped' | 'level' | 'bye' | 'weather'): void;
   emote(who: Adventurer, e: Emote): void;
   rnd(): number;
 }
 
+type Foe = Enemy | Boss;
+const after = (f: Foe): unknown => ('foe' in f ? f.foe : f.target);
+
 type Goal =
   | { do: 'go'; place: Place; path: Spot[]; pace: number }
   | { do: 'stay'; place: Place; until: number; sat: boolean }
-  | { do: 'fight'; foe: Enemy; from: Spot; next: number; back: boolean }
+  | { do: 'fight'; foe: Foe; from: Spot; next: number; back: boolean }
   | { do: 'leave'; path: Spot[]; pace: number };
 
 const want = new THREE.Vector3(), way = new THREE.Vector3();
@@ -60,6 +68,10 @@ export class Adventurer implements Prey, Person {
   private goal: Goal | null = null;
   private clock = 0; private fellAt = 0; private hurtSaid = -99; private greeted = -999; private mood = 0;
   private attended = false; private stuck = 0; private rests = 0; private lastPlace: Place | null = null;
+  /** Fights won at the hero's side since they last asked to come along. */
+  shared = 0;
+  /** Has asked, and stands there for the answer. */
+  asking = false;
   private asks = 0; // moment from which they may ask to come along
 
   constructor(readonly role: Role, private s: Scene, seed: number) {
@@ -68,7 +80,7 @@ export class Adventurer implements Prey, Person {
     this.walker.onLand = (m) => this.land(m);
     const me = this;
     this.member = {
-      id: role.id, name: role.name, classId: role.classId, pos: this.pos,
+      id: role.id, name: role.name, classId: role.classId, face: role.id, pos: this.pos,
       get level() { return me.level; }, get health() { return me.health.current; }, get maxHealth() { return me.health.max; }, get down() { return me.down; },
       consider: () => me.consider(), join: (l) => me.join(l), leave: () => me.leave(), lift: () => { if (me.down) me.rise(); }, refused: (how) => { me.asks = me.clock + RULES[how]; },
     };
@@ -109,7 +121,7 @@ export class Adventurer implements Prey, Person {
     if (warm < 0.25) return { yes: warm + swing > 0.25, reason: 'alone' };
     return { yes: warm + swing > 0.35, reason: 'mood' };
   }
-  join(leader: Leader) { this.leader = leader; this.goal = null; }
+  join(leader: Leader) { this.leader = leader; this.goal = null; this.shared = 0; }
   leave() { this.leader = null; this.goal = null; this.asks = this.clock + RULES.ignored; }
   /** They may ask to come along now. */
   get willing() { return !this.leader && this.clock > this.asks && this.consider().yes; }
@@ -122,24 +134,25 @@ export class Adventurer implements Prey, Person {
     if (hit.fatal) { this.gestures.stop(); this.walker.push(hit.shove); this.walker.begin('fall'); this.fellAt = this.clock; this.goal = null; this.s.tell(this, 'fell'); return; }
     if (hit.power > 1.4) { this.walker.push(hit.shove); this.walker.begin('hit'); }
     if (this.health.ratio < 0.35 && this.clock - this.hurtSaid > 30) { this.hurtSaid = this.clock; this.s.tell(this, 'hurt'); }
-    const from = hit.from as Enemy | null;
-    if (from?.side === 'enemy' && this.goal?.do !== 'fight' && this.s.foes.includes(from)) this.engage(from);
+    const from = hit.from as Foe | null;
+    if (from?.side === 'enemy' && this.goal?.do !== 'fight' && (this.s.foes.includes(from as Enemy) || (this.leader && from === this.s.boss))) this.engage(from);
   }
   private rise() { this.walker.begin('rise'); this.health.heal(this.health.max * RULES.risen); }
 
   // --- fighting
 
-  private engage(foe: Enemy) { this.gestures.stop(); this.goal = { do: 'fight', foe, from: { x: this.pos.x, z: this.pos.z }, next: 0.2 + this.s.rnd() * 0.5, back: false }; }
+  private engage(foe: Foe) { this.gestures.stop(); this.goal = { do: 'fight', foe, from: { x: this.pos.x, z: this.pos.z }, next: 0.2 + this.s.rnd() * 0.5, back: false }; }
 
   /** A foe worth walking up to: near, awake, and not beyond what they dare. */
-  private threat(): Enemy | null {
-    const { foes, hero } = this.s;
-    let best: Enemy | null = null, least: number = RULES.notice;
+  private threat(): Foe | null {
+    const { foes, hero, boss } = this.s;
+    let best: Foe | null = null, least: number = RULES.notice;
     for (const e of foes) {
       const d = far(e.pos, this.pos), mine = (e.target as unknown) === this;
       if (d >= least || !e.hunting || (!mine && !this.leader && this.role.temper.bold < 0.25) || (!mine && far(e.pos, hero.pos) > RULES.notice)) continue;
       least = d; best = e;
     }
+    if (!best && this.leader && boss && !hero.down && far(boss.pos, hero.pos) < RULES.leash && far(this.pos, hero.pos) < RULES.leash) best = boss; // small ones first, or they gather on the player
     return best;
   }
 
@@ -159,13 +172,20 @@ export class Adventurer implements Prey, Person {
   update(dt: number, t: number, near: boolean) {
     this.clock += dt; this.mood += dt * 0.012;
     if (this.down) {
-      if (this.walker.down && this.clock - this.fellAt > RULES.rest && !this.s.foes.some((e) => e.hunting && far(e.pos, this.pos) < 14)) this.rise();
+      if (this.walker.down && this.clock - this.fellAt > RULES.rest && !(this.s.boss && this.leader) && !this.s.foes.some((e) => e.hunting && far(e.pos, this.pos) < 14)) this.rise();
       this.step(dt, t, want.set(0, 0, 0), null, near);
       return;
     }
     if (!this.fighting) { this.health.heal(this.health.max * 0.03 * dt); const foe = this.bound || this.walker.move ? null : this.threat(); if (foe) { this.engage(foe); if (this.s.rnd() < 0.5) this.s.tell(this, 'fight'); } }
     const { hero } = this.s, d = far(hero.pos, this.pos);
     if (this.attended && !this.fighting) { this.step(dt, t, want.set(0, 0, 0), this.bound ? this.bound.heading : toward(this.pos, hero.pos), near); return; }
+    if (!this.bound && this.walker.free && this.dodge()) {
+      if (this.goal?.do === 'fight') this.goal.next = Math.min(this.goal.next, 0.1); // and back in as soon as it has landed
+      this.gestures.stop();
+      this.step(dt, t, want, this.goal?.do === 'fight' ? toward(this.pos, this.goal.foe.pos) : null, near);
+      return;
+    }
+    if (this.asking && !this.fighting) { this.step(dt, t, want.set(0, 0, 0), toward(this.pos, hero.pos), near); return; }
     this.meet(d);
     if (!this.goal && !this.leader && this.clock > this.think) { this.decide(); this.think = this.clock + 1.5 + this.s.rnd(); } // without a way they stand and wonder for a moment
     const g = this.goal;
@@ -189,6 +209,7 @@ export class Adventurer implements Prey, Person {
   private pause(seconds: number) { this.halt = this.clock + seconds; }
 
   private decide() {
+    if (!this.places.length && this.onGone) { this.goal = this.off(); return; } // a land they only came to with the player
     if (this.bound) { this.goal = { do: 'stay', place: this.bound, until: Infinity, sat: false }; return; }
     this.goal = this.rests > 0 && this.onGone && this.s.rnd() < 0.18 * this.rests ? this.off() : this.on();
   }
@@ -250,18 +271,43 @@ export class Adventurer implements Prey, Person {
     const party = this.s.others.filter((o) => o.leader), n = party.indexOf(this), d = far(l.pos, this.pos);
     if (d > 38) { const back = toward(l.pos, this.pos) + n * 0.5; this.walker.place(l.pos.x + Math.sin(back) * 18, l.pos.z + Math.cos(back) * 18, back + Math.PI); }
     // each keeps to their own side of the way, so they walk as a group and not in a line
-    const keep = 2.4 + n * 0.7, a = toward(this.pos, l.pos);
+    const keep = 2.9 + n * 0.6, // out of arm's reach, or a name to talk to would hang over the player all the way
+       a = toward(this.pos, l.pos);
     if (d < keep + 0.4 || (d < keep + 1.6 && Math.hypot(this.vel.x, this.vel.z) < 0.4)) { this.step(dt, t, want.set(0, 0, 0), null, near); this.trail = []; return; }
     let to: Spot = l.pos;
-    if (d > 7) { if (!this.trail.length || this.clock > this.replan) { this.trail = this.s.roads.find(this.pos, l.pos); this.replan = this.clock + 1.2; } while (this.trail.length > 1 && far(this.trail[0], this.pos) < 0.8) this.trail.shift(); to = this.trail[0] ?? l.pos; }
+    if (d > 7) to = this.way(l.pos);
     const go = d > 7 ? toward(this.pos, to) : a + (n - 1) * 0.25, pace = Math.min(RULES.haste, 1 + (d - keep) * 2.4);
     this.step(dt, t, want.set(Math.sin(go) * pace, 0, Math.cos(go) * pace), null, near);
   }
-  private trail: Spot[] = []; private replan = 0;
+  /** The next corner on the way to `to`, thought over again every second or so. */
+  private way(to: Spot): Spot {
+    if (!this.trail.length || this.clock > this.replan) { this.trail = (this.leader ? this.s.trails : this.s.roads).find(this.pos, to); this.replan = this.clock + 1.2; }
+    while (this.trail.length > 1 && far(this.trail[0], this.pos) < 0.8) this.trail.shift();
+    return this.trail[0] ?? to;
+  }
+  private trail: Spot[] = []; private replan = 0; private held = 0; private aside = 0; private slant = 1;
+
+  /** Sets `want` to the shortest way out of a marked place. Some marks they see too late, the bold more often than the careful. */
+  private dodge() {
+    for (const w of this.s.warnings.over(this.pos, 0.45, RULES.react)) {
+      if (!this.seenMarks.has(w)) this.seenMarks.set(w, this.s.rnd() > 0.15 + this.role.temper.bold * 0.3);
+      if (!this.seenMarks.get(w)) continue;
+      const x = this.pos.x - w.at.x, z = this.pos.z - w.at.z, r = Math.hypot(x, z), { size } = w;
+      let a = r > 0.05 ? Math.atan2(x, z) : this.walker.heading + Math.PI;
+      if (size.shape === 'lane') { const s = Math.sin(w.heading), c = Math.cos(w.heading), side = c * x - s * z; a = w.heading + (side < 0 ? -Math.PI / 2 : Math.PI / 2); }
+      else if (size.shape === 'fan' && size.arc < 1.7) { const off = wrap(a - w.heading); if (r * Math.sin(Math.max(0, size.arc - Math.abs(off))) < size.radius - r) a += off < 0 ? -Math.PI / 2 : Math.PI / 2; }
+      else if (size.shape === 'fan' && size.from && r - size.from < size.radius - r) a += Math.PI; // the free middle is nearer
+      want.set(Math.sin(a), 0, Math.cos(a)).multiplyScalar(RULES.run);
+      return true;
+    }
+    return false;
+  }
+  private seenMarks = new WeakMap<object, boolean>();
 
   /** In for a blow or two, then out of reach while the foe answers. Someone hurt keeps further back. */
   private battle(g: Goal & { do: 'fight' }, dt: number, t: number, near: boolean) {
     const { rnd } = this.s, home = this.leader ? this.leader.pos : g.from;
+    if (this.leader && far(this.pos, home) > RULES.leash + 6) { this.goal = null; this.follow(this.leader, dt, t, near); return; } // the player went on
     if (!g.foe.hunting || far(g.foe.pos, home) > RULES.leash) {
       const next = this.threat();
       if (next && far(next.pos, home) < RULES.leash) g.foe = next;
@@ -271,10 +317,10 @@ export class Adventurer implements Prey, Person {
     g.next -= dt;
     want.set(0, 0, 0);
     if (this.walker.free) {
-      const hold = (shy ? 6 : 3.6), hunted = (foe.target as unknown) === this && foe.attacking;
+      const hold = (shy ? 6 : 3.6), hunted = after(foe) === this && foe.attacking;
       if (g.next <= 0 && !shy && !hunted) {
         if (gap < 1.7) { this.walker.swing(a, gap); g.next = rnd() < 0.45 ? 0.15 : 0.9 + rnd() * 1.1; g.back = g.next > 0.5; }
-        else want.set(Math.sin(a), 0, Math.cos(a)).multiplyScalar(gap > 4 ? RULES.run : 4.2);
+        else { const to = gap > 6 ? toward(this.pos, this.way(foe.pos)) : a; want.set(Math.sin(to), 0, Math.cos(to)).multiplyScalar(gap > 4 ? RULES.run : 4.2); }
       } else if (g.back || shy || hunted) {
         // back and around, watching it
         const round = Math.sin(this.mood * 60 + this.level) > 0 ? 1 : -1, out = gap < hold ? 1 : 0;
@@ -286,13 +332,19 @@ export class Adventurer implements Prey, Person {
   }
 
   private step(dt: number, t: number, go: THREE.Vector3, face: number | null, near: boolean) {
-    const bodies = [], { hero, others, foes } = this.s;
+    const bodies = [], { hero, others, foes, boss } = this.s;
     // out of the player's way before they bump into each other: to the side, not backwards
     const x = this.pos.x - hero.pos.x, z = this.pos.z - hero.pos.z, d = Math.hypot(x, z);
     if (d < 1.25 && d > 1e-3 && !this.down && !hero.down) { const k = (1.25 - d) * 3.2; if (!this.gestures.now || d < 0.7) { go.x += (x / d) * k; go.z += (z / d) * k; } }
     for (const o of others) if (o !== this && !o.gone && !o.down && Math.abs(o.pos.x - this.pos.x) < 2) bodies.push({ x: o.pos.x, z: o.pos.z, r: 0.4 });
     for (const e of foes) if (Math.abs(e.pos.x - this.pos.x) < 3) bodies.push({ x: e.pos.x, z: e.pos.z, r: e.radius });
+    if (boss) bodies.push({ x: boss.pos.x, z: boss.pos.z, r: boss.radius });
+    if (this.clock < this.aside) { const a = Math.atan2(go.x, go.z) + this.slant * 1.3, v = go.length(); go.set(Math.sin(a) * v, 0, Math.cos(a) * v); }
     this.gestures.update(dt);
+    const { x: x0, z: z0 } = this.pos, wish = this.walker.free && (this.leader || this.fighting) ? go.length() : 0;
     this.walker.update(dt, t, go, face, bodies, near);
+    // held up on the way to a fight or to the player: round it, to one side or the other
+    this.held = wish > 1.5 && far(this.pos, { x: x0, z: z0 }) < 0.25 * wish * dt ? this.held + dt : Math.max(0, this.held - dt * 2);
+    if (this.held > 0.7) { this.held = 0; this.aside = this.clock + 0.7; this.slant = this.s.rnd() < 0.5 ? 1 : -1; this.trail = []; this.s.redraw(); }
   }
 }

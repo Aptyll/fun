@@ -84,7 +84,7 @@ export default {
     fight.on('hit', (h) => { if (h.from === b) hits.push(h); });
     e.rouse(0, true); for (let i = 0; i < 40; i++) enemies.update(1 / 30, 950 + i / 30);
     e.health.max = e.health.current = 1e5;
-    let at = 960; wait(40, () => enemies.update(1 / 30, (at += 1 / 30)));
+    let at = 960; wait(40, () => { at += 1 / 30; fun.warnings.update(at); enemies.update(1 / 30, at); });
     if (hits.length < 4) return `Bram struck ${hits.length} times in 40 seconds`;
     const most = Math.max(...hits.map((h) => h.damage));
     if (most > 12 * 0.25 * 3) return `One blow dealt ${most.toFixed(1)}`;
@@ -108,5 +108,59 @@ export default {
     if (!Number.isFinite(b.member.health + b.member.maxHealth)) return 'The frame has no health to show';
     party.dismiss(b.member); wait(1);
     if (b.leader) return 'Bram still follows';
+  }),
+  'the menu asks someone along and sends them off again, but never a stranger': folk(async ({ A, put, empty, begin, wait, hero, party, social }) => {
+    await begin(false, 0, 0);
+    const offers = (a) => social.actions(a).map((o) => o.label), pick = (a, l) => { social.actions(a).find((o) => o.label === l).run(); wait(2, () => party.update(1 / 30)); };
+    if (offers(A.find('tobin')).includes('Invite to party')) return 'The traveller whose name nobody knows can be invited';
+    await begin(true, 0, 3); empty();
+    const b = put('bram', 1, 2); b.grow(hero.forms.level); b.mood = b.rests = 0;
+    pick(b, 'Invite to party');
+    if (!party.has('bram')) return `Bram said no, though he is in a good mood (${JSON.stringify(b.consider())}, level ${b.level}, the hero ${hero.forms.level})`;
+    if (offers(b).includes('Invite to party')) return 'A companion can be invited again';
+    pick(b, 'Remove from party');
+    if (party.has('bram') || b.leader) return 'Bram could not be sent off';
+  }),
+  'someone asks to come along after two fights side by side, in a quiet moment, and not again soon': folk(async ({ A, put, empty, begin, wait, hero, party, enemies, fight }) => {
+    await begin(true, 0, 3); empty();
+    hero.place(-20, 5, 0);
+    const b = put('bram', -22, 5); b.grow(hero.forms.level); b.mood = b.asks = b.shared = b.rests = 0;
+    const won = () => { const e = enemies.spawn('scrapjaw', -21, 4); fight.strike(e, { from: b, damage: 1, kind: 'test' }); fight.strike(e, { from: hero, damage: 1e6, kind: 'test' }); enemies.clear(); b.goal = null; b.pos.set(-22, 0, 5); };
+    A.quiet = 0; won(); wait(4);
+    if (party.asking) return 'He asked after a single fight';
+    won(); wait(4);
+    if (party.asking?.who.id !== 'bram') return `Nobody asked (${b.shared} fights shared, he ${b.willing ? 'would' : 'would not'}, ${JSON.stringify(b.consider())})`;
+    party.answer(false); won(); won(); wait(20);
+    if (party.asking) return 'He asked again right after a no';
+  }),
+  'companions fight a boss at the side of the player, strangers do not': folk(async ({ put, empty, begin, wait, hero, party, fight, THREE }) => {
+    await begin(true, 0, 3); empty();
+    const { boss, warnings, combat } = fun, still = new THREE.Vector3(), did = {};
+    await boss.load();
+    const b = boss.now;
+    if (b.state === 'calm') return;
+    fight.on('hit', (h) => { if (h.target === b && h.from?.role) did[h.from.id] = (did[h.from.id] ?? 0) + 1; });
+    hero.stats.set('check', { add: { health: 1e5 } }); hero.place(b.pos.x + 4, b.pos.z + 1, 0); hero.health.heal(1e6);
+    for (const [id, x] of [['bram', 5], ['pip', 6]]) { const a = put(id, b.pos.x + x, b.pos.z - 1); a.grow(12); a.health.heal(1e6); a.places = []; }
+    party.take(fun.adventurers.find('bram').member);
+    fight.strike(b, { from: hero, damage: 1, kind: 'test' });
+    let t = 4000; wait(40, () => { t += 1 / 30; fun.U.uTime.value = t; hero.update(1 / 30, t, still); combat.update(1 / 30, t); warnings.update(t); boss.update(1 / 30, t); });
+    hero.place(-1, 1, 0); hero.stats.set('check', {}); b.leave();
+    for (let i = 0; i < 1500 && b.state !== 'asleep'; i++) { t += 1 / 30; boss.update(1 / 30, t); }
+    if ((did.bram ?? 0) < 6) return `Bram struck it ${did.bram ?? 0} times in 40 seconds`;
+    if (did.pip) return 'Pip fought it too, without being in the party';
+  }),
+  'companions come along to another land, and find their way home from there': folk(async ({ A, put, empty, begin, wait, hero, party, far }) => {
+    await begin(true, 0, 3); empty();
+    const b = put('bram', 1, 2); b.grow(hero.forms.level);
+    party.take(b.member);
+    try {
+      await fun.travel('moonwater');
+      if (!A.here.includes(b) || far(b, hero) > 5) return 'Bram stayed behind';
+      wait(3);
+      if (A.here.length > 1) return `${A.here.length - 1} others came along uninvited`;
+      party.dismiss(b.member); hero.place(hero.pos.x - 14, hero.pos.z, 0); wait(8);
+      if (b.doing !== 'leave' && A.here.includes(b)) return `Sent off far from home, Bram has nothing to do (${b.doing})`;
+    } finally { await fun.travel('autumn'); }
   }),
 };

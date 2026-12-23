@@ -14,6 +14,9 @@ Twelve people are described in `cast.ts`. Four are used. More of them is not bet
 ## Rules
 
 - They never follow you, unless they are in your party.
+- They ask to come along only after two fights won beside you, in a quiet moment, and nobody asks again for ten minutes.
+- As companions they fight a boss with you. On their own they leave it alone.
+- They step out of marked ground, but see some marks too late.
 - They take no loot, open no chest, do no quest step and stay out of a boss's yard.
 - One blow does a quarter of what a hero of their level does with the first sword.
 - A fallen one gets up once no enemy near is awake.
@@ -34,7 +37,7 @@ Names above heads and speech come from [SOCIAL.md](SOCIAL.md), invitations and f
 
 **A new land:** add its places to `LANDS` in `places.ts`. A place must be reachable on foot; the check `they walk the roads without getting stuck` tells you.
 
-**A new person:** add a line to `CAST`, and their words in `src/social/`.
+**A new person:** add a line to `CAST`, their words in `src/social/`, and make their picture with `python3 tools/blender/party.py --people`.
 
 ## Testing
 

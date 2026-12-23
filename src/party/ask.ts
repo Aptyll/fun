@@ -2,6 +2,7 @@ import { sounds } from '../audio/sounds';
 import { CLASSES } from '../classes/classes';
 import type { Input } from '../input/input';
 import '../input/hints'; // <button-hint> shows the player's key, or the controller's button
+import '../ui/frame';
 import { face } from './frames';
 import type { Party } from './party';
 
@@ -15,6 +16,7 @@ export class AskCard {
   /** `taken`: the talk button already has something to do here, so on a controller it does not also say yes. */
   constructor(private party: Party, private input: Input, private taken: () => boolean, before: Element) {
     this.root.id = 'asks';
+    this.root.className = 'ui-frame';
     this.root.setAttribute('role', 'status');
     before.before(this.root);
     this.root.addEventListener('pointerdown', (e) => e.stopPropagation());

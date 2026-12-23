@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../../game/difficulty';
 import { lakeDist } from '../../maps/bellfrost/plan';
-import type { Fighter, Hit } from '../../game/combat';
+import type { Fighter, Hit, Prey } from '../../game/combat';
 import { floorAt, glide } from '../../game/ground';
 import { Health } from '../../game/health';
 import { found } from '../../props/found';
@@ -29,7 +29,7 @@ const FREED = 'boss/bellwether';
 type State = 'asleep' | 'wake' | 'ready' | 'move' | 'run' | 'shift' | 'leave' | 'calm';
 interface Snowball extends Ball { row: Row; vx: number; vz: number; fighter: Fighter; pool: Light; drop: number }
 /** A line of snowballs that rolls over the lake together. It hits once. */
-interface Row { wait: number; hit: boolean; told: boolean }
+interface Row { wait: number; hit: Set<Prey>; told: boolean }
 interface Break extends Hole { warn: Telegraph | null; block: { x: number; z: number; r: number } }
 
 /**
@@ -53,7 +53,7 @@ export class Bellwether extends Boss<ClipName> {
   private look: [number, number] = [0, 0];
   private rest = 0; private lastMove = ''; private again = 0; private behind = 0; private did: Partial<Record<MoveName, number>> = {}; private way = 1; private away = 0; private sinceStorm = 0;
   private storm = false; private hidden = false;
-  private runs = 0; private ran = 0; private struck = false; private lane: Telegraph | null = null;
+  private runs = 0; private ran = 0; private readonly struck = new Set<Prey>(); private lane: Telegraph | null = null;
   private crust = BELL.crust; private tapped = 0; private rang = -99; private listening = false;
   private shake = 0; private wary = false; private gone = false; private settling = false; private roam = 0; private lying = false; private lastT = 0;
   /** Its head and its hind quarters are solid too. */
@@ -135,7 +135,7 @@ export class Bellwether extends Boss<ClipName> {
 
   private regrow() { this.crust = BELL.crust; }
 
-  private strike(kind: keyof typeof DAMAGE, push: number, power: number) { return this.blow(kind, DAMAGE[kind], push, power); }
+  private strike(kind: keyof typeof DAMAGE, push: number, power: number, who?: Prey) { return this.blow(kind, DAMAGE[kind], push, power, who); }
 
   // ------------------------------------------------------------ the ice
 
@@ -152,7 +152,7 @@ export class Bellwether extends Boss<ClipName> {
   }
 
   private melt(dt: number) {
-    const { hero, fx } = this.s;
+    const { fx } = this.s;
     this.holes = this.holes.filter((h) => {
       if (h.stage < 1) {
         if (!h.warn) return this.fighting;
@@ -163,7 +163,7 @@ export class Bellwether extends Boss<ClipName> {
         fx.billow(h.at, HOLE.radius, 10, DRIFT);
         fx.impact(h.at.clone().setY(h.at.y + 0.2), { surface: 'arcane', tint: ICE, dir: V(0, 1, 0), power: 1.3, floor: h.at.y });
         fx.jolt(V(0, -1.2, 0)); this.tell('blow', 'crack', h.at);
-        if (h.warn.covers(hero.pos, 0.15)) this.strike('crack', 7, 1.45);
+        for (const p of this.under(h.warn, 0.15)) this.strike('crack', 7, 1.45, p);
         BLOCKERS.push(h.block);
         return true;
       }
@@ -180,8 +180,8 @@ export class Bellwether extends Boss<ClipName> {
 
   /** A row of snowballs, with one gap to slip through near the hero. Any blow bursts a ball. */
   private row(wait: number, last: { gap: number }) {
-    const { hero, fight } = this.s, a = Math.atan2(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z), dx = Math.sin(a), dz = Math.cos(a), { side, apart, radius, speed } = SNOWBALL;
-    const row: Row = { wait, hit: false, told: false };
+    const { fight } = this.s, { foe } = this, a = Math.atan2(foe.pos.x - this.pos.x, foe.pos.z - this.pos.z), dx = Math.sin(a), dz = Math.cos(a), { side, apart, radius, speed } = SNOWBALL;
+    const row: Row = { wait, hit: new Set(), told: false };
     // the gap lies two or three steps aside, not where the hero stands already, and never where the last one was
     let gap = 0;
     for (let n = 0; n < 12; n++) { gap = (rnd() < 0.5 ? -1 : 1) * (1 + Math.floor(rnd() * 2)) + (rnd() < 0.5 ? 0 : -1); if (gap !== last.gap) break; }
@@ -211,7 +211,7 @@ export class Bellwether extends Boss<ClipName> {
   }
 
   private roll(dt: number) {
-    const { hero } = this.s, { radius } = SNOWBALL, axis = V();
+    const { radius } = SNOWBALL, axis = V();
     for (const b of [...this.balls]) {
       const ground = floorAt(b.at.x, b.at.z);
       b.size = Math.min(radius, b.size + dt * 2.4);
@@ -223,9 +223,10 @@ export class Bellwether extends Boss<ClipName> {
       b.at.x += b.vx * dt; b.at.z += b.vz * dt;
       b.turn.premultiply(new THREE.Quaternion().setFromAxisAngle(axis.set(b.vz, 0, -b.vx).normalize(), (Math.hypot(b.vx, b.vz) * dt) / radius));
       if (rnd() < dt * 3) this.s.fx.billow(b.at.clone().setY(ground), 0.4, 2, DRIFT);
-      if (!b.row.hit && !hero.down && Math.hypot(b.at.x - hero.pos.x, b.at.z - hero.pos.z) < radius + 0.22) {
-        const hit = this.strike('snowball', 6, 1.2);
-        if (hit) { b.row.hit = true; this.burst(b); }
+      const met = this.prey.filter((p) => !b.row.hit.has(p) && !p.down && Math.hypot(b.at.x - p.pos.x, b.at.z - p.pos.z) < radius + 0.22);
+      if (met.length) {
+        for (const p of met) if (this.strike('snowball', 6, 1.2, p)) b.row.hit.add(p);
+        if (met.some((p) => b.row.hit.has(p))) this.burst(b);
         continue;
       }
       if (lakeDist(b.at.x, b.at.z) > 1.4 || Math.hypot(b.at.x - arena.x, b.at.z - arena.z) > arena.r + 5) this.burst(b);
@@ -248,16 +249,16 @@ export class Bellwether extends Boss<ClipName> {
       speed, follow: () => { if (this.act!.t < 0.72) { this.face(5.2); w.at.copy(this.at(0, 0)); w.heading = this.heading; } },
       cues: [[BLOW.butt, () => {
         this.thud(this.at(0, 2.2), 1.4, 1.5); this.tell('blow', 'butt', this.at(0, 2.4));
-        if (w.covers(this.s.hero.pos, 0.2)) this.strike('butt', 13, 1.8);
+        for (const p of this.under(w, 0.2)) this.strike('butt', 13, 1.8, p);
       }]],
     });
   }
 
   /** Leaps to where the hero stands. The ice there cannot take it. */
   private pounce() {
-    const { speed, cracks } = PLAN[this.part], { hero } = this.s, w = this.warn({ shape: 'circle', radius: 2.5 }, hero.pos, BLOW.land / speed), start = V();
+    const { speed, cracks } = PLAN[this.part], { foe } = this, w = this.warn({ shape: 'circle', radius: 2.5 }, foe.pos, BLOW.land / speed), start = V();
     const aim = () => {
-      const to = hero.pos.clone(), off = Math.hypot(to.x - arena.x, to.z - arena.z), most = arena.r - 1;
+      const to = foe.pos.clone(), off = Math.hypot(to.x - arena.x, to.z - arena.z), most = arena.r - 1;
       if (off > most) to.set(arena.x + ((to.x - arena.x) / off) * most, 0, arena.z + ((to.z - arena.z) / off) * most);
       w.at.copy(to.setY(floorAt(to.x, to.z)));
     };
@@ -276,9 +277,9 @@ export class Bellwether extends Boss<ClipName> {
         this.body.plant(this.pos, this.heading);
         this.thud(this.pos, 2.6, 2); this.tell('blow', 'land', this.pos);
         for (const h of this.holes) if (Math.hypot(h.at.x - this.pos.x, h.at.z - this.pos.z) < 2.4) this.freeze(h);
-        if (w.covers(hero.pos, 0.2)) this.strike('pounce', 11, 1.8);
+        for (const p of this.under(w, 0.2)) this.strike('pounce', 11, 1.8, p);
         // cracks run out from where it came down, one of them towards the hero
-        const a = Math.atan2(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z), far = clamp(this.near(this.pos), 2.7, 4.6);
+        const a = Math.atan2(foe.pos.x - this.pos.x, foe.pos.z - this.pos.z), far = clamp(this.near(this.pos, foe), 2.7, 4.6);
         for (let i = 0; i < cracks; i++) { const b = a + (i * 6.283) / cracks + (i ? (rnd() - 0.5) * 0.7 : 0), d = i ? 2.7 + rnd() * 2 : far; this.crack(this.pos.x + Math.sin(b) * d, this.pos.z + Math.cos(b) * d, 0.12 + i * 0.12); }
       }]],
     });
@@ -291,7 +292,7 @@ export class Bellwether extends Boss<ClipName> {
     const speed = Math.min(1.1, PLAN[this.part].speed), w = this.warn({ shape: 'fan', radius: 4.3, arc: 0.95 }, this.pos, BLOW.kick / speed, this.heading + Math.PI);
     this.play('kick', { speed, cues: [[BLOW.kick, () => {
       this.s.fx.billow(this.at(0, -2.8), 1.6, 12, DRIFT); this.s.fx.jolt(V(0.8, -0.8, 0)); this.tell('blow', 'kick', this.at(0, -2.6));
-      if (w.covers(this.s.hero.pos, 0.2)) this.strike('kick', 12, 1.6);
+      for (const p of this.under(w, 0.2)) this.strike('kick', 12, 1.6, p);
     }]] });
   }
 
@@ -305,18 +306,18 @@ export class Bellwether extends Boss<ClipName> {
     this.lane = w; this.state = 'move';
     this.play('brace', {
       speed: pace, end: BLOW.brace, follow: () => { if (this.act!.t < 0.72) this.face(6.5); w.at.copy(this.pos); w.heading = this.heading; w.size.length = this.reachOut() + 1.2; },
-      then: () => { this.state = 'run'; this.struck = false; this.ran = this.reachOut(); this.act = null; this.ease(0.1); this.s.fx.billow(this.at(0, -1), 2, 16, DRIFT); this.tell('blow', 'run', this.pos); },
+      then: () => { this.state = 'run'; this.struck.clear(); this.ran = this.reachOut(); this.act = null; this.ease(0.1); this.s.fx.billow(this.at(0, -1), 2, 16, DRIFT); this.tell('blow', 'run', this.pos); },
     });
   }
 
   private race(dt: number) {
-    const { hero, fx } = this.s;
+    const { fx } = this.s;
     this.vel.set(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(PACE.run);
     this.pos.addScaledVector(this.vel, dt);
     this.ran -= PACE.run * dt;
     if (rnd() < dt * 40) fx.billow(this.at((rnd() - 0.5) * 1.6, -1), 0.9, 3, DRIFT);
     const nose = this.at(0, 1.2);
-    if (!this.struck && Math.min(this.near(this.pos), this.near(nose)) < 1.75 && this.lane!.covers(hero.pos, 0.3)) { this.struck = true; this.strike('run', 13, 1.9); }
+    for (const p of this.under(this.lane!, 0.3)) if (!this.struck.has(p) && Math.min(this.near(this.pos, p), this.near(nose, p)) < 1.75) { this.struck.add(p); this.strike('run', 13, 1.9, p); }
     const hole = this.holes.find((h) => h.stage >= 1 && h.stage < 1.68 && Math.hypot(h.at.x - nose.x, h.at.z - nose.z) < HOLE.radius);
     if (hole) { // its forelegs go through: a long moment with the bell down by the ice
       this.storm = false; this.runs = 0; this.vel.set(0, 0, 0); this.state = 'move'; this.shake = 1;
@@ -353,14 +354,14 @@ export class Bellwether extends Boss<ClipName> {
     for (let i = 0; i < 6; i++) this.s.fx.puff(this.at((rnd() - 0.5) * 2, (rnd() - 0.5) * 3).setY(this.pos.y + 1 + rnd() * 2), V((rnd() - 0.5) * 2, 0.6, (rnd() - 0.5) * 2), 1, 1.6, SNOW);
     this.play('skid', { end: 0.95, cues: [[0.12, () => { this.hidden = true; }]], then: () => {
       // it comes from somewhere else each time, always from well out in the white
-      const { hero } = this.s, from = Math.atan2(this.pos.x - arena.x, this.pos.z - arena.z);
+      const from = Math.atan2(this.pos.x - arena.x, this.pos.z - arena.z);
       let best = V(), most = -1;
       for (let i = 0; i < 8; i++) {
-        const a = from + 1.2 + rnd() * 3.9, p = V(arena.x + Math.sin(a) * (arena.r - 0.8), 0, arena.z + Math.cos(a) * (arena.r - 0.8)), d = Math.min(this.near(p), 9) + rnd();
+        const a = from + 1.2 + rnd() * 3.9, p = V(arena.x + Math.sin(a) * (arena.r - 0.8), 0, arena.z + Math.cos(a) * (arena.r - 0.8)), d = Math.min(this.near(p, this.foe), 9) + rnd();
         if (d > most && !this.holes.some((h) => Math.hypot(h.at.x - p.x, h.at.z - p.z) < 2.4)) { most = d; best = p; }
       }
       this.pos.set(best.x, floorAt(best.x, best.z), best.z);
-      this.heading = Math.atan2(hero.pos.x - best.x, hero.pos.z - best.z);
+      this.heading = Math.atan2(this.foe.pos.x - best.x, this.foe.pos.z - best.z);
       this.body.plant(this.pos, this.heading);
       this.hidden = false;
       this.tell('warn', 'run');
@@ -369,7 +370,7 @@ export class Bellwether extends Boss<ClipName> {
   }
 
   /** Turns to the hero, faster than it does while walking. */
-  private face(rate: number) { this.turn(this.step, this.s.hero.pos, rate); }
+  private face(rate: number) { this.turn(this.step, this.foe.pos, rate); }
   private step = 0;
 
   // ------------------------------------------------------------ the course of the fight
@@ -392,7 +393,7 @@ export class Bellwether extends Boss<ClipName> {
     this.play('stamp', { cues: [[0.5, () => this.shed(k)], [BLOW.stamp, () => {
       const { hero, fx } = this.s;
       this.thud(this.at(0, 1.4), 3.6, 1.9); this.tell('blow', 'stamp', this.pos);
-      if (this.near(this.pos) < 5) this.blow('gust', 0, 11, 1);
+      for (const p of this.prey) if (this.near(this.pos, p) < 5) this.blow('gust', 0, 11, 1, p);
       hero.health.heal(MERCY.part);
       fx.stream(this.pos.clone().setY(this.pos.y + 2.6), hero.pos.clone().setY(hero.pos.y + 1.1), GOLD);
       fx.burst(hero.pos.clone().setY(hero.pos.y + 1), GOLD, 0.7, hero.pos.y);
@@ -461,16 +462,16 @@ export class Bellwether extends Boss<ClipName> {
 
   /** Between moves it trots round the hero, now one way, now the other. */
   private think(dt: number) {
-    const { hero } = this.s, d = this.near(this.pos), P = PLAN[this.part], to = Math.atan2(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z), off = wrap(to - this.heading);
+    const { hero } = this.s, foe = this.quarry(), d = this.near(this.pos, foe), P = PLAN[this.part], to = Math.atan2(foe.pos.x - this.pos.x, foe.pos.z - this.pos.z), off = wrap(to - this.heading);
     this.rest -= dt * DIFFICULTY.bossTempo; this.sinceStorm += dt;
     this.behind = d < 3.4 && Math.abs(off) > 1.9 ? this.behind + dt : Math.max(0, this.behind - dt);
     if (hero.down) { this.walk(dt, null, 0); return; }
     // a point a little further round the circle; near the shore it turns back
-    const a = Math.atan2(this.pos.x - hero.pos.x, this.pos.z - hero.pos.z) + this.way * 0.75, go = V(hero.pos.x + Math.sin(a) * 4.8, 0, hero.pos.z + Math.cos(a) * 4.8), out = Math.hypot(go.x - arena.x, go.z - arena.z);
+    const a = Math.atan2(this.pos.x - foe.pos.x, this.pos.z - foe.pos.z) + this.way * 0.75, go = V(foe.pos.x + Math.sin(a) * 4.8, 0, foe.pos.z + Math.cos(a) * 4.8), out = Math.hypot(go.x - arena.x, go.z - arena.z);
     if (out > arena.r - 0.8) { go.set(arena.x + ((go.x - arena.x) / out) * (arena.r - 1), 0, arena.z + ((go.z - arena.z) / out) * (arena.r - 1)); if (rnd() < dt * 1.6) this.way *= -1; }
     for (const h of this.holes) { const x = go.x - h.at.x, z = go.z - h.at.z, n = Math.hypot(x, z), keep = HOLE.radius + 1.5; if (h.stage >= 0.2 && n < keep) go.add(V((x / (n || 1)) * (keep - n), 0, (z / (n || 1)) * (keep - n))); }
     const far = Math.hypot(go.x - this.pos.x, go.z - this.pos.z);
-    this.turn(dt, far > 0.8 ? { x: go.x * 0.6 + hero.pos.x * 0.4, z: go.z * 0.6 + hero.pos.z * 0.4 } : hero.pos, 2.6);
+    this.turn(dt, far > 0.8 ? { x: go.x * 0.6 + foe.pos.x * 0.4, z: go.z * 0.6 + foe.pos.z * 0.4 } : foe.pos, 2.6);
     this.walk(dt, far > 0.5 ? go : null, PACE.trot * P.speed);
     for (const h of this.holes) if (h.stage >= 1 && h.stage < 1.7) { const x = this.pos.x - h.at.x, z = this.pos.z - h.at.z, n = Math.hypot(x, z) || 1, keep = HOLE.radius + 1.0; if (n < keep) this.shiftBy((x / n) * (keep - n) * Math.min(1, dt * 6), (z / n) * (keep - n) * Math.min(1, dt * 6)); }
     if (this.behind > 0.35 && this.rest < 0.5 && this.time - (this.did.kick ?? -9) > KICK) { this.behind = 0; return this.begin('kick'); }
@@ -487,6 +488,7 @@ export class Bellwether extends Boss<ClipName> {
 
   /** Starts a move now. Also used by tools/boss.mjs to look at one move at a time. */
   begin(m: MoveName) {
+    this.spent();
     this.again = m === this.lastMove ? this.again + 1 : 0;
     this.lastMove = m; this.did[m] = this.time; this.vel.set(0, 0, 0);
     if (rnd() < 0.5) this.way *= -1;
@@ -551,7 +553,7 @@ export class Bellwether extends Boss<ClipName> {
     this.settlePose(dt);
 
     this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 10, dt);
-    const eyes = this.state === 'asleep' || this.state === 'run' ? 0 : this.act ? 0.25 : 1, yaw = wrap(Math.atan2(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z) - this.heading);
+    const eyes = this.state === 'asleep' || this.state === 'run' ? 0 : this.act ? 0.25 : 1, yaw = wrap(Math.atan2(this.foe.pos.x - this.pos.x, this.foe.pos.z - this.pos.z) - this.heading);
     this.look[0] = damp(this.look[0], far < 12 ? eyes * clamp(yaw, -1.0, 1.0) : 0, 5, dt);
     this.look[1] = damp(this.look[1], far < 12 ? eyes * clamp(0.5 - far * 0.05, -0.1, 0.4) : 0, 5, dt);
     body.step(dt, this.pos, this.heading, this.vel);
