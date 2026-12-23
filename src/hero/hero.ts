@@ -120,7 +120,7 @@ export class Hero implements Fighter {
     };
     const sheets = Object.fromEntries(Object.keys(tune).map((name) => [name, sheet(name, A.hero.geo[name], A.hero.mat, A.rig.cloth[name])]));
     for (const { cloth } of Object.values(sheets)) this.root.add(cloth.mesh);
-    this.worn = new Worn(pipe, this.root, this.rig, { plates, sheets }, { body: skinned, sheet });
+    this.worn = new Worn(pipe, this.root, this.rig, { plates, sheets }, { body: skinned, sheet, treat: (m) => { struckFlash(m, this.struck); } });
     this.trail = new SwordTrail(pipe);
     this.impact = new Impact(pipe);
     this.fire = new SpiritFire(pipe);
@@ -128,6 +128,9 @@ export class Hero implements Fighter {
     this.eyes = A.rig.eyes.map((e) => new THREE.Vector3(...e));
     this.effects.add(this.trail.mesh, this.impact.group, this.fire.group, this.waves.mesh, this.worn.halo);
   }
+
+  /** The parts gear can change. src/loot/look.ts decides how. */
+  get outfit() { return { worn: this.worn, blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; } }; }
 
   static floor(x: number, z: number) { return floorAt(x, z); }
 

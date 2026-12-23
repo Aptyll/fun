@@ -18,6 +18,8 @@ interface Piece { id: string; hides: string[]; body?: THREE.SkinnedMesh; sheets:
 export interface Bare { plates: THREE.Mesh; sheets: Record<string, Sheet> }
 export interface Tailor {
   body(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.SkinnedMesh;
+  /** Makes a new material behave like the hero's own, down to the same shader, so putting gear on never stalls the game. */
+  treat(mat: THREE.Material): void;
   sheet(name: string, geo: THREE.BufferGeometry, mat: THREE.Material, rest: Rest): Sheet;
 }
 
@@ -37,7 +39,7 @@ const restShapes = () => {
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), one = new THREE.Vector3();
 
 /** Which place on the body a look such as 'cloak-rare' belongs to, or undefined for what is not worn there. */
-export const slotOf = (look: string): WornSlot | undefined => KINDS[look.split('-')[0]];
+export const placeOf = (look: string): WornSlot | undefined => KINDS[look.split('-')[0]];
 
 export class Worn {
   /** Halo of a lantern's flame. Belongs with the see-through effects. */
@@ -81,8 +83,9 @@ export class Worn {
     const turn = (this.turns[slot] = (this.turns[slot] ?? 0) + 1);
     if (!look) { this.swap(slot); return true; }
     try {
-      const [k, rest] = await Promise.all([kit(`worn/${look}`, { abyss: true, hero: true }, 4, true), restShapes()]); // the hero's own options, so no new shader has to be built
+      const [k, rest] = await Promise.all([kit(`worn/${look}`, { abyss: true, hero: true }, 4, true), restShapes()]);
       if (this.turns[slot] !== turn) { k.mat.dispose(); if (this.asked[slot] !== look && this.on[slot]?.id !== look) forget(`worn/${look}`); return false; }
+      this.tailor.treat(k.mat);
       this.swap(slot, this.cut(slot, look, k, rest));
       return true;
     } catch (e) {
@@ -134,7 +137,7 @@ export class Worn {
   /** After the skeleton is posed: lets the charm swing. */
   update(dt: number, reset: boolean, floor: number) {
     const pools = U.uGlowMap.value !== null;
-    if (this.pools !== pools) { this.pools = pools; for (const p of Object.values(this.on)) for (const m of this.parts(p)) (m.material as THREE.Material).needsUpdate = true; } // a map with light pools needs the other shader
+    if (this.pools !== pools) { this.pools = pools; for (const m of this.root.children) if (m instanceof THREE.Mesh) m.material.needsUpdate = true; } // a map with light pools needs the other shader
     const charm = this.on.charm?.charm;
     if (!charm) return;
     const { rig, bob, was } = this, s = rig.scale, hips = rig.joints.hips.bone.matrixWorld, hook = rig.point('hips', a, ...HOOK), len = DROP * s;

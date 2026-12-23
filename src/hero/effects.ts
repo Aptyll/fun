@@ -4,8 +4,8 @@ import type { Pipeline } from '../render/pipeline';
 import { floorAt } from '../game/ground';
 
 /** Lets a material flash in the hostile colour. The returned value is the strength, 0 to 1. */
-export function struckFlash(m: THREE.Material) {
-  const flash = { value: 0 }, base = m.onBeforeCompile, key = m.customProgramCacheKey;
+export function struckFlash(m: THREE.Material, flash = { value: 0 }) {
+  const base = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = (sh, r) => {
     base.call(m, sh, r);
     sh.uniforms.uStruck = flash;
