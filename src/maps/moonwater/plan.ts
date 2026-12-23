@@ -57,7 +57,7 @@ export const CHANNEL = { u: -20, half: 0.42, v: [-52, -9.75] as P2, y: UPPER + 5
 
 export const BRIDGE = { u: -20, v: 0 };
 /** The great wheel in the canal, under the aqueduct's fall. `turning` runs from 0, still, to 1, full speed. */
-export const WHEEL = { u: -20, v: -5.2, axle: 2.6 }, turning = { value: 1 };
+export const WHEEL = { u: -20, v: -5.2, axle: 2.6 }, turning = { value: 0 };
 /** The round gate at the head of the upper stairs. */
 export const GATE = { u: -34, v: -11.1 };
 export const URNS: P2[] = [[-40.4, -5.2], [-27.6, -5.2], [-40.4, 5.4], [2.6, -6.4], [-16.7, 2.9]];

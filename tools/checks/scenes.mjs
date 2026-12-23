@@ -50,5 +50,17 @@ const inGlasswood = (run) => `(async () => { const from = fun.world.map.id; awai
 export default {
   'the opening can be watched or skipped': both('opening'),
   'the ending can be watched or skipped': inGlasswood(both('ending')),
+  'a late ending catches up with its music, and the hero still walks to the lamp': inGlasswood(`(async () => {
+    const { stage, hero } = fun, walk = (dt) => hero.update(dt, 50, stage.steer);
+    fun.stage.play(fun.scenes.ending);
+    stage.catchUp(null, 50, walk);
+    if (stage.t) return 'Without music the scene moved by itself';
+    for (let s = 1; s <= 10; s++) { stage.catchUp(s, 50, walk); if (Math.abs(stage.t - s) > 0.11) return 'At ' + s + ' s of music the scene was at ' + stage.t.toFixed(2); }
+    const late = stage.t; stage.catchUp(5, 50, walk);
+    if (stage.t !== late) return 'The scene moved although it was ahead';
+    const off = Math.hypot(hero.pos.x + 45.8, hero.pos.z - 0.4);
+    stage.finish(true);
+    return off > 0.2 ? 'The hero stopped ' + off.toFixed(1) + ' m short' : '';
+  })()`),
   'the ending leaves the glass warm': inGlasswood(`(async () => fun.U.uKindle.value.w > 0 && [[-41.4, -8], [-46.4, -9.8], [-51.6, -10], [-56, -8]].every(([x, z]) => places.layout.BLOCKERS.filter((b) => b.x === x && b.z === z).length === 1) ? '' : 'The glass went cold or the four crystals are gone')()`).replace("const why = await (async", "fun.stage.play(fun.scenes.ending); fun.stage.finish(true); const why = await (async"),
 };

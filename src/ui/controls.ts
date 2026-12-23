@@ -10,16 +10,16 @@ interface Line<U> { name: string; places?: [U, number][]; text?: string; /** Lef
 
 const WHAT: Record<KeyUse, string> = {
   up: 'Walk up', left: 'Walk left', down: 'Walk down', right: 'Walk right', walkTo: 'Walk or attack', attack: 'Attack', dodge: 'Dodge',
-  skill1: 'Ability 1', skill2: 'Ability 2', skill3: 'Ability 3', interact: 'Talk', inventory: 'Gear', map: 'Map', forms: 'Ability forms', stand: 'Stand still', mute: 'Sound off', pause: 'Pause',
+  skill1: 'Ability 1', skill2: 'Ability 2', skill3: 'Ability 3', skill4: 'Ability 4', skill5: 'Ability 5', interact: 'Talk', inventory: 'Gear', map: 'Map', forms: 'Ability forms', stand: 'Stand still', mute: 'Sound off', pause: 'Pause',
 };
 const KEYS: Line<KeyUse>[] = [
   { name: 'Walk', places: [['up', 0], ['left', 0], ['down', 0], ['right', 0]] }, { name: 'Walk or attack', places: [['walkTo', 0]] },
-  { name: 'Stand still', places: [['stand', 0]] }, { name: 'Attack', places: [['attack', 0]] }, { name: 'Dodge', places: [['dodge', 0]] }, { name: 'Abilities', places: [['skill1', 0], ['skill2', 0], ['skill3', 0]] },
+  { name: 'Stand still', places: [['stand', 0]] }, { name: 'Attack', places: [['attack', 0]] }, { name: 'Dodge', places: [['dodge', 0]] }, { name: 'Abilities', places: [['skill1', 0], ['skill2', 0], ['skill3', 0], ['skill4', 0], ['skill5', 0]] },
   { name: 'Talk', places: [['interact', 0]], needs: 'interact' }, { name: 'Gear', places: [['inventory', 0]], needs: 'inventory' }, { name: 'Map', places: [['map', 0]], needs: 'map' }, { name: 'Ability forms', places: [['forms', 0]], needs: 'forms' }, { name: 'Sound off', places: [['mute', 0]] },
   { name: 'Zoom', text: 'Scroll' }, { name: 'Pause', text: 'Esc' },
 ];
 const BUTTONS: Line<Action>[] = [
-  { name: 'Attack', places: [['attack', 0], ['attack', 1]] }, { name: 'Dodge', places: [['dodge', 0]] }, { name: 'Abilities', places: [['skill1', 0], ['skill2', 0], ['skill3', 0]] },
+  { name: 'Attack', places: [['attack', 0], ['attack', 1]] }, { name: 'Dodge', places: [['dodge', 0]] }, { name: 'Abilities', places: [['skill1', 0], ['skill2', 0], ['skill3', 0], ['skill4', 0], ['skill5', 0]] },
   { name: 'Talk', places: [['interact', 0]], needs: 'interact' }, { name: 'Gear', places: [['inventory', 0]], needs: 'inventory' }, { name: 'Map', places: [['map', 0]], needs: 'map' }, { name: 'Ability forms', places: [['forms', 0]], needs: 'forms' },
 ];
 

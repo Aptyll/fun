@@ -84,7 +84,7 @@ const results = await page.evaluate(async () => {
 
   // leave a sheet of every label for a look
   document.body.innerHTML = '<style>body{background:#2b2433;color:#f3dfc6;font:20px Georgia;padding:20px}p{margin:14px 0}</style>'; const { showButtons } = await import('/src/input/hints.ts');
-  for (const f of ['xbox', 'playstation', 'nintendo']) { showButtons(f); const p = document.createElement('p'); p.innerHTML = f + ': ' + ['move', 'aim', 'attack', 'dodge', 'skill1', 'skill2', 'skill3', 'inventory', 'pause'].map((k) => `<button-hint for="${k}">?</button-hint> ${k}`).join(' &nbsp; '); document.body.append(p); const c = document.createElement('p'); c.innerHTML = p.innerHTML.replace(/<\/?button-hint[^>]*>/g, ''); p.replaceWith(c); }
+  for (const f of ['xbox', 'playstation', 'nintendo']) { showButtons(f); const p = document.createElement('p'); p.innerHTML = f + ': ' + ['move', 'aim', 'attack', 'dodge', 'skill1', 'skill2', 'skill3', 'skill4', 'skill5', 'inventory', 'pause'].map((k) => `<button-hint for="${k}">?</button-hint> ${k}`).join(' &nbsp; '); document.body.append(p); const c = document.createElement('p'); c.innerHTML = p.innerHTML.replace(/<\/?button-hint[^>]*>/g, ''); p.replaceWith(c); }
   return out;
 });
 for (const [pass, name, got] of results) console.log(pass ? 'ok  ' : 'FAIL', name, got);
