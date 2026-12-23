@@ -9,14 +9,15 @@ import { buildFallingLeaves } from '../autumn/leaves';
 import { autumnSky } from '../autumn/sky';
 import { buildTown, wake } from './buildings';
 import { buildFoliage } from './foliage';
-import { CRAGS, FIRE, HAUNTS, LAMP_REACH, LAMPS, LANTERNS, LAYOUT, ROADS, SUN_POOLS, VILLAGE } from './plan';
+import { CRAGS, FIRE, HAUNTS, LAMP_REACH, LAMPS, LANTERNS, LAYOUT, ROADS, SUN_POOLS, trodden, VILLAGE } from './plan';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
-const STRAW = C('#93793f'), MOSS = C('#7a6b3c'), SOIL = C('#5e4a40'), PATH = C('#7a685c'), GOLD = C('#ac8f55');
+const STRAW = C('#93793f'), MOSS = C('#7a6b3c'), SOIL = C('#5e4a40'), PATH = C('#7a685c'), EARTH = C('#4d382f'), GOLD = C('#ac8f55');
 
 const ground: GroundPaint = (x, z, out) => {
   const a = fbm2(x * 0.16, z * 0.16, 21), b = fbm2(x * 0.42, z * 0.42, 31), p = pathDist(x, z), e = edgeDist(x, z);
   out.copy(STRAW).lerp(MOSS, smooth(0.42, 0.66, a)).lerp(GOLD, smooth(0.55, 0.75, b) * 0.55).lerp(SOIL, smooth(0.5, 0.28, b) * 0.5);
+  out.lerp(EARTH, smooth(0.25, 0.7, trodden(x, z) + (b - 0.5) * 0.7) * 0.85);
   out.lerp(PATH, smooth(0.9, -0.5, p + (b - 0.5) * 1.6) * 0.9);
   return out.lerp(SOIL, smooth(1.6, 0, e) * 0.5);
 };

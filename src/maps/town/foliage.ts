@@ -5,7 +5,7 @@ import { Builder, canopy, col, crowns, EMBER, flower, grassMaterial, leaf, leafM
 import { block, fbm2, heightAt, noise2, OUTLINE, pathDist, rimDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
-import { at, BENCHES, FORGE, HOLDS, HOUSES, OVEN, PICTURE, STALLS, TABLES, WAGON, WELL } from './plan';
+import { at, BENCHES, FORGE, HOLDS, HOUSES, OVEN, PICTURE, STALLS, TABLES, trodden, WAGON, WELL } from './plan';
 
 interface Tree { k: 'treeA' | 'treeB' | 'treeC'; x: number; z: number; s: number; ry: number; yellow?: boolean }
 /** Behind and between the houses, never in front of a door or a shop sign. */
@@ -83,9 +83,9 @@ export function buildFoliage(A: Assets): THREE.Group {
     if (e < 0.25) continue;
     const p = pathDist(wx, wz);
     if (p < -1.2) continue;
-    const b = built(wx, wz), n = fbm2(wx * 0.35, wz * 0.35, 61);
-    if (b < 0.05 || r() > smooth(-0.6, 1.1, p + (n - 0.5) * 2) * (0.46 + 0.6 * smooth(0.36, 0.6, n))) continue;
-    const tall = Math.max(smooth(3, 1, e), smooth(1, 0.2, b) * 0.6) * smooth(0.35, 0.6, n), k = pictured(wx, wz) ? 2 : r() < tall * 0.8 ? 1 : r() < 0.45 ? 2 : 0;
+    const b = built(wx, wz), n = fbm2(wx * 0.35, wz * 0.35, 61), bald = trodden(wx, wz);
+    if (b < 0.05 || r() < smooth(0.15, 0.6, bald + (n - 0.5) * 0.9) * 0.93 || r() > smooth(-0.6, 1.1, p + (n - 0.5) * 2) * (0.46 + 0.6 * smooth(0.36, 0.6, n))) continue;
+    const tall = Math.max(smooth(3, 1, e), smooth(1, 0.2, b) * 0.6) * smooth(0.35, 0.6, n), k = pictured(wx, wz) || bald > 0.3 ? 2 : r() < tall * 0.8 ? 1 : r() < 0.45 ? 2 : 0;
     const v = fbm2(wx * 0.2, wz * 0.2, 71), c = c1.clone().lerp(c2, smooth(0.45, 0.65, v)).lerp(c3, smooth(0.5, 0.3, v) * 0.8).lerp(c4, r() * 0.35).multiplyScalar(0.85 + r() * 0.3);
     lists[k].push({ m: place(wx, heightAt(wx, wz) - 0.03, wz, r() * 6.28, 0.8 + r() * 0.5), c });
     if (r() < 0.05 * smooth(0.5, 0.7, noise2(wx * 0.4, wz * 0.4, 81)) + 0.03 * smooth(1.2, 0.3, b)) blooms.push({ m: place(wx, heightAt(wx, wz), wz, r() * 6.28, 0.8 + r() * 0.5) });

@@ -5,9 +5,11 @@ sign cut through it and filled with amber. How people live and why it is built t
 Front (-Y here, +Z in the game) faces the great lamp. The origin is on the ground in the middle of the way.
 Two kits come out: `rope`, straw with one repeating texture and shade painted per corner, and `holds`, everything else, baked.
 """
+import json
 import math
 import os
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -297,7 +299,7 @@ def mats():
     P("amber", dark="#ffa02c", mid="#ffb848", light="#ffd880", emit="#ffa83a", bump=0.15, wear=0, rough=0.25, scale=1.5)
     P("fire", dark="#ff8a30", mid="#ffa040", light="#ffd080", emit="#ff9630", bump=0, wear=0)
     rings(MATS["slab"])
-    uneven(MATS["amber"], "#c8560e", "#ffc860")
+    uneven(MATS["amber"], "#a03a08", "#ffb44c")
     uneven(MATS["fire"], "#d84a10", "#ffd070", 5)
     for m in list(MATS.values()):
         warmed(m)
@@ -328,7 +330,7 @@ def uneven(mat, deep, pale, scale=1.4):
     co = g.n("ShaderNodeTexCoord").outputs["Object"]
     v = g.m("ADD", g.m("MULTIPLY", g.noise(co, scale, 4, 0.55), 0.75), g.m("MULTIPLY", g.noise(co, scale * 6, 2), 0.25))
     g.put(t.nodes["R_emit"].inputs[0], g.mix(g.rng(v, 0.34, 0.64), srgb(deep), srgb(pale)))
-    g.put(t.nodes["R_color"].inputs[0], g.mix(g.rng(v, 0.34, 0.64), srgb("#a8480e"), srgb("#f0a040")))
+    g.put(t.nodes["R_color"].inputs[0], g.mix(g.rng(v, 0.34, 0.64), srgb("#7c2f0a"), srgb("#d98430")))
 
 
 def warmed(mat):
@@ -516,25 +518,87 @@ def ring_pts(n, f):
     return [f(TAU * i / n) for i in range(n)]
 
 
-def loaf_mark():
-    """A round loaf, risen, with three slashes. Metres, around the middle of the board."""
-    P = [(-0.86, -0.54), (-0.74, -0.63), (-0.3, -0.68), (0.3, -0.68), (0.74, -0.63), (0.86, -0.54)]
-    P += [(0.98 * math.copysign(abs(math.cos(a)) ** 0.8, math.cos(a)), -0.34 + 1.02 * math.sin(a) ** 0.85) for a in (math.pi * i / 22 for i in range(1, 22))]
-    bars = [[(-0.66, -0.12), (-0.52, 0.12), (-0.26, 0.34)], [(-0.22, -0.12), (-0.06, 0.18), (0.22, 0.46)], [(0.26, -0.14), (0.40, 0.08), (0.62, 0.24)]]
-    return P, bars
+def loops_of(path, n=9):
+    """The closed outlines in an SVG path (M L H V Q C and half circles A), as in src/maps/town/marks.json."""
+    tok = re.findall(r"[A-Za-z]|-?[\d.]+", path)
+    out, cur, i, cmd = [], [], 0, "M"
+
+    def num(k):
+        nonlocal i
+        i += k
+        return [float(v) for v in tok[i - k:i]]
+    while i < len(tok):
+        if tok[i].isalpha():
+            cmd = tok[i]
+            i += 1
+        if cmd == "Z":
+            out.append(cur)
+            cur = []
+            continue
+        p = cur[-1] if cur else (0, 0)
+        if cmd in "ML":
+            cur.append(tuple(num(2)))
+        elif cmd == "H":
+            cur.append((num(1)[0], p[1]))
+        elif cmd == "V":
+            cur.append((p[0], num(1)[0]))
+        elif cmd in "QC":
+            v = num(4 if cmd == "Q" else 6)
+            c = [p] + [tuple(v[k:k + 2]) for k in range(0, len(v), 2)]
+            for k in range(1, n + 1):
+                q = c
+                while len(q) > 1:
+                    q = [tuple(a + (b - a) * k / n for a, b in zip(u, w)) for u, w in zip(q, q[1:])]
+                cur.append(q[0])
+        elif cmd == "A":
+            v = num(7)
+            mid, half = ((p[0] + v[5]) / 2, (p[1] + v[6]) / 2), (p[0] - (p[0] + v[5]) / 2, p[1] - (p[1] + v[6]) / 2)
+            for k in range(1, n):
+                a = math.pi * k / n * (1 if v[4] else -1)
+                cur.append((mid[0] + half[0] * math.cos(a) - half[1] * math.sin(a), mid[1] + half[0] * math.sin(a) + half[1] * math.cos(a)))
+            cur.append((v[5], v[6]))
+    for q in out:
+        if math.dist(q[0], q[-1]) < 1e-6:
+            q.pop()
+    return out
 
 
-def slab(name, mark, bars, y, z, r=1.42, lean=24, seed=0, squash=0.88):
-    """The homemark: a slice of a great maple, thick, hand-cut, its sign filled with amber. Returns board parts and amber."""
+def inside(p, ring):
+    odd = False
+    for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
+        if (ay > p[1]) != (by > p[1]) and p[0] < (bx - ax) * (p[1] - ay) / (by - ay) + ax:
+            odd = not odd
+    return odd
+
+
+def grown(ring, d):
+    """The outline moved outwards by d."""
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1]))
+    out = []
+    for i, p in enumerate(ring):
+        a, b = Vector(ring[i - 1]), Vector(ring[(i + 1) % len(ring)])
+        t = (b - a).normalized()
+        out.append(tuple(Vector(p) + Vector((t.y, -t.x)) * (d if area > 0 else -d)))
+    return out
+
+
+def slab(name, sign, y, z, r=1.42, lean=24, seed=0, squash=0.88, fill=0.80, cut=True):
+    """The homemark: a slice of a great maple, thick, hand-cut, its sign filled with amber. Returns board parts, amber, and where the board stands."""
     rnd = random.Random(seed)
     ph = [rnd.uniform(0, 6) for _ in range(3)]
     out = ring_pts(56, lambda a: ((r * (1 + 0.035 * math.sin(2 * a + ph[0]) + 0.025 * math.sin(3 * a + ph[1]) + 0.012 * math.sin(7 * a + ph[2]))) * math.cos(a), r * squash * (1 + 0.03 * math.sin(2 * a + ph[1])) * math.sin(a)))
     m = Matrix.Translation((0, y, z)) @ Matrix.Rotation(math.radians(-lean), 4, "X") @ Matrix.Rotation(math.pi / 2, 4, "X")
+    raw = loops_of(json.load(open(os.path.join(ROOT, "src", "maps", "town", "marks.json")))[sign])
+    xs, ys = [p[0] for q in raw for p in q], [p[1] for q in raw for p in q]
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    k = fill * r / max(math.hypot(px - cx, (py - cy) / squash) for q in raw for px, py in q)
+    loops = [[((px - cx) * k, (cy - py) * k) for px, py in q] for q in raw]
+    outer = [q for q in loops if not any(q is not o and inside(q[0], o) for o in loops)]
 
-    def curve(loops, depth, bev, mat):
+    def curve(loops, depth, bev, mat, z=0.0):
         cu = bpy.data.curves.new("c", "CURVE")
         cu.dimensions, cu.fill_mode = "2D", "BOTH"
-        cu.extrude, cu.bevel_depth, cu.bevel_resolution = depth / 2 - bev, bev, 2
+        cu.extrude, cu.bevel_depth, cu.bevel_resolution = depth / 2 - bev, bev, 1
         cu.offset = -bev
         for pts in loops:
             sp = cu.splines.new("POLY")
@@ -555,21 +619,19 @@ def slab(name, mark, bars, y, z, r=1.42, lean=24, seed=0, squash=0.88):
         bm.verts.ensure_lookup_table()
         for v in bm.verts:
             v[heart] = Vector((v.co.x + 0.18, v.co.y - 0.12, 0))
+            v.co.z += z
         bm.to_mesh(me)
         bm.free()
         for p in me.polygons:
             p.use_smooth = abs(p.normal.z) < 0.98
         me.transform(m)
         return o
-    parts = [curve([out, mark], 0.24, 0.045, "slab")]
-    parts.append(tube([m @ Vector((x * 1.012, q * 1.012, 0)) for x, q in out + out[:1]], 0.105, "bark", sides=7, subdiv=1, wobble=0.5, seed=seed, cap=False))
-    # a carved line follows the sign, and the slashes stay standing as bars across the amber
-    for P in bars:
-        parts.append(tube([m @ Vector((*p, 0.03)) for p in P], [0.03, 0.075, 0.03], "slab", sides=6, subdiv=3))
-    big = [(x * 1.13, q * 1.15 - 0.005) for x, q in mark]
-    parts.append(tube([m @ Vector((*p, 0.105)) for p in big + big[:1]], 0.022, "maple", sides=5, subdiv=1, cap=False))
-    glass = curve([[(x * 0.99, q * 0.99) for x, q in mark]], 0.10, 0.02, "amber")
-    return parts, [glass], m
+    parts = [curve([out] + (loops if cut else []), 0.24, 0.03, "slab")]
+    parts.append(tube([m @ Vector((px * 1.012, q * 1.012, 0)) for px, q in out + out[:1]], 0.105, "bark", sides=7, subdiv=1, wobble=0.5, seed=seed, cap=False))
+    for q in outer:  # a carved line follows the sign
+        big = grown(q, 0.085)
+        parts.append(tube([m @ Vector((*p, 0.112)) for p in big + big[:1]], 0.022 if cut else 0.012, "maple" if cut else "soot", sides=5, subdiv=1, cap=False))
+    return parts, [curve(loops, 0.10, 0.01, "amber")] if cut else [], m
 
 
 def grip(h, m, r, sgn, squash=0.88):
@@ -673,8 +735,7 @@ def loaf_home():
     p += ribs(quiet, (-0.95, -0.42, 0.12, 0.66), tips=0.5, r=0.065)
 
     # ---- the board
-    mark, bars = loaf_mark()
-    bp, amber, m = slab("board", mark, bars, 3.15, 1.98, seed=2)
+    bp, amber, m = slab("board", "loaf", 3.15, 1.98, seed=2)
     p += grip(warm, m, 1.42, 1) + grip(quiet, m, 1.42, -1)
 
     # ---- warm hand: posts and a bowed beam carry the rolled mats that close it at night
@@ -853,7 +914,7 @@ def loaf_home():
     leaf.append(tube([(dw - 0.2, -0.04, 1.02), (dw - 0.2, -0.13, 1.05), (dw - 0.2, -0.13, 1.17), (dw - 0.2, -0.04, 1.2)], 0.02, "iron", sides=5))
     hinge = Q.at(0.27, dc - dw / 2, zb + 0.02) if Q.side > 0 else Q.at(0.27, dc + dw / 2, zb + 0.02)
     return {"loaf": p + bp + amber, "loaf_door": leaf}, {"loaf_door": (hinge, Q.turn() + 90)}, [
-        (W.at(0.75, 0.55, 1.35), 150, 0.25), (W.at(0.55, -1.25, 1.95), 110, 0.15), (W.at(1.5, -1.6, 1.9), 60, 0.3), (Q.at(1.1, -0.75, 1.25), 75, 0.12), (Q.at(1.2, 0.7, 1.7), 45, 0.3)], (warm, quiet)
+        (W.at(0.75, 0.55, 1.35), 260, 0.25), (W.at(0.75, -1.25, 1.95), 230, 0.15), (W.at(1.5, -1.6, 1.9), 150, 0.3), (Q.at(1.1, -0.75, 1.25), 140, 0.12), (Q.at(1.2, 0.7, 1.7), 90, 0.3)], (warm, quiet)
 
 
 # ------------------------------------------------------------------ light and shade worked out per corner

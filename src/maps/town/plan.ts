@@ -56,6 +56,18 @@ export function at(h: { x: number; z: number; ry: number }, x: number, z: number
   return [h.x + x * c + z * s, h.z - x * s + z * c];
 }
 
+/** How bare people have trodden the ground, 0 to 1: about their homes, on the way to the door, and behind, where everybody comes to see whose sign lies there. */
+export function trodden(x: number, z: number): number {
+  let k = 0;
+  for (const h of HOLDS) {
+    const c = Math.cos(h.ry), s = Math.sin(h.ry), dx = x - h.x, dz = z - h.z, across = dx * c - dz * s, along = dx * s + dz * c;
+    if (Math.hypot(across, along) > 15) continue;
+    const by = Math.hypot(across / (h.w / 2 + 1.7), along / (h.d / 2 + 1.7)), behind = Math.hypot(across / 5, (along + h.d / 2 + PICTURE / 2) / (PICTURE / 2 + 1));
+    k = Math.max(k, smooth(1.2, 0.8, by), smooth(1.15, 0.7, behind) * 0.85);
+  }
+  return k;
+}
+
 export const FORGE = { x: 17.8, z: 8.4, ry: -0.08 };
 export const OVEN = { x: 4, z: -15.6, ry: -0.1 };
 export const WELL = { x: -5.6, z: 4.5, ry: 0.3 };
