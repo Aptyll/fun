@@ -1,6 +1,8 @@
 import { read, whenLeaving, write } from '../game/save';
 import type { Stats } from '../game/stats';
 import { bonus, MAX_TEMPER, meltValue, revive, SLOTS, slotOf, temperCost, type Item, type Slot } from './items';
+import type { Rework } from './craft';
+import { setBonus } from './sets';
 import { ORDERS, sorted, type Order } from './tidy';
 
 export const BAG = 18;
@@ -15,6 +17,8 @@ export class Gear {
   private aside: unknown[] = [];
   /** From melted gear; spent to strengthen what is worn. */
   embers = 0;
+  /** Highest level of anything found so far. Older gear can be raised to it. */
+  reach = 1;
   /** Luck that builds up: foes beaten since something dropped, and drops since a rare one. */
   sinceDrop = 0; sinceRare = 0;
   /** Items picked up and not looked at yet. */
@@ -34,6 +38,7 @@ export class Gear {
   take(item: Item): 'worn' | 'bag' | 'full' {
     const slot = slotOf(item);
     if (this.worn[slot] && this.bag.length >= BAG) return 'full';
+    this.reach = Math.max(this.reach, item.level);
     this.ground = this.ground.filter((i) => i !== item);
     if (!this.worn[slot]) { this.worn[slot] = item; this.changed(); return 'worn'; }
     this.bag.push(item);
@@ -85,9 +90,18 @@ export class Gear {
     return true;
   }
 
+  /** Changes a worn item as the player chose from `reworks` in craft.ts. */
+  rework(item: Item, { cost, after }: Rework) {
+    if (this.worn[slotOf(item)] !== item || this.embers < cost) return false;
+    this.embers -= cost;
+    Object.assign(item, { extra: after.extra, level: after.level });
+    this.changed();
+    return true;
+  }
+
   /** Back to nothing, for a new game. */
   reset() {
-    this.worn = {}; this.bag = []; this.ground = []; this.aside = []; this.embers = this.sinceDrop = this.sinceRare = 0; this.known = false;
+    this.worn = {}; this.bag = []; this.ground = []; this.aside = []; this.embers = this.sinceDrop = this.sinceRare = 0; this.reach = 1; this.known = false;
     this.fresh.clear();
     this.changed();
   }
@@ -95,13 +109,14 @@ export class Gear {
   /** Applies and stores the current state. Call after changing the public fields directly. */
   changed(store = true) {
     for (const s of SLOTS) { const i = this.worn[s]; this.stats.set(`gear.${s}`, i && bonus(i)); }
+    this.stats.set('gear.sets', setBonus(this.worn));
     if (store) this.save();
     this.watchers.forEach((w) => w());
   }
 
   save() {
-    const { worn, bag, ground, aside, embers, sinceDrop, sinceRare, known, order } = this;
-    if (this.keep) write('gear', { version: 1, worn, bag, ground, aside, embers, sinceDrop, sinceRare, known, order });
+    const { worn, bag, ground, aside, embers, reach, sinceDrop, sinceRare, known, order } = this;
+    if (this.keep) write('gear', { version: 1, worn, bag, ground, aside, embers, reach, sinceDrop, sinceRare, known, order });
   }
 
   private load() {
@@ -123,7 +138,8 @@ export class Gear {
     loose.forEach(stow);
     list(o.aside).forEach((x) => stow(known(x)));
     this.ground = list(o.ground).map(known).filter((i): i is Item => !!i);
-    this.embers = count(o.embers); this.sinceDrop = count(o.sinceDrop); this.sinceRare = count(o.sinceRare); this.known = o.known === true;
+    this.embers = count(o.embers); this.reach = Math.max(1, count(o.reach), ...[...Object.values(this.worn), ...this.bag].map((i) => i.level)); // not stored before there was crafting
+    this.sinceDrop = count(o.sinceDrop); this.sinceRare = count(o.sinceRare); this.known = o.known === true;
     if (typeof o.order === 'string' && Object.hasOwn(ORDERS, o.order)) this.order = o.order as Order;
   }
 }

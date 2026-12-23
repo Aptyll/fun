@@ -5,14 +5,17 @@ import { settings } from '../game/settings';
 import type { Hero } from '../hero/hero';
 import { RARITY, type CombatFx, type LootDrop, type Rarity } from '../world/combatfx';
 import type { Gear } from './gear';
-import { makeItem, meltValue, nameOf, RARITIES, SLOTS, slotOf, type Item, type Slot } from './items';
+import { makeItem, makePiece, meltValue, nameOf, RARITIES, SLOTS, slotOf, type Item, type Slot } from './items';
 import type { Look } from './look';
+import { nextPiece, setOf } from './sets';
 
 const FLIGHT = 0.52, REACH = 1.0, NEAR = 3.4; // seconds in the air (as combatfx draws it), metres to pick up, metres to show the name
 
 /** How likely a foe leaves something: the tougher it is, the likelier. A Rustling gives 15%, a Scrapjaw 35%. Packs are low, so one drop never hides another. */
 const chanceOf = (health: number) => Math.min(0.5, 0.1 + health * 0.0021);
 const SHARE: Record<Rarity, number> = { common: 0.44, magic: 0.37, rare: 0.155, legendary: 0.035 };
+/** Share of rare finds that belong to the map's set: while pieces are missing, and once it is complete. */
+const PIECE = { missing: 0.45, more: 0.2 };
 
 export interface DropOptions {
   level?: number;
@@ -20,6 +23,7 @@ export interface DropOptions {
   /** At least this good. */ best?: Rarity;
   /** Exactly this. */ rarity?: Rarity;
   slot?: Slot;
+  /** A piece of the set of this map. */ piece?: boolean;
   /** Land right on the spot instead of somewhere beside it. */ exact?: boolean;
   /** Where it flies out from, such as an open lid. Default: just above the landing spot. */ from?: THREE.Vector3;
   /** A finished item instead of a random one. */ item?: Item;
@@ -37,6 +41,8 @@ const CSS = `
 /** Items on the ground: who drops them, how they lie there, and picking them up by walking over them. */
 export class Loot {
   readonly group = new THREE.Group();
+  /** The map the hero is on. It decides which set turns up. */
+  here = '';
   private lying: Lying[] = [];
   private time = 0;
   private layer = document.createElement('div');
@@ -86,7 +92,14 @@ export class Loot {
     return item;
   }
 
-  private make(o: DropOptions) { return makeItem(o.level ?? 1, o.rarity ?? this.luck(o.best), o.slot ?? this.wanted()); }
+  private make(o: DropOptions) {
+    const { empty } = this, level = o.level ?? 1, rarity = o.rarity ?? this.luck(o.best), set = setOf(this.here); // luck() counts, so ask it once
+    if (set && (o.piece || (rarity === 'rare' && !o.rarity && !o.slot && !empty))) {
+      const { gear } = this, next = nextPiece(set, [...Object.values(gear.worn), ...gear.bag, ...gear.ground]);
+      if (o.piece || Math.random() < (next.missing ? PIECE.missing : PIECE.more)) return makePiece(set, next.slot, level);
+    }
+    return makeItem(level, rarity, o.slot ?? this.wanted());
+  }
 
   /** For rewards given only once: makes and stores them all now, so closing the game before they have landed loses none. Returns one throw for each. */
   owe(list: DropOptions[]) {

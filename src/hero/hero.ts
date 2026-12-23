@@ -163,6 +163,9 @@ export class Hero implements Fighter {
     return wait ? Math.min(1, Math.max(0, 1 - this.left(m) / wait)) : 1;
   }
 
+  /** Makes a move usable again at once. */
+  renew(m: Move) { this.again[m] = this.clock; }
+
   /** Seconds until a move may start again; zero or less when it may. */
   private left(m: Move) { return m === 'leap' && this.play.encore ? 0 : (this.again[m] ?? 0) - this.clock; }
 
