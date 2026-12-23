@@ -101,18 +101,22 @@ async function playLive() {
       const at = await page.evaluate(() => document.activeElement.dataset.place);
       await page.keyboard.press('Escape');
       await until('Escape did not close the map', () => !document.querySelector('[data-screen="atlas"]'));
-      must(at === 'bellfrost', `The place already picked is "${at}"`);
+      must(at === 'hearthwick', `The place already picked is "${at}"`);
     });
     if (maps > 1) await check('the portal at the far end works in a new game, and Enter travels', async () => {
-      const from = await page.evaluate(() => { const { x, z } = places.world.map.way; fun.hero.place(x, z, 0); fun.ways[0].charge = 0.9; return places.world.map.id; }); // most of the second it takes is given, because a slow machine draws one frame of it at a time
-      await until('The travel map did not open', atlas);
-      await page.keyboard.press('Enter'); // the place it suggests
-      await until('The hero stayed on the same map', (id) => places.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
-      return `${from} to ${await page.evaluate(() => places.world.map.id)}`;
+      const far = async () => {
+        const from = await page.evaluate(() => { const { x, z } = places.world.map.way; fun.hero.place(x, z, 0); fun.ways[0].charge = 0.9; return places.world.map.id; }); // most of the second it takes is given, because a slow machine draws one frame of it at a time
+        await until('The travel map did not open', atlas);
+        await page.keyboard.press('Enter'); // the place it suggests
+        await until('The hero stayed on the same map', (id) => places.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
+        return page.evaluate(() => places.world.map.id);
+      };
+      const on = [await far(), await far()].join(', then ');
+      must(on === 'hearthwick, then bellfrost', `It led to ${on}`);
+      return on;
     });
     await check('music: each map greets the hero with its own theme, and only then downloads it', async () => {
       const tapes = () => page.evaluate(() => performance.getEntriesByType('resource').map((r) => [/music\/(\w+)\.mp3/.exec(r.name)?.[1], r.startTime]).filter(([n]) => n === 'first_light'));
-      must(await page.evaluate(() => places.world.map.id) === 'bellfrost', 'This check expects the first jump to lead to Bellfrost');
       await page.mouse.click(5, 5); // sound needs a click or key first
       await until('Bellfrost did not play First Light', () => fun.music.walk?.piece === 'first_light' && fun.music.walk.voice, null, 40000);
       must(early === 0, "Bellfrost's theme was downloaded before the hero went there");

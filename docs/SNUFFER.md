@@ -20,7 +20,7 @@ It wakes when the hero comes within 9.5 m. Three lamps stand round the ground.
 - Drawing in opens its shutters too, for whoever dares to stay close. Staying close for long makes it draw in sooner.
 - Every blow is marked on the ground first. Volleys never overlap. The ground glows for half a second where a ring will start.
 - One blow can't carry it past the end of a part. Each part that ends gives the hero 30 health, each lamp 4.
-- If the hero falls or walks away it returns to its post, mends and lights the lamps again.
+- If the hero falls or walks away it returns to its post, mends and lights the lamps again. After a fall a beaten part stays beaten; walking away starts it over.
 - Freed, it stays a lamp, saved with the other finds as `boss/snuffer`. It drops seven items of level 12.
 
 ## Connecting to it

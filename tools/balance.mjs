@@ -262,7 +262,7 @@ function install() {
     enemies.luck = Math.random; // elites that are not planned turn up as they do in the game
     await enemies.enter(single ? PLANS.slice(order[0], order[0] + 1) : PLANS, extra);
     if (window.change) for (const e of enemies.all) window.change(null, e);
-    if (order.includes(BOSS)) { if (!boss.now || boss.now.health.dead || boss.now.state !== 'asleep' || boss.now.wary) { boss.enter(map.id); await boss.load(); boss.now.soften = function () { this.calmDown(); this.state = 'calm'; this.shut = false; this.act = null; this.vel.set(0, 0, 0); for (const n of [...(this.stones?.keys() ?? [])]) this.unblock(n); }; } } // skip its farewell, after which it would stay friendly
+    if (order.includes(BOSS)) { if (!boss.now || boss.now.health.dead || boss.now.state !== 'asleep' || boss.now.part || boss.now.wary) { boss.enter(map.id); await boss.load(); boss.now.soften = function () { this.calmDown(); this.state = 'calm'; this.shut = false; this.act = null; this.vel.set(0, 0, 0); for (const n of [...(this.stones?.keys() ?? [])]) this.unblock(n); }; } } // skip its farewell, after which it would stay friendly
     hero.forms?.fill(null);
     if (loot) { loot.leave(); loot.gear.reset(); if (packed) pack(P); }
     const began = hero.forms.total;

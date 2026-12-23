@@ -107,6 +107,7 @@ export abstract class Boss<C extends string = string> implements Fighter {
   /** Off the map: nothing moves any more. */ protected gone = false;
   private wary = false; // back asleep, and the hero has not been far off since
   protected away = 0;   // seconds the hero has been gone
+  private felled = false; // and that is because they fell
   /** It has handed over the wick, in the scene of its freeing. */ protected told = false;
   /** Throws its rewards. The scene of its freeing keeps them back until it is over, so their light does not cover it. */
   give: (() => void) | null = null;
@@ -158,7 +159,18 @@ export abstract class Boss<C extends string = string> implements Fighter {
   protected left(dt: number) {
     const { hero } = this.s;
     this.away = Math.hypot(hero.pos.x - this.ring.x, hero.pos.z - this.ring.z) > this.place.leash || hero.health.dead ? this.away + dt : 0;
+    if (hero.health.dead) this.felled = true; else if (!this.away) this.felled = false;
     return this.away > 1.2;
+  }
+
+  /**
+   * It mends on its way back. A part once beaten stays beaten if the hero fell, so every try can get further, but each part has to be won in one go.
+   * Whoever walks out of the fight starts over.
+   */
+  protected mend() {
+    if (!this.felled) this.part = 0;
+    this.felled = false;
+    this.health.current = this.health.max * (this.part ? this.parts[this.part - 1] : 1);
   }
 
   /** Walks to a place and turns as it wants to stand there. `by` is where to head for on the way. */

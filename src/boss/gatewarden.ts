@@ -40,7 +40,7 @@ export class Gatewarden extends Boss<ClipName> {
   protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly place = PLACE; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
   protected bar = new BossBar(NAME, this.health, PARTS, this.balance);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
-  private felled = false; private shows = false;
+  private shows = false;
   private lane: Telegraph | null = null; private readonly struck = new Set<Prey>(); private ran = 0;
   private rocks: Rock[] = [];
   private stones = new Map<string, { x: number; z: number; r: number }>();
@@ -395,19 +395,14 @@ export class Gatewarden extends Boss<ClipName> {
     this.s.opened(this.kind);
   }
 
-  /**
-   * It goes back to its post and mends. Armour that burst off stays off if the hero fell: a part once beaten stays beaten, so every try can get further.
-   * Whoever walks out of the fight starts over.
-   */
+  /** It goes back to its post and mends. Armour that burst off in a part that stays beaten stays off. */
   leave() {
     if (!this.fighting) return;
-    if (!this.felled) this.part = 0;
-    this.felled = false;
     this.calmDown();
     this.act = null; this.ease(0.4);
     this.state = 'leave';
     this.bar.show(false);
-    this.health.current = this.health.max * (this.part ? PARTS[this.part - 1] : 1);
+    this.mend();
     this.shows = this.part === 1;
     for (const r of this.rocks) if (r.state !== 'free') this.shatter(r);
     for (const n of [...this.stones.keys()]) if (!this.bare(n)) this.unblock(n);
@@ -462,7 +457,7 @@ export class Gatewarden extends Boss<ClipName> {
 
   update(dt: number, t: number) {
     if (this.gone) return;
-    const { hero, fx } = this.s, { body } = this, far = this.near(this.pos);
+    const { fx } = this.s, { body } = this, far = this.near(this.pos);
     this.time = t;
     body.mesh.visible = far < 34;
     if (far > 40 && this.state === 'asleep') return;
@@ -482,10 +477,8 @@ export class Gatewarden extends Boss<ClipName> {
       }
     }
     if (this.fighting) {
-      const left = this.left(dt);
       this.remark(LINES.fell);
-      if (hero.health.dead) this.felled = true; else if (!this.away) this.felled = false;
-      if (left) this.leave();
+      if (this.left(dt)) this.leave();
     }
     this.spread(DAMAGE.wave * patience.force(this.kind));
 

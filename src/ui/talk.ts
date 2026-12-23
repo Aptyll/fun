@@ -127,7 +127,12 @@ export class Talk {
   get calling() { return !!this.shout; }
 
   /** One line called out from any distance. It needs no answer and goes by itself; a conversation comes first. */
-  call(who: Voice, line: string, seconds = 1.6 + line.length * 0.055) { this.shout = { who, line, left: seconds }; }
+  call(who: Voice, line: string, seconds = 1.6 + line.length * 0.055) {
+    this.shout = { who, line, left: seconds };
+    const guide = document.querySelector('#tracker.on')?.getBoundingClientRect();
+    this.guide = guide ? { x: guide.left - 14, y: guide.bottom + 12 } : null;
+  }
+  private guide: { x: number; y: number } | null = null; // the corner a call from beyond the edge of the picture keeps clear of
 
   clear() { this.people = []; this.tasks = []; this.quests.clear(); this.marks.clear(); this.shout = null; this.wanted = null; this.stop(); this.show('', ''); }
 
@@ -239,7 +244,7 @@ export class Talk {
     const { w, h } = this.size, { w: W, h: H } = this.page, p = this.project(who.pos, who.def.height + 0.75);
     if (!this.with && !this.shout && (p.x < 0 || p.x > W || p.y < 0 || p.y > H)) { this.show('', ''); return; }
     const side = this.project(this.hero.pos, 1).x - p.x, lean = !this.with && !this.shout ? 0.5 : side > 0 ? 0.86 : 0.14; // speech leans away from the hero, so it does not cover them
-    const x = THREE.MathUtils.clamp(p.x - w * lean, 10, W - w - 10), y = THREE.MathUtils.clamp(p.y - h - 8, 10, H - h - 80);
+    const x = THREE.MathUtils.clamp(p.x - w * lean, 10, W - w - 10), top = this.guide && this.shout && !this.with && x + w > this.guide.x ? this.guide.y : 10, y = THREE.MathUtils.clamp(p.y - h - 8, top, H - h - 80);
     this.box.style.setProperty('--tail', `${THREE.MathUtils.clamp(p.x - x, 22, w - 22).toFixed(1)}px`);
     this.box.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   }

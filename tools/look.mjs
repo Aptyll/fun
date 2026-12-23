@@ -22,7 +22,7 @@ const VIEWS = {
 /** Maps seen in more than one state: what to pass to tools/shots.mjs for each. */
 const STATES = {
   'hearthwick-lit': ['--map=hearthwick', '--time=dusk', '--lit=1'], // the hour in which a village wakes: signs, beams and lit windows show
-  orchard: ['--map=autumn', '--hearthwick=1'],
+  orchard: ['--map=autumn'],
 };
 // How far a view may drift before someone has to look at it. Fractions, except `spot`: brightness out of 255 in one of 16 x 9 squares.
 const LIMIT = { light: 0.06, colour: 0.08, detail: 0.08, spot: 14 };

@@ -48,13 +48,14 @@ export default {
     harbourRun(3);
     hero.place(-52, 0, -1.6);
     if (!harbourRun(40, () => b.state === 'asleep')) return `It never went back to rest (${b.state})`;
-    if (b.health.ratio < 1) return 'It rested without mending';
+    if (Math.abs(b.health.ratio - (b.part ? b.parts[b.part - 1] : 1)) > 0.001) return `It rested in part ${b.part + 1} with ${Math.round(b.health.ratio * 100)}% health`;
     if (b.posts.standing.length !== 4) return `Only ${b.posts.standing.length} posts stood again`;
     harbourRun(10);
     if (hero.down) return 'The hero stayed down';
   },
   'huge blows cannot skip a part, and in the end it lays its anchor down': () => {
     const { boss, hero, fight } = fun, b = boss.now, seen = new Set();
+    b.part = 0; b.health.heal(1e9); // the parts beaten before the fall above would stay beaten
     hero.place(-66, -1, -1.6);
     harbourRun(8, () => b.state === 'ready');
     let ended = false;
