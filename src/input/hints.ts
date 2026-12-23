@@ -1,10 +1,11 @@
+import type { Action } from './input';
 import { BTN, type Family } from './pad';
 
 /** What each controller button does. `yes` and `no` are the menu buttons, which Nintendo prints the other way round. */
 export const LAYOUT = {
-  attack: [BTN.left, BTN.rt], dodge: [BTN.down], skill1: [BTN.up], skill2: [BTN.right], skill3: [BTN.rb],
+  attack: [BTN.left, BTN.rt], dodge: [BTN.down], skill1: [BTN.up], skill2: [BTN.right], skill3: [BTN.rb], interact: [BTN.lb],
   inventory: [BTN.view], pause: [BTN.start],
-} as const satisfies Record<string, readonly number[]>;
+} as const satisfies Record<Action, readonly number[]>;
 export type HintName = keyof typeof LAYOUT | 'yes' | 'no' | 'move' | 'aim';
 
 const FACE: Record<Family, string[]> = { xbox: ['A', 'B', 'X', 'Y'], playstation: ['cross', 'circle', 'square', 'triangle'], nintendo: ['B', 'A', 'Y', 'X'] };

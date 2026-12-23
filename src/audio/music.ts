@@ -38,7 +38,8 @@ export class Music {
     if (this.on) this.wake(); else this.pause();
   }
 
-  private wake() {
+  /** Call when the player does something; plays if music is wanted and the browser allows it. */
+  wake() {
     if (!this.on || document.hidden) return;
     if (!this.ctx) {
       this.ctx = new AudioContext({ latencyHint: 'playback' });

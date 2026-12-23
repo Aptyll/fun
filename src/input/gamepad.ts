@@ -5,46 +5,64 @@ import { Pad } from './pad';
 import { PadMenu } from './padmenu';
 import { Rumble } from './rumble';
 
-const ACTIONS = ['attack', 'dodge', 'skill1', 'skill2', 'skill3'] as const satisfies readonly Action[];
-
-/** What the controller can ask of the rest of the game. Each is optional until that part exists. */
-export interface PadLinks { pause?: () => void; inventory?: () => void; /** The first press, for starting sound. */ wake?: () => void }
+const PLAY = ['attack', 'dodge', 'skill1', 'skill2', 'skill3', 'interact'] as const satisfies readonly Action[];
+const MENU = ['pause', 'inventory'] as const satisfies readonly Action[];
+const HINT = 12000; // ms the start line shows again when a controller is picked up
 
 /** Plays the game with a controller: a source for the shared input, plus menus, vibration and button hints. */
 export class GamepadSource implements Source {
   readonly device: Device = 'gamepad';
   readonly pad = new Pad();
   readonly rumble = new Rumble(this.pad, () => this.input.device === 'gamepad');
+  /** Runs on every button press, so sound can start: browsers keep it off until the player does something. */
+  onPress?: () => void;
   private menu = new PadMenu();
   private holding = new Set<Action>();
+  private nudge = 0; // how far the mouse moved since the controller was last touched
 
-  constructor(private input: Input, private links: PadLinks = {}) {
+  constructor(private input: Input) {
+    let told = false;
     input.onDevice((d) => {
+      document.documentElement.dataset.device = d; // index.html hides the cursor and picks the hint line by it
       showButtons(d === 'gamepad' ? this.pad.family : null);
-      document.documentElement.style.cursor = d === 'gamepad' ? 'none' : '';
-      if (d !== 'gamepad') this.menu.leave();
+      if (d !== 'gamepad') { this.menu.leave(); return; }
+      this.nudge = 0;
+      const hint = document.querySelector<HTMLElement>('#hint');
+      if (told || !hint) return;
+      told = true;
+      hint.style.opacity = '';
+      setTimeout(() => { hint.style.opacity = '0'; }, HINT);
+    });
+    addEventListener('pointermove', (e) => {
+      if (input.device !== 'gamepad' || e.pointerType !== 'mouse') return;
+      this.nudge += Math.hypot(e.movementX, e.movementY);
+      if (this.nudge > 12) input.use('desktop');
     });
     // batteries run out mid-fight
-    addEventListener('gamepaddisconnected', (e) => { if (input.device === 'gamepad' && e.gamepad.index === this.pad.current?.index && !PadMenu.open()) this.links.pause?.(); });
+    addEventListener('gamepaddisconnected', (e) => {
+      if (input.device !== 'gamepad' || e.gamepad.index !== this.pad.current?.index || input.paused || PadMenu.open()) return;
+      input.press('pause', 'gamepad');
+      input.release('pause');
+    });
   }
 
-  /** Call once per drawn frame, also while the game is paused. */
-  poll(now: number) {
+  /** Runs once per drawn frame, also while a menu is open. */
+  poll() {
     const { pad, input } = this;
     pad.poll();
-    if (pad.active) { input.use('gamepad'); showButtons(pad.family); this.links.wake?.(); }
-    if (input.device !== 'gamepad') { this.reset(); return; }
-    const menu = this.menu.update(pad, now), hit = (b: readonly number[]) => b.some((i) => pad.pressed(i));
-    if (menu) this.reset();
-    if (hit(LAYOUT.pause)) { this.links.pause?.(); return; }
-    if (hit(LAYOUT.inventory)) { this.links.inventory?.(); return; }
-    if (menu || input.paused) return;
-    for (const a of ACTIONS) {
-      const held = LAYOUT[a].some((i) => pad.held(i));
-      // only a fresh press starts an action, so the press that closed a menu does nothing here
-      if (hit(LAYOUT[a])) { this.holding.add(a); input.press(a, 'gamepad'); }
-      else if (!held && this.holding.delete(a)) input.release(a);
-    }
+    if (pad.active) { this.nudge = 0; input.use('gamepad'); showButtons(pad.family); }
+    if (pad.any) this.onPress?.();
+    if (input.device !== 'gamepad') { this.letGo(); return; }
+    const menu = this.menu.update(pad, performance.now());
+    for (const a of MENU) this.report(a);
+    if (menu || input.paused) this.letGo(); else for (const a of PLAY) this.report(a);
+  }
+
+  /** Only a fresh press starts an action, so the press that closed a menu does nothing in the game. */
+  private report(a: Action) {
+    const on = LAYOUT[a];
+    if (on.some((b) => this.pad.pressed(b))) { this.holding.add(a); this.input.press(a, 'gamepad'); }
+    else if (this.holding.has(a) && !on.some((b) => this.pad.held(b))) { this.holding.delete(a); this.input.release(a); }
   }
 
   steer(out: THREE.Vector3) {
@@ -61,7 +79,9 @@ export class GamepadSource implements Source {
     return true;
   }
 
-  reset() {
+  reset() { this.letGo(); }
+
+  private letGo() {
     for (const a of this.holding) this.input.release(a);
     this.holding.clear();
   }

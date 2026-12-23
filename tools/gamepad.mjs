@@ -31,16 +31,18 @@ const results = await page.evaluate(async () => {
   ok('names are recognised', ['Xbox Wireless Controller', 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)', '057e-2009-Pro Controller', 'Mystery'].map(familyOf).join() === 'xbox,playstation,nintendo,xbox');
   ok('labels match the maker', [nameOf('dodge', 'xbox'), nameOf('dodge', 'playstation'), nameOf('dodge', 'nintendo'), nameOf('yes', 'nintendo')].join() === 'A,Cross,B,A');
 
-  // --- the whole source, against a small stand-in for the shared input
-  const log = [], fns = [], input = { device: 'desktop', paused: false, onDevice: (f) => fns.push(f), use(d) { if (d !== this.device) { this.device = d; fns.forEach((f) => f(d)); } }, press: (x) => log.push('+' + x), release: (x) => log.push('-' + x) };
+  // --- the whole source, with the shared input
+  const log = [], { Input } = await import('/src/input/input.ts'), input = new Input(), { press, release } = input;
+  input.press = function (a, d) { log.push('+' + a); press.call(this, a, d); }; input.release = function (a) { log.push('-' + a); release.call(this, a); };
   document.body.innerHTML = `<style>body{background:#2b2433;color:#f3dfc6;font:18px Georgia;display:grid;gap:22px;justify-items:center;padding-top:26px}button{font:inherit;padding:8px 18px}[data-screen]{display:grid;grid-template-columns:repeat(3,120px);gap:8px}#one,#vol,#pick,#shut{grid-column:1/-1}</style>
     <p id="hint"><button-hint for="move">WASD</button-hint> to walk, <button-hint for="attack">1</button-hint> to attack, <button-hint for="dodge">Space</button-hint> to dodge</p>
     <div data-screen="test" hidden style="display:none"><button id="one">Wide</button><button id="a">a</button><button id="b" autofocus>b</button><button id="c">c</button><button id="d">d</button><button disabled>no</button><button id="f">f</button>
     <input id="vol" type="range" value="50"><select id="pick"><option>low</option><option disabled>mid</option><option>high</option></select><button id="shut" data-back>Close</button></div>`;
   let now = 1000, paused = 0, bag = 0;
-  const src = new GamepadSource(input, { pause: () => paused++, inventory: () => bag++ }), $ = (q) => document.querySelector(q), screen = $('[data-screen]');
-  const step = (ms = 16) => src.poll((now += ms)), tap = (b, p = X) => { set(p, b); step(); set(p, b, 0); step(); };
-  pads = [X]; step(); step();
+  const src = new GamepadSource(input), $ = (q) => document.querySelector(q), screen = $('[data-screen]');
+  performance.now = () => now; input.on('pause', () => paused++); input.on('inventory', () => bag++); input.add(src);
+  const hero0 = { x: 0, y: 0, z: 0 }, step = (ms = 16) => { now += ms; input.update(hero0); }, tap = (b, p = X) => { set(p, b); step(); set(p, b, 0); step(); };
+  X.buttons.forEach((_, i) => set(X, i, 0)); pads = [X]; step(); step();
   ok('mouse and keyboard keep their hints', $('#hint').textContent.includes('WASD to walk, 1 to attack'), $('#hint').textContent);
   set(X, 2); step(); step(); ok('attack is pressed once and stays held', log.join() === '+attack', log); set(X, 2, 0); step(); ok('and is let go', log.join() === '+attack,-attack', log);
   ok('hints switch to the controller', $('#hint svg[aria-label=X]') && !$('#hint').textContent.includes('WASD'));

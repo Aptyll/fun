@@ -56,6 +56,8 @@ export class Pad {
   }
 
   held(b: number) { return this.down.has(b); }
+  /** Any button was just pressed. */
+  get any() { return this.hit.size > 0; }
   pressed(b: number) { return this.hit.has(b); }
   /** The d-pad as -1, 0 or 1 on each axis. */
   cross(): [number, number] {

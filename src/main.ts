@@ -15,6 +15,7 @@ import { Combat } from './game/combat';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
+import { GamepadSource } from './input/gamepad';
 import { Input } from './input/input';
 import { HealthBar } from './ui/healthbar';
 import * as loading from './ui/loading';
@@ -120,6 +121,9 @@ async function start() {
 
   // --- input: every device reports to `input`, and the game reads from it
   const input = new Input();
+  const gamepad = new GamepadSource(input);
+  gamepad.rumble.listen(fight);
+  input.add(gamepad);
   input.add(new Desktop(input, canvas, camera));
   input.on('attack', () => hero.act('attack'));
   input.on('dodge', () => hero.act('roll'));
@@ -246,6 +250,7 @@ async function start() {
   }
 
   const music = new Music();
+  gamepad.onPress = () => music.wake();
   if (query.has('debug')) Object.assign(window, { fun: { hero, music, input } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
