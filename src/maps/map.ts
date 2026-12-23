@@ -1,10 +1,12 @@
 import type * as THREE from 'three';
 import type { Encounter } from '../enemies/enemies';
+import type { Pipeline } from '../render/pipeline';
+import type { SkyPlan } from '../sky/sky';
 import type { Assets, Skin } from '../world/assets';
 import type { Lamp } from '../world/dress';
 import type { Glimmer } from '../world/fx';
 import type { Layout } from '../world/layout';
-import type { SunPool } from '../world/light';
+import type { GlowPool, SunPool } from '../world/light';
 import type { GroundPaint, Rect } from '../world/terrain';
 
 /** Every colour and light level that gives a map its weather and time of day. */
@@ -22,30 +24,59 @@ export interface Mood {
   through: THREE.Color; rim: THREE.Color;
   lamp: THREE.Color; lampPower: number;
   glimmer: Glimmer;
+  // The rest may be left out; src/sky/blend.ts holds the values used then.
+  /** Multiplies reflections. The env colours are baked once per map from `mood`, so a time of day recolours them here. */
+  envTint?: THREE.Color;
+  /** Edge light that keeps characters readable: on the sun's side, and the faint one opposite. */
+  edge?: THREE.Color; edgeBack?: THREE.Color;
+  /** Light on things drawn without shading, such as falling leaves and rain. */
+  airlit?: THREE.Color;
+  /** Warm light the hero casts around them, for the dark. */
+  ember?: THREE.Color;
+  /** Brightness of the map's `lanterns`, which are baked and so cost the same however many there are. */
+  lanternPower?: number;
+  /** Ground fog, when the weather brings it. */
+  fog?: THREE.Color;
 }
 
-/** One place in the game. Add it to src/maps/index.ts and point a neighbour's `leadsTo` at it. */
+/** One place in the game. Add it to the list in src/maps/index.ts. */
 export interface MapDef {
   id: string;
   name: string;
   /** Shown while the map loads. */
   loading: string;
-  /** Where the teleporter goes. */
-  leadsTo: string;
   layout: Layout;
   /** Area covered by ground, and the wider area the sun map covers so tall things are lit too. */
   bounds: Rect; sunRect: Rect;
   /** Start of a new game, and where the hero steps off the teleporter. */
   spawn: { x: number; z: number; heading: number }; arrive: { x: number; z: number; heading: number };
-  /** The first three lamps also glow in the mist. */
+  /** Lamp posts. The first three lights also glow in the mist. */
   lamps: Lamp[];
+  /** How far the light hangs from the foot of a lamp or lantern, sideways and up. Left out, it fits the iron lamp in the machines kit. */
+  lampReach?: [number, number];
+  /** Other warm lights: x, height above ground, z. */
+  fires?: [number, number, number][];
   pools: SunPool[];
+  /** Coloured light on the ground without real lights: blossoms, crystals, embers. */
+  glowPools?: GlowPool[];
   ground: GroundPaint;
+  /** Average linear brightness of the ground texture, if the skin brings its own. */
+  soilMean?: number;
   mood: Mood;
+  /** Direction the hero's bright edge light comes from. Best on the sun's side, a little behind. */
+  edgeFrom?: [number, number, number];
+  /** How the light changes over time. Left out, the map keeps `mood` for good. */
+  sky?: SkyPlan;
+  /** More standing lamps, lit through `lanternPower`. The map places the models itself. */
+  lanterns?: Lamp[];
   /** Changes to the shared materials, such as settled snow, and any models only this map uses. */
   skin?: Skin;
   /** Where fights happen. Left out: a peaceful place. */
   encounters?: Encounter[];
   /** Everything specific to the map. Runs after the ground and paving exist. */
   build(A: Assets): THREE.Object3D[];
+  /** Extra objects for the glow layer, drawn after the mist: water, falls, light. `pipe.soft` holds the finished world's depth and colour. */
+  air?(A: Assets, pipe: Pipeline): THREE.Object3D[];
+  /** Called every frame with the hero's position. */
+  live?(dt: number, hero: THREE.Vector3): void;
 }

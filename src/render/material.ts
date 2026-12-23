@@ -9,12 +9,25 @@ export const U = {
   uGroundRect: { value: new THREE.Vector4() }, // minX, minZ, 1/width, 1/depth
   uSunMap: { value: null as THREE.Texture | null },
   uSunRect: { value: new THREE.Vector4() }, // minX, minZ, 1/width, 1/depth
+  uGlowMap: { value: null as THREE.Texture | null }, // coloured light pools, same rectangle as uSunMap; null on maps without any
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uPathMap: { value: null as THREE.Texture | null }, // distance to paving in metres, same rectangle as uGroundMap
   uGroundTex: { value: null as THREE.Texture | null },
   uCharge: { value: 0 }, // teleporter gathering for a jump, 0 to 1
   uThrough: { value: new THREE.Color() }, // set per map, see Mood in src/maps/map.ts
   uRimTint: { value: new THREE.Color() },
+  uEdgeDir: { value: new THREE.Vector3() },
+  uSnowTint: { value: new THREE.Color(0.70, 0.77, 0.88) },
+  uSoilMean: { value: 0.19 }, // average brightness of the ground texture
+  uPad: { value: new THREE.Vector3() }, // the teleporter, warm enough to melt snow
+  uTracks: { value: null as THREE.Texture | null }, // footprints, see src/world/tracks.ts
+  uTrackRect: { value: new THREE.Vector4() },
+  uEnvTint: { value: new THREE.Color(1, 1, 1) },
+  uEdge: { value: new THREE.Color() },
+  uEdgeBack: { value: new THREE.Color() },
+  uAirlit: { value: new THREE.Color(1, 1, 1) },
+  uEmber: { value: new THREE.Color(0, 0, 0) },
+  uLantern: { value: new THREE.Color(0, 0, 0) },
 };
 
 export interface PatchOptions {
@@ -34,13 +47,27 @@ export interface PatchOptions {
   branch?: boolean;
   /** Pure black paint stays pure black: no sky, rim or highlight gives away its shape. */
   abyss?: boolean;
-  /** Extra GLSL run right after the base colour is known. */
+  /** Settled snow on everything that faces the sky: 0 none, 1 only sheer sides stay bare. */
+  snow?: number;
+  /** GLSL that may change `normal`, `roughnessFactor`, `metalnessFactor` and `totalEmissiveRadiance`. `snowK` says how snowy this spot is. */
+  surface?: string;
+  /** Extra GLSL run right after the base colour is known. May set `snowK` to give a spot the look of snow. */
   color?: string;
   /** Extra vertex declarations and body, run before wind. */
   vertexHead?: string;
   vertexBody?: string;
   fragHead?: string;
 }
+
+/** Snow or not, by how much a surface faces up, ragged at the border. Adds a thin shade under the edge so the cover looks thick. */
+const settle = (amount: number) => /* glsl */ `{
+  float up = (vec4(normalize(vNormal), 0.0)*viewMatrix).y;
+  float r1 = texture2D(uNoise, vWPos.xz*0.21 + vWPos.y*0.07).r, r2 = texture2D(uNoise, vWPos.xz*1.1 + vWPos.y*0.5).g;
+  float s = up + (r1-0.5)*0.55 + (r2-0.5)*0.40, a = ${(1.12 - 0.78 * amount).toFixed(3)} + 0.9*(1.0 - smoothstep(2.7, 4.3, length(vWPos.xz - uPad.xz)));
+  snowK = smoothstep(a, a + 0.10, s);
+  diffuseColor.rgb *= 1.0 - 0.5*smoothstep(a - 0.22, a, s)*(1.0 - snowK);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uSnowTint*(0.90 + 0.2*r2), snowK);
+}`;
 
 const WIND = /* glsl */ `
 vec3 windOffset(vec3 wp, float amt, float phase){
@@ -55,6 +82,7 @@ vec3 windOffset(vec3 wp, float amt, float phase){
 export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOptions = {}): T {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
+    const lit = U.uGlowMap.value !== null;
     const wind = o.wind === 'leaf'
       ? `vec3 wo = windOffset(wp.xyz, aSway*0.16, aPhase); wp.xyz += wo; vKeep = aPhase/6.2832;`
       : o.wind === 'grass'
@@ -83,7 +111,8 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos; uniform float uTime; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
-        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint; float sunlit = 1.0;
+        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern; uniform float uSoilMean; float sunlit = 1.0; float snowK = 0.0;
+        ${lit ? 'uniform sampler2D uGlowMap;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${o.fragHead ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -101,7 +130,15 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           float n = texture2D(uNoise, vWPos.xz*0.35).g;
           float k = (1.0 - smoothstep(0.0, ${o.ground.toFixed(2)}, vWPos.y - (gm.a*4.0-2.0) + (n-0.5)*0.35)) * step(-1.2, vWPos.y);
           diffuseColor.rgb = mix(diffuseColor.rgb, gm.rgb*0.85, k*0.7);
-        }` : ''}`)
+        }` : ''}
+        ${o.snow ? settle(o.snow) : ''}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        ${o.snow || o.surface ? `
+          normal = normalize(mix(normal, nonPerturbedNormal, snowK*0.75));
+          roughnessFactor = mix(roughnessFactor, 0.78, snowK);
+          metalnessFactor *= 1.0 - snowK;
+          totalEmissiveRadiance *= 1.0 - 0.95*snowK;` : ''}
+        ${o.surface ?? ''}`)
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(
         'getDirectionalLightInfo( directionalLight, directLight );',
         `getDirectionalLightInfo( directionalLight, directLight );
@@ -118,7 +155,22 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         // canopy that hides the sun hides part of the sky too
         reflectedLight.indirectDiffuse *= mix(0.52, 1.0, sunlit);
-        reflectedLight.indirectSpecular *= mix(0.45, 1.0, sunlit);`)
+        reflectedLight.indirectSpecular *= mix(0.45, 1.0, sunlit) * uEnvTint;
+        if (uEmber.r + uLantern.r > 0.0) {
+          // after dark: the hero's own warmth, and the baked lanterns, both soft and without shadows
+          vec3 near = uHero + vec3(0.0, 1.1, 0.0) - vWPos, wn = inverseTransformDirection(normal, viewMatrix);
+          float facing = 0.45 + 0.55*max(0.0, dot(wn, normalize(near)));
+          vec3 warm = uEmber * exp(-dot(near, near)*0.055) * facing;
+          ${o.open ? '' : 'warm += uLantern * texture2D(uSunMap, (vWPos.xz - uSunRect.xy)*uSunRect.zw).g * (0.6 + 0.4*wn.y) * exp(-abs(vWPos.y - 1.0)*0.22);'}
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * warm;
+        }
+        ${lit ? `{
+          // light pools: read a step along the normal, so the side facing a pool is the bright one
+          vec3 gn = inverseTransformDirection(normal, viewMatrix);
+          vec3 pool = texture2D(uGlowMap, (vWPos.xz + gn.xz*0.9 - uSunRect.xy)*uSunRect.zw).rgb;
+          float over = vWPos.y - (texture2D(uGroundMap, (vWPos.xz - uGroundRect.xy)*uGroundRect.zw).a*4.0 - 2.0);
+          reflectedLight.indirectDiffuse += material.diffuseColor * pool * (1.0 - smoothstep(0.4, 4.5, over)) * smoothstep(-6.0, -0.5, over);
+        }` : ''}`)
       .replace('#include <opaque_fragment>', `
         ${o.translucent ? `{
           vec3 V = normalize(cameraPosition - vWPos);
@@ -134,12 +186,19 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           // sun-side edge in warm light, a faint violet one opposite
           float e = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
           vec3 wn = inverseTransformDirection(normal, viewMatrix);
-          float side = dot(wn, vec3(0.62, 0.42, -0.66));
-          outgoingLight += (diffuseColor.rgb*1.05+0.05) * (vec3(5.6,3.5,1.9)*pow(e, 2.6)*smoothstep(0.05,0.55,side) + vec3(0.55,0.60,1.35)*pow(e, 2.4)*smoothstep(0.1,0.8,-wn.x));
+          float side = dot(wn, uEdgeDir);
+          outgoingLight += (diffuseColor.rgb*1.05+0.05) * (uEdge*pow(e, 2.6)*smoothstep(0.05,0.55,side) + uEdgeBack*pow(e, 2.4)*smoothstep(0.1,0.8,-wn.x));
+        }` : ''}
+        ${o.snow || o.surface ? `{
+          // single crystals catching the sun as the view moves
+          vec3 cell = floor(vWPos*34.0);
+          float h = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719)))*43758.5453);
+          float turn = dot(normalize(cameraPosition - vWPos), vec3(41.0, 17.0, 29.0)) + h*40.0;
+          outgoingLight += vec3(1.0,0.86,0.68)*step(0.986, h)*pow(max(0.0, sin(turn)), 14.0)*snowK*sunlit*3.0;
         }` : ''}
         ${o.abyss ? 'outgoingLight = mix(totalEmissiveRadiance, outgoingLight, smoothstep(0.002, 0.012, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));' : ''}
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => JSON.stringify(o);
+  mat.customProgramCacheKey = () => JSON.stringify(o) + (U.uGlowMap.value ? '+pools' : '');
   return mat;
 }
