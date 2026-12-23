@@ -32,7 +32,7 @@ export class Gear {
   private watchers: (() => void)[] = [];
 
   /** `keep` false plays without reading or changing what is stored. */
-  constructor(private stats: Stats, private keep = true) { if (keep) { this.load(); whenLeaving(() => this.save()); } this.changed(false); }
+  constructor(private stats: Stats, private keep = true) { if (keep) { this.load(); whenLeaving(() => { if (this.begun) this.save(); }); } this.changed(false); }
 
   watch(run: () => void) { this.watchers.push(run); }
 
@@ -117,6 +117,9 @@ export class Gear {
     if (store) this.save();
     this.watchers.forEach((w) => w());
   }
+
+  /** Something worth storing has happened. A visit that ends at the title leaves no save, so the next one is still a first game. */
+  private get begun() { return this.known || !!(this.embers || this.sinceDrop || this.bag.length || this.ground.length || this.aside.length || Object.keys(this.worn).length); }
 
   save() {
     const { worn, bag, ground, aside, embers, steps, reach, sinceDrop, sinceRare, known, order } = this;

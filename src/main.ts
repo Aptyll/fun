@@ -23,6 +23,7 @@ import { Ambience } from './audio/ambience';
 import { mixer } from './audio/mixer';
 import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
+import { eager } from './classes/who';
 import { Combat } from './game/combat';
 import { setupLoot } from './loot';
 import { BossFights } from './boss';
@@ -43,7 +44,7 @@ import type { Move } from './hero/moves';
 import { buttons, keys } from './input/bindings';
 import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
-import { Input } from './input/input';
+import { type Action, Input } from './input/input';
 import { AbilityScreen } from './ui/abilities';
 import { Quests } from './quests/quests';
 import { ID as ROAD } from './quests/road';
@@ -158,7 +159,7 @@ async function start() {
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
-  const skills = new SkillRow(hero, [{ move: 'whirl' }, { move: 'leap' }, { move: 'wave' }, { move: 'guard' }, { move: 'star' }], document.querySelector('#health')!);
+  const skills = new SkillRow(hero, hero.forms.list.filter((a) => a.role !== 'dodge'), document.querySelector('#health')!);
   if (!still && !previewFx) remember(hero.forms);
   const abilities = new AbilityScreen(hero.forms);
   fight.on('death', ({ target }) => { if (target.side === 'enemy' && !(target as { noLoot?: boolean }).noLoot) hero.forms.learn(target.health.max); });
@@ -218,7 +219,7 @@ async function start() {
   input.on('attack', () => strike('attack'));
   input.on('dodge', () => hero.act('roll'));
   fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
-  const SKILLS = [['skill1', 'whirl'], ['skill2', 'leap'], ['skill3', 'wave'], ['skill4', 'guard'], ['skill5', 'star']] as const;
+  const SKILLS = hero.forms.list.filter((a) => a.role !== 'dodge').map((a, i) => [`skill${i + 1}` as Action, a.move] as const);
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move));
   skills.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
@@ -493,6 +494,7 @@ async function start() {
   if (preview || query.has('map') || query.has('play')) begin();
   else {
     title = new Title(begin, input);
+    if (eager()) setTimeout(() => title?.leave()); // the hero was just chosen, so nothing is left to ask
     hero.place(Title.hero.x, Title.hero.z, Title.hero.heading);
     focus.set(hero.pos.x, 0.8, hero.pos.z);
   }

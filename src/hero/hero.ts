@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CLASS, type Craft } from '../classes/classes';
 import type { Assets } from '../world/assets';
 import type { Pipeline } from '../render/pipeline';
 import type { Combat, Fighter, Hit } from '../game/combat';
@@ -37,10 +38,10 @@ export class Hero implements Fighter {
   readonly effects = new THREE.Group();
   readonly pos = new THREE.Vector3(-1.2, 0, 1.0);
   readonly vel = new THREE.Vector3();
-  readonly stats = new Stats({ ...HERO_BASE });
-  readonly health = new Health(HERO_BASE.health);
+  readonly stats = new Stats({ ...HERO_BASE, ...CLASS.base });
+  readonly health = new Health(this.stats.now.health);
   /** The forms the player gave the abilities. */
-  readonly forms = new Forms();
+  readonly forms = new Forms(CLASS.abilities);
   heading = 2.2;
   /** For scenes: may change the pose the hero is about to take. */
   staged: ((pose: Pose) => void) | null = null;
@@ -77,6 +78,8 @@ export class Hero implements Fighter {
   private hurtAt = -99; private flinchAt = -99;
   private waves: EmberWave;
   private play: FormPlay;
+  /** What the class being played adds, when it does more than swing a blade. */
+  readonly craft: Craft | undefined;
   private guard: EmberGuard;
   private star: FallingStar; private starAt = { x: 0, z: 0 };
   private struck: { value: number }; // body flash after a blow
@@ -156,11 +159,13 @@ export class Hero implements Fighter {
     this.effects.add(this.trail.mesh, this.impact.group, this.fire.group, this.waves.mesh, this.worn.halo);
     this.play = new FormPlay(pipe, this, combat, this.forms, {
       cut: (move, target, how) => this.cut(move, target, how),
-      hasten: (seconds) => { for (const m of ['whirl', 'leap', 'wave', 'guard', 'star'] as const) if (this.again[m]) this.again[m] -= seconds; },
+      hasten: (seconds) => { for (const { move: m } of this.forms.list) if (m !== 'roll' && this.again[m]) this.again[m] -= seconds; },
     });
     this.guard = new EmberGuard(pipe, this, combat, this.forms, (target, how) => this.cut('guard', target, how));
     this.star = new FallingStar(pipe, this, combat, this.forms, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
+    this.craft = CLASS.craft?.(pipe, this, combat);
+    if (this.craft) this.effects.add(this.craft.group);
     this.forms.watch((opened) => { if (opened) this.play.flare(); });
   }
 
@@ -237,7 +242,7 @@ export class Hero implements Fighter {
     this.lunge = 0;
     this.waves.clear();
     this.play.clear();
-    this.guard.clear(); this.star.clear();
+    this.guard.clear(); this.star.clear(); this.craft?.clear();
     this.again = {};
     this.struck.value = 0;
     this.hurtAt = this.flinchAt = -99;
@@ -290,6 +295,7 @@ export class Hero implements Fighter {
     this.move = m; this.moveT = 0; this.traveled = 0; this.queued = null;
     this.again[m] = this.clock + this.wait(m);
     this.play.begin(m);
+    this.craft?.begin?.(m, aim, far);
     if (m === 'guard') this.guard.begin();
     this.forms.tried(m);
     this.alertFor = m === 'roll' ? this.alertFor : 4.5;
@@ -321,7 +327,7 @@ export class Hero implements Fighter {
   /** Lands the blow of the current attack on everything it covers. */
   private land(move: Move, t: number) {
     const { now } = this.stats;
-    if (!ATTACKS[move]) return;
+    if (!ATTACKS[move] || this.craft?.land?.(move, t)) return;
     if (move === 'star') { this.combat.tell('swing', { hero: this, move, at: this.star.call(this.starAt.x, this.starAt.z, t), heading: this.heading }); return; }
     const A = this.play.shape(move);
     const at = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(A.ahead).add(this.pos);
@@ -456,6 +462,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     this.play.update(dt, t);
     this.guard.update(dt);
     this.star.update(dt, t);
+    this.craft?.update(dt, t);
     for (const s of M?.strikes ?? []) if (this.moveT >= s && was < s) {
       this.land(this.move!, t);
     }

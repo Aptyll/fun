@@ -6,9 +6,9 @@ const bench = `(() => {
   const run = (n, press) => { for (let i = 0; i < n; i++) { if (press) hero.act('attack', 0); const dt = fight.pace(1 / 60); t += 1 / 60; hero.update(dt, t, still); } };
   return {
     log, run,
-    take(kind) { loot.gear.worn.blade = kind && { id: 'check', kind, rarity: 'common', level: 1, roll: 0.5, extra: [], temper: 0 }; loot.gear.changed(false); hero.act('roll'); run(150); hero.place(spawn.x, spawn.z, 0); log.length = 0; },
+    take(kind) { delete loot.gear.worn.blade; if (kind) loot.gear.worn.blade = { id: 'check', kind, rarity: 'common', level: 1, roll: 0.5, extra: [], temper: 0 }; loot.gear.changed(false); hero.act('roll'); run(150); hero.place(spawn.x, spawn.z, 0); log.length = 0; },
     dummy(x, z) { const d = { side: 'enemy', kind: 'dummy', pos: new THREE.Vector3(spawn.x + x, hero.pos.y, spawn.z + z), radius: 0.4, height: 1.6, health: Object.assign(Object.create(Object.getPrototypeOf(hero.health)), { max: 1e6, current: 1e6 }), surface: 'metal', weight: Infinity }; fight.add(d); return d; },
-    done(...d) { d.forEach((x) => fight.remove(x)); loot.gear.worn.blade = worn; loot.gear.changed(false); hero.act('roll'); run(150); hero.health.heal(1e6); },
+    done(...d) { d.forEach((x) => fight.remove(x)); if (worn) loot.gear.worn.blade = worn; else delete loot.gear.worn.blade; loot.gear.changed(false); hero.act('roll'); run(150); hero.health.heal(1e6); },
   };
 })()`;
 const check = (body) => new Function(`const B = ${bench}, { hero, fight, THREE } = fun;\n${body}`);
