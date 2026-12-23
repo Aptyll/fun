@@ -14,7 +14,7 @@ const TOTALS: Stat[] = ['damage', 'attackSpeed', 'critChance', 'health', 'armour
 const SHORT: Partial<Record<Stat, string>> = { attackSpeed: 'Speed', critChance: 'Critical' };
 
 const CSS = `
-#gear { inset: 0 0 0 auto; width: min(480px, 100vw); display: block; place-items: stretch; padding: clamp(10px, 2.4vh, 30px) clamp(16px, 2.6vw, 34px); font-size: 17px; line-height: 1.32;
+#gear { inset: 0 0 0 auto; width: min(480px, 100vw); display: block; overflow-y: auto; place-items: stretch; padding: clamp(10px, 2.4vh, 30px) clamp(16px, 2.6vw, 34px); font-size: 17px; line-height: 1.32;
   background: linear-gradient(90deg, #1b132000, #1b1320d9 9%, #1b1320f0 30%); }
 #gear[hidden] { display: none; }
 #gear h2 { margin: 0; font: 400 32px/1.1 var(--display); }
@@ -24,7 +24,7 @@ const CSS = `
 #gear .worn { display: flex; justify-content: space-between; }
 #gear .worn div { width: clamp(68px, 12.4vh, 96px); text-align: center; font-size: 15px; color: var(--ink-soft); }
 #gear .bag { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
-#gear .slot { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 1px solid #ffffff14; border-radius: 4px; background: #0d070c99; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; outline: none; }
+#gear .slot { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 1px solid #ffffff14; border-radius: 4px; background: #0d070c99; color: inherit; font: inherit; cursor: pointer; outline: none; }
 #gear .slot.has { border-color: color-mix(in srgb, var(--c) 55%, transparent); background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--c) 34%, #2a1f2c), #140c14 78%); }
 #gear .slot.has:hover { border-color: var(--c); }
 #gear .slot.shown { border-color: var(--c); box-shadow: 0 0 0 1px var(--c); }
@@ -47,15 +47,6 @@ const CSS = `
 #gear .do { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; color: var(--ink-soft); font-size: 15.5px; }
 #gear .do button { min-height: 38px; padding: 4px 18px; border: 1px solid #b8713a; border-radius: 3px; background: #3a2420; color: var(--ink); font: inherit; font-size: 17px; cursor: pointer; }
 #gear .do button:hover:not(:disabled) { background: #54332a; } #gear .do button:disabled { opacity: .45; cursor: default; }
-@media (max-height: 520px) and (min-width: 500px) { /* a phone held sideways: slots on the left, the card on the right */
-  #gear { width: 100vw; padding: 8px 14px; background: #1b1320f4; font-size: 15px; }
-  #gear:not([hidden]) { display: grid; grid-template: auto auto auto 1fr / 1fr 1fr; column-gap: 18px; }
-  #gear header { grid-column: 1 / 3; margin: 0; } #gear h2 { font-size: 24px; } #gear .shut { width: 44px; height: 40px; }
-  #gear .worn div { width: 52px; font-size: 13px; line-height: 1.15; } #gear dl { margin: 5px 0; padding: 3px 0; } #gear dt { font-size: 13px; } #gear dd { font-size: 16px; }
-  #gear .bag { gap: 4px; align-content: start; }
-  #gear .card { grid-area: 2 / 2 / 5 / 3; margin: 0; overflow: auto; } #gear .card h3 { font-size: 18px; } #gear .kind, #gear .diff { font-size: 14px; } #gear .diff li span { min-width: 130px; }
-}
-@media (max-width: 620px) { #gear { background: #1b1320f4; } }
 `;
 
 type Tag = keyof HTMLElementTagNameMap;
@@ -118,11 +109,8 @@ export class GearScreen {
   private slot(place: Slot | number) {
     const b = el('button', 'slot');
     b.type = 'button';
-    let touched = false;
-    b.onpointerdown = (e) => { touched = e.pointerType === 'touch' && this.shown !== place; }; // on touch the first tap only shows the item
-    b.onpointerenter = (e) => { if (e.pointerType !== 'touch') this.show(place); };
-    b.onfocus = () => { if (!touched) this.show(place); };
-    b.onclick = () => { if (touched) { touched = false; this.show(place); } else this.use(place); };
+    b.onpointerenter = b.onfocus = () => this.show(place);
+    b.onclick = () => this.use(place);
     b.oncontextmenu = (e) => { e.preventDefault(); this.melt(place); };
     this.slots.push({ b, place });
     return b;
