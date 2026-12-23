@@ -37,8 +37,6 @@ export interface Realm {
   lifted: () => void;
 }
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 /** The furthest walk open: one more than the last boss was freed on. */
 const furthest = () => { let n = 1; while (n < WALKS && found.has(FREED, n)) n++; return n; };
 
@@ -123,10 +121,9 @@ export class Portals {
     this.travelling = true;
     sign.style.opacity = '0';
     realm.caption.leave();
-    if (by) mist.turn(next.mood);
-    else loading.lower(next.loading);
+    if (by) mist.turn(next.mood, next.name);
     try {
-      if (!by) await wait(450); // the veil closes first
+      if (!by) await loading.lower(next, realm.eye.spot(realm.hero.pos), !!realm.quests && journey.restored(realm.quests.log, next.id)); // the portal's light closes first
       await realm.travel(next, by && landing(by));
       if (by?.onto) realm.ashore(by.onto);
       journey.arrive(next.id, true);
@@ -143,10 +140,8 @@ export class Portals {
     }
     realm.world.charge = 0;
     this.travelling = false;
-    if (by) {
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // the first picture of a land takes longest: it is drawn behind the mist
-      mist.open();
-    } else loading.lift();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // the first picture of a land takes longest: it is drawn behind the mist or the light
+    if (by) mist.open(); else loading.lift(realm.eye.spot(realm.hero.pos));
     realm.lifted();
   }
 
