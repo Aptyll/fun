@@ -9,7 +9,7 @@ npm run dev      # http://localhost:5173
 npm run build    # type-check and build to dist/
 ```
 
-Click or hold to walk, or use WASD. Scroll zooms. F shows frame rate and resolution.
+Click or hold to walk, or use WASD. Scroll zooms. M turns the music off and on. F shows frame rate and resolution.
 Temporary keys, until enemies, potions and combat controls exist: 1 attack (press again to chain three hits), 2 spin, Space dodge roll, 3 get hit, 4 fall and get up, H lose health, J heal.
 
 Add `?fx` to the address for the combat effects preview: practice targets that break and drop loot. It plays itself until you take over
@@ -35,6 +35,8 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/hero/effects.ts` | Slam burst, eye glow and the embers the hero sheds in a fight |
 | `src/game/health.ts` | Hit points, for the hero and later for enemies |
 | `src/ui/healthbar.ts` | The hero's health bar; `docs/HUD.md` says what belongs on screen |
+| `src/audio/music.ts` | Plays the score: starts on the first key or click, rests between pieces, remembers M |
+| `tools/music/` | The score itself, written as code, and the small orchestra that performs it into `public/music` |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
 | `tools/textures/` | Scripts that paint the ground and noise textures, and the leaf sprays tree crowns are built from |
 | `tools/shots.mjs` | Renders fixed viewpoints for before and after comparison |
@@ -43,3 +45,20 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 
 Rebuild models with Python 3.13 and `pip install bpy==5.3.1 scikit-image`, then `tools/blender/build_all.sh [kit ...]`.
 `node tools/serve.mjs` serves `dist/` under a strict content policy, matching hosted pages.
+
+## Music
+
+Two original pieces share one tune. *Amber Road* is the exploration theme, built on a rising call (A, D, E). *Above the Mist* is the quiet
+one, built on the same call upside down. To change them, edit `tools/music/amber_road.py` or `above_the_mist.py`, then:
+
+```sh
+sudo apt-get install fluidsynth musescore-general-soundfont-lossless ffmpeg
+pip install numpy scipy soundfile mido
+tools/music/fetch_samples.sh                                   # recorded instruments, kept outside the repository
+python3 tools/music/build.py --wav /tmp/music --stems /tmp/stems
+python3 tools/music/check.py /tmp/stems /tmp/music amber_road  # balance, clashing notes, tuning, clicks
+```
+
+Credits for the recorded instruments: piano from Salamander Grand Piano by Alexander Holm
+([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), strings, horn, winds and harp from VSCO 2 Community Edition by Versilian Studios
+(CC0), guitar and celesta from the MuseScore_General soundfont by S. Christian Collins, Frank Wen and others (MIT).
