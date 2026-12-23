@@ -221,7 +221,7 @@ async function start() {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame((n) => { last = n; loop(n); veil.classList.add('gone'); });
-  setTimeout(() => { document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; }, 9000);
+  setTimeout(() => { document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; }, 20000);
 }
 
 start().catch((e) => {
