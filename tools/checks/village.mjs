@@ -77,6 +77,23 @@ export default {
       v.recall();
     } finally { log.all = was; log.save(); }
   }),
+  'the waking is heard as it happens, and only then': inVillage(async (v, homes) => {
+    const { sounds } = fun, play = sounds.play, heard = [], names = () => heard.map(([n]) => n.replace('wake.village.', '')).join();
+    if (!sounds.has('wake.village.catch')) return 'The sounds of a waking village are not in the bank';
+    sounds.play = function (name, o) { if (name.startsWith('wake.')) heard.push([name, v.now, o?.at]); return play.call(this, name, o); };
+    try {
+      v.relight();
+      for (let i = 0; i < v.cues.end * 30 + 60; i++) v.update(1 / 30, i / 30);
+      if (names() !== 'lift,catch,home,home') return 'Heard: ' + names(); // the third home waits for somebody, so it stays silent
+      const [lift, caught, first] = heard.map(([, s]) => s);
+      if (Math.abs(caught - v.cues.catch) > 0.1) return 'The lamp is seen at ' + v.cues.catch + ' and heard at ' + caught;
+      if (!(caught - lift > 3)) return 'No room for silence before the lamp catches';
+      if (Math.abs(first - v.cues.front[1][0]) > 0.1) return 'The first window is heard at ' + first;
+      heard.length = 0;
+      v.at(3); v.settle(); v.at(12); v.at(v.cues.end + 30);
+      if (heard.length) return 'Heard after skipping: ' + names();
+    } finally { sounds.play = play; }
+  }),
   'windows that wait for somebody stay dark': inVillage(async (v, homes) => {
     v.settle();
     const [a, b] = fun.U.uShut.value;

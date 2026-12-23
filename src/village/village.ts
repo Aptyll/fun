@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sounds } from '../audio/sounds';
 import type { Mood } from '../maps/map';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
@@ -6,6 +7,7 @@ import { Flame } from '../scenes/lights';
 import { isHome, onHome, onVillageLit, villageLit } from '../quests/villages';
 import type { FullMood } from '../sky/blend';
 import type { Sky } from '../sky/sky';
+import { inThisLand } from '../world/land';
 import { heightAt } from '../world/layout';
 import { CUES } from './cues';
 import { buildDawn, type Dawn } from './dawn';
@@ -13,6 +15,7 @@ import { buildHorizon, type Horizon } from './horizon';
 import { buildLamplight, type Lamplight } from './lamplight';
 import type { Asleep, Home, VillageDef } from './plan';
 import { buildSigns, type Signs } from './signs';
+import { WakingSound } from './sound';
 
 const rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b), { clamp, smoothstep } = THREE.MathUtils;
 
@@ -47,7 +50,7 @@ export class Village {
   private first: number; private all: number; // how far the light is to come: first the square, then everything
   private told = new Set<When>();
   private ears: [When, () => void][] = [];
-  private flame: Flame; private dawn: Dawn; private shine: Lamplight; private signs: Signs; private horizon: Horizon;
+  private flame: Flame; private dawn: Dawn; private shine: Lamplight; private signs: Signs; private horizon: Horizon; private sound: WakingSound;
   private asleep: Asleep;
   private deaf: (() => void)[]; // stops listening to the story
   private last: number; // when nothing changes any more
@@ -73,10 +76,12 @@ export class Village {
     this.signs = buildSigns(pipe, this.lamp, def.homes, this.cues.signs);
     if (this.signs.mesh) this.glow.add(this.signs.mesh);
     this.glow.add(this.flame.mesh, ...this.dawn.parts);
+    this.sound = new WakingSound(def.homes, def.first, this.lamp, this.cues);
+    if (!villageLit(map)) sounds.need('village');
     sky.veil = (m) => this.veil(m);
     this.show(-1);
     this.recall();
-    this.deaf = [onVillageLit((id) => { if (id === map && !this.led) this.relight(); }), onHome(() => this.shut())];
+    this.deaf = [onVillageLit(inThisLand((id: string) => { if (id === map && !this.led) this.relight(); })), onHome(inThisLand(() => this.shut()))];
   }
 
   /** Puts everything as the saved game has it: the lamp, and who is home. The first map is built before that is known, so it is told once more. */
@@ -122,6 +127,7 @@ export class Village {
     this.signs.at(seconds);
     this.dawn.set(this.radius, this.crest, seconds - cues.doors);
     this.sky.advance(0); // the light of the whole picture follows at once
+    this.sound.at(seconds, (x, z) => this.wokenAt(x, z), (h) => !!h.waits && !isHome(h.waits));
     if (this.lit) this.tell('lit');
     if (this.awake) this.tell('awake');
   }
@@ -189,7 +195,7 @@ export class Village {
     this.horizon.sunward.set(m.sunDir[0], m.sunDir[2]).normalize();
   }
 
-  dispose() { this.deaf.forEach((f) => f()); U.uFront.value.set(0, 0, 0, 0); U.uMurk.value = 0; U.uLull.value = 0; U.uLamp.value.w = 0; this.shine.dispose(); this.signs.dispose(); }
+  dispose() { this.deaf.forEach((f) => f()); this.shine.dispose(); this.signs.dispose(); }
 }
 
 /** What a sleeping village's light is to the map's own, so that it looks the same at any hour. Limited as a whole and not colour by colour, which would tint it. */
