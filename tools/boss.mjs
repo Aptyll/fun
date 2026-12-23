@@ -1,4 +1,4 @@
-// Contact sheet of the boss, moment by moment. Usage: node tools/boss.mjs OUT.jpg [move|wake|burst|dazzle|calm|walk|snag] [--part=0] [--times=.2,.6,1] [--zoom=.7] [--size=640x400] [--low=47] [--map=glasswood] [--time=night]
+// Contact sheet of the boss, moment by moment. Usage: node tools/boss.mjs OUT.jpg [move|wake|burst|dazzle|listen|calm|walk|snag] [--part=0] [--times=.2,.6,1] [--zoom=.7] [--size=640x400] [--low=47] [--map=glasswood] [--time=night]
 // Needs playwright and a running `npm run dev`. Time runs in small fixed steps, and only the frames asked for are drawn.
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
@@ -22,10 +22,11 @@ const data = await page.evaluate(async ({ move, part, times, zoom, w, h, hx, hz 
   if (move !== 'asleep') {
     b.wake(); tick(200);
     b.part = 0; for (let i = 0; i < part; i++) { b.health.current = b.health.max * (i ? 0.33 : 0.66); b.shift(); tick(230); }
-    b.calmDown(); b.act = null; b.state = 'ready'; hero.place(hx, hz, -1.6);
+    b.calmDown(); b.clear?.(); b.act = null; b.state = 'ready'; if (b.white) { b.storm = b.hidden = false; b.white.thick = 0; } hero.place(hx, hz, -1.6);
     if (move === 'wake') { b.act = null; b.state = 'asleep'; tick(60); b.wake(); }
     else if (move === 'burst') { b.health.current = 1; b.shift(); }
     else if (move === 'dazzle') { b.lamps.forEach((l) => { l.lit = true; }); b.dazzle(); }
+    else if (move === 'listen') { b.crust = 1; b.state = 'move'; b.play('butt'); b.act.t = 1.2; b.act.cues = []; tick(20); hero.place(b.bell.x, b.bell.z, 0); b.tap(); }
     else if (move === 'calm') { b.health.current = 0; b.soften(); }
     else if (move === 'snag') { const p = b.posts.standing[0].at, d = Math.hypot(p.x - b.pos.x, p.z - b.pos.z); hero.place(p.x + (p.x - b.pos.x) / d * 1.3, p.z + (p.z - b.pos.z) / d * 1.3, 0); b.heading = Math.atan2(p.x - b.pos.x, p.z - b.pos.z); b.begin('cast'); }
     else if (move !== 'walk') { b.rest = 9; tick(50); b.begin(move); }
@@ -38,6 +39,6 @@ const data = await page.evaluate(async ({ move, part, times, zoom, w, h, hx, hz 
     g.drawImage(document.querySelector('#view'), (i % cols) * w, Math.floor(i / cols) * h, w, h);
   }
   return sheet.toDataURL('image/jpeg', 0.9);
-}, { move, part: +(flags.part ?? 0), times: (flags.times ?? '0.3,0.8,1.05,1.12,1.5,2.2').split(',').map(Number), zoom: +(flags.zoom ?? 0.7), w: width, h: height, hx: +(flags.hx ?? { glasswood: -48.4, moonwater: -45.4, reach: -67.4 }[flags.map] ?? -49.5), hz: +(flags.hz ?? { glasswood: 0.6, moonwater: 15.6, reach: -0.6 }[flags.map] ?? 9) });
+}, { move, part: +(flags.part ?? 0), times: (flags.times ?? '0.3,0.8,1.05,1.12,1.5,2.2').split(',').map(Number), zoom: +(flags.zoom ?? 0.7), w: width, h: height, hx: +(flags.hx ?? { glasswood: -48.4, moonwater: -45.4, reach: -67.4, bellfrost: 1.6 }[flags.map] ?? -49.5), hz: +(flags.hz ?? { glasswood: 0.6, moonwater: 15.6, reach: -0.6, bellfrost: 1.4 }[flags.map] ?? 9) });
 writeFileSync(out, Buffer.from(data.split(',')[1], 'base64'));
 await browser.close();

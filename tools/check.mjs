@@ -35,13 +35,14 @@ const files = (dir) => readdirSync(`${root}/${dir}`, { recursive: true }).map((f
 const newest = Math.max(...[`${root}/index.html`, ...files('src'), ...files('public')].map((f) => statSync(f).mtimeMs));
 if (!existsSync(built) || statSync(built).mtimeMs < newest) { console.error('dist/ is missing or older than the source. Run npm run build first and read its errors.'); process.exit(2); }
 mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch({ channel: process.env.CHECK_BROWSER, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const launch = () => chromium.launch({ channel: process.env.CHECK_BROWSER, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await launch();
 
 /** A page on its own copy of the server, with everything that went wrong in it collected in `errors`. */
-async function open(query, size) {
+async function open(query, size, from = browser) {
   const errors = [], sent = [];
   const server = await serve(0, (path, status, bytes) => { sent.push({ path, bytes, at: Date.now() }); if (status === 404 && path !== '/favicon.ico') errors.push(`missing file ${path}`); });
-  const page = await (await browser.newContext({ viewport: size })).newPage();
+  const page = await (await from.newContext({ viewport: size })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(m.text().slice(0, 800)); });
   await page.goto(`http://127.0.0.1:${server.address().port}/?${query}`, { timeout: 90000 }); // two at once are slow to start on a busy machine
@@ -215,7 +216,7 @@ const ready = (page, errors) => page.waitForFunction(() => document.documentElem
 
 /**
  * The rules of the game, one file per area in tools/checks/. Nothing is drawn, so these are quick.
- * Every file gets a game of its own, so what one leaves behind (gear, beaten enemies, finished quests) can't reach another. Two run side by side.
+ * Every file gets a browser and a game of its own: games in one browser share its processes, so a busy one could hold up another until waits ran out. And what one leaves behind (gear, beaten enemies, finished quests) can't reach another. Two run side by side.
  * A file that needs the game started differently, for example as another class, exports `query`: it goes into the address.
  */
 async function rules(share = '1/1') {
@@ -225,13 +226,14 @@ async function rules(share = '1/1') {
   const setups = (await Promise.all(all.map((f) => import(`./checks/${f}`)))).flatMap((m) => m.setup ?? []); // helpers that several files use
   const next = async () => {
     for (let f; (f = files.shift());) {
-      const area = f.slice(0, -4), { default: checks, query } = await import(`./checks/${f}`), { page, errors, close } = await open(query ? `still&${query}` : 'still', { width: 64, height: 36 });
+      const area = f.slice(0, -4), { default: checks, query } = await import(`./checks/${f}`), own = await launch(), { page, errors, close } = await open(query ? `still&${query}` : 'still', { width: 64, height: 36 }, own);
       if (await check(`${area}: the game starts`, () => ready(page, errors))) {
         for (const setup of setups) await page.evaluate(setup);
         for (const [name, run] of Object.entries(checks)) await check(`${area}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
       }
       await check(`${area}: no errors`, clean(errors));
       await close();
+      await own.close();
     }
   };
   await Promise.all([next(), next()]);

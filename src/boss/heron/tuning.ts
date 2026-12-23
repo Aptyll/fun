@@ -3,12 +3,28 @@ import { at, COURT, TURN } from '../../maps/moonwater/plan';
 
 export const NAME = 'The Thirsty Heron';
 
+/** It watered every garden of Lilybank. When the mist came each terrace shut its own gate, and it was told to save the water. So it drinks and never pours. */
 export const LINES = {
+  /** The first meeting, src/boss/story/heron.ts. */
+  meet: {
+    save: 'Save it. Save every drop.',
+    who: 'Are you thirsty, traveller? I am. I am always thirsty.',
+    why: 'I watered every garden here. Then they shut their gates, and told me to save the water.',
+    now: 'So I drink it all, and I never pour. There is none for you.',
+  },
+  under: 'It drinks, and never pours',
   start: 'Not a drop. I was told to save it.',
+  again: ['Back again? There is still none for you.', 'Go and find your own water.', 'I could pour. I will not.'],
+  /** The first time its bill sticks in a millstone. */
+  stuck: 'My bill! Who left a millstone there?',
+  /** The hero falls. */
+  fell: ['And not one drop spilled.', 'Go and dry off, traveller.', 'Full to the brim, and still thirsty.'],
   phase2: 'Mine to keep. All of it.',
   phase3: 'Still thirsty. Why am I still thirsty?',
   calm: 'Oh. It only wanted pouring.',
-  end: 'Water for everyone! Mind your flame, little ember.',
+  /** Tallow left the wick of the village lamp with it. */
+  wick: 'Here is the wick of their lamp. Light it, and they will find their way home.',
+  end: 'Water for everyone! Mind your flame, traveller.',
 };
 
 /** About two minutes for a careful hero in level 5 finds, which is what the road here gives. */

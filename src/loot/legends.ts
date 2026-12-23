@@ -54,7 +54,7 @@ export class Legends {
     fight.on('swing', ({ move, at }) => {
       if (this.has.suns) this.flare(closes(move) || roleOf(move) === 'arrive' ? at : null);
       if (this.has.bell) {
-        if (this.quiet >= LEGEND.bell.hold) { this.rings.push({ at: hero.pos.clone(), age: 0, struck: new Set() }); sounds.play('puzzle.bell', { pitch: -12 }); fx.jolt(V(0, -1.6, 0)); }
+        if (this.quiet >= LEGEND.bell.hold) { this.rings.push({ at: hero.pos.clone(), age: 0, struck: new Set() }); sounds.play('legend.bell.toll'); fx.jolt(V(0, -1.6, 0)); }
         this.quiet = 0;
       }
       if (roleOf(move) === 'arrive' && this.has.road) this.light();
@@ -82,7 +82,7 @@ export class Legends {
       if (!this.has.hush || target !== hero || hero.doing !== 'roll' || blow.kind === 'mist' || this.time - this.slippedAt < LEGEND.hush.wait) return;
       this.slippedAt = this.time;
       this.slipped = true; // the world slows once the hero is on their feet, so none of it is spent rolling
-      sounds.play('puzzle.lantern', { pitch: 7 });
+      sounds.play('legend.hush.slow');
       fx.embers(hero.pos.clone().setY(hero.pos.y + 0.9), 18, { spread: 0.5, speed: 1.4, light: 1.6 });
     });
     fight.on('revive', () => this.clear());
@@ -91,7 +91,7 @@ export class Legends {
   private read() {
     const before = this.has;
     this.has = {};
-    for (const s of SLOTS) { const i = this.gear.worn[s]; if (i?.power && POWERS[i.power].kind) this.has[i.power] = powerScale(i); }
+    for (const s of SLOTS) { const i = this.gear.worn[s]; if (i?.power && POWERS[i.power].kind) { this.has[i.power] = powerScale(i); sounds.need(i.power); } }
     if ((Object.keys(before) as PowerId[]).some((p) => !this.has[p])) this.clear(); // nothing outlasts the item it came from
   }
 
@@ -117,7 +117,7 @@ export class Legends {
     if (this.has.plough && (closes(h.kind) || roleOf(h.kind) === 'ahead') && this.time - this.burst > 0.1) { this.burst = this.time; this.ploughed.push(h.target.pos.clone()); }
     if (this.counted === this.time) return;
     this.counted = this.time;
-    if (this.has.glass && this.glass < LEGEND.glass.blows && ++this.glass === LEGEND.glass.blows) sounds.play('puzzle.lantern', { pitch: 12 });
+    if (this.has.glass && this.glass < LEGEND.glass.blows && ++this.glass === LEGEND.glass.blows) sounds.play('legend.glass.whole');
     if (this.has.rounds && PLAIN.has(h.kind)) this.hero.hasten(LEGEND.rounds.sooner * this.has.rounds);
     if (this.has.wren && this.idle < 0.1) { this.song = Math.min(LEGEND.wren.most, this.song + 1); this.sing(); }
     this.grow(1);
@@ -138,7 +138,7 @@ export class Legends {
     if (!plant) return;
     const near = this.suns.find((s) => flat(s.at, plant) < apart);
     if (near) near.born = this.time - 0.3; // fed instead of crowded
-    else this.suns.push({ at: plant.clone().setY(floorAt(plant.x, plant.z)), born: this.time, flared: this.time });
+    else { sounds.play('legend.suns.rise', { at: plant }); this.suns.push({ at: plant.clone().setY(floorAt(plant.x, plant.z)), born: this.time, flared: this.time }); }
     if (this.suns.length > most) this.suns.shift();
   }
 
@@ -150,7 +150,7 @@ export class Legends {
       const at = this.perch(i), out = at.clone().sub(hero.pos).setY(0).normalize();
       this.flying.push({ at, vel: out.multiplyScalar(7).setY(3), to: foes[i % foes.length], wait: i * 0.045, left: 2.5 });
     }
-    if (this.flock) sounds.play('wave', { pitch: 7, gain: -5 });
+    if (this.flock) sounds.play('legend.swallows.loose');
     this.flock = 0;
   }
   private perch(i: number) {
@@ -165,7 +165,7 @@ export class Legends {
     this.lamps.push({ at, born: this.time });
     if (this.lamps.length > LEGEND.road.most) this.lamps.shift();
     this.fx.embers(at, 14, { light: 1.8 });
-    sounds.play('puzzle.lantern', { at, gain: -4 });
+    sounds.play('legend.road.lamp', { at });
   }
   /** Lines between lamps near enough to see each other: a road for two, a closed yard for three. */
   private road() {
@@ -179,7 +179,7 @@ export class Legends {
     this.grown = 0;
     this.oak = { at: this.hero.pos.clone(), born: this.time };
     this.fx.billow(this.oak.at, 1.2, 8);
-    sounds.play('puzzle.solved', { at: this.oak.at, gain: -3 });
+    sounds.play('legend.oak.grow', { at: this.oak.at });
   }
 
   /** Puts everything out, for travel, after a fall and when an item comes off. */
@@ -255,7 +255,7 @@ export class Legends {
   private toll(dt: number) {
     const { hold, range, seconds, damage } = LEGEND.bell, { hero, art } = this, full = this.quiet >= hold;
     if (!hero.down) this.quiet += dt;
-    if (!full && this.quiet >= hold && hero.swing < 0.02) this.fx.embers(hero.blade(V(), V()).tip, 8, { light: 1.2, spread: 0.1 });
+    if (!full && this.quiet >= hold && hero.swing < 0.02) { this.fx.embers(hero.blade(V(), V()).tip, 8, { light: 1.2, spread: 0.1 }); sounds.play('legend.bell.full'); }
     const k = Math.min(1, this.quiet / hold);
     if (k > 0.25) { const { base, tip } = hero.blade(V(), V()); art.put(Card.Line, base, 0.12 + 0.12 * k, { to: tip, strength: k * k * (full ? 0.9 + 0.2 * Math.sin(this.time * 7) : 0.45) }); }
     for (const r of this.rings) {
@@ -306,7 +306,7 @@ export class Legends {
     if (this.shards) {
       const at = this.shards;
       this.shards = null;
-      sounds.play('break.arcane', { pitch: 5 }); sounds.play('hit.crit');
+      sounds.play('legend.glass.burst');
       this.fx.burst(at.clone().setY(at.y + 1), new THREE.Color(1, 0.55, 0.16), 0.9, at.y);
       for (const f of this.foes(at, range)) this.strike(f, 'glass', damage * this.has.glass!, 1.2, 7, at);
     }
@@ -352,8 +352,10 @@ export class Legends {
 
   private leaves(dt: number) {
     const { hero, art, time } = this, { damage, range } = LEGEND.leaves, moving = !hero.down && (Math.hypot(hero.vel.x, hero.vel.z) > 2.2 || hero.doing === 'roll');
+    const was = this.whirl;
     this.whirl = THREE.MathUtils.clamp(this.whirl + (moving ? dt / 0.9 : -dt / 0.7), 0, 1);
     if (!this.whirl) return;
+    if (was <= 0.25 && this.whirl > 0.25) sounds.play('legend.leaves.whirl');
     if (this.whirl > 0.5) for (const f of this.foes(hero.pos, range)) this.burn(f, 'leaves', damage * this.has.leaves!, 0.4);
     for (let i = 0; i < 44; i++) {
       const h = (i * 0.618034) % 1, a = i * 2.399963 - time * (5.2 + h * 1.6), d = (range - 0.45 + h * 0.6) * (0.55 + 0.45 * this.whirl);

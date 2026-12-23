@@ -4,15 +4,16 @@ import type { Friend, News, Speaker } from './talk';
 // A flame over an ember: someone has something to say. In a ring: they wait for the hero to come back. The shapes differ, not only the colours.
 const FLAME = 'M16 3c1.2 4.6 6.6 7 6.6 13.2 0 4-2.7 7-6.6 7s-6.6-3-6.6-6.8c0-2.7 1.5-4.4 2.9-6.2.5 1.6 1.1 2.4 2 2.9C14.7 9.4 14.2 6 16 3z';
 const SIGN: Record<News, string> = {
-  new: `<path class="f" d="${FLAME}"/><circle class="f" cx="16" cy="30" r="3.7"/>`,
+  new: `<circle class="b" cx="16" cy="18.5" r="19"/><path class="f" d="${FLAME}"/><circle class="f" cx="16" cy="30" r="3.7"/>`,
   done: `<circle class="r" cx="16" cy="18" r="13.5"/><path class="f" transform="translate(16 18) scale(.8) translate(-16 -13.6)" d="${FLAME}"/>`,
 };
 
 const CSS = `
-.news { position: fixed; left: 0; top: 0; width: calc(46px * var(--text-size, 1)); pointer-events: none; opacity: 0; transition: opacity .25s; }
+.news { position: fixed; left: 0; top: 0; width: calc(66px * var(--text-size, 1)); pointer-events: none; opacity: 0; transition: opacity .25s; }
 .news.on { opacity: 1; }
 .news svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 2px 3px #000b) drop-shadow(0 0 7px #ff9a3c90); animation: news 2.2s ease-in-out infinite; }
 .news .f { fill: #ffd98a; stroke: #4a1d14; stroke-width: 2.4; paint-order: stroke; stroke-linejoin: round; }
+.news .b { fill: #1b1320e0; stroke: #6b4a34; stroke-width: 1.6; }
 .news .r { fill: #1b1320; stroke: #c08a45; stroke-width: 4.6; }
 [data-calm] .news svg { animation: none; }
 :is([data-scene], [data-title], [data-talking]) .news { opacity: 0; }
