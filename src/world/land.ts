@@ -13,6 +13,9 @@ export class Land {
   private static here: Land | null = null;
   private kept: unknown[] = keepers.map((k) => k.fresh());
 
+  /** The land in place right now. */
+  static get now() { return Land.here; }
+
   /** Makes this the land everything asks about. */
   enter() {
     const from = Land.here;
@@ -28,6 +31,12 @@ export class Land {
     this.enter();
     try { return job(); } finally { from?.enter(); }
   }
+}
+
+/** Ties `job` to the land in place right now, for listeners that a land leaves behind: they may be called while the hero is in another. */
+export function inThisLand<A extends unknown[]>(job: (...a: A) => void): (...a: A) => void {
+  const land = Land.now;
+  return land ? (...a) => land.within(() => job(...a)) : job;
 }
 
 /** Work that stops for a moment at every `yield`, so that long work never holds up a frame. */

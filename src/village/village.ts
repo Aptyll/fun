@@ -3,14 +3,16 @@ import type { Mood } from '../maps/map';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
 import { Flame } from '../scenes/lights';
+import { isHome, onHome, onVillageLit, villageLit } from '../quests/villages';
 import type { FullMood } from '../sky/blend';
 import type { Sky } from '../sky/sky';
+import { inThisLand } from '../world/land';
 import { heightAt } from '../world/layout';
 import { CUES } from './cues';
 import { buildDawn, type Dawn } from './dawn';
+import { buildHorizon, type Horizon } from './horizon';
 import { buildLamplight, type Lamplight } from './lamplight';
 import type { Asleep, Home, VillageDef } from './plan';
-import { record } from './record';
 import { buildSigns, type Signs } from './signs';
 
 const rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b), { clamp, smoothstep } = THREE.MathUtils;
@@ -22,6 +24,8 @@ const ASLEEP: Asleep = {
   fade: 0.86, murk: 0.7,
 };
 const EMBER = rgb(1.3, 0.62, 0.22);
+/** The sky over a sleeping village: blue-violet, with the end of a day far away. */
+const DUSK = { high: rgb(0.060, 0.068, 0.185), mid: rgb(0.215, 0.215, 0.40), band: rgb(1.05, 0.56, 0.38), far: rgb(0.20, 0.20, 0.36), near: rgb(0.095, 0.10, 0.195) };
 const EDGE = 4.6; // metres over which the light's edge fades in, with its raggedness: a house is fully lit this far behind it
 
 const EVERYWHERE = 500; // metres: past the ends of any map, where the light stops growing
@@ -30,7 +34,7 @@ type When = 'lit' | 'awake';
 
 /**
  * A village and the light that brings it back. `at` sets every part of it for any moment of its waking, in any order, so a scene, a skipped
- * scene and a loaded game all end in the same place. Left alone it plays by itself. Who may light the lamp, and that it burns, is kept elsewhere: see record.ts.
+ * scene and a loaded game all end in the same place. Left alone it plays by itself. Who may light the lamp, and that it burns, is kept elsewhere: see quests/villages.ts.
  */
 export class Village {
   readonly glow = new THREE.Group();
@@ -44,14 +48,17 @@ export class Village {
   private first: number; private all: number; // how far the light is to come: first the square, then everything
   private told = new Set<When>();
   private ears: [When, () => void][] = [];
-  private flame: Flame; private dawn: Dawn; private shine: Lamplight; private signs: Signs;
+  private flame: Flame; private dawn: Dawn; private shine: Lamplight; private signs: Signs; private horizon: Horizon;
   private asleep: Asleep;
+  private deaf: (() => void)[]; // stops listening to the story
+  private last: number; // when nothing changes any more
   private crest = 0; private power = 0;
 
   /** `solid` is all of the map's scenery, finished: it is looked at once, for what stands in the lamp's way. */
   constructor(readonly map: string, readonly def: VillageDef, pipe: Pipeline, private sky: Sky, solid: THREE.Object3D) {
     const [x, h, z] = def.lamp;
     this.cues = def.cues ?? CUES;
+    this.last = Math.max(this.cues.end, this.cues.front[this.cues.front.length - 1][0] + 16);
     this.asleep = { ...ASLEEP, ...def.asleep };
     this.lamp = new THREE.Vector3(x, heightAt(x, z) + h, z);
     const far = (b: Home) => Math.hypot(b.x - x, b.z - z) + b.r, first = def.homes.find((b) => b.id === def.first);
@@ -60,15 +67,21 @@ export class Village {
     U.uFirst.value.set(first.x, first.z, first.r, 0);
     this.all = Math.max(...def.homes.map(far)) + EDGE + 24; // on past the houses, until the whole picture is warm
     this.shine = buildLamplight(pipe.renderer, solid, this.lamp);
+    this.horizon = buildHorizon(this.lamp);
+    solid.add(this.horizon.parts); // after the look from above, which it has no part in
     this.flame = new Flame(pipe);
     this.dawn = buildDawn(pipe, this.lamp, def.homes, this.all);
-    this.signs = buildSigns(pipe, this.lamp, def.homes);
+    this.signs = buildSigns(pipe, this.lamp, def.homes, this.cues.signs);
     if (this.signs.mesh) this.glow.add(this.signs.mesh);
     this.glow.add(this.flame.mesh, ...this.dawn.parts);
     sky.veil = (m) => this.veil(m);
-    this.shut();
-    if (record.lit(map)) this.settle(); else this.show(-1);
+    this.show(-1);
+    this.recall();
+    this.deaf = [onVillageLit(inThisLand((id: string) => { if (id === map && !this.led) this.relight(); })), onHome(inThisLand(() => this.shut()))];
   }
+
+  /** Puts everything as the saved game has it: the lamp, and who is home. The first map is built before that is known, so it is told once more. */
+  recall() { this.shut(); if (this.now < 0 && villageLit(this.map)) this.settle(); }
 
   get awake() { return this.now >= this.cues.end; }
   get lit() { return this.now >= this.cues.catch; }
@@ -87,8 +100,11 @@ export class Village {
   /** Everything as it is `seconds` after the flame was lifted. The caller moves the time from here on. */
   at(seconds: number) { this.led = true; this.show(seconds); }
 
+  /** After a scene: the time runs on by itself from where `at` left it, until the light is everywhere. */
+  free() { this.led = false; }
+
   /** Ends the waking at once: how a village looks on every later visit. */
-  settle() { this.led = false; this.show(1e4); }
+  settle() { this.led = false; this.show(1e6); }
 
   private show(seconds: number) {
     this.now = seconds;
@@ -101,6 +117,7 @@ export class Village {
     U.uLamp.value.set(lamp.x, lamp.y, lamp.z, this.power);
     this.flame.set(lamp, 0.55 * burns + 0.5 * flare, burns * 1.1 + flare);
     U.uFirst.value.w = smoothstep(seconds, cues.front[1][0] - 0.5, cues.front[1][0] + 0.7);
+    this.signs.at(seconds);
     this.dawn.set(this.radius, this.crest, seconds - cues.doors);
     this.sky.advance(0); // the light of the whole picture follows at once
     if (this.lit) this.tell('lit');
@@ -108,13 +125,13 @@ export class Village {
   }
 
   update(dt: number, t: number) {
-    if (!this.led && this.now >= 0 && !this.awake) this.show(this.now + dt);
+    if (!this.led && this.now >= 0 && this.now < this.last) this.show(this.now + dt);
     U.uLamp.value.w = this.power * (0.95 + 0.05 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2));
   }
 
   /** Windows and pictures that wait for somebody. Call again when a person has been found. */
   shut() {
-    const waiting = this.def.homes.filter((b) => b.waits && !record.home(b.waits));
+    const waiting = this.def.homes.filter((b) => b.waits && !isHome(b.waits));
     U.uShut.value.forEach((v, i) => { const b = waiting[i]; if (b) v.set(b.x, b.z, b.r, 0); else v.set(0, 0, -1, 0); });
     const back = this.def.homes.filter((b) => !waiting.includes(b));
     this.shine.draw(back); this.signs.show(back);
@@ -146,6 +163,10 @@ export class Village {
     ratio(U.uAsleepSky.value, z.sky, z.skyPower, m.sky, m.skyPower);
     U.uFade.value = z.fade;
     U.uMurk.value = share * z.murk;
+    U.uLull.value = share;
+    const sun = m.sunPower * (0.21 * m.sun.r + 0.72 * m.sun.g + 0.07 * m.sun.b); // about 4.2 in full day, 3 at dusk, 1.4 by moonlight
+    this.signs.day(smoothstep(sun, 3.1, 4.1) * (1 - share));
+    this.farAway(m, share);
     if (share <= 0) return;
     for (const k of ['backdrop', 'deep', 'pale', 'warm', 'haze', 'fog'] as const) (m[k] as THREE.Color).lerp(z[k], share);
     m.airlit.lerp(z.sky, share * 0.8);
@@ -155,11 +176,22 @@ export class Village {
     m.glimmer.mote.lerp(z.pale, share).multiplyScalar(1 - 0.5 * share);
   }
 
-  dispose() { this.shine.dispose(); this.signs.dispose(); }
+  /** The sky and far cliffs that low cameras see take their colours from the hour, and keep a last thin light at the edge while the village sleeps. */
+  private farAway(m: FullMood, share: number) {
+    const { high, mid, band, far, near } = this.horizon.colors, strong = clamp(m.sunPower / 5, 0.12, 1);
+    high.copy(m.sky).multiplyScalar(0.42 * m.skyPower).lerp(DUSK.high, share);
+    mid.copy(m.backdrop).lerp(m.sky, 0.35).multiplyScalar(0.8).lerp(DUSK.mid, share);
+    band.copy(m.sun).multiplyScalar(1.3 * strong).lerp(m.pale, 0.12).lerp(DUSK.band, share);
+    far.copy(m.deep).lerp(m.pale, 0.35).lerp(DUSK.far, share);
+    near.copy(m.deep).lerp(m.sky, 0.12).lerp(DUSK.near, share);
+    this.horizon.sunward.set(m.sunDir[0], m.sunDir[2]).normalize();
+  }
+
+  dispose() { this.deaf.forEach((f) => f()); this.shine.dispose(); this.signs.dispose(); }
 }
 
-/** Never brighter than the map's own light by much, so a village cannot be lighter asleep at night than awake. */
+/** Asleep it looks the same by day and at night, so it is brightened at night, but only so far that it stays darker than it will be awake. */
 function ratio(out: THREE.Color, asleep: THREE.Color, power: number, own: Mood['sun'], ownPower: number) {
-  const r = (a: number, b: number) => Math.min(1.6, (a * power) / Math.max(1e-3, b * ownPower));
+  const r = (a: number, b: number) => Math.min(2.1, (a * power) / Math.max(1e-3, b * ownPower));
   out.setRGB(r(asleep.r, own.r), r(asleep.g, own.g), r(asleep.b, own.b));
 }

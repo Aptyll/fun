@@ -68,9 +68,9 @@ here". Write new ones the same way, with a `yield` in every loop over ground and
 the pieces run 30 ms at a time, so the screen keeps moving.
 
 `World.prepare(map, pipe)` builds a map while another is played, using only what is left of each frame. `arrive()` then makes it the land everything asks about, at once. `rehearse(renderer, scene)` in between draws all of it
-once into a picture of one pixel, so shaders, textures and shapes are on the card before anyone looks: arriving then builds at most 3 shaders instead of about 38. What
+once into a picture of one pixel, so shaders, textures and shapes are on the card before anyone looks: arriving then builds at most 4 shaders instead of about 38. What
 each land has its own copy of (ground, blockers, sounds, light values, grass) is declared with `perLand()` where the variable lives, see `src/world/land.ts`. If a builder writes to
-anything else that outlives it, declare that too, or the land being played will change. `tools/checks/lands.mjs` compares both ways of building and watches the played land.
+anything else that outlives it, declare that too, or the land being played will change. A listener that a land leaves behind goes through `inThisLand()`. `tools/checks/lands.mjs` compares both ways of building and watches the played land.
 
 Ask `pathDist()` and `edgeDist()` as often as needed; they are cheap. For dropping things onto rock use `pebbles()` from `src/world/probe.ts`, not a `Raycaster` on the whole model.
 
