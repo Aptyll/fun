@@ -63,10 +63,11 @@ const record = async ([name, scene]) => {
     sounds.play = function (what, o) {
       const before = this.voices.at(-1);
       watched = watch.some((w) => what.startsWith(w));
-      play.call(this, what, o);
+      const stop = play.call(this, what, o);
       watched = false;
       const v = this.voices.at(-1);
       log.push({ t: +(ctx.currentTime + (o?.delay ?? 0)).toFixed(3), name: what, watched: watch.some((w) => what.startsWith(w)), played: v !== before, db: v !== before ? +(20 * Math.log10(v.level)).toFixed(1) : null, busy: this.voices.length });
+      return stop;
     };
     mixer.wake();
     for (let g = 0; g < 4; g++) tap(mixer.outs[['music', 'ambience', 'effects', 'interface'][g]].level, g + 1);

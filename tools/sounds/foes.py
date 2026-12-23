@@ -6,7 +6,7 @@
   Floeguard   creaking ice                 Dunedelver  sand and a shaker
   Padcroak    bubbles and a wooden frog    Galewing    clockwork and canvas
 
-None of them has a voice. A warning (warn.*) grows until the moment the blow lands: its length is that of the attack's warning in
+None of them has a voice. Footsteps are enemy.step.<name>, because the mix treats them apart (src/audio/mix.ts). A warning (warn.*) grows until the moment the blow lands: its length is that of the attack's warning in
 src/enemies, so change both together. src/audio/foes.ts says when each one plays.
 """
 import numpy as np
@@ -91,7 +91,7 @@ def _(k):  # a last gust, then the leaves come down one by one
     return mix(.7 * air(.5, 700, 2200, 205 + k), .8 * leaves(k, .6), late(.25, slow(.8, 11, lambda i, f: .6 * leaves(i + k, .06, -4 * f))))
 
 
-@sound('enemy.rustling.step', 3, -38, spread=.1, most=2, gap=.09)
+@sound('enemy.step.rustling', 3, -39, spread=.1, most=1, gap=.19)
 def _(k): return leaves(k + 1, .07, 3)
 
 
@@ -115,14 +115,14 @@ def _(k):  # a rusty hinge, cranked open tooth by tooth
 def _(k): return room(mix(tin(2, .4), .7 * cut(bend(skip(src('trap-snap'), .17), -4 - k), .3), .6 * tin(k, .25), .25 * thump(150, 60, .12)), .1)
 
 
-@sound('warn.scrapjaw.mortar', 2, -20, spread=.02, most=2)
+@sound('warn.scrapjaw.mortar', 2, -17, spread=.02, most=2)
 def _(k):  # a pipe filling up: the note climbs as the space runs out, and the lid starts to dance
     n = int(.95 * SR)
     t = np.linspace(0, 1, n)
-    turn = np.cumsum(150 * 2 ** (1.5 * t ** 1.4)) / SR
-    pipe = sum(np.sin(2 * np.pi * turn * h) / h ** 1.3 for h in (1, 3, 5, 7)) * (.75 + .25 * np.sin(2 * np.pi * 13 * t * (1 + t)))
+    turn = np.cumsum(260 * 2 ** (1.5 * t ** 1.4)) / SR
+    pipe = sum(np.sin(2 * np.pi * turn * h) / h ** .9 for h in (1, 3, 5, 7)) * (.75 + .25 * np.sin(2 * np.pi * 13 * t * (1 + t)))
     lid = quicken(.92, 13, lambda i, f: cut(bend(src('pot_lid-set'), 4 + (i + k) % 3), .05), .55)
-    return mix(.5 * swell(pipe / 1.6, .96), .30 * swell(air(.95, 500, 1500, 211 + k), .96), .6 * lid)
+    return mix(.6 * swell(pipe / 1.8, .96), .30 * swell(air(.95, 500, 1500, 211 + k), .96), .6 * lid)
 
 
 @sound('enemy.scrapjaw.fire', 2, -18, spread=.04, most=2, gap=.05)
@@ -145,7 +145,7 @@ def _(k):  # everything falls off at once, and one lid spins to rest
     return room(mix(tin(0, .7), late(.08, .8 * tin(2, .5)), late(.19, .7 * tin(1, .4)), late(.31, .6 * tin(0, .4)), late(.45, .8 * spin)), .12)
 
 
-@sound('enemy.scrapjaw.step', 3, -31, spread=.06, most=2, gap=.1)
+@sound('enemy.step.scrapjaw', 3, -31, spread=.06, most=2, gap=.1)
 def _(k): return mix(.7 * low(tin(k, .16), 2600), .4 * thump(120, 65, .06))
 
 
@@ -185,7 +185,7 @@ def _(k):  # the whole set tumbles down the stairs
     return room(mix(*[late(.09 * i ** 1.12, (1 - .07 * i) * drum(d, p, .3)) for i, (d, p) in enumerate(((3, 0), (2, 3), (2, 0), (1, 2), (1, -1), (0, 5), (0, 2), (0, -2)))]), .14)
 
 
-@sound('enemy.drumlin.step', 3, -36, spread=.08, most=2, gap=.09)
+@sound('enemy.step.drumlin', 3, -36, spread=.08, most=2, gap=.09)
 def _(k): return drum(2, 4 + k, .06)
 
 
@@ -238,7 +238,7 @@ def _(k): return mix(ice(k, .16, [0, 3, -2][k]), .6 * cut(bend(src('ice-cubes'),
 def _(k): return room(mix(ice(0, .7, -4), .8 * cut(high(src('break-glass'), 400), .9), *[late(.18 + .14 * i, (.7 - .1 * i) * bend(src('ice-cubes'), -4 + 2 * i)) for i in range(5)]), .2)
 
 
-@sound('enemy.floeguard.step', 3, -30, spread=.05, most=2, gap=.1)
+@sound('enemy.step.floeguard', 3, -30, spread=.05, most=2, gap=.1)
 def _(k): return mix(.8 * bend(src('step-snow'), -5 - k), .4 * ice(k, .1, -4), .4 * thump(110, 60, .07))
 
 
@@ -290,7 +290,7 @@ def _(k): return mix(bubble(k, [-3, 2, -4][k]), .6 * cut(high(src('step-puddle')
 def _(k): return room(mix(.9 * src('splash-plunge'), .6 * high(src('splash-small'), 150), late(.3, slow(.8, 8, lambda i, f: .8 * bubble(i, 4 - 12 * f)))), .1)
 
 
-@sound('enemy.padcroak.step', 3, -33, spread=.08, most=2, gap=.1)
+@sound('enemy.step.padcroak', 3, -33, spread=.08, most=2, gap=.1)
 def _(k): return mix(.6 * cut(src('step-puddle'), .12), .7 * bubble(k, -6))
 
 
@@ -426,7 +426,7 @@ def _(k): return mix(stone(k, [2, 4, 0][k], .1), .25 * bell('celesta', (D6, A5, 
 def _(k): return room(mix(slow(.7, 9, lambda i, f: stone(i, 3 - 6 * f, .12)), late(.05, .4 * crystal(A5, .8)), late(.15, .4 * crystal(D5, 1.0)), .5 * crackle(.6, 30, 900, 4000, 263)), .18)
 
 
-@sound('enemy.geodling.step', 3, -33, spread=.07, most=2, gap=.09)
+@sound('enemy.step.geodling', 3, -33, spread=.07, most=2, gap=.09)
 def _(k): return stone(k, -2, .09)
 
 
@@ -522,5 +522,5 @@ def _(k):  # twang goes the mainspring, and cogs roll away
     return room(mix(.6 * glide(src('jump-spring'), .6, 9, -4), .7 * canvas(-3, .5), late(.1, slow(.9, 14, lambda i, f: cog(i, 8 - 6 * f))), late(.12, .35 * bell('music_box', D6, .6))), .12)
 
 
-@sound('enemy.galewing.flap', 3, -32, spread=.06, most=2, gap=.12)
+@sound('enemy.step.galewing', 3, -32, spread=.06, most=2, gap=.12)
 def _(k): return low(canvas(-2 + k, .2), 3500)

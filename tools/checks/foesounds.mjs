@@ -9,14 +9,14 @@ export default {
     const of = (foe, end) => heard.some((n) => n.startsWith(`enemy.${foe}.`) && (!end || end.some((e) => n.endsWith(`.${e}`))));
     try {
       for (const { id, encounters = [] } of Object.values(places.MAPS)) {
-        const kinds = new Map(encounters.flatMap((e) => e.waves.flat()).map((s) => [s.kind, s]));
+        const kinds = new Set(encounters.flatMap((e) => e.waves.flat()).map((s) => s.kind));
         if (!kinds.size) continue;
         await travel(id);
-        for (const [kind, s] of kinds) {
+        for (const kind of kinds) {
           const foe = enemies.all.find((e) => e.kind === kind && e.asleep);
           if (!foe) continue;
           heard = [];
-          hero.place(s.x + 2.2, s.z + 0.8, 0);
+          hero.place(foe.pos.x + 2.2, foe.pos.z + 0.8, 0);
           foe.rouse();
           let warned = false;
           for (let i = 0; i < 900 && !warned; i++) {

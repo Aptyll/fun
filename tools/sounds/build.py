@@ -80,6 +80,11 @@ def index(bank, to):
         f.write(f'{{\n{rows}\n}}\n')
 
 
+def owner(name):
+    """The enemy a sound belongs to: warn.scrapjaw.bite and enemy.step.scrapjaw are both the Scrapjaw's."""
+    return name.removeprefix('enemy.step.') if name.startswith('enemy.step.') else name.split('.')[1]
+
+
 def main():
     wavs = sys.argv[sys.argv.index('--wav') + 1] if '--wav' in sys.argv else None
     os.makedirs(f'{OUT}/foes', exist_ok=True)
@@ -89,8 +94,8 @@ def main():
         index(pack(everything, f'{OUT}/effects.mp3', wavs), f'{OUT}/effects.json')
     if 'effects' not in sys.argv:
         bank = {}
-        for foe in dict.fromkeys(n.split('.')[1] for n in SOUNDS if n not in everything):
-            bank |= pack({n: s for n, s in SOUNDS.items() if n not in everything and n.split('.')[1] == foe}, f'{OUT}/foes/{foe}.mp3', wavs)
+        for foe in dict.fromkeys(owner(n) for n in SOUNDS if n not in everything):
+            bank |= pack({n: s for n, s in SOUNDS.items() if n not in everything and owner(n) == foe}, f'{OUT}/foes/{foe}.mp3', wavs)
         index(bank, f'{OUT}/foes.json')
 
 

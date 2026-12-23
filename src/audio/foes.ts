@@ -16,11 +16,11 @@ interface Foe { says: Lines; hit: SoundName; step?: SoundName }
 const FOES: Record<string, Foe> = {
   rustling: {
     says: { wake: 'enemy.rustling.wake', coil: 'warn.rustling.leap', leap: 'enemy.rustling.leap', rest: 'enemy.rustling.land', beaten: 'enemy.rustling.end' },
-    hit: 'enemy.rustling.hit', step: 'enemy.rustling.step',
+    hit: 'enemy.rustling.hit', step: 'enemy.step.rustling',
   },
   scrapjaw: {
     says: { wake: 'enemy.scrapjaw.wake', bite: 'warn.scrapjaw.bite', chewed: 'enemy.scrapjaw.bite', load: 'warn.scrapjaw.mortar', recoil: 'enemy.scrapjaw.fire', beaten: 'enemy.scrapjaw.end' },
-    hit: 'enemy.scrapjaw.hit', step: 'enemy.scrapjaw.step',
+    hit: 'enemy.scrapjaw.hit', step: 'enemy.step.scrapjaw',
   },
   prismsnail: {
     says: {
@@ -31,11 +31,11 @@ const FOES: Record<string, Foe> = {
   },
   geodling: { // it says for itself whether it splits or ends
     says: { wake: 'enemy.geodling.wake', rear: 'warn.geodling.stomp', set: 'enemy.geodling.stomp', close: 'enemy.geodling.close' },
-    hit: 'enemy.geodling.hit', step: 'enemy.geodling.step',
+    hit: 'enemy.geodling.hit', step: 'enemy.step.geodling',
   },
   'geodling-half': {
     says: { crouch: 'warn.geodling.lunge', dash: 'enemy.geodling.lunge', seek: 'enemy.geodling.seek', beaten: 'enemy.geodling.end' },
-    hit: 'enemy.geodling.hit', step: 'enemy.geodling.step',
+    hit: 'enemy.geodling.hit', step: 'enemy.step.geodling',
   },
 };
 const BROKEN = new Set(['stagger', 'beaten', 'return', 'asleep']); // after these, no blow comes

@@ -185,7 +185,7 @@ The licence and full credits ship in `public/sounds/CREDITS.txt`: keep them.
 For a new sound, a good name is enough:
 
 - `warn.` says a blow is coming. It is never pushed down, and everything else makes room while it sounds. Use it for nothing else, or it stops meaning anything.
-- `enemy.` is what enemies do besides: steps, effort, idle sounds. At most five at once, and the first to give way in a crowd.
+- `enemy.` is what enemies do besides: waking, attacking, being hit, falling apart. At most five at once. Their footsteps are `enemy.step.`: at most two, and the first to give way in a crowd.
 - `boss.`, `hit.`, `break.`, `loot.`, `step.` and `ui.` are the families that exist today. Give a new sound the level its neighbours have in `recipes.py`.
 
 To check a change, record real stretches of play and measure them. Nothing is drawn, so all six scenes take about a minute:
