@@ -5,7 +5,7 @@ const stage = `(${(() => {
   const { hero, fight, enemies, combat, THREE } = fun, still = new THREE.Vector3(), { spawn } = places.world.map, blows = [], dummies = [];
   hero.forms.fill({ earned: 1e9 });
   hero.place(spawn.x, spawn.z, 0); // facing +z
-  hero.health.heal(1e9);
+  hero.health.heal(1e9); hero.energy.fill();
   fight.on('hit', (h) => { if (dummies.includes(h.target)) blows.push(h); });
   let t = (window.sageTime ??= 500);
   return {
@@ -29,6 +29,17 @@ export default {
     if (blows.length) return 'It struck before it could have arrived';
     run(1);
     if (blows.length !== 1) return `One attack struck ${blows.length} times`;
+  }),
+  'lights that land pay for abilities': rule(({ hero, dummy, run }) => {
+    const { energy } = hero;
+    dummy(0, 5);
+    energy.fill(); hero.act('flare', 0); run(0.05);
+    if (energy.current > 90) return 'An ability cost nothing';
+    run(2.5); energy.current = 20;
+    hero.act('attack', 0); run(1);
+    const own = energy.current;
+    energy.current = 20; run(1);
+    if (own - energy.current < 1) return 'A light that landed brought no energy';
   }),
   'the third light bursts among a group': rule(({ hero, dummy, run, blows }) => {
     dummy(0, 6); dummy(1.4, 6.4); dummy(-1.4, 6.4);

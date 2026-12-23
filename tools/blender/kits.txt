@@ -18,6 +18,8 @@ ice
 glasswood
 gatewarden
 snuffer
+heron
+millstone
 harbourmaster
 peaks
 barnaby
