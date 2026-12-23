@@ -45,6 +45,7 @@ import * as loading from './ui/loading';
 import { pauseMenu } from './ui/pause';
 import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
 import { Title, type View } from './ui/title';
+import { tameWindow } from './ui/window';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
@@ -166,6 +167,7 @@ async function start() {
   input.add(new Desktop(input, canvas, camera));
   onScreens(() => { input.paused = busy(); });
   input.on('pause', back);
+  tameWindow();
   const loot = setupLoot({ A, scene, camera, fight, combat, hero, input, keep }), { screen } = loot;
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero, loot.loot) : null;
   // attacks go where the device points; left alone, the hero picks what is in front. A dodge goes the way he is walking
@@ -186,7 +188,7 @@ async function start() {
   canvas.addEventListener('pointerdown', () => { document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
-    if (busy()) return; // keys belong to the open screen
+    if (busy() || e.ctrlKey || e.metaKey || e.altKey) return; // keys belong to the open screen, or to the browser
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
     if (e.code === 'KeyU') world.sky.nextHour(); // temporary, to try the light and weather

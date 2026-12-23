@@ -2,6 +2,7 @@
 // tools/check.mjs goes deeper but only knows Chrome. This one asks the questions whose answers differ between browsers.
 // Usage: npm run build && node tools/browsers.mjs firefox        or chrome, edge, safari, webkit (WebKitGTK, the closest thing to Safari on Linux)
 //        node tools/browsers.mjs firefox play                    one part again: play, sizes or maps
+//        SCALE=1.5 node tools/browsers.mjs firefox sizes         as on a screen set to 150%
 // Drivers are looked for on the PATH and where GitHub's machines keep them. FIREFOX_BINARY and the like pick another copy of the browser.
 // Pictures land in shots/browsers/<name>/.
 import { spawn } from 'node:child_process';
@@ -12,12 +13,13 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { serve } from './serve.mjs';
 
 const env = process.env, [name = '', ...asked] = process.argv.slice(2);
+const scale = env.SCALE; // pretends the screen is this sharp, such as 1.5 or 2, in Chrome, Edge and Firefox
 const software = env.SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [];
-const chromium = (key, binary) => ({ [key]: { args: [...software, ...(env.HEADLESS ? ['--headless=new'] : []), ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])], ...(binary && { binary }) } });
+const chromium = (key, binary) => ({ [key]: { args: [...software, ...(scale ? [`--force-device-scale-factor=${scale}`] : []), ...(env.HEADLESS ? ['--headless=new'] : []), ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])], ...(binary && { binary }) } });
 const BROWSERS = {
   chrome: { driver: 'chromedriver', dir: env.CHROMEWEBDRIVER, port: (p) => [`--port=${p}`], caps: { browserName: 'chrome', ...chromium('goog:chromeOptions', env.CHROME_BINARY) } },
   edge: { driver: 'msedgedriver', dir: env.EDGEWEBDRIVER, port: (p) => [`--port=${p}`], caps: { browserName: 'MicrosoftEdge', ...chromium('ms:edgeOptions', env.EDGE_BINARY) } },
-  firefox: { driver: 'geckodriver', dir: env.GECKOWEBDRIVER, port: (p) => ['--port', `${p}`], caps: { browserName: 'firefox', 'moz:firefoxOptions': { args: env.HEADLESS ? ['-headless'] : [], ...(env.FIREFOX_BINARY && { binary: env.FIREFOX_BINARY }) } } },
+  firefox: { driver: 'geckodriver', dir: env.GECKOWEBDRIVER, port: (p) => ['--port', `${p}`], caps: { browserName: 'firefox', 'moz:firefoxOptions': { ...(scale && { prefs: { 'layout.css.devPixelsPerPx': scale } }), args: env.HEADLESS ? ['-headless'] : [], ...(env.FIREFOX_BINARY && { binary: env.FIREFOX_BINARY }) } } },
   safari: { driver: 'safaridriver', port: (p) => ['-p', `${p}`], caps: { browserName: 'safari' } },
   webkit: { driver: 'WebKitWebDriver', port: (p) => [`--port=${p}`], caps: { 'webkitgtk:browserOptions': { binary: env.WEBKIT_BINARY ?? '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser', args: ['--automation'] } } },
 };
@@ -213,6 +215,16 @@ async function play() {
     await until('It did not leave full screen', () => !document.fullscreenElement, null, 20);
     return size;
   });
+  await check('leaving full screen in play pauses', async () => {
+    await click('[data-screen=settings] [aria-label="Full screen"] .ui-item', 1);
+    await until('It did not go full screen again', () => document.fullscreenElement, null, 20);
+    for (let i = 0; i < 2; i++) { await key.press('escape'); await wait(400); } // out of the settings, out of the pause menu
+    await until('The menus stayed open', () => !document.querySelector('.ui-screen:not([hidden]):not([inert])') || !document.fullscreenElement, null, 20);
+    if (await run(() => !!document.fullscreenElement)) await run(() => document.exitFullscreen());
+    await until('The game went on', () => document.querySelector('[data-screen=pause]:not([hidden])'), null, 20);
+    await click('[data-screen=pause] .ui-item', 1);
+    await until('No settings', () => document.querySelector('[data-screen=settings]:not([hidden])'), null, 20);
+  });
   await check('settings are remembered after a reload', async () => {
     await resize(560, 320);
     await click('[data-screen=settings] [aria-label="Quality"] .ui-item', 2);
@@ -235,8 +247,10 @@ async function sizes() {
   for (const [w, h] of [[1920, 1000], [1366, 650], [1280, 720], [1000, 900], [700, 420]]) {
     await check(`window ${w}x${h}`, async () => {
       const [iw, ih] = await resize(w, h);
-      await wait(2500);
-      const bad = await run(() => {
+      const bad = await run(async () => {
+        // drawing without a graphics card leaves seconds between frames, and browsers report a new size with a frame
+        const fits = () => { const { width, height } = document.querySelector('#view'); return Math.abs(width / height / (innerWidth / innerHeight) - 1) < 0.02; };
+        for (let i = 0; i < 100 && !fits(); i++) await new Promise((r) => setTimeout(r, 200));
         const wrong = [], c = document.querySelector('#view'), r = c.getBoundingClientRect(), shape = c.width / c.height / (innerWidth / innerHeight);
         if (Math.abs(r.width - innerWidth) > 1 || Math.abs(r.height - innerHeight) > 1) wrong.push(`the picture is ${r.width}x${r.height} in a window of ${innerWidth}x${innerHeight}`);
         if (Math.abs(shape - 1) > 0.02) wrong.push(`the picture is stretched by ${((shape - 1) * 100).toFixed(0)}%`);

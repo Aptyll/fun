@@ -20,7 +20,8 @@ export class Desktop implements Source {
       input.use('desktop');
       if (input.paused) return;
       point(e); this.seen = e.pointerType === 'mouse';
-      if (e.button === 2) { this.swinging = true; input.press('attack', 'desktop'); } else { this.held = true; this.pick(); }
+      // Ctrl and a click is the right button on a Mac
+      if (e.button === 2 || e.ctrlKey) { this.swinging = true; input.press('attack', 'desktop'); } else { this.held = true; this.pick(); }
       view.setPointerCapture(e.pointerId);
     });
     // while one mouse button is down, another going down or up arrives as a move
@@ -37,14 +38,19 @@ export class Desktop implements Source {
     view.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('pointerup', () => { this.held = false; this.sheathe(); });
     addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // a browser shortcut, such as reload
       input.use('desktop');
       this.keys.add(e.code);
       const a = KEYS[e.code];
-      if (!a || e.repeat || e.ctrlKey || e.metaKey || (input.paused && a !== 'inventory')) return; // menus keep Space and the rest for their own buttons
+      if (!a || e.repeat || (input.paused && a !== 'inventory')) return; // menus keep Space and the rest for their own buttons
       e.preventDefault();
       input.press(a, 'desktop');
     });
-    addEventListener('keyup', (e) => { this.keys.delete(e.code); if (KEYS[e.code]) input.release(KEYS[e.code]); });
+    addEventListener('keyup', (e) => {
+      if (e.key === 'Meta') input.reset(); // a Mac never reports letters let go while Cmd was down
+      this.keys.delete(e.code);
+      if (KEYS[e.code]) input.release(KEYS[e.code]);
+    });
   }
 
   private sheathe() { if (this.swinging) { this.swinging = false; this.input.release('attack'); } }
