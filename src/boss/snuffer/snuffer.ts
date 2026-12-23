@@ -364,7 +364,6 @@ export class Snuffer extends Boss<ClipName> {
   private think(dt: number) {
     const { hero } = this.s, d = this.near(this.pos), off = this.turn(dt, hero.pos, 2.0), P = PLAN[this.part];
     this.rest -= dt;
-    if (!this.shut) this.sinceHush += dt;
     this.hugged = d < 2.6 ? this.hugged + dt : Math.max(0, this.hugged - dt);
     if (hero.down) { this.walk(dt, null, 0); return; }
     this.walk(dt, d > 4.0 ? hero.pos : null, (this.shut ? 1.5 : 2.2) * P.speed);
@@ -416,6 +415,7 @@ export class Snuffer extends Boss<ClipName> {
       this.away = Math.hypot(hero.pos.x - arena.x, hero.pos.z - arena.z) > PLACE.leash || hero.health.dead ? this.away + dt : 0;
       if (this.away > 1.2) this.leave();
     }
+    if (this.fighting && !this.shut && this.state !== 'shift' && this.act?.name !== 'dazed') this.sinceHush += dt; // moves count too, or it would hardly ever come round
     this.tend(dt, t);
     this.spread(DAMAGE.wave);
     if (this.state === 'calm' && !this.hoodBlock) this.nudge(dt);
