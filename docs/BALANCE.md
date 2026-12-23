@@ -22,6 +22,7 @@ single number, and change `PLAYERS` once real people have played.
 
 ## Where to change it
 `src/game/difficulty.ts` holds the numbers for all enemies and bosses together. Single enemies: the first lines of their files in `src/enemies/`.
+No boss takes more than 70% of the hero's full health with one blow (`most`), whatever the gear.
 Bosses: `src/boss/tuning.ts` and `tuning.ts` in each folder of `src/boss/`. Who stands where: `encounters.ts` of each map.
 
 ## Measured on 2026-12-23, falls per map
