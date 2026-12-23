@@ -18,11 +18,11 @@ page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${map}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
 const data = await page.evaluate(async ({ foes, x, z, zoom, fx, fz, h }) => {
-  const { GLTFLoader } = await import('/node_modules/three/examples/jsm/loaders/GLTFLoader.js');
+  const { openModel } = await import('/src/world/model.ts');
   const { patch } = await import('/src/render/material.ts');
   const { scene, hero, THREE } = window.fun, rad = THREE.MathUtils.degToRad, seen = {};
   for (const f of foes) {
-    const root = (seen[f.name] ??= await new GLTFLoader().loadAsync(`/models/enemies/${f.name}.glb`)).scene.clone(true);
+    const root = (seen[f.name] ??= await openModel(`enemies/${f.name}`, true)).scene.clone(true);
     root.traverse((o) => {
       if (o.isMesh) {
         if (!o.material.userData.dressed) { o.material.emissiveIntensity = 3.2; patch(o.material, { hero: true }); o.material.userData.dressed = true; }

@@ -35,7 +35,7 @@ function draw(what: HintName, family: Family) {
   return `<svg viewBox="0 0 ${w} 24" role="img" aria-label="${name}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="height:1.55em;vertical-align:-.45em;font-family:system-ui,sans-serif;font-weight:700">${frame}${inside}</svg>`;
 }
 
-let family: Family | null = null; // null while keyboard, mouse or touch is in use
+let family: Family | null = null; // null while keyboard or mouse is in use
 const live = new Set<ButtonHint>();
 
 const heard = new Set<(f: Family | null) => void>();

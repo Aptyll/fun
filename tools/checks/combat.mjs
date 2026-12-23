@@ -35,6 +35,35 @@ export default {
     if (hero.health.current < before) return 'A blow hurt the hero in the middle of a dodge';
     for (let i = 0; i < 120; i++) hero.update(1 / 60, 51 + i / 60, still);
   },
+  'a second dodge pressed as the first one ends still comes': () => {
+    const { hero, THREE } = fun, still = new THREE.Vector3(), run = (n, t) => { for (let i = 0; i < n; i++) hero.update(1 / 60, t + i / 60, still); };
+    run(120, 60);
+    let dodges = 0;
+    fun.fight.on('act', (a) => { if (a.move === 'roll') dodges++; });
+    hero.act('roll'); run(27, 63); // 0.45 s: the safe part is over, the roll is not
+    hero.act('roll'); run(30, 64);
+    const seen = dodges;
+    run(120, 65);
+    if (seen !== 2) return `Two presses gave ${seen} dodge(s)`;
+  },
+  'a light blow in the middle of a swing shows, and does not break it': () => {
+    const { hero, fight, combat, THREE } = fun, still = new THREE.Vector3();
+    combat.kick.set(0, 0, 0);
+    hero.act('attack');
+    for (let i = 0; i < 6; i++) hero.update(1 / 60, 70 + i / 60, still);
+    const swing = hero.doing;
+    fight.strike(hero, { from: null, damage: 5, kind: 'test' });
+    const flash = hero.struck.value;
+    let push = 0;
+    for (let i = 0; i < 20; i++) { combat.update(1 / 60, 71 + i / 60); push = Math.max(push, combat.kick.length()); }
+    const kept = hero.doing;
+    for (let i = 0; i < 120; i++) hero.update(1 / 60, 71 + i / 60, still);
+    hero.health.heal(1000);
+    if (!swing || kept !== swing) return `The swing ${swing} became ${kept}`;
+    if (flash < 0.5) return 'The hero did not flash';
+    if (hero.struck.value > 0) return 'The flash never went away';
+    if (push < 0.02 || push > 0.12) return `The camera moved ${push.toFixed(3)} m, outside 0.02 to 0.12`;
+  },
   'gear bonuses add up and come off again': () => {
     const { hero } = fun, base = { ...hero.stats.now };
     hero.stats.set('check', { add: { damage: 10, health: 50 }, more: { damage: 0.5 } });

@@ -24,7 +24,7 @@ FOES = {
     "dunedelver": ("reach", 1.35, 30, {"body": (-34, 0, 0), "head": (22, 0, -10), "jaw": (22, 0, 0), "arm_l": (-70, 0, 0), "hand_l": (-20, 0, 0), "arm_r": (-62, 0, 0), "hand_r": (-28, 0, 0), "scarf": (24, 0, 14), "drop": -0.12}),
     "galewing": ("reach", 2.0, 34, {"body": (-22, 0, 0), "head": (20, 0, 0), "jaw": (22, 0, 0), "wing_l": (0, -28, 0), "wing_r": (0, 28, 0), "wingtip_l": (0, -22, 0), "wingtip_r": (0, 22, 0), "tail_1": (-16, 0, 0), "foot_l": (-40, 0, 0), "foot_r": (-40, 0, 0)}),
     "prismsnail": ("glass", 1.85, 48, {"neck": (10, 0, 12), "head": (-12, 0, 8), "stalk_l": (14, 0, -14), "stalk_r": (-14, 0, 10), "prism": (4, 0, 10), "beam": True}),
-    "geodling": ("glass", 1.5, 24, {"half_l": (0, 6, 24), "half_r": (0, -6, -24), "shift": {"half_l": (0.50, 0, 0.03), "half_r": (-0.50, 0, 0.03)}}),
+    "geodling": ("glass", 1.5, 24, {"half_l": (0, 6, 24), "half_r": (0, -6, -24), "hide": ["body"], "shift": {"half_l": (0.50, 0, 0.03), "half_r": (-0.50, 0, 0.03)}}),
 }
 
 KEY = {"galewing": {"body": (24, 12, 0), "head": (-22, 0, 8), "wingtip_l": (0, 10, 0), "wingtip_r": (0, -10, 0), "foot_l": (-30, 0, 0), "foot_r": (-30, 0, 0)}}
@@ -44,7 +44,7 @@ def foe(name, pose=None):
         o.rotation_mode = "XYZ"
         spare = bool(o.get("spare"))
         if o.type == "MESH":
-            o.hide_render = (n not in alone) if alone else (spare and n not in pose.get("with", ()))
+            o.hide_render = (n not in alone) if alone else (spare and n not in pose.get("with", ())) or n in pose.get("hide", ())
             for m in o.data.materials:
                 if m not in concept.BAKED:
                     concept.BAKED.append(m)
@@ -112,7 +112,7 @@ def lineup(out, draft):
     light("SUN", (-5, -5.0, 7.5), 4.5, (1.0, 0.86, 0.68), 0.04)
     light("AREA", (5, 6, 6), 1500, (0.55, 0.42, 1.0), 6, look=(0, 0, 1))
     spots = (("drumlin", -7.3, -0.5, 34), ("floeguard", -5.1, 0.4, 12), ("padcroak", -2.8, -0.4, 26), ("nightbloom", -0.95, 0.5, 14), (None, 0.72, -0.4, -8),
-             ("dunedelver", 2.35, -0.5, -20), ("galewing", 4.15, 0.6, 14), ("prismsnail", 6.0, -0.4, 40), ("geodling", 7.75, 0.1, -16))
+             ("dunedelver", 2.35, -0.5, -20), ("galewing", 4.15, 0.6, 14), ("prismsnail", 5.85, -0.4, 40), ("geodling", 8.1, 0.1, -16))
     for n, x, y, a in spots:
         if n:
             r = foe(n)["root"]

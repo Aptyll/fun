@@ -19,7 +19,9 @@ const COOL = 0.18; // how much of the heat from blows fades each second
 
 /** A stretch of a recording. `at` is where its first beat is, `at_over` the same in the file of the second layer. */
 interface Cue { at: number; length: number; at_over?: number; exits?: number[] }
-type Suite = 'sparks_on_the_road' | 'the_gatewarden';
+type Suite = 'sparks_on_the_road' | 'the_gatewarden' | 'one_flame';
+/** Music written to a staged scene, by the scene's name. */
+const SCENES = { ending: 'one_flame' } as const;
 interface Tapes { under: AudioBuffer; over: AudioBuffer | null }
 interface Voice { src: AudioBufferSourceNode; gain: GainNode }
 type Piece = (typeof PIECES)[number];
@@ -49,6 +51,7 @@ export class Music {
   private beaten = 0; // seconds left in which a beaten enemy may turn out to have been the last
   private fallen = 0; // seconds for which the hero's fall keeps fight music away
   private boss = false;
+  private staged = false; // a staged scene has the music to itself
 
   constructor() {
     mixer.onReady((ctx) => {
@@ -69,7 +72,7 @@ export class Music {
 
   /** The boss fight, step by step. 'near' only downloads the music. 'calm' is the moment it is beaten, 'reset' when the hero falls or leaves. */
   gatewarden(step: 'near' | 'start' | 2 | 3 | 'calm' | 'reset') {
-    if (!this.ctx) return;
+    if (!this.ctx || this.staged) return;
     if (step === 'near') { void this.fetchSuite('the_gatewarden'); return; }
     if (step === 'start') { if (!this.boss) { this.boss = true; void this.begin('the_gatewarden', 'arrive', 'one'); } return; }
     if ((step === 2 || step === 3) && !this.boss) { this.boss = true; this.suite = 'the_gatewarden'; } // sound was switched on halfway through
@@ -79,10 +82,44 @@ export class Music {
     else { this.boss = false; this.won(); if (step === 'calm') this.finish('calm', 0.86); else this.slipAway(); }
   }
 
+  /** Downloads a scene's music, so that it can start at once. Call it some 10 seconds ahead. */
+  prepare(name: keyof typeof SCENES) { if (this.ctx) void this.fetchSuite(SCENES[name]); }
+
+  /**
+   * Plays the music written for a staged scene, once, over silence. Resolves when its first beat sounds, so the scene can start
+   * with it, and also when there is no sound or the download takes over 4 seconds: a scene never waits for its music for long.
+   * Always call `scene(null)` when the scene is over, or fights stay without music. If the scene was cut short, its music fades
+   * in about a second. The exploration piece returns by itself afterwards.
+   */
+  async scene(name: keyof typeof SCENES | null): Promise<void> {
+    if (name === null) {
+      if (!this.staged) return;
+      this.staged = false;
+      this.quiet = this.blows = 0;
+      if (this.voices.length) this.slipAway(0.25);
+      return;
+    }
+    const turn = ++this.turn, suite = SCENES[name], { ctx } = this;
+    this.boss = false;
+    this.staged = true;
+    this.suite = null;
+    if (!ctx || ctx.state !== 'running') return;
+    const patience = new Promise<null>((give) => setTimeout(() => give(null), 4000));
+    const tapes = await Promise.race([this.fetchSuite(suite), patience]);
+    if (turn !== this.turn) return;
+    const at = ctx.currentTime + SOON;
+    this.hush(at, 0.3);
+    this.setAside(at);
+    if (!tapes) return;
+    this.cue(suite, tapes, name, at);
+    this.pickUp(at + cueOf(suite, name).length + 5, 1.6);
+    await new Promise((go) => setTimeout(go, SOON * 1000));
+  }
+
   /** Lets blows start and feed the fight music, so any enemy on any map has it without asking. */
   follow(combat: Combat) {
     combat.on('hit', (h) => { if (h.target.side === 'enemy' || h.from?.side === 'enemy') this.blows = Math.min(1, this.blows + 0.22 * h.power); });
-    combat.on('death', (h) => { if (h.target.side === 'hero') { this.fallen = 10; this.blows = 0; if (this.suite && !this.boss) this.slipAway(); } else this.beaten = 0.5; });
+    combat.on('death', (h) => { if (h.target.side === 'hero') { this.fallen = 10; this.blows = 0; if (this.suite && !this.boss && !this.staged) this.slipAway(); } else this.beaten = 0.5; });
     combat.on('revive', () => { this.fallen = 0; });
   }
 
@@ -94,7 +131,7 @@ export class Music {
     this.heat = 0;
     this.fallen = Math.max(0, this.fallen - dt);
     this.blows = Math.max(0, this.blows - COOL * dt);
-    if (!this.ctx || this.boss) return;
+    if (!this.ctx || this.boss || this.staged) return;
     this.quiet = heat > 0.02 ? 0 : this.quiet + dt;
     if (heat > 0.02) {
       if (!this.suite) void this.begin('sparks_on_the_road', 'intro', 'loop');
@@ -152,11 +189,12 @@ export class Music {
   }
 
   /** Leaves without an ending, for a fall or a retreat. */
-  private slipAway() {
+  private slipAway(slope = 0.7) {
     const t = this.ctx!.currentTime;
     this.turn++;
     this.suite = null;
-    this.hush(t, 0.7);
+    this.hush(t, slope);
+    this.setAside(t); // it may be waiting to return
     this.pickUp(t + 3.5, 1.6);
   }
 
@@ -231,7 +269,7 @@ export class Music {
       this.failures = 0;
       this.next = (this.next + 1) % PIECES.length;
       this.walk = { piece, tape, from: 0, voice: null, first: 0, left: 0 };
-      if (this.loop) return; // a fight began meanwhile and will hand over to it
+      if (this.loop || this.staged) return; // a fight or scene began meanwhile and will hand over to it
       this.sound(ctx.currentTime + Math.max(rest, SOON), 0);
       void this.fetchSuite('sparks_on_the_road'); // quietly, so the first fight does not wait for it
     } catch (e) {
@@ -285,7 +323,7 @@ export class Music {
       try {
         const layered = Object.values(score[suite] as Record<string, Cue>).some((c) => c.at_over !== undefined);
         const [under, over] = await Promise.all([this.fetchTape(suite), layered ? this.fetchTape(`${suite}_over`) : null]);
-        if (suite === 'the_gatewarden') this.makeRoom(suite);
+        if (suite !== 'sparks_on_the_road') this.makeRoom(suite);
         return { under, over };
       } catch (e) {
         console.warn('Fight music could not load', e);
@@ -295,10 +333,10 @@ export class Music {
     })());
   }
 
-  /** Lets go of the boss music some time after its last use: it is the largest recording. */
+  /** Lets go of boss and scene music some time after its last use: decoded audio is large. */
   private makeRoom(suite: Suite) {
     const check = setInterval(() => {
-      if (this.boss || this.suite === suite || this.voices.length) return;
+      if (this.boss || this.staged || this.suite === suite || this.voices.length) return;
       delete this.tapes[suite];
       clearInterval(check);
     }, 180_000);
