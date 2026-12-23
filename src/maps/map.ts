@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { Encounter } from '../enemies/enemies';
 import type { Pipeline } from '../render/pipeline';
-import type { SkyPlan } from '../sky/sky';
+import type { Sky, SkyPlan } from '../sky/sky';
 import type { Assets, Skin } from '../world/assets';
 import type { PropPlan } from '../props/plan';
 import type { Lamp } from '../world/dress';
@@ -88,6 +88,6 @@ export interface MapDef {
   build(A: Assets): THREE.Object3D[];
   /** Extra objects for the glow layer, drawn after the mist: water, falls, light. `pipe.soft` holds the finished world's depth and colour. */
   air?(A: Assets, pipe: Pipeline): THREE.Object3D[];
-  /** Called every frame with the hero's position. */
-  live?(dt: number, hero: THREE.Vector3): void;
+  /** Called every frame with the hero's position and the current light and weather. */
+  live?(dt: number, hero: THREE.Vector3, sky: Sky): void;
 }
