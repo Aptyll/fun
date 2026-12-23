@@ -69,7 +69,7 @@ export class Enemies {
   private waiting: { plan: Encounter; level: number }[] = [];
   private shown = true;
   private models: Partial<Record<Kind, Model>> = {};
-  private all: Enemy[] = [];
+  all: Enemy[] = [];
   private standing: Enemy[] = [];
   private hazards: Hazards; private beams: Beams; private gusts: Gusts; private shelter: Shelter; private bars: Bars;
   private light: EliteFx; private names: Names; private powers: Power[] = [];

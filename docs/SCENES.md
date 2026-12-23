@@ -4,7 +4,7 @@ Short scenes played in the game's own world, with its own hero and light. No vid
 
 | Scene | When | Length |
 | --- | --- | --- |
-| `opening.ts` | A new game, after Begin. The lamps go out one by one, the hero wakes under the last and embers lead the eye west, to the first fight | 25 s |
+| `opening.ts` | A new game, after Begin. One night Hearthwick and its great lamp go dark; in the morning Maren shares her light with the hero, and the dark village is shown as the goal | 28 s |
 | `ending.ts` | After the Great Snuffer. The hero gives its flame to the great lamp and goes dark. The lamps it lit shine back and wake it | 62 s |
 
 - The first key, click or button shows "Press again to skip", the second skips. The ending ignores both for its first 5 seconds, because
@@ -13,6 +13,10 @@ Short scenes played in the game's own world, with its own hero and light. No vid
 - Each plays once per browser. `?story` plays them again. `?map=glasswood&scene=ending` shows the ending without the fight.
 - Leaving Glasswood before the ending keeps it waiting: it starts when the hero comes near the great lamp.
 - After the ending the lamp stays lit, the four crystals stay and the glass stays warm, on later visits too.
+
+The opening brings its own models (`tools/blender/hearth.py`, `src/scenes/hearth.ts`): the laid table, Maren, and a Hearthwick made to be seen
+from far away. They are fetched while the title is on screen and freed afterwards. The night and the morning use the same picture of the
+table, so keep the two shots alike. The night is a memory: the hero wakes in the light the player then plays in.
 
 ## Making one
 `src/scenes/example.ts` shows everything below in 27 seconds: the hero walks up to Barnaby and they talk. Copy it. Players never see it.
@@ -62,7 +66,7 @@ What works:
 - In a talk keep the camera on one side of the line between the two: `from` negative for one and positive for the other.
 - Cut while somebody moves, or as a line begins. Glide slowly inside a shot, and only one way.
 - Leave the listener on screen for part of a long line. A nod after the words says more than another line.
-- Lower lines of text sit over the bottom fifth of the picture. Keep faces and hands above it.
+- Lines stand in the lower bar, up to about 90 characters on a wide screen. Longer ones, a second row and large text grow up into the picture.
 
 ### Actors
 `me` is the hero and `cast(name)` finds somebody on the map, or null. All answer to the same calls (`Actor` in `actors.ts`):
