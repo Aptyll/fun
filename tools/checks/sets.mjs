@@ -27,10 +27,10 @@ export default {
       return bad[0];
     })();
   },
-  'two pieces add their bonus, and taking one off removes it': () => withSet('share', 2, ({ gear, got }) => {
+  'two pieces add their bonus, and taking one off removes it': () => withSet('share', 2, ({ gear }) => {
     const { stats } = fun.hero, share = () => stats.now.health / stats.with({ 'gear.sets': undefined }).health;
     if (share() < 1.09) return `Two pieces gave ${share()} times the health`;
-    gear.worn = { cloak: got.find((i) => i.kind === 'cloak') }; gear.changed();
+    const [slot, one] = Object.entries(gear.worn)[0]; gear.worn = { [slot]: one }; gear.changed(); // which two pieces turned up is chance
     if (share() !== 1) return 'One piece kept the bonus';
   }),
   'each whole set does what its card says': async () => {
