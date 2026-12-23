@@ -106,6 +106,9 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         #ifdef USE_INSTANCING
           wp = instanceMatrix * wp;
         #endif
+        #ifdef USE_BATCHING
+          wp = batchingMatrix * wp;
+        #endif
         wp = modelMatrix * wp;
         ${wind}
         vWPos = wp.xyz;
