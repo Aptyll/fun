@@ -38,40 +38,86 @@ function catmull(c: P2[], closed: boolean, sub: number): P2[] {
 export let TELEPORTER: P2 = [0, 0];
 export let OUTLINE: P2[] = [];
 let PLAZAS: Layout['plazas'] = [];
-let PATH_LINES: Layout['paths'] = [];
 let relief: Layout['relief'];
 /** The ledges of this map: their smoothed outlines, and boxes that say quickly when a point is far from one. */
-export let LEDGES: (Ledge & { ring: P2[]; box: [number, number, number, number] })[] = [];
+export let LEDGES: (Ledge & { ring: P2[]; lines: Lines; box: [number, number, number, number] })[] = [];
 
 export function useLayout(l: Layout) {
   TELEPORTER = l.teleporter;
   OUTLINE = catmull(l.outline, true, 6);
   PLAZAS = l.plazas;
-  PATH_LINES = l.paths.map((p) => ({ w: p.w, pts: catmull(p.pts, false, 6) }));
+  rim = ringOf(OUTLINE);
+  roads = new Lines();
+  for (const p of l.paths) catmull(p.pts, false, 6).forEach((b, i, pts) => { if (i) roads.add(pts[i - 1], b, p.w); });
+  lastX = NaN;
   relief = l.relief;
   LEDGES = (l.ledges ?? []).map((k) => {
     const ring = catmull(k.outline, true, 6), xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
-    return { ...k, ring, box: [Math.min(...xs) - 6, Math.max(...xs) + 6, Math.min(...zs) - 6, Math.max(...zs) + 6] };
+    return { ...k, ring, lines: ringOf(ring), box: [Math.min(...xs) - 6, Math.max(...xs) + 6, Math.min(...zs) - 6, Math.max(...zs) + 6] };
   });
   BLOCKERS.length = 0;
 }
 
-/** Squared distance to a line piece. Asked millions of times while a map is built, so no Math.hypot here: it is many times slower. */
-function segDist2(px: number, pz: number, a: P2, b: P2) {
-  const x = px - a[0], z = pz - a[1], dx = b[0] - a[0], dz = b[1] - a[1], k = (x * dx + z * dz) / (dx * dx + dz * dz || 1), t = k < 0 ? 0 : k > 1 ? 1 : k;
-  const u = x - dx * t, v = z - dz * t;
-  return u * u + v * v;
+/**
+ * The line pieces of a path or an outline, sorted by place. A map asks for distances to them millions of times while it is built, and enemies ask
+ * every frame. In each square of ground only a few pieces can be the nearest one, so only those are looked at. The answers are exactly the same.
+ */
+class Lines {
+  private ax: number[] = []; private az: number[] = []; private dx: number[] = []; private dz: number[] = []; private dd: number[] = []; private w: number[] = [];
+  private near = new Map<number, number[]>();
+  private rows = new Map<number, number[]>();
+  private all: number[] = [];
+
+  /** `w` is taken off the distance: half the width of a path. */
+  add(a: P2, b: P2, w = 0) {
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    this.all.push(this.ax.length);
+    this.ax.push(a[0]); this.az.push(a[1]); this.dx.push(dx); this.dz.push(dz); this.dd.push(dx * dx + dz * dz || 1); this.w.push(w);
+  }
+
+  private piece(i: number, px: number, pz: number) {
+    const x = px - this.ax[i], z = pz - this.az[i], dx = this.dx[i], dz = this.dz[i], k = (x * dx + z * dz) / this.dd[i], t = k < 0 ? 0 : k > 1 ? 1 : k;
+    const u = x - dx * t, v = z - dz * t;
+    return Math.sqrt(u * u + v * v) - this.w[i];
+  }
+
+  /** Metres to the nearest piece. */
+  dist(x: number, z: number) {
+    const cx = Math.floor(x / SQUARE), cz = Math.floor(z / SQUARE), key = cx * 65536 + cz;
+    let list = this.near.get(key);
+    if (!list) {
+      const mx = (cx + 0.5) * SQUARE, mz = (cz + 0.5) * SQUARE, d = this.all.map((i) => this.piece(i, mx, mz)), least = Math.min(...d) + SQUARE * 1.415; // no point of the square is further than half its diagonal from the middle
+      this.near.set(key, (list = this.all.filter((i) => d[i] <= least)));
+    }
+    let best = Infinity;
+    for (let n = 0; n < list.length; n++) { const d = this.piece(list[n], x, z); if (d < best) best = d; }
+    return best;
+  }
+
+  /** For a closed ring: whether a point lies inside. */
+  holds(x: number, z: number) {
+    const row = Math.floor(z / SQUARE);
+    let list = this.rows.get(row), inside = false;
+    if (!list) this.rows.set(row, (list = this.all.filter((i) => Math.max(this.az[i], this.az[i] + this.dz[i]) >= row * SQUARE - 0.01 && Math.min(this.az[i], this.az[i] + this.dz[i]) <= (row + 1) * SQUARE + 0.01)));
+    for (let n = 0; n < list.length; n++) { const i = list[n], az = this.az[i], bz = this.end[i]; if (az > z !== bz > z && x < (this.dx[i] * (z - az)) / (bz - az) + this.ax[i]) inside = !inside; }
+    return inside;
+  }
+  /** The far end's z as given, because a start plus a difference can miss it by a hair. */
+  end: number[] = [];
 }
+const SQUARE = 2;
+const ringOf = (ring: P2[]) => { const l = new Lines(); ring.forEach((a, i) => { const b = ring[(i || ring.length) - 1]; l.add(a, b); l.end.push(b[1]); }); return l; };
+let rim = new Lines(), roads = new Lines();
 
 /** Metres to the edge of the main ground alone, as if no ledge hung below it. */
-export const rimDist = (x: number, z: number) => ringDist(OUTLINE, x, z);
+export const rimDist = (x: number, z: number) => ringDist(rim, x, z);
 
 /** The nearest ledge and the metres to its edge, or null far from all of them. */
 export function ledgeAt(x: number, z: number) {
   let best: { ledge: (typeof LEDGES)[number]; d: number } | null = null;
   for (const k of LEDGES) {
     if (x < k.box[0] || x > k.box[1] || z < k.box[2] || z > k.box[3]) continue;
-    const d = ringDist(k.ring, x, z);
+    const d = ringDist(k.lines, x, z);
     if (!best || d > best.d) best = { ledge: k, d };
   }
   return best;
@@ -83,27 +129,19 @@ export function edgeDist(x: number, z: number): number {
   return k && k.d > d ? k.d : d;
 }
 
-function ringDist(ring: P2[], x: number, z: number): number {
-  let d = Infinity, inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i], b = ring[j];
-    d = Math.min(d, segDist2(x, z, a, b));
-    if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
-  }
-  d = Math.sqrt(d);
-  return inside ? d : -d;
+function ringDist(ring: Lines, x: number, z: number): number {
+  const d = ring.dist(x, z);
+  return ring.holds(x, z) ? d : -d;
 }
 
+let lastX = NaN, lastZ = NaN, last = 0; // the ground asks for its height, its colour and its paving at the same spot
 /** Signed distance to paving: negative on the path. */
 export function pathDist(x: number, z: number): number {
+  if (x === lastX && z === lastZ) return last;
   let d = Infinity;
   for (const p of PLAZAS) d = Math.min(d, Math.hypot(x - p.x, z - p.z) - p.r);
-  for (const p of PATH_LINES) {
-    let near = Infinity;
-    for (let i = 1; i < p.pts.length; i++) near = Math.min(near, segDist2(x, z, p.pts[i - 1], p.pts[i]));
-    d = Math.min(d, Math.sqrt(near) - p.w);
-  }
-  return Math.min(d, Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]) - 4.3);
+  lastX = x; lastZ = z;
+  return (last = Math.min(d, roads.dist(x, z), Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]) - 4.3));
 }
 
 export const smooth = (a: number, b: number, v: number) => {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pebbles } from '../../world/probe';
 import { U } from '../../render/material';
 import type { Pipeline } from '../../render/pipeline';
 import type { Assets } from '../../world/assets';
@@ -163,12 +164,10 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
 
 /** Springs on the crags across the drop: each spills from the edge its rock turns to the camera. */
 function springs(A: Assets): Fall[] {
-  const ray = new THREE.Raycaster(), out: Fall[] = [];
+  const out: Fall[] = [];
   for (const [i, off, w] of SPRINGS) {
-    const c = CRAGS[i], rock = new THREE.Mesh(A.canyon.geo[c.k], new THREE.MeshBasicMaterial());
-    rock.matrixAutoUpdate = false;
-    rock.matrixWorld.copy(place(c.x, c.y, c.z, c.ry, c.s ?? 1));
-    const top = (z: number) => { ray.set(new THREE.Vector3(c.x + off, 40, c.z + z), new THREE.Vector3(0, -1, 0)); return ray.intersectObject(rock)[0]?.point; };
+    const c = CRAGS[i], drop = pebbles(A.canyon.geo[c.k], place(c.x, c.y, c.z, c.ry, c.s ?? 1));
+    const top = (z: number) => drop(c.x + off, 40, c.z + z)?.point;
     let edge: THREE.Vector3 | undefined;
     for (let z = 0; z < 16; z += 0.4) { const p = top(z); if (!p || (edge && p.y < edge.y - 2.5)) break; edge = p; }
     if (edge) out.push({ x: edge.x, y: edge.y + 0.1, z: edge.z - 0.6, heading: 0, w, to: edge.y - 44, throw: 2.6 });
