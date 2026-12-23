@@ -88,17 +88,17 @@ export function barnaby(freed: () => boolean): Conversation {
   } };
 }
 
-const about: Reply[] = [
-  { text: 'What happened here?', to: 'story' },
-  { text: 'Barnaby says: forty for supper.', to: 'barnaby', when: (m) => m.has('barnaby.met') && !m.has('nell.barnaby'), remember: 'nell.barnaby' },
-  { text: 'Who are the loaves for?', to: 'oswin' },
-  { text: 'I’ve come to light the lamp.', to: 'lamp' },
-];
-
-/** Nell by the cold lamp. She needs nothing that Barnaby said: a player may come here first. `wick`: the hero carries it. */
+/** Nell by the cold lamp. She needs nothing that Barnaby said: a player may come here first. `wick`: the hero carries it, as most do when they meet her. */
 export function nell(wick: () => boolean): Conversation {
   let met = false;
-  return { start: (m) => { met = m.has('nell.met'); return wick() ? 'ours' : 'hello'; }, parts: {
+  const about: Reply[] = [
+    { text: 'What happened here?', to: 'story' },
+    { text: 'Barnaby says: forty for supper.', to: 'barnaby', when: (m) => m.has('barnaby.met') && !m.has('nell.barnaby'), remember: 'nell.barnaby' },
+    { text: 'Who are the loaves for?', to: 'oswin' },
+    { text: 'I’ve come to light the lamp.', to: 'lamp', when: () => !wick() },
+    { text: 'I’ve brought the wick.', to: 'ours', when: wick },
+  ];
+  return { start: (m) => { met = m.has('nell.met'); return met && wick() ? 'ours' : 'hello'; }, parts: {
     hello: {
       say: (): Page[] => (met ? ['Back? Good. Sit.']
         : ['Sit. Not the buns, they’re for the forty. They went up for apples, nine days ago.', 'I keep the fire up. You can’t see it from the gate. I went and looked.']),
