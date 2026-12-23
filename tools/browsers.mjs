@@ -58,7 +58,7 @@ async function call(method, path, body) {
 const get = (path) => call('GET', `/session/${session}${path}`), post = (path, body = {}) => call('POST', `/session/${session}${path}`, body);
 /** Runs a function in the page and waits for what it returns. */
 async function run(f, ...args) {
-  const r = await post('/execute/async', { args, script: `const a=[...arguments],done=a.pop();Promise.resolve().then(()=>(${f})(...a)).then((v)=>done({v}),(e)=>done({e:String(e&&e.stack||e)}));` });
+  const r = await post('/execute/async', { args, script: `const a=[...arguments],done=a.pop();Promise.resolve().then(()=>(${f})(...a)).then((v)=>done({v}),(e)=>done({e:String(e)+' '+(e&&e.stack||'')}));` });
   if (r.e) throw new Error(r.e);
   return r.v;
 }

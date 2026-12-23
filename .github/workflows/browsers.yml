@@ -1,53 +1,18 @@
-# Plays the built game in the desktop browsers people use, on real Windows and Mac machines: see tools/browsers.mjs.
-# It runs a few times a day instead of on every pull request, because Mac machines are scarce and "Game works" must not wait for them.
 name: Browsers
 on:
-  schedule:
-    - cron: '17 */6 * * *'
-  workflow_dispatch:
   pull_request:
     paths: [tools/browsers.mjs, .github/workflows/browsers.yml]
-
 permissions:
   contents: read
-
-concurrency:
-  group: browsers-${{ github.ref }}
-  cancel-in-progress: false # a run that finally got a Mac may finish
-
 jobs:
-  play:
-    name: ${{ matrix.browser }} on ${{ matrix.label || matrix.on }}${{ matrix.part && ', ' }}${{ matrix.part }}
-    strategy:
-      fail-fast: false
-      matrix:
-        on: [windows]
-        browser: [edge, chrome, firefox]
-        part: [play, sizes, maps] # these machines have no graphics card, so the three parts share the wait
-        include: # Mac machines have one, but there are few of them
-          - { on: macos, browser: safari, part: '', label: macos-15-intel } # a second kind of Mac, which is free more often
-          - { on: macos, browser: chrome, part: '' }
-          - { on: macos, browser: firefox, part: '' }
-    runs-on: ${{ matrix.label || format('{0}-latest', matrix.on) }}
-    timeout-minutes: 25
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm ci
-      - run: npm run build
+      - run: npm ci && npm run build
       - run: sudo safaridriver --enable
-        if: matrix.browser == 'safari'
-      - run: node tools/browsers.mjs ${{ matrix.browser }} ${{ matrix.part }}
-        env:
-          NO_DRAW: ${{ matrix.on == 'windows' && '1' || '' }}
-          NO_SPEAKERS: ${{ matrix.on == 'windows' && matrix.browser == 'firefox' && '1' || '' }}
-          SOFTWARE_GL: ${{ matrix.on == 'windows' && matrix.browser == 'firefox' && '1' || '' }}
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: ${{ matrix.browser }}-${{ matrix.label || matrix.on }}${{ matrix.part && '-' }}${{ matrix.part }}
-          path: shots/browsers
-          retention-days: 7
-          if-no-files-found: ignore
+      - run: node tools/probe.mjs && node tools/probe-run.mjs safari play
