@@ -47,7 +47,7 @@ export const town: MapDef = {
   lamps: LAMPS, lanterns: LANTERNS, lampReach: LAMP_REACH, fires: [[FIRE.x, 0.7, FIRE.z]], pools: SUN_POOLS, ground,
   mood, sky, edgeFrom: [0.66, 0.42, -0.62], village: VILLAGE, haunts: HAUNTS,
   skin: {
-    own: { town: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, homes: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, market: { ground: 0.12, rim: 0.4, hearth: true }, supper: { ground: 0.1, rim: 0.4, hearth: true } },
+    own: { holds: { ground: 0.12, rim: 0.3, tall: true, hearth: true }, rope: { ground: 0.1, rim: 0.35, tall: true }, town: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, homes: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, market: { ground: 0.12, rim: 0.4, hearth: true }, supper: { ground: 0.1, rim: 0.4, hearth: true } },
     dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR) },
   },
   build: (A) => [

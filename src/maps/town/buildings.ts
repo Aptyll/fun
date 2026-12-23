@@ -6,6 +6,7 @@ import type { Assets } from '../../world/assets';
 import { Dresser } from '../../world/dress';
 import { block, heightAt, pathDist, rng } from '../../world/layout';
 import { instanced, place, welded } from '../../world/scatter';
+import { isMade, onSill, raise } from './holds';
 import { at, BENCHES, BOARD, FIRE, FORGE, type Hold, HOLDS, home, type House, house, HOUSES, LAMPS, LANTERNS, LINES, LOGS, OVEN, POLES, POSTBOX, STALLS, SUPPER_BLOCKS, TABLES, WAY, WELL } from './plan';
 
 type Spot = { x: number; z: number; ry: number };
@@ -92,7 +93,11 @@ export function buildTown(A: Assets): THREE.Group {
     waking.doors.push({ m, x: hx, z: hz, ry: h.ry });
   }
   const plainHomes = new Map<THREE.Material, { geo: THREE.BufferGeometry; m: THREE.Matrix4 }[]>();
-  for (const h of HOLDS) standIn(h, plainHomes);
+  for (const h of HOLDS) {
+    if (!isMade(h)) { standIn(h, plainHomes); continue; }
+    const { still, door } = raise(A, h);
+    root.add(...still, door.m); waking.doors.push(door);
+  }
   for (const [mat, parts] of plainHomes) root.add(welded(parts, mat));
   const smithy = house('smithy');
   solid(smithy, 0, -1.2, 6.6, 2.4); for (const x of [-3.1, 0.1, 3.1]) block(...at(smithy, x, 1.95), 0.28);
@@ -109,11 +114,11 @@ export function buildTown(A: Assets): THREE.Group {
   for (const b of BENCHES) { put('bench', b); for (const x of [-0.6, 0, 0.6]) block(...at(b, x, -0.1), 0.35, true); }
   for (const t of TABLES) { put('table', t); block(t.x, t.z, 1.15, true); }
   // supper for forty, laid on the night the lamp went out
-  const middle = place(0, heightAt(0, 0), 0), loaf = home('loaf'), [lx, lz] = at(loaf, 2.9, 3.5);
+  const middle = place(0, heightAt(0, 0), 0), loaf = home('loaf');
   single(supper.geo.supper, supper.mat, middle); for (const [x, z] of SUPPER_BLOCKS) block(x, z, 0.42, true);
   waking.left.push(single(supper.geo.leaves, supper.mat, middle, false));
   waking.feast = single(supper.geo.feast, supper.mat, middle, false);
-  single(supper.geo.loaves, supper.mat, place(lx, heightAt(lx, lz) + 0.92, lz, loaf.ry));
+  single(supper.geo.loaves, supper.mat, onSill(loaf));
   for (const l of LOGS) { put('log', l); for (const x of [-0.5, 0.5]) block(...at(l, x, 0), 0.3, true); }
   put('board', BOARD); solid(BOARD, 0, 0, 2, 0.5, 0.35); put('postbox', POSTBOX); block(POSTBOX.x, POSTBOX.z, 0.35);
   put('well', WELL); block(WELL.x, WELL.z, 1.15); put('oven', OVEN); solid(OVEN, 0, 0, 2.1, 1.9);
