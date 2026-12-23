@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { patch } from '../render/material';
 import type { Assets, Kit } from './assets';
-import { edgeDist, noise2, OUTLINE, rng } from './layout';
+import { edgeDist, heightAt, LEDGES, noise2, OUTLINE, rimDist, rng } from './layout';
 import { instanced, place, type Placement } from './scatter';
 
 /**
@@ -98,13 +98,15 @@ export function buildCanyon(A: Assets, plan: CanyonPlan): THREE.Group {
 
   // --- the plateau's own foot: only faces turned toward the camera can ever be seen
   let last = new THREE.Vector2(1e3, 0);
-  for (let i = 0; i < OUTLINE.length; i++) {
-    const a = OUTLINE[i], b = OUTLINE[(i + 1) % OUTLINE.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  for (const ring of [OUTLINE, ...LEDGES.map((l) => l.ring)]) for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     let nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L;
     if (edgeDist(a[0] + nx, a[1] + nz) > 0) { nx = -nx; nz = -nz; }
     if (nz < -0.35 || last.distanceTo(new THREE.Vector2(...a)) < 9) continue;
     last = new THREE.Vector2(...a);
-    put(i % 2 ? 'crag0' : 'crag2', place(a[0] - nx * 4.4, -8.5 - r() * 2.5, a[1] - nz * 4.4, Math.atan2(nx, nz) + (r() - 0.5) * 0.3, 0.9), 0.95);
+    if (ring !== OUTLINE && rimDist(...a) > -8) continue; // the way down to a ledge
+    const sunk = ring === OUTLINE ? 0 : heightAt(...a);
+    put(i % 2 ? 'crag0' : 'crag2', place(a[0] - nx * 4.4, sunk - 8.5 - r() * 2.5, a[1] - nz * 4.4, Math.atan2(nx, nz) + (r() - 0.5) * 0.3, 0.9), 0.95);
   }
 
   for (const [n, list] of Object.entries(bag)) { const k = R.geo[n] ? R : K; root.add(instanced(k.geo[n], k.mat, list, { cell: 45, cast: false, order: 4 })); }

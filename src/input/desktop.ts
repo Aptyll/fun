@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { keys, type KeyUse } from './bindings';
 import type { Fighter } from '../game/combat';
+import { underRay } from '../game/ground';
 import { onSetting, settings } from '../game/settings';
 import type { Action, Input, Source } from './input';
 import { LeftClick, pointedAt } from './leftclick';
@@ -18,7 +19,6 @@ export class Desktop implements Source {
   readonly device = 'desktop';
   private down = new Set<string>(); // keys and mouse buttons
   private ray = new THREE.Raycaster();
-  private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private mouse = new THREE.Vector2();
   private person = false; // the mouse is over someone to talk to
   private seen = false; // the mouse has been somewhere, so it can aim
@@ -102,8 +102,7 @@ export class Desktop implements Source {
     if (!this.seen) return false;
     const over = pointedAt(this.point(), this.fighters); // the ground behind an enemy's head is not what the player means
     if (over) { out.copy(over.pos); return true; }
-    this.ground.constant = -this.hero.y;
-    return this.ray.ray.intersectPlane(this.ground, out) !== null;
+    return underRay(this.ray.ray, out);
   }
 
   aim(out: THREE.Vector3) {
