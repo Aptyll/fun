@@ -7,7 +7,7 @@ import { Feet, type Model } from './body';
 import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const DRUMLIN: Nature = {
-  kind: 'drumlin', surface: 'ice', health: 46, damage: 30, radius: 0.55, height: 1.0, weight: 1.3, scale: 1.2, nimble: 7, turning: 9, menace: 0.32, skittish: true,
+  kind: 'drumlin', surface: 'ice', health: 46, damage: 27, radius: 0.55, height: 1.0, weight: 1.3, scale: 1.2, nimble: 7, turning: 9, menace: 0.32, skittish: true,
 };
 
 const AIM = 0.5, CURL = 0.85; // seconds: follows the hero, then the line stays where it is
