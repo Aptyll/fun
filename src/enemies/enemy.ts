@@ -14,8 +14,11 @@ export interface Arena {
   readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards;
   /** Every enemy still standing. */
   readonly crowd: readonly Enemy[];
-  /** Asks for a turn to attack. Turns are few, so a pack takes them one after another. */
-  turn(e: Enemy): boolean;
+  /**
+   * Asks for a turn to attack. Turns are few, and blows never land together, so a pack takes them one after another.
+   * `lands` says in how many seconds each blow will come down; `flies` that it comes even when the attacker is stopped, as a shell does.
+   */
+  turn(e: Enemy, lands?: readonly number[], flies?: boolean): boolean;
   time: number;
   /** 0 to 1. */
   readonly rnd: () => number;
@@ -34,7 +37,7 @@ export interface Rank { level: number; elite: boolean }
 export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const ease = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
-const T = new THREE.Vector3();
+const T = new THREE.Vector3(), TILT = new THREE.Quaternion();
 
 /** True when a body of `radius` can go straight from a to b: no props in the way and solid ground at the end. */
 export function clearWay(a: { x: number; z: number }, b: { x: number; z: number }, radius: number) {
@@ -73,6 +76,7 @@ export abstract class Enemy implements Fighter {
   /** Bursts of its own material when it falls apart. */
   protected puffs = 1;
   private shove = new THREE.Vector3();
+  private lean = new THREE.Vector3(); private leaning = new THREE.Vector3(); // tilt away from blows, and how fast it changes
   private delay = 0; // before it reacts to being roused, so a pack does not move as one
   /** Its body has fallen apart and faded. */
   gone = false;
@@ -102,8 +106,10 @@ export abstract class Enemy implements Fighter {
   /** Holds one of the few turns to attack. */
   abstract readonly attacking: boolean;
 
+  /** Goes for the hero as soon as it is awake, so the first fight shows its attack before a quick player ends it. */
+  protected eager = false;
   /** Notices the hero, after `delay` seconds. */
-  rouse(delay = 0) { if (this.asleep && !this.delay) this.delay = delay + 1e-3; else if (this.state === 'return') this.go('stalk'); }
+  rouse(delay = 0, eager = false) { this.eager = eager; if (this.asleep && !this.delay) this.delay = delay + 1e-3; else if (this.state === 'return') this.go('stalk'); }
   /** Loses interest: walks home, mends and hides again. */
   calm() { if (this.hunting) { this.drop(); this.go('return'); } this.delay = 0; }
 
@@ -123,6 +129,7 @@ export abstract class Enemy implements Fighter {
   hurt(hit: Hit) {
     this.body.flash.value = 0.6;
     this.shove.add(hit.shove);
+    this.leaning.addScaledVector(hit.dir, 4.2 * Math.min(1.6, hit.power)).setY(0);
     if (hit.fatal) {
       this.drop();
       this.go('beaten');
@@ -169,8 +176,17 @@ export abstract class Enemy implements Fighter {
     this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 14, dt);
     if (this.face !== null) this.heading += wrap(this.face - this.heading) * (1 - Math.exp(-turning * dt));
     root.position.copy(this.pos);
-    root.rotation.y = this.heading;
+    root.rotation.set(0, this.heading, 0);
+    this.rock(dt);
     this.animate(dt);
+  }
+
+  /** Every blow rocks the body for a moment, also one that breaks nothing. */
+  private rock(dt: number) {
+    this.leaning.addScaledVector(this.lean, -190 * dt).multiplyScalar(Math.exp(-15 * dt));
+    this.lean.addScaledVector(this.leaning, dt).clampLength(0, 0.3);
+    const a = this.lean.length();
+    if (a > 1e-3) this.body.root.quaternion.premultiply(TILT.setFromAxisAngle(T.set(this.lean.z / a, 0, -this.lean.x / a), a));
   }
 
   /** Heads along `dir`, bending around props that stand in the way. */

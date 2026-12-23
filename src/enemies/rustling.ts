@@ -9,7 +9,7 @@ export const RUSTLING: Nature = {
   kind: 'rustling', surface: 'leaf', health: 24, damage: 9, radius: 0.5, height: 0.95, weight: 0.65, scale: 1.05, nimble: 9, turning: 11, menace: 0.28,
 };
 
-const AIM = 0.36, COIL = 0.62, FLIGHT = 0.36, REST = 0.85; // seconds: follows the hero, holds still, in the air, off balance
+const WAKE = 0.4, AIM = 0.36, COIL = 0.62, FLIGHT = 0.36, REST = 0.85; // seconds: shakes itself awake, follows the hero, holds still, in the air, off balance
 const NEAR = 2.4, FAR = 5.2; // leap distances, in metres
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), LAND = new THREE.Vector3();
 
@@ -20,6 +20,7 @@ export class Rustling extends Enemy {
   private feet: Feet;
   private spin: number; // which way it circles
   private range = 4; private rethink = 0; private wait: number;
+  private lead = 0.16; // seconds of the hero's running it reckons with: some land where the hero is, some where they are going
   private from = new THREE.Vector3(); private to = new THREE.Vector3();
   private air = 0;
   // eased pose values
@@ -28,7 +29,7 @@ export class Rustling extends Enemy {
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
     super(RUSTLING, model, arena, x, z, heading, rank);
     this.spin = arena.rnd() < 0.5 ? -1 : 1;
-    this.wait = 0.4 + arena.rnd() * 1.2;
+    this.wait = 0.05 + arena.rnd() * 0.9;
     this.feet = new Feet(this.body, [['arm_l', 'leg_r'], ['arm_r', 'leg_l']], floorAt);
     this.feet.onStep = () => { this.step = 1; };
     this.settle();
@@ -38,7 +39,7 @@ export class Rustling extends Enemy {
 
   get attacking() { return this.state === 'coil' || this.state === 'leap'; }
 
-  protected stagger(hit: Hit) { return this.state !== 'leap' || hit.power > 1.4; }
+  protected stagger(hit: Hit) { return !this.attacking || hit.power > 1.4; }
 
   protected think(dt: number) {
     const { hero, warnings, rnd } = this.arena, to = this.toHero(P), d = to.length();
@@ -47,7 +48,7 @@ export class Rustling extends Enemy {
     switch (this.state) {
       case 'wake':
         this.face = facing;
-        if (this.age > 0.55) this.go('stalk');
+        if (this.age > WAKE) { if (this.eager) this.wait = 0; this.go('stalk'); }
         break;
       case 'stalk': {
         this.face = facing;
@@ -56,12 +57,13 @@ export class Rustling extends Enemy {
           this.rethink = 0.8 + rnd() * 1.4;
           this.range = 3.2 + rnd() * 1.6;
           if (rnd() < 0.35) this.spin *= -1;
+          this.lead = rnd() < 0.5 ? 0.16 : 0.4 + rnd() * 0.3;
         }
-        const far = d - this.range, dir = Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * ease(3, 0.5, Math.abs(far)) * 0.75).addScaledVector(to, THREE.MathUtils.clamp(far * 0.9, -1, 1));
+        const far = d - this.range, dir = Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * (1 - ease(0.5, 3, Math.abs(far))) * 0.75).addScaledVector(to, THREE.MathUtils.clamp(far * 0.9, -1, 1));
         this.travel(dir, d > 7 ? 5.4 : 4.2);
         if (hero.down) { this.wait = 0.8; break; }
         if (this.wait > 0 || d < NEAR || d > FAR) break;
-        if (this.aim(to, d) && this.arena.turn(this)) {
+        if (this.aim() && this.arena.turn(this, [COIL + FLIGHT])) {
           this.go('coil');
           sounds.play('hit.leaf', { at: this.pos, pitch: -5 }); // a rustle as it crouches
           this.warning = warnings.start({ shape: 'circle', radius: 1.15 * this.body.root.scale.x }, this.to, 0, COIL + FLIGHT);
@@ -69,7 +71,7 @@ export class Rustling extends Enemy {
         break;
       }
       case 'coil':
-        if (this.age < AIM) { this.aim(to, d); this.warning?.at.copy(this.to); this.face = facing; }
+        if (this.age < AIM) { this.aim(); this.warning?.at.copy(this.to); this.face = facing; }
         else this.face = Math.atan2(this.to.x - this.pos.x, this.to.z - this.pos.z);
         if (this.age >= COIL) { this.from.copy(this.pos); this.go('leap'); sounds.play('swing.light', { at: this.pos, pitch: -3 }); }
         break;
@@ -92,16 +94,18 @@ export class Rustling extends Enemy {
         break;
       case 'stagger':
         this.air = damp(this.air, 0, 14, dt);
-        if (this.age > 0.42) { this.wait = Math.max(this.wait, 0.35); this.go('stalk'); }
+        if (this.age > 0.42) { this.wait = Math.max(this.wait, 0.1); this.go('stalk'); }
         break;
     }
   }
 
   /** Lands just short of where the hero is heading, so the hero stands well inside the circle. */
   /** Sets where it will land. False, and no change, when something is in the way or the cliff edge is too close. */
-  private aim(to: THREE.Vector3, d: number) {
-    const { hero } = this.arena, reach = THREE.MathUtils.clamp(d - 0.6, NEAR - 0.8, FAR);
-    LAND.copy(this.pos).addScaledVector(to, reach).addScaledVector(hero.vel, 0.16);
+  private aim() {
+    const { hero } = this.arena;
+    LAND.copy(hero.pos).addScaledVector(hero.vel, this.lead).sub(this.pos).setY(0);
+    const d = LAND.length() || 1;
+    LAND.multiplyScalar(THREE.MathUtils.clamp(d - 0.6, NEAR - 0.8, FAR) / d).add(this.pos);
     if (!clearWay(this.pos, LAND, this.radius * 0.8)) return false;
     this.to.copy(LAND).setY(floorAt(LAND.x, LAND.z));
     return true;
@@ -110,7 +114,7 @@ export class Rustling extends Enemy {
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.7 + this.home.z, v = Math.hypot(this.vel.x, this.vel.z), hidden = state === 'asleep';
     const coil = state === 'coil' ? ease(0, 0.3, age) : 0, leap = state === 'leap', rest = state === 'rest' ? 1 - ease(0.45, REST, age) : 0, hit = state === 'stagger' ? 1 - ease(0.1, 0.42, age) : 0;
-    const wake = state === 'wake' ? Math.sin(Math.PI * Math.min(1, age / 0.55)) : 0;
+    const wake = state === 'wake' ? Math.sin(Math.PI * Math.min(1, age / WAKE)) : 0;
     this.sink = damp(this.sink, hidden ? 1 : coil * 0.5 + rest * 0.35, hidden ? 5 : 16, dt);
     this.hide = damp(this.hide, hidden ? 1 : 0, hidden ? 4 : 14, dt);
     this.bristle = damp(this.bristle, coil + wake + hit * 0.6, 18, dt);
@@ -136,6 +140,6 @@ export class Rustling extends Enemy {
       const k = Math.min(1, age / FLIGHT), { x, z } = this.pos, s = Math.sin(this.heading), c = Math.cos(this.heading), y = this.pos.y + this.air;
       for (const [name, side, up, ahead] of [['arm_l', 0.4, 0.62 - k * 0.45, 0.95], ['arm_r', -0.4, 0.62 - k * 0.45, 0.95], ['leg_l', 0.32, 0.12, -0.75 + k * 0.6], ['leg_r', -0.32, 0.12, -0.75 + k * 0.6]] as const)
         body.reach(name, P.set(x + c * side + s * ahead, y + up, z - s * side + c * ahead));
-    } else this.feet.update(dt, this.vel, { time: 0.1 + 0.05 * ease(3, 0.5, v), slack: 0.05 + v * 0.045, lift: 0.1 + v * 0.012 }, 1 - this.sink * 0.28 - this.hide * 0.12);
+    } else this.feet.update(dt, this.vel, { time: 0.1 + 0.05 * (1 - ease(0.5, 3, v)), slack: 0.05 + v * 0.045, lift: 0.1 + v * 0.012 }, 1 - this.sink * 0.28 - this.hide * 0.12);
   }
 }
