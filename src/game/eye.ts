@@ -40,14 +40,14 @@ export class Eye {
   /** Mouse wheel. */
   scroll(by: number) { this.chosen = THREE.MathUtils.clamp(this.chosen * Math.exp(by * 0.001), 0.5, 1.35); }
 
-  /** Glides after the hero. `lean` moves the picture towards a boss, `screen` is the gear screen. */
-  follow(dt: number, hero: Followed, lean: THREE.Vector3, screen: { readonly open: boolean; readonly cover: number }) {
+  /** Glides after the hero. `lean` moves the picture towards a boss, `screen` is the gear screen, `event` a world event that wants to be seen whole. */
+  follow(dt: number, hero: Followed, lean: THREE.Vector3, screen: { readonly open: boolean; readonly cover: number }, event = { x: 0, z: 0, back: 0 }) {
     const { focus, camera } = this, k = 1 - Math.exp(-7 * dt);
     // with the gear screen open the hero stands close, in the part of the picture it leaves free, facing the player
-    const near = screen.open ? 0.34 : this.chosen, aside = screen.open ? screen.cover * DIST * near * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect : 0;
+    const near = screen.open ? 0.34 : this.chosen * (1 + event.back), aside = screen.open ? screen.cover * DIST * near * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect : 0;
     if (screen.open && !hero.doing) hero.heading += wrap(0.3 - hero.heading) * k;
-    focus.x += (hero.pos.x + hero.vel.x / 7 + (screen.open ? aside : lean.x) - focus.x) * k;
-    focus.z += (hero.pos.z + hero.vel.z / 7 + (screen.open ? 0 : lean.z) - focus.z) * k;
+    focus.x += (hero.pos.x + hero.vel.x / 7 + (screen.open ? aside : lean.x + event.x) - focus.x) * k;
+    focus.z += (hero.pos.z + hero.vel.z / 7 + (screen.open ? 0 : lean.z + event.z) - focus.z) * k;
     focus.y += (eyeline(hero.pos.y) - focus.y) * k;
     this.zoom += (near - this.zoom) * k;
     this.pitch += ((screen.open ? CLOSE : PITCH) - this.pitch) * k;
