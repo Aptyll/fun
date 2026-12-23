@@ -43,7 +43,7 @@ const FOES: Record<string, Foe> = {
   },
   dunedelver: {
     says: {
-      wake: 'enemy.dunedelver.wake', dive: 'enemy.dunedelver.dive', tunnel: { play: 'enemy.dunedelver.tunnel', every: 0.32 }, tremble: 'warn.dunedelver.burst',
+      wake: 'enemy.dunedelver.wake', dive: 'enemy.dunedelver.dive', tunnel: { play: 'enemy.dunedelver.tunnel', every: 0.55 }, tremble: 'warn.dunedelver.burst',
       burst: 'enemy.dunedelver.burst', shake: 'enemy.dunedelver.shake', beaten: 'enemy.dunedelver.end',
     },
     hit: 'enemy.dunedelver.hit',

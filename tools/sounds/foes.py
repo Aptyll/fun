@@ -140,7 +140,7 @@ def _(k): return mix(.6 * low(bend(src('swipe-cloth'), -4 - k), 1800), .5 * bar(
 def _(k): return mix(.5 * thump(170, 90, .07), .5 * leaves(k, .2), .5 * bar(A3, .2))
 
 
-@sound('enemy.rustling.hit', 3, -27, spread=.04, most=2, gap=.1)
+@sound('enemy.rustling.hit', 3, -27, spread=.04, most=2, gap=.9)
 def _(k): return mix(bar((E5, D5, B4)[k], .2), .5 * twig(k))
 
 
@@ -184,7 +184,7 @@ def _(k):  # the shell bursts into mist: a wet pop and a long breath
     return room(mix(.8 * bend(src('water-plop'), -5 + k), .5 * bend(src('pop-bubble'), -9), .15 * late(.03, hush(.7, 900, 350, 213 + k)), .4 * pan((A4, FS4)[k], .3), .3 * thump(170, 80, .09)), .1)
 
 
-@sound('enemy.scrapjaw.hit', 3, -27, spread=.04, most=2, gap=.1)
+@sound('enemy.scrapjaw.hit', 3, -27, spread=.04, most=2, gap=.9)
 def _(k): return mix(.6 * tin(k, .2), .7 * pan((D5, A4, B4)[k], .25))
 
 
@@ -193,7 +193,7 @@ def _(k):  # everything falls off, piece by piece, and the last lid lies down
     return room(mix(.6 * tin(0, .7), *[late(t, g * mix(.7 * tin(j, .4), .9 * pan(n))) for t, g, j, n in ((.12, .8, 2, A4), (.3, .7, 1, FS4), (.52, .6, 2, D4))]), .12)
 
 
-@sound('enemy.step.scrapjaw', 3, -34, spread=.05, most=2, gap=.2)
+@sound('enemy.step.scrapjaw', 3, -34, spread=.05, most=2, gap=.6)
 def _(k): return mix(.6 * low(tin(k, .14), 1200), .4 * thump(120, 65, .06))
 
 
@@ -224,7 +224,7 @@ def _(k):  # stopped short, then three dizzy taps
     return room(mix(1.0 * cut(high(src('frame_drum-deep'), 70), .5), .5 * drum(3, -5), *[late(.5 + .3 * i, (.5 - .1 * i) * low(glide(high(src('bongo-high'), 90), .3, -2 * i, -5 - 2 * i), 2000)) for i in range(3)]), .12)
 
 
-@sound('enemy.drumlin.hit', 3, -27, spread=.04, most=2, gap=.1)
+@sound('enemy.drumlin.hit', 3, -27, spread=.04, most=2, gap=.9)
 def _(k): return drum([3, 2, 1][k], [-3, 0, 2][k], .2)
 
 
@@ -274,7 +274,7 @@ def _(k):  # turned aside: a round chime that no other blow makes
 def _(k): return room(mix(ice(0, .6, 3), *[late(.09 * i, .6 * chime(n, .9)) for i, n in enumerate((A4, FS4, D4))], .4 * thump(180, 80, .1)), .16)
 
 
-@sound('enemy.floeguard.hit', 3, -26, spread=.04, most=2, gap=.1)
+@sound('enemy.floeguard.hit', 3, -26, spread=.04, most=2, gap=.9)
 def _(k): return mix(.9 * ice(k, .2, [3, 6, 1][k]), .4 * chime((D4, E4, B3)[k], .25))
 
 
@@ -282,7 +282,7 @@ def _(k): return mix(.9 * ice(k, .2, [3, 6, 1][k]), .4 * chime((D4, E4, B3)[k], 
 def _(k): return room(mix(.8 * ice(0, .7), late(.25, .5 * ice(1, .5)), *[late(.16 * i, (.8 - .1 * i) * chime(n, 1.0)) for i, n in enumerate((D5, B4, A4, FS4, D4))]), .2)
 
 
-@sound('enemy.step.floeguard', 3, -32, spread=.04, most=2, gap=.2)
+@sound('enemy.step.floeguard', 3, -32, spread=.04, most=2, gap=.6)
 def _(k): return mix(.7 * low(bend(src('step-snow'), -9 - k), 900), .5 * thump(110, 60, .07))
 
 
@@ -326,7 +326,7 @@ def _(k): return mix(croak(.7, -24, -12, 13) * np.linspace(.5, 1.1, len(croak(.7
 def _(k): return room(mix(.6 * low(high(bend(src('splash-big'), -6), 120), 1400), .5 * thump(150, 55, .2), late(.16, .5 * bubble(0, -4))), .1)
 
 
-@sound('enemy.padcroak.hit', 3, -26, spread=.05, most=2, gap=.1)
+@sound('enemy.padcroak.hit', 3, -26, spread=.05, most=2, gap=.9)
 def _(k): return mix(bubble(k, [-3, 2, -4][k]), .3 * croak(.1, -14, -12))
 
 
@@ -334,7 +334,7 @@ def _(k): return mix(bubble(k, [-3, 2, -4][k]), .3 * croak(.1, -14, -12))
 def _(k): return room(mix(.5 * low(bend(src('splash-plunge'), -5), 1400), late(.15, slow(.9, 6, lambda i, f: .8 * bubble(i % 2, 4 - 12 * f)))), .1)
 
 
-@sound('enemy.step.padcroak', 3, -34, spread=.06, most=2, gap=.2)
+@sound('enemy.step.padcroak', 3, -34, spread=.06, most=2, gap=.6)
 def _(k): return .7 * bubble(k, -7)
 
 
@@ -373,7 +373,7 @@ def _(k): return room(mix(.6 * low(src('book-shut'), 1500), .7 * bell('pizzicato
 def _(k): return mix(.6 * low(bend(src('punch-body'), k), 900), .6 * bell('pizzicato', (D4, E4, B3)[k], .2))
 
 
-@sound('enemy.nightbloom.hit', 3, -26, spread=.02, most=2, gap=.1)
+@sound('enemy.nightbloom.hit', 3, -26, spread=.02, most=2, gap=.9)
 def _(k): return bell('pizzicato', (FS5, D5, B4)[k], .3)
 
 
@@ -412,7 +412,7 @@ def _(k): return room(mix(*[late(.02 * i, .5 * bell('celesta', n, .9)) for i, n 
 def _(k): return .7 * glide(rim(D4, 4), 1.1, 5, -7) * np.linspace(1, .3, int(1.1 * SR))
 
 
-@sound('enemy.prismsnail.hit', 3, -26, spread=.02, most=2, gap=.1)
+@sound('enemy.prismsnail.hit', 3, -26, spread=.02, most=2, gap=.9)
 def _(k): return mix(.8 * bell('celesta', (D5, E5, B4)[k], .3), .3 * thump(300, 180, .04))
 
 
@@ -459,7 +459,7 @@ def _(k): return room(mix(*[late(.15 * i, .6 * crystal(n, .5)) for i, n in enume
 def _(k): return room(mix(stone(0, 0), .3 * thump(210, 90, .09), late(.03, .6 * crystal(D5, 1.0)), late(.03, .5 * crystal(A4, 1.0))), .18)
 
 
-@sound('enemy.geodling.hit', 3, -26, spread=.04, most=2, gap=.1)
+@sound('enemy.geodling.hit', 3, -26, spread=.04, most=2, gap=.9)
 def _(k): return mix(.8 * stone(k, [2, 4, 0][k], .14), .55 * crystal((D5, A4, FS4)[k], .3))
 
 
@@ -476,7 +476,7 @@ def sand(seconds, lo, hi, seed): return low(air(seconds, lo, hi, seed), 1100)
 def _(k): return mix(bass(38 + 7), late(.2, .8 * bass(50)), .35 * swell(sand(.7, 250, 600, 271), .4))
 
 
-@sound('enemy.dunedelver.tunnel', 4, -26, spread=.04, most=4, gap=.1, near=11)
+@sound('enemy.dunedelver.tunnel', 4, -26, spread=.04, most=4, gap=.5, near=11)
 def _(k):  # one stroke of digging; the game repeats it where the mound is
     return mix(.6 * swell(sand(.42, 260, 520, 272 + k), .4), .5 * thump(125, 75, .12), .4 * bass((45, 47, 45, 43)[k], .3))
 
@@ -498,7 +498,7 @@ def _(k): return mix(*[late(.26 * i, (1 - .12 * i) * mix(.5 * sand(.2, 350, 700,
 def _(k): return mix(.6 * sand(.6, 700, 260, 291), .6 * tone(.45, 57, 43, 1, (1, .4, .2)), late(.25, .4 * thump(150, 60, .12)))
 
 
-@sound('enemy.dunedelver.hit', 3, -26, spread=.05, most=2, gap=.1)
+@sound('enemy.dunedelver.hit', 3, -26, spread=.05, most=2, gap=.9)
 def _(k): return mix(bass((50, 52, 47)[k], .25), .4 * thump(200, 110, .05))
 
 
@@ -539,7 +539,7 @@ def _(k):  # the spring runs out: every note later and lower. This is the moment
     return mix(slow(1.8, 9, lambda i, f: tine((D6, B5, A5, FS5, E5, D5, B4, A4, FS4)[i], .4), 1.6), .4 * canvas(-5, .4))
 
 
-@sound('enemy.galewing.hit', 3, -26, spread=.03, most=2, gap=.1)
+@sound('enemy.galewing.hit', 3, -26, spread=.03, most=2, gap=.9)
 def _(k): return mix(.8 * tine((A5, FS5, E5)[k], .25), .6 * canvas(k, .15))
 
 
@@ -548,5 +548,5 @@ def _(k):  # the mainspring lets go, and the tune falls down the stairs
     return room(mix(.4 * tone(.5, 69, 50, 1, (1, .3)) * np.linspace(1, 0, int(.5 * SR)), .6 * canvas(-3, .5), *[late(.12 + .14 * i, .7 * tine(n)) for i, n in enumerate((A5, FS5, D5, B4, A4))]), .12)
 
 
-@sound('enemy.step.galewing', 3, -34, spread=.05, most=2, gap=.2)
+@sound('enemy.step.galewing', 3, -34, spread=.05, most=2, gap=.6)
 def _(k): return low(canvas(-2 + k, .2), 900)

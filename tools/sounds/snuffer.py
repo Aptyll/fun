@@ -98,7 +98,7 @@ def _(k):  # too much light to hold: everything flies open on a warm chord
 def _(k): return mix(.15 * hush(1.4, 350, 900, 413), .8 * swell(copper(-3, 1.3), .3), .3 * thump(130, 70, .2))
 
 
-@sound('boss.step.snuffer', 3, -23, spread=.05, most=2, gap=.08, **BIG)
+@sound('boss.step.snuffer', 3, -23, spread=.05, most=2, gap=.6, **BIG)
 def _(k): return room(mix(.5 * thump(120, 65, .13), .5 * low(cut(copper(k - 3), .35), 1200), .4 * low(cut(bend(src('floor-creak'), -5 + k), .25), 1200)), .1)
 
 

@@ -51,7 +51,7 @@ const SCENES: Record<string, Cue[]> = {
   'Nightbloom': [[0, 'enemy.nightbloom.wake'], [1.2, 'warn.nightbloom.open'], [2.5, 'warn.nightbloom.ring'], [3.1, 'enemy.nightbloom.ring'], [4.2, 'warn.nightbloom.snap'], [5.05, 'enemy.nightbloom.snap'], [6, 'enemy.nightbloom.hit'], [6.7, 'enemy.nightbloom.end']],
   'Prismsnail': [[0, 'enemy.prismsnail.wake'], [1.5, 'warn.prismsnail.beam'], [2.75, 'enemy.prismsnail.beam'], [5.2, 'enemy.prismsnail.tired'], [6.8, 'warn.prismsnail.flash'], [7.65, 'enemy.prismsnail.flash'], [9, 'enemy.prismsnail.hit'], [9.7, 'enemy.prismsnail.end']],
   'Geodling': [[0, 'enemy.geodling.wake'], [1.3, 'warn.geodling.stomp'], [2.1, 'enemy.geodling.stomp'], [3.2, 'enemy.geodling.hit'], [3.9, 'enemy.geodling.split'], [5.4, 'warn.geodling.lunge'], [5.95, 'enemy.geodling.lunge'], [7, 'enemy.geodling.end']],
-  'Dunedelver': [[0, 'enemy.dunedelver.wake'], ...[1, 1.32, 1.64, 1.96, 2.28, 2.6].map((t): Cue => [t, 'enemy.dunedelver.tunnel']), [3, 'warn.dunedelver.burst'], [3.75, 'enemy.dunedelver.burst'], [4.4, 'enemy.dunedelver.shake'], [5.8, 'enemy.dunedelver.hit'], [6.5, 'enemy.dunedelver.end']],
+  'Dunedelver': [[0, 'enemy.dunedelver.wake'], ...[1, 1.55, 2.1, 2.65].map((t): Cue => [t, 'enemy.dunedelver.tunnel']), [3, 'warn.dunedelver.burst'], [3.75, 'enemy.dunedelver.burst'], [4.4, 'enemy.dunedelver.shake'], [5.8, 'enemy.dunedelver.hit'], [6.5, 'enemy.dunedelver.end']],
   'Galewing': [[0, 'enemy.galewing.wake'], [1.3, 'warn.galewing.gust'], [2.15, 'enemy.galewing.gust'], [3.6, 'warn.galewing.swoop'], [4.5, 'enemy.galewing.swoop'], [5.3, 'enemy.galewing.down'], [7.2, 'enemy.galewing.hit'], [7.9, 'enemy.galewing.end']],
   'Gatewarden: six warnings and what follows': [[0, 'warn.slam'], [1.1, 'boss.slam'], [3, 'warn.sweep'], [3.98, 'boss.sweep'], [6, 'warn.toss'], [7.9, 'boss.stone'], [9, 'warn.charge'], [10.1, 'boss.charge'], [11.2, 'boss.crash'], [14, 'warn.stomp'], [15, 'boss.stomp'], [17, 'warn.waves'], [18, 'boss.stomp'], [18.65, 'boss.wave'], [19.95, 'boss.wave'], [21.25, 'boss.wave']],
   'Gatewarden: beaten and set free': [[0, 'hit.metal'], [0, 'hit.heavy'], [0.05, 'boss.calm'], ...Array.from({ length: 15 }, (_, i): Cue => [4.6 + i * 0.2, 'boss.stone']), [9, 'boss.gate']],
@@ -67,7 +67,6 @@ const KEY = 'fun.soundboard';
 const marked = new Set<string>((() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]; } catch { return []; } })());
 
 /** The first press also starts sound and fetches the bank, so wait for that. */
-sounds.held = false;
 sounds.needAll();
 async function when(run: () => void) {
   await mixer.start();
