@@ -298,7 +298,7 @@ async function start() {
     pipe.mist.update(dt, hero.pos, enemies.all, !!boss.now?.fighting);
     light.shine(world.sky.live);
     limelight.update(dt, drama());
-    hero.silhouette.update(dt, hero, camera.position, stage.on ? [] : enemies.all, stage.on ? null : boss.now);
+    hero.silhouette.update(dt, hero, camera.position, stage.on ? [] : enemies.all, stage.on ? null : boss.now, !stage.on && (enemies.heat > 0 || !!boss.now?.fighting));
     eye.aim();
     pipe.lens.soft = eye.soft; pipe.lens.sharp = eye.sharp;
     quests?.talk.update(dt);
