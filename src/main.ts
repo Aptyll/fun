@@ -4,6 +4,7 @@ import { U } from './render/material';
 import { after, FIRST, MAPS } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets } from './world/assets';
+import * as layout from './world/layout';
 import { TELEPORTER } from './world/layout';
 import { thinGrass } from './world/foliage';
 import { World } from './world/world';
@@ -19,6 +20,7 @@ import { Fall } from './game/fall';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
+import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { Touch } from './input/touch';
 import { Caption } from './ui/caption';
@@ -119,6 +121,7 @@ async function start() {
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
   const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
+  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, get world() { return world; } } }); // tools/check.mjs walks the maps through this
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
@@ -146,6 +149,9 @@ async function start() {
 
   // --- input: every device reports to `input`, and the game reads from it
   const input = new Input();
+  const gamepad = new GamepadSource(input);
+  gamepad.rumble.listen(fight);
+  input.add(gamepad);
   const slots: Partial<Record<Action, Move>> = { dodge: 'roll', skill1: 'whirl', skill2: 'leap', skill3: 'wave' };
   input.add(new Touch(input, canvas, (a) => (slots[a] ? hero.ready(slots[a]) : 1)));
   input.add(new Desktop(input, canvas, camera));
@@ -295,6 +301,7 @@ async function start() {
 
   mixer.listen();
   const music = new Music();
+  gamepad.onPress = () => mixer.wake();
   if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, mixer, music, input, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);

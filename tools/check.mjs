@@ -1,0 +1,195 @@
+// Plays the built game in a browser and fails when something a player would notice is broken.
+// Usage: npm run build && npm run check        Pictures of every map land in shots/check/.
+//        npm run check -- rules   runs one part again: live, maps or rules.
+// To cover a new feature, add a file to tools/checks/ (combat.mjs is an example). It needs no change here.
+import { createRequire } from 'node:module';
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { serve } from './serve.mjs';
+
+const MB = 1e6;
+/** Megabytes. Raising one is a decision about every player's wait, so say why in the pull request. */
+const LIMITS = { firstVisit: 32, wholeGame: 150 };
+const OUT = 'shots/check';
+
+const require = createRequire(import.meta.url);
+const { chromium } = (() => { try { return require('playwright'); } catch { return require('playwright-core'); } })();
+const started = Date.now(), results = [];
+const seconds = () => ((Date.now() - started) / 1000).toFixed(0).padStart(3);
+const report = (name, problem, note = '') => {
+  results.push({ name, problem });
+  console.log(`${seconds()}s ${problem ? 'FAIL' : 'ok  '} ${name}${note && `  (${note})`}${problem ? `\n          ${problem}` : ''}`);
+};
+/** Runs one check. It fails by throwing, and may return a note to print. */
+async function check(name, run) {
+  try { report(name, '', (await run()) ?? ''); return true; } catch (e) { report(name, `${e.message ?? e}`.split('\n    at ')[0]); return false; }
+}
+const must = (ok, why) => { if (!ok) throw new Error(why); };
+
+const root = fileURLToPath(new URL('..', import.meta.url)), built = `${root}/dist/index.html`;
+const files = (dir) => readdirSync(`${root}/${dir}`, { recursive: true }).map((f) => `${root}/${dir}/${f}`);
+// a failed build leaves the previous game in dist/, and checking that would prove nothing
+const newest = Math.max(...[`${root}/index.html`, ...files('src'), ...files('public')].map((f) => statSync(f).mtimeMs));
+if (!existsSync(built) || statSync(built).mtimeMs < newest) { console.error('dist/ is missing or older than the source. Run npm run build first and read its errors.'); process.exit(2); }
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch({ channel: process.env.CHECK_BROWSER, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+
+/** A page on its own copy of the server, with everything that went wrong in it collected in `errors`. */
+async function open(query, size) {
+  const errors = [], sent = [];
+  const server = await serve(0, (path, status, bytes) => { sent.push({ path, bytes }); if (status === 404 && path !== '/favicon.ico') errors.push(`missing file ${path}`); });
+  const page = await (await browser.newContext({ viewport: size })).newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(m.text().slice(0, 800)); });
+  await page.goto(`http://127.0.0.1:${server.address().port}/?${query}`);
+  return { page, errors, sent, close: async () => { await page.context().close(); server.close(); } };
+}
+const clean = (errors) => () => must(!errors.length, [...new Set(errors)].slice(0, 5).join('\n          '));
+
+/** The game exactly as a player gets it: real loop, real keys. Software drawing manages about one frame a second, so waits are long and distances short. */
+async function playLive() {
+  const { page, errors, sent, close } = await open('debug', { width: 320, height: 180 });
+  const until = (what, test, arg, timeout = 60000) => page.waitForFunction(test, arg, { timeout, polling: 100 }).catch(() => { throw new Error(`${what} (waited ${timeout / 1000} s)${errors.length ? `. First error: ${errors[0]}` : ''}`); });
+  const up = await check('the game starts', async () => {
+    await until('The loading screen never lifted', () => window.fun && document.querySelector('#veil')?.classList.contains('gone'), null, 90000);
+  });
+  if (up) {
+    await check('download before play', () => {
+      const total = sent.reduce((n, s) => n + s.bytes, 0) / MB, largest = [...sent].sort((a, b) => b.bytes - a.bytes).slice(0, 3).map((s) => `${s.path.split('/').pop()} ${(s.bytes / MB).toFixed(1)}`).join(', ');
+      must(total <= LIMITS.firstVisit, `${total.toFixed(1)} MB, over the ${LIMITS.firstVisit} MB limit. Largest: ${largest}`);
+      return `${total.toFixed(1)} of ${LIMITS.firstVisit} MB; largest: ${largest}`;
+    });
+    await check('D walks the hero to the right', async () => {
+      const x = await page.evaluate(() => fun.hero.pos.x), walked = (ms) => page.waitForFunction((x) => fun.hero.pos.x > x + 0.3, x, { timeout: ms, polling: 100 }).then(() => true, () => false);
+      await page.keyboard.down('KeyD');
+      let ok = await walked(25000);
+      for (let i = 0; i < 3 && !ok; i++) { // a title or story page may be in front: Enter must lead into the game
+        await page.keyboard.up('KeyD');
+        await page.keyboard.press('Enter');
+        await page.keyboard.down('KeyD');
+        ok = await walked(12000);
+      }
+      await page.keyboard.up('KeyD');
+      must(ok, 'Holding D did not move the hero, also not after pressing Enter');
+    });
+    await check('1 swings the sword', async () => {
+      await page.keyboard.press('Digit1');
+      await until('No attack began', () => fun.hero.doing === 'slash');
+    });
+    const maps = await page.evaluate(() => Object.keys(places.MAPS).length);
+    if (maps > 1) await check('standing on the teleporter travels', async () => {
+      const from = await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); places.world.charge = 0.9; return places.world.map.id; });
+      await until('The hero stayed on the same map', (id) => places.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
+      return `${from} to ${await page.evaluate(() => places.world.map.id)}`;
+    });
+  }
+  await check('no errors while playing', clean(errors));
+  await close();
+}
+
+/** Every map: can it be crossed, does it draw, and does leaving it free its memory. Frames are drawn one at a time here. */
+async function visitMaps() {
+  const { page, errors, close } = await open('still', { width: 480, height: 270 });
+  if (await check('the maps page starts', () => ready(page, errors))) {
+    const maps = await page.evaluate(() => Object.values(places.MAPS).map((m, i, all) => ({ id: m.id, leadsTo: m.leadsTo ?? all[(i + 1) % all.length].id })));
+    const first = await page.evaluate(() => places.world.map.id), ids = maps.map((m) => m.id);
+    await check('teleporters link every map', () => {
+      const seen = new Set();
+      for (let id = first; id && !seen.has(id); id = maps.find((m) => m.id === id)?.leadsTo) { must(ids.includes(id), `A teleporter leads to "${id}", which is not in src/maps/index.ts`); seen.add(id); }
+      must(seen.size === ids.length, `No way to reach ${ids.filter((i) => !seen.has(i)).join(', ')} from ${first}`);
+      return [...seen].join(' > ');
+    });
+    for (const id of ids) {
+      await check(`map ${id}`, async () => {
+        if (id !== first) await page.evaluate((id) => fun.travel(id), id);
+        const walk = await page.evaluate(crossMap);
+        must(!walk, walk);
+        const { data, mean, spread, calls } = await page.evaluate(drawMap);
+        writeFileSync(`${OUT}/${id}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+        must(mean > 6 && mean < 245 && spread > 5, `The picture is almost one flat colour (brightness ${mean.toFixed(0)}, spread ${spread.toFixed(1)} of 255). See ${OUT}/${id}.jpg`);
+        return `${calls} draw calls`;
+      });
+    }
+    await check('travel frees the old map', async () => {
+      const lap = async () => { // through a neighbour and back to the first map
+        for (const id of ids.length > 1 ? [ids.find((i) => i !== first), first] : [first]) await page.evaluate(async (id) => { await fun.travel(id); fun.tick(12); }, id);
+        return page.evaluate(() => ({ ...fun.renderer.info.memory }));
+      };
+      const a = await lap(), b = await lap();
+      for (const k of ['geometries', 'textures']) must(b[k] <= a[k], `Each round trip leaves ${b[k] - a[k]} ${k} on the graphics card. Dispose them when the world is disposed`);
+      return `${b.geometries} geometries, ${b.textures} textures`;
+    });
+  }
+  await check('no errors on the maps', clean(errors));
+  await close();
+}
+
+/** In the page. Looks for a walk from where the hero appears to the teleporter, then runs around at random. Returns what is wrong, if anything. */
+function crossMap() {
+  const { hero, THREE } = fun, { world, layout } = places, { map } = world, [tx, tz] = layout.TELEPORTER, S = 0.5, R = hero.radius;
+  const open = (x, z) => layout.edgeDist(x, z) >= R + 0.6 && layout.BLOCKERS.every((b) => Math.hypot(x - b.x, z - b.z) >= b.r + R);
+  for (const [name, from] of [['spawn', map.spawn], ['arrive', map.arrive]]) {
+    if (layout.edgeDist(from.x, from.z) < R + 0.6) return `"${name}" is over the cliff edge`;
+    const seen = new Set(['0,0']), todo = [[0, 0]];
+    let there = false;
+    while (todo.length && !there) {
+      const [i, k] = todo.pop();
+      for (const [a, b] of [[i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]]) {
+        const x = from.x + a * S, z = from.z + b * S;
+        if (seen.has(`${a},${b}`) || !open(x, z)) continue;
+        seen.add(`${a},${b}`);
+        todo.push([a, b]);
+        there ||= Math.hypot(x - tx, z - tz) < 1.5;
+      }
+    }
+    if (!there) return `The hero cannot walk from "${name}" to the teleporter`;
+  }
+  hero.place(map.spawn.x, map.spawn.z, map.spawn.heading);
+  const want = new THREE.Vector3();
+  for (let i = 0; i < 900; i++) {
+    if (i % 90 === 0) want.set(Math.sin(i * 1.7), 0, Math.cos(i * 1.7)).normalize();
+    hero.update(1 / 60, 5 + i / 60, want);
+    if (![hero.pos.x, hero.pos.y, hero.pos.z].every(Number.isFinite)) return 'The hero position stopped being a number while walking';
+    if (layout.edgeDist(hero.pos.x, hero.pos.z) < 0) return `The hero walked off the cliff at ${hero.pos.x.toFixed(1)}, ${hero.pos.z.toFixed(1)}`;
+  }
+  return '';
+}
+
+/** In the page. Draws the view a player has on arrival and measures how much is in it. */
+function drawMap() {
+  const { spawn } = places.world.map, { calls } = fun.shot({ x: spawn.x, z: spawn.z, h: spawn.heading }), view = document.querySelector('#view');
+  const small = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }), g = small.getContext('2d');
+  g.drawImage(view, 0, 0, 64, 36);
+  const px = g.getImageData(0, 0, 64, 36).data, light = [];
+  for (let i = 0; i < px.length; i += 4) light.push(px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11);
+  const mean = light.reduce((a, b) => a + b) / light.length, spread = Math.sqrt(light.reduce((a, b) => a + (b - mean) ** 2, 0) / light.length);
+  return { data: view.toDataURL('image/jpeg', 0.85), mean, spread, calls };
+}
+
+const ready = (page, errors) => page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 }).then(() => {}, () => { throw new Error(`It never became ready. ${errors[0] ?? 'No error was printed.'}`); });
+
+/** The rules of the game, one file per area in tools/checks/. Nothing is drawn, so these are quick. */
+async function rules() {
+  const { page, errors, close } = await open('still', { width: 64, height: 36 });
+  if (await check('the rules page starts', () => ready(page, errors))) {
+    for (const f of readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort()) {
+      for (const [name, run] of Object.entries((await import(`./checks/${f}`)).default)) await check(`${f.slice(0, -4)}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
+    }
+  }
+  await check('no errors in the rules', clean(errors));
+  await close();
+}
+
+await check('size of the whole game', () => {
+  const dist = fileURLToPath(new URL('../dist', import.meta.url)), total = readdirSync(dist, { recursive: true }).reduce((n, f) => { const s = statSync(`${dist}/${f}`); return n + (s.isFile() ? s.size : 0); }, 0) / MB;
+  must(total <= LIMITS.wholeGame, `${total.toFixed(0)} MB, over the ${LIMITS.wholeGame} MB limit`);
+  return `${total.toFixed(1)} of ${LIMITS.wholeGame} MB`;
+});
+const parts = { live: playLive, maps: visitMaps, rules }, asked = process.argv.slice(2), unknown = asked.filter((a) => !parts[a]);
+if (unknown.length) { console.error(`No part called ${unknown.join(', ')}. Choose from ${Object.keys(parts).join(', ')}.`); process.exit(2); }
+// A crash in one part is a failure of its own and does not hide what the others found.
+await Promise.all(Object.entries(parts).filter(([n]) => !asked.length || asked.includes(n)).map(([n, run]) => run().catch((e) => report(`${n} ran to the end`, `${e.message ?? e}`))));
+await browser.close();
+const failed = results.filter((r) => r.problem);
+console.log(failed.length ? `\n${failed.length} of ${results.length} checks failed: ${failed.map((r) => r.name).join('; ')}` : `\nAll ${results.length} checks passed.`);
+process.exit(failed.length ? 1 : 0);
