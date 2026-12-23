@@ -3,6 +3,7 @@ import { sounds } from '../audio/ambience/sources';
 import type { MapDef } from '../maps/map';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
+import { Rehearsal } from '../render/rehearse';
 import { buildRain } from '../sky/rain';
 import { Sky } from '../sky/sky';
 import { arrived } from '../ui/loading';
@@ -111,6 +112,19 @@ export class World {
     const w = new World(map, pipe, await loadAssets(map.skin));
     try { await build(w.land, w.make(), inPassing, stop); } catch (e) { w.dispose(); throw e; }
     return w;
+  }
+
+  /**
+   * Builds this map's shaders and sends it to the graphics card in passing, so that its first frame is like any other. Call it once everything has
+   * been added. `scene` is the one `solid` will join; the old map is taken to have left it by then.
+   */
+  async rehearse(renderer: THREE.WebGLRenderer, scene: THREE.Scene, stop?: AbortSignal) {
+    const show = new Rehearsal(renderer, this.pipe, this.solid, this.glow, scene, World.here?.solid, this.maps);
+    try {
+      await build(this.land, show.callUp(), inPassing, stop);
+      await show.ready();
+      await build(this.land, show.walkThrough(), inPassing, stop);
+    } finally { show.dispose(); }
   }
 
   /** Makes this the land that is walked, heard and drawn. Whoever calls it puts `solid` and `glow` in their scenes. */

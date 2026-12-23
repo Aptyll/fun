@@ -55,7 +55,8 @@ A map is built in about a thousand short pieces, most of them under 1 ms on our 
 here". Write new ones the same way, with a `yield` in every loop over ground and before every big model, or use `piece()` for a short one. Behind the loading screen
 the pieces run 30 ms at a time, so the screen keeps moving.
 
-`World.prepare(map, pipe)` builds a map while another is played, using only what is left of each frame. `arrive()` then makes it the land everything asks about, at once. What
+`World.prepare(map, pipe)` builds a map while another is played, using only what is left of each frame. `arrive()` then makes it the land everything asks about, at once. `rehearse(renderer, scene)` in between draws all of it
+once into a picture of one pixel, so shaders, textures and shapes are on the card before anyone looks: arriving then builds at most 3 shaders instead of about 38. What
 each land has its own copy of (ground, blockers, sounds, light values, grass) is declared with `perLand()` where the variable lives, see `src/world/land.ts`. If a builder writes to
 anything else that outlives it, declare that too, or the land being played will change. `tools/checks/lands.mjs` compares both ways of building and watches the played land.
 

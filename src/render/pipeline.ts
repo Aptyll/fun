@@ -280,6 +280,12 @@ export class Pipeline {
     this.renderer.render(this.qs, this.qc);
   }
 
+  /** Pictures of one pixel, otherwise like those the solid world and the glow are drawn into: drivers prepare each shader for the kind of picture it draws. */
+  lobbies() {
+    const solid = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: this.samples, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
+    return { solid, glow: new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }) };
+  }
+
   /** Builds every shader the scene could need, hidden things included, so the first hit or new enemy does not freeze the picture. Asked for together, drivers build them side by side. */
   async warm(scene: THREE.Scene, fx: THREE.Scene, cam: THREE.Camera) {
     const r = this.renderer;

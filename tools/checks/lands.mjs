@@ -42,6 +42,26 @@ export default {
     if (!there) return 'The ground still belonged to the old map';
     if (ms > 50) return `It took ${ms.toFixed(0)} ms`;
   },
+  'after a rehearsal, arriving builds next to no shaders and sends no shapes': async () => {
+    const { scene, renderer: r, pipe } = fun, here = fun.world, next = await here.constructor.prepare(places.MAPS.reach, pipe), glow = here.glow.parent, { spawn } = places.MAPS.reach;
+    fun.shot({ x: 0, z: 0 });
+    next.solid.updateMatrixWorld(); next.glow.updateMatrixWorld(); // places are worked out before the first drawing in any case
+    const as = () => next.within(() => landPrint(next)).join('\n'), was = as(), mine = landPrint(here).join('\n');
+    await next.rehearse(r, scene);
+    const wrong = [];
+    if (as() !== was) wrong.push('The rehearsal changed the new map');
+    if (landPrint(here).join('\n') !== mine) wrong.push('The rehearsal changed the land being played');
+    const swap = (from, to) => { from.solid.removeFromParent(); from.glow.removeFromParent(); to.arrive(); scene.add(to.solid); glow.add(to.glow); };
+    const had = [r.info.programs.length, r.info.memory.geometries];
+    swap(here, next);
+    fun.shot({ x: spawn.x, z: spawn.z });
+    const shaders = r.info.programs.length - had[0], shapes = r.info.memory.geometries - had[1];
+    swap(next, here); next.dispose();
+    fun.shot({ x: 0, z: 0 });
+    if (shaders > 6) wrong.push(`${shaders} shaders were built on arrival`); // about 38 without
+    if (shapes > 4) wrong.push(`${shapes} shapes were sent on arrival`); // about 90 without
+    return wrong.join('\n          ');
+  },
   'a map can be called off half way': async () => {
     const here = fun.world, before = landPrint(here).join('\n'), stop = new AbortController(), work = here.constructor.prepare(places.MAPS.reach, fun.pipe, stop.signal);
     setTimeout(() => stop.abort(), 150);
