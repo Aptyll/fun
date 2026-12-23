@@ -20,4 +20,7 @@ It answers one question: is this better for me? So it lists only the hero's numb
 A quest shows the way with one small ember that flies ahead of the hero, and shows progress by changing the world, such as lamps that burn.
 Exact figures belong on the character screen, which opens on demand.
 
+**When a player asks for more:** Settings, Comfort can enlarge text and bars, and can mark enemies, danger and loot with plain white shapes (`src/world/marks.ts`).
+Off by default. Anything new that only a colour explains needs a shape there too.
+
 Before adding anything, ask what it lets the player decide. If the answer is unclear, leave it out.

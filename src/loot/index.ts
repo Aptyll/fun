@@ -16,7 +16,7 @@ interface Parts { A: Assets; scene: THREE.Scene; camera: THREE.Camera; fight: Co
 export function setupLoot({ A, scene, camera, fight, combat, hero, input, keep }: Parts) {
   const gear = new Gear(hero.stats, keep), look = new Look(A, hero.outfit), lamp = look.companion();
   const hint = document.querySelector<HTMLElement>('#hint');
-  const loot = new Loot(fight, combat, hero, gear, look, (text) => { if (hint) { hint.textContent = text; hint.style.opacity = ''; } });
+  const loot = new Loot(fight, combat, hero, gear, look, (html) => { if (hint) { hint.innerHTML = html; hint.style.opacity = ''; } });
   const powers = new Powers(fight, combat, hero, gear, lamp), screen = new GearScreen(gear, hero.stats, look);
   const dress = () => look.wear(gear.worn);
   gear.watch(dress);

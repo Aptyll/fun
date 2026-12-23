@@ -17,16 +17,16 @@ export interface Speaker {
 const REACH = 2.7, LEAVE = 4.6; // metres: close enough to talk, and far enough to have walked away
 
 const CSS = `
-#talk { position: fixed; left: 0; top: 0; max-width: min(330px, 78vw); width: max-content; padding: 11px 16px 12px; border-radius: 14px; background: #1b1320e8; color: var(--ink);
-  font: 500 19px/1.35 var(--text); text-shadow: 0 1px 2px #0008; box-shadow: 0 3px 14px #0007; opacity: 0; transition: opacity .18s; pointer-events: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+#talk { position: fixed; left: 0; top: 0; max-width: min(calc(330px * var(--text-size, 1)), 78vw); width: max-content; padding: 11px 16px 12px; border-radius: 14px; background: #1b1320e8; color: var(--ink);
+  font: 500 calc(19px * var(--text-size, 1))/1.35 var(--text); text-shadow: 0 1px 2px #0008; box-shadow: 0 3px 14px #0007; opacity: 0; transition: opacity .18s; pointer-events: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
 #talk.on { opacity: 1; pointer-events: auto; }
 #talk::after { content: ''; position: absolute; left: calc(var(--tail, 50%) - 8px); bottom: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: #1b1320e8; }
-#talk b { display: block; font: 400 20px/1.2 var(--display); color: var(--gold); }
+#talk b { display: block; font: 400 1.05em/1.2 var(--display); color: var(--gold); }
 #talk em { display: block; margin-top: 5px; font-style: normal; color: var(--gold); }
-#talk kbd { float: right; margin: 5px -5px -3px 12px; padding: 0 6px; min-width: 10px; text-align: center; border-radius: 5px; font: 700 13px/19px var(--text); color: var(--night); background: var(--gold); text-shadow: none; }
+#talk kbd { float: right; margin: 5px -5px -3px 12px; padding: 0 6px; min-width: 10px; text-align: center; border-radius: 5px; font: 700 .7em/1.45 var(--text); color: var(--night); background: var(--gold); text-shadow: none; }
 #talk em kbd { margin-top: 1px; }
 #talk.brief { display: flex; align-items: center; gap: 10px; padding: 5px 9px 6px 13px; } #talk.brief kbd { float: none; margin: 0; }
-#talk.far { padding: 0 11px 7px; font-size: 24px; line-height: 20px; letter-spacing: 2px; color: var(--gold); }
+#talk.far { padding: 0 11px 7px; font-size: calc(24px * var(--text-size, 1)); line-height: 20px; letter-spacing: 2px; color: var(--gold); }
 `;
 
 /** Speech bubbles over the people of the world. Nothing stops while someone talks, and walking away ends it. */

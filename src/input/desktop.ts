@@ -1,53 +1,64 @@
 import * as THREE from 'three';
+import { keys, type KeyUse } from './bindings';
 import type { Action, Input, Source } from './input';
 
-const KEYS: Record<string, Action> = { Digit1: 'attack', Space: 'dodge', KeyQ: 'skill1', KeyE: 'skill2', KeyR: 'skill3', KeyT: 'interact', KeyI: 'inventory' };
+const BUTTONS = [[1, 'Mouse0'], [2, 'Mouse2'], [4, 'Mouse1'], [8, 'Mouse3'], [16, 'Mouse4']] as const; // bits of `buttons`
+const WALK: ReadonlySet<KeyUse> = new Set<KeyUse>(['up', 'down', 'left', 'right', 'walkTo', 'stand', 'mute']); // read elsewhere, not actions
 
-/** Keyboard and mouse: WASD or arrows, click or hold to walk there, right button or 1 to attack toward the mouse. */
+/** Keyboard and mouse. What each key and mouse button does is in bindings.ts; attacks and abilities go towards the mouse. */
 export class Desktop implements Source {
   readonly device = 'desktop';
-  private keys = new Set<string>();
+  private down = new Set<string>(); // keys and mouse buttons
   private ray = new THREE.Raycaster();
   private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private mouse = new THREE.Vector2();
-  private held = false; private swinging = false;
   private seen = false; // the mouse has been somewhere, so it can aim
   private goal: THREE.Vector3 | null = null;
 
   constructor(private input: Input, view: HTMLElement, private camera: THREE.Camera) {
-    const point = (e: PointerEvent) => this.mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+    // while one mouse button is down, another going down or up arrives as a move
+    const mouse = (e: PointerEvent) => {
+      this.mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+      if (e.pointerType === 'mouse') this.seen = true;
+      for (const [bit, code] of BUTTONS) {
+        if (!(e.buttons & bit)) this.up(code); else if (e.button >= 0 && !this.down.has(code)) this.press(code);
+      }
+    };
     view.addEventListener('pointerdown', (e) => {
       input.use('desktop');
       if (input.paused) return;
-      point(e); this.seen = e.pointerType === 'mouse';
-      if (e.button === 2) { this.swinging = true; input.press('attack', 'desktop'); } else { this.held = true; this.pick(); }
+      this.seen = e.pointerType === 'mouse';
+      mouse(e);
       view.setPointerCapture(e.pointerId);
     });
-    // while one mouse button is down, another going down or up arrives as a move
-    view.addEventListener('pointermove', (e) => {
-      point(e);
-      if (e.pointerType !== 'mouse') return;
-      this.seen = true;
-      if (input.paused) return;
-      const right = (e.buttons & 2) !== 0, left = (e.buttons & 1) !== 0;
-      if (right && !this.swinging) { this.swinging = true; input.press('attack', 'desktop'); }
-      if (!right) this.sheathe();
-      if (this.held && !left) this.held = false; else if (left && !this.held && e.button === 0) { this.held = true; this.pick(); }
-    });
+    view.addEventListener('pointermove', mouse);
+    addEventListener('pointerup', () => { for (const [, code] of BUTTONS) this.up(code); });
     view.addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('pointerup', () => { this.held = false; this.sheathe(); });
     addEventListener('keydown', (e) => {
       input.use('desktop');
-      this.keys.add(e.code);
-      const a = KEYS[e.code];
-      if (!a || e.repeat || e.ctrlKey || e.metaKey || (input.paused && a !== 'inventory')) return; // menus keep Space and the rest for their own buttons
-      e.preventDefault();
-      input.press(a, 'desktop');
+      if (!e.repeat && !e.ctrlKey && !e.metaKey && this.press(e.code)) e.preventDefault();
+      else if (e.repeat && this.down.has(e.code) && keys.use(e.code) && !input.paused) e.preventDefault(); // Tab or the arrows must not move the page
     });
-    addEventListener('keyup', (e) => { this.keys.delete(e.code); if (KEYS[e.code]) input.release(KEYS[e.code]); });
+    addEventListener('keyup', (e) => this.up(e.code));
   }
 
-  private sheathe() { if (this.swinging) { this.swinging = false; this.input.release('attack'); } }
+  /** Returns true when the game used it. Menus keep the keys for their own buttons, apart from the ones that open and close the inventory and the map. */
+  private press(code: string) {
+    const { input } = this, use = keys.use(code);
+    if (!use || (input.paused && ((use !== 'inventory' && use !== 'map') || code === 'Tab'))) return false;
+    this.down.add(code);
+    if (use === 'walkTo') this.pick();
+    if (!WALK.has(use)) input.press(use as Action, 'desktop');
+    return true;
+  }
+
+  private up(code: string) {
+    if (!this.down.delete(code)) return;
+    const use = keys.use(code);
+    if (use && !WALK.has(use) && !this.holds(use)) this.input.release(use as Action);
+  }
+
+  private holds(use: KeyUse) { return keys.of(use).some((c) => this.down.has(c)); }
 
   spot(out: THREE.Vector3) {
     if (!this.seen) return false;
@@ -58,11 +69,11 @@ export class Desktop implements Source {
   private pick() { this.ray.setFromCamera(this.mouse, this.camera); this.goal = this.ray.ray.intersectPlane(this.ground, new THREE.Vector3()); }
 
   steer(out: THREE.Vector3, hero: THREE.Vector3) {
-    const k = (a: string, b: string) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0);
-    out.set(k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), 0, k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'));
+    const k = (use: KeyUse) => +this.holds(use);
+    out.set(k('right') - k('left'), 0, k('down') - k('up'));
     if (out.lengthSq() > 0) { this.goal = null; out.normalize(); return true; }
     if (this.input.device !== 'desktop') this.goal = null; // another device took over mid-walk
-    if (this.held) this.pick();
+    if (this.holds('walkTo')) this.pick();
     if (!this.goal) return false;
     out.set(this.goal.x - hero.x, 0, this.goal.z - hero.z);
     const d = out.length();
@@ -71,5 +82,5 @@ export class Desktop implements Source {
     return true;
   }
 
-  reset() { this.keys.clear(); this.held = this.swinging = false; this.goal = null; }
+  reset() { this.down.clear(); this.goal = null; }
 }
