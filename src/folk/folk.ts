@@ -16,8 +16,30 @@ export interface FolkLook {
   height: number;
   /** Room kept clear around it. */
   radius: number;
+  /** Parts only this character has, such as ears or a tail: where they turn, and whether they ride on the head. */
+  more?: Record<string, { at: [number, number, number]; head?: boolean }>;
+  /** Middle of their light, from the lantern's joint. Left out, it is the glass of a hanging lantern. */
+  glass?: [number, number, number];
+  /** Their own way of moving. Runs last each frame, after the movements everyone shares, and may change any of them. */
+  manner?(p: Record<string, THREE.Mesh>, s: Bearing): void;
 }
 
+/** What a character is doing, for `manner`. The levels run from 0 to 1 and are already eased. */
+export interface Bearing {
+  t: number;
+  /** Stands and turns the whole figure. Set it with +=, because it already holds the turn towards the hero. */
+  root: THREE.Object3D;
+  /** Waving to the hero from afar, talking, celebrating. */
+  wave: number; talk: number; joy: number;
+  /** Free to do something of their own: not waving, talking or celebrating. */
+  idle: number;
+  breath: number;
+}
+
+/** 0 to 1 and back, `long` seconds in all, starting `from` seconds into every `every` seconds. For habits. */
+export const habit = (t: number, every: number, from: number, long: number) => { const k = ((((t - from) % every) + every) % every) / long; return k < 1 ? Math.min(1, Math.sin(k * Math.PI) * 1.8) ** 2 : 0; };
+
+const HANGING: [number, number, number] = [0, -0.24, 0]; // the glass of a lantern, from its hook
 const SETTLE = 0.5; // seconds of play before the model is fetched
 
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -43,6 +65,7 @@ export class Folk {
   private gone = false;
   private waited = 0;
   private heading: number;
+  private cheering = 0; private joy = 0;
   private look = 0; private nod = 0; private lift = 0; private talk = 0; private turning = 0;
 
   constructor(readonly def: FolkLook, x: number, z: number, private home: number) {
@@ -75,7 +98,7 @@ export class Folk {
     for (const [n, g] of Object.entries(geo)) {
       const m = (this.parts[n] = new THREE.Mesh(g, n === 'lantern' ? glass : mat));
       m.castShadow = m.receiveShadow = true;
-      m.position.set(...(def.joints[n as keyof FolkLook['joints']] ?? [0, 0, 0]));
+      m.position.set(...(def.joints[n as keyof FolkLook['joints']] ?? def.more?.[n]?.at ?? [0, 0, 0]));
       m.rotation.order = n === 'arm' ? 'ZYX' : 'YXZ'; // the arm lifts first, then swings sideways
       this.root.add(m);
     }
@@ -84,13 +107,17 @@ export class Folk {
     lids.position.set(0, 0, 0);
     lids.castShadow = false;
     head.add(lids);
-    this.lamp.position.set(0, -0.24, 0);
+    for (const [n, m] of Object.entries(def.more ?? {})) if (m.head) { this.parts[n].position.sub(head.position); head.add(this.parts[n]); }
+    this.lamp.position.set(...(def.glass ?? HANGING));
     lantern.add(this.lamp);
     this.mats = [mat, glass];
   }
 
   /** Middle of the lantern's glass. */
-  lanternAt(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return out.set(0, -0.24, 0).applyMatrix4(this.parts.lantern.matrixWorld); }
+  lanternAt(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return out.set(...(this.def.glass ?? HANGING)).applyMatrix4(this.parts.lantern.matrixWorld); }
+
+  /** A moment of joy, for when a quest ends well. */
+  cheer(seconds = 3) { this.cheering = seconds; }
 
   update(dt: number, t: number, hero: THREE.Vector3) {
     if (!this.here) { if ((this.waited += dt) > SETTLE) void this.arrive(); return; }
@@ -126,6 +153,9 @@ export class Folk {
 
     lantern.rotation.set(0.05 * Math.sin(t * 2.1) + step * 0.1, 0.1 * Math.sin(t * 0.7), 0.06 * Math.sin(t * 1.7 + 1) - step * 0.12);
     const f = this.flame * (0.93 + 0.07 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2));
+    this.cheering -= dt;
+    this.joy = damp(this.joy, this.cheering > 0 ? 1 : 0, 7, dt);
+    this.def.manner?.(this.parts, { t, root: this.root, wave: w, talk: this.talk, joy: this.joy, idle: (1 - w) * (1 - this.talk) * (1 - this.joy), breath });
     this.mats[1].emissiveIntensity = 1.6 * f;
     this.lamp.intensity = 13 * f;
   }

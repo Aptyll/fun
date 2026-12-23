@@ -1,74 +1,54 @@
 import * as THREE from 'three';
-import type { Combat, Fighter, Hit } from '../game/combat';
+import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Health } from '../game/health';
-import type { Hero } from '../hero/hero';
 import { BossBar } from '../ui/bossbar';
-import { type Assets, kit } from '../world/assets';
-import type { CombatFx, Rarity } from '../world/combatfx';
+import { kit } from '../world/assets';
+import type { Rarity } from '../world/combatfx';
 import { url } from '../world/files';
 import { BLOCKERS, edgeDist } from '../world/layout';
-import type { Telegraph, Telegraphs, Warning } from '../world/telegraph';
-import { Body, GOLD, type Joints, PINK, wrap } from './body';
+import type { Telegraph } from '../world/telegraph';
 import { found } from '../props/found';
-import { tellBoss } from './events';
-import { AT, blank, BLOW, CALM, type ClipName, CLIPS, GUARD, mix, type Pose, RAM, REST, sample, SLEEP } from './poses';
-import { ARMOUR, DAMAGE, HEALTH, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN } from './tuning';
+import { Body } from './body';
+import { Boss, damp, type Stage } from './boss';
+import { GOLD, type Joints, PINK, wrap } from './puppet';
+import { AT, blank, BLOW, CALM, type ClipName, CLIPS, GUARD, type Pose, RAM, REST, SLEEP } from './poses';
+import { ARMOUR, DAMAGE, HEALTH, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN, REWARD } from './tuning';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = Math.random;
-const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const { arena, home, gate } = PLACE;
 const STEAM = new THREE.Color(0.52, 0.45, 0.47);
 const SHED = [[], ['stoneShoulderL', 'stoneShoulderR', 'stoneChestL', 'stoneChestR'], ['stoneThighL', 'stoneThighR', 'stoneBackL', 'stoneBackR']];
 const PIER = ['stoneBack', 'stoneChest', 'stoneShoulder', 'stoneThigh']; // bottom to top
 
-/** What the fight needs from the game around it. */
-export interface Stage { A: Assets; scene: THREE.Scene; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
-  /** Makes and stores all rewards at once, and gives one throw to the ground for each. */ owe: (rarities: Rarity[]) => ((from: THREE.Vector3, at: THREE.Vector3) => void)[];
-  /** The way is free: now, or already when the hero comes back. */ opened: () => void;
-  /** Prepares shaders for whatever just joined the scene. */ warm: () => Promise<void> }
-
 type State = 'asleep' | 'wake' | 'ready' | 'move' | 'run' | 'shift' | 'leave' | 'calm';
-interface Act { name: ClipName; t: number; speed: number; end: number; cues: [number, () => void][];
-  /** Keeps turning towards the hero until this moment of the clip. */ aim: number; follow?: () => void; then?: () => void }
 interface Rock { mesh: THREE.Mesh; to: THREE.Vector3; from: THREE.Vector3; t: number; time: number; warn?: Telegraph; state: 'free' | 'held' | 'air' | 'down'; keep: boolean; block: { x: number; z: number; r: number } }
-
-/** Seconds the ground glows before a ring leaves it. */
-const GLOW = 0.5;
 
 /** Beaten once, it keeps the gate open for good: saved with the other finds. */
 const FREED = 'boss/gatewarden';
 
 /** The first boss. Tuning is in tuning.ts, poses in poses.ts, the machine's body in body.ts. */
-export class Gatewarden implements Fighter {
-  readonly side = 'enemy'; readonly kind = 'gatewarden'; readonly weight = Infinity; readonly radius = 1.2; readonly height = 4.4;
-  /** It hands out its own rewards, so nothing random drops as well. */ readonly noLoot = true;
+export class Gatewarden extends Boss<ClipName> {
+  readonly kind = 'gatewarden'; readonly radius = 1.2; readonly height = 4.4;
   readonly pos = V(home.x, 0, home.z);
   readonly health = new Health(HEALTH);
   heading = home.heading;
-  /** 0, 1 or 2: which of the three parts of the fight. */
-  part = 0;
   state: State = 'asleep';
   private body: Body;
-  private bar = new BossBar(NAME, this.health, PARTS);
-  private pose: Pose = SLEEP.slice(); private from: Pose = SLEEP.slice(); private want: Pose = blank();
-  private fade = 1; private fadeFor = 0.2;
-  private act: Act | null = null;
-  private travelled = 0;
-  private vel = V();
+  protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
+  protected bar = new BossBar(NAME, this.health, PARTS);
+  protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
   private rest = 0; private closing = 0; private hugged = 0; private away = 0; private lastMove = ''; private again = 0;
   private lane: Telegraph | null = null; private struck = false; private ran = 0;
-  private live: Telegraph[] = [];
-  private waves: { warn: Telegraph; done: boolean }[] = [];
-  private later: { t: number; run: () => void }[] = [];
   private rocks: Rock[] = [];
   private stones = new Map<string, { x: number; z: number; r: number }>();
   private look: [number, number] = [0, 0];
-  private time = 0; private shake = 0; private steam = 0; private wary = false;
+  private shake = 0; private steam = 0; private wary = false;
   private spot: { x: number; z: number; heading: number } | null = null;
   private gone = false;
 
-  private constructor(private s: Stage, body: Body) {
+  private constructor(s: Stage, body: Body) {
+    super(s);
     this.body = body;
     s.scene.add(body.mesh);
     for (let i = 0; i < 6; i++) {
@@ -110,48 +90,10 @@ export class Gatewarden implements Fighter {
     if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) this.shift();
   }
 
-  /** One blow never skips a part of the fight. */
-  limit(damage: number) {
-    const most = this.part < PARTS.length ? this.health.current - this.health.max * PARTS[this.part] + 1 : Infinity;
-    return Math.min(damage, Math.max(1, most) * (100 + this.armour) / 100);
-  }
-
-  /** Metres from the hero to a point. */
-  private near(p: { x: number; z: number }) { return Math.hypot(p.x - this.s.hero.pos.x, p.z - this.s.hero.pos.z); }
-  private tell(what: 'start' | 'phase' | 'calm' | 'end' | 'reset' | 'warn' | 'blow', move?: string, at?: THREE.Vector3) { tellBoss(what, { boss: this.kind, phase: this.part + 1, move, at }); }
-
   // ------------------------------------------------------------ moves
 
-  private ease(seconds: number) { this.from.set(this.pose); this.fade = 0; this.fadeFor = seconds; }
-
-  private play(name: ClipName, o: Partial<Omit<Act, 'name' | 't'>> = {}, fade = 0.16) {
-    this.ease(fade);
-    this.travelled = 0;
-    this.act = { name, t: 0, speed: 1, end: CLIPS[name].length, aim: 0, ...o, cues: [...(o.cues ?? [])].sort((a, b) => a[0] - b[0]) };
-  }
-
-  /** A point given in its own axes: `side` to its left, `ahead` in front. */
-  private at(side: number, ahead: number) {
-    const s = Math.sin(this.heading), c = Math.cos(this.heading), p = V(this.pos.x + c * side + s * ahead, 0, this.pos.z - s * side + c * ahead);
-    return p.setY(floorAt(p.x, p.z));
-  }
-
-  private warn(size: Warning, at: THREE.Vector3, seconds: number) {
-    const w = this.s.warnings.start(size, at, this.heading, seconds);
-    this.live.push(w);
-    return w;
-  }
-
   private strike(kind: keyof typeof DAMAGE, push: number, power: number) {
-    return this.s.fight.strike(this.s.hero, { from: this, kind, damage: DAMAGE[kind], push, power });
-  }
-
-  /** The ground takes the blow whether or not the hero does. */
-  private thud(at: THREE.Vector3, reach: number, power: number) {
-    const { fx } = this.s;
-    fx.billow(at, reach, Math.round(8 + reach * 5));
-    fx.impact(at.clone().setY(at.y + 0.25), { dir: V(0, 1, 0), surface: 'stone', power, floor: at.y });
-    fx.jolt(V(0, -2.4 * power, 0.8 * power));
+    return this.blow(kind, DAMAGE[kind], push, power);
   }
 
   private slam() {
@@ -221,20 +163,6 @@ export class Gatewarden implements Fighter {
     });
   }
 
-  /** A band of light that runs along the ground, `wait` seconds from now. Roll through it. The ground glows where it will start, or it would surprise a hero in sword range. */
-  private ripple(wait: number, from: THREE.Vector3, radius: number, seconds: number) {
-    this.after(wait - GLOW, () => {
-      if (!this.fighting) return;
-      const at = from.clone(); // the ring keeps to the place that glowed, even if the machine walks on
-      this.warn({ shape: 'circle', radius: 1.7 }, at, GLOW);
-      this.after(GLOW, () => {
-        if (!this.fighting) return;
-        this.waves.push({ warn: this.warn({ shape: 'wave', radius, width: 0.85 }, at, seconds), done: false });
-        this.tell('blow', 'wave', at);
-      });
-    });
-  }
-
   private charge() {
     const speed = PLAN[this.part].speed, brace = CLIPS.brace.length;
     const reach = () => { // as far as the yard goes, and never over the edge
@@ -272,8 +200,6 @@ export class Gatewarden implements Fighter {
   }
 
   // ------------------------------------------------------------ stones
-
-  private after(seconds: number, run: () => void) { this.later.push({ t: this.time + seconds, run }); }
 
   private clearRock(r: Rock) {
     r.state = 'free'; r.mesh.visible = false; r.warn = undefined;
@@ -338,9 +264,9 @@ export class Gatewarden implements Fighter {
 
   // ------------------------------------------------------------ the course of the fight
 
-  private calmDown() {
-    for (const w of this.live) w.cancel();
-    this.live = []; this.waves = []; this.later = []; this.lane = null;
+  protected calmDown() {
+    super.calmDown();
+    this.lane = null;
     for (const r of this.rocks) if (r.state === 'held') this.clearRock(r);
   }
 
@@ -383,14 +309,14 @@ export class Gatewarden implements Fighter {
     this.state = 'calm';
     this.vel.set(0, 0, 0); this.shake = 1;
     this.tell('calm');
-    this.s.opened();
+    this.s.opened(this.kind);
     this.bar.show(false);
     for (const r of this.rocks) if (r.state !== 'free') this.shatter(r);
     for (const n of [...this.stones.keys()]) this.unblock(n);
     this.play('soften', {}, 0.1);
     this.after(1.4, () => this.bar.say(LINES.calm, this.time, 3));
     const drops: Rarity[] = ['legendary', 'rare', 'rare', 'magic', 'magic', 'common'];
-    const throws = owe(drops); // stored together with the victory, so closing the game now costs neither and gives neither twice
+    const throws = owe(drops, REWARD); // stored together with the victory, so closing the game now costs neither and gives neither twice
     found.add(FREED);
     drops.forEach((_, i) => this.after(2.3 + i * 0.16, () => {
       const a = this.heading + (i - (drops.length - 1) / 2) * 0.34, d = 3.0 + (i % 2) * 1.1, at = V(this.pos.x + Math.sin(a) * d, 0, this.pos.z + Math.cos(a) * d);
@@ -442,7 +368,7 @@ export class Gatewarden implements Fighter {
     this.body.solve(this.pose, this.pos, this.heading, [0, 0], 0, 0);
     for (const n of Object.keys(this.body.M)) if (n.startsWith('stone') || n.startsWith('arch')) { const g = this.gatePlace(n); this.body.carry(n, g.p, g.q, 0, 0.01, 0); }
     this.gateBlocks();
-    this.s.opened();
+    this.s.opened(this.kind);
   }
 
   /** The hero fell or walked off: it goes back to its post, whole again. */
@@ -475,25 +401,6 @@ export class Gatewarden implements Fighter {
 
   // ------------------------------------------------------------ choosing what to do
 
-  private turn(dt: number, to: { x: number; z: number }, rate: number) {
-    const d = wrap(Math.atan2(to.x - this.pos.x, to.z - this.pos.z) - this.heading), most = rate * dt;
-    this.heading += THREE.MathUtils.clamp(d * Math.min(1, dt * 7), -most, most);
-    return d;
-  }
-
-  private walk(dt: number, to: { x: number; z: number } | null, speed: number) {
-    const v = V();
-    if (to) v.set(to.x - this.pos.x, 0, to.z - this.pos.z).normalize().multiplyScalar(speed);
-    this.vel.x = damp(this.vel.x, v.x, 5, dt); this.vel.z = damp(this.vel.z, v.z, 5, dt);
-    this.shiftBy(this.vel.x * dt, this.vel.z * dt);
-  }
-
-  private shiftBy(x: number, z: number) {
-    this.pos.x += x; this.pos.z += z;
-    const dx = this.pos.x - arena.x, dz = this.pos.z - arena.z, d = Math.hypot(dx, dz), most = arena.r - 0.6;
-    if (d > most && this.state !== 'calm') { this.pos.x = arena.x + (dx / d) * most; this.pos.z = arena.z + (dz / d) * most; }
-  }
-
   private think(dt: number) {
     const { hero } = this.s, d = this.near(this.pos), off = this.turn(dt, hero.pos, 2.1), P = PLAN[this.part];
     this.rest -= dt;
@@ -522,20 +429,13 @@ export class Gatewarden implements Fighter {
     if (m === 'slam') this.slam(); else if (m === 'sweep') this.sweep(); else if (m === 'toss') this.toss(); else if (m === 'charge') this.charge(); else this.stomp(m === 'waves');
   }
 
-  /** How far the camera should lean towards it, so both stay in the picture. */
-  lean(out: THREE.Vector3) {
-    out.set(0, 0, 0);
-    if (this.fighting) out.subVectors(this.pos, this.s.hero.pos).setY(0).multiplyScalar(0.22).clampLength(0, 2.4);
-    return out;
-  }
-
   update(dt: number, t: number) {
     if (this.gone) return;
     const { hero, fx } = this.s, { body } = this, far = this.near(this.pos);
     this.time = t;
     body.mesh.visible = far < 34;
     if (far > 40 && this.state === 'asleep') return;
-    for (const l of this.later.filter((l) => l.t <= t)) { this.later.splice(this.later.indexOf(l), 1); l.run(); }
+    this.runLater(t);
 
     if (this.state === 'asleep') {
       if (far > PLACE.wake + 2) this.wary = false;
@@ -563,26 +463,13 @@ export class Gatewarden implements Fighter {
       this.away = Math.hypot(hero.pos.x - arena.x, hero.pos.z - arena.z) > PLACE.leash || hero.health.dead ? this.away + dt : 0;
       if (this.away > 1.2) this.leave();
     }
-    this.waves = this.waves.filter((w) => {
-      if (!w.done && w.warn.covers(hero.pos, 0.15)) { w.done = true; this.strike('wave', 5, 1.45); }
-      return w.warn.progress < 1;
-    });
-    if (this.live.length) this.live = this.live.filter((w) => w.progress < 1);
+    this.spread(DAMAGE.wave);
 
     // --- pose
     const { want } = this, was = this.act;
     if (this.act) {
-      const a = this.act;
-      if (a.t < a.aim) this.turn(dt, hero.pos, 2.6);
-      a.t += dt * a.speed;
-      sample(CLIPS[a.name], a.t, want);
-      const step = want[AT.travel] - this.travelled;
-      this.travelled = want[AT.travel];
-      this.shiftBy(Math.sin(this.heading) * step, Math.cos(this.heading) * step);
-      a.follow?.();
-      while (a.cues.length && a.t >= a.cues[0][0]) a.cues.shift()![1]();
-      if (a === this.act && a.t >= a.end) {
-        this.act = null;
+      const a = this.advance(dt, this.act);
+      if (a) {
         if (this.state !== 'calm') { this.ease(0.35); this.state = 'ready'; this.rest = PLAN[this.part].rest * (0.8 + rnd() * 0.4); } else if (a.name !== 'salute') this.ease(0.6);
         a.then?.();
       }
@@ -597,7 +484,7 @@ export class Gatewarden implements Fighter {
     want[AT.hip + 1] += breath * 0.018; want[AT.waist] += breath * 0.015;
     if (!this.act && this.state !== 'run') { const sw = Math.sin(t * 5.2) * pace; want[AT.waist + 1] += sw * 0.10; want[AT.handR + 2] += sw * 0.35; want[AT.handL + 2] -= sw * 0.35; }
     if (this.part === 2 && this.fighting) want[AT.doors] = Math.max(want[AT.doors], 0.4);
-    if (this.fade < 1) { this.fade = Math.min(1, this.fade + dt / this.fadeFor); const w = this.fade * this.fade * (3 - 2 * this.fade); mix(this.pose, this.from, want, w); } else this.pose.set(want);
+    this.settlePose(dt);
 
     this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 10, dt);
     const eyes = this.state === 'asleep' || this.act?.name === 'dazed' ? 0 : 1, yaw = wrap(Math.atan2(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z) - this.heading);
@@ -635,10 +522,7 @@ export class Gatewarden implements Fighter {
     this.calmDown();
     this.s.fight.remove(this);
     for (const r of this.rocks) { this.clearRock(r); r.mesh.removeFromParent(); }
-    this.body.mesh.removeFromParent();
-    this.body.mesh.geometry.dispose();
-    (this.body.mesh.material as THREE.Material).dispose();
-    this.body.mesh.skeleton.dispose();
+    this.body.dispose();
     this.bar.dispose();
   }
 }
