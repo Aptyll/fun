@@ -1,14 +1,8 @@
 // Plays the boss fight many times with a simple test player and reports how it went. Nothing is drawn, so a fight takes seconds.
 // Usage: node tools/bossbot.mjs [--fights=4] [--skill=0.7] [--react=0.3] [--map=glasswood] [--gear=6] [--rarity=rare]   skill is the chance to dodge a warned blow, gear the level of a full set of items. Needs playwright and a running `npm run dev`.
-import { createRequire } from 'node:module';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 64, height: 40 } });
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 800)); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${flags.map ?? 'autumn'}`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
+import { flags, openBrowser, openGame, ready } from './lib/game.mjs';
+const browser = await openBrowser();
+const page = await openGame(browser, `still&map=${flags.map ?? 'autumn'}`, { width: 64, height: 40 });
 let first = true;
 for (let n = 0; n < +(flags.fights ?? 4); n++) {
   const r = await page.evaluate(async ({ skill, react, first, far, near, gear, rarity }) => {
@@ -100,6 +94,6 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
   }, { skill: +(flags.skill ?? 0.7), react: +(flags.react ?? 0.3), gear: +(flags.gear ?? 0), rarity: flags.rarity ?? 'rare', ...({ glasswood: { far: [-30, 4], near: [-45, 1] }, moonwater: { far: [-34, 12], near: [-44, 14] }, reach: { far: [-46, 3], near: [-65, -1] }, bellfrost: { far: [-1, 17], near: [1.2, -0.6] } }[flags.map] ?? { far: [-34, 6], near: [-44.5, 8] }), first });
   first = r.won; // a win reloads the page, so the next fight sets everything up again
   console.log(JSON.stringify(r));
-  if (r.won) { await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 }); }
+  if (r.won) { await page.reload(); await ready(page); }
 }
 await browser.close();
