@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      checked: { type: boolean, description: The merge line has already checked exactly this version }
 
 permissions:
   contents: read
@@ -24,7 +26,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm install --no-save --ignore-scripts playwright-core@1.63.0
-      - run: npm run check # a broken game is never published; the last good one stays up
+      - if: ${{ !inputs.checked }}
+        run: npm run check # a broken game is never published; the last good one stays up
         env:
           CHECK_BROWSER: chrome
       - uses: actions/upload-pages-artifact@v5

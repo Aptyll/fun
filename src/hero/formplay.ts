@@ -17,6 +17,10 @@ export const FORM = {
   twice: { within: 3, first: 0.8, second: 1.15 },
   fan: { spread: 0.38, damage: 0.9 },
   homing: { damage: 0.9 },
+  mend: { share: 0.12 /* of full health, each time */, most: 2 },
+  carry: { seconds: 1.3, pace: 0.7, damage: 0.8 },
+  shower: { stars: 6, over: 1.1, spread: 3.4, size: 0.62, damage: 0.36 },
+  draw: { range: 5.5, tug: 0.05 /* of a sword blow */, damage: 0.85 },
   charge: { reach: 0.9, damage: 0.7 /* of a sword blow */, push: 8 },
   escape: { seconds: 3 },
 };

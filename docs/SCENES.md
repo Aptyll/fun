@@ -33,4 +33,5 @@ The pictures in the crystals are taken in the game by `node tools/memories.mjs`;
 
 ## Timing of the ending
 It follows the music, *One Flame*: kneel 7, flame leaves 14, lamp lit 17, eyes dark 21, silence, far lights 28, 31.5, 33.5 and 35.5, all glass 37,
-eyes open 44. Change one and the other has to follow.
+eyes open 44. Change one and the other has to follow. On a slow computer
+the picture catches up with the music by itself (`Stage.catchUp`), never the other way round.
