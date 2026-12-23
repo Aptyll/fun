@@ -81,13 +81,13 @@ export function trodden(x: number, z: number): number {
 export const FORGE = { x: 16.1, z: 8.6, ry: -0.08 };
 /** Before the forge, so that whoever works at it faces the street. */
 export const ANVIL = { x: at(FORGE, 1.9, 2.0)[0], z: at(FORGE, 1.9, 2.0)[1], ry: FORGE.ry };
-export const WELL = { x: -5.6, z: 4.5, ry: 0.3 };
+export const WELL = { x: -7.6, z: 2.9, ry: 0.3 }; // clear of the beam that carries the foxes' sign, which bleached its roof at night
 export const BOARD = { x: -3.9, z: 19.2, ry: 0.12 };
 export const POSTBOX = { x: 3.3, z: 17.4, ry: -0.4 };
 /** Market stalls. Whoever sells stands behind the counter, at -z. */
 export const STALLS = [{ k: 0, x: -5.6, z: 23.4, ry: 0.28 }, { k: 1, x: 9.8, z: 5.4, ry: -0.16 }, { k: 2, x: 5.5, z: 23.2, ry: -0.2 }];
 /** Benches seat two and are looked at from the front, except those by the fire. */
-export const BENCHES = [{ x: -6.6, z: 19.6, ry: 0.3 }, { x: -7.9, z: 2.2, ry: 1.2 }, { x: -22, z: -4.8, ry: 0.1 }, { x: 25.4, z: 2.6, ry: -0.2 }];
+export const BENCHES = [{ x: -6.6, z: 19.6, ry: 0.3 }, { x: -9.9, z: 4.7, ry: 0.9 }, { x: -22, z: -4.8, ry: 0.1 }, { x: 25.4, z: 2.6, ry: -0.2 }];
 export const TABLES = [{ x: -10, z: -2.7, ry: 0.4 }];
 /** The long table laid for forty, bent round the great lamp from north to west so that everybody can see it. Angles in degrees from east over north, as in tools/blender/supper.py. */
 export const SUPPER = { from: 78, to: 172, benches: [5.13, 7.11], r: 6.12, seats: 20 };

@@ -26,16 +26,17 @@ export interface Journey {
 }
 
 type P = [number, number];
-/** The painting: 1600 by 900. `at` is an island's middle, `foot` where the hero stands on it. tools/atlas makes the pictures. */
-const SPOTS: Record<string, { at: P; foot: P }> = {
-  autumn: { at: [262, 590], foot: [232, 615] },
-  bellfrost: { at: [522, 262], foot: [512, 290] },
-  moonwater: { at: [800, 590], foot: [836, 640] },
-  reach: { at: [1078, 262], foot: [1040, 312] },
-  glasswood: { at: [1338, 590], foot: [1372, 640] },
+/** The painting: 1600 by 900. Where the hero stands on each island, from its middle. tools/atlas makes the pictures. */
+const FEET: Record<string, P> = { autumn: [-30, 25], hearthwick: [-52, 54], bellfrost: [-10, 28], moonwater: [36, 50], reach: [-38, 50], glasswood: [34, 50] };
+const LOW = 590, HIGH = 262;
+/** Where island number `i` of `n` stands: evenly along the picture, low and high in turn. Up to six fit side by side. */
+const spot = (i: number, n: number): P => { const edge = n > 5 ? 215 : 262; return [n > 1 ? edge + (i * (1600 - 2 * edge)) / (n - 1) : 800, i % 2 ? HIGH : LOW]; };
+/** The road from there to the next one. */
+const road = (i: number, n: number) => {
+  const [a, y] = spot(i, n), [b] = spot(i + 1, n);
+  if (n > 5 && y === LOW) return `M${a + 140} 636 C${a + 236} 652 ${b + 22} 570 ${b + 12} 385`; // closer together: up through the gap
+  return y === LOW ? `M${a + 158} 640 C${a + 298} 660 ${b + 118} 560 ${b + 38} 390` : `M${a + 178} 280 C${a + 308} 270 ${b - 100} 400 ${b - 20} 480`;
 };
-/** The road from each place to the next. */
-const ROADS = ['M420 640 C560 660 640 560 560 390', 'M700 280 C830 270 700 400 780 480', 'M960 640 C1100 660 1190 560 1110 390', 'M1255 280 C1385 270 1270 400 1330 480'];
 const LAMPS_AT = [0.3, 0.56, 0.8];
 
 const file = (name: string) => `${import.meta.env.BASE_URL}atlas/${name}.webp`;
@@ -49,7 +50,7 @@ const chance = (a: number, b: number) => { const x = Math.sin(a * 127.1 + b * 31
 
 let pictures: Promise<unknown> | undefined;
 /** Fetches the painting ahead of time, so the map opens at once. */
-export const loadAtlas = () => (pictures ??= Promise.allSettled(['mist', 'hero', ...Object.keys(SPOTS)].map((n) => { const i = new Image(); i.src = file(n); return i.decode(); })));
+export const loadAtlas = () => (pictures ??= Promise.allSettled(['mist', 'hero', ...Object.keys(FEET)].map((n) => { const i = new Image(); i.src = file(n); return i.decode(); })));
 
 let shown = false;
 /** The map hides the world completely, so nothing behind it needs drawing. */
@@ -58,7 +59,8 @@ export const mapOpen = () => shown;
 /** Opens the map of the Lamp Road. The player picks a place or stays. */
 export function atlas(j: Journey) {
   void loadAtlas();
-  const root = document.createElement('section'), route = j.route.filter((p) => SPOTS[p.id]), index = (id: string) => route.findIndex((p) => p.id === id);
+  const root = document.createElement('section'), route = j.route.filter((p) => FEET[p.id]), index = (id: string) => route.findIndex((p) => p.id === id);
+  const foot = (id: string): P => { const i = index(id), [x, y] = spot(Math.max(i, 0), route.length), [a, b] = FEET[id] ?? [0, 40]; return i < 0 ? [800, 450] : [x + a, y + b]; };
   root.dataset.screen = 'atlas';
   root.setAttribute('aria-label', 'The Lamp Road');
   const can = (id: string) => j.been(id) || id === j.ahead || id === j.next;
@@ -67,11 +69,11 @@ export function atlas(j: Journey) {
   let walk = j.walks?.offer ?? 0;
   const first = walk !== (j.walks?.now ?? 0) ? route[0].id : j.next ?? j.ahead ?? route.slice(index(j.here) + 1).concat(route).find((p) => can(p.id) && p.id !== j.here)?.id ?? j.here;
   root.innerHTML = `<div class="atlas-mist" style="background-image:url('${file('mist')}')"></div>
-    <div class="atlas-stage"><h2>The Lamp Road</h2>${j.walks ? `<div class="atlas-walks" role="group" aria-label="Which walk along the road"><button class="ui-item ui-small" data-walk="-1" aria-label="An earlier walk">‹</button><span role="status"></span><button class="ui-item ui-small" data-walk="1" aria-label="A later walk">›</button></div>` : ''}
-      <svg class="atlas-road" viewBox="0 0 1600 900" aria-hidden="true"><defs>${GLOW}</defs>${ROADS.slice(0, route.length - 1).map((d, i) => `
-        <g class="${j.restored(route[i].id) ? 'lit' : ''} ${can(route[i + 1].id) ? '' : 'far'}" style="${when(i + 0.5)}"><path class="atlas-shine" d="${d}"/><path class="atlas-bed" d="${d}"/></g>`).join('')}</svg>
+    <div class="atlas-stage${route.length > 5 ? ' full' : ''}"><h2>The Lamp Road</h2>${j.walks ? `<div class="atlas-walks" role="group" aria-label="Which walk along the road"><button class="ui-item ui-small" data-walk="-1" aria-label="An earlier walk">‹</button><span role="status"></span><button class="ui-item ui-small" data-walk="1" aria-label="A later walk">›</button></div>` : ''}
+      <svg class="atlas-road" viewBox="0 0 1600 900" aria-hidden="true"><defs>${GLOW}</defs>${route.slice(1).map((_, i) => { const d = road(i, route.length); return `
+        <g class="${j.restored(route[i].id) ? 'lit' : ''} ${can(route[i + 1].id) ? '' : 'far'}" style="${when(i + 0.5)}"><path class="atlas-shine" d="${d}"/><path class="atlas-bed" d="${d}"/></g>`; }).join('')}</svg>
       ${route.map(({ id, name }, i) => {
-        const [x, y] = SPOTS[id].at, lit = j.restored(id), state = id === j.here ? 'You are here' : !can(id) ? 'Lost in the mist' : j.been(id) ? '' : 'Not seen yet';
+        const [x, y] = spot(i, route.length), lit = j.restored(id), state = id === j.here ? 'You are here' : !can(id) ? 'Lost in the mist' : j.been(id) ? '' : 'Not seen yet';
         const label = [can(id) ? name : 'Unknown place', state, can(id) ? (lit ? 'Lamp lit' : 'Lamp dark') : ''].filter(Boolean).join('. ');
         return `<button class="atlas-place ${lit ? 'lit' : ''} ${j.been(id) ? '' : 'next'}" data-place="${id}" aria-label="${label}" style="left:${x / 16}%;top:${y / 9}%;${when(i)}" ${can(id) ? '' : 'disabled'} ${id === first ? 'autofocus' : ''}>
           <img src="${file(id)}" alt="" draggable="false">${can(id) ? `<span class="atlas-name"><svg viewBox="-4 -46 30 46">${LAMP}</svg>${name}</span>` : ''}</button>`;
@@ -105,15 +107,15 @@ export function atlas(j: Journey) {
     }
   });
   const stand = ([x, y]: P, hop = 0) => `translate(calc(${x.toFixed(1)} * var(--u) - 50%), calc(${(y - hop).toFixed(1)} * var(--u) - 100%))`;
-  hero.style.transform = stand(SPOTS[j.here]?.foot ?? [800, 450]);
+  hero.style.transform = stand(foot(j.here));
 
   /** Walks the hero along the road, which takes about a second however far it is. */
   const stroll = async (to: string) => {
-    const a = index(j.here), b = index(to), way: P[] = [SPOTS[j.here].foot], on = Math.sign(b - a);
+    const a = index(j.here), b = index(to), way: P[] = [foot(j.here)], on = Math.sign(b - a);
     for (let i = a; i !== b; i += on) {
       const road = roads[on > 0 ? i : i - 1], n = road.getTotalLength();
       for (let k = 0; k <= 10; k++) { const { x, y } = road.getPointAtLength(n * (on > 0 ? k : 10 - k) / 10); way.push([x, y + 5]); }
-      way.push(SPOTS[route[i + on].id].foot);
+      way.push(foot(route[i + on].id));
     }
     const far = way.map((p, i) => (i ? Math.hypot(p[0] - way[i - 1][0], p[1] - way[i - 1][1]) : 0)), all = far.reduce((n, d) => n + d, 0);
     let gone = 0;
@@ -158,7 +160,7 @@ export function atlas(j: Journey) {
     const open = places.filter((b) => !b.disabled), i = open.indexOf(document.activeElement as HTMLButtonElement), out = root.querySelector<HTMLElement>('[data-back]')!;
     if (i < 0) { (way === 'Down' && at === out ? undefined : root.querySelector<HTMLElement>(`[data-place="${first}"]`))?.focus(); return; }
     if (way === 'Left' || way === 'Right') { open[i + (way === 'Right' ? 1 : -1)]?.focus(); return; }
-    const y = (b?: HTMLElement) => (b ? SPOTS[b.dataset.place!].at[1] : NaN), up = way === 'Up' ? -1 : 1;
+    const y = (b?: HTMLElement) => (b ? spot(index(b.dataset.place!), route.length)[1] : NaN), up = way === 'Up' ? -1 : 1;
     const to = [open[i + 1], open[i - 1]].find((b) => (y(b) - y(open[i])) * up > 50);
     if (to) to.focus(); else if (way === 'Down') out.focus(); else turns.at(-1)?.focus();
   });

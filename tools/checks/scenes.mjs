@@ -38,6 +38,7 @@ const play = async (name, at) => {
   if (fun.input.paused) return 'The controls stayed off';
   if (root.dataset.scene !== undefined) return 'The health bar stayed hidden';
   if (hero.staged || hero.life !== 1) return 'The hero kept a pose or the glow of the scene';
+  if (hero.lids !== 1 || hero.gentle || hero.gaze.length()) return 'The eyes kept the look of the scene';
   if (hero.spared || pipe.lens.soft) return 'The hero stayed out of reach, or the picture blurred';
   if (fun.quests?.folk.some((f) => f.led)) return 'A villager still waits for the scene to tell them what to do';
   if (U.uHush.value !== 1 || U.uThin.value !== 1 || !U.uFlameCol.value.r !== (name !== 'ending') || hero.gentle !== 0 || U.uShade.value !== 0 || !hero.weapon.visible || world.sky.touch || pipe.glows[0] !== lamp) return 'The light of the scene stayed on';
