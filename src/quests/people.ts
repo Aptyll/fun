@@ -5,6 +5,7 @@ import type { Errand, Here } from './quests';
 export function peopleLive({ world, hero, talk }: Here): Errand {
   const all = folkOf(world), folk = Object.values(all.people);
   world.solid.add(all.root);
+  if (talk.memory.has('linden.told') || talk.memory.has('linden.kept')) all.letLindenIn(true);
   return {
     get folk() { return folk.filter((who) => who.visible); },
     show: (on) => all.show(on),
