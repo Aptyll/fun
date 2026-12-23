@@ -6,7 +6,7 @@ import { LEDGE, levelHead } from './ledge';
 
 export const PLAZA = { x: -34, z: 2, r: 7.5 };
 /** Where the road ends at the cliff and the Gatewarden keeps its post. Its fight is in src/boss. */
-export const GATE_YARD = { x: -51.4, z: 8.6, r: 7.2 };
+const GATE_YARD = { x: -51.4, z: 8.6, r: 7.2 };
 
 export const LAYOUT: Layout = {
   outline: [

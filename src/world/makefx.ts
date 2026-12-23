@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { Pipeline } from '../render/pipeline';
+import { CardBatch } from './cards';
 import { additive } from './fx';
 
-// Pictures for the powers of gear made in one place, filled again each frame by src/loot/makepowers.ts. Built like legendfx.ts:
-// flat cards in one shared buffer, so all of it is one draw call, and none while nothing happens.
+// Pictures for the powers of gear made in one place, filled again each frame by src/loot/makepowers.ts, like those in legendfx.ts.
 // Colours stay warm or white: blue belongs to the teleporter and pink to enemies.
 
 export const enum Art { Crescent, Shard, Flake, Drift, Tide, Cog, Beam, Sun, Leaf }
@@ -18,43 +18,18 @@ export interface ArtLook {
   /** Radians it is turned, or for a crescent its heading. */ turn?: number;
 }
 
-export class MakeFx {
-  readonly mesh: THREE.Mesh;
-  private n = 0;
-  private geo = new THREE.InstancedBufferGeometry();
-  private rows: THREE.InstancedBufferAttribute[] = [];
+/** Alpha hides what is behind, so white still reads over sunlit stone. */
+function look(pipe: Pipeline) {
+  const m = additive(pipe, VERT, FRAG);
+  m.blendDst = THREE.OneMinusSrcAlphaFactor;
+  return m;
+}
 
-  constructor(pipe: Pipeline) {
-    const q = new THREE.PlaneGeometry(1, 1);
-    this.geo.index = q.index;
-    this.geo.setAttribute('position', q.getAttribute('position'));
-    for (const name of ['aAt', 'aTo', 'aK']) { // place and size; other end and picture; strength, part, seed, turn
-      const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
-      this.geo.setAttribute(name, a);
-      this.rows.push(a);
-    }
-    const mat = additive(pipe, VERT, FRAG);
-    mat.blendDst = THREE.OneMinusSrcAlphaFactor; // alpha hides what is behind, so white still reads over sunlit stone
-    this.mesh = new THREE.Mesh(this.geo, mat);
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 3;
-    this.mesh.visible = false;
-  }
+export class MakeFx extends CardBatch {
+  constructor(pipe: Pipeline) { super(MOST, look(pipe)); }
 
-  begin() { this.n = 0; }
-
-  put(kind: Art, at: THREE.Vector3, size: number, o: ArtLook = {}) {
-    if (this.n === MOST) return;
-    const i = this.n++, [a, b, c] = this.rows, to = o.to ?? at;
-    a.setXYZW(i, at.x, at.y, at.z, size);
-    if (o.to) b.setXYZW(i, to.x, to.y, to.z, kind); else b.setXYZW(i, o.near ?? 0, 0, 0, kind);
-    c.setXYZW(i, o.strength ?? 1, o.part ?? 0, o.seed ?? 0, o.turn ?? 0);
-  }
-
-  end() {
-    this.mesh.visible = this.n > 0;
-    this.geo.instanceCount = this.n;
-    if (this.n) for (const a of this.rows) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; }
+  put(kind: Art, at: THREE.Vector3, size: number, { to, near = 0, strength = 1, part = 0, seed = 0, turn = 0 }: ArtLook = {}) {
+    this.row(kind, at, size, to?.x ?? near, to?.y ?? 0, to?.z ?? 0, strength, part, seed, turn);
   }
 }
 

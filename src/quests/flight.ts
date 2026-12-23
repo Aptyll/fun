@@ -38,7 +38,11 @@ const LINES = {
     'They had a guide in the dust. Maren. There was a seat for her and she gave it up, and walked on toward the glass woods.',
   ],
   thanks: ['Captain’s orders: the fast boots go to whoever got us out. That’s you. Log it.'],
-  after: ['Crew of one, passengers three, all accounted for. Captain would like you.'],
+  after: [
+    ['Crew of one, passengers three, all accounted for. Captain would like you.'],
+    ['They’ve asked to see the launch again, all three, and I said mind the fan, and they minded the fan! Log it!'],
+    ['Captain says a lookout never sits down. But I sat down, just for a minute, because everybody’s back. Don’t log that.'],
+  ],
 };
 
 const BOAT = { x: -25.4, z: 7.6, turn: 0.22 };
@@ -139,7 +143,7 @@ export function oneMoreFlight({ world, hero, fight, log, sparks, talk, pipe, fx,
         talk.say(tamsin, LINES.thanks, 'You move a little faster');
       } };
       if (p.step === Step.Unasked) return { lines: LINES.ask, then: () => { if (p.step === Step.Unasked) step(Step.Asked); } };
-      return { lines: p.step === Step.Asked ? (p.found.length ? LINES.half : LINES.going) : p.step === Step.Ready ? LINES.light : LINES.after };
+      return { lines: p.step === Step.Asked ? (p.found.length ? LINES.half : LINES.going) : p.step === Step.Ready ? LINES.light : tamsin.next(LINES.after) };
     },
   });
 

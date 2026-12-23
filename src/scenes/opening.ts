@@ -14,6 +14,8 @@ const BED = { x: 0.2, z: -1.95, heading: 0.5 };
 /** Where play begins: a few steps on, with the road west ahead. The first ambush wakes 5.2 m from (-9.4, 2.6), so not further. */
 const START = { x: -2.7, z: 0.15, heading: -1.3 };
 const GONE = [5.4, 5.9, 6.4, 7.1, 7.8, 8.7, 9.6, 9.9, 10.5, 11.5, 12.4], LAST = 14.0, EYES = 16.3, UP = 16.9, CATCH = 20.1; // seconds: each lamp goes out, west to east, then the last one, the eyes open, the hero gets up, the lamp catches
+/** A few embers drift from the hero down the road, over the first ambush, so that the eye goes west and not to the bright teleporter. */
+const AWAY = new THREE.Vector3(-15, 0.9, 4.4), BLOW = [20.8, 22.6], FAINT = new THREE.Color(0.75, 0.27, 0.05);
 const EMBER = new THREE.Color(1.0, 0.5, 0.13);
 
 /** The road at night with every lamp burning; the mist comes and they go out one by one; one ember is left, and wakes. */
@@ -40,7 +42,7 @@ export const opening: Script = ({ world, hero, pipe, fx, company }) => {
   const dying = (t: number, at: number) => (t > at ? 0 : t < at - 0.7 ? 1 : 0.55 + 0.45 * Math.sin(t * 41) * Math.sin(t * 17));
 
   return {
-    length: 25.5, home: [20.6, 25.2], steer,
+    length: 25.5, home: [22.6, 25.4], steer,
     lines: [{ t: 1.2, for: 4.9, text: OPENING[0] }, { t: 7.0, for: 5.4, text: OPENING[1] }, { t: 15.0, for: 4.2, text: OPENING[2] }],
     shots: [
       { t: 0, v: { x: -35, y: 1.2, z: 1.2, zoom: 1.0, pitch: 37, yaw: -12 } },
@@ -48,7 +50,8 @@ export const opening: Script = ({ world, hero, pipe, fx, company }) => {
       { t: 12.4, v: { x: -5.5, y: 1.3, z: 0.2, zoom: 0.76, pitch: 31, yaw: 4 } },
       { t: 15.6, v: { x: 0.8, y: 1.2, z: -2.2, zoom: 0.36, pitch: 17, yaw: 15 } },
       { t: 19.0, v: { x: 1.0, y: 1.12, z: -2.1, zoom: 0.29, pitch: 14, yaw: 18 } },
-      { t: 22.5, v: { x: 0.2, y: 1.2, z: -2.0, zoom: 0.5, pitch: 24, yaw: 8 } },
+      { t: 21.3, v: { x: 0.0, y: 1.2, z: -1.9, zoom: 0.46, pitch: 22, yaw: 8 } },
+      { t: 23.6, v: { x: -8.2, y: 1.2, z: 1.4, zoom: 0.78, pitch: 34, yaw: 2 } },
     ],
     dark: (t) => 1 - ramp(0.1, 1.8, t),
     cues: [
@@ -74,6 +77,7 @@ export const opening: Script = ({ world, hero, pipe, fx, company }) => {
       steer.set(dx, 0, dz).multiplyScalar(t > UP + wake.length + 0.3 && far > 0.1 ? Math.min(0.42, 0.12 + far * 0.4) / far : 0);
       hero.rig.point('chest', chest, 0, 0.1, 0.1);
       if (t > CATCH - 1.1 && t < CATCH) streams.pour(chest, head, dt, clock, 46, 0.6, EMBER, 0.3);
+      if (t > BLOW[0] && t < BLOW[1]) streams.pour(chest, AWAY, dt, clock, 34, 2.2, FAINT, 0.7, 0.8);
     },
     end(skipped) {
       company(true, true);
