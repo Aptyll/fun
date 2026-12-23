@@ -15,6 +15,9 @@ All models and textures are original.
 - [x] Trees: small painted leaves on spray cards, clumped crowns around an open middle, dark creases, visible boughs
 - [x] Surfaces: worn and cracked flagstones, grass in the joints, chisel marks, flaked paint, seams and stencils
 
+- [x] Glasswood (`src/maps/glasswood/`): crystal cave lit from below. `crystal.ts` grows every crystal in code and fakes glass without transparency, `deep.ts` is the
+  rising light with ripples, `tools/blender/glasswood.py` models mushrooms, dripstone and geodes
+
 ## Next
 - [ ] Tune for real graphics cards (built and checked with software rendering only)
 - [x] Colour separation between ground, stone and foliage

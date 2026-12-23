@@ -60,6 +60,8 @@ export interface PatchOptions {
   surface?: string;
   /** Extra GLSL run right after the base colour is known. May set `snowK` to give a spot the look of snow. */
   color?: string;
+  /** Extra GLSL run once `normal` and all lighting are known; may add to `outgoingLight`. */
+  late?: string;
   /** Extra vertex declarations and body, run before wind. */
   vertexHead?: string;
   vertexBody?: string;
@@ -204,6 +206,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           reflectedLight.indirectDiffuse += material.diffuseColor * pool * (1.0 - smoothstep(0.4, 4.5, over)) * smoothstep(-6.0, -0.5, over);
         }` : ''}`)
       .replace('#include <opaque_fragment>', `
+        ${o.late ?? ''}
         ${o.open || o.abyss || o.wind ? '' : `if (wetUp > 0.0) {
           // the bright band of sky over the mist, caught stone by stone as each one tips a little differently
           vec3 R = reflect(normalize(vWPos - cameraPosition), inverseTransformDirection(normal, viewMatrix));
