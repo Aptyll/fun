@@ -37,6 +37,7 @@ export class Life {
   private busy = false; private paused = false;
   private next = 3;
   private met = false; private held = false;
+  private hark = 0; private still = false;
   private rolls: number;
 
   constructor(readonly who: Villager, private day: Chore[], private ways: Ways = (_, to) => [to]) {
@@ -57,6 +58,11 @@ export class Life {
   /** A scene takes over: they stop, and nothing here moves them until `resume`, which goes on where they were, or with chore `i`. */
   pause() { if (this.paused) return; this.leave(); this.paused = true; this.who.stop(); }
   resume(i = this.i) { if (!this.paused) return; this.paused = false; if (this.who.being !== 'stand') this.who.be('stand'); this.i = Math.max(-1, i - 1); this.go(); }
+
+  /** They heard something: the hands stop, the head comes up, and after so many seconds they go on where they were. */
+  listen(seconds: number) { if (!this.paused) this.hark = Math.max(this.hark, seconds); }
+  /** Still listening. */
+  get listening() { return this.hark > 0; }
 
   /** Puts them straight at a chore, for a village that was already awake when the hero came. */
   settle(i = Math.floor(this.roll() * this.day.length)) {
@@ -80,7 +86,7 @@ export class Life {
 
   private leave(stays = false) {
     if (!this.busy) return;
-    this.busy = false;
+    this.busy = false; this.still = false; this.hark = 0;
     this.chore?.end?.();
     if (!stays) this.who.be('stand');
     this.who.work(); this.who.mood('plain'); this.who.lookAt();
@@ -93,10 +99,15 @@ export class Life {
     this.next = 2 + 3 * this.roll();
     who.turnTo(c.at.heading);
     if (c.be) who.be(c.be, c.seat);
-    who.work(c.work);
-    if (c.mood) who.mood(c.mood);
-    if (c.watch) { const { x, y, z } = c.watch; who.lookAt(who.pos.clone().set(x, y, z)); }
+    this.tend(c);
     c.start?.();
+  }
+  /** Hands, face and eyes at what they are doing. */
+  private tend(c: Chore) {
+    const { who } = this;
+    who.work(c.work);
+    who.mood(c.mood ?? 'plain');
+    who.lookAt(c.watch && who.pos.clone().set(c.watch.x, c.watch.y, c.watch.z));
   }
 
   private go() {
@@ -124,8 +135,23 @@ export class Life {
       if (this.busy && c) { who.turnTo(c.at.heading); if (c.be) who.be(c.be, c.seat); } else this.i--;
       if (!this.busy) this.go();
     }
+    if (this.hark > 0) {
+      this.hark -= dt;
+      if (!this.still) {
+        this.still = true;
+        if (!this.busy) who.stop();
+        who.work(); who.mood('listening');
+        if (hero) who.lookAt(who.pos.clone().set(hero.x, who.pos.y + 1.3, hero.z)); // where it came from, not after whoever walks on
+      }
+      if (this.hark > 0) return;
+    }
+    if (this.still) {
+      this.still = false;
+      const c = this.chore;
+      if (this.busy && c) this.tend(c); else { who.mood('plain'); who.lookAt(); this.i--; this.go(); }
+    }
     const d = hero ? near(hero, who.pos) : Infinity;
-    if (d < NOTICES && !this.met) { this.met = true; if (!who.acting && this.busy) who.gesture(d < TALKS ? 'nod' : 'wave'); }
+    if (d < NOTICES && !this.met) { this.met = true; if (!who.acting && !who.hushed && this.busy) who.gesture(d < TALKS ? 'nod' : 'wave'); }
     if (d > NOTICES * 2.5) this.met = false;
 
     if (!this.busy) {
