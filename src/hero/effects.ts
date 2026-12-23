@@ -85,6 +85,8 @@ export class Impact {
     this.group.visible = false;
   }
 
+  clear() { this.start = -99; }
+
   fire(at: THREE.Vector3, t: number) { this.group.position.copy(at); this.start = t; }
 
   update(t: number) {

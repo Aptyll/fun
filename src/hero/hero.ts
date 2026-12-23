@@ -118,6 +118,7 @@ export class Hero {
     this.fade = 1;
     this.legs = 1;
     this.fresh = true;
+    this.impact.clear();
   }
 
   private snapshot(seconds: number) {
