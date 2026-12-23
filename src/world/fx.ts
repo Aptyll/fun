@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U } from '../render/material';
-import { roaming, strewn } from './cards';
+import { strewn } from './cards';
 import { PAINT, PAINT_GLSL } from './paint';
 import type { Pipeline } from '../render/pipeline';
 import type { Pieces } from './land';
@@ -41,8 +42,10 @@ export interface Glimmer { mote: THREE.Color; shaft: THREE.Color; lamp: THREE.Co
 export function* buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly SunPool[], tone: Glimmer, lit: { value: number }[] = [], flame: { value: number }[] = []): Pieces<THREE.Group> {
   const fx = new THREE.Group(), r = rng(42);
   const [tx, tz] = TELEPORTER, ty = heightAt(tx, tz) + 0.12;
-  const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
-    const o = roaming(g, m);
+  // Each stands in one place, so those off screen are skipped. Where a shader moves its cards about, `within` says how far they can get.
+  const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, within?: THREE.Sphere) => {
+    if (within) g.boundingSphere = within;
+    const o = new THREE.Mesh(g, m);
     o.position.set(x, y, z);
     fx.add(o);
     return o;
@@ -91,7 +94,7 @@ export function* buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly
     void main(){ vUv=uv; float t=fract(aR.x + uTime*(0.05+aR.y*0.10)); float a=aR.z*6.283+uTime*0.25*(aR.y-0.3); float rad=0.6+aR.w*1.7;
       vec3 c=(modelMatrix*vec4(cos(a)*rad, t*5.4, sin(a)*rad, 1.)).xyz; vA=smoothstep(0.,.1,t)*(1.-t)*(0.6+0.4*sin(uTime*6.0+aR.z*40.0));
       vec4 v=viewMatrix*vec4(c,1.); float s=0.035+0.10*aR.w*aR.w*aR.x; v.xy+=position.xy*s*vec2(1.0,1.0+step(0.8,aR.y)*5.0); gl_Position=projectionMatrix*v; }`,
-  /* glsl */ `varying vec2 vUv; varying float vA; void main(){ gl_FragColor=vec4(vec3(0.55,0.80,1.0)*vA*3.4*softDepth(0.1),1.0); }`), tx, ty + 0.4, tz);
+  /* glsl */ `varying vec2 vUv; varying float vA; void main(){ gl_FragColor=vec4(vec3(0.55,0.80,1.0)*vA*3.4*softDepth(0.1),1.0); }`), tx, ty + 0.4, tz, new THREE.Sphere(new THREE.Vector3(0, 2.7, 0), 4.5));
 
   // lamp halos
   const halo = new THREE.PlaneGeometry(1, 1);
@@ -99,7 +102,7 @@ export function* buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly
     yield;
     add(halo, additive(pipe, /* glsl */ `varying vec2 vUv; void main(){ vUv=uv; vec4 v=modelViewMatrix*vec4(0.,0.,0.,1.); v.xyz+=normalize(-v.xyz)*0.5; v.xy+=position.xy*2.8; gl_Position=projectionMatrix*v; }`,
       /* glsl */ `varying vec2 vUv; uniform vec3 uTone; uniform float uLit, uFlame; void main(){ float r=length(vUv-0.5)*2.0; float f=0.92+0.08*sin(uTime*9.0+sin(uTime*5.3)*2.0);
-        gl_FragColor=vec4(uTone*(exp(-r*r*18.0)*0.9+pow(max(0.,1.-r),2.5)*0.20)*f*uLit*uFlame*softDepth(0.3),1.0); }`, { uTone: { value: tone.lamp }, uLit: lit[i] ?? { value: 1 }, uFlame: flame[i] ?? { value: 1 } }), p.x, p.y, p.z);
+        gl_FragColor=vec4(uTone*(exp(-r*r*18.0)*0.9+pow(max(0.,1.-r),2.5)*0.20)*f*uLit*uFlame*softDepth(0.3),1.0); }`, { uTone: { value: tone.lamp }, uLit: lit[i] ?? { value: 1 }, uFlame: flame[i] ?? { value: 1 } }), p.x, p.y, p.z, new THREE.Sphere(new THREE.Vector3(), 2.6));
   }
 
   // sun motes and pollen drifting over the clearing, recycled around the view
@@ -107,20 +110,19 @@ export function* buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly
     void main(){ vUv=uv; vec3 B=vec3(34.,7.,26.); vec3 p=aR.xyz*B+vec3(-uTime*0.35,uTime*0.07*(aR.w-0.3),uTime*0.13)+0.5*sin(uTime*0.4+aR.wxy*20.);
       vec3 o=vec3(uHero.x,0.,uHero.z)-B*vec3(0.5,0.,0.5); p=mod(p-o,B)+o; p.y+=0.2; vA=0.35+0.65*sin(uTime*(0.6+aR.x)+aR.w*50.);
       vec4 v=viewMatrix*vec4(p,1.); v.xy+=position.xy*(0.03+0.05*aR.w*aR.w); gl_Position=projectionMatrix*v; }`,
-  /* glsl */ `varying vec2 vUv; varying float vA; uniform vec3 uTone; void main(){ float r=length(vUv-0.5)*2.; gl_FragColor=vec4(uTone*max(vA,0.)*pow(max(0.,1.-r),2.)*1.1*softDepth(0.2),1.0); }`, { uHero: U.uHero, uTone: { value: tone.mote } }), 0, 0, 0);
+  /* glsl */ `varying vec2 vUv; varying float vA; uniform vec3 uTone; void main(){ float r=length(vUv-0.5)*2.; gl_FragColor=vec4(uTone*max(vA,0.)*pow(max(0.,1.-r),2.)*1.1*softDepth(0.2),1.0); }`, { uHero: U.uHero, uTone: { value: tone.mote } }), 0, 0, 0).frustumCulled = false; // they follow the view
 
-  // slanted sun shafts, standing in the strongest pools
-  const sun = U.uSunDir.value;
-  for (const [x, z, radius, k] of pools.filter((p) => p[3] >= 0.85)) {
-    const w = radius * 0.8;
-    const g = new THREE.PlaneGeometry(w, 15, 1, 1);
-    const up = sun.clone().normalize(), side = new THREE.Vector3(1, 0, 0.25).cross(up).cross(up).normalize();
-    const m = new THREE.Matrix4().makeBasis(side, up, side.clone().cross(up).normalize());
-    g.translate(0, 6.6, 0).applyMatrix4(m);
-    add(g, additive(pipe, UVV, /* glsl */ `varying vec2 vUv; varying vec3 vP; uniform float uK; uniform vec3 uTone;
-      void main(){ float n=texture2D(uNoise, vec2(vUv.x*0.35+uK*3.0+uTime*0.004, uTime*0.006)).r;
+  // slanted sun shafts, standing in the strongest pools: all in one draw, each corner carrying the strength of its pool
+  const up = U.uSunDir.value.clone().normalize(), side = new THREE.Vector3(1, 0, 0.25).cross(up).cross(up).normalize();
+  const slant = new THREE.Matrix4().makeBasis(side, up, side.clone().cross(up).normalize());
+  const shafts = pools.filter((p) => p[3] >= 0.85).map(([x, z, radius, k]) => {
+    const g = new THREE.PlaneGeometry(radius * 0.8, 15).translate(0, 6.6, 0).applyMatrix4(slant).translate(x, heightAt(x, z), z);
+    return g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(4).fill(k), 1));
+  });
+  if (shafts.length) add(mergeGeometries(shafts), additive(pipe, /* glsl */ `attribute float aK; varying vec2 vUv; varying float vK; void main(){ vUv=uv; vK=aK; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+    /* glsl */ `varying vec2 vUv; varying float vK; uniform vec3 uTone;
+      void main(){ float n=texture2D(uNoise, vec2(vUv.x*0.35+vK*3.0+uTime*0.004, uTime*0.006)).r;
         float a=smoothstep(0.,.3,vUv.x)*smoothstep(1.,.7,vUv.x)*smoothstep(0.0,0.22,vUv.y)*pow(1.0-vUv.y,1.3);
-        gl_FragColor=vec4(uTone*a*(0.2+n)*0.15*uK*softDepth(1.5),1.0); }`, { uK: { value: k }, uTone: { value: tone.shaft } }), x, heightAt(x, z), z);
-  }
+        gl_FragColor=vec4(uTone*a*(0.2+n)*0.15*vK*softDepth(1.5),1.0); }`, { uTone: { value: tone.shaft } }), 0, 0, 0);
   return fx;
 }

@@ -16,6 +16,8 @@ export interface Layout {
   teleporter: P2;
   /** Reshapes the gentle rolling ground every map has, whose height here is `h`: lakes, drifts, banks. Keep paving level. */
   relief?(x: number, z: number, h: number): number;
+  /** Ice over a hollow, which bears whoever walks there: its height, and where it lies. Lower ground elsewhere stays as low as it is. */
+  ice?: { y: number; over(x: number, z: number): boolean };
   /** Ground that hangs outside the outline at its own height, such as a shelf below the rim. It must overlap the outline where the way in is, and stay 2 m or more off it elsewhere, so a wall fits between. */
   ledges?: Ledge[];
 }
@@ -42,11 +44,14 @@ export let TELEPORTER: P2 = [0, 0];
 export let OUTLINE: P2[] = [];
 let PLAZAS: Layout['plazas'] = [];
 let relief: Layout['relief'];
+let ice: Layout['ice'];
+/** Ground of height `h`, or the ice over it. */
+export const onIce = (x: number, z: number, h: number) => (ice && h < ice.y && ice.over(x, z) ? ice.y : h);
 /** The ledges of this map: their smoothed outlines, and boxes that say quickly when a point is far from one. */
 export let LEDGES: (Ledge & { ring: P2[]; lines: Lines; box: [number, number, number, number] })[] = [];
 
 export function useLayout(l: Layout) {
-  TELEPORTER = l.teleporter;
+  TELEPORTER = l.teleporter; ice = l.ice;
   OUTLINE = catmull(l.outline, true, 6);
   PLAZAS = l.plazas;
   rim = ringOf(OUTLINE);
@@ -199,7 +204,7 @@ export let BLOCKERS: { x: number; z: number; r: number; low?: boolean }[] = [];
 export const block = (x: number, z: number, r: number, low = false) => BLOCKERS.push(low ? { x, z, r, low } : { x, z, r });
 
 perLand(
-  () => ({ TELEPORTER, OUTLINE, PLAZAS, relief, LEDGES, rim, roads, BLOCKERS }),
-  (v) => { ({ TELEPORTER, OUTLINE, PLAZAS, relief, LEDGES, rim, roads, BLOCKERS } = v); lastX = NaN; },
-  () => ({ TELEPORTER: [0, 0] as P2, OUTLINE: [], PLAZAS: [], relief: undefined, LEDGES: [], rim: new Lines(), roads: new Lines(), BLOCKERS: [] }),
+  () => ({ TELEPORTER, OUTLINE, PLAZAS, relief, LEDGES, rim, roads, BLOCKERS, ice }),
+  (v) => { ({ TELEPORTER, OUTLINE, PLAZAS, relief, LEDGES, rim, roads, BLOCKERS, ice } = v); lastX = NaN; },
+  () => ({ TELEPORTER: [0, 0] as P2, OUTLINE: [], PLAZAS: [], relief: undefined, LEDGES: [], rim: new Lines(), roads: new Lines(), BLOCKERS: [], ice: undefined }),
 );

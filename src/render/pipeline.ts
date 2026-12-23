@@ -19,19 +19,19 @@ void main(){
   // 4x4 repeating pattern, so the 4x4 filter in the next pass averages it out exactly
   vec2 c4 = mod(floor(gl_FragCoord.xy), 4.0);
   float a0 = (c4.x*4.0 + c4.y)/16.0*6.2831, r0 = fract((c4.x + c4.y*4.0)*7.0/16.0);
-  float occ = 0.0, wsum = 0.0;
+  float occ = 0.0;
+  vec2 way = vec2(cos(a0), sin(a0));
   for (int i=0;i<14;i++){
     float f = (float(i)+r0)/14.0;
-    float a = a0 + float(i)*2.399963;
     float R = 1.35*f + 0.05;
-    vec2 o = vec2(cos(a), sin(a))*R*uScale/(-P.z);
+    vec2 o = way*R*uScale/(-P.z);
+    way = mat2(-0.73736887, 0.67549029, -0.67549029, -0.73736887)*way; // on by the golden angle
     vec3 D = viewPos(snap(uv + o)) - P;
     float l = length(D);
     float w = 1.0 - smoothstep(0.7, 2.0, l);
     occ += max(0.0, dot(N, D/max(l,1e-3)) - 0.12) * w;
-    wsum += 1.0;
   }
-  float ao = clamp(1.0 - occ/wsum*2.3, 0.0, 1.0);
+  float ao = clamp(1.0 - occ/14.0*2.3, 0.0, 1.0);
   gl_FragColor = vec4(ao, ao, ao, 1.0);
 }`;
 
@@ -43,7 +43,7 @@ uniform vec4 uGlow[4]; uniform vec3 uGlowCol[4]; uniform float uAOOn, uMistOn; u
 uniform vec3 uDeep, uPale, uWarm, uHaze; uniform float uRelief; uniform vec2 uSunSide; uniform vec4 uBanks[3]; uniform float uFog;
 float inscatter(vec3 ro, vec3 rd, vec3 c, float t){ // light scattered along the view ray from a point
   vec3 q = ro - c; float b = dot(rd,q), h = 1.0/sqrt(max(dot(q,q)-b*b, 0.25));
-  return h*(atan((t+b)*h) - atan(b*h));
+  return h*atan(t*h, 1.0 + (t+b)*b*h*h); // the difference of two arc tangents, for the price of one
 }
 float blur(vec2 a, vec2 b){ return 0.5*log2(max(max(dot(a,a), dot(b,b)), 1e-12)*float(textureSize(uNoise, 0).x*textureSize(uNoise, 0).x)); } // mip level for a texture laid at one tile per metre
 float billow(vec2 p, float lod){ // height of a soft sea of cloud. Read blurred: crisp noise looks like foam on water

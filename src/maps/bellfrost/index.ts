@@ -52,7 +52,7 @@ const DAWN: Mood = {
   backdrop: rgb(0.36, 0.36, 0.56), deep: rgb(0.066, 0.082, 0.215), pale: rgb(0.52, 0.47, 0.76), warm: rgb(1.15, 0.62, 0.54), haze: rgb(0.20, 0.28, 0.42),
   shadowTint: rgb(0.0010, 0.0022, 0.0080), lightTint: rgb(1.04, 1.0, 0.95), exposure: 0.57,
   through: rgb(0.9, 0.75, 0.45), rim: rgb(0.80, 0.90, 1.05),
-  lamp: rgb(1.0, 0.48, 0.16), lampPower: 30, lanternPower: 2.0,
+  lamp: rgb(1.0, 0.48, 0.16), lampPower: 30, lanternPower: 2.4,
   glimmer: { mote: rgb(0.75, 0.80, 1.0), shaft: rgb(1.0, 0.58, 0.34), lamp: rgb(1.0, 0.48, 0.15) },
 };
 

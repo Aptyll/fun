@@ -130,6 +130,7 @@ export class Telegraphs {
   readonly mesh = new THREE.Group();
   private live: Live[] = [];
   private time = 0;
+  private now = { value: 0 }; // the fight's own clock: it stands still behind the gear screen while the world's runs on
   private data: Record<'aAt' | 'aSize' | 'aTime' | 'aLie' | 'aBend', THREE.InstancedBufferAttribute>;
   private geo = new THREE.InstancedBufferGeometry();
 
@@ -143,7 +144,7 @@ export class Telegraphs {
     for (const [n, a] of Object.entries(this.data)) this.geo.setAttribute(n, a);
     for (const over of [0, 1]) {
       const m = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({
-        uniforms: { ...pipe.soft, uMarks, uOver: { value: over }, uTime: U.uTime, uNoise: U.uNoise, uColor: { value: HOSTILE } }, vertexShader: VERT, fragmentShader: FRAG,
+        uniforms: { ...pipe.soft, uMarks, uOver: { value: over }, uTime: this.now, uNoise: U.uNoise, uColor: { value: HOSTILE } }, vertexShader: VERT, fragmentShader: FRAG,
         transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.BackSide, // back faces: still drawn with the camera inside the box
         blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
       }));
@@ -186,7 +187,7 @@ export class Telegraphs {
   clear() { this.live.length = 0; }
 
   update(t: number) {
-    this.time = t;
+    this.time = this.now.value = t;
     this.live = this.live.filter((w) => t < w.end + FADE && t < w.gone + 0.16);
     this.mesh.visible = this.live.length > 0;
     this.geo.instanceCount = this.live.length;

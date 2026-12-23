@@ -201,7 +201,7 @@ export class World {
         if (o instanceof THREE.InstancedMesh) o.dispose();
         if (!(o instanceof THREE.Mesh)) return;
         if (!ownedByKits(o.geometry)) o.geometry.dispose();
-        for (const m of [o.material].flat() as THREE.Material[]) m.dispose();
+        for (const m of [o.material].flat() as THREE.Material[]) if (!m.userData.everywhere) m.dispose();
       });
     }
     this.gone = true;

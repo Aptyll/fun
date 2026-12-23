@@ -37,3 +37,7 @@ node tools/bossbot.mjs --map=moonwater --fights=4 --skill=0.75 --react=0.3 --gea
 
 The water needs 2.2 to 2.3 seconds from the first glow to the blow. The worst spot in the court is 7 m from a tall stone and
 the usual one 2.5 m, so a run gets there in time after a 0.3 second reaction. After editing `flood.ts` restart the dev server, or the test player reads an old copy.
+
+## What it says
+It watered every garden of Lilybank. When the mist came each terrace shut its own gate, and it was told to save the water. Lines are `LINES` in `tuning.ts`; the first meeting and
+its freeing are scenes, each once per saved game, in `src/boss/story/heron.ts`. How that works: docs/BOSS.md. `end` still fires the moment it pours.

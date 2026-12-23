@@ -3,13 +3,28 @@ import { ARENA } from '../../maps/reach/plan';
 
 export const NAME = 'The Harbourmaster';
 
-/** It lost one ship to the sky and swore that no other would ever leave. */
+/** It moored the sky-ships. When the mist came, the people of Sailrest fled in one of them, the wind took it, and the rope broke. Since then it lets nothing leave. */
 export const LINES = {
+  /** The first meeting, src/boss/story/harbour.ts. */
+  meet: {
+    roll: 'Evening roll. Every ship moored. Every ship but one.',
+    who: 'You there! Did you see her? Is she coming back?',
+    lost: 'The whole village was aboard. I held the rope, and the rope broke.',
+    now: 'So nothing leaves any more. Not a ship. Not you.',
+  },
+  under: 'It lost one ship',
   start: 'No ship leaves this harbour!',
+  again: ['Back to the dock with you!', 'I said moored!', 'Stay where I can see you!'],
+  /** The first time its chain catches on a post. */
+  caught: 'It holds! Why did it not hold that night?',
+  /** The hero falls. */
+  fell: ['There. Safe on the ground.', 'Better down here than up there.', 'I will not lose another one.'],
   phase2: 'The wind took one. It will not take another!',
   phase3: 'Stay moored. Stay safe!',
   calm: 'All this time, I was the one holding her down.',
-  end: 'Cast off, little ember. Go safely.',
+  /** Tallow left the wick of the village lamp with it. */
+  wick: 'This is the wick of their lamp. Light it, so they can find the harbour.',
+  end: 'Cast off, traveller. Go safely.',
 };
 
 export const HEALTH = 6000;

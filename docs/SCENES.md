@@ -22,9 +22,10 @@ table, so keep the two shots alike. The night is a memory: the hero wakes in the
 A scene is a function that gets the world, the hero and the picture (`Set` in `stage.ts`) and returns a `Scene`:
 
 - `shots`: where the camera looks, how close, its tilt and turn. It glides between them; `cut: true` jumps.
-- `lines`: what is written, from when, for how long. The words live in `src/story/lines.ts`.
+- `lines`: what is written, from when, for how long, and `who` says it. `card` shows a name large, for somebody who matters. The words live in `src/story/lines.ts`.
 - `frame(t)`: everything that moves. Set `hero.staged` for a pose (`poses.ts`), `hero.life` for the glow of eyes and embers, and `steer` to
   make the hero walk. `sky.touch` changes the light of the moment. `lights.ts` has a flame and streams of light.
+- `away`: when the camera leaves the game's own view, if the scene begins in the middle of play.
 - `home`: when the camera drifts back to the game's own view, so that play goes on without a cut.
 - `end()`: puts everything back. It also runs when the player skips in the first second, so never count on `frame` having run.
 

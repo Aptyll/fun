@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { twin } from '../render/material';
+import { asFirst, firstOf } from '../render/first';
 import { perLand } from './land';
 
 /**
@@ -27,6 +29,19 @@ export interface Placement { m: THREE.Matrix4; c?: THREE.Color }
 const CELL = 2;
 /** Wind and the hero push plants this far out of the bounds they were made with, in metres. */
 const LEAN = 0.8;
+/** What a solid model needs to be worth a second, depth-only draw, in square metres: enough surface to hide something, and triangles that are not tiny. */
+const COVERS = 6, COARSE = 0.01;
+const surfaces = new WeakMap<THREE.BufferGeometry, number>();
+/** The area of all triangles of a model at scale 1. */
+function surface(g: THREE.BufferGeometry) {
+  let sum = surfaces.get(g);
+  if (sum !== undefined) return sum;
+  const p = g.getAttribute('position'), at = (k: number, v: THREE.Vector3) => v.fromBufferAttribute(p, g.index ? g.index.getX(k) : k), t = new THREE.Triangle();
+  sum = 0;
+  for (let k = 0, n = (g.index ?? p).count; k < n; k += 3) { at(k, t.a); at(k + 1, t.b); at(k + 2, t.c); sum += t.getArea(); }
+  surfaces.set(g, sum);
+  return sum;
+}
 /** Cells this far outside the picture are drawn too, so that walking does not refill the buffer every step. */
 const SPARE = 1.2;
 /**
@@ -48,6 +63,13 @@ let herds = new Set<Herd>();
 perLand(() => herds, (v) => { herds = v; }, () => new Set<Herd>());
 /** Has every model of this land picked anew, after something changed while the hero was elsewhere. */
 export const regather = () => { for (const h of herds) h.refill(); };
+/** Tinted and untinted copies cannot share one material: three would look up its shader again at every change from one to the other, several times a frame. */
+const looks = new WeakMap<THREE.Material, { first: boolean; other?: THREE.Material }>();
+function own(mat: THREE.Material, tinted: boolean) {
+  const known = looks.get(mat);
+  if (!known) { looks.set(mat, { first: tinted }); return mat; }
+  return known.first === tinted ? mat : (known.other ??= twin(mat));
+}
 const planes: THREE.Vector4[] = Array.from({ length: 5 }, () => new THREE.Vector4());
 const inside = (c: Cell, pad: number) => {
   for (const p of planes) if (p.x * c.x + p.y * c.y + p.z * c.z + p.w < -c.r - pad) return false;
@@ -67,6 +89,8 @@ const _f = new THREE.Frustum(), _m = new THREE.Matrix4();
 export class Herd {
   /** One mesh for each level of detail. */
   readonly meshes: THREE.InstancedMesh[];
+  /** For solid models, twins of those that lay down depth before anything is painted. They share the same copies. */
+  readonly first: THREE.InstancedMesh[] = [];
   private cells: Cell[] = [];
   private mats: Float32Array; private tints: Float32Array | null;
   private shown = new Uint8Array(0);
@@ -74,7 +98,8 @@ export class Herd {
   private part = 1; private plain = false;
   private offs: number[]; private lean: number;
 
-  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, items: Placement[]) {
+  /** `covers`: these stand in front of other things, so lay down their depth first if they are solid and big enough. */
+  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, items: Placement[], covers = false) {
     const lighter = (geo.userData.lighter ?? []) as Lighter[], n = items.length;
     if (!geo.boundingSphere) geo.computeBoundingSphere();
     const bins = new Map<string, Placement[]>();
@@ -102,8 +127,9 @@ export class Herd {
     this.shown = new Uint8Array(this.cells.length);
     this.lean = geo.hasAttribute('aSway') ? LEAN : 0;
     this.offs = lighter.map((l) => l.off);
+    const paint = own(mat, this.tints !== null);
     this.meshes = [geo, ...lighter.map((l) => l.geo)].map((g) => {
-      const m = new THREE.InstancedMesh(g, mat, n);
+      const m = new THREE.InstancedMesh(g, paint, n);
       if (this.tints) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.instanceColor?.setUsage(THREE.DynamicDrawUsage);
@@ -116,6 +142,17 @@ export class Herd {
     whole.instanceMatrix.array.set(this.mats);
     if (this.tints) whole.instanceColor!.array.set(this.tints);
     whole.count = n;
+    let depth = covers ? firstOf(mat) : null;
+    if (depth) {
+      const area = surface(geo) * Math.max(...this.cells.map((c) => c.scale)) ** 2;
+      if (area < COVERS || area / ((geo.index ?? geo.getAttribute('position')).count / 3) < COARSE) depth = null;
+    }
+    if (depth) for (const m of this.meshes) {
+      const f = asFirst(new THREE.InstancedMesh(m.geometry, depth, 0));
+      f.instanceMatrix = m.instanceMatrix;
+      f.frustumCulled = false;
+      this.first.push(f);
+    }
     const ours = herds; // another land may be in place by the time this one goes
     ours.add(this);
     this.meshes[0].addEventListener('dispose', () => ours.delete(this));
@@ -155,6 +192,7 @@ export class Herd {
       if (tints) (m.instanceColor!.array as Float32Array).set(tints.subarray(c.from * 3, (c.from + n) * 3), m.count * 3);
       m.count += n;
     }
+    this.first.forEach((f, i) => { f.count = meshes[i].count; f.visible = f.count > 0; });
     for (const m of meshes) {
       m.visible = m.count > 0;
       if (!m.count) continue;

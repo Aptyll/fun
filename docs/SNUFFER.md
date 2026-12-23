@@ -44,3 +44,7 @@ Its sounds are made in `tools/sounds/snuffer.py` and connected in `src/boss/soun
 Extend `Boss` (`src/boss/boss.ts`: parts, warnings, timed blows, rings, health bar) and `Puppet` (`src/boss/puppet.ts`: moving parts, limbs that reach),
 then add a line to `POSTS` in `src/boss/index.ts`. A boss never holds up the
 journey: keep the map's far-end portal (`way` in its `index.ts`) outside the arena and outside the distance at which the boss wakes.
+
+## What Tallow says
+Tallow speaks from the cabin; the lines are in `LINES` in `src/boss/snuffer/tuning.ts`. The first meeting (`src/boss/story/snuffer.ts`, 32 s, once per saved game) says why the light was taken:
+Tallow knows what the dark is like. (Being lost as a boy, and who found him, stays unsaid: it is the hidden secret.) The first time the hero lights all three lamps, Tallow notices that the hero still has their own. How these scenes work: docs/BOSS.md.
