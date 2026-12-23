@@ -1,5 +1,5 @@
 /**
- * Compresses pictures on the graphics card, so that a texture takes a quarter of the memory. The files we publish stay small .webp pictures:
+ * Compresses pictures on the graphics card, so that a texture takes a quarter of the memory. The files we publish stay small .webp and .avif pictures:
  * the formats a card reads directly would be three times the download. Colour and shine become BC7, bumps become BC5, both 16 bytes for 4 x 4 pixels.
  * Every desktop card of the last ten years reads them; `able()` says whether this one does.
  */
