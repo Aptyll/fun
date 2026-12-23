@@ -55,6 +55,22 @@ const withVillage = (run) => fresh(`async (fun) => {
 }`);
 
 export default {
+  'somebody who calls from beyond the picture does not cover the next step': fresh(({ quests, hero }) => {
+    const { talk } = quests, guide = document.querySelector('#tracker'), had = guide.className, words = guide.innerHTML, box = document.querySelector('#talk');
+    if (!guide.textContent) guide.innerHTML = '<b>Follow the road west</b><span>Somebody is waiting there</span>';
+    guide.classList.add('on');
+    let wrong = '';
+    for (const [x, z] of [[40, -40], [60, -20], [20, -60]]) {
+      talk.call({ pos: hero.pos.clone().add({ x, y: 0, z }), def: { name: 'Barnaby', height: 1.6 } }, 'Hello there! Wait a moment, will you? The road is dark from here on.');
+      talk.update(0);
+      const a = box.getBoundingClientRect(), b = guide.getBoundingClientRect();
+      if (!box.classList.contains('on')) wrong = 'The call did not show';
+      else if (a.right > b.left && a.left < b.right && a.top < b.bottom && a.bottom > b.top) wrong = `Called from ${x}, ${z}, it lies over the guide`;
+    }
+    talk.update(99); talk.update(0);
+    guide.className = had; guide.innerHTML = words;
+    return wrong;
+  }),
   'every step of every land says what to do and why': fresh(({ quests }) => {
     const was = quests.map, seen = new Set();
     try {
