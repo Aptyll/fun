@@ -3,7 +3,8 @@ import { sounds } from '../audio/sounds';
 import { roleOf } from '../classes/classes';
 import type { Combat, Fighter } from '../game/combat';
 import { hold, letGo } from '../game/slow';
-import { ANSWERS, trial, type Chosen, type FollowId, type TouchId } from './choices';
+import { closes } from './attacks';
+import { ANSWERS, FOLLOWS, trial, type Chosen, type FollowId, type TouchId } from './choices';
 import type { Hero } from './hero';
 import type { Move } from './moves';
 
@@ -20,6 +21,8 @@ export const TOUCH = {
   refund: 0.4,
   /** How close a dodge must pass, and until when in its clip. */
   dodge: { reach: 0.9, until: 0.46 },
+  /** How far a touch jumps when its bearer falls. */
+  spreading: { range: 6 },
 };
 
 /** The drawing of all this belongs to the combat effects. `kind` is the part of the id after the dot. */
@@ -29,6 +32,9 @@ interface Mark { id: TouchId; by: Hero; move: string; since: number; until: numb
 /** One use of an ability: what it gives back it gives once, and nobody feels its follow-ups twice. */
 interface Use { paid: boolean; felt: Set<Fighter> }
 interface Due { id: FollowId; target: Fighter; at: THREE.Vector3; use: Use }
+
+/** Stands for all plain attacks where the name of an ability is asked for. */
+const PLAIN = 'plain';
 
 /** Shared by all heroes, so one may set off what another left. An enemy carries one touch, the newest. */
 const marks = new WeakMap<Fighter, Mark>();
@@ -43,6 +49,7 @@ export class Touches {
   private due: Due[] = [];
   private caught: Fighter[] = []; // struck at the guard; they are touched once their own turn is over
   private passed = new Set<Fighter>(); // by this dodge
+  private latest: TouchId | undefined; private ends = false; // for the last blow of a chain: the touch it may leave, and whether this is it
   private fed = false; // this plain attack has already brought its extra energy
 
   constructor(private hero: Hero, private combat: Combat) {
@@ -50,17 +57,24 @@ export class Touches {
       if (by !== hero) return;
       this.fed = false;
       this.passed.clear();
+      this.uses.delete(PLAIN);
       if (roleOf(move)) this.uses.set(move, { paid: false, felt: new Set() });
     });
     combat.on('hit', (h) => {
       if (h.from !== hero || h.echo || h.target.side !== 'enemy') return;
       if (roleOf(h.kind)) { this.reach(h.target, h.kind); return; }
-      if (marks.get(h.target)?.id !== 'touch.marked' || this.fed) return;
-      this.fed = true;
-      hero.energy.gain(TOUCH.marked.energy);
+      if (marks.get(h.target)?.id === 'touch.marked' && !this.fed) { this.fed = true; hero.energy.gain(TOUCH.marked.energy); }
+      if (hero.heart.brink || (closes(h.kind) && this.chosen.has('heart.finisher'))) { this.ends = closes(h.kind); this.reach(h.target, PLAIN); }
     });
     combat.on('evade', ({ target, blow }) => { if (target === hero && hero.doing === 'guard' && blow.from?.side === 'enemy' && !blow.echo) this.caught.push(blow.from); });
-    combat.on('death', ({ target }) => { if (this.mine.has(target)) this.lift(target); });
+    combat.on('death', ({ target }) => {
+      if (!this.mine.has(target)) return;
+      const { id, move } = marks.get(target)!;
+      this.lift(target);
+      if (!this.chosen.has('heart.spreading')) return;
+      const next = combat.within('enemy', target.pos, TOUCH.spreading.range).find((f) => f !== target && !marks.has(f) && !(f as Fighter & { asleep?: boolean }).asleep);
+      if (next) this.leave(next, id, move);
+    });
     combat.on('revive', () => this.clear());
   }
 
@@ -72,8 +86,11 @@ export class Touches {
   /** An ability reached an enemy: it answers what is there, and then leaves its own. */
   private reach(f: Fighter, move: string) {
     if ((f as Fighter & { asleep?: boolean }).asleep) return; // those in disguise are not given away
-    const { chosen } = this, was = marks.get(f), follow = chosen.follow(move), leaves = chosen.touch(move);
-    if (was && follow && ANSWERS[follow] === was.id && (was.by !== this.hero || was.move !== move)) {
+    const { chosen } = this, was = marks.get(f), plain = move === PLAIN;
+    const follow = plain ? (this.hero.heart.brink ? FOLLOWS.find((o) => ANSWERS[o.id] === was?.id)?.id : undefined) : chosen.follow(move);
+    const leaves = plain ? (this.ends && chosen.has('heart.finisher') ? this.latest : undefined) : chosen.touch(move);
+    if (leaves && !plain) this.latest = leaves;
+    if (was && follow && ANSWERS[follow] === was.id && (was.by !== this.hero || was.move !== move || plain || chosen.has('heart.selfanswer'))) {
       const use = this.uses.get(move) ?? { paid: false, felt: new Set<Fighter>() };
       this.uses.set(move, use);
       this.lift(f);
@@ -81,6 +98,7 @@ export class Touches {
       if (!use.paid) {
         use.paid = true;
         this.hero.energy.gain(this.hero.energy.cost(move as Move) * TOUCH.refund);
+        this.hero.heart.answered();
         if (follow === 'follow.quicken') this.hero.hasten(TOUCH.quicken.sooner, move as Move);
       }
     }
@@ -152,6 +170,6 @@ export class Touches {
   }
 
   /** Takes everything back, for travel and after a fall. */
-  clear() { for (const f of [...this.mine]) this.lift(f); this.due = []; this.caught = []; this.uses.clear(); this.passed.clear(); }
+  clear() { for (const f of [...this.mine]) this.lift(f); this.due = []; this.caught = []; this.uses.clear(); this.passed.clear(); this.latest = undefined; }
 }
 const UP = new THREE.Vector3(0, 1, 0);
