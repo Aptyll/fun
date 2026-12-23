@@ -331,6 +331,7 @@ async function start() {
   menuSounds();
   const action = new ActionSounds(hero, fight);
   const music = new Music();
+  music.follow(fight);
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
   gamepad.onPress = () => mixer.wake();
@@ -358,7 +359,7 @@ async function start() {
     const dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
     last = now;
     requestAnimationFrame(loop);
-    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling);
+    ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') });
     if (travelling) return;
     if (paused()) { input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));
@@ -368,6 +369,8 @@ async function start() {
     if (input.isHeld('attack', 260)) strike('attack');
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     if (!busy()) enemies.update(dt, t); // nobody attacks a hero who cannot answer, as on the title screen
+    music.fight(enemies.heat);
+    music.update(dt);
     healthBar.update(dt, t);
     action.update(dt, world.map);
     skills.update(dt);

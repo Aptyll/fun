@@ -53,8 +53,10 @@ export class GamepadSource implements Source {
     if (pad.active) { this.nudge = 0; input.use('gamepad'); showButtons(pad.family); }
     if (pad.any) this.onPress?.();
     if (input.device !== 'gamepad') { this.letGo(); return; }
-    const menu = this.menu.update(pad, performance.now());
-    for (const a of MENU) this.report(a);
+    const menu = this.menu.update(pad, performance.now()), title = PadMenu.open();
+    // the title has nothing to go back to, and there Start means begin
+    if (title?.dataset.screen === 'title' && LAYOUT.pause.some((b) => pad.pressed(b))) title.querySelector<HTMLElement>('[autofocus]')?.click();
+    else for (const a of MENU) this.report(a);
     if (menu || input.paused) this.letGo(); else for (const a of PLAY) this.report(a);
   }
 
