@@ -49,7 +49,7 @@
 [data-screen='abilities'] .step h4 { margin: 0 0 8px; font: 500 18px/1.4 var(--text); color: var(--ink-soft); }
 [data-screen='abilities'] .step.open h4 { color: var(--gold); }
 [data-screen='abilities'] .step.open h4 span { margin-left: 10px; color: var(--ink-soft); }
-[data-screen='abilities'] .card { position: relative; display: block; width: 100%; margin: 0 0 8px; padding: 10px 46px 11px 16px; border: 0; border-radius: 6px; background: #3a2733b0; box-shadow: inset 0 0 0 1px #7a573f; color: var(--ink); font: 500 17px/1.3 var(--text); text-align: left; cursor: pointer; outline: none; transition: background .12s, translate .12s; }
+[data-screen='abilities'] .card { position: relative; display: block; width: 100%; margin: 0 0 8px; padding: 10px 14px 11px 16px; border: 0; border-radius: 6px; background: #3a2733b0; box-shadow: inset 0 0 0 1px #7a573f; color: var(--ink); font: 500 17px/1.3 var(--text); text-align: left; cursor: pointer; outline: none; transition: background .12s, translate .12s; }
 [data-screen='abilities'] .card b { display: block; font: 500 22px/1.2 var(--text); }
 [data-screen='abilities'] .card span { color: var(--ink-soft); }
 [data-screen='abilities'] .card.shown { background: #56372fd8; translate: -6px; box-shadow: inset 0 0 0 1px #d9a457; }

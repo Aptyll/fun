@@ -1,12 +1,11 @@
-import type { AbilityInfo } from '../hero/forms';
-import type { Move } from '../hero/moves';
+import type { AbilityInfo, Role } from '../hero/forms';
 import type { Place } from '../hero/paths';
 
 // What the hero does on the ability screen to show each ability. Distances are metres from the mark, `ahead` along the way he faces and `side` to his left.
 
 export interface Show {
-  /** What he does and when: the ability being shown, unless `move` names something else. `far` is where it is aimed, metres ahead. */
-  acts: { at: number; move?: Move | 'attack'; far?: number }[];
+  /** What he does and when: the ability being shown, unless `move` says a plain attack or `role` the ability on another key. `far` is where it is aimed, metres ahead. */
+  acts: { at: number; move?: 'attack'; role?: Role; far?: number }[];
   /** Where the straw targets stand: [ahead, side]. */
   targets: [number, number][];
   /** Seconds until he walks back to the mark and starts over. */
@@ -45,6 +44,14 @@ export const SPECIAL: Record<string, Partial<Show>> = {
   shower: { length: 4, targets: [[4.2, 0.2], [6.2, -1.4], [3.0, -1.9], [5.0, 2.2], [2.6, 1.6]], wide: 1.35 },
   draw: { targets: [[4.2, 2.6], [6.4, -1.0], [2.6, -1.8], [6.0, 1.6]], wide: 1.3 },
   charge: { targets: [[1.4, 0.15], [2.3, -0.2]] },
+  'touch.marked': { acts: [{ at: 0.5 }, { at: 1.5, move: 'attack' }, { at: 1.95, move: 'attack' }, { at: 2.4, move: 'attack' }], length: 3.6 },
+  // the Heart
+  'heart.rhythm': { acts: [{ at: 0.4, move: 'attack' }, { at: 0.85, move: 'attack' }, { at: 1.3, move: 'attack' }, { at: 2.1, role: 'around' }], length: 3.6, struck: [] },
+  'heart.closecall': { acts: [{ at: 0.5, role: 'dodge' }, { at: 1.4, role: 'around' }], targets: [[1.2, 1.0], [3.6, -1.2]], length: 2.9, struck: [0.62] },
+  'heart.overflow': { acts: [{ at: 0.5, role: 'around' }], targets: RING, length: 2.8, struck: [] },
+  'heart.rooted': { acts: [{ at: 1.2, move: 'attack' }, { at: 1.65, move: 'attack' }], struck: [1.3], length: 3 },
+  'heart.momentum': { acts: [{ at: 1.7, move: 'attack' }], targets: [[5.9, 0.1]], walk: [0.2, 1.7, 0.6], struck: [], length: 3.1, wide: 1.3 },
+  'heart.thick': { acts: [{ at: 0.5, role: 'around' }, { at: 1.7, move: 'attack' }], targets: RING, struck: [], length: 3 },
   escape: { struck: [0.62], targets: [[1.2, 1.0]] },
 };
 
