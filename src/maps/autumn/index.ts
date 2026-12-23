@@ -4,6 +4,7 @@ import { CANYON_COLOR } from '../../world/assets';
 import { edgeDist, fbm2, pathDist, smooth } from '../../world/layout';
 import { bedded } from '../../world/rock';
 import type { GroundPaint } from '../../world/terrain';
+import { PLACE as YARD } from '../../boss/tuning';
 import type { MapDef, Mood } from '../map';
 import { ENCOUNTERS } from './encounters';
 import { FIND_POOLS, FINDS } from './finds';
@@ -51,6 +52,7 @@ export const autumn: MapDef = {
   id: 'autumn', name: 'Amber Cliffs', loading: 'Gathering leaves',
   layout: LAYOUT, bounds: [-66, -30, 84, 70], sunRect: [-72, -36, 112, 78],
   spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 3.7, z: -2.2, heading: 4.9 },
+  way: { x: -46, z: 3.5 }, gate: YARD.gate,
   lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS, ...LEDGE_POOLS], fires: [LEDGE_FIRE], ground, props: FINDS, encounters: [...ENCOUNTERS, LEDGE_FIGHT],
   wildlife: WILDLIFE,
   skin: { own: { refuge: { ground: 0.25, rim: 0.35, tall: true }, paving: { rim: 0.2 } }, dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR), machines: { ground: 0.25, rim: 0.6, lit: 0.3, color: BLEACHED } } },

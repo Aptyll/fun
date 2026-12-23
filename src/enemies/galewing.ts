@@ -9,7 +9,7 @@ export const GALEWING: Nature = {
 };
 
 const LIFT = 0.85, AIM = 0.55, WIND = 7.6, OPEN = 0.36; // wings go up, follows the hero until AIM, then a gust this far and this wide
-const TUCK = 0.9, SWOOP = 0.55, LONG = 9.4, WIDE = 1.5; // the dive along a line
+const TUCK = 0.9, SWOOP = 0.55, LONG = 9.4, WIDE = 1.9; // the dive along a line, as wide as its half-folded wings
 const PASS = TUCK + SWOOP * 0.45; // about when it reaches the hero
 const RUNDOWN = 2.1, REWIND = 0.6; // out of spring on the ground, then up again
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), SAND = new THREE.Color(0.84, 0.62, 0.42);
@@ -84,7 +84,7 @@ export class Galewing extends Enemy {
         const k = Math.min(1, this.age / SWOOP), e = k * (1.5 - 0.5 * k * k);
         this.vel.set(0, 0, 0);
         this.pos.x = this.from.x + this.way.x * this.far * e; this.pos.z = this.from.z + this.way.z * this.far * e;
-        if (!this.dealt && !hero.down && Math.hypot(this.pos.x - hero.pos.x, this.pos.z - hero.pos.z) < this.radius + hero.radius + 0.45) {
+        if (!this.dealt && !hero.down && Math.hypot(this.pos.x - hero.pos.x, this.pos.z - hero.pos.z) < this.radius + hero.radius + 0.45 && this.warning?.covers(hero.pos, hero.radius * 0.5)) {
           this.dealt = true;
           this.arena.fight.strike(hero, { from: this, kind: 'swoop', damage: this.damage, push: 8, power: 1.6 });
         }

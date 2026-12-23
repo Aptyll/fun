@@ -58,7 +58,7 @@ const measure = async () => {
 // everything that is loaded once and kept, such as the models of all items, comes first, or it would look like growth
 await page.evaluate(async () => {
   const { loot, hero } = fun, made = [];
-  for (let i = 0; i < 600; i++) { const o = loot.loot.drop(hero.pos, { rarity: ['common', 'magic', 'rare', 'legendary'][i % 4], exact: true }), k = `${o.kind}-${o.rarity}`; if (made.includes(k)) loot.loot.leave(loot.loot.lying.at(-1), true); else made.push(k); }
+  for (let i = 0; i < 600; i++) { const o = loot.loot.drop(hero.pos, { rarity: ['common', 'magic', 'rare', 'legendary'][i % 4], exact: true }), k = `${o.make ?? ''}${o.kind}-${o.rarity}`; if (made.includes(k)) loot.loot.leave(loot.loot.lying.at(-1), true); else made.push(k); }
   await new Promise((r) => setTimeout(r, 4000));
   fun.frame(hero.pos.x, hero.pos.z, 1, 12);
   loot.leave(); loot.gear.reset();

@@ -10,6 +10,7 @@ Usage: worn.py [--draft] [--preview=out.png] [name ...]   (names, or a kind such
 import json
 
 from sculpt import *
+import finds
 import hero as H
 import wear
 import weapons as W
@@ -17,61 +18,16 @@ from hero import AT, ORDER, body_at, round_plate
 from weapons import both, lozenge, sun
 from wear import CLOTH, METAL, RARITIES
 
-CHARMS = ("lantern", "acorn", "leaf")
+CHARMS = ("lantern", "acorn", "leaf", "weathervane", "moonshell", "hourglass")
 DROP = os.path.join(OUT, "worn")
 
 
 def mats():
     H.mats()
-    wear.mats()  # shared names take the item paints, so worn gear matches its icon
+    finds.mats()  # shared names take the item paints, so worn gear matches its icon
 
 
 # ------------------------------------------------------------------ sheets
-
-def sheet(F, cols, rows, cut, thick, mat, trim, lining, nu, nv, side=0.035, edge=0.05):
-    """Like cloth_panel, but the lower edge follows v = cut(u). Cutting in cloth space keeps the simulated grid coarse and the outline sharp."""
-    bm = bmesh.new()
-    lay = bm.verts.layers.float_vector.new("_cloth")
-
-    us = sorted({0, 1, side, 1 - side} | {i / nu for i in range(nu + 1) if side * 1.3 < i / nu < 1 - side * 1.3})
-    S = []
-    for s in (1, -1):
-        g = []
-        for u in us:
-            e = 0.5 / nu
-            lean = (cut(min(1, u + e)) - cut(max(0, u - e))) / (min(1, u + e) - max(0, u - e))
-            low, band = cut(u), edge * min(2.6, math.hypot(1, lean * 1.6))  # keeps the border even along steep cuts
-            col = []
-            for v in [(low - band) * j / nv for j in range(nv + 1)] + [low]:
-                off = s * thick * (0.75 if u in (0, 1, side, 1 - side) or v >= low - band - 1e-6 else 0.5)
-                p = bm.verts.new(Vector(F(u, v)) + out_of(F, u, v) * off)
-                p[lay] = (u, v, off)
-                col.append(p)
-            g.append(col)
-        S.append(g)
-    A, B = S
-    n, m = len(us) - 1, nv + 1
-    for i in range(n):
-        for j in range(m):
-            e = 1 if i in (0, n - 1) or j == m - 1 else 0
-            bm.faces.new((A[i][j], A[i + 1][j], A[i + 1][j + 1], A[i][j + 1])).material_index = e
-            bm.faces.new((B[i + 1][j], B[i][j], B[i][j + 1], B[i + 1][j + 1])).material_index = e or 2
-        for j in (0, m):
-            bm.faces.new((A[i][j], B[i][j], B[i + 1][j], A[i + 1][j])).material_index = 1
-    for i in (0, n):
-        for j in range(m):
-            bm.faces.new((A[i][j], A[i][j + 1], B[i][j + 1], B[i][j])).material_index = 1
-    ob = kit._finish(bm, "sheet", None, 0, 0)
-    for k in (mat, trim, lining):
-        ob.data.materials.append(MATS[k])
-    return ob, dict(cols=cols, rows=rows, rest=[list(F(i / (cols - 1), j / (rows - 1))) for j in range(rows) for i in range(cols)])
-
-
-def out_of(F, u, v):
-    e = 1e-3
-    u, v = min(max(u, e), 1 - e), min(max(v, e), 1 - e)
-    return (Vector(F(u + e, v)) - Vector(F(u - e, v))).cross(Vector(F(u, v + e)) - Vector(F(u, v - e))).normalized()
-
 
 def stitch(F, u0, v0, objs, lift=0.004, squash=1.0):
     """Sews parts made flat (facing -Y, around the origin) onto a sheet, so they bend and swing with it."""
@@ -323,8 +279,8 @@ def mail(r):
 
 def charm(kind, r):
     """Hangs from the origin on a short strap."""
-    k = dict(lantern=0.52, acorn=0.42, leaf=0.42)[kind]
-    parts = wear.KINDS[kind](r)
+    k = dict(lantern=0.52, acorn=0.42, leaf=0.42, weathervane=0.40, moonshell=0.42, hourglass=0.40)[kind]
+    parts = (wear.KINDS | finds.SHAPES)[kind](r)
     top = max(v.co.z for o in parts for v in o.data.vertices)
     for o in parts:
         o.data.transform(Matrix.Translation((0, 0, -0.085)) @ Matrix.Scale(k, 4) @ Matrix.Translation((0, 0, -top)))
@@ -338,11 +294,11 @@ def charm(kind, r):
 def build(name):
     """Objects of one look, and the rest shapes of its sheets."""
     kind, r = name.split("-")
-    if kind == "cloak":
-        sewn, stiff, info = cloak(r)
+    if kind in ("cloak", "driftcloak"):
+        sewn, stiff, info = cloak(r) if kind == "cloak" else worn_finds.driftcloak(r)
         return [group("cape", sewn), group("shell", skin(stiff, "chest", ORDER), (3, 0, 0))], {"cape": info}
-    if kind == "mail":
-        shell, sheets, infos = mail(r)
+    if kind in ("mail", "geodemail"):
+        shell, sheets, infos = mail(r) if kind == "mail" else worn_finds.geodemail(r)
         return [group("shell", shell)] + [group(n, o, (3 + 2 * i, 0, 0)) for i, (n, o) in enumerate(sheets.items())], infos
     ob = group("charm", charm(kind, r))
     wear.lighten(ob, 1500)
@@ -352,19 +308,19 @@ def build(name):
 def main():
     draft, prev = args()
     asked = [a for a in sys.argv[1:] if not a.startswith("--")]
-    names = [f"{k}-{r}" for k in ("cloak", "mail") + CHARMS for r in RARITIES]
+    names = [f"{k}-{r}" for k in ("cloak", "driftcloak", "mail", "geodemail") + CHARMS for r in (finds.RARITIES if k in finds.SHAPES else RARITIES)]
     names = [n for n in names if not asked or n in asked or n.split("-")[0] in asked]
     if prev:
         bare = H.build()  # each look on the hero, front and back
         MATS.update({"hero " + k: v for k, v in MATS.items()})
-        wear.mats()
+        finds.mats()
         worn = {n: build(n)[0] for n in names}
         root = prev.rsplit(".", 1)[0]
         for n, objs in worn.items():
             kind = n.split("-")[0]
             for o in bare:
                 o.location = (0, 0, 0)
-                o.hide_render = o.name == "sword" or (kind == "cloak" and o.name == "cape") or (kind == "mail" and o.name in ("plates", "tailL", "tailR", "tabard"))
+                o.hide_render = o.name == "sword" or (kind.endswith("cloak") and o.name == "cape") or (kind.endswith("mail") and o.name in ("plates", "tailL", "tailR", "tabard"))
             for q in worn.values():
                 for o in q:
                     o.hide_render = q is not objs
@@ -393,4 +349,6 @@ def main():
 
 
 if __name__ == "__main__":
+    import worn_finds  # last, because it builds on everything above
+
     main()

@@ -1,5 +1,6 @@
-// Pictures of the powers of legendary gear and of whole item sets, one contact sheet each, against real enemies in the first map.
-// Usage: npm run build, then node tools/legends.mjs [suns bell swallows hush glass road oak leaves all round watch share crossing craft] [--cell=620] [--zoom=0.42] [--out=shots/legends]
+// Pictures of the powers of legendary gear, of gear made in one place and of whole item sets, one contact sheet each, against real enemies in the first map.
+// For gear made in one place `wear` names the place and the kind; add `rare` for the lesser power.
+// Usage: npm run build, then node tools/legends.mjs [suns bell swallows hush glass road oak leaves all mainspring ... round watch share crossing craft] [--cell=620] [--zoom=0.42] [--out=shots/legends]
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { serve } from './serve.mjs';
@@ -16,6 +17,18 @@ const SCENES = {
   road: { wear: ['lantern'], do: [[0, 'wave'], [1.6, 'whirl'], [3.6, 'leap']], go: [[0.7, 0, 0], [1.6, 1, -0.2], [2.4, 0, 0], [3.5, -0.4, 0.9]], see: [0.6, 2.4, 4.4, 5.2], zoom: 0.62, calm: 1 },
   oak: { wear: ['acorn'], do: [0, 0.35, 0.7, 1.6, 1.95, 2.3, 3.2, 3.55, 3.9, 4.8, 5.15, 5.5, 6.4, 6.75, 7.1, 7.9, 8.3, 8.7, 9.2].map((s) => [s, A]), see: [9.4, 10.6, 13], zoom: 0.8, calm: 1, grow: 9 },
   leaves: { wear: ['leaf'], do: [], go: [[1.6, 0.8, -0.6], [2.4, 0, 0]], see: [0.9, 1.4, 1.9], calm: 1 },
+  mainspring: { wear: ['autumn:greatsword'], do: [[0, A], [0.4, A], [0.8, A], [1.8, A], [2.2, A], [2.6, A], [3.6, 'whirl']], see: [2.4, 3.95, 4.2] },
+  fairwind: { wear: ['autumn:leaf'], do: [[0.3, 'roll']], go: [[0.6, 0.8, 0.5]], see: [0.4, 0.5, 0.6, 0.75], zoom: 0.55, calm: 1 },
+  thaw: { wear: ['bellfrost:cleaver'], do: [[0, A], [0.8, A], [1.8, A], [2.8, A]], see: [1.5, 2.25, 2.4, 2.6], calm: 1 },
+  firstsnow: { wear: ['bellfrost:cloak'], do: [[0.2, 'roll'], [1.4, A]], go: [[0.5, 0.6, -0.8]], see: [0.9, 2.4, 2.9, 3.0], zoom: 0.55 },
+  moonrise: { wear: ['moonwater:longblade'], do: [[0, A], [0.35, A], [0.7, A]], see: [1.35, 1.55, 1.8, 2.1], zoom: 0.55, calm: 1 },
+  tide: { wear: ['moonwater:acorn'], do: [[0.3, 'whirl']], see: [0.62, 0.75, 0.9], zoom: 0.55, calm: 1 },
+  noon: { wear: ['reach:longblade'], do: Array.from({ length: 14 }, (_, i) => [i * 0.5, A]), see: [2.2, 5.2, 6.1, 6.6], calm: 1 },
+  turned: { wear: ['reach:lantern'], do: [[3.6, A]], go: [[3.0, 0, 0], [3.5, 0.9, 0]], hurt: 4, blow: 1e5, calm: 1, see: [3.95, 4.15, 4.4], zoom: 0.6 },
+  honeyglass: { wear: ['glasswood:greatsword'], do: [[0, A], [0.4, A], [0.8, A], [1.8, A], [2.8, 'whirl']], see: [2.4, 3.3, 3.45, 3.6], calm: 1 },
+  geode: { wear: ['glasswood:mail'], do: [[1.4, 'whirl']], hurt: 0.4, times: 3, see: [1.35, 1.65, 1.8], zoom: 0.55, calm: 1 },
+  drift: { wear: ['bellfrost:cloak'], rare: 1, do: [], see: [0.7, 1.6], calm: 1 },
+  chill: { wear: ['bellfrost:cleaver'], rare: 1, do: [[0, A]], see: [1.0, 1.6], calm: 1 },
   round: { wear: [], set: 'autumn', do: [[0, 'whirl'], [1.3, 'leap'], [3, 'wave']], see: [1.2, 2.8, 3.35], calm: 1 },
   watch: { wear: [], set: 'bellfrost', do: [[0.4, A], [0.8, A]], see: [0.3, 1.0], calm: 1 },
   share: { wear: [], set: 'moonwater', do: [], fill: 1, hurt: 0.6, see: [0.5, 1.0], calm: 1 },
@@ -37,7 +50,7 @@ for (const name of names.length ? names : Object.keys(SCENES)) {
     loot.gear.reset();
     enemies.clear();
     const slots = { greatsword: 'blade', cleaver: 'blade', longblade: 'blade', cloak: 'cloak', mail: 'mail' };
-    for (const kind of S.wear) { let i; do { i = loot.loot.drop(hero.pos, { rarity: 'legendary', slot: slots[kind] ?? 'keepsake' }); } while (i.kind !== kind); loot.gear.take(i); }
+    for (const name of S.wear) { const [kind, make = null] = name.split(':').reverse(); let i; do { i = loot.loot.drop(hero.pos, { rarity: S.rare ? 'rare' : 'legendary', slot: slots[kind] ?? 'keepsake', make }); } while (i.kind !== kind); loot.gear.take(i); }
     if (S.set) { const home = loot.loot.here; loot.loot.here = S.set; for (let n = 0; n < 3; n++) loot.gear.take(loot.loot.drop(hero.pos, { piece: true })); loot.loot.here = home; }
     loot.loot.lying.splice(0).forEach((l) => { loot.loot.group.remove(l.model); l.beam.take(); l.label.remove(); });
     hero.stats.set('test', { add: { damage: -6, critChance: S.crit ?? 0 } }); // so the crowd lasts for the picture
@@ -49,7 +62,7 @@ for (const name of names.length ? names : Object.keys(SCENES)) {
     const todo = [...S.do], strip = document.createElement('canvas'), g = strip.getContext('2d');
     strip.width = view.width * S.see.length; strip.height = view.height;
     await new Promise((r) => setTimeout(r, 1500)); // the blade's model arrives
-    let hit = false, n = 0;
+    let hit = 0, n = 0;
     for (const end of S.see) {
       for (; at < end; at += dt) {
         while (todo.length && at >= todo[0][0]) hero.act(todo.shift()[1]);
@@ -58,7 +71,7 @@ for (const name of names.length ? names : Object.keys(SCENES)) {
         t += held;
         hero.update(held, t, w);
         enemies.update(held, t);
-        if (!hit && at >= (S.slip ?? S.hurt ?? 1e9)) { hit = true; notes.push(`blow at ${at.toFixed(2)}: ${hero.doing}, lost ${(fight.strike(hero, { from: crowd[0], damage: 20, kind: 'test', push: 4 })?.lost ?? 'nothing, slipped')}`); }
+        if (hit < (S.times ?? 1) && at >= (S.slip ?? S.hurt ?? 1e9) + hit * 0.35) { hit++; notes.push(`blow at ${at.toFixed(2)}: ${hero.doing}, lost ${(fight.strike(hero, { from: crowd[0], damage: S.blow ?? 20, kind: 'test', push: 4 })?.lost ?? 'nothing, slipped')}`); }
         loot.update(held, t);
         fun.combat.update(held, t); fun.warnings.update(t);
         if (hero.health.ratio < 0.5) hero.health.heal(50);
@@ -66,7 +79,7 @@ for (const name of names.length ? names : Object.keys(SCENES)) {
       fun.combat.kick.set(0, 0, 0);
       fun.frame(hero.pos.x + 0.6, hero.pos.z + 0.2, S.zoom ?? zoom, t);
       g.drawImage(view, n++ * view.width, 0);
-      notes.push(`${end}s ${loot.legends.art.n} cards`);
+      notes.push(`${end}s ${loot.legends.art.n + loot.makes.art.n} cards`);
     }
     hero.stats.set('test');
     enemies.clear(); loot.gear.reset();
