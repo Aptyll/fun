@@ -4,7 +4,7 @@
 #chart h2 { position: absolute; top: 3.2%; left: 0; right: 0; margin: 0; font: 400 calc(46px * var(--text-size, 1))/1.1 var(--display); text-align: center; text-shadow: 0 2px 4px #1b1320, 0 2px 26px #1b1320; pointer-events: none; }
 #chart [data-back] { position: absolute; bottom: 3%; left: 50%; transform: translateX(-50%); min-width: 140px; text-shadow: 0 1px 3px #1b1320, 0 0 14px #1b1320; }
 #chart [data-back]:focus-visible { text-shadow: none; }
-body:has(#chart) :is(#hud, #hint, #caption, #sign, #boss, #says) { visibility: hidden; }
+body:has(#chart) > :not(#view, #chart) { visibility: hidden; } /* bars, bubbles and names belong to the closer view */
 .chart-marks { position: absolute; inset: 0; pointer-events: none; }
 .chart-mark { position: absolute; display: grid; justify-items: center; width: 0; height: 0; zoom: var(--text-size, 1); }
 .chart-mark svg { position: absolute; width: 24px; height: 24px; margin: -12px; overflow: visible; fill: #24141a; stroke: var(--ink); stroke-width: 1.8; filter: drop-shadow(0 1px 3px #1b1320); }
