@@ -47,6 +47,7 @@ export class AbilityScreen {
     const bar = root.querySelector('.bar')!;
     for (const place of [...forms.list.map((a): Place => a.role), 'heart' as const]) {
       const t = el('button', `tile ${place}`, '<img alt=""><div class="when"></div><i class="spark"></i><div class="lit"></div><div class="key"></div>');
+      t.querySelector<HTMLElement>('.key')!.hidden = place === 'heart'; // it is always at work
       t.setAttribute('role', 'tab');
       t.dataset.place = place;
       t.addEventListener('focus', () => this.look(place));
@@ -230,17 +231,18 @@ export class AbilityScreen {
     if (both.length > 1) path.append(this.box('two', '', both.map((o) => this.choice(PUT + o.move, o.name, o === a))));
     for (const s of steps) {
       if (s.state === 'taken') {
-        const box = this.box('step taken', s.ask, s.options.map((o) => this.choice(o.id, o.name, o.id === s.taken)));
+        const box = this.box('step taken', '', s.options.map((o) => this.choice(o.id, o.name, o.id === s.taken)));
         if (s === last) { const b = el('button', 'back', 'Take back'); b.onclick = (e) => { if (e.detail < 2) this.free(); }; box.querySelector('.ways')!.append(b); }
         box.append(el('p', 'says'));
         path.append(box);
       } else if (s === next) {
         const open = s.state === 'open';
-        path.append(this.box(`step ${open ? 'open' : 'next'}${open && opened.includes(s.id) ? ' opens' : ''}`, open ? s.ask : this.when(s), s.options.map((o) => this.choice(o.id, o.name, false, o.does))));
-      } else path.append(this.box('step later', `${this.when(s)}<span>${s.ask}</span>`, []));
+        path.append(this.box(`step ${open ? 'open' : 'next'}${open && opened.includes(s.id) ? ' opens' : ''}`, open ? s.ask : this.when(s) || s.ask, s.options.map((o) => this.choice(o.id, o.name, false, o.does))));
+      } else path.append(this.box('step later', `${this.when(s) && `<b>${this.when(s)}</b>`}${s.ask}`, []));
     }
     this.ready = this.choosable();
     this.tell();
+    path.querySelector('.opens')?.scrollIntoView({ block: 'nearest' });
     for (const b of this.buttons) b.classList.toggle('shown', !!this.looked && b.dataset.choice === this.looked);
     if (held) (path.querySelector<HTMLElement>(`[data-choice="${held}"]`) ?? this.tiles.get(at)!).focus({ preventScroll: true });
     this.undo.hidden = !this.undoing.length;
@@ -268,7 +270,7 @@ export class AbilityScreen {
   private when(s: Step) {
     const { forms } = this, a = this.on(this.at), from = Math.max(s.level, a ? forms.levelOf(a.move) : 1);
     if (forms.level < from) return `Level ${from}`;
-    if (s.state !== 'spark') return 'After that';
+    if (s.state !== 'spark') return ''; // only the step before it
     let next = forms.level + 1;
     while (next <= CAP && sparksBy(next) <= sparksBy(forms.level)) next++;
     return next > CAP ? 'Take a spark back to use it here' : `Next spark at level ${next}`;

@@ -26,7 +26,7 @@ for (const n of names.length ? names : Object.keys(SETS)) {
   const data = await page.evaluate(({ id, S, cell, zoom, t0 }) => {
     const { hero, enemies, fight, combat, warnings, U, THREE } = fun, still = new THREE.Vector3(), H = -1.9, x = -9, z = 3;
     enemies.clear(); combat.clear();
-    hero.forms.fill({ earned: 1e9 }); if (id !== 'guard' && id !== 'star') hero.forms.pick(id);
+    hero.forms.fill({ earned: 1e9 }); { const a = hero.forms.list.find((o) => o.forms.some((f) => f.id === id)); if (a) hero.forms.take(a.role, id); }
     hero.place(x, z, H);
     const foes = [[-2.6, 0.5], [-3.6, -1.2], [-1.2, 3.2], [2.6, -1.6], [-4.4, 1.6]].map(([dx, dz]) => enemies.spawn('rustling', x + dx, z + dz));
     foes.forEach((f) => { f.health.max = f.health.current = 1e4; f.rouse(); });

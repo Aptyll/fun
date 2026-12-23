@@ -5,19 +5,23 @@ what would this choice do, and how do I go back?
 
 | Question | How the screen answers |
 | --- | --- |
-| What do I have? | The bar from the fight, with the same pictures and keys. A chosen card is lit and ticked |
-| What can I choose now? | A gold spark, and only there. The screen opens on the first ability that has one |
-| What comes later? | A dark tile or step with one line, "Level 5" |
-| What would it do? | The hero does it, on straw targets, as soon as a card is pointed at. The words are one line |
-| How do I go back? | Undo takes back the last choice. Any choice can be swapped at any time, for nothing |
+| What do I have? | The bar from the fight, with the same pictures and keys. The small diamonds above a key show how far it is lit. Chosen names are gold |
+| What can I choose now? | A gold spark, and only there. The screen opens on the first key that has one |
+| What comes later? | A dark tile or a dim line, "Level 12" and the question of that step. Only the next step shows its choices |
+| What would it do? | The hero does it, on straw targets, as soon as a choice is pointed at. The words are one line |
+| How do I go back? | Undo takes back what was just done. Take back frees the last spark of a key. Any choice can be swapped at any time, for nothing |
 
-One ability is shown at a time. Nothing looks chosen before the player chose it: a card that is only pointed at gets a thin line and no tick.
+One key is shown at a time (`path()` in `src/hero/forms.ts` says what it holds; this screen knows no rules). A lit step shrinks to one line of names, so the
+whole path fits a window 720 pixels high. The next step then opens right below, and the player stays on the key: several sparks in a row are one press each. A
+place without steps is left out. If a key has two abilities, both stand at the top and share the sparks below them.
 
-**Pressing.** Mouse: point to try, click to take. Keys: left and right along the bar, up to the choices, Enter takes; or press the ability's own key to find
-it. Controller: the same with the stick, A and B. No step needs more than one confirmation, because nothing here can go wrong for good.
+Nothing looks chosen before the player chose it: a choice that is only pointed at gets a thin line. Undo and Back never move.
 
-**During play.** One line above the display names one thing at a time, a new ability before a choice. It is large for four seconds, then stays small until
-the ability was used or the choice was made.
+**Pressing.** Mouse: point to try, click to take; the second click of a double click is ignored, because the next step may have opened under it. Keys: left and
+right along the bar, up to the choices, Enter takes, Backspace or Ctrl+Z undoes; an ability's own key finds it. Controller: stick, A, B, and X to undo.
+
+**During play.** One line above the display names one thing at a time, a new ability before a spark. It is large for four seconds, then stays small until
+the ability was used or the spark was placed.
 
 ## The practice yard (`src/practice/`)
 

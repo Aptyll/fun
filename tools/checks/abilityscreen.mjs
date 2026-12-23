@@ -80,7 +80,7 @@ export default {
     mouse('.back');
     if (forms.lit('around') !== 1 || forms.sparks !== had - 1) return 'Take back did not give one spark back';
     key('Backspace'); key('Backspace');
-    if (forms.mastery('whirl') || forms.of('whirl') !== 'sweep') return 'Undo did not go back one by one';
+    if (forms.mastery('whirl') || !forms.has('sweep')) return 'Undo did not go back one by one';
   }),
   'a double click makes one choice, not two': () => withAbilities(430000, ({ forms, root }) => {
     for (const detail of [1, 2]) root.querySelector('.card').dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
