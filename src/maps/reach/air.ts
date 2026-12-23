@@ -28,14 +28,14 @@ function water(pipe: Pipeline): THREE.Mesh {
         vec2 q = vP.xz - V.xz/V.y*t2*0.7; float c1 = texture2D(uNoise, q*0.22 + uTime*0.010).g, c2 = texture2D(uNoise, q*0.19 - uTime*0.012).r;
         float net = pow(1.0 - min(1.0, abs(c1-c2)*7.0), 4.0)*(1.0-deep);
         vec3 bed = texture2D(tWorld, ruv).rgb*mix(vec3(1.0), vec3(0.20, 0.86, 0.84), deep) + vec3(0.9, 1.0, 0.7)*net*0.22;
-        vec3 col = mix(bed, vec3(0.02, 0.34, 0.36), deep*0.70);
+        vec3 col = mix(bed, vec3(0.02, 0.34, 0.36), deep*0.70)*(0.86 + 0.30*texture2D(uNoise, vP.xz*0.045 + uTime*0.002).r);
         float fres = 0.03 + 0.97*pow(1.0 - max(0.0, dot(n, V)), 5.0);
         vec3 R = reflect(-V, n);
         col = mix(col, vec3(0.62, 0.66, 0.86)*(0.7 + 0.5*R.y), min(1.0, fres*2.2));
-        float sp = max(0.0, dot(R, uSunDir)); col += vec3(1.0, 0.82, 0.55)*(pow(sp, 160.0)*14.0 + pow(sp, 20.0)*0.22);
+        float sp = max(0.0, dot(R, uSunDir)); col += vec3(1.0, 0.82, 0.55)*(pow(sp, 160.0)*9.0 + pow(sp, 20.0)*0.22);
         float foam = smoothstep(0.16, 0.0, thick - 0.05*texture2D(uNoise, vP.xz*0.6 + uTime*0.01).r);
-        col = mix(col, vec3(0.95, 0.88, 0.72), foam*0.30);
-        gl_FragColor = vec4(col*uAirlit, smoothstep(0.0, 0.05, thick));
+        col = mix(col, vec3(0.95, 0.88, 0.72), foam*0.10);
+        gl_FragColor = vec4(col*uAirlit, smoothstep(0.0, 0.16, thick));
       }`,
   });
   const o = new THREE.Mesh(g, m);
