@@ -12,7 +12,8 @@ export const GEODLING: Nature = {
 const HALF: Nature = { ...GEODLING, kind: 'geodling-half', health: 22, damage: 7, radius: 0.42, weight: 1.1, nimble: 10, turning: 10, menace: 0.2 };
 
 const REAR = 0.8, STOMP = 1.9, RING = 5.2, SPREAD = 0.85, SET = 1.05; // rears up, crushes this circle, then a ring runs out this far in SPREAD seconds
-const CROUCH = 0.55, DASH = 0.28, LONG = 3.3, BREATH = 0.8; // a half's lunge
+const AGAIN = 0.4; // an elite stomps twice, with this pause between
+const CROUCH = 0.55, DASH = 0.28, LONG = 3.3, BREATH = 0.8, LANDS = CROUCH + DASH * 0.6; // a half's lunge
 const APART = 7.5, SEEK = 4.5; // seconds until two halves look for each other, and for how long
 const LEGS = ['fl', 'fr', 'bl', 'br'];
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -39,7 +40,7 @@ export class Geodling extends Enemy {
     this.settle();
   }
 
-  get attacking() { return this.state === 'rear'; }
+  get attacking() { return this.state === 'rear' || (this.state === 'set' && this.stomps > 1); }
 
   protected stagger(hit: Hit) {
     if (hit.power <= 1.4 || this.firm > 0) return false;
@@ -64,7 +65,7 @@ export class Geodling extends Enemy {
         this.face = facing;
         this.travel(Q.copy(to).multiplyScalar(THREE.MathUtils.clamp((d - 1.7) * 1.4, -0.4, 1)), 2.9);
         if (hero.down || this.wait > 0 || d > 2.4) break;
-        if (this.arena.turn(this)) { this.stomps = this.elite ? 2 : 1; this.lean(); } else this.wait = 0.15;
+        if (this.arena.turn(this, this.elite ? [REAR, REAR * 2 + AGAIN] : [REAR])) { this.stomps = this.elite ? 2 : 1; this.lean(); } else this.wait = 0.15;
         break;
       case 'rear':
         if (this.age < REAR * 0.45) { this.face = facing; this.warning?.at.copy(this.pos); }
@@ -78,7 +79,7 @@ export class Geodling extends Enemy {
         }
         break;
       case 'set': // its feet are stuck in the floor
-        if (this.stomps > 1 && this.age > 0.4) { this.stomps--; this.lean(); }
+        if (this.stomps > 1 && this.age > AGAIN) { this.stomps--; this.lean(); }
         else if (this.age > SET) { this.wait = 0.9 + this.arena.rnd() * 1.1; this.go('stalk'); }
         break;
       case 'stagger':
@@ -185,8 +186,8 @@ class Half extends Enemy {
         const far = d - 2.9;
         this.travel(Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * (1 - ease(0.4, 2.5, Math.abs(far))) * 0.8).addScaledVector(to, THREE.MathUtils.clamp(far, -1, 1)), 4.3);
         if (hero.down || this.wait > 0 || d < 1.2 || d > 3.6) break;
-        if (clearWay(this.pos, Q.copy(this.pos).addScaledVector(to, LONG), this.radius * 0.7) && this.arena.turn(this)) {
-          this.warning = warnings.start({ shape: 'lane', length: LONG + this.radius, width: 0.95 }, this.pos, facing, CROUCH + DASH * 0.6);
+        if (clearWay(this.pos, Q.copy(this.pos).addScaledVector(to, LONG), this.radius * 0.7) && this.arena.turn(this, [LANDS])) {
+          this.warning = warnings.start({ shape: 'lane', length: LONG + this.radius, width: 0.95 }, this.pos, facing, LANDS);
           this.way.copy(to);
           sounds.play('step.stone', { at: this.pos, pitch: 2 });
           this.go('crouch');
