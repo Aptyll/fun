@@ -674,23 +674,41 @@ export class CombatFx {
     }
   }
 
-  /** An enemy falls apart: what it was made of flies up and settles, around one last burst. `size` is its height in metres. */
-  shatter(at: THREE.Vector3, surface: Surface, dir: THREE.Vector3, size: number, floor: number) {
-    const S = SURFACE[surface], { r } = this, v = new THREE.Vector3(), p = new THREE.Vector3(), none = new THREE.Vector3(), k = Math.min(1.7, 0.55 + 0.45 * size), living = surface === 'leaf';
-    const fly = (go: number, up: number) => { const a = r() * 6.283, s = go * (0.3 + 0.7 * r()); return v.set(Math.cos(a) * s + dir.x * go * 0.5, up * (0.6 + 0.7 * r()), Math.sin(a) * s + dir.z * go * 0.5); };
-    const about = () => p.set(at.x + (r() - 0.5) * k * 0.7, at.y + (r() - 0.5) * k * 0.6, at.z + (r() - 0.5) * k * 0.7);
-    for (let i = 0; i < 5; i++) this.sprite(Kind.Puff, about(), fly(2.4, 1.0), 0.8 + r() * 0.6, living ? this.litter.dust : S.smoke.clone().lerp(this.litter.dust, 0.65), (1.3 + r() * 0.7) * k, floor, 3);
-    for (let i = 0; i < (living ? 2 : 4); i++) this.sprite(Kind.Fire, about(), fly(1.2, 1.2), 0.5 + r() * 0.25, S.hot, (1.6 - 0.2 * i + r() * 0.4) * k, floor, 3);
-    for (let i = 0; i < S.leaves * 3.2 * k; i++) this.sprite(Kind.Leaf, about(), fly(5, 4.5), 1.9 + r() * 1.7, S.chip, 0.16 + r() * 0.13, floor, 2.4);
-    for (let i = 0; i < S.chips * 1.6 * k; i++) this.sprite(Kind.Chip, about(), fly(4.5, 5), 0.8 + r() * 0.7, S.chip, 0.10 + r() * r() * 0.24, floor, 1.2);
-    for (let i = 0; i < S.shards * 2.6 * k; i++) this.sprite(Kind.Shard, about(), fly(4.5, 5), 0.9 + r() * 0.7, S.hot, 0.16 + r() * 0.24, floor, 1.2);
-    for (let i = 0; i < S.sparks * 1.1; i++) this.sprite(Kind.Spark, about(), fly(8, 6), 0.35 + r() * 0.45, S.hot, 0.05 + r() * 0.03, floor, 1.6);
-    for (let i = 0; i < 12 * k; i++) this.sprite(Kind.Ember, about(), fly(1.6, 1.8), 0.9 + r() * 0.9, S.hot, 0.08 + r() * 0.08, floor, 1.6);
-    this.sprite(Kind.GroundRing, p.set(at.x, floor + 0.07, at.z), none, 0.5, S.hot, 1.7 * k, floor, 1);
+  /**
+   * An enemy falls apart. Everything it was made of leaves along `dir` in a narrow fan, around one last flash that is over in a blink. Without a direction it flies apart evenly.
+   * `size` is its height in metres, `force` how hard it was struck, 1 for a plain blow.
+   */
+  shatter(at: THREE.Vector3, surface: Surface, dir: THREE.Vector3, size: number, floor: number, force = 1) {
+    const S = SURFACE[surface], { r } = this, v = new THREE.Vector3(), p = new THREE.Vector3(), k = Math.min(1.7, 0.55 + 0.45 * size), living = S.leaves > 0;
+    const way = Math.atan2(dir.x, dir.z), fan = Math.hypot(dir.x, dir.z) > 0.1 ? 0.5 : Math.PI, X = Math.sin(way), Z = Math.cos(way), one = fan < 3;
+    const fly = (go: number, up: number, wide = 1) => { const a = way + (r() + r() - 1) * fan * wide, s = go * force * (0.35 + 0.65 * r()); return v.set(Math.sin(a) * s, up * (0.5 + 0.7 * r()), Math.cos(a) * s); };
+    const about = () => p.set(at.x + (r() - 0.5) * k * 0.6, at.y + (r() - 0.5) * k * 0.6, at.z + (r() - 0.5) * k * 0.6);
+    const smoke = living ? this.litter.dust : S.smoke.clone().lerp(this.litter.dust, 0.65);
+    for (let i = 0; i < 6; i++) this.sprite(Kind.Puff, about(), fly(5.5, 0.7), 0.5 + r() * 0.4, smoke, (1.0 + r() * 0.6) * k, floor, 3.4);
+    for (let i = 0; i < 2; i++) this.sprite(Kind.Fire, about(), fly(3, 0.9, 0.5), 0.24 + r() * 0.1, S.hot, (1.5 - 0.3 * i) * k, floor, 4);
+    for (let i = 0; i < S.leaves * 5.5 * k; i++) this.sprite(Kind.Leaf, about(), fly(12, 3.6), 2.8 + r() * 1.6, S.chip, 0.2 + r() * 0.17, floor, 2.6);
+    for (let i = 0; i < S.chips * 1.6 * k; i++) this.sprite(Kind.Chip, about(), fly(7, 4), 0.8 + r() * 0.6, S.chip, 0.10 + r() * r() * 0.24, floor, 1.6);
+    for (let i = 0; i < S.shards * 2.6 * k; i++) this.sprite(Kind.Shard, about(), fly(7.5, 4), 0.8 + r() * 0.5, S.hot, 0.16 + r() * 0.24, floor, 1.6);
+    for (let i = 0; i < S.sparks * 1.1; i++) this.sprite(Kind.Spark, about(), fly(15, 4, 0.8), 0.22 + r() * 0.3, S.hot, 0.05 + r() * 0.03, floor, 2.2);
+    for (let i = 0; i < 6 * k; i++) this.sprite(Kind.Ember, about(), fly(4, 1.4), 0.5 + r() * 0.5, S.hot, 0.08 + r() * 0.07, floor, 2.2);
     const glare = this.share();
-    if (glare > 0.3 && !settings.calm) this.sprite(Kind.Flash, at, none, 0.18, S.hot, 2.2 * k * Math.sqrt(glare), floor, 1);
-    this.scars.add(this.time, p.set(at.x, floor, at.z), 1.25 * k, S.hot, r(), living ? 0 : 0.7, 3.4);
-    this.light(at, S.hot, 2.0 * glare, 0.45);
+    if (one) for (const [aside, far, wide] of glare < 0.4 ? [] : [[0.04, 2.3, 0.5], [-0.25 - 0.2 * r(), 1.3, 0.3], [0.25 + 0.2 * r(), 0.7 + 0.5 * r(), 0.26]]) { // one long ray and two short ones, the way the blow went
+      const a = way + aside, d = far * k * force;
+      this.strand(p.set(at.x, at.y - 0.1, at.z), TMP2.set(at.x + Math.sin(a) * d, at.y + 0.1, at.z + Math.cos(a) * d), wide, 0.13, S.hot);
+    }
+    else this.sprite(Kind.GroundRing, p.set(at.x, floor + 0.07, at.z), v.set(0, 0, 0), 0.4, S.hot, 1.7 * k, floor, 1);
+    if (glare > 0.3 && !settings.calm) this.sprite(Kind.Flash, at, v.set(X, 0, Z), 0.15, S.hot, 2.4 * k * Math.sqrt(glare), floor, 1);
+    if (!living) this.scars.add(this.time, p.set(at.x + (one ? X * 0.4 : 0), floor, at.z + (one ? Z * 0.4 : 0)), 0.95 * k, S.hot, r(), 0.6, 2.2);
+    this.light(at, S.hot, 2.4 * glare, 0.3);
+  }
+
+  /** Metal slides over stone, for one step of `dt` seconds: sparks spray back from under it. */
+  scrape(at: THREE.Vector3, way: THREE.Vector3, speed: number, dt: number) {
+    const { r } = this, v = TMP, c = SURFACE.metal.hot;
+    for (let n = Math.floor(speed * 11 * dt + r()); n > 0; n--) {
+      const back = 0.6 + r() * 2.4, side = (r() - 0.5) * 3.4;
+      this.sprite(Kind.Spark, TMP2.set(at.x + (r() - 0.5) * 0.7, at.y, at.z + (r() - 0.5) * 0.7), v.set(-way.x * back + way.z * side, 0.8 + r() * 1.8, -way.z * back - way.x * side), 0.18 + r() * 0.25, c, 0.04 + r() * 0.025, at.y - 0.1, 2);
+    }
   }
 
   /** An enemy's balance breaks: gold light bursts out of it along the blow, and a ring runs over the ground. `size` is about its width in metres. */

@@ -4,6 +4,7 @@ import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
 import { damp, wrap } from '../game/ease';
 import { type Arena, ease, Enemy, type Nature, type Rank } from './enemy';
+import type { Ending } from './remains';
 
 export const RUINBOUND: Nature = {
   kind: 'ruinbound', surface: 'stone', health: 290, damage: 15, radius: 1.05, height: 2.9, weight: 9, scale: 1, nimble: 3, turning: 1.7, menace: 0.7, balance: { size: 9, opens: 2.2, gain: 1 },
@@ -17,13 +18,27 @@ const DRAG = 1.15, DRAG_HOLD = 0.6, LONG = 8.5, NARROW = 1.7, RIDGE_SPENT = 1.4;
 const AGAIN = 0.75; // an elite slams twice, this many seconds after the first
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
+/** Too heavy to be thrown: its light goes out, its knees give way, and it comes down where it stood, block upon block. Only the top leans over with the blow. */
+const END: Ending = {
+  lasting: ['body', 'chest', 'sapling', 'slab_l', 'slab_r', 'arm_l', 'hand_l', 'arm_r', 'hand_r', 'leg_l', 'leg_r', 'shin_l', 'shin_r', 'rubble', 'head'], fan: 0.5, go: [0.5, 1], up: [0, 0.4], lies: 2.2,
+  parts: {
+    shin_l: { wait: 0, go: 0.3, up: 0, aside: 1.5, spin: 0.6 }, shin_r: { wait: 0, go: 0.3, up: 0, aside: -1.5, spin: 0.6 },
+    leg_l: { wait: 0.02, go: 0.8, up: 0.3, aside: 0.9, spin: 2 }, leg_r: { wait: 0.02, go: 0.8, up: 0.3, aside: -0.9, spin: 2 }, rubble: { wait: 0.05, go: 0.2, up: 0, spin: 0.5 },
+    body: { wait: 0.06, go: 0.2, up: 0, spin: 0.4, bed: -0.15 },
+    slab_l: { wait: 0.1, go: 3.4, up: 1.6, aside: 0.45, spin: 5 }, slab_r: { wait: 0.12, go: 1.3, up: 0.6, aside: -0.8, spin: 2 },
+    arm_l: { wait: 0.16, go: 1.1, up: 0.2, aside: 1.0, spin: 1 }, hand_l: { wait: 0.12, go: 0.9, up: 0, aside: 1.2, spin: 1 },
+    chest: { wait: 0.18, go: 0.8, up: 0, spin: 0.9, bed: -0.42, stays: 0.2 }, sapling: { wait: 0.2, go: 1.9, up: 0.8, aside: -0.35, spin: 2.4 },
+    arm_r: { wait: 0.2, go: 1.2, up: 0.2, aside: -1.0, spin: 1 }, hand_r: { wait: 0.24, go: 1.4, up: 0.4, aside: -0.8, spin: 1.2, bed: -0.2 },
+    head: { wait: 0.22, go: 4.4, up: 1.6, aside: 0.1, spin: 5 },
+  },
+};
+
 /**
  * Slow heavy of tumbled blocks. Closed, its stone takes much of every blow. After a slam its chest falls open for a moment: that is when to strike.
  * It is too slow to catch anyone, so it holds ground, sweeps those who stand beside it and throws a ridge of stone at those who keep away.
  */
 export class Ruinbound extends Enemy {
-  protected lasting = ['body', 'chest', 'slab_l', 'slab_r', 'arm_l', 'hand_l', 'arm_r', 'hand_r', 'leg_l', 'leg_r', 'shin_l', 'shin_r', 'rubble']; // the light goes out first
-  protected puffs = 4;
+  protected override ending = END;
   private feet: Feet;
   private wait: number; private ridge = 3; private slams = 0;
   // eased pose values. The drum goes round its shoulder: angle from hanging (0) over ahead (90) to overhead (180), and distance
@@ -129,6 +144,9 @@ export class Ruinbound extends Enemy {
     if (power > 1.4) { fx.billow(at, reach, 18); fx.jolt(P.set(0, -1.7, 0)); }
     for (const prop of fight.within('prop', at, reach)) fight.strike(prop, { from: null, dir: prop.pos.clone().sub(at), damage: this.damage * 2, kind: 'crush', power: 1.6 });
   }
+
+  /** Its stone goes dull, so nobody takes the heap for something that still stands. */
+  protected override mourn() { this.body.dull.value = 0.3 * ease(0.1, 1, this.body.remains!.age); }
 
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x + this.home.z * 1.3, asleep = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
