@@ -109,7 +109,7 @@ def robe():
 def skirt(s):
     """One half of the coat, from the middle of the back around to the opening in front."""
     def F(u, v):
-        th = math.radians(180 - 2 - 152 * u)
+        th = math.radians(180 - 2 - 163 * u)
         a, b = 0.178 + 0.185 * v ** 0.95, 0.142 + 0.185 * v ** 0.95
         k = 1 + 0.075 * v ** 0.7 * math.cos(u * 26)
         front = max(0.0, u - 0.8) * 5
@@ -127,7 +127,7 @@ def stole_ends():
         return (x * (0.128 + 0.055 * v), -0.172 - 0.105 * v ** 0.9 + 0.030 * x * x, 0.985 - 0.66 * v)
     obs = []
     for a, b in ((0.0, 0.36), (0.64, 1.0)):
-        ob, _ = cloth_panel(lambda u, v, a=a, b=b: F(a + (b - a) * u, v), 3, 8, 0.013, "dusk", "gold", 4, 14, hem=0.95, side=0.11, lining="plum")
+        ob, _ = cloth_panel(lambda u, v, a=a, b=b: F(a + (b - a) * u, v), 3, 8, 0.013, "dusk", "dusk", 4, 14, hem=0.95, side=0.11, lining="plum")
         at = ob.data.attributes["_cloth"].data
         for q in at:
             q.vector = (a + (b - a) * q.vector[0], q.vector[1], q.vector[2])
@@ -160,7 +160,7 @@ def upper():
             T = np.array(TORSO)
             a, b, c = (float(np.interp(z, T[:, 0], T[:, i])) for i in (1, 2, 3))
             return (x, c - (b + 0.034) * math.sqrt(max(0.05, 1 - (x / (a + 0.05)) ** 2)) - 0.012 * math.sin(math.pi * v), z)
-        stole += plate(S, 4, 12, 0.010, "dusk", "gold", 0.008, sides="LR")
+        stole += plate(S, 4, 12, 0.010, "dusk", "dusk", 0.008, sides="LR")
     out += skin(stole, along(("hips", None, 0), ("spine", 1.05, 0.12), ("chest", 1.19, 0.14))(lambda q: q.z), ORDER)
 
     def M(u, v):

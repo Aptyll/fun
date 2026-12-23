@@ -32,4 +32,5 @@ refuge
 errands
 wayfinder
 bows
+crooks
 sage

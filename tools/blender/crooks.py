@@ -10,7 +10,7 @@ from kit import *
 import weapons as W
 
 HOOKS = {"crook": (0.400, 0.0, 1.150), "hoopstaff": (0.0, 0.0, 1.475), "lamppost": (0.350, 0.0, 1.260)}
-LAMP = {"crook": 1.34, "hoopstaff": 1.08, "lamppost": 1.62}  # size of the lamp
+LAMP = {"crook": 1.34, "hoopstaff": 1.38, "lamppost": 1.62}  # size of the lamp
 RARITIES = ("common", "magic", "rare", "legendary")
 SHAFT = {"common": "wood", "magic": "wood", "rare": "ash", "legendary": "dusk"}
 METAL = {"common": "black", "magic": "bronze", "rare": "gold", "legendary": "gold"}
@@ -43,17 +43,31 @@ def turned(pts, at, deg, size=1.0, flip=1):
 
 LEAF = [(0, -0.02), (0.050, 0.050), (0.046, 0.120), (0.004, 0.220), (-0.034, 0.130), (-0.034, 0.050)]
 THORN = [(-0.024, -0.01), (0.026, -0.01), (0.034, 0.060), (0.074, 0.150), (0.004, 0.092)]
-FEATHER = [(-0.030, 0), (0.034, 0), (0.062, 0.140), (0.052, 0.280), (0.004, 0.400), (-0.012, 0.260), (-0.034, 0.130)]
 
 
 def leaf(at, deg, size, mat, depth=0.030, shape=LEAF, flip=1):
     return flat(turned(shape, at, deg, size, flip), depth, mat)
 
 
+def bough(at, deg, size, flip=1):
+    """One large leaf of a legendary staff: it grows out of the wood through a gilt sheath and carries a vein of light."""
+    broad = [(-0.022, -0.05), (0.022, -0.05), (0.034, 0.05), (0.094, 0.15), (0.102, 0.25), (0.062, 0.36), (0.004, 0.47), (-0.030, 0.35), (-0.058, 0.24), (-0.052, 0.13), (-0.024, 0.05)]
+    vein = [(-0.006, 0.06), (0.006, 0.06), (0.020, 0.20), (0.008, 0.38), (0.006, 0.20)]
+    sheath = [(-0.040, -0.05), (0.040, -0.05), (0.050, 0.03), (0.020, 0.09), (0, 0.055), (-0.020, 0.09), (-0.044, 0.03)]
+    return [leaf(at, deg, size, "pale", 0.034, broad, flip), leaf(at, deg, size, "core", 0.044, vein, flip), leaf(at, deg, size, "gold", 0.070, sheath, flip)]
+
+
 def stone(at, w, h, depth=0.060, rim=None):
     x, z = at
     d = lambda w, h, t, m: flat([(x, z + h), (x + w, z), (x, z - h), (x - w, z)], t, m, 0.004)
     return [d(w, h, depth, "core")] + ([d(w * 1.55, h * 1.45, depth * 0.78, rim)] if rim else [])
+
+
+def sun(at, size):
+    """A plain disc of light with rays. No ring inside it: small, that looks like an eye."""
+    x, z = at
+    p = [lathe([(0.001, -0.040), (0.050 * size, -0.036), (0.082 * size, -0.018), (0.082 * size, 0.018), (0.050 * size, 0.036), (0.001, 0.040)], "core", 16, loc=(x, 0, z), rot=(90, 0, 0))]
+    return p + [leaf((x + 0.078 * size * math.sin(TAU * i / 12), z + 0.078 * size * math.cos(TAU * i / 12)), 30 * i, size, "gold", 0.030, [(-0.021, 0), (0.021, 0), (0, 0.105 if i % 2 == 0 else 0.070)]) for i in range(12)]
 
 
 def ring(z, r, mat, h=0.018, x=0.0):
@@ -65,9 +79,9 @@ def shaft(kind, rarity, top):
     k = {"crook": 1.0, "hoopstaff": 0.94, "lamppost": 1.22}[kind]
     m, metal = SHAFT[rarity], METAL[rarity]
     zs = [-1.0, -0.5, 0.0, 0.45, top - 0.12, top]
-    p = [tube([(x, 0, z) for x, z in zip((0.0, 0.030, -0.004, 0.034, 0, 0) if kind == "lamppost" else (0, 0.016, -0.004, 0.014, 0, 0), zs)], [r * k for r in (0.041, 0.043, 0.034, 0.049, 0.060, 0.064)], m, 10, subdiv=4)]
-    p += [lathe([(0.036 * k, -0.005), (0.046 * k, 0.0), (0.046 * k, 0.017), (0.036 * k, 0.023)], WRAP[rarity], 10, loc=(0, 0, -0.27 + 0.035 * i), rot=(8, 0, 0)) for i in range(12)]
-    p += [ring(z, 0.054 * k, metal, 0.012) for z in (-0.295, 0.160)]
+    p = [tube([(x, 0, z) for x, z in zip((0.0, 0.030, -0.004, 0.034, 0, 0) if kind == "lamppost" else (0, 0.016, -0.004, 0.014, 0, 0), zs)], [r * k for r in (0.041, 0.045, 0.039, 0.051, 0.060, 0.064)], m, 10, subdiv=4)]
+    p += [lathe([(0.041 * k, -0.005), (0.052 * k, 0.0), (0.052 * k, 0.017), (0.041 * k, 0.023)], WRAP[rarity], 10, loc=(0, 0, -0.27 + 0.035 * i), rot=(8, 0, 0)) for i in range(12)]
+    p += [ring(z, 0.060 * k, metal, 0.012) for z in (-0.295, 0.160)]
     # the foot: iron on the ground, heavier for the post
     f = 1.0 if kind != "lamppost" else 1.35
     p.append(lathe([(0.001, -1.075), (0.028 * f, -1.060), (0.046 * f, -1.000), (0.040 * f, -0.935), (0.050 * f, -0.915), (0.050 * f, -0.890), (0.030 * f, -0.870)], metal, 10, 0.003))
@@ -82,7 +96,7 @@ def lamp(kind, rarity):
     """Hangs from its ring at the origin: panes of light in a frame. Each kind has its own shape and each rarity its own roof."""
     k, metal = LAMP[kind], METAL[rarity]
     roof = {"common": "black", "magic": "cap", "rare": "violet", "legendary": "crimson"}[rarity]
-    wide, tall, n = {"crook": (1.0, 1.0, 8), "hoopstaff": (0.86, 1.10, 8), "lamppost": (1.08, 0.98, 4)}[kind]
+    wide, tall, n = {"crook": (1.0, 1.0, 8), "hoopstaff": (1.0, 0.92, 8), "lamppost": (1.08, 0.98, 4)}[kind]
     turn = (0, 0, 45 if n == 4 else 22.5)
     c = -0.030 - 0.215 * tall
     at = lambda prof, mat, **q: lathe([(r * wide, c + z * tall) for r, z in prof], mat, n, rot=turn, **q)
@@ -98,11 +112,8 @@ def lamp(kind, rarity):
         for i in range(4):
             q = leaf((0.112 * wide, c + 0.060 * tall), 62, 0.36 if rarity == "rare" else 0.46, "gold", 0.020, THORN, -1)
             p.append(xf(q, rot=(0, 0, 45 + 90 * i)))
-    if rarity != "common":  # a drop of light under the floor
+    if rarity != "common" and kind != "hoopstaff":  # a drop of light under the floor
         p.append(at([(0.001, -0.205), (0.018, -0.182), (0.022, -0.162), (0.010, -0.136)], "core"))
-    if rarity == "legendary":
-        for s in (0, 180):
-            p += [xf(leaf((0.086 * wide, c - 0.030), 34 + 24 * i, 0.44 - 0.07 * i, m, 0.026 + 0.008 * i, FEATHER), rot=(0, 0, s)) for i, m in enumerate(("gold", "pale"))]
     for o in p:
         xf(o, scale=(k, k, k))
     return p
@@ -158,10 +169,10 @@ def crook(rarity):
             p.append(leaf(at, deg + 26, size, "gold", 0.030, THORN))
         p += stone((0, 0.875), 0.028, 0.050, 0.158, "gold")
     if rarity == "legendary":  # one wing lies along the back of the curl, and the sun rises inside it
-        for i, size, lean, mat in ((0.6, 0.86, 62, "gold"), (1.2, 0.96, 66, "pale"), (1.75, 1.00, 70, "gold"), (2.3, 0.96, 72, "pale"), (2.9, 0.86, 74, "gold"), (3.5, 0.70, 76, "pale")):
-            at, deg = spot(i, 0.034)
-            p.append(leaf(at, deg + lean, size * 0.86, mat, 0.048 if mat == "gold" else 0.034, FEATHER))
-        p += [xf(o, loc=(0.196, 0, 0)) for o in W.sun(1.300, 0.70, skip=())]
+        for i, size, lean in ((0.75, 0.84, 40), (1.75, 0.96, 50), (2.85, 0.80, 60)):
+            at, deg = spot(i, 0.040)
+            p += bough(at, deg + lean, size)
+        p += sun((0.200, 1.295), 0.86)
         p.append(ring(0.875, 0.075, "core", 0.010))
     return p
 
@@ -170,7 +181,7 @@ def crook(rarity):
 
 def hoop(s, wide=1.0, end=1.0):
     """One side of the loop, from the staff to where both meet at the top. `end` past 1 lets it run on beyond the knot."""
-    P = [(0, 0.90), (0.050, 0.965), (0.165, 1.060), (0.232, 1.205), (0.205, 1.360), (0.105, 1.485), (0.004, 1.565)]
+    P = [(0, 0.90), (0.080, 0.950), (0.222, 1.040), (0.282, 1.200), (0.246, 1.370), (0.122, 1.492), (0.004, 1.565)]
     P = [(x * wide, z) for x, z in P] + ([(-0.050, 1.635), (-0.066, 1.700)] if end > 1 else [])
     return [(s * x, 0.012 * s * (i > 4), z) for i, (x, z) in enumerate(P)]
 
@@ -182,26 +193,26 @@ def hoopstaff(rarity):
     for s in (1, -1):
         P = hoop(s, end=2 if s > 0 else 1)
         if rarity == "rare":  # two strands a side, stones between
-            p += [tube(P, [q * 0.68 for q in r[:len(P)]], m, 8, subdiv=4), tube(hoop(s, 1.34), [q * 0.56 for q in r[:7]], m, 8, subdiv=4)]
-            p += [o for x, z in ((0.222, 1.085), (0.272, 1.215), (0.232, 1.350)) for o in stone((s * x, z), 0.017, 0.036, 0.052)]
-            p += [leaf((s * x, z), s * d, k, "gold", 0.030, THORN, s) for x, z, d, k in ((0.215, 1.03, 78, 0.66), (0.312, 1.16, 44, 0.86), (0.298, 1.31, 14, 0.80), (0.190, 1.45, -10, 0.62))]
+            p += [tube(P, [q * 0.68 for q in r[:len(P)]], m, 8, subdiv=4), tube(hoop(s, 1.27), [q * 0.56 for q in r[:7]], m, 8, subdiv=4)]
+            p += [o for x, z in ((0.268, 1.070), (0.322, 1.210), (0.280, 1.355)) for o in stone((s * x, z), 0.017, 0.036, 0.052)]
+            p += [leaf((s * x, z), s * d, k, "gold", 0.030, THORN, s) for x, z, d, k in ((0.255, 1.01, 78, 0.66), (0.362, 1.16, 44, 0.86), (0.345, 1.31, 14, 0.80), (0.215, 1.46, -10, 0.62))]
         else:
             p.append(tube(P, r[:len(P)], m, 9, subdiv=5))
         if rarity == "magic":
-            p += [leaf((s * x, z), s * d, k, "bronze", 0.034, flip=s) for x, z, d, k in ((0.170, 1.04, 84, 0.66), (0.255, 1.19, 46, 0.86), (0.232, 1.35, 12, 0.76))]
+            p += [leaf((s * x, z), s * d, k, "bronze", 0.034, flip=s) for x, z, d, k in ((0.220, 1.02, 84, 0.66), (0.305, 1.19, 46, 0.86), (0.278, 1.35, 12, 0.76))]
         if rarity == "legendary":
-            for i, (x, z, deg, k) in enumerate(((0.110, 0.985, 92, 0.56), (0.185, 1.055, 74, 0.74), (0.240, 1.150, 54, 0.88), (0.250, 1.260, 34, 0.90), (0.220, 1.370, 16, 0.78))):
-                p.append(leaf((s * x, z), s * deg, k * 0.78, "pale" if i % 2 else "gold", 0.034 if i % 2 else 0.048, FEATHER, s))
+            for x, z, deg, k in ((0.205, 1.020, 76, 0.70), (0.312, 1.170, 42, 0.86), (0.280, 1.340, 12, 0.72)):
+                p += bough((s * x, z), s * deg, k, s)
     knot = 1.545
     p += [xf(ring(0, 0.050, "leather" if rarity == "common" else metal, 0.013), loc=(0.006 * i, 0, knot + 0.030 * i), rot=(0, 10 * i, 0)) for i in (-1, 0, 1)]
     p.append(tube([(0.028 * math.sin(TAU * i / 12), 0, 1.500 + 0.028 * math.cos(TAU * i / 12)) for i in range(13)], [0.009] * 13, metal, 6, subdiv=1, cap=False))
     p += [ring(0.79, 0.070, metal), ring(0.90, 0.078, metal)]
     if rarity == "common":
-        p += [ring(0.845, 0.072, "leather", 0.026), leaf((0.034, 0.62), 58, 0.5, m, 0.050, [(-0.05, -0.02), (0.05, -0.02), (0.036, 0.10), (-0.028, 0.10)]), leaf((0.232, 1.22), 40, 0.44, m, 0.040, [(-0.05, -0.02), (0.05, -0.02), (0.030, 0.12), (-0.026, 0.12)])]
+        p += [ring(0.845, 0.072, "leather", 0.026), leaf((0.034, 0.62), 58, 0.5, m, 0.050, [(-0.05, -0.02), (0.05, -0.02), (0.036, 0.10), (-0.028, 0.10)]), leaf((0.285, 1.22), 40, 0.44, m, 0.040, [(-0.05, -0.02), (0.05, -0.02), (0.030, 0.12), (-0.026, 0.12)])]
     elif rarity != "legendary":
         p += stone((0, 0.845), 0.028, 0.046, 0.156, metal) + [leaf((-0.040, 1.655), -28, 0.5, metal, 0.024, flip=-1)]
     else:
-        p += W.sun(0.900, 0.66, skip=()) + [leaf((-0.045, 1.620), -12, 0.52, "gold", 0.040, FEATHER, -1), leaf((0.020, 1.600), 14, 0.44, "pale", 0.030, FEATHER)]
+        p += sun((0, 0.880), 0.80)
     return p
 
 
@@ -231,10 +242,9 @@ def lamppost(rarity):
         p += stone((0, 0.865), 0.030, 0.052, 0.180, "gold") + stone((0, 1.14), 0.024, 0.048, 0.172, "gold")
         p += [leaf((-0.085, 0.90), -40, 1.0, "gold", 0.034, THORN, -1), leaf((-0.085, 1.06), -28, 1.1, "gold", 0.034, THORN, -1), leaf((0.105, 1.355), 22, 0.9, "gold", 0.032, THORN), leaf((-0.105, 1.360), -20, 0.9, "gold", 0.032, THORN, -1), leaf((0.0, 1.50), 0, 0.9, "gold", 0.032, [(-0.03, 0), (0.03, 0), (0.018, 0.09), (0, 0.17), (-0.018, 0.09)])]
     if rarity == "legendary":
-        p += [xf(o, loc=(0, 0, 0)) for o in W.sun(1.545, 0.86, skip=())]
-        for i, (x, z, deg, size) in enumerate(((-0.050, 0.86, -64, 0.72), (-0.054, 0.97, -52, 0.92), (-0.056, 1.09, -40, 1.02), (-0.050, 1.20, -26, 0.84))):
-            p.append(leaf((x, z), deg, size * 0.88, "pale" if i % 2 else "gold", 0.040 if i % 2 else 0.056, FEATHER, -1))
-        p += [leaf((0.080, 1.350), 40, 0.52, "gold", 0.040, FEATHER), leaf((0.140, 1.350), 46, 0.46, "pale", 0.030, FEATHER)]
+        p += sun((0, 1.555), 1.05)
+        for x, z, deg, size in ((-0.070, 0.86, -58, 0.82), (-0.072, 1.03, -42, 0.94), (-0.066, 1.19, -24, 0.80)):
+            p += bough((x, z), deg, size, -1)
     return p
 
 

@@ -66,11 +66,11 @@ export class Lamplight {
         vec2 w=vB.xz+vQ*R; float n=texture2D(uNoise, w*0.16+vec2(uTime*0.03,-uTime*0.02)+seed).r-0.5, m=texture2D(uNoise, w*0.45-uTime*0.05+seed).g-0.5;
         float slats=0.5+0.5*cos(a*7.0+seed*6.0+sin(uTime*0.7+seed*9.0)*0.35), e=r+n*0.22; // the lamp's ribs throw soft shadows that swing with it
         float body=(1.0-smoothstep(0.55,1.02,e))*(0.30+0.70*exp(-r*r*2.6))*(1.0-0.42*slats*smoothstep(0.12,0.45,r))*(0.88+m*0.55);
-        body+=vB.y*0.13*(1.0-smoothstep(0.90,0.95,r+n*0.13+m*0.05))*smoothstep(0.35,0.90,r); // as far as it reaches
+        body+=vB.y*0.18*(1.0-smoothstep(0.90,0.95,r+n*0.13+m*0.05))*smoothstep(0.35,0.90,r); // as far as it reaches
         float f=vA.z, ring=f<0.0?0.0:exp(-pow((r+n*0.10-f)/(0.05+0.10*f),2.0))*(1.0-f)*1.5+smoothstep(f+0.04,f*0.5,r)*(1.0-f)*(1.0-f)*0.9;
         float cone=wide<=0.0?1.0:smoothstep(wide*1.12,wide*0.55,abs(a))*smoothstep(0.02,0.12,r);
         float flick=0.94+0.06*sin(uTime*8.0+seed*40.0+sin(uTime*5.1)*2.0);
-        gl_FragColor=vec4((warm(0.95-r*0.9)*body*vA.x*0.55+warm(0.7)*ring*0.62*abs(vA.x))*cone*flick*over(),1.0); }`);
+        gl_FragColor=vec4((warm(0.95-r*0.9)*body*vA.x*0.40+warm(0.7)*ring*0.42*abs(vA.x))*cone*flick*over(),1.0); }`);
     // in the air. vA: strength, shape (0 round, 1 a small spark)
     this.glows = new Layer(pipe, 180, 2, 3, /* glsl */ `void main(){ vQ=position.xy*2.0; vA=a1; vB=a0; vec4 v=viewMatrix*vec4(a0.xyz,1.); v.xyz-=normalize(v.xyz)*0.25; v.xy+=position.xy*a0.w; gl_Position=projectionMatrix*v; }`,
       /* glsl */ `void main(){ float r=length(vQ), f=0.93+0.07*sin(uTime*9.0+vA.z*30.0+sin(uTime*5.3+vA.z*9.0)*2.0);
@@ -82,7 +82,7 @@ export class Lamplight {
       /* glsl */ `void main(){ float x=vQ.x, y=vQ.y, l=y*vB.x; // threads of light, and dust drifting through them
         float n=texture2D(uNoise, vec2(x*0.34+vA.z*7.0, l*0.055-uTime*0.22*vA.y+vA.z)).r, m=texture2D(uNoise, vec2(x*0.9-vA.z*5.0, l*0.16-uTime*0.6*vA.y)).g;
         float side=pow(max(0.0,1.0-x*x),1.5), core=exp(-x*x*9.0)*exp(-y*2.2), ends=smoothstep(0.0,0.06,y)*mix(1.0,1.0-smoothstep(0.25,1.0,y),vA.w);
-        gl_FragColor=vec4((warm(0.75-abs(x)*0.6)*side*(0.35+0.9*smoothstep(0.32,0.72,n))*0.62+warm(1.0)*core*0.8+warm(1.0)*smoothstep(0.66,0.8,m)*side*0.5)*ends*vA.x*softDepth(0.35),1.0); }`);
+        gl_FragColor=vec4((warm(0.75-abs(x)*0.6)*side*(0.35+0.9*smoothstep(0.32,0.72,n))*0.62+warm(1.0)*core*0.8+warm(1.0)*smoothstep(0.66,0.8,m)*side*0.5)*ends*vA.x*0.75*softDepth(0.35),1.0); }`);
     this.group.add(this.pools.mesh, this.shafts.mesh, this.glows.mesh);
   }
 

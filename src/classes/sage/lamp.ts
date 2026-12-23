@@ -3,7 +3,7 @@ import type { Hero } from '../../hero/hero';
 import type { Kit } from '../../world/assets';
 import type { Lamplight } from './light';
 
-const HOOK: [number, number, number] = [0.335, 1.15, 0], DROP = 0.2, WICK = 0.17; // the ring on the crook measured from the hand, the length of its swing, and the flame below the ring
+const HOOK: [number, number, number] = [0.335, 1.15, 0]; // the ring on the crook he starts with, measured from the hand (HOOK in tools/blender/sage.py)
 const DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0);
 const ONE = new THREE.Vector3(1, 1, 1), a = new THREE.Vector3(), b = new THREE.Vector3();
 
@@ -19,31 +19,46 @@ export class Lamp {
   private bob = new THREE.Vector3(); private was = new THREE.Vector3(); private hung = false;
   private q = new THREE.Quaternion(); private yaw = new THREE.Quaternion();
 
-  constructor(private hero: Hero, model: Kit) {
-    this.mesh = new THREE.Mesh(model.geo.lamp, model.mat);
+  private hook = HOOK;
+  private drop = 0.2; // the length of its swing
+  /** How far the flame is below the ring. */
+  wick = 0.2;
+
+  constructor(private hero: Hero, private model: Kit) {
+    this.mesh = new THREE.Mesh();
+    this.hang();
     this.mesh.castShadow = true; this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false;
     hero.root.add(this.mesh);
+  }
+
+  /** Hangs the lamp that belongs to a staff (src/items/art.ts says which), or the one he starts with. */
+  hang(staff?: THREE.BufferGeometry, mat?: THREE.Material) {
+    const { lamp = this.model.geo.lamp, hook = HOOK } = (staff?.userData ?? {}) as { lamp?: THREE.BufferGeometry; hook?: typeof HOOK };
+    this.mesh.geometry = lamp; this.mesh.material = lamp === this.model.geo.lamp ? this.model.mat : mat!;
+    if (!lamp.boundingBox) lamp.computeBoundingBox();
+    const deep = -lamp.boundingBox!.min.y;
+    this.hook = hook; this.drop = deep * 0.55; this.wick = deep * 0.52; this.hung = false;
   }
 
   /** The flame leaps up. */
   flash(to: number) { this.flame = Math.max(this.flame, to); }
 
   update(dt: number, light: Lamplight, calm: number) {
-    const ring = this.hero.held(a, ...HOOK);
-    if (!this.hung || this.bob.distanceToSquared(ring) > 1.2) { this.bob.copy(ring).addScaledVector(DOWN, DROP); this.was.copy(this.bob); this.hung = true; }
+    const ring = this.hero.held(a, ...this.hook);
+    if (!this.hung || this.bob.distanceToSquared(ring) > 1.2) { this.bob.copy(ring).addScaledVector(DOWN, this.drop); this.was.copy(this.bob); this.hung = true; }
     const n = Math.max(1, Math.round(dt * 120)), h = dt / n;
     for (let i = 0; i < n && dt > 0; i++) { // a weight on a string
       b.copy(this.bob).sub(this.was).multiplyScalar(Math.exp(-2.6 * h));
       this.was.copy(this.bob);
-      this.bob.add(b).addScaledVector(DOWN, 9.8 * h * h).sub(ring).setLength(DROP);
+      this.bob.add(b).addScaledVector(DOWN, 9.8 * h * h).sub(ring).setLength(this.drop);
       if (this.bob.y > -0.05) this.bob.y = -0.05; // never above its ring
-      this.bob.setLength(DROP).add(ring);
+      this.bob.setLength(this.drop).add(ring);
     }
     b.subVectors(this.bob, ring).normalize();
     this.q.setFromUnitVectors(DOWN, b).multiply(this.yaw.setFromAxisAngle(UP, this.hero.heading));
     this.mesh.matrix.compose(ring, this.q, ONE);
     this.mesh.matrixWorldNeedsUpdate = true;
-    this.at.copy(ring).addScaledVector(b, WICK);
+    this.at.copy(ring).addScaledVector(b, this.wick);
     this.flame *= Math.exp(-5 * dt);
     this.shown += (this.lit - this.shown) * (1 - Math.exp(-6 * dt));
     if (!this.hero.root.visible) return;

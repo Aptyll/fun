@@ -16,7 +16,7 @@ const stage = `(${(() => {
       return d;
     },
     foe(x, z) { const e = enemies.spawn('rustling', spawn.x + x, spawn.z + z); e.health.max = e.health.current = 1e5; e.rouse(); return e; },
-    run(seconds, each) { for (let i = 0; i < seconds * 60; i++) { window.sageTime = t += 1 / 60; combat.update(1 / 60, t); hero.update(1 / 60, t, still); enemies.update(1 / 60, t); each?.(); } },
+    run(seconds, each) { for (let i = 0; i < seconds * 60; i++) { window.sageTime = t += 1 / 60; combat.update(1 / 60, t); hero.update(1 / 60, t, still); enemies.update(1 / 60, t); fun.loot.update(1 / 60, t); each?.(); } },
     end() { dummies.forEach((d) => fight.remove(d)); enemies.clear(); hero.forms.fill(null); hero.place(spawn.x, spawn.z, spawn.heading); hero.health.heal(1e9); },
   };
 })})()`;
@@ -104,12 +104,54 @@ export default {
     if (!e.dazzled) return 'The attacker sees as well as before';
   }),
   'nothing is left behind when he travels': rule(({ hero, run, spawn }) => {
-    const count = () => { let n = 0; hero.root.parent.traverseVisible((o) => { if (o.isMesh && o.geometry === hero.craft.model.geo.lamp) n++; }); return n; }, before = count();
+    const count = () => { let n = 0; hero.root.parent.traverseVisible((o) => { if (o.isMesh && o.geometry === hero.craft.lamp.mesh.geometry) n++; }); return n; }, before = count();
     hero.act('beacon', 0, 4); run(1);
     if (count() !== before + 1) return `The beacon hung ${count() - before} lamps`;
     hero.act('lightstep', 0, 4); run(0.18);
     hero.place(spawn.x, spawn.z, 0);
     if (count() !== before) return 'A lamp stayed in the air';
     if (!hero.root.visible) return 'He stayed invisible';
+  }),
+  'he finds staves and nothing else to fight with, and none is far stronger than the others': rule(({ hero, dummy, run, blows }) => {
+    const { loot } = fun, seen = new Set(), rate = {};
+    for (let i = 0; i < 120; i++) seen.add(loot.loot.drop(hero.pos, { rarity: 'common', slot: 'blade' }).kind);
+    loot.leave();
+    if ([...seen].sort().join() !== 'crook,hoopstaff,lamppost') return `Found: ${[...seen]}`;
+    dummy(0, 6);
+    for (const kind of seen) {
+      let item; do { item = loot.loot.drop(hero.pos, { rarity: 'common', slot: 'blade' }); } while (item.kind !== kind);
+      loot.leave(); loot.gear.reset(); loot.gear.take({ ...item, roll: 0.5, level: 1 }); hero.stats.set('steady', { add: { critChance: -1 } });
+      run(1); blows.length = 0;
+      run(12, () => hero.act('attack', 0));
+      rate[kind] = Math.round(blows.reduce((n, h) => n + h.lost, 0) / 12);
+    }
+    loot.gear.reset(); hero.stats.set('steady');
+    const all = Object.values(rate);
+    if (Math.max(...all) > Math.min(...all) * 1.2) return `Damage a second: ${JSON.stringify(rate)}`;
+  }),
+  'each legendary staff does what its card says': rule(({ hero, foe, enemies, run, blows, spawn }) => {
+    const { loot } = fun, wrong = [];
+    const take = (kind) => {
+      let item; do { item = loot.loot.drop(hero.pos, { rarity: 'legendary', slot: 'blade' }); } while (item.kind !== kind);
+      loot.leave(); loot.gear.reset(); loot.gear.take(item); hero.stats.set('steady', { add: { critChance: -1 } });
+      enemies.clear(); hero.place(spawn.x, spawn.z, 0); hero.health.heal(1e9); run(0.3); blows.length = 0;
+    };
+    const lost = (e, seconds) => { const was = e.health.current; run(seconds); return was - e.health.current; };
+    take('crook');
+    const one = foe(0, 6); one.dazzle(9); hero.act('attack', 0); const alone = lost(one, 1);
+    take('crook');
+    const two = foe(0, 6); foe(1.5, 7); two.dazzle(9); hero.act('attack', 0); const among = lost(two, 1);
+    if (!(alone > among * 1.2)) wrong.push(`crook: ${alone.toFixed(1)} alone, ${among.toFixed(1)} among others`);
+    take('hoopstaff');
+    hero.energy.fill(); hero.act('flare', 0); run(1.2);
+    foe(0, 5); const before = hero.waits('flare'); hero.act('attack', 0); run(1);
+    if (before - hero.waits('flare') < 1.2) wrong.push('hoopstaff: a light that landed brought nothing back');
+    take('lamppost');
+    const plain = hero.stats.now.damage; run(1.2);
+    if (!(hero.stats.now.damage > plain * 1.12)) wrong.push('lamppost: standing still gave nothing');
+    hero.act('roll', 0); run(0.2);
+    if (hero.stats.now.damage > plain * 1.01) wrong.push('lamppost: its light went along');
+    loot.gear.reset(); hero.stats.set('steady');
+    return wrong.join('; ');
   }),
 };
