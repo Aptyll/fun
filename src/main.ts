@@ -20,6 +20,7 @@ import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
 import { type Action, Input } from './input/input';
+import { Quests } from './quests/quests';
 import { Touch } from './input/touch';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
@@ -162,6 +163,8 @@ async function start() {
   input.on('skill2', () => strike('leap'));
   input.on('skill3', () => strike('wave'));
   skills.follow(input);
+  const quests = preview ? null : new Quests(pipe, fx, hero, fight, input, canvas, camera);
+  quests?.enter(world);
   canvas.addEventListener('pointerdown', () => { document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
@@ -194,9 +197,11 @@ async function start() {
     kick.copy(combat.kick);
     U.uTime.value = t;
     U.uHero.value.copy(hero.pos);
+    quests?.update(dt, t);
     world.update(dt, t, hero.pos);
     shine(world.sky.live);
     aim();
+    quests?.talk.update();
     pipe.render(scene, fx, camera, focus);
   };
 
@@ -210,11 +215,13 @@ async function start() {
     lights = [];
     combat.clear();
     warnings.clear();
+    quests?.leave();
     world.dispose();
     world = await World.load(next, pipe);
     enter();
     props = await furnish();
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
+    quests?.enter(world);
     home = next.arrive;
     input.reset(); armed = false;
     focus.set(hero.pos.x, 0.8, hero.pos.z);
@@ -253,7 +260,7 @@ async function start() {
   if (still) {
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -293,7 +300,7 @@ async function start() {
 
   mixer.listen();
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, mixer, music, input, get map() { return world.map.id; } } });
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, mixer, music, input, quests, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false, drawn = 0;

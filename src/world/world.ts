@@ -19,14 +19,19 @@ export class World {
   readonly glow: THREE.Group;
   private fires: THREE.PointLight[];
   readonly sky: Sky;
+  /** How brightly each lamp burns, then each lantern: 1 is lit, 0 is dark. Quests change it. The lanterns' light on the ground is baked as one, so turn those up and down together. */
+  readonly lit: { value: number }[];
   private lampGlow: Pipeline['glows'] = [];
+  private glass: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = []; // lamp models that can go dark
   private blue = new THREE.PointLight(new THREE.Color(0.30, 0.50, 1.0), 95, 15, 1.8);
   private sunMap: THREE.DataTexture;
   private glowMap: THREE.DataTexture | null;
   /** 0 to 1 while the teleporter gathers itself for a jump. */
   charge = 0;
 
-  private constructor(readonly map: MapDef, pipe: Pipeline, A: Awaited<ReturnType<typeof loadAssets>>) {
+  private constructor(readonly map: MapDef, pipe: Pipeline, readonly assets: Awaited<ReturnType<typeof loadAssets>>) {
+    const A = assets;
+    this.lit = [...map.lamps, ...(map.lanterns ?? [])].map(() => ({ value: 1 }));
     this.sky = new Sky(map);
     const mood = this.sky.live;
     useLayout(map.layout);
@@ -44,8 +49,10 @@ export class World {
     const [x, z, w, d] = map.sunRect;
     U.uSunRect.value.set(x, z, 1 / w, 1 / d);
     this.solid.add(buildTerrain(A, map.bounds, map.ground, map.skin?.dress?.ground), ...map.build(A));
-    const reach = map.lampReach, at = [...map.lamps.map((l) => lampHead(l, reach)), ...(map.fires ?? []).map(([x, y, z]) => new THREE.Vector3(x, heightAt(x, z) + y, z))];
-    this.glow = buildFx(pipe, [...at, ...(map.lanterns ?? []).map((l) => lampHead(l, reach))], map.pools, mood.glimmer);
+    this.solid.traverse((o) => { if (o.userData.lamp !== undefined) this.glass[o.userData.lamp] = o as (typeof this.glass)[number]; });
+    const reach = map.lampReach, lanterns = map.lanterns ?? [], fires = (map.fires ?? []).map(([x, y, z]) => new THREE.Vector3(x, heightAt(x, z) + y, z));
+    const heads = map.lamps.map((l) => lampHead(l, reach)), at = [...heads, ...fires];
+    this.glow = buildFx(pipe, [...heads, ...lanterns.map((l) => lampHead(l, reach)), ...fires], map.pools, mood.glimmer, this.lit);
     if (map.air) this.glow.add(...map.air(A, pipe));
 
     const tp = new THREE.Vector3(TELEPORTER[0], heightAt(...TELEPORTER) + 1.5, TELEPORTER[1]);
@@ -81,7 +88,7 @@ export class World {
     U.uEdgeBack.value.copy(m.edgeBack);
     U.uAirlit.value.copy(m.airlit);
     U.uEmber.value.copy(m.ember);
-    U.uLantern.value.copy(m.lamp).multiplyScalar(m.lanternPower);
+    U.uLantern.value.copy(m.lamp).multiplyScalar(m.lanternPower * (this.lit[this.map.lamps.length]?.value ?? 1));
   }
 
   update(dt: number, t: number, hero: THREE.Vector3) {
@@ -89,8 +96,10 @@ export class World {
     this.shine();
     U.uCharge.value = this.charge;
     const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2), power = this.sky.live.lampPower;
-    for (const g of this.lampGlow) g.power = (0.035 * power) / this.map.mood.lampPower;
-    this.fires.forEach((l, i) => { l.color.copy(this.sky.live.lamp); l.intensity = power * (flick + 0.04 * Math.sin(t * 13 + i * 2)); });
+    const lamps = this.map.lamps.length, lit = (i: number) => (i < lamps ? this.lit[i].value : 1); // open fires never go out
+    this.lampGlow.forEach((g, i) => { g.power = (0.035 * power * lit(i)) / this.map.mood.lampPower; });
+    this.fires.forEach((l, i) => { l.color.copy(this.sky.live.lamp); l.intensity = lit(i) * power * (flick + 0.04 * Math.sin(t * 13 + i * 2)); });
+    this.glass.forEach((m, i) => { m.material.emissiveIntensity = 1.25 * this.lit[i].value; });
     this.blue.intensity = 95 * (0.94 + 0.06 * Math.sin(t * 3.1)) * (1 + 5 * this.charge * this.charge);
   }
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Action, Input, Source } from './input';
 
-const KEYS: Record<string, Action> = { Digit1: 'attack', Space: 'dodge', KeyQ: 'skill1', KeyE: 'skill2', KeyR: 'skill3' };
+const KEYS: Record<string, Action> = { Digit1: 'attack', Space: 'dodge', KeyQ: 'skill1', KeyE: 'skill2', KeyR: 'skill3', KeyT: 'interact' };
 
 /** Keyboard and mouse: WASD or arrows, click or hold to walk there, right button or 1 to attack toward the mouse. */
 export class Desktop implements Source {

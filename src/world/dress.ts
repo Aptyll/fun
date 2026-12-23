@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Assets, Kit } from './assets';
 import { block, edgeDist, heightAt, OUTLINE, pathDist, rng, TELEPORTER } from './layout';
+import { twin } from '../render/material';
 import { instanced, place, type Placement } from './scatter';
 
 /** x, z, facing */
@@ -10,6 +11,7 @@ export const lampHead = ([x, z, ry]: Lamp, [out, up]: [number, number] = [0.76, 
 /** Places hard props on a map: collects them by model, then draws each model in one go. */
 export class Dresser {
   readonly r: () => number;
+  private single: THREE.Mesh[] = [];
   private bag = new Map<Kit, Record<string, Placement[]>>();
 
   constructor(private A: Assets, seed: number) { this.r = rng(seed); }
@@ -81,9 +83,23 @@ export class Dresser {
     if (rad) block(x, z, rad);
   }
 
+  /** Road lamps, one mesh each, because every lamp can be lit or dark by itself: see `lit` in world.ts. */
+  lamps(lamps: Lamp[]) {
+    const { geo, mat } = this.A.machines;
+    lamps.forEach(([x, z, ry], i) => {
+      const m = new THREE.Mesh(geo.lamp, twin(mat));
+      m.applyMatrix4(place(x, heightAt(x, z) - 0.05, z, ry, 1.05));
+      m.castShadow = m.receiveShadow = true;
+      m.userData.lamp = i;
+      this.single.push(m);
+      block(x, z, 0.45);
+    });
+  }
+
   build(): THREE.Group {
     const root = new THREE.Group();
     for (const [k, b] of this.bag) for (const [n, list] of Object.entries(b)) root.add(instanced(k.geo[n], k.mat, list, { cell: 22 }));
+    if (this.single.length) root.add(...this.single);
     return root;
   }
 }
