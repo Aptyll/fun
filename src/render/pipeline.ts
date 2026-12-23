@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Mood } from '../maps/map';
 import { U } from './material';
 
 const FS_VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -47,6 +48,7 @@ const AIR = /* glsl */ `
 varying vec2 vUv; ${RECON}
 uniform sampler2D tColor, tAO, uNoise; uniform float uTime; uniform vec3 uCam; uniform vec2 uAOTexel; uniform vec3 uFocus;
 uniform vec4 uGlow[4]; uniform vec3 uGlowCol[4]; uniform float uAOOn;
+uniform vec3 uDeep, uPale, uWarm, uHaze;
 float linZ(vec2 uv){ return viewPos(uv).z; }
 float inscatter(vec3 ro, vec3 rd, vec3 c, float t){ // light scattered along the view ray from a point
   vec3 q = ro - c; float b = dot(rd,q), h = 1.0/sqrt(max(dot(q,q)-b*b, 0.25));
@@ -70,7 +72,7 @@ void main(){
   }
   // --- mist ---
   float along = dot(wp.xz-uFocus.xz, vec2(0.45,-0.9));
-  vec3 deep = vec3(0.155,0.120,0.165), pale = vec3(0.58,0.48,0.585), warm = vec3(0.60,0.42,0.42);
+  vec3 deep = uDeep, pale = uPale, warm = uWarm;
   // where the ray meets the mist sea far below, used for colour and for the backdrop
   float tSea = (uCam.y+64.0)/max(-rd.y, 0.02);
   vec2 sea = uCam.xz + rd.xz*min(tSea, 260.0);
@@ -114,7 +116,7 @@ void main(){
   }
   // thin ground haze lifts the far side of the plateau
   float haze = (1.0-exp(-max(0.0,t-30.0)*0.014))*0.22;
-  col = mix(col, vec3(0.33,0.23,0.24), haze*step(d,0.99999)*(1.0-f));
+  col = mix(col, uHaze, haze*step(d,0.99999)*(1.0-f));
   for (int i=0;i<4;i++) if (uGlow[i].w > 0.0) col += uGlowCol[i]*uGlow[i].w*inscatter(uCam, rd, uGlow[i].xyz, min(t, 90.0));
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -139,7 +141,7 @@ void main(){
 
 /** Filmic curve, split-tone grade, edge softness, vignette and grain. */
 const GRADE = /* glsl */ `
-varying vec2 vUv; uniform sampler2D tColor, tBloom; uniform float uTime, uExposure, uAspect; uniform vec2 uTexel;
+varying vec2 vUv; uniform sampler2D tColor, tBloom; uniform float uTime, uExposure, uAspect; uniform vec2 uTexel; uniform vec3 uShadowTint, uLightTint;
 vec3 film(vec3 x){ x=max(vec3(0.),x); return (x*(2.35*x+0.06))/(x*(2.2*x+0.62)+0.16); }
 float h12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 void main(){
@@ -158,9 +160,9 @@ void main(){
   float l = dot(c, vec3(0.2126,0.7152,0.0722));
   c = mix(vec3(l), c, 0.92);
   c *= l/(l+0.011); // toe: deep shade settles to near black
-  // violet shadows, amber lights
-  c += vec3(0.0035,0.0012,0.0065)*(1.0-smoothstep(0.0,0.30,l));
-  c *= mix(vec3(1.0), vec3(1.045,1.0,0.93), smoothstep(0.25,0.85,l));
+  // split tone: one colour settles into the shadows, another into the lights
+  c += uShadowTint*(1.0-smoothstep(0.0,0.30,l));
+  c *= mix(vec3(1.0), uLightTint, smoothstep(0.25,0.85,l));
   c = clamp(c, 0.0, 1.0);
   c = mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c));
   c += (h12(gl_FragCoord.xy + fract(uTime)*91.0)-0.5)*0.016;
@@ -191,15 +193,24 @@ export class Pipeline {
     this.mAir = pass(AIR, {
       ...recon(), tColor: { value: null }, tAO: { value: null }, uNoise: U.uNoise, uTime: U.uTime, uCam: { value: new THREE.Vector3() }, uAOOn: { value: 1 },
       uAOTexel: { value: new THREE.Vector2() }, uFocus: { value: new THREE.Vector3() },
+      uDeep: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uWarm: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() },
       uGlow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uGlowCol: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
     });
     this.mDown = pass(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
     this.mUp = pass(UP, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uGain: { value: 1 } });
     this.mUp.blending = THREE.AdditiveBlending;
     this.mUp.transparent = true;
-    this.mGrade = pass(GRADE, { tColor: { value: null }, tBloom: { value: null }, uTime: U.uTime, uExposure: { value: 1 }, uAspect: { value: 1 }, uTexel: { value: new THREE.Vector2() } });
+    this.mGrade = pass(GRADE, { tColor: { value: null }, tBloom: { value: null }, uTime: U.uTime, uExposure: { value: 1 }, uAspect: { value: 1 }, uTexel: { value: new THREE.Vector2() },
+      uShadowTint: { value: new THREE.Color() }, uLightTint: { value: new THREE.Color() } });
     this.quad.frustumCulled = false;
     this.qs.add(this.quad);
+  }
+
+  setMood(m: Mood) {
+    const a = this.mAir.uniforms, g = this.mGrade.uniforms;
+    a.uDeep.value = m.deep; a.uPale.value = m.pale; a.uWarm.value = m.warm; a.uHaze.value = m.haze;
+    g.uShadowTint.value = m.shadowTint; g.uLightTint.value = m.lightTint;
+    this.exposure = m.exposure;
   }
 
   setSize(w: number, h: number) {

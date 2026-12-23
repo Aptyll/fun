@@ -1,26 +1,17 @@
 import * as THREE from 'three';
 import { U, patch } from '../render/material';
 import type { Assets } from './assets';
-import { edgeDist, fbm2, heightAt, pathDist, smooth } from './layout';
+import { edgeDist, heightAt, pathDist, smooth } from './layout';
 import { buildPaving } from './paving';
 
-const MIN: [number, number] = [-66, -30], SIZE: [number, number] = [84, 58];
-const C = (h: string) => new THREE.Color(h);
-const STRAW = C('#9c7a4a'), RUST = C('#8a5a3a'), SOIL = C('#5a463f'), PATH = C('#76655c'), GOLD = C('#b3935a');
-
+/** minX, minZ, width, depth in metres */
+export type Rect = readonly [number, number, number, number];
 /** Broad painted colour of the ground; grass roots and prop bases sample the same map. */
-export function groundColor(x: number, z: number, out = new THREE.Color()): THREE.Color {
-  const a = fbm2(x * 0.16, z * 0.16, 21), b = fbm2(x * 0.42, z * 0.42, 31), p = pathDist(x, z), e = edgeDist(x, z);
-  out.copy(STRAW).lerp(RUST, smooth(0.42, 0.66, a)).lerp(GOLD, smooth(0.55, 0.75, b) * 0.55).lerp(SOIL, smooth(0.52, 0.28, b) * 0.65);
-  out.lerp(PATH, smooth(0.9, -0.5, p + (b - 0.5) * 1.6) * 0.85);
-  out.lerp(SOIL, smooth(1.6, 0.0, e) * 0.5);
-  return out;
-}
-
-function buildGroundMap() {
-  const W = 336, H = 232, d = new Uint16Array(W * H * 4), pd = new Uint16Array(W * H), c = new THREE.Color(), hf = THREE.DataUtils.toHalfFloat;
+export type GroundPaint = (x: number, z: number, out: THREE.Color) => THREE.Color;
+function buildGroundMap([minX, minZ, sx, sz]: Rect, groundColor: GroundPaint) {
+  const W = sx * 4, H = sz * 4, d = new Uint16Array(W * H * 4), pd = new Uint16Array(W * H), c = new THREE.Color(), hf = THREE.DataUtils.toHalfFloat;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const x = MIN[0] + ((i + 0.5) / W) * SIZE[0], z = MIN[1] + ((j + 0.5) / H) * SIZE[1], o = (j * W + i) * 4;
+    const x = minX + ((i + 0.5) / W) * sx, z = minZ + ((j + 0.5) / H) * sz, o = (j * W + i) * 4;
     groundColor(x, z, c);
     d[o] = hf(c.r); d[o + 1] = hf(c.g); d[o + 2] = hf(c.b); d[o + 3] = hf((heightAt(x, z) + 2) / 4);
     pd[j * W + i] = hf(pathDist(x, z));
@@ -33,18 +24,18 @@ function buildGroundMap() {
   p.minFilter = p.magFilter = THREE.LinearFilter;
   p.needsUpdate = true;
   U.uPathMap.value = p;
-  U.uGroundRect.value.set(MIN[0], MIN[1], 1 / SIZE[0], 1 / SIZE[1]);
+  U.uGroundRect.value.set(minX, minZ, 1 / sx, 1 / sz);
 }
 
-export function buildTerrain(A: Assets): THREE.Group {
-  const root = new THREE.Group();
-  buildGroundMap();
+export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint): THREE.Group {
+  const root = new THREE.Group(), [minX, minZ, sx, sz] = bounds;
+  buildGroundMap(bounds, paint);
   U.uGroundTex.value = A.ground;
 
-  const step = 0.4, nx = Math.round(SIZE[0] / step), nz = Math.round(SIZE[1] / step);
+  const step = 0.4, nx = Math.round(sx / step), nz = Math.round(sz / step);
   const pos: number[] = [], uv: number[] = [], idx: number[] = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const x = MIN[0] + i * step, z = MIN[1] + j * step, e = edgeDist(x, z);
+    const x = minX + i * step, z = minZ + j * step, e = edgeDist(x, z);
     if (e < -1.4) continue;
     id[j * (nx + 1) + i] = pos.length / 3;
     pos.push(x, heightAt(x, z) - smooth(0.5, -1.4, e) * 5, z);

@@ -1,14 +1,12 @@
 import * as THREE from 'three';
 import { Pipeline } from './render/pipeline';
 import { U } from './render/material';
+import { FIRST, MAPS } from './maps';
+import type { MapDef } from './maps/map';
 import { loadAssets } from './world/assets';
-import { heightAt, TELEPORTER } from './world/layout';
-import { SUN_RECT, sunMap } from './world/light';
-import { buildTerrain } from './world/terrain';
-import { buildFoliage, thinGrass } from './world/foliage';
-import { buildCanyon } from './world/canyon';
-import { buildProps, lampHead, LAMPS } from './world/props';
-import { buildFallingLeaves, buildFx } from './world/fx';
+import { TELEPORTER } from './world/layout';
+import { thinGrass } from './world/foliage';
+import { World } from './world/world';
 import { CombatFx } from './world/combatfx';
 import { FxPreview } from './dev/fxpreview';
 import { Music } from './audio/music';
@@ -28,35 +26,40 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0.42, 0.34, 0.42); // mist tone, so edges against the open drop blend without a dark outline
 const camera = new THREE.PerspectiveCamera(27, 1, 4, 240);
 const pipe = new Pipeline(renderer, 4);
 
-// --- light rig: low amber sun, violet sky fill, rust bounce from the ground
-const sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.72, 0.46), 5.8);
-const sunDir = new THREE.Vector3(0.62, 0.95, -0.12).normalize();
-U.uSunDir.value.copy(sunDir);
+// --- light rig, coloured by the map's mood
+const sun = new THREE.DirectionalLight(), sunDir = U.uSunDir.value, sky = new THREE.HemisphereLight();
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.05;
 sun.shadow.radius = 2.4;
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 });
-scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight(new THREE.Color(0.44, 0.42, 0.80), new THREE.Color(0.50, 0.23, 0.16), 0.72));
+scene.add(sun, sun.target, sky);
 
-function environment() {
+let envTarget: THREE.WebGLRenderTarget | undefined;
+/** Sets sun, sky and reflections for a map. */
+function light({ mood }: MapDef) {
+  sun.color.copy(mood.sun); sun.intensity = mood.sunPower;
+  sky.color.copy(mood.sky); sky.groundColor.copy(mood.bounce); sky.intensity = mood.skyPower;
+  scene.background = mood.backdrop; // mist tone, so edges against the open drop blend without a dark outline
   // soft gradient studio so metal has something to reflect
-  const s = new THREE.Scene();
-  s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
+  const s = new THREE.Scene(), ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide,
+    uniforms: { uLow: { value: mood.envLow }, uHigh: { value: mood.envHigh }, uSunCol: { value: mood.envSun }, uDir: { value: sunDir } },
     vertexShader: 'varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 p; void main(){ vec3 d=normalize(p); vec3 c=mix(vec3(.30,.13,.09),vec3(.42,.36,.62),smoothstep(-.25,.35,d.y));
-      c+=vec3(3.2,1.9,1.0)*pow(max(0.,dot(d,normalize(vec3(.62,.95,-.12)))),24.); c+=vec3(.7,.6,.9)*smoothstep(.55,.95,d.y); gl_FragColor=vec4(c,1.); }`,
-  })));
-  const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(s, 0.02).texture;
-  g.dispose();
-  return t;
+    fragmentShader: `varying vec3 p; uniform vec3 uLow, uHigh, uSunCol, uDir; void main(){ vec3 d=normalize(p); vec3 c=mix(uLow,uHigh,smoothstep(-.25,.35,d.y));
+      c+=uSunCol*pow(max(0.,dot(d,uDir)),24.); c+=vec3(.7,.6,.9)*smoothstep(.55,.95,d.y); gl_FragColor=vec4(c,1.); }`,
+  }));
+  s.add(ball);
+  const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(s, 0.02);
+  g.dispose(); ball.geometry.dispose(); ball.material.dispose();
+  envTarget?.dispose();
+  envTarget = t;
+  scene.environment = t.texture;
+  scene.environmentIntensity = mood.envPower;
 }
 
 const focus = new THREE.Vector3(), kick = new THREE.Vector3(); // kick: small camera push from hits
@@ -89,32 +92,16 @@ function resize() {
 }
 
 async function start() {
-  const A = await loadAssets();
-  U.uNoise.value = A.noise;
-  U.uSunMap.value = sunMap();
-  U.uSunRect.value.copy(SUN_RECT);
-  scene.environment = environment();
-  scene.environmentIntensity = 0.42;
-  scene.add(buildTerrain(A), buildProps(A), buildCanyon(A), buildFoliage(A), buildFallingLeaves());
-  const hero = new Hero(A, pipe);
+  const fx = new THREE.Scene();
+  let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
+  const enter = () => { light(world.map); scene.add(world.solid); fx.add(world.glow); };
+  enter();
+  const A = await loadAssets(world.map.skin), hero = new Hero(A, pipe), { spawn } = world.map;
+  hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);
-  const fx = buildFx(pipe);
   fx.add(hero.effects);
   const combat = new CombatFx(pipe, fx), preview = previewFx ? new FxPreview(A, scene, combat, hero) : null;
-
-  const tp = new THREE.Vector3(TELEPORTER[0], heightAt(...TELEPORTER) + 1.5, TELEPORTER[1]);
-  const blue = new THREE.PointLight(new THREE.Color(0.30, 0.50, 1.0), 95, 15, 1.8);
-  blue.position.copy(tp);
-  scene.add(blue);
-  pipe.glows.push({ pos: tp.clone().setY(tp.y + 0.8), color: new THREE.Color(0.20, 0.30, 0.95), power: 0.075 });
-  const lamps = LAMPS.map((l) => {
-    const p = new THREE.PointLight(new THREE.Color(1.0, 0.45, 0.15), 26, 9, 1.8);
-    p.position.copy(lampHead(l));
-    scene.add(p);
-    return p;
-  });
-  lamps.slice(0, 3).forEach((p) => pipe.glows.push({ pos: p.position, color: new THREE.Color(0.9, 0.34, 0.10), power: 0.035 }));
 
   resize();
   addEventListener('resize', resize);
@@ -172,18 +159,60 @@ async function start() {
     kick.copy(combat.kick);
     U.uTime.value = t;
     U.uHero.value.copy(hero.pos);
-    const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2);
-    lamps.forEach((l, i) => { l.intensity = 26 * (flick + 0.04 * Math.sin(t * 13 + i * 2)); });
-    blue.intensity = 95 * (0.94 + 0.06 * Math.sin(t * 3.1));
+    world.update(t);
     aim();
     pipe.render(scene, fx, camera, focus);
   };
 
-  const veil = document.querySelector('#veil')!;
+  // --- travel: stand on the teleporter until it fires, then step off it somewhere else
+  const veil = document.querySelector<HTMLElement>('#veil')!, sign = document.querySelector<HTMLElement>('#sign')!;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  let armed = true, travelling = false; // armed: the hero has been off the pad since the last jump
+  const travel = async (next: MapDef) => {
+    await loadAssets(next.skin); // download before letting go of the old map, so a lost connection leaves it standing
+    world.dispose();
+    world = await World.load(next, pipe);
+    enter();
+    hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
+    goal = null; held = false; armed = false;
+    focus.set(hero.pos.x, 0.8, hero.pos.z);
+  };
+  const jump = async () => {
+    const next = MAPS[world.map.leadsTo];
+    travelling = true;
+    sign.style.opacity = '0';
+    veil.textContent = next.loading;
+    veil.classList.remove('gone');
+    try {
+      await wait(450); // the veil closes first
+      await travel(next);
+      sign.textContent = next.name;
+      sign.style.opacity = '1';
+      setTimeout(() => { sign.style.opacity = '0'; }, 3200);
+    } catch (e) {
+      console.warn('Travel failed', e);
+      sign.textContent = 'The way is closed. Check your connection, then step on again.';
+      sign.style.opacity = '1';
+      armed = false;
+    }
+    world.charge = 0;
+    travelling = false;
+    veil.classList.add('gone');
+  };
+  const portal = (dt: number) => {
+    if (preview || world.map.leadsTo === world.map.id) return;
+    const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7;
+    if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
+    if (on && world.charge === 0) { sign.textContent = `To ${MAPS[world.map.leadsTo].name}`; sign.style.opacity = '1'; }
+    if (!on && armed && world.charge > 0) sign.style.opacity = '0';
+    world.charge = THREE.MathUtils.clamp(world.charge + (on ? dt / 1.5 : -dt * 2), 0, 1);
+    if (world.charge === 1) void jump();
+  };
+
   if (still) {
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, hero, healthBar, combat, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, combat, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -215,7 +244,7 @@ async function start() {
         },
       },
     });
-    veil.remove(); document.querySelector('#hint')!.remove();
+    veil.remove(); sign.remove(); document.querySelector('#hint')!.remove();
     document.documentElement.dataset.ready = '1';
     return;
   }
@@ -227,7 +256,11 @@ async function start() {
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false;
   const loop = (now: number) => {
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw);
-    last = now; t += dt;
+    last = now;
+    requestAnimationFrame(loop);
+    if (travelling) return;
+    t += dt;
+    portal(dt);
     hero.update(dt, t, preview?.steer(steer()) ?? steer());
     healthBar.update(dt, t);
     follow(dt);
@@ -244,7 +277,6 @@ async function start() {
       }
       acc = frames = 0;
     }
-    requestAnimationFrame(loop);
   };
   requestAnimationFrame((n) => { last = n; loop(n); veil.classList.add('gone'); });
   const hint = document.querySelector<HTMLElement>('#hint')!;

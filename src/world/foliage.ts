@@ -1,18 +1,16 @@
 import * as THREE from 'three';
 import { patch } from '../render/material';
 import type { Assets } from './assets';
-import { block, edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth } from './layout';
-import { CRACKS } from './paving';
-import { instanced, place, type Placement } from './scatter';
+import { rng, smooth } from './layout';
 
-const col = (h: string) => new THREE.Color(h);
+export const col = (h: string) => new THREE.Color(h);
 
-type Pad = [number, number, number, number, number];
-interface Palette { gap: THREE.Color; deep: THREE.Color; mid: THREE.Color; top: THREE.Color; accent: THREE.Color }
-const EMBER: Palette = { gap: col('#30120f'), deep: col('#8a2c12'), mid: col('#c94a15'), top: col('#ec742a'), accent: col('#f49a3c') };
-const YELLOW: Palette = { gap: col('#33190f'), deep: col('#8a4814'), mid: col('#cf8420'), top: col('#ecae42'), accent: col('#f8d072') };
+export type Pad = [number, number, number, number, number];
+export interface Palette { gap: THREE.Color; deep: THREE.Color; mid: THREE.Color; top: THREE.Color; accent: THREE.Color }
+export const EMBER: Palette = { gap: col('#30120f'), deep: col('#8a2c12'), mid: col('#c94a15'), top: col('#ec742a'), accent: col('#f49a3c') };
+export const YELLOW: Palette = { gap: col('#33190f'), deep: col('#8a4814'), mid: col('#cf8420'), top: col('#ecae42'), accent: col('#f8d072') };
 
-class Builder {
+export class Builder {
   p: number[] = []; n: number[] = []; c: number[] = []; s: number[] = []; h: number[] = []; uv: number[] = []; i: number[] = [];
   v(p: THREE.Vector3, n: THREE.Vector3, c: THREE.Color, sway: number, phase: number) {
     this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.c.push(c.r, c.g, c.b); this.s.push(sway); this.h.push(phase);
@@ -31,10 +29,10 @@ class Builder {
   }
 }
 
-const UP = new THREE.Vector3(0, 1, 0);
+export const UP = new THREE.Vector3(0, 1, 0);
 
 /** One pointed, creased leaf made of four triangles. */
-function leaf(b: Builder, at: THREE.Vector3, dir: THREE.Vector3, face: THREE.Vector3, L: number, W: number, shade: THREE.Vector3, c: THREE.Color, sway: number, ph: number) {
+export function leaf(b: Builder, at: THREE.Vector3, dir: THREE.Vector3, face: THREE.Vector3, L: number, W: number, shade: THREE.Vector3, c: THREE.Color, sway: number, ph: number) {
   const side = new THREE.Vector3().crossVectors(dir, face).normalize();
   const f = new THREE.Vector3().crossVectors(side, dir).normalize();
   const q = (l: number, w: number, up: number) => at.clone().addScaledVector(dir, l * L).addScaledVector(side, w * W).addScaledVector(f, up * W);
@@ -78,7 +76,7 @@ const SKY = [new THREE.Vector3(0, 1, 0), ...[0, 1, 2, 3, 4].map((i) => new THREE
  * A crown of leaf sprays. Each spray is one bent card carrying about 35 painted leaves (see tools/textures/make_leaves.py),
  * coloured by how much sky reaches it, so creases between clumps fall to near black.
  */
-function canopy(pads: Pad[], pal: Palette, seed: number, density: number, size: number): THREE.BufferGeometry {
+export function canopy(pads: Pad[], pal: Palette, seed: number, density: number, size: number): THREE.BufferGeometry {
   const b = new Builder(), r = rng(seed), lobes = cluster(pads, seed), core: number[] = [];
   const at = new THREE.Vector3(), d = new THREE.Vector3(), n = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), c = new THREE.Color();
   // solid dark hearts stop light leaking through; they sit well inside the leaves
@@ -138,7 +136,7 @@ function canopy(pads: Pad[], pal: Palette, seed: number, density: number, size: 
   return g;
 }
 
-function tuft(seed: number, blades: number, h: number, w: number, spread: number): THREE.BufferGeometry {
+export function tuft(seed: number, blades: number, h: number, w: number, spread: number): THREE.BufferGeometry {
   const b = new Builder(), r = rng(seed), root = new THREE.Color(0.62, 0.58, 0.58), white = new THREE.Color(1.25, 1.2, 1.1), n = new THREE.Vector3();
   for (let i = 0; i < blades; i++) {
     const a = r() * 6.28, q = Math.sqrt(r()) * spread, ox = Math.cos(a) * q, oz = Math.sin(a) * q;
@@ -159,7 +157,7 @@ function tuft(seed: number, blades: number, h: number, w: number, spread: number
 }
 
 /** Goldenrod style stalks: thin stems topped with a spray of tiny petals. */
-function flower(seed: number): THREE.BufferGeometry {
+export function flower(seed: number): THREE.BufferGeometry {
   const b = new Builder(), r = rng(seed), stem = col('#8a6a34');
   for (let i = 0; i < 4; i++) {
     const a = r() * 6.28, ox = Math.cos(a) * 0.12, oz = Math.sin(a) * 0.12, h = 0.65 + r() * 0.45, lx = Math.cos(a) * 0.16, lz = Math.sin(a) * 0.16, ph = r() * 6;
@@ -176,131 +174,44 @@ function flower(seed: number): THREE.BufferGeometry {
   return b.geo();
 }
 
-export interface TreeSpot { k: 'treeA' | 'treeB' | 'treeC'; x: number; z: number; s: number; ry: number; y?: number; yellow?: boolean }
-export const TREES: TreeSpot[] = [
-  // framing trees around the teleporter clearing
-  { k: 'treeA', x: -5.8, z: -5.6, s: 1.0, ry: 0.4 },
-  { k: 'treeB', x: -0.6, z: 9.6, s: 0.9, ry: 2.2 }, { k: 'treeA', x: 5.2, z: 12.2, s: 0.86, ry: 1.2 }, { k: 'treeB', x: -7.5, z: 12.4, s: 0.95, ry: 4.4 },
-  { k: 'treeB', x: -11.8, z: -11.2, s: 1.05, ry: 5.2, yellow: true }, { k: 'treeC', x: -1.6, z: -10.6, s: 1.1, ry: 0.2, yellow: true },
-  // along the road west
-  { k: 'treeA', x: -19, z: -3.6, s: 0.95, ry: 3.4 }, { k: 'treeB', x: -22.8, z: 12.4, s: 1.0, ry: 0.9 }, { k: 'treeC', x: -14.6, z: 9.8, s: 1.1, ry: 1.7, yellow: true },
-  { k: 'treeA', x: -30, z: 14.6, s: 1.05, ry: 2.6 }, { k: 'treeB', x: -39, z: 14, s: 1.0, ry: 5.6 }, { k: 'treeB', x: -25.4, z: -5.4, s: 0.9, ry: 1.3 },
-  { k: 'treeA', x: -40.5, z: -9.2, s: 1.1, ry: 0.3 }, { k: 'treeB', x: -49, z: -10, s: 1.0, ry: 2.2, yellow: true }, { k: 'treeA', x: -51.4, z: 2, s: 0.9, ry: 4.1 },
-  { k: 'treeC', x: -45, z: 0.4, s: 1.2, ry: 0.7 }, { k: 'treeB', x: -50, z: 16.2, s: 1.1, ry: 3.7 }, { k: 'treeC', x: -34, z: -13.4, s: 1.2, ry: 1.9 },
-  // along the rims
-  { k: 'treeB', x: -20, z: -16.4, s: 0.9, ry: 1.1 }, { k: 'treeC', x: -7.2, z: 17.8, s: 1.2, ry: 0 }, { k: 'treeB', x: -16, z: 17.6, s: 0.95, ry: 2.9 },
-];
-
-/** Loose leaves lying on stone and soil, thickest under the canopies. */
-function litter(): THREE.Group {
-  const b = new Builder();
-  leaf(b, new THREE.Vector3(-0.5, 0, 0), new THREE.Vector3(1, 0, 0), UP, 1, 0.6, UP, new THREE.Color(1, 1, 1), 0, 0);
-  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
-  const r = rng(333), out: Placement[] = [];
-  for (let i = 0; i < 15000; i++) {
-    const near = r() < 0.6, t = TREES[Math.floor(r() * TREES.length)], a = r() * 6.28, q = Math.pow(r(), 0.7) * 5.5;
-    const x = near ? t.x + Math.cos(a) * q : -61 + r() * 74, z = near ? t.z + Math.sin(a) * q : -24 + r() * 46, p = pathDist(x, z);
-    if (edgeDist(x, z) < 0.3 || (!near && r() > (p < 0.6 ? 0.75 : 0.3))) continue;
-    // drifts gather along the paving edges
-    if (p < -1.2 && r() < 0.55) continue;
-    const c = EMBER.deep.clone().lerp(near && t.yellow ? YELLOW.top : EMBER.top, r()).multiplyScalar(0.7 + r() * 0.4);
-    out.push({ m: place(x, heightAt(x, z) + (p < 0 ? 0.10 : 0.05) + r() * 0.02, z, r() * 6.28, 0.13 + r() * 0.11, (r() - 0.5) * 0.6, (r() - 0.5) * 0.6), c });
-  }
-  return instanced(b.geo(), mat, out, { cast: false });
-}
-
 /** Random order lets slower machines draw a fraction of each tile without visible gaps. */
-function shuffle<T>(a: T[], r: () => number): T[] {
+export function shuffle<T>(a: T[], r: () => number): T[] {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
 const grassTiles: THREE.InstancedMesh[] = [];
-function tagged(g: THREE.Group) { grassTiles.push(...(g.children as THREE.InstancedMesh[])); return g; }
-export const thinGrass = (keep: number) => grassTiles.forEach((m) => { m.count = Math.ceil(m.count * keep); });
-
-export function buildFoliage(A: Assets): THREE.Group {
-  const root = new THREE.Group();
-  // normals are authored for soft shading over whole clumps, so back faces must not flip them
-  const softNormals = (m: THREE.MeshStandardMaterial, map = '') => {
-    const base = m.onBeforeCompile;
-    m.onBeforeCompile = (s, q) => {
-      base.call(m, s, q);
-      s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
-      if (map) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', map);
-    };
-    return m;
-  };
-  const petalMat = softNormals(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }), { wind: 'leaf', translucent: 0.34 }));
-  // alpha is a distance field: coverage gives each tiny leaf an antialiased edge without sorting
-  const leafMat = softNormals(patch(new THREE.MeshStandardMaterial({ map: A.leaves, vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true }), {
-    wind: 'leaf', translucent: 0.3, keep: 'fract(vKeep + textureLod(map, vMapUv, 0.0).g)',
-  }), /* glsl */ `
-    vec4 spray = texture2D(map, vMapUv);
-    diffuseColor.a = spray.a;
-    // painted light, deeper red low in the spray, and a slight hue drift from leaf to leaf
-    float tone = spray.r*1.55 * mix(0.62, 1.08, spray.b);
-    diffuseColor.rgb *= tone * mix(vec3(1.0, 0.72, 0.6), vec3(1.0), smoothstep(0.2, 0.75, tone)) * mix(vec3(0.94, 0.84, 0.8), vec3(1.05, 1.08, 1.06), spray.g);`);
-
-  for (const k of ['treeA', 'treeB', 'treeC'] as const) {
-    const spots = TREES.filter((t) => t.k === k);
-    const at = (t: TreeSpot): Placement => ({ m: place(t.x, (t.y ?? heightAt(t.x, t.z)) - 0.05, t.z, t.ry, t.s) });
-    root.add(instanced(A.trees.geo[k], A.trees.mat, spots.map(at), { cell: 24 }));
-    for (const y of [false, true]) {
-      const list = spots.filter((t) => !!t.yellow === y).map(at);
-      if (!list.length) continue;
-      const crown = canopy(A.pads[k], y ? YELLOW : EMBER, 11, 40, 0.62), group = instanced(crown, leafMat, list, { cell: 24 });
-      for (const m of group.children) {
-        m.onBeforeShadow = () => crown.setDrawRange(0, crown.userData.shadowCount);
-        m.onAfterShadow = () => crown.setDrawRange(0, Infinity);
-      }
-      root.add(group);
-    }
-    for (const t of spots) block(t.x, t.z, (k === 'treeA' ? 1.15 : k === 'treeB' ? 0.85 : 0.6) * t.s);
-  }
-
-  root.add(litter());
-
-  // low yellow shrubs hug the path and the drop
-  const r = rng(900), shrubs: Placement[][] = [[], [], []];
-  const shrubGeo = [
-    canopy([[0, 0.18, 0, 0.75, 0.38], [0.6, 0.12, 0.25, 0.5, 0.3], [-0.5, 0.14, 0.3, 0.52, 0.3]], YELLOW, 21, 42, 0.52),
-    canopy([[0, 0.2, 0, 0.6, 0.42], [0.45, 0.1, -0.3, 0.42, 0.28]], YELLOW, 22, 42, 0.5),
-    canopy([[0, 0.25, 0, 0.62, 0.5], [-0.5, 0.15, 0.1, 0.45, 0.34], [0.4, 0.15, 0.35, 0.4, 0.3]], EMBER, 23, 42, 0.54),
-  ];
-  for (let i = 0; i < 6000; i++) {
-    const x = -62 + r() * 76, z = -25 + r() * 49, e = edgeDist(x, z), p = pathDist(x, z);
-    if (e < 0.7 || p < 0.45) continue;
-    const want = smooth(0.56, 0.74, fbm2(x * 0.3, z * 0.3, 55)) * 0.55 + smooth(2.4, 0.6, e) * 0.12 + smooth(2.0, 0.5, p) * 0.10;
-    if (r() > want * 0.62) continue;
-    shrubs[r() < 0.45 ? 0 : r() < 0.72 ? 1 : 2].push({ m: place(x, heightAt(x, z) - 0.05, z, r() * 6.28, 0.75 + r() * 0.6) });
-  }
-  for (const [x, z, s, k] of [[4.6, 2.6, 1.25, 0], [5.8, 1.7, 1.1, 1], [3.2, 3.8, 1.3, 0], [2.0, 4.6, 1.1, 1], [6.6, 3.0, 1.0, 0], [0.9, -3.9, 1.1, 0], [2.4, -4.6, 1.0, 1], [-1.0, -3.4, 0.9, 1]] as const)
-    shrubs[k].push({ m: place(x, heightAt(x, z) - 0.05, z, x * 7, s) });
-  shrubGeo.forEach((g, i) => root.add(instanced(g, leafMat, shrubs[i])));
-
-  // grass
-  const grassMat = softNormals(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { wind: 'grass', translucent: 0.2 }));
-  const geos = [tuft(1, 9, 0.5, 0.05, 0.24), tuft(2, 8, 0.72, 0.045, 0.2), tuft(3, 10, 0.34, 0.05, 0.28)], lists: Placement[][] = [[], [], []];
-  const fl: Placement[] = [], flG = flower(5);
-  const c1 = col('#ab8248'), c2 = col('#96683a'), c3 = col('#c9a866'), c4 = col('#6f5a40');
-  for (let x = -62; x < 15; x += 0.27) for (let z = -25; z < 23; z += 0.27) {
-    const wx = x + (r() - 0.5) * 0.3, wz = z + (r() - 0.5) * 0.3, e = edgeDist(wx, wz);
-    if (e < 0.25) continue;
-    const p = pathDist(wx, wz), n = fbm2(wx * 0.35, wz * 0.35, 61);
-    const dens = smooth(-0.7, 1.3, p + (n - 0.5) * 2.2) * (0.42 + 0.75 * smooth(0.36, 0.6, n));
-    if (r() > dens) continue;
-    const tall = smooth(0.8, 3.2, p) * smooth(0.4, 0.62, n), k = r() < tall * 0.8 ? 1 : r() < 0.45 ? 2 : 0;
-    const v = fbm2(wx * 0.2, wz * 0.2, 71), c = c1.clone().lerp(c2, smooth(0.45, 0.65, v)).lerp(c3, smooth(0.5, 0.3, v) * 0.8).lerp(c4, r() * 0.3).multiplyScalar(0.85 + r() * 0.3);
-    lists[k].push({ m: place(wx, heightAt(wx, wz) - 0.03, wz, r() * 6.28, 0.8 + r() * 0.55), c });
-    if (r() < 0.05 * smooth(0.5, 0.7, noise2(wx * 0.4, wz * 0.4, 81)) + 0.004 * tall) fl.push({ m: place(wx, heightAt(wx, wz), wz, r() * 6.28, 0.8 + r() * 0.5) });
-  }
-  // sprigs rooted in the paving joints
-  const sprig: Placement[] = CRACKS.map(([x, z, s]) => {
-    const c = c2.clone().lerp(c3, r() * 0.7).lerp(c4, r() * 0.4).multiplyScalar(0.8 + r() * 0.3);
-    return { m: place(x, heightAt(x, z), z, r() * 6.28, s), c };
-  });
-  root.add(tagged(instanced(tuft(4, 7, 0.24, 0.032, 0.09), grassMat, shuffle(sprig, r), { cell: 12, cast: false })));
-  geos.forEach((g, i) => root.add(tagged(instanced(g, grassMat, shuffle(lists[i], r), { cell: 12, cast: false }))));
-  root.add(instanced(flG, petalMat, fl, { cast: false }));
-  return root;
+let grassKept = 1;
+/** Marks grass that slower machines may draw less of. */
+export function tagged(g: THREE.Group) {
+  const tiles = g.children as THREE.InstancedMesh[];
+  tiles.forEach((m) => { m.count = Math.ceil(m.count * grassKept); });
+  grassTiles.push(...tiles);
+  return g;
 }
+export const thinGrass = (keep: number) => { grassKept *= keep; grassTiles.forEach((m) => { m.count = Math.ceil(m.count * keep); }); };
+export const forgetGrass = () => { grassTiles.length = 0; };
+
+// normals are authored for soft shading over whole clumps, so back faces must not flip them
+const softNormals = (m: THREE.MeshStandardMaterial, map = '') => {
+  const base = m.onBeforeCompile;
+  m.onBeforeCompile = (s, q) => {
+    base.call(m, s, q);
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+    if (map) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', map);
+  };
+  return m;
+};
+
+export const petalMaterial = () => softNormals(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }), { wind: 'leaf', translucent: 0.34 }));
+
+// alpha is a distance field: coverage gives each tiny leaf an antialiased edge without sorting
+export const leafMaterial = (A: Assets) => softNormals(patch(new THREE.MeshStandardMaterial({ map: A.leaves, vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true }), {
+  wind: 'leaf', translucent: 0.3, keep: 'fract(vKeep + textureLod(map, vMapUv, 0.0).g)',
+}), /* glsl */ `
+  vec4 spray = texture2D(map, vMapUv);
+  diffuseColor.a = spray.a;
+  // painted light, deeper red low in the spray, and a slight hue drift from leaf to leaf
+  float tone = spray.r*1.55 * mix(0.62, 1.08, spray.b);
+  diffuseColor.rgb *= tone * mix(vec3(1.0, 0.72, 0.6), vec3(1.0), smoothstep(0.2, 0.75, tone)) * mix(vec3(0.94, 0.84, 0.8), vec3(1.05, 1.08, 1.06), spray.g);`);
+
+export const grassMaterial = () => softNormals(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { wind: 'grass', translucent: 0.2 }));

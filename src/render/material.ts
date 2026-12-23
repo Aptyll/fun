@@ -12,6 +12,9 @@ export const U = {
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uPathMap: { value: null as THREE.Texture | null }, // distance to paving in metres, same rectangle as uGroundMap
   uGroundTex: { value: null as THREE.Texture | null },
+  uCharge: { value: 0 }, // teleporter gathering for a jump, 0 to 1
+  uThrough: { value: new THREE.Color() }, // set per map, see Mood in src/maps/map.ts
+  uRimTint: { value: new THREE.Color() },
 };
 
 export interface PatchOptions {
@@ -80,7 +83,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos; uniform float uTime; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
-        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero; float sunlit = 1.0;
+        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint; float sunlit = 1.0;
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${o.fragHead ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -120,12 +123,12 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         ${o.translucent ? `{
           vec3 V = normalize(cameraPosition - vWPos);
           float back = pow(clamp(dot(-V, uSunDir)*0.5 + 0.62, 0.0, 1.0), 2.0);
-          outgoingLight += diffuseColor.rgb * vec3(1.25,0.72,0.36) * back * ${o.translucent.toFixed(2)};
+          outgoingLight += diffuseColor.rgb * uThrough * back * ${o.translucent.toFixed(2)};
         }` : ''}
         ${o.rim ? `{
           float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
           vec3 wn = inverseTransformDirection(normal, viewMatrix);
-          outgoingLight += (diffuseColor.rgb*0.7+0.12) * vec3(1.0,0.80,0.66) * fr * smoothstep(-0.3,0.8,wn.y) * ${o.rim.toFixed(2)};
+          outgoingLight += (diffuseColor.rgb*0.7+0.12) * uRimTint * fr * smoothstep(-0.3,0.8,wn.y) * ${o.rim.toFixed(2)};
         }` : ''}
         ${o.hero ? `{
           // sun-side edge in warm light, a faint violet one opposite
