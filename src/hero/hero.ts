@@ -35,6 +35,7 @@ import { Payback } from './payback';
 import { Touches } from './touch';
 import { Watchfire } from './watchfire';
 import { Worn, type Sheet } from './worn';
+import { Silhouette } from './silhouette';
 
 const SAFE = 0.42; // clip seconds of a dodge in which blows pass through
 const OUT = 0.44; // clip seconds of a dodge after which he may run or strike: just past the safe part
@@ -48,6 +49,7 @@ export class Hero implements Fighter {
   readonly radius = 0.35; readonly height = 1.9; readonly weight = 1;
   readonly root = new THREE.Group();
   readonly effects = new THREE.Group();
+  readonly silhouette: Silhouette;
   readonly pos = new THREE.Vector3(-1.2, 0, 1.0);
   readonly vel = new THREE.Vector3();
   readonly stats = new Stats({ ...HERO_BASE, ...CLASS.base });
@@ -202,6 +204,8 @@ export class Hero implements Fighter {
     const sheets = Object.fromEntries(Object.keys(tune).map((name) => [name, sheet(name, A.hero.geo[name], steel, A.rig.cloth[name])]));
     for (const { cloth } of Object.values(sheets)) this.root.add(cloth.mesh);
     this.worn = new Worn(pipe, this.root, this.rig, { plates, sheets }, { body: skinned, sheet, treat: (m) => { struckFlash(m, this.struck); } });
+    this.silhouette = new Silhouette([body, this.sword, sheets.cape.cloth.mesh]);
+    this.root.add(this.silhouette.group);
     this.trail = new SwordTrail(pipe);
     this.fire = new SpiritFire(pipe);
     this.waves = new EmberWave(pipe, this.combat.fx);
