@@ -1,7 +1,7 @@
 import './theme';
 import css from './hud.css?inline'; // as text, because a strict host allows no style files
 import { onSetting, settings } from '../game/settings';
-import { ABILITIES, type Ability } from '../hero/forms';
+import type { Ability, AbilityInfo, Role } from '../hero/forms';
 import type { Hero } from '../hero/hero';
 import type { Move } from '../hero/moves';
 import { keyName, keys } from '../input/bindings';
@@ -23,17 +23,17 @@ export interface Slot {
   name: string;
   does: string;
 }
-type Known = Pick<Slot, 'icon' | 'does'>;
-const WHAT: Record<Ability, Known> = {
-  whirl: { icon: 'around', does: 'Strikes everything around you.' },
-  leap: { icon: 'arrive', does: 'Jump to where you aim and strike as you land.' },
-  wave: { icon: 'ahead', does: 'Sends fire straight ahead, through every enemy in its way.' },
-  guard: { icon: 'guard', does: 'Catches blows for a moment and answers with fire.' },
-  star: { icon: 'call', does: 'Calls down a star where you aim. It lands after a moment.' },
-  roll: { icon: 'dodge', does: 'Out of the way. Blows pass through you at first.' },
+/** What each role does, for the words under the mouse. */
+const DOES: Record<Role, string> = {
+  around: 'Strikes everything around you.',
+  arrive: 'Jump to where you aim and strike as you land.',
+  ahead: 'Sends fire straight ahead, through every enemy in its way.',
+  guard: 'Catches blows for a moment and answers with fire.',
+  call: 'Calls down a star where you aim. It lands after a moment.',
+  dodge: 'Out of the way. Blows pass through you at first.',
 };
-/** The hero's abilities in the order of their keys, the dodge last. */
-export const slots = (): Slot[] => ABILITIES.map(({ move, name }, i) => ({ move, name, use: move === 'roll' ? 'dodge' : `skill${i + 1}` as Action, ...WHAT[move] }));
+/** A class's abilities in the order of their keys, the dodge last. Pictures go by role until a class brings its own. */
+export const slots = (list: AbilityInfo[]): Slot[] => list.map(({ move, name, role }, i) => ({ move, name, icon: role, does: DOES[role], use: role === 'dodge' ? 'dodge' : `skill${i + 1}` as Action }));
 
 /** Places in the frame, in pixels from its top left. The same numbers are in tools/blender/hud.py. */
 const L = { w: 820, h: 184, orb: [132, 104, 52], slots: [218, 57, 54, 9, 14], rail: 46 } as const;
@@ -213,7 +213,7 @@ export class Hud {
     if (i === 100) return `<b>Health</b><span>${Math.ceil(health.current)} of ${Math.round(health.max)}</span>`;
     if (i === 101) return `<b>Energy</b>Pays for abilities. Landing attacks brings it back faster.<br><span>${Math.floor(energy.current)} of ${energy.max}</span>`;
     if (i === 102) { const x = forms.experience; return `<b>Level ${forms.level}</b>${x ? `Each level brings a new ability or a choice of form.<br><span>${Math.floor(x.have)} of ${x.need} experience</span>` : 'The highest there is.'}`; }
-    const { slot } = this.places[i], form = ABILITIES.find((a) => a.move === slot.move)?.forms.find((f) => f.id === forms.of(slot.move as Ability)), cost = energy.cost(slot.move), wait = hero.lasts(slot.move);
+    const { slot } = this.places[i], form = forms.list.find((a) => a.move === slot.move)?.forms.find((f) => f.id === forms.of(slot.move as Ability)), cost = energy.cost(slot.move), wait = hero.lasts(slot.move);
     return `<b>${form?.name ?? slot.name}</b>${slot.does}${form ? ` ${form.does}` : ''}<br><span>${forms.knows(slot.move) ? `${cost ? `${cost} energy` : 'No energy'}, ready after ${wait.toFixed(wait < 10 ? 1 : 0).replace('.0', '')} s` : `Comes at level ${forms.levelOf(slot.move)}`}</span>`;
   }
 }

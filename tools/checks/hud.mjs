@@ -42,7 +42,7 @@ export default {
     if (Math.abs(three - one) > 0.5) return `Hitting three at once brought ${three.toFixed(1)}, hitting one ${one.toFixed(1)}`;
   },
   'every level brings something, and the count matches what has opened': () => {
-    const { Forms } = { Forms: fun.hero.forms.constructor }, f = new Forms();
+    const own = fun.hero.forms, f = new own.constructor(own.list);
     let last = 1, had = f.spare, knew = ['guard', 'star'].filter((m) => f.knows(m)).length;
     if (f.level !== 1) return `A new hero is level ${f.level}`;
     for (let i = 0; i < 400 && f.experience; i++) {

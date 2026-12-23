@@ -1,3 +1,4 @@
+import { own } from '../classes/who';
 import type { Hidden } from '../maps/map';
 import { HIDDEN, PLACES } from '../story/lines';
 import { busy } from './screens';
@@ -7,7 +8,7 @@ const CSS = `
   font: italic 500 20px/1.45 Georgia, serif; letter-spacing: .02em; text-align: center; text-wrap: balance;
   text-shadow: 0 1px 3px #000, 0 2px 14px #000c; transition: opacity .8s; pointer-events: none; }
 `;
-const KEY = 'story-seen', FADE = 0.8;
+const KEY = own('story-seen'), FADE = 0.8;
 
 const seen = new Set<string>(); // shown before, or waiting its turn
 if (!new URLSearchParams(location.search).has('story')) {

@@ -1,3 +1,4 @@
+import { roleOf } from '../classes/classes';
 import * as THREE from 'three';
 import type { Combat, Fighter } from '../game/combat';
 import { floorAt } from '../game/ground';
@@ -54,11 +55,11 @@ export class Powers {
       }
     });
     fight.on('swing', ({ move, at, heading }) => {
-      if ((closes(move) || move === 'leap') && this.has.wave) {
+      if ((closes(move) || roleOf(move) === 'arrive') && this.has.wave) {
         const way = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
         this.waves.push({ at: at.clone(), way, left: POWER.wave.range, damage: POWER.wave.damage * this.has.wave, struck: new Set() });
       }
-      if (move === 'whirl' && this.has.gather) {
+      if (roleOf(move) === 'around' && this.has.gather) {
         fx.nova(hero.pos.clone(), POWER.gather.range * 0.8);
         for (const f of fight.within('enemy', hero.pos, POWER.gather.range)) {
           const d = Math.hypot(f.pos.x - hero.pos.x, f.pos.z - hero.pos.z);
