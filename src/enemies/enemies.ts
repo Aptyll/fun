@@ -51,6 +51,8 @@ export interface Encounter {
   /** A sealed chest that opens once everyone here is beaten, by its id. */
   opens?: string;
   waves: Spot[][];
+  /** Seconds of quiet before the last wave: it waits until everyone else is beaten, so the hero can breathe, wins back some health and knows that something is coming. */
+  breath?: number;
 }
 export interface Spot { kind: Kind; x: number; z: number; /** Stronger, with a power: this one, or any that suits it. */ elite?: boolean; power?: PowerName; noLoot?: boolean }
 
@@ -61,12 +63,13 @@ const CLOSE = 14; // metres from where the hero starts: these fights must stand 
 const REST = 240; // seconds until a beaten fight fills again, once the hero is far away
 const PACK = 4; // from so many enemies on, a fight may bring forth an elite that is not planned
 const CHANCE = { first: 0.3, again: 0.65 }; // of that, on the first visit and when the place has filled again
-const SCARS = 0.5; // share of its wounds an enemy mends after the hero fell, so every try counts. It mends all of them when he runs
+const SCARS = [0.5, 0.25, 0]; // share of its wounds an enemy mends after the hero's first, second and any later fall in this fight, so every try counts and nobody is stuck for ever. It mends all of them when he runs
+const MERCY = 0.25; // share of the hero's full health that a fight's quiet moment gives back
 const LAST = 0.3; // seconds of slower time when the player fells the last of a group
 const LITTER = 6; // so many beaten enemies lie about at most: before one more, the oldest sinks
 const CLIMB = 2; // levels it can gain that way, so a long stay on one map does not run away
 
-interface Fight { plan: Encounter; level: number; /** Its level on the first visit. */ first: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number; /** `company` when it woke. */ company: number }
+interface Fight { plan: Encounter; level: number; /** Its level on the first visit. */ first: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number; /** When its quiet moment ends, 0 before it. */ quiet: number; /** How often the hero fell here. */ falls: number; /** `company` when it woke. */ company: number }
 
 /** All enemies of the current map: places them, wakes them in waves and shares out turns to attack. */
 export class Enemies {
@@ -116,7 +119,7 @@ export class Enemies {
       turn: (e, lands, flies) => this.turn(e, lands, flies),
       join: (e, beside) => { this.add(e); const f = this.fights.find((f) => f.waves.some((w) => w.includes(beside))); if (f) { e.brace(f.company); f.waves.find((w) => w.includes(beside))!.push(e); } },
     };
-    fight.on('death', (h) => { if (h.target === hero) this.fell = true; });
+    fight.on('death', (h) => { if (h.target !== hero) return; this.fell = true; for (const f of this.fights) if (f.on) f.falls++; });
     fight.on('death', ({ target, from, lingering }) => { // the last of a group falls: the moment lasts a little longer
       const f = this.fights.find((f) => f.waves.some((w) => w.includes(target as Enemy))), all = f?.waves.flat();
       if (all && all.length > 2 && !lingering && from?.side !== 'ally' && all.every((e) => e.health.dead)) fight.linger(LAST);
@@ -200,7 +203,7 @@ export class Enemies {
     const risen = !all.some((s) => s.elite) && all.length >= PACK && level > 1 && this.luck() < (again ? CHANCE.again : CHANCE.first) ? late[Math.floor(this.luck() * late.length)] : null;
     const rank = (s: Spot, w: Spot[]) => (s.elite || s === risen ? { level, elite: true, power: (!again && s.power) || pickPower(s.kind, w.length < 2, this.luck) } : { level, elite: false });
     const waves = plan.waves.map((w) => w.map((s) => this.spawn(s.kind, s.x, s.z, rank(s, w), s.noLoot)));
-    return { plan, level, first, wave: 0, waves, on: false, since: 0, done: 0, company: 0 };
+    return { plan, level, first, wave: 0, waves, on: false, since: 0, done: 0, quiet: 0, falls: 0, company: 0 };
   }
 
   /** Puts one enemy into the world, asleep. */
@@ -260,7 +263,15 @@ export class Enemies {
   }
 
   /** The hero got away or fell: whoever still stands goes home. Beaten enemies stay beaten. */
-  private rest(f: Fight) { f.on = false; for (const e of f.waves.flat()) { this.stands(e, true); e.calm(this.fell ? SCARS : 1); } }
+  private rest(f: Fight) { f.on = false; f.quiet = 0; for (const e of f.waves.flat()) { this.stands(e, true); e.calm(this.fell ? SCARS[Math.min(Math.max(1, f.falls), SCARS.length) - 1] : 1); } }
+
+  /** The quiet moment gives the hero some health, as a boss does between its parts. */
+  private mend() {
+    const { hero, arena } = this;
+    if (hero.down || hero.health.ratio > 0.995) return;
+    hero.health.heal(hero.health.max * MERCY);
+    arena.fx.mend(hero.pos.clone().setY(hero.pos.y + 0.2), hero.pos.clone().setY(hero.pos.y + 1.1));
+  }
 
   /** Whether a sleeper can be struck. Those awake decide for themselves. */
   private stands(e: Enemy, yes: boolean) { if (e.asleep && !e.health.dead) yes ? this.arena.fight.fighters.add(e) : this.arena.fight.fighters.delete(e); }
@@ -281,8 +292,10 @@ export class Enemies {
       return;
     }
     if (d > FORGET) { this.rest(f); return; }
-    const last = f.wave === f.waves.length - 1, alive = left(last ? f.waves.flat() : now);
-    if (!alive.length || (!last && alive.length === 1 && now.length > 2)) { // the next wave overlaps the last of this one
+    const last = f.wave === f.waves.length - 1, { breath = 0 } = f.plan, pause = breath > 0 && f.wave === f.waves.length - 2, alive = left(last ? f.waves.flat() : pause ? f.waves.slice(0, f.wave + 1).flat() : now);
+    if (!alive.length || (!last && !pause && alive.length === 1 && now.length > 2)) { // the next wave overlaps the last of this one
+      if (pause && !f.quiet) { f.quiet = arena.time + breath; this.mend(); }
+      if (pause && arena.time < f.quiet) return;
       f.wave++;
       if (last) { f.done = arena.time; f.on = false; this.onBeaten(f.plan); } else this.stir(f);
     } else for (const e of f.waves.slice(f.wave + 1).flat()) if (!e.asleep && e.hunting) { f.wave = f.waves.findIndex((w) => w.includes(e)); this.stir(f); break; }

@@ -14,6 +14,7 @@ outline, and the line runs out with the seconds that are left.
 - **Pressing on heals:** breaking a balance gives back 5% of full health, beating a small enemy 3%, a big one 5%, an elite 10%.
 - **Open:** it takes 30% more damage, unless its own rules say more. Blows don't wear it meanwhile.
 - **No standing locks:** each break makes the next one a quarter harder, up to about twice. After three seconds without a blow it finds its feet again (a boss after four, and slowly).
+- **Under cover:** `balance.takes` scales what wears off. A Dunedelver under the sand takes 0.4 of it, and 1.1 while the ground trembles (`GRIP`).
 - **Not from gear or level:** a stronger hero kills faster but does not break faster, so the rhythm stays the same all the way.
 
 | Who | Takes | Open for |

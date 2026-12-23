@@ -9,13 +9,14 @@ export const ENCOUNTERS: Encounter[] = [
   // behind the ship, for those who look; west of its sails, which would hide the fight from the camera
   { at: [-22.4, -18.8], wake: 5.5, level: 2, waves: [[{ kind: 'galewing', x: -20.6, z: -20.4 }, { kind: 'dunedelver', x: -21, z: -18 }], [{ kind: 'dunedelver', x: -24, z: -17.4 }, { kind: 'galewing', x: -23.4, z: -20 }]] },
   // the open road: gusts carry the hero over the mounds
-  { at: [-35, 4], wake: 6, level: 2, waves: [[{ kind: 'dunedelver', x: -36.6, z: 2.6 }, { kind: 'galewing', x: -38, z: 5 }], [{ kind: 'dunedelver', x: -33, z: 5.4 }, { kind: 'dunedelver', x: -39.4, z: 3 }, { kind: 'galewing', x: -38.4, z: 4.6 }]] },
-  // the far west, before the hoodoos
+  { at: [-35, 4], wake: 6, level: 2, waves: [[{ kind: 'dunedelver', x: -36.6, z: 2.6 }, { kind: 'dunedelver', x: -37, z: 6 }, { kind: 'galewing', x: -38, z: 5 }], [{ kind: 'dunedelver', x: -33, z: 5.4 }, { kind: 'dunedelver', x: -39.4, z: 3 }, { kind: 'galewing', x: -38.4, z: 4.6 }]] },
+  // the last clearing before the basin, far enough east that nobody is chased into the Harbourmaster's sight.
+  // First the ground, then the sky, then a quiet moment, then both at once
   {
-    at: [-54.4, -1], wake: 6.5, level: 2, waves: [
-      [{ kind: 'dunedelver', x: -55.6, z: 1 }, { kind: 'dunedelver', x: -57, z: -3 }],
-      [{ kind: 'galewing', x: -58, z: 1.6 }, { kind: 'galewing', x: -53, z: -4 }, { kind: 'dunedelver', x: -57, z: -3 }],
-      [{ kind: 'dunedelver', x: -56.6, z: -1, elite: true, power: 'smouldering' }, { kind: 'galewing', x: -58.4, z: -2 }],
+    at: [-50.4, 0.4], wake: 6.5, level: 3, breath: 3, waves: [
+      [{ kind: 'dunedelver', x: -51.6, z: 2.4 }, { kind: 'dunedelver', x: -53.4, z: -1.6 }, { kind: 'dunedelver', x: -49.4, z: -3 }],
+      [{ kind: 'galewing', x: -54.2, z: 1.8 }, { kind: 'galewing', x: -50.4, z: -4 }],
+      [{ kind: 'dunedelver', x: -52.8, z: -0.2, elite: true, power: 'smouldering' }, { kind: 'dunedelver', x: -50, z: 3.8 }, { kind: 'dunedelver', x: -49, z: -1.4 }, { kind: 'galewing', x: -54.6, z: -2.4 }],
     ],
   },
 ];
