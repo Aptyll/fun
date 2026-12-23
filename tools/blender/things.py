@@ -77,6 +77,13 @@ def rib():
     return p
 
 
+def needle():
+    """A maple needle as long as an arm, for sewing rope into walls: 0.75 m, held near its eye, its point forward, with the end of the rope through it."""
+    return [tube([(0, 0.16, 0), (0, 0.10, 0), (0, -0.30, 0), (0, -0.59, 0)], [0.013, 0.021, 0.017, 0.004], "wood", 9, subdiv=3),
+            tube([(0.024 * math.cos(a), 0.13 + 0.016 * math.sin(a), 0.010 * math.sin(a)) for a in [i * math.tau / 10 for i in range(11)]], 0.0085, "straw", 6, subdiv=1),
+            tube([(0.018, 0.135, 0), (0.05, 0.20, -0.05), (0.03, 0.25, -0.16), (0.05, 0.24, -0.27)], 0.0095, "straw", 6)]
+
+
 def thin(ob, keep):
     ob.modifiers.new("d", "DECIMATE").ratio = keep
     bpy.context.view_layer.objects.active = ob
@@ -88,8 +95,8 @@ if __name__ == "__main__":
     draft, prev = args()
     reset()
     mats()
-    out = [group("duck", duck(), (0, 0, 0)), group("lantern", lantern(), (0.55, 0, 0)), group("lantern_lit", flame(), (0.55, 0, 0)), group("basket", basket(), (1.15, 0, 0)), group("rib", rib(), (1.7, 0, 0))]
-    for ob, keep in zip(out, (0.45, 0.40, 1, 0.30, 0.6)):  # small in the picture, and forty people may carry them
+    out = [group("duck", duck(), (0, 0, 0)), group("lantern", lantern(), (0.55, 0, 0)), group("lantern_lit", flame(), (0.55, 0, 0)), group("basket", basket(), (1.15, 0, 0)), group("rib", rib(), (1.7, 0, 0)), group("needle", needle(), (2.1, 0, 0))]
+    for ob, keep in zip(out, (0.45, 0.40, 1, 0.30, 0.6, 0.6)):  # small in the picture, and forty people may carry them
         thin(ob, keep)
     if prev:
         out[0].location.x = 0.05
