@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Pipeline } from '../render/pipeline';
-import { additive } from './fx';
+import { painted } from './fx';
 
 // Pictures for the powers of legendary gear. Everything is a flat card in one shared buffer, filled again each frame by
 // src/loot/legends.ts, so all of it together is a single draw call, and none at all while nothing is happening.
@@ -31,9 +31,7 @@ export class LegendFx {
       this.geo.setAttribute(name, a);
       this.rows.push(a);
     }
-    const mat = additive(pipe, VERT, FRAG);
-    mat.blendDst = THREE.OneMinusSrcAlphaFactor; // alpha hides what is behind, so light still reads over sunlit stone
-    this.mesh = new THREE.Mesh(this.geo, mat);
+    this.mesh = new THREE.Mesh(this.geo, painted(pipe, VERT, FRAG));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
     this.mesh.visible = false;
@@ -78,21 +76,25 @@ float sq(float x){ return x*x; } // pow() of a negative number is undefined
 varying vec2 vQ; varying vec4 vK; flat varying int vKind; varying float vLen;
 void main(){
   float r = length(vQ), S = vK.x, P = vK.y; vec4 o = vec4(0.0);
-  vec3 ember = vec3(1.0,0.30,0.05), gold = vec3(1.0,0.60,0.16), pale = vec3(1.0,0.90,0.66);
+  vec3 ember = vec3(1.0,0.30,0.05), gold = vec3(1.0,0.60,0.16), pale = vec3(1.0,0.90,0.66), amber = vec3(1.0,0.36,0.05);
   if (vKind == ${Card.Sun}) {
-    float a = atan(vQ.y,vQ.x), n = texture2D(uNoise, vec2(a*0.955, uTime*0.05+vK.z)).r, R = 0.30+0.05*P;
-    float disc = smoothstep(R, R-0.05, r), ray = smoothstep(0.42,0.85,n)*smoothstep(0.70+0.30*P, R, r)*step(R, r);
-    float halo = exp(-max(r-R,0.0)*(6.5-2.0*P))*(0.6+0.7*n)*smoothstep(1.0,0.6,r);
-    o = vec4(mix(gold, pale, smoothstep(R, 0.0, r))*disc*(1.5+1.2*P) + ember*halo*(0.9+1.4*P)*(1.0-disc) + gold*ray*(0.7+1.6*P), disc*0.9+halo*0.25)*softDepth(0.25);
+    // a painted sun: a face with brushed tones, and tongues of fire turning slowly round it
+    float a = atan(vQ.y,vQ.x)*0.15915, n = texture2D(uNoise, vec2(a*3.0+uTime*0.03, r*0.35-uTime*0.12+vK.z)).r, m = texture2D(uNoise, vQ*0.55+vec2(uTime*0.05,vK.z)).g, R = 0.32+0.05*P;
+    float disc = smoothstep(R+0.012, R-0.012, r), reach = R+(0.10+0.36*P)*(0.45+1.1*n)*(0.65+0.35*cos(a*6.28318*9.0+uTime*0.8)), ray = smoothstep(0.0, 0.05, reach-r)*(1.0-disc);
+    float h = mix(0.72-0.95*(r-R)/max(reach-R,0.05)*0.55, 0.80+0.25*(m-0.5)-0.18*smoothstep(0.5*R,R,r), disc);
+    o = (vec4(burn(h, amber), 0.9)*max(disc, ray) + vec4(ember*exp(-max(r-R,0.0)*7.0)*smoothstep(1.0,0.6,r)*(0.35+0.6*P)*(1.0-disc), 0.0))*softDepth(0.25);
   } else if (vKind == ${Card.Pool}) {
     float n = texture2D(uNoise, vQ*0.22+vK.z+uTime*0.01).r, rim = exp(-sq((r-0.94)/0.018))*(0.4+0.8*n);
     float shade = smoothstep(0.40,0.62,texture2D(uNoise, vQ*0.34+vec2(sin(uTime*0.7)*0.012,vK.z)).g); // sun through leaves, for the oak
     o = vec4(gold*(exp(-r*r*3.2)*mix(0.15,0.12+0.60*shade,P)*smoothstep(1.0,0.8,r) + rim*(0.35+0.35*P)), 0.0)*softDepth(0.08);
   } else if (vKind == ${Card.Ring}) {
-    float f = 1.0-P, n = texture2D(uNoise, vec2(atan(vQ.y,vQ.x)*0.96, vK.z)).r, R = 0.95*P, d = r-R;
-    float lead = exp(-sq(d/0.030)), second = exp(-sq((d+0.13)/0.022))*0.6, third = exp(-sq((d+0.25)/0.017))*0.35;
-    float body = smoothstep(-0.42,0.0,d)*step(d,0.0)*(0.25+0.6*n);
-    o = vec4(mix(gold,pale,0.4)*(lead+second+third)*2.5 + ember*body*1.0, (lead+second)*0.6+body*0.35)*smoothstep(0.0,0.22,f)*softDepth(0.08);
+    // the ringing of a bell: three waves with firm fronts, each dragging brushed streaks behind it
+    float f = 1.0-P, a = atan(vQ.y,vQ.x)*0.15915, n = texture2D(uNoise, vec2(a*4.0, vK.z+r*0.12)).r, m = texture2D(uNoise, vec2(a*11.0, vK.z+r*0.2)).g, h = 0.0, on = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float d = 0.95*P-float(i)*0.17*(0.4+0.6*P)-r+(n-0.5)*0.035, lip = smoothstep(0.0,0.012,d)*exp(-max(d,0.0)*34.0), drag = step(0.0,d)*exp(-max(d,0.0)*11.0)*smoothstep(0.38,0.66,m*0.6+n*0.45), w = 1.0-0.28*float(i);
+      float k = clamp(lip+0.8*drag,0.0,1.0)*w; if (k > on) { on = k; h = (0.36+0.42*lip+0.12*drag)*w; }
+    }
+    o = vec4(burn(h, amber), 0.7)*on*smoothstep(0.0,0.22,f)*smoothstep(0.03,0.10,r)*softDepth(0.08);
   } else if (vKind == ${Card.Swallow}) {
     float beat = 0.62+0.38*sin(vK.w), y = abs(vQ.y)/beat, x = vQ.x;
     float wing = smoothstep(0.05,0.0,abs(x-(0.22+0.25*y-1.05*y*y))-0.15*(1.0-y))*step(y,1.0);
@@ -104,13 +106,13 @@ void main(){
     vec3 c = mix(mix(vec3(0.75,0.10,0.03), vec3(1.0,0.34,0.05), fract(vK.z*7.7)), mix(vec3(0.95,0.44,0.08), vec3(1.0,0.72,0.24), fract(vK.z*7.7)), P);
     o = vec4(c*(0.95+0.45*vQ.y+0.4*vein)*(1.0+0.5*P), 1.0)*a*softDepth(0.06);
   } else if (vKind == ${Card.Line}) {
-    float y = abs(vQ.y), x = vQ.x*0.5+0.5, n = texture2D(uNoise, vec2(x*vLen*0.10-uTime*0.35, vQ.y*0.10+vK.z)).r;
-    float core = exp(-y*y*60.0), glowy = exp(-y*y*7.0)*(1.0-y), run = exp(-sq((fract(x*max(1.0,floor(vLen*0.5))-uTime*0.9)-0.5)*7.0));
-    o = vec4(pale*core*(1.0+1.3*run) + mix(ember,gold,n)*glowy*(0.45+0.8*n), core*0.5+glowy*0.2)*softDepth(0.10);
+    // a rope of fire strung between two points, with licks along it and bright beads running through
+    float x = vQ.x*0.5+0.5, u = x*vLen, n = texture2D(uNoise, vec2(u*0.16-uTime*0.42, vQ.y*0.10+vK.z)).r, m = texture2D(uNoise, vec2(u*0.45-uTime*0.8, vK.z+0.4)).g;
+    float hold = smoothstep(0.0,0.06,x)*smoothstep(1.0,0.94,x), y = abs(vQ.y+(n-0.5)*0.75*hold), w = 0.16+0.55*m*m*hold, in_ = clamp(1.0-y/w,0.0,1.0), run = exp(-sq((fract(x*max(1.0,floor(vLen*0.5))-uTime*0.9)-0.5)*7.0));
+    o = (vec4(burn(0.30+0.50*in_+0.25*run*in_, amber), 0.85)*smoothstep(0.0,0.22,in_) + vec4(ember*exp(-y*y*7.0)*(1.0-abs(vQ.y))*0.35, 0.0))*softDepth(0.10);
   } else if (vKind == ${Card.Lamp}) {
-    vec2 p = vQ*2.2+vec2(0.0,0.35); p.x += 0.10*sin(uTime*9.0+vK.z*40.0+p.y*3.0)*max(p.y,0.0);
-    float w = 0.34*smoothstep(1.15,-0.25,p.y)*smoothstep(-0.42,-0.05,p.y), fl = smoothstep(0.06,-0.06,abs(p.x)-w);
-    o = vec4(mix(ember*1.6,pale*2.2,smoothstep(0.9,-0.2,p.y+abs(p.x)))*fl + gold*exp(-r*r*5.0)*smoothstep(1.0,0.7,r)*0.7, fl*0.7)*softDepth(0.12);
+    vec3 d = tongue(uTime*1.1+vK.z*7.0, vQ*0.5+vec2(0.5,0.62));
+    o = (vec4(burn(d.r+0.10*d.g, amber)*(0.8+0.4*d.b), 0.85)*smoothstep(0.05,0.35,d.g)*step(max(abs(vQ.x),abs(vQ.y)),0.99) + vec4(amber*exp(-r*r*5.0)*smoothstep(1.0,0.7,r)*0.45, 0.0))*softDepth(0.12);
   } else {
     // a shell of leaded glass: a ball seen from outside, built from the ground up
     if (r > 1.0) discard;

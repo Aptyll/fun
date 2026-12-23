@@ -2,7 +2,7 @@ import { onSetting, set, settings } from '../game/settings';
 import { BTN } from './pad';
 import type { Action } from './input';
 
-/** Everything a key or mouse button can do. `walkTo` walks towards the mouse and attacks what it points at, `stand` keeps the hero in place while held, `mute` turns all sound off and on. */
+/** Everything a key or mouse button can do. `walkTo` is the button that attacks, or with `settings.moveWith` on mouse walks there and attacks what it points at. `stand` keeps the hero in place while held, in that same mode. `mute` turns all sound off and on. */
 export type KeyUse = Action | 'up' | 'down' | 'left' | 'right' | 'walkTo' | 'stand' | 'mute';
 
 type Table<U extends string, C> = Record<U, readonly C[]>;

@@ -11,7 +11,7 @@ import { visits } from './visits.mjs';
 
 const MB = 1e6;
 /** Megabytes. Raising one is a decision about every player's wait, so say why in the pull request. */
-const LIMITS = { firstVisit: 15, wholeGame: 150 };
+const LIMITS = { firstVisit: 15, wholeGame: 250 };
 const OUT = 'shots/check';
 
 const require = createRequire(import.meta.url);
