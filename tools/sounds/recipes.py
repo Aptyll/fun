@@ -2,7 +2,7 @@
 
 Tones are in D major, the key both pieces of music share. Loot uses the rising call of the score: A, D, E.
 """
-from kit import (air, band, bell, bend, crackle, cut, high, late, low, mix, room, skip, src, thump, tilt)
+from kit import (air, band, bell, bend, crackle, cut, high, late, low, mix, motor, room, skip, src, swell, thump, tilt)
 
 A4, D5, E5, FS5, A5, B5, D6, E6, FS6, A6, D7 = 69, 74, 76, 78, 81, 83, 86, 88, 90, 93, 98
 
@@ -292,6 +292,101 @@ def _(k): return low(cut(src('blow-puff'), .35), 5000)
 
 @sound('puzzle.solved', 1, -20, most=1)
 def _(k): return room(mix(tune((A4, D5, E5, A5, D6), .11, 'harp', 2.0, .4), late(.44, tune((D6, FS6), .11, 'celesta', 1.8, .3)), late(.44, .2 * bell('hand_bell', D5, 2.4))), .36)
+
+
+# ---------------------------------------------------------------- the Gatewarden: four tonnes of old machine, never a voice
+BIG = dict(near=22)  # heard from across its yard
+
+
+def iron(k=0, amount=1.0):
+    """Struck iron plates, deep enough for its size."""
+    return amount * mix(bend(skip(src('gate-metal'), .42), -5 - k), .5 * bend(src('car_trunk-slam'), -4 + k))
+
+
+@sound('boss.step', 3, -23, spread=.05, most=2, gap=.08, **BIG)
+def _(k): return room(mix(.3 * thump(95, 50, .16), .9 * low(high(cut(iron(k), .5), 120), 2600), .7 * high(src('land-concrete'), 140)), .12)
+
+
+@sound('boss.slam', 2, -13, spread=.03, most=2, gap=.1, **BIG)
+def _(k):
+    return room(mix(.7 * thump(110, 36, .4), cut(iron(k), .9), 2 * high(src('break-rock'), 150), .5 * cut(high(src('impact-metal'), 90), 1.1), .5 * crackle(.8, 44, 600, 3200, k + 120)), .2)
+
+
+@sound('boss.sweep', 2, -17, spread=.04, most=1, **BIG)
+def _(k): return mix(bend(skip(src('whoosh_big-gust'), .42), -3 - k), .7 * bend(src('whoosh_fast-heavy'), -7), .25 * low(cut(iron(k), .6), 2500))
+
+
+@sound('boss.stomp', 2, -14, spread=.03, most=1, **BIG)
+def _(k): return room(mix(.7 * thump(100, 34, .4), late(.045, .5 * thump(120, 40, .3)), .9 * cut(iron(k), .7), 1.5 * high(src('break-rock'), 150)), .2)
+
+
+@sound('boss.wave', 1, -24, spread=.02, most=3, **BIG)
+def _(k): return mix(.6 * air(1.5, 300, 1100, 131), .35 * swell(bell('hand_bell', D5, 1.4), .3), .4 * thump(120, 60, .2))
+
+
+@sound('boss.charge', 1, -16, most=1, **BIG)
+def _(k): return mix(.7 * cut(low(bend(skip(src('hose-spray'), .3), -4), 7000), .9), .7 * cut(motor(1.3, 95, 150, 132), 1.3), .6 * cut(iron(1), .5))
+
+
+@sound('boss.crash', 1, -12, most=1, **BIG)
+def _(k):
+    return room(mix(.7 * thump(105, 34, .45), iron(0), late(.09, .6 * iron(3)), 2 * high(src('break-rock'), 150), .6 * high(src('impact-metal'), 90), late(.25, .5 * bend(src('metal-drop'), -8)), .5 * crackle(1.0, 50, 600, 3600, 133)), .22)
+
+
+@sound('boss.stone', 3, -21, spread=.07, most=3, gap=.06, **BIG)
+def _(k): return room(mix(.3 * thump(140, 70, .12), 2.4 * cut(high(bend(src('break-rock'), 1 + 2 * k), 260), .45), .7 * high(bend(src('land-concrete'), -3), 160)), .12)
+
+
+@sound('boss.burst', 1, -13, most=1, **BIG)
+def _(k):  # its armour flies off and light rushes out
+    return room(mix(.7 * thump(110, 36, .4), 2.2 * high(src('break-rock'), 150), late(.07, 1.4 * high(bend(src('break-rock'), 3), 200)), .6 * iron(2), .7 * low(skip(src('fire-whoosh'), .3), 4000), late(.15, .3 * bell('harp', D5, 1.6)), late(.27, .3 * bell('harp', A5, 1.6))), .25)
+
+
+@sound('boss.wake', 1, -19, most=1, **BIG)
+def _(k):  # furnace, gears, then the iron shifts
+    return room(mix(.9 * swell(motor(1.7, 34, 88, 134), .8), late(.35, .5 * cut(iron(4), .7)), late(.95, .6 * cut(iron(1), .7)), .4 * swell(cut(low(src('fire-large'), 1500), 1.7), .7)), .18)
+
+
+@sound('boss.calm', 1, -18, most=1, **BIG)
+def _(k):  # the machine runs down and lets go: a warm chord is left
+    notes = (A4 - 12, D5 - 12, FS5 - 12, A4, D5)
+    return room(mix(.7 * cut(motor(2.0, 90, 26, 135), 2.0), .3 * cut(low(skip(src('hose-spray'), .3), 3000), 1.6), *[late(1.1 + .12 * i, .4 * bell('harp', n, 2.6)) for i, n in enumerate(notes)], late(1.5, .2 * bell('hand_bell', D5, 3.0))), .3)
+
+
+@sound('boss.gate', 1, -19, most=1, **BIG)
+def _(k):  # the gate stands: the call from the score on low bells
+    return room(mix(*[late(.34 * i, .5 * bell('hand_bell', n - 12, 2.8)) for i, n in enumerate((A4, D5, E5))], *[late(.34 * i, .3 * bell('harp', n, 2.4)) for i, n in enumerate((A4, D5, E5))]), .35)
+
+
+@sound('boss.rest', 1, -24, most=1, **BIG)
+def _(k): return room(mix(.8 * cut(motor(1.5, 80, 28, 136), 1.5), late(.9, .4 * low(iron(4), 1500))), .15)
+
+
+# Warnings last about a second, and each has a character of its own, so a player can learn to tell them apart by ear.
+@sound('warn.slam', 1, -20, most=1, **BIG)
+def _(k): return mix(.9 * swell(motor(1.0, 55, 140, 140)), .3 * swell(cut(low(src('chain-rattle'), 8000), 1.0)))
+
+
+@sound('warn.sweep', 1, -21, most=1, **BIG)
+def _(k): return mix(.8 * swell(cut(bend(skip(src('door-creak'), .25), -7), .9), .7), .5 * swell(motor(.9, 120, 75, 141), .6))
+
+
+@sound('warn.toss', 1, -21, most=1, **BIG)
+def _(k): return mix(.25 * swell(motor(.9, 60, 80, 142), .5), 1.6 * swell(crackle(.9, 90, 400, 2400, 143), .55), late(.45, 1.6 * cut(high(src('break-rock'), 260), .4)))
+
+
+@sound('warn.charge', 1, -19, most=1, **BIG)
+def _(k):  # three rising revs over building steam
+    revs = mix(*[late(.3 * i, .7 * swell(motor(.34, 60 + 25 * i, 120 + 45 * i, 144 + i), .7)) for i in range(3)])
+    return mix(revs, .5 * swell(cut(low(skip(src('hose-spray'), .3), 9000), 1.0)))
+
+
+@sound('warn.stomp', 1, -20, most=1, **BIG)
+def _(k): return mix(.7 * cut(iron(3), .35), late(.36, .9 * cut(iron(0), .35)), .5 * swell(motor(.95, 80, 50, 148), .8))
+
+
+@sound('warn.waves', 1, -20, most=1, **BIG)
+def _(k): return mix(.6 * cut(iron(3), .35), late(.36, .8 * cut(iron(0), .35)), .5 * swell(bell('hand_bell', D5, 1.0)), .4 * swell(bell('hand_bell', A5, 1.0)), .4 * swell(motor(.95, 60, 110, 149), .8))
 
 
 # ---------------------------------------------------------------- menus: small, wooden and quiet
