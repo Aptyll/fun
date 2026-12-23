@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { at, BENCHES, FIRE, FORGE, home, house, KEEPERS, LANTERNS, LOGS, OVEN, POSTBOX, STALLS, SUPPER } from '../maps/town/plan';
+import { at, BENCHES, FIRE, FORGE, home, house, KEEPERS, LANTERNS, LOGS, POSTBOX, STALLS, SUPPER } from '../maps/town/plan';
 import { hammer } from '../maps/town/buildings';
 import type { Village } from '../village/village';
 import { stepOf } from '../village/walk';
@@ -42,8 +42,8 @@ const loaf = home('loaf'), kettle = home('kettle'), foxes = home('foxes'), hare 
 type Hands = Pick<Chore, 'start' | 'end'>;
 const AWAKE: Record<Neighbour, (carry: (what: Thing, how: Carry) => Hands, hammers: Hands) => Chore[]> = {
   nell: (carry) => [
-    { at: by(OVEN, 0.9, 1.5), long: 26, work: 'knead', does: ['wipe'] },
-    { at: by(loaf, 0.6, 4.4, 0), long: 9, watch: NORTH, mood: 'worried', does: ['heart'] },
+    { at: by(loaf, 0.6, 4.4), long: 26, work: 'knead', does: ['wipe'] },
+    { at: by(loaf, -1.5, 5, 0), long: 9, watch: NORTH, mood: 'worried', does: ['heart'] },
     { at: facing(-1.2, -7.9, LAMP), long: 12, work: 'basket', ...carry('basket', 'both'), mood: 'glad', does: ['nod'] },
     { at: log(0), long: 24, be: 'sit', seat: LOG, work: 'twist', does: ['nod', 'sigh'] },
   ],
