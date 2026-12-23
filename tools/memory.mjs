@@ -4,13 +4,10 @@
 //   --tour   travels through all maps in one visit instead of opening each afresh, to see that memory comes back
 //   --list   also prints the largest textures
 //   --soft   the first seconds of a visit, before full textures arrive
-import { createRequire } from 'node:module';
-import { serve } from './serve.mjs';
-const { chromium } = createRequire(import.meta.url)('playwright');
+import { builtGame, flags, openBrowser, openGame, size } from './lib/game.mjs';
 
 const ALL = ['autumn', 'bellfrost', 'moonwater', 'reach', 'glasswood'];
-const flags = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
-const [width, height] = (flags.size ?? '1920x1080').split('x').map(Number), maps = flags.map ? [flags.map] : ALL;
+const { width, height } = size('1920x1080'), maps = flags.map ? [flags.map] : ALL;
 
 /** Runs in the page before the game: notes the size of everything WebGL is asked to keep. */
 function watch() {
@@ -54,22 +51,13 @@ function watch() {
   };
 }
 
-const server = await serve(0), url = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const game = await builtGame(), browser = await openBrowser();
 const mb = (n) => `${(n / 2 ** 20).toFixed(0)} MB`.padStart(8);
 const print = (name, { sum, count, list }) => {
   console.log(name.padEnd(12), 'textures', mb(sum.texture), `(${count.texture})`.padEnd(6), 'models', mb(sum.model), ' frame', mb(sum.target), ' total', mb(sum.texture + sum.target + sum.model));
-  if (flags.list) { const n = new Map(); for (const l of list) n.set(l, (n.get(l) ?? 0) + 1); for (const [l, k] of [...n].slice(0, 25)) console.log('   ', k, 'x', l); }
+  if ('list' in flags) { const n = new Map(); for (const l of list) n.set(l, (n.get(l) ?? 0) + 1); for (const [l, k] of [...n].slice(0, 25)) console.log('   ', k, 'x', l); }
 };
-const open = async (map) => {
-  const page = await browser.newPage({ viewport: { width: 64, height: 36 } });
-  page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-  page.on('console', (m) => { if (/memory:/.test(m.text())) console.log(m.text()); });
-  await page.addInitScript(watch);
-  await page.goto(`${url}?still&squeeze&map=${map}${flags.soft ? '&soft=1' : ''}`);
-  await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
-  return page;
-};
+const open = (map) => openGame(browser, `still&squeeze&map=${map}${'soft' in flags ? '&soft=1' : ''}`, { url: game.url, width: 64, height: 36, before: (page) => page.addInitScript(watch) });
 /** Everything is sent to the card only once it is drawn, so every texture and model is sent first. */
 const weigh = (page) => page.evaluate(async ([w, h]) => {
   const { fun } = window;
@@ -86,7 +74,7 @@ const weigh = (page) => page.evaluate(async ([w, h]) => {
   return r;
 }, [width, height]);
 
-if (flags.tour) {
+if ('tour' in flags) {
   const page = await open(maps[0]);
   for (const m of [...maps, maps[0]]) { await page.evaluate((m) => window.fun.travel(m), m); print(m, await weigh(page)); }
 } else {
@@ -95,4 +83,4 @@ if (flags.tour) {
   for (const m of maps) print(m, out.get(m));
 }
 await browser.close();
-server.close();
+game.close();

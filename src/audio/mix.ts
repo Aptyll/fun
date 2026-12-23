@@ -1,7 +1,7 @@
 /**
  * How the sounds of the game share the ear. Every sound finds its place by the start of its name, so a new one that is named
  * well needs nothing here: `warn.` for anything that says a blow is coming, `enemy.` for what enemies do besides, `boss.`, `hit.` and so on.
- * Measure a change with tools/mix.mjs and tools/mix_report.py; the README ("Balance") has the targets.
+ * Measure a change with tools/mix.mjs and tools/mix_report.py; docs/SOUND.md has the targets.
  */
 export interface Place {
   /** Who gives way when too much sounds at once: the lowest rank first, then the softest. */
