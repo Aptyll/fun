@@ -62,6 +62,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/game/combat.ts` | Who can be hurt (`Fighter`), landing blows (`strike`), and events for everyone who reacts: `before`, `hit`, `death`, `evade`, `act`, `swing`, `revive` |
 | `src/loot/items.ts` | What an item is: kinds, rarities, property ranges, names, and rolling a random one. Balance lives in its tables |
 | `src/loot/powertable.ts`, `powers.ts` | The ten powers that rare and legendary gear can carry: their words and numbers, and what they do in a fight |
+| `src/loot/maketable.ts`, `makepowers.ts` | Gear made in one place: two items for each map, magic to legendary, found mostly there. Names, words and numbers, and what their twenty powers do. Pictures of the powers: `src/world/makefx.ts` |
 | `src/loot/gear.ts` | What the hero wears and carries, melting and strengthening, saved between visits |
 | `src/loot/loot.ts` | Drops: chances by foe, luck that builds up, names on approach, pickup. Anything can call `loot.drop(at, { best: 'rare' })` |
 | `src/loot/look.ts` | How gear looks on the ground, on the hero and as a picture |
@@ -115,13 +116,14 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/boss.mjs`, `bossbot.mjs` | Contact sheets of each boss move, and a test player that fights it many times and prints how it went |
 | `tools/gamepad.mjs` | Checks controller support with a simulated controller |
 | `tools/gear.mjs` | The gear screen with a full bag, in several states and sizes |
+| `tools/legends.mjs` | Every power of a legendary or regional item at work, in a row of pictures |
 | `tools/arms.mjs` | Each item held, shouldered and lying under its loot beam |
 | `tools/scene.mjs`, `memories.mjs` | Pictures or a film of a story scene, and the pictures in the ending's crystals |
 | `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |
 
 Rebuild models with Python 3.13 and `pip install bpy==5.3.1 scikit-image`, then `tools/blender/build_all.sh [kit ...]`.
 Item icons come from the same models: `python3 tools/blender/weapons.py --icons` for blades, `wear.py --icons` for everything else.
-Gear on the hero's body comes from `tools/blender/worn.py [look ...]`. It is built around the skeleton in `hero.py`, so rebuild it after changing that.
+Each map's own items come from `tools/blender/finds.py [map ...]`, one kit for each map, fetched when one of its items is first seen. Gear on the hero's body comes from `tools/blender/worn.py [look ...]`. It is built around the skeleton in `hero.py`, so rebuild it after changing that. The cloak and mail that belong to one map are drawn in `worn_finds.py`.
 `node tools/serve.mjs` serves `dist/` under a strict content policy, matching hosted pages.
 
 ## Download size

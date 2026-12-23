@@ -121,7 +121,7 @@ export class MakePowers {
     if (has.chill) this.chill(target, MAKE.chill.slow * has.chill, MAKE.chill.seconds);
     if (has.thaw) {
       const c = this.chill(target, MAKE.thaw.slow, MAKE.thaw.seconds);
-      if (++c.blows >= MAKE.thaw.blows) { c.blows = 0; this.after(0.06, () => this.shatter(target.pos.clone())); }
+      if (++c.blows >= MAKE.thaw.blows) { c.blows = 0; this.after(0.06, () => this.shatter(target)); }
     }
     if (this.twice === this.time) this.after(0.17, () => {
       this.strike(target, 'backswing', MAKE.backswing.damage * (this.has.backswing ?? 0), 1.1, 2);
@@ -160,13 +160,13 @@ export class MakePowers {
     return c;
   }
 
-  /** The ice breaks around `at`. */
-  private shatter(at: THREE.Vector3) {
-    const { range, damage, slow, seconds } = MAKE.thaw;
+  /** The ice on `target` breaks. Those around it take less, or a crowd frozen together would strike itself many times over. */
+  private shatter(target: Fighter) {
+    const { range, damage, others, slow, seconds } = MAKE.thaw, at = target.pos.clone();
     sounds.play('break.arcane', { at, pitch: 3 });
     this.fx.burst(at.clone().setY(at.y + 0.9), new THREE.Color(0.95, 0.95, 1), 1, at.y);
     for (let i = 0; i < 12; i++) { const a = i * 2.4, d = range * (0.6 + 0.4 * share(i)); this.glints.push({ from: at.clone().setY(at.y + 0.8), to: V(at.x + Math.sin(a) * d, at.y + 0.2 + share(i * 3), at.z + Math.cos(a) * d), age: -0.02 * (i % 3), seed: -1 - share(i) }); }
-    for (const f of this.foes(at, range)) { this.strike(f, 'thaw', damage * (this.has.thaw ?? 0), 1.3, 5, at); this.chill(f, slow, seconds); }
+    for (const f of this.foes(at, range)) { this.strike(f, 'thaw', (f === target ? damage : others) * (this.has.thaw ?? 0), 1.3, 5, f === target ? undefined : at); this.chill(f, slow, seconds); }
   }
 
   /** Splinters held in a foe break out together. */
