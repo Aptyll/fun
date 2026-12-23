@@ -227,6 +227,7 @@ async function start() {
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move()));
   hud.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
+  world.village?.recall();
   if (quests) quests.talk.danger = () => enemies.heat > 0 || !!boss.now?.fighting;
   quests?.enter(world);
   social.begin({ hero, camera, view: canvas, input, talk: quests?.talk, keep });
