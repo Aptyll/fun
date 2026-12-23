@@ -1,5 +1,9 @@
 import { type Grain, type Space, WET } from './grains';
-import type { Texture } from './textures';
+import type { Recorded, Texture, Woven } from './textures';
+import rounds from './air/rounds.json';
+import rain from './air/rain.mp3?url';
+import stream from './air/stream.mp3?url';
+import wind from './air/wind.mp3?url';
 import { type Job, make } from './jobs';
 
 type Data = Float32Array<ArrayBuffer>[];
@@ -33,7 +37,30 @@ function once(ctx: BaseAudioContext, job: Job) {
   return kept.get(key)!;
 }
 
-export const texture = (ctx: BaseAudioContext, name: Texture) => once(ctx, { make: 'texture', name });
+const FILES: Record<Recorded, string> = { wind, rain, stream };
+const WRAP = 0.3; // seconds the file runs on past its round at either end (WRAP in tools/sounds/air.py)
+
+/** Exactly one round of a recording, which then loops without a seam. Silence if it can't be fetched: the game is fine without it. */
+async function recording(ctx: BaseAudioContext, name: Recorded) {
+  const n = Math.round(rounds[name] * ctx.sampleRate), out = ctx.createBuffer(1, n, ctx.sampleRate);
+  try {
+    const reply = await fetch(FILES[name]);
+    if (!reply.ok) throw new Error(`HTTP ${reply.status}`);
+    const whole = await ctx.decodeAudioData(await reply.arrayBuffer()), from = Math.round(WRAP * ctx.sampleRate);
+    out.copyToChannel(whole.getChannelData(0).subarray(from, from + n) as Float32Array<ArrayBuffer>, 0);
+  } catch (e) {
+    console.warn(`The sound of ${name} could not load`, e);
+    kept.delete(`${name} ${ctx.sampleRate}`); // the next map tries again
+  }
+  return out;
+}
+
+export function texture(ctx: BaseAudioContext, name: Texture) {
+  if (!(name in FILES)) return once(ctx, { make: 'texture', name: name as Woven });
+  const key = `${name} ${ctx.sampleRate}`;
+  if (!kept.has(key)) kept.set(key, recording(ctx, name as Recorded));
+  return kept.get(key)!;
+}
 
 /** A new take of a single sound, heard in a place, with its loudest moment at 0.5. */
 export async function grain(ctx: BaseAudioContext, name: Grain, space: Space) {

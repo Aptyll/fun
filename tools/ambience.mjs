@@ -21,7 +21,7 @@ const SCENES = {
   storm: { map: 'autumn', path: [[0, -18, 12]], air: { rain: 1, gust: 1, night: 0 } },
   night: { map: 'autumn', path: [[0, -18, 12]], air: { rain: 0, gust: 0, night: 1 } },
   moonwater: { map: 'moonwater', path: [[0, -18, 12]] },
-  goldenreach: { map: 'goldenreach', path: [[0, -18, 12]] },
+  reach: { map: 'reach', path: [[0, -18, 12]] },
   glasswood: { map: 'glasswood', path: [[0, -18, 12]] },
 };
 
