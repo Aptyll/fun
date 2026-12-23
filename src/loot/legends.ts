@@ -113,8 +113,8 @@ export class Legends {
     for (const s of this.suns) {
       if (this.time - s.flared < 0.12) continue;
       s.flared = this.time;
-      this.fx.embers(s.at, 0, { light: 1.5 });
-      for (const f of this.foes(s.at, range)) this.strike(f, 'sun', damage, 0.45, 1, s.at);
+      this.fx.embers(s.at, 0, { light: 0.5 });
+      for (const f of this.foes(s.at, range)) this.strike(f, 'sun', damage, 0.2, 1, s.at);
     }
     if (!plant) return;
     const near = this.suns.find((s) => flat(s.at, plant) < apart);
@@ -194,7 +194,7 @@ export class Legends {
     this.suns = this.suns.filter((s) => this.time - s.born < life);
     for (const s of this.suns) {
       const age = this.time - s.born, k = fade(age, life), hot = Math.exp(-(this.time - s.flared) * 7), up = 1.35 * (1 - Math.exp(-age * 7));
-      this.art.put(Card.Pool, here(s.at.x, s.at.y + 0.1, s.at.z), range, { strength: k * (0.8 + hot), seed: s.born % 1 });
+      this.art.put(Card.Pool, here(s.at.x, s.at.y + 0.1, s.at.z), range, { strength: k * (0.8 + hot * 0.3), seed: s.born % 1 });
       this.art.put(Card.Sun, here(s.at.x, s.at.y + 0.3 + up + Math.sin(this.time * 1.6 + s.born) * 0.06, s.at.z), (0.95 + hot * 0.55) * (0.4 + 0.6 * k), { strength: k, part: hot, seed: s.born % 1 });
     }
   }
