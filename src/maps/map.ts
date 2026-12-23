@@ -41,6 +41,14 @@ export interface Mood {
   fog?: THREE.Color;
 }
 
+/** Gives the mist in the drop the shape of a sunlit sea of cloud. */
+export interface MistPlan {
+  /** 0 is plain haze, 1 is full crests and hollows. */
+  relief: number;
+  /** Up to three broad patches on the sea of cloud, 64 m down: x, z, radius, and how much lighter (or, below zero, darker). */
+  banks?: [number, number, number, number][];
+}
+
 /** Ground there are footstep sounds for. */
 export type Footing = 'grass' | 'stone' | 'metal' | 'snow' | 'sand' | 'wood';
 
@@ -72,6 +80,8 @@ export interface MapDef {
   /** Average linear brightness of the ground texture, if the skin brings its own. */
   soilMean?: number;
   mood: Mood;
+  /** Left out, the mist is plain drifting haze. */
+  mist?: MistPlan;
   /** Direction the hero's bright edge light comes from. Best on the sun's side, a little behind. */
   edgeFrom?: [number, number, number];
   /** How the light changes over time. Left out, the map keeps `mood` for good. */

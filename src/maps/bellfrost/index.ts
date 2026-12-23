@@ -55,6 +55,8 @@ export const bellfrost: MapDef = {
   lamps: LAMPS, lanterns: LANTERNS, lampReach: [0.76, 1.95],
   fires: [[BELL[0] - 0.3, 2.5, BELL[1] + 2.5], [CABIN.x + 0.4, 1.5, CABIN.z + 3.5]],
   pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, wildlife: WILDLIFE, edgeFrom: [-0.66, 0.42, -0.62],
+  // bright behind the watchtower the hero first looks out to, dark in the far corner and at the foot of the pass
+  mist: { relief: 1, banks: [[-66, -74, 19, 0.62], [-98, -114, 30, -0.45], [-76, -30, 24, -0.50]] },
   mood: DAWN, sky: frostSky(DAWN),
   skin: {
     groundFiles: ['snow.webp', 'snow_n.webp'], textures: ['ice.webp', 'needles.webp'],
