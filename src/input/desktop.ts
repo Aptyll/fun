@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Action, Input, Source } from './input';
 
-const KEYS: Record<string, Action> = { Digit1: 'attack', Digit2: 'skill1', Space: 'dodge' };
+const KEYS: Record<string, Action> = { Digit1: 'attack', Digit2: 'skill1', Space: 'dodge', KeyI: 'inventory' };
 
 /** Keyboard and mouse: WASD or arrows, click or hold to walk there. */
 export class Desktop implements Source {
@@ -27,7 +27,7 @@ export class Desktop implements Source {
       input.use('desktop');
       this.keys.add(e.code);
       const a = KEYS[e.code];
-      if (!a || e.repeat || input.paused) return; // menus keep Space and the rest for their own buttons
+      if (!a || e.repeat || e.ctrlKey || e.metaKey || (input.paused && a !== 'inventory')) return; // menus keep Space and the rest for their own buttons
       e.preventDefault();
       input.press(a, 'desktop');
     });

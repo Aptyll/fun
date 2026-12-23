@@ -41,7 +41,7 @@ export interface Blow {
   dir?: THREE.Vector3;
   /** Speed in m/s given to a target of weight 1. */
   push?: number;
-  /** 1 is a light hit, 1.5 and up a heavy one. Sets the size of the effect and the pause. */
+  /** 1 is a light hit, 1.5 and up a heavy one, below 0.5 a burn or spark that does not pause the action. Sets the size of the effect and the pause. */
   power?: number;
 }
 
@@ -119,7 +119,7 @@ export class Combat {
       shove: away.multiplyScalar((blow.push ?? 0) / target.weight),
     };
     this.fx.impact(at, { dir: hit.dir, surface: target.surface, power, floor: target.pos.y });
-    this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.045);
+    if (hit.fatal || power >= 0.5) this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.045); // small burns must not make the game stutter
     target.hurt?.(hit);
     this.tell('hit', hit);
     if (hit.fatal) this.tell('death', hit);

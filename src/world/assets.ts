@@ -91,6 +91,9 @@ function texture(f: string, srgb: boolean) {
 }
 
 const json = async (f: string) => (await fetch(`${base}models/${f}`)).json();
+/** Gear lying on the ground or worn. One set for the whole game, like the hero. */
+export const loadGear = () => (gear ??= kit('gear', { hero: true }, 4));
+let gear: Promise<Kit> | undefined;
 let hero: Promise<Kit> | undefined; // the hero walks through every map, so their material is made once
 
 export async function loadAssets(skin: Skin = {}): Promise<Assets> {

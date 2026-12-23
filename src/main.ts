@@ -13,6 +13,7 @@ import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
+import { setupLoot } from './loot';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
@@ -117,7 +118,6 @@ async function start() {
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);
   fx.add(hero.effects);
-  const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero) : null;
 
   resize();
   addEventListener('resize', resize);
@@ -125,6 +125,8 @@ async function start() {
   // --- input: every device reports to `input`, and the game reads from it
   const input = new Input();
   input.add(new Desktop(input, canvas, camera));
+  const loot = await setupLoot({ A, renderer, scene, camera, fight, combat, hero, input, keep: !previewFx && !still }), { screen } = loot;
+  const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero, loot.loot) : null;
   input.on('attack', () => hero.act('attack'));
   input.on('dodge', () => hero.act('roll'));
   input.on('skill1', () => hero.act('whirl'));
@@ -144,10 +146,13 @@ async function start() {
 
   const follow = (dt: number) => {
     const k = 1 - Math.exp(-5.5 * dt);
-    focus.x += (hero.pos.x + hero.vel.x * 0.18 - focus.x) * k;
+    // with the gear screen open the hero stands close, in the part of the picture it leaves free, facing the player
+    const near = screen.open ? 0.40 : zoomTo, aside = screen.open ? screen.cover * DIST * near * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect : 0;
+    if (screen.open && !hero.doing) hero.heading += Math.atan2(Math.sin(0.3 - hero.heading), Math.cos(0.3 - hero.heading)) * k;
+    focus.x += (hero.pos.x + hero.vel.x * 0.18 + aside - focus.x) * k;
     focus.z += (hero.pos.z + hero.vel.z * 0.18 - focus.z) * k;
     focus.y = 0.8;
-    zoom += (zoomTo - zoom) * k;
+    zoom += (near - zoom) * k;
   };
   let ticked = 0;
   const tick = (t: number) => {
@@ -172,6 +177,7 @@ async function start() {
   const travel = async (next: MapDef) => {
     await loadAssets(next.skin); // download before letting go of the old map, so a lost connection leaves it standing
     warnings.clear();
+    loot.leave();
     world.dispose();
     world = await World.load(next, pipe);
     enter();
@@ -213,7 +219,7 @@ async function start() {
   if (still) {
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, combat, warnings, fight, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, combat, warnings, fight, loot, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -222,6 +228,7 @@ async function start() {
           if (z) zoomTo = z;
           const dir = new THREE.Vector3(want[0], 0, want[1]);
           hero.update(dt, t, preview?.steer(dir) ?? dir);
+          loot.update(dt, t);
           follow(dt);
           world.sky.advance(dt);
           tick(t);
@@ -262,12 +269,14 @@ async function start() {
     requestAnimationFrame(loop);
     if (travelling) return;
     t += dt;
-    portal(dt);
+    const held = screen.open ? 0 : dt; // the fight and the day wait while the gear screen is open
+    portal(held);
     input.update(hero.pos);
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
+    loot.update(held, t);
     healthBar.update(dt, t);
     follow(dt);
-    world.sky.advance(dt);
+    world.sky.advance(held);
     tick(t);
     acc += raw; frames++;
     if (acc > 0.75) {

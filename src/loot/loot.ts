@@ -1,0 +1,156 @@
+import * as THREE from 'three';
+import type { Combat } from '../game/combat';
+import { floorAt, glide } from '../game/ground';
+import type { Hero } from '../hero/hero';
+import { RARITY, type CombatFx, type LootDrop, type Rarity } from '../world/combatfx';
+import type { Gear } from './gear';
+import { makeItem, meltValue, nameOf, RARITIES, type Item, type Slot } from './items';
+import type { Look } from './look';
+
+const FLIGHT = 0.52, REACH = 1.0, NEAR = 3.4; // seconds in the air (as combatfx draws it), metres to pick up, metres to show the name
+
+/** How likely each kind of foe leaves something. Packs are low, so one drop never hides another. */
+const CHANCE: Record<string, number> = { rustling: 0.13, scrapjaw: 0.35, lampwright: 0.5, ruinbound: 0.8 };
+const USUAL = 0.2;
+const SHARE: Record<Rarity, number> = { common: 0.44, magic: 0.37, rare: 0.155, legendary: 0.035 };
+
+export interface DropOptions {
+  level?: number;
+  /** 0 to 1, default 1. */ chance?: number;
+  /** At least this good. */ best?: Rarity;
+  /** Exactly this. */ rarity?: Rarity;
+  slot?: Slot;
+  /** Where it flies out from, such as an open lid. Default: just above the landing spot. */ from?: THREE.Vector3;
+  /** A finished item instead of a random one. */ item?: Item;
+}
+interface Lying { item: Item; beam: LootDrop; model: THREE.Object3D; label: HTMLElement; from: THREE.Vector3; born: number; turn: number; full: boolean }
+
+const CSS = `
+.loot { position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap; font: 500 15px/1.25 Georgia, serif; letter-spacing: .02em; text-shadow: 0 1px 2px #000, 0 0 8px #000c;
+  padding: 2px 9px 3px; background: #150d14b0; border-radius: 3px; opacity: 0; transition: opacity .18s; will-change: transform; }
+.loot small { display: block; font-size: 12px; opacity: .8; color: #f3dfc6; text-align: center; }
+.loot.took { background: none; transition: opacity .5s; }
+@media (prefers-reduced-motion: no-preference) { .loot.took { transition: opacity .5s .7s, translate 1.2s ease-out; translate: 0 -46px; } }
+`;
+
+/** Items on the ground: who drops them, how they lie there, and picking them up by walking over them. */
+export class Loot {
+  readonly group = new THREE.Group();
+  private lying: Lying[] = [];
+  private time = 0;
+  private layer = document.createElement('div');
+
+  constructor(fight: Combat, private fx: CombatFx, private hero: Hero, private gear: Gear, private look: Look, private say: (hint: string) => void) {
+    const css = document.createElement('style');
+    css.textContent = CSS;
+    document.head.append(css);
+    document.body.querySelector('#veil')?.before(this.layer);
+    fight.on('death', ({ target }) => {
+      const t = target as typeof target & { level?: number; elite?: boolean; noLoot?: boolean };
+      if (t.side !== 'enemy' || t.noLoot) return;
+      const from = t.pos.clone().setY(t.pos.y + Math.min(1.2, t.height * 0.6)), level = t.level ?? 1;
+      if (t.elite) { this.drop(t.pos, { level: level + 1, best: 'magic', from }); return; }
+      // luck builds with every foe that leaves nothing, so a dry spell always ends
+      const chance = (CHANCE[t.kind] ?? USUAL) + gear.sinceDrop * 0.035;
+      gear.sinceDrop++;
+      this.drop(t.pos, { level, chance, from });
+    });
+  }
+
+  /** Throws an item to the ground near `at`. Null when chance says no. */
+  drop(at: { x: number; z: number }, o: DropOptions = {}): Item | null {
+    const { gear } = this;
+    if (Math.random() >= (o.chance ?? 1)) return null;
+    const item = o.item ?? makeItem(o.level ?? 1, o.rarity ?? this.luck(o.best), o.slot ?? this.wanted());
+    gear.sinceDrop = 0;
+    // land beside the spot, never inside a wall or over the edge, and apart from what already lies there
+    const spot = new THREE.Vector3();
+    for (let n = 0; n < 8; n++) {
+      const a = Math.random() * 6.283, d = 0.7 + Math.random() * 0.5 + n * 0.12, p = { x: at.x, z: at.z };
+      for (let k = 0; k < 6; k++) glide(p, (Math.sin(a) * d) / 6, (Math.cos(a) * d) / 6);
+      spot.set(p.x, floorAt(p.x, p.z), p.z);
+      if (this.lying.every((l) => l.beam.at.distanceTo(spot) > 1.0)) break;
+    }
+    const from = o.from?.clone() ?? spot.clone().setY(spot.y + 1), beam = this.fx.loot(from, spot, item.rarity), model = this.look.lying(item), label = document.createElement('div');
+    model.position.copy(from);
+    this.group.add(model);
+    label.className = 'loot';
+    label.style.color = RARITY[item.rarity].css;
+    label.textContent = nameOf(item);
+    this.layer.append(label);
+    this.lying.push({ item, beam, model, label, from, born: this.time, turn: Math.random() * 6.283, full: false });
+    if (this.lying.length > 40) this.leave(this.lying.find((l) => l.item.rarity === 'common') ?? this.lying[0], true);
+    return item;
+  }
+
+  /** The first find always carries a power and is a blade, so the best part of the game shows early. */
+  private wanted(): Slot | undefined { return Object.keys(this.gear.worn).length ? undefined : 'blade'; }
+
+  private luck(best: Rarity = 'common'): Rarity {
+    const { gear } = this, first = !Object.keys(gear.worn).length && !gear.bag.length, floor = first || gear.sinceRare >= 7 ? 'rare' : 'common';
+    let at = Math.random(), r = RARITIES.find((k) => (at -= SHARE[k]) < 0) ?? 'common';
+    if (first) r = 'rare';
+    for (const least of [best, floor] as Rarity[]) if (RARITIES.indexOf(r) < RARITIES.indexOf(least)) r = least;
+    gear.sinceRare = RARITIES.indexOf(r) >= 2 ? 0 : gear.sinceRare + 1;
+    return r;
+  }
+
+  /** Nearest item that has been lying for `seconds`, for the self-playing preview. */
+  nearest(seconds: number) {
+    const far = (l: Lying) => l.beam.at.distanceTo(this.hero.pos);
+    return { any: this.lying.length > 0, at: this.lying.filter((l) => this.time - l.born > seconds).sort((a, b) => far(a) - far(b))[0]?.beam.at };
+  }
+
+  private leave(l: Lying, now = false) {
+    this.lying.splice(this.lying.indexOf(l), 1);
+    this.group.remove(l.model);
+    l.beam.take(now ? undefined : this.hero.pos.clone().setY(this.hero.pos.y + 1.1));
+    if (now) l.label.remove(); else setTimeout(() => l.label.remove(), 1500);
+  }
+
+  private pick(l: Lying) {
+    const { gear } = this;
+    let got = gear.take(l.item), note = '';
+    if (got === 'full') {
+      if (l.item.rarity !== 'common') { if (!l.full) { l.full = true; l.label.append(small('Your bag is full')); } return; }
+      gear.gain(meltValue(l.item)); // plain things are not worth a trip to the bag
+      note = 'Melted into embers';
+    } else if (got === 'worn') note = 'Now wearing';
+    if (note) l.label.append(small(note));
+    this.leave(l);
+    l.label.classList.add('took');
+    l.label.style.opacity = '1';
+    requestAnimationFrame(() => requestAnimationFrame(() => { l.label.style.opacity = '0'; }));
+    if (!gear.known) this.say('Press I to see your gear');
+  }
+
+  /** Before leaving a map: anything worth keeping comes along, as far as the bag has room. */
+  pack() {
+    for (const l of [...this.lying]) { if (l.item.rarity !== 'common') this.gear.take(l.item); this.leave(l, true); }
+  }
+
+  update(dt: number, t: number, camera: THREE.Camera) {
+    this.time = t;
+    const { hero } = this, p = new THREE.Vector3(), rows: { x: number; y: number }[] = [];
+    for (const l of [...this.lying]) {
+      const k = Math.min(1, (t - l.born) / FLIGHT), { at } = l.beam;
+      l.model.position.lerpVectors(l.from, at, k).y += 6 * k * (1 - k);
+      l.model.rotation.set((1 - k) * 7, l.turn + (1 - k) * 3, 0);
+      const d = Math.hypot(at.x - hero.pos.x, at.z - hero.pos.z), near = d < NEAR && k === 1;
+      l.beam.focus += ((near ? 1 : 0) - l.beam.focus) * (1 - Math.exp(-8 * dt));
+      if (d < REACH && k === 1 && t - l.born > 0.75 && !hero.down) this.pick(l);
+      if (l.full && d > NEAR) { l.full = false; l.label.querySelector('small')?.remove(); }
+      if (l.label.classList.contains('took')) continue;
+      l.label.style.opacity = near ? '1' : '0';
+      if (!near) continue;
+      p.copy(at).setY(at.y + 0.95).project(camera);
+      const x = ((p.x + 1) / 2) * innerWidth;
+      let y = ((1 - p.y) / 2) * innerHeight;
+      while (rows.some((r) => Math.abs(r.x - x) < 190 && Math.abs(r.y - y) < 27)) y -= 27; // names never sit on each other
+      rows.push({ x, y });
+      l.label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+    }
+  }
+}
+
+function small(text: string) { const s = document.createElement('small'); s.textContent = text; return s; }

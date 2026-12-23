@@ -471,23 +471,26 @@ def tabard():
     return ob
 
 
+def blade(rows, mat):
+    """Straight blade along +Z from cross-sections: (z, left edge, right edge, half thickness, flat width share)."""
+    bm, R = bmesh.new(), []
+    for z, l, r, t, f in rows:
+        m, h = (l + r) / 2, (r - l) / 2
+        R.append([bm.verts.new((x, y, z)) for x, y in ((l, 0), (m - h * f, -t), (m + h * f, -t), (r, 0), (m + h * f, t), (m - h * f, t))])
+    for a, b in zip(R, R[1:]):
+        for k in range(6):
+            bm.faces.new((a[k], a[(k + 1) % 6], b[(k + 1) % 6], b[k]))
+    bm.faces.new(R[0][::-1])
+    bm.faces.new(R[-1])
+    ob = kit._finish(bm, "blade", mat, 0, 0, smooth=False)
+    m = ob.modifiers.new("b", "BEVEL")
+    m.width, m.segments, m.limit_method, m.angle_limit = 0.003, 1, "ANGLE", math.radians(12)
+    apply(ob)
+    return ob
+
+
 def sword():
     """Greatsword along +Z from the middle of the grip; the flat faces Y, the cutting edges face X."""
-    def blade(rows, mat, seg=None):
-        bm, R = bmesh.new(), []
-        for z, l, r, t, f in rows:  # left edge, right edge, half thickness, flat width share
-            m, h = (l + r) / 2, (r - l) / 2
-            R.append([bm.verts.new((x, y, z)) for x, y in ((l, 0), (m - h * f, -t), (m + h * f, -t), (r, 0), (m + h * f, t), (m - h * f, t))])
-        for a, b in zip(R, R[1:]):
-            for k in range(6):
-                bm.faces.new((a[k], a[(k + 1) % 6], b[(k + 1) % 6], b[k]))
-        bm.faces.new(R[0][::-1])
-        bm.faces.new(R[-1])
-        ob = kit._finish(bm, "blade", mat, 0, 0, smooth=False)
-        m = ob.modifiers.new("b", "BEVEL")
-        m.width, m.segments, m.limit_method, m.angle_limit = 0.003, 1, "ANGLE", math.radians(12)
-        apply(ob)
-        return ob
     p = [blade([(0.17, -0.060, 0.060, 0.022, 0.6), (0.24, -0.066, 0.066, 0.022, 0.6), (0.30, -0.052, 0.052, 0.021, 0.55), (0.33, -0.075, 0.066, 0.020, 0.5), (0.40, -0.120, 0.078, 0.020, 0.45), (0.46, -0.096, 0.082, 0.019, 0.45),
                 (0.80, -0.090, 0.086, 0.018, 0.45), (1.15, -0.098, 0.094, 0.017, 0.45), (1.38, -0.104, 0.088, 0.015, 0.42), (1.52, -0.080, 0.050, 0.012, 0.35), (1.66, -0.002, 0.002, 0.003, 0.3)], "blade")]
     # ember fuller broken into rune segments
