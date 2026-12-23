@@ -349,7 +349,7 @@ async function start() {
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
-    enemies.update(dt, t);
+    if (!busy()) enemies.update(dt, t); // nobody attacks a hero who cannot answer, as on the title screen
     healthBar.update(dt, t);
     skills.update(dt);
     follow(dt);
