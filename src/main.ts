@@ -3,6 +3,7 @@ import { DIFFICULTY } from './game/difficulty';
 import { Pipeline } from './render/pipeline';
 import { U } from './render/material';
 import { CHOICES } from './render/governor';
+import { LightRig } from './render/lightrig';
 import { Quality } from './render/quality';
 import { SunShadow } from './render/shadow';
 import { openHouse, send } from './render/usher';
@@ -14,18 +15,19 @@ import * as layout from './world/layout';
 import { TELEPORTER } from './world/layout';
 import { WayOn } from './world/way';
 import { World } from './world/world';
-import type { FullMood } from './sky/blend';
 import { CombatFx } from './world/combatfx';
 import { Enemies } from './enemies/enemies';
 import { Telegraphs } from './world/telegraph';
 import { showBench } from './dev/bench';
 import { FxPreview } from './dev/fxpreview';
+import { stills } from './dev/stills';
 import { ActionSounds, propSounds } from './audio/action';
 import { menuSounds } from './audio/menu';
 import { Ambience } from './audio/ambience';
 import { mixer } from './audio/mixer';
 import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
+import { eager } from './classes/who';
 import { Combat } from './game/combat';
 import { setupLoot } from './loot';
 import { BossFights, freedOf } from './boss';
@@ -35,6 +37,7 @@ import { soundBoss } from './boss/sounds';
 import { type Find, Props } from './props/props';
 import { read, takeTurn, write } from './game/save';
 import { found } from './props/found';
+import { Eye } from './game/eye';
 import { Fall } from './game/fall';
 import * as journey from './game/journey';
 import { atlas, loadAtlas, mapOpen } from './ui/atlas';
@@ -46,18 +49,17 @@ import type { Move } from './hero/moves';
 import { buttons, keys } from './input/bindings';
 import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
-import { Input } from './input/input';
+import { type Action, Input } from './input/input';
 import { AbilityScreen } from './ui/abilities';
 import { Quests } from './quests/quests';
 import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
-import { HealthBar } from './ui/healthbar';
-import { SkillRow } from './ui/skillrow';
+import { Hud, slots } from './ui/hud';
 import * as loading from './ui/loading';
 import { pauseMenu } from './ui/pause';
 import { elsewhere } from './ui/elsewhere';
 import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
-import { type Script, Stage, type View } from './scenes/stage';
+import { type Script, Stage } from './scenes/stage';
 import { afterwards, ending, type GreatLamp } from './scenes/ending';
 import { FREED } from './boss/snuffer/tuning';
 import { opening } from './scenes/opening';
@@ -90,80 +92,24 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(27, 1, 4, 240);
 const pipe = new Pipeline(renderer, 4);
 
-// --- light rig, coloured by the map's mood
-const sun = new THREE.DirectionalLight(), sunDir = U.uSunDir.value, sky = new THREE.HemisphereLight();
-sun.castShadow = true;
-sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.05;
+const light = new LightRig(renderer, scene), { sun } = light;
 const shadow = new SunShadow(renderer, sun, 4096), quality = new Quality(renderer, camera, pipe, shadow);
-scene.add(sun, sun.target, sky);
 openHouse(renderer, scene, camera);
-
-let envTarget: THREE.WebGLRenderTarget | undefined;
-/** Sun and sky for this moment. */
-function shine(mood: FullMood) {
-  sun.color.copy(mood.sun); sun.intensity = mood.sunPower;
-  sky.color.copy(mood.sky); sky.groundColor.copy(mood.bounce); sky.intensity = mood.skyPower;
-  scene.environmentIntensity = mood.envPower;
-  scene.background = mood.backdrop; // mist tone, so edges against the open drop blend without a dark outline
-}
-/** Bakes what metal reflects on a map. */
-function reflect({ mood }: MapDef) {
-  // soft gradient studio so metal has something to reflect
-  const s = new THREE.Scene(), ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    uniforms: { uLow: { value: mood.envLow }, uHigh: { value: mood.envHigh }, uSunCol: { value: mood.envSun }, uDir: { value: new THREE.Vector3(...mood.sunDir).normalize() } },
-    vertexShader: 'varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 p; uniform vec3 uLow, uHigh, uSunCol, uDir; void main(){ vec3 d=normalize(p); vec3 c=mix(uLow,uHigh,smoothstep(-.25,.35,d.y));
-      c+=uSunCol*pow(max(0.,dot(d,uDir)),24.); c+=vec3(.7,.6,.9)*smoothstep(.55,.95,d.y); gl_FragColor=vec4(c,1.); }`,
-  }));
-  s.add(ball);
-  const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(s, 0.02);
-  g.dispose(); ball.geometry.dispose(); ball.material.dispose();
-  envTarget?.dispose();
-  envTarget = t;
-  scene.environment = t.texture;
-}
-
-const focus = new THREE.Vector3(), look = new THREE.Vector3(), kick = new THREE.Vector3(); // kick: small camera push from hits
-let zoom = 1;
-/** Where the camera looks when the hero stands at height `y`: level with the main ground of a map, and following him well above or below it. */
-const eyeline = (y: number) => 0.8 + y * THREE.MathUtils.smoothstep(Math.abs(y), 1.5, 3);
-const PITCH = THREE.MathUtils.degToRad(47), DIST = 33;
-const CLOSE = THREE.MathUtils.degToRad(36); // lower while the gear screen is open, to see the hero and not the hood
-let pitch = PITCH;
-let intro: { view: View; share: number } | null = null; // the title's camera, and how much of it is mixed in
-function aim() {
-  let d = DIST * zoom, tilt = pitch, turn = 0;
-  look.copy(focus);
-  if (intro) {
-    const { view, share: k } = intro;
-    look.lerp(new THREE.Vector3(view.x, view.y, view.z), k);
-    d += (DIST * view.zoom - d) * k;
-    tilt += (view.pitch - tilt) * k;
-    turn = (view.yaw ?? 0) * k;
-  }
-  camera.position.set(look.x + Math.sin(turn) * Math.cos(tilt) * d, look.y + Math.sin(tilt) * d, look.z + Math.cos(turn) * Math.cos(tilt) * d);
-  camera.lookAt(look);
-  camera.position.add(kick);
-  camera.updateMatrixWorld();
-  shadow.aim(look, sunDir);
-}
+const eye = new Eye(camera, shadow);
 
 async function start() {
   if (keep) takeTurn(elsewhere); // before anything reads its progress
   const fx = new THREE.Scene();
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
-  const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
+  const enter = () => { light.reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
-  canvas.addEventListener('webglcontextrestored', () => reflect(world.map)); // baked on the graphics card, so it goes when the card is taken away
+  canvas.addEventListener('webglcontextrestored', () => light.reflect(world.map)); // baked on the graphics card, so it goes when the card is taken away
   void Enemies.fetch(world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
   if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
-  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
-  const skills = new SkillRow(hero, [{ move: 'whirl' }, { move: 'leap' }, { move: 'wave' }, { move: 'guard' }, { move: 'star' }], document.querySelector('#health')!);
+  const hud = new Hud(hero, slots(hero.forms.list), document.querySelector('#hint')!), caption = new Caption();
   if (!still && !previewFx) remember(hero.forms);
   const abilities = new AbilityScreen(hero.forms);
   fight.on('death', ({ target }) => { if (target.side === 'enemy' && !(target as { noLoot?: boolean }).noLoot) hero.forms.learn(target.health.max); });
@@ -172,7 +118,7 @@ async function start() {
     hero.place(home.x, home.z, home.heading);
     hero.lie();
     input.reset(); armed = false;
-    focus.set(hero.pos.x, eyeline(layout.heightAt(hero.pos.x, hero.pos.z)), hero.pos.z);
+    eye.jump(hero.pos.x, hero.pos.z);
   });
   fx.add(hero.effects);
 
@@ -212,7 +158,7 @@ async function start() {
   const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); } }));
   onScreens(() => { input.paused = busy() || stage.on; });
   stage.changed = () => { input.paused = busy() || stage.on; };
-  stage.jumped = () => { intro = null; focus.set(hero.pos.x, 0.8, hero.pos.z); };
+  stage.jumped = () => { eye.intro = null; eye.focus.set(hero.pos.x, 0.8, hero.pos.z); };
   input.on('pause', back);
   tameWindow();
   input.on('forms', () => abilities.toggle());
@@ -230,9 +176,9 @@ async function start() {
   input.on('attack', () => strike('attack'));
   input.on('dodge', () => hero.act('roll'));
   fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
-  const SKILLS = [['skill1', 'whirl'], ['skill2', 'leap'], ['skill3', 'wave'], ['skill4', 'guard'], ['skill5', 'star']] as const;
+  const SKILLS = hero.forms.list.filter((a) => a.role !== 'dodge').map((a, i) => [`skill${i + 1}` as Action, a.move] as const);
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move));
-  skills.follow(input);
+  hud.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
   quests?.enter(world);
   const fps = document.querySelector<HTMLElement>('#fps')!;
@@ -244,20 +190,8 @@ async function start() {
     if (e.code === 'KeyU') world.sky.nextHour(); // to try the light and weather
     if (e.code === 'KeyY') world.sky.nextWeather();
   });
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
-  let zoomTo = 1;
-
-  const follow = (dt: number) => {
-    const k = 1 - Math.exp(-7 * dt), lean = boss.lean();
-    // with the gear screen open the hero stands close, in the part of the picture it leaves free, facing the player
-    const near = screen.open ? 0.34 : zoomTo, aside = screen.open ? screen.cover * DIST * near * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect : 0;
-    if (screen.open && !hero.doing) hero.heading += Math.atan2(Math.sin(0.3 - hero.heading), Math.cos(0.3 - hero.heading)) * k;
-    focus.x += (hero.pos.x + hero.vel.x / 7 + (screen.open ? aside : lean.x) - focus.x) * k;
-    focus.z += (hero.pos.z + hero.vel.z / 7 + (screen.open ? 0 : lean.z) - focus.z) * k;
-    focus.y += (eyeline(hero.pos.y) - focus.y) * k;
-    zoom += (near - zoom) * k;
-    pitch += ((screen.open ? CLOSE : PITCH) - pitch) * k;
-  };
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); eye.scroll(e.deltaY); }, { passive: false });
+  const follow = (dt: number) => eye.follow(dt, hero, boss.lean(), screen);
   let ticked = 0, waited = 0; // seconds the fight stood still behind the gear screen, so that its own clock never jumps
   const tick = (t: number) => {
     const dt = THREE.MathUtils.clamp(t - ticked, 0, 0.05);
@@ -267,18 +201,18 @@ async function start() {
     props?.update(dt, t, hero);
     combat.update(dt, t);
     warnings.update(t - waited);
-    kick.copy(combat.kick);
+    eye.kick.copy(combat.kick);
     U.uTime.value = t;
     U.uHero.value.copy(hero.pos);
     quests?.update(dt, t);
-    if (stage.on) { stage.update(dt, t); intro = stage.view(); }
+    if (stage.on) { stage.update(dt, t); eye.intro = stage.view(); }
     world.update(dt, t, hero.pos);
     U.uEmber.value.multiplyScalar(hero.worn.light);
-    shine(world.sky.live);
-    aim();
+    light.shine(world.sky.live);
+    eye.aim();
     quests?.talk.update(dt);
     quality.clock.start();
-    pipe.render(scene, fx, camera, look);
+    pipe.render(scene, fx, camera, eye.look);
     quality.clock.stop();
   };
 
@@ -307,7 +241,7 @@ async function start() {
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     home = next.arrive;
     input.reset(); armed = false;
-    focus.set(hero.pos.x, eyeline(layout.heightAt(hero.pos.x, hero.pos.z)), hero.pos.z);
+    eye.jump(hero.pos.x, hero.pos.z);
     if (!still) void prefetch(after(next).skin);
   };
   journey.arrive(FIRST.id); // the road starts there, whatever map the address asked for
@@ -345,7 +279,7 @@ async function start() {
   bossEvents.addEventListener('end', (e) => { if (freedOf(world.map.id) === `boss/${(e as BossEvent).detail.boss}`) openGate(); });
   const portal = (dt: number) => {
     if (preview) return;
-    for (const w of ways) if (w.update(dt, hero.pos, !hero.down, busy())) consult();
+    for (const w of ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting)) consult();
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7 && !hero.down;
     if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
     if (on && world.charge === 0) loadAtlas();
@@ -355,6 +289,7 @@ async function start() {
     consult();
   };
 
+  soundBoss(() => boss.place);
   if (still) {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
@@ -369,9 +304,9 @@ async function start() {
         enemies,
         fall,
         fight,
-        healthBar,
         help,
         hero,
+        hud,
         input,
         keys,
         loot,
@@ -385,9 +320,9 @@ async function start() {
         renderer,
         scene,
         scenes: { opening, ending: ending(() => lamp) } as Record<string, Script>,
+        scoreBoss,
         set,
         settings,
-        skills,
         sounds,
         stage,
         sun,
@@ -399,39 +334,17 @@ async function start() {
         get ways() { return ways; },
         get world() { return world; },
         travel: (id: string) => travel(MAPS[id]).then(refine),
-        /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
-        frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, eyeline(layout.heightAt(x, z)), z); tick(t); },
-        /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
-        step(dt: number, t: number, want: [number, number], act?: Move | 'attack', z?: number) {
-          if (act) hero.act(act);
-          if (z) zoomTo = z;
-          const dir = new THREE.Vector3(want[0], 0, want[1]);
-          hero.update(dt, t, stage.steer ?? preview?.steer(dir) ?? dir);
-          enemies.update(dt, t);
-          loot.update(dt, t);
-          follow(dt);
-          world.sky.advance(dt);
-          tick(t);
-        },
         atlas,
-        /** Renders one deterministic frame: hero at (x,z) facing `h`, after running for `run` seconds and then playing `acts` ([time, move] pairs) for `after` seconds. */
-        shot(o: { x: number; z: number; h?: number; run?: number; go?: number; dir?: number; acts?: [number, Move | 'attack'][]; after?: number; t?: number; zoom?: number; fx?: number; fz?: number; low?: number }) {
-          const t = o.t ?? 12, d = o.dir ?? o.h ?? 2.2, run = o.run ?? 0, total = run + (o.after ?? 0), dir = new THREE.Vector3(Math.sin(d), 0, Math.cos(d)).multiplyScalar(o.go ?? 1), still = new THREE.Vector3();
-          hero.place(o.x, o.z, o.h ?? 2.2);
-          const n = Math.max(1, Math.round(total * 60)), acts = [...(o.acts ?? [])];
-          for (let i = 0; i < n; i++) {
-            while (acts.length && i / 60 >= acts[0][0]) hero.act(acts.shift()![1]);
-            hero.update(1 / 60, t - (n - 1 - i) / 60, i / 60 < run ? dir : still, o.dir === undefined ? undefined : o.h);
-          }
-          zoom = o.zoom ?? 1;
-          pitch = o.low ? THREE.MathUtils.degToRad(o.low) : PITCH;
-          focus.set(o.fx ?? hero.pos.x, eyeline(layout.heightAt(hero.pos.x, hero.pos.z)), o.fz ?? hero.pos.z);
-          const t0 = performance.now();
-          renderer.info.autoReset = false; renderer.info.reset();
-          tick(t);
-          renderer.getContext().finish();
-          return { ms: Math.round(performance.now() - t0), calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
-        },
+        ...stills({
+          renderer, eye, hero, tick,
+          advance(dt, t, want) {
+            hero.update(dt, t, stage.steer ?? preview?.steer(want) ?? want);
+            enemies.update(dt, t);
+            loot.update(dt, t);
+            follow(dt);
+            world.sky.advance(dt);
+          },
+        }),
       },
     });
     loading.remove(); sign.remove(); document.querySelector('#hint')!.remove();
@@ -445,8 +358,8 @@ async function start() {
     await refine();
     loading.lift();
     const { spawn: s, lamps } = world.map, spots = [s, ...[0, 1, 2].map((i) => lamps[Math.floor((i * lamps.length) / 3)]).filter(Boolean).map(([x, z]) => ({ x, z }))];
-    await showBench({ renderer, quality, map: world.map.id, spots, draw(spot, n) { focus.set(spot.x + Math.sin(n * 0.02) * 2, 0.8, spot.z); zoom = 1.1; tick(5 + n / 60); } });
-    zoom = 1;
+    await showBench({ renderer, quality, map: world.map.id, spots, draw(spot, n) { eye.focus.set(spot.x + Math.sin(n * 0.02) * 2, 0.8, spot.z); eye.zoom = 1.1; tick(5 + n / 60); } });
+    eye.zoom = 1;
   }
   quality.follow();
   menuSounds();
@@ -454,7 +367,6 @@ async function start() {
   const music = new Music();
   music.visit(world.map.id); // before the first sound, so another map's music isn't fetched for nothing
   scoreBoss(music);
-  soundBoss(() => boss.place);
   music.follow(fight);
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
@@ -482,7 +394,7 @@ async function start() {
     get world() { return world; },
     get map() { return world.map.id; },
   } });
-  focus.set(hero.pos.x, eyeline(layout.heightAt(hero.pos.x, hero.pos.z)), hero.pos.z);
+  eye.jump(hero.pos.x, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   if (preview) help.say('Plays by itself. Take over any time: WASD to walk, click to attack, 5 drops one of each rarity.');
   // --- story scenes
@@ -512,8 +424,9 @@ async function start() {
   if (preview || query.has('map') || query.has('play')) begin();
   else {
     title = new Title(begin, input);
+    if (eager()) setTimeout(() => title?.leave()); // the hero was just chosen, so nothing is left to ask
     hero.place(Title.hero.x, Title.hero.z, Title.hero.heading);
-    focus.set(hero.pos.x, eyeline(layout.heightAt(hero.pos.x, hero.pos.z)), hero.pos.z);
+    eye.jump(hero.pos.x, hero.pos.z);
   }
   let last = performance.now(), t = 5, acc = 0, frames = 0, drawn = 0;
   // both empty the picture, so a paused game draws it again at once
@@ -535,16 +448,15 @@ async function start() {
     if (owed && !stage.on && !busy() && Math.hypot(hero.pos.x + 50, hero.pos.z + 3) < 7) void playEnding();
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
-    for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move)) strike(move);
+    for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move) && hero.affords(move)) strike(move);
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));
     if (!busy() && !stage.on) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);
     music.update(dt);
     loot.update(held, t);
-    healthBar.update(dt, t);
+    hud.update(dt, t);
     action.update(dt, world.map);
-    skills.update(held);
     if (!stage.on) {
       caption.find(world.map.hidden, hero.pos.x, hero.pos.z);
       caption.update(dt);
@@ -553,8 +465,8 @@ async function start() {
     follow(dt);
     if (title) {
       const view = title.update(Math.min(0.1, raw), t);
-      intro = title.share > 0 ? { view, share: title.share } : null;
-      if (!intro) title = null;
+      eye.intro = title.share > 0 ? { view, share: title.share } : null;
+      if (!eye.intro) title = null;
     }
     world.sky.advance(held);
     quality.frame(raw * 1000); // before drawing: a new picture size empties the canvas

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { CLASS, type Craft } from '../classes/classes';
 import type { Assets } from '../world/assets';
 import type { Pipeline } from '../render/pipeline';
 import type { Combat, Fighter, Hit } from '../game/combat';
+import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
 import { settings } from '../game/settings';
@@ -12,6 +14,7 @@ import { Cloth, type Capsule } from './cloth';
 import { EmberWave, SpiritFire, struckFlash } from './effects';
 import { SwordTrail, TRAILS } from '../world/combatfx';
 import { EmberGuard } from './emberguard';
+import { Energy } from './energy';
 import { FallingStar, STAR } from './fallingstar';
 import { FormPlay } from './formplay';
 import { Forms } from './forms';
@@ -23,8 +26,6 @@ import { CLIPS, styleFor } from './styles';
 import { twin, U } from '../render/material';
 import { Worn, type Sheet } from './worn';
 
-const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const SAFE = 0.42; // clip seconds of a dodge in which blows pass through
 const OUT = 0.44; // clip seconds of a dodge after which he may run or strike: just past the safe part
 const GAIN = 24, BRAKE = 20; // how quickly he gets up to speed, and stops
@@ -39,10 +40,12 @@ export class Hero implements Fighter {
   readonly effects = new THREE.Group();
   readonly pos = new THREE.Vector3(-1.2, 0, 1.0);
   readonly vel = new THREE.Vector3();
-  readonly stats = new Stats({ ...HERO_BASE });
-  readonly health = new Health(HERO_BASE.health);
+  readonly stats = new Stats({ ...HERO_BASE, ...CLASS.base });
+  readonly health = new Health(this.stats.now.health);
+  /** What abilities are paid with. */
+  readonly energy = new Energy(CLASS.abilities);
   /** The forms the player gave the abilities. */
-  readonly forms = new Forms();
+  readonly forms = new Forms(CLASS.abilities);
   heading = 2.2;
   /** For scenes: may change the pose the hero is about to take. */
   staged: ((pose: Pose) => void) | null = null;
@@ -78,6 +81,8 @@ export class Hero implements Fighter {
   private hurtAt = -99; private flinchAt = -99;
   private waves: EmberWave;
   private play: FormPlay;
+  /** What the class being played adds, when it does more than swing a blade. */
+  readonly craft: Craft | undefined;
   private guard: EmberGuard;
   private star: FallingStar; private starAt = { x: 0, z: 0 };
   private struck: { value: number }; // body flash after a blow
@@ -103,7 +108,7 @@ export class Hero implements Fighter {
 
   constructor(A: Assets, pipe: Pipeline, private combat: Combat) {
     combat.add(this);
-    combat.on('hit', (h) => { if (h.from === this && h.target.side === 'enemy' && !h.echo && !this.down) this.health.heal(this.stats.now.healthOnHit); });
+    combat.on('hit', (h) => { if (h.from === this && h.target.side === 'enemy' && !h.echo && !this.down) { this.health.heal(this.stats.now.healthOnHit); this.energy.landed(h.kind); } });
     combat.on('death', (h) => { if (h.target.side === 'enemy' && !this.down) this.health.heal(this.stats.now.healthOnKill); });
     combat.on('evade', ({ target }) => { if (target === this && this.move === 'roll' && !this.slipped) { this.slipped = true; combat.slip(this); } });
     this.struck = struckFlash(A.hero.mat);
@@ -168,6 +173,8 @@ export class Hero implements Fighter {
     this.guard = new EmberGuard(pipe, this, combat, this.forms, (target, how) => this.cut('guard', target, how));
     this.star = new FallingStar(pipe, this, combat, this.forms, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
+    this.craft = CLASS.craft?.(pipe, this, combat);
+    if (this.craft) this.effects.add(this.craft.group);
     this.forms.watch((opened) => { if (opened) this.play.flare(); });
   }
 
@@ -200,8 +207,15 @@ export class Hero implements Fighter {
     return wait ? Math.min(1, Math.max(0, 1 - this.left(m) / wait)) : 1;
   }
 
+  /** Seconds until a move can be used again. */
+  waits(m: Move) { return Math.max(0, this.left(m)); }
+  /** Seconds between two uses of a move. */
+  lasts(m: Move) { return this.wait(m); }
+  /** Whether there is energy for a move. The second of two leaps is part of the first. */
+  affords(m: Move) { return (m === 'leap' && this.play.encore) || this.energy.enough(m); }
+
   /** Brings every ability back this much sooner. */
-  hasten(seconds: number) { for (const m of Object.keys(WAIT) as Move[]) if (this.again[m]) this.again[m] -= seconds; }
+  hasten(seconds: number) { for (const { move: m } of this.forms.list) if (m !== 'roll' && this.again[m]) this.again[m] -= seconds; }
   /** Makes a move usable again at once. */
   renew(m: Move) { this.again[m] = this.clock; }
 
@@ -221,6 +235,7 @@ export class Hero implements Fighter {
     if (m !== 'attack' && !this.forms.knows(m)) return;
     // a press a little too early is remembered; for the dodge that is any time after its safe part
     if (m !== 'attack' && this.left(m) > (m === 'roll' ? Math.max(0.25, this.wait('roll') - SAFE / TEMPO.roll!) : 0.25)) return;
+    if (m !== 'attack' && !this.affords(m)) { this.energy.short(m); return; }
     if (m === 'attack' && this.queued && this.queued.move !== 'attack') return; // holding attack must not push out an ability
     this.queued = { move: m, aim, far };
   }
@@ -246,8 +261,9 @@ export class Hero implements Fighter {
     this.lunge = 0;
     this.waves.clear();
     this.play.clear();
-    this.guard.clear(); this.star.clear();
+    this.guard.clear(); this.star.clear(); this.craft?.clear();
     this.again = {};
+    this.energy.fill();
     this.struck.value = 0;
     this.hurtAt = this.flinchAt = -99;
     this.combo = this.phase = this.turn = this.alert = this.alertFor = 0;
@@ -296,8 +312,10 @@ export class Hero implements Fighter {
     }
     this.slipped = false;
     this.move = m; this.moveT = 0; this.traveled = 0; this.queued = null;
+    this.energy.spend(m, m === 'leap' && !!this.play.encore);
     this.again[m] = this.clock + this.wait(m);
     this.play.begin(m);
+    this.craft?.begin?.(m, aim, far);
     if (m === 'guard') this.guard.begin();
     this.forms.tried(m);
     this.alertFor = m === 'roll' ? this.alertFor : 4.5;
@@ -329,7 +347,7 @@ export class Hero implements Fighter {
   /** Lands the blow of the current attack on everything it covers. */
   private land(move: Move, t: number) {
     const { now } = this.stats;
-    if (!ATTACKS[move]) return;
+    if (!ATTACKS[move] || this.craft?.land?.(move, t)) return;
     if (move === 'star') { this.combat.tell('swing', { hero: this, move, at: this.star.call(this.starAt.x, this.starAt.z, t), heading: this.heading }); return; }
     const A = this.play.shape(move);
     const at = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(A.ahead).add(this.pos);
@@ -355,6 +373,7 @@ export class Hero implements Fighter {
     this.clock += dt;
     this.struck.value = Math.max(0, this.struck.value - dt * 4.5);
     this.steer.copy(want);
+    this.energy.update(dt, this.alertFor > 0 || this.clock - this.hurtAt < 5);
     if (this.clock - this.hurtAt > 6 && !this.down) this.health.heal(this.health.max * 0.04 * dt); // out of danger, he slowly mends
     let was = this.moveT; // strikes fall between this and the new time
     if (M) this.moveT += dt * (TEMPO[this.move!] ?? 1) * (ATTACKS[this.move!] ? this.stats.now.attackSpeed : 1);
@@ -366,6 +385,7 @@ export class Hero implements Fighter {
       this.traveled = sample(M!, this.moveT, this.b)[AT.travel];
       this.last[AT.spin] -= Math.PI * 2;
     }
+    if (this.queued && this.queued.move !== 'attack' && !this.affords(this.queued.move)) this.queued = null; // the energy went elsewhere since it was asked for
 const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborne && this.move !== 'roll' && this.move !== 'rise'; // a dodge breaks off anything but a leap
     const early = this.move === 'roll' ? OUT : M?.free ?? 0, open = !M || cut || this.moveT >= early;
     if (Q && open && (Q.move === 'attack' || this.left(Q.move) <= 0)) { this.begin(Q.move, Q.aim, Q.far); M = CLIPS[this.move!]; was = 0; }
@@ -374,7 +394,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
 
     // --- travel
     const kept = M ? ATTACKS[this.move!]?.pace : 1; // share of his speed a move leaves him
-    const rooted = !M ? 1 : M.layered ? kept ?? 0.85 : this.moveT < (M.impact ?? 0) ? kept ?? 0 : 0;
+    const rooted = !M ? 1 : M.layered ? kept ?? 0.85 : this.moveT < (M.impact ?? M.strikes?.at(-1) ?? 0) ? kept ?? 0 : 0;
     const pace = SPEED * (this.move === 'whirl' ? this.play.pace : this.move === 'guard' && this.guard.up ? this.guard.pace : rooted) * this.stats.now.moveSpeed;
     const grip = M ? 11 : want.lengthSq() > 0.01 ? GAIN : BRAKE;
     this.vel.x = damp(this.vel.x, want.x * pace, grip, dt);
@@ -472,6 +492,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     this.play.update(dt, t);
     this.guard.update(dt);
     this.star.update(dt, t);
+    this.craft?.update(dt, t);
     for (const s of M?.strikes ?? []) if (this.moveT >= s && was < s) {
       this.land(this.move!, t);
     }

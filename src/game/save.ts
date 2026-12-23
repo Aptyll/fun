@@ -1,6 +1,9 @@
 // Progress kept in this browser between visits. Each part of the game owns one named section and checks what it reads:
 // it may come from an older or newer version, or be damaged. Settings such as music do not belong here, so a new game leaves them alone.
+// Each hero has their own copy of every section; src/classes/who.ts names them.
 // How to add a section, or change what one holds without losing anyone's progress: docs/SAVING.md
+
+import { type ClassId, own } from '../classes/who';
 
 const KEY = (section: string) => `fun.save.${section}`;
 const PREFIX = KEY('');
@@ -13,9 +16,9 @@ type Kept = Record<string, unknown>;
 /** Step n turns what version n stored into what version n + 1 stores. Sections without a version count as version 0. */
 export type Steps = ((old: never) => unknown)[];
 
-const get = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
-const put = (key: string, text: string) => { try { localStorage.setItem(key, text); return true; } catch { return false; } };
-const drop = (key: string) => { try { localStorage.removeItem(key); } catch { /* nothing stored */ } };
+const get = (key: string) => { try { return localStorage.getItem(key === PLAYING ? key : own(key)); } catch { return null; } };
+const put = (key: string, text: string) => { try { localStorage.setItem(key === PLAYING ? key : own(key), text); return true; } catch { return false; } };
+const drop = (key: string) => { try { localStorage.removeItem(own(key)); } catch { /* nothing stored */ } };
 const plain = (o: unknown): o is Kept => typeof o === 'object' && o !== null && !Array.isArray(o);
 
 /** What each section held when it was read. Fields this version does not know are written back as they were. */
@@ -52,14 +55,14 @@ export function write(section: string, value: unknown) {
   return put(KEY(section), text);
 }
 
-/** True when there is a game to go back to. */
-export function any() {
-  try { return Object.keys(localStorage).some((k) => k.startsWith(PREFIX)); } catch { return false; }
+/** True when there is a game to go back to, with the hero being played or another one. */
+export function any(id?: ClassId) {
+  try { return Object.keys(localStorage).some((k) => k.startsWith(own(PREFIX, id))); } catch { return false; }
 }
 
-/** Forgets all progress. Reload the page afterwards, so every part starts from nothing; until then nothing more is stored. */
+/** Forgets all progress of the hero being played. Reload the page afterwards, so every part starts from nothing; until then nothing more is stored. */
 export function wipe() {
-  try { for (const k of Object.keys(localStorage)) if ([PREFIX, BACK, BROKEN, BEFORE, 'fun.quests'].some((p) => k.startsWith(p))) localStorage.removeItem(k); } catch { /* nothing stored */ }
+  try { for (const k of Object.keys(localStorage)) if ([PREFIX, BACK, BROKEN, BEFORE, 'fun.quests'].some((p) => k.startsWith(own(p)))) localStorage.removeItem(k); } catch { /* nothing stored */ }
   seen.clear();
   over = true;
 }

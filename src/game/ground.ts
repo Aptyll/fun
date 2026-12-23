@@ -25,7 +25,7 @@ export function glide(pos: { x: number; z: number }, dx: number, dz: number, rad
   let x = pos.x + dx, z = pos.z + dz;
   for (const all of [bodies, BLOCKERS]) for (const b of all) {
     const ex = x - b.x, ez = z - b.z, d2 = ex * ex + ez * ez, m = b.r + radius;
-    if (d2 >= m * m || d2 <= 1e-8) continue;
+    if (m <= 0 || d2 >= m * m || d2 <= 1e-8) continue; // a negative size switches a blocker off
     const d = Math.sqrt(d2);
     x = b.x + (ex / d) * m; z = b.z + (ez / d) * m;
   }

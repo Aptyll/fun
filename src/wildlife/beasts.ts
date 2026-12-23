@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { BLOCKERS, type P2, rng } from '../world/layout';
 import { beast, type BeastKind } from './bodies';
-import { damp, footing, NEAR, safe, type Walker, wrap } from './ground';
+import { damp, wrap } from '../game/ease';
+import { footing, NEAR, safe, type Walker } from './ground';
 import { Herd } from './rigs';
 
 interface Nature {
@@ -118,7 +119,7 @@ export class Pack {
       const see = fast ? 2.2 : 1.1;
       for (const o of BLOCKERS) {
         const ox = o.x - b.at.x, oz = o.z - b.at.z, od2 = ox * ox + oz * oz, room = o.r + 0.45, ahead = ox * gx + oz * gz;
-        if (od2 > (room + see) ** 2 || ahead < -0.1) continue;
+        if (room + see <= 0 || od2 > (room + see) ** 2 || ahead < -0.1) continue; // a blocker that is switched off has a negative size
         const side = ox * gz - oz * gx, near = 1 - Math.min(1, Math.max(0, Math.sqrt(od2) - room) / see), s = (side > 0 ? -1 : 1) * near * near * 2.2;
         if (Math.abs(side) < room + 0.3) { gx += gz * s; gz -= gx * s; }
       }
@@ -132,7 +133,7 @@ export class Pack {
     let x = b.at.x + Math.sin(b.heading) * b.speed * dt, z = b.at.z + Math.cos(b.heading) * b.speed * dt;
     for (const o of BLOCKERS) {
       const ex = x - o.x, ez = z - o.z, od2 = ex * ex + ez * ez, m = o.r + 0.22;
-      if (od2 < m * m && od2 > 1e-8) { const od = Math.sqrt(od2); x = o.x + (ex / od) * m; z = o.z + (ez / od) * m; }
+      if (m > 0 && od2 < m * m && od2 > 1e-8) { const od = Math.sqrt(od2); x = o.x + (ex / od) * m; z = o.z + (ez / od) * m; }
     }
     // keep off the edge: turn along it instead
     if (!safe(x, z, 0.8)) { b.heading += (this.r() < 0.5 ? 1 : -1) * 0.6; if (b.mood === 'wander') b.left = 0; return; }

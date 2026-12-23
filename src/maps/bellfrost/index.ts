@@ -6,6 +6,7 @@ import { Tracks } from '../../world/tracks';
 import { GROUND_COLOR, type GroundPaint, type Rect } from '../../world/terrain';
 import type { MapDef, Mood } from '../map';
 import { buildBell } from './bell';
+import { ENCOUNTERS } from './encounters';
 import { FIND_POOLS, FINDS } from './finds';
 import { CLIFF_LOOK, SNOW_LOOK } from './cliffs';
 import { AURORA, buildLake, ICE_LOOK } from './ice';
@@ -17,12 +18,15 @@ import { frostSky } from './sky';
 import { WILDLIFE } from './wildlife';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
-const SNOW = rgb(0.74, 0.77, 0.83), SHADE = rgb(0.56, 0.66, 0.84), TROD = rgb(0.47, 0.50, 0.57), SOIL = C('#6a5b58');
+const SNOW = rgb(0.52, 0.53, 0.62), SHADE = rgb(0.38, 0.44, 0.60), HOLLOW = rgb(0.17, 0.26, 0.54), TROD = rgb(0.34, 0.36, 0.43), SOIL = C('#6a5b58');
 
 const ground: GroundPaint = (x, z, out) => {
   const a = fbm2(x * 0.16, z * 0.16, 221), b = fbm2(x * 0.42, z * 0.42, 231), p = pathDist(x, z), e = edgeDist(x, z);
   out.copy(SNOW).lerp(SHADE, smooth(0.62, 0.36, a) * 0.6);
-  out.lerp(SOIL, smooth(0.66, 0.80, b) * 0.55);
+  // wind has combed the open snow into long low drifts: their far sides lie in blue shade, their crests catch the light
+  const wave = (x * 0.40 + z) * 0.24 + (a - 0.5) * 2.6 + (b - 0.5) * 0.7, t = wave - Math.floor(wave);
+  out.lerp(HOLLOW, smooth(0.0, 0.10, t) * smooth(0.85, 0.12, t) * smooth(0.30, 0.55, fbm2(x * 0.09, z * 0.09, 251)) * 0.9);
+  out.lerp(SOIL, smooth(0.70, 0.84, b) * 0.40);
   out.lerp(TROD, smooth(0.7, -0.6, p + (b - 0.5) * 1.8) * 0.75);
   const pad = Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]);
   out.lerp(TROD, smooth(5.2, 3.2, pad + (b - 0.5) * 2) * 0.8);
@@ -40,11 +44,11 @@ let tracks: Tracks | undefined;
 export const print = (x: number, z: number, heading: number) => tracks?.stamp(x, z, heading, 0.17, 0.10, 0.8);
 
 const DAWN: Mood = {
-  sunDir: [-0.66, 0.80, -0.36], sun: rgb(1.0, 0.63, 0.33), sunPower: 6.2,
-  sky: rgb(0.19, 0.37, 1.05), bounce: rgb(0.20, 0.29, 0.62), skyPower: 0.92,
+  sunDir: [-0.66, 0.80, -0.36], sun: rgb(1.0, 0.54, 0.25), sunPower: 6.0,
+  sky: rgb(0.13, 0.31, 1.05), bounce: rgb(0.17, 0.27, 0.62), skyPower: 0.98,
   envLow: rgb(0.10, 0.14, 0.24), envHigh: rgb(0.22, 0.36, 0.66), envSun: rgb(3.4, 2.0, 1.1), envPower: 0.42,
   backdrop: rgb(0.36, 0.36, 0.56), deep: rgb(0.066, 0.082, 0.215), pale: rgb(0.52, 0.47, 0.76), warm: rgb(1.15, 0.62, 0.54), haze: rgb(0.20, 0.28, 0.42),
-  shadowTint: rgb(0.0010, 0.0022, 0.0080), lightTint: rgb(1.04, 1.0, 0.95), exposure: 0.58,
+  shadowTint: rgb(0.0010, 0.0022, 0.0080), lightTint: rgb(1.04, 1.0, 0.95), exposure: 0.57,
   through: rgb(0.9, 0.75, 0.45), rim: rgb(0.80, 0.90, 1.05),
   lamp: rgb(1.0, 0.48, 0.16), lampPower: 30, lanternPower: 2.0,
   glimmer: { mote: rgb(0.75, 0.80, 1.0), shaft: rgb(1.0, 0.58, 0.34), lamp: rgb(1.0, 0.48, 0.15) },
@@ -59,7 +63,7 @@ export const bellfrost: MapDef = {
   way: { x: 34.3, z: -4.4 },
   lamps: LAMPS, lanterns: LANTERNS, lampReach: [0.76, 1.95],
   fires: [[BELL[0] - 0.3, 2.5, BELL[1] + 2.5], [CABIN.x + 0.4, 1.5, CABIN.z + 3.5]],
-  pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, wildlife: WILDLIFE, edgeFrom: [-0.66, 0.42, -0.62],
+  pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, encounters: ENCOUNTERS, wildlife: WILDLIFE, edgeFrom: [-0.66, 0.42, -0.62],
   // bright behind the watchtower the hero first looks out to, dark in the far corner and at the foot of the pass
   mist: { relief: 1, banks: [[-66, -74, 19, 0.62], [-98, -114, 30, -0.45], [-76, -30, 24, -0.50]] },
   mood: DAWN, sky: frostSky(DAWN),
@@ -68,7 +72,7 @@ export const bellfrost: MapDef = {
     dress: {
       ground: {
         fragHead: TRACKED,
-        color: GROUND_COLOR + 'snowK = smoothstep(0.30, 0.55, diffuseColor.b); trod = texture2D(uTracks, (vWPos.xz - uTrackRect.xy)*uTrackRect.zw).r; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66,0.73,0.86), trod);',
+        color: GROUND_COLOR + 'snowK = smoothstep(0.22, 0.40, diffuseColor.b); trod = texture2D(uTracks, (vWPos.xz - uTrackRect.xy)*uTrackRect.zw).r; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66,0.73,0.86), trod);',
         // footprints dent the light: slope of the print map, turned into view space
         surface: `{
           vec2 tuv = (vWPos.xz - uTrackRect.xy)*uTrackRect.zw, e = uTrackRect.zw*0.07;
@@ -89,7 +93,7 @@ export const bellfrost: MapDef = {
         dust *= 1.0 - 0.65*trod; snowK = dust;
         diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.333))), diffuseColor.rgb, 0.35)*vec3(0.78,0.88,1.06);`, { fragHead: TRACKED, surface: ' ' }),
     },
-    own: { peaks: { ...CLIFF_LOOK, open: true }, bluffs: CLIFF_LOOK, caps: SNOW_LOOK, frost: { ground: 0.5, rim: 0.4, snow: 0.74 }, ice: ICE_LOOK },
+    own: { peaks: { ...CLIFF_LOOK, open: true }, bluffs: CLIFF_LOOK, caps: SNOW_LOOK, frost: { ground: 0.5, rim: 0.4, snow: 0.74, branch: true }, ice: ICE_LOOK },
   },
   soilMean: 0.54,
   build(A) {

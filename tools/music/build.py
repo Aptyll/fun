@@ -16,7 +16,7 @@ import soundfile as sf
 from engine import SR, highpass, levels, master, mix
 
 PIECES = ['amber_road', 'above_the_mist', 'first_light']
-FIGHTS = ['sparks_on_the_road', 'the_gatewarden', 'one_flame']  # and the ending, which is one long cue
+FIGHTS = ['sparks_on_the_road', 'the_gatewarden', 'one_flame', 'the_great_snuffer']  # and the ending, which is one long cue
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/music')
 SCORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/audio/score.json')
 LEAD = .15  # seconds kept before each cue's first beat, for early bows and breaths

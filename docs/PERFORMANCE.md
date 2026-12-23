@@ -24,6 +24,12 @@ The hero alone is about 67 k. Aim for 15 k triangles or fewer for an enemy that 
   0.6 of a pixel. High never does, so it looks exactly as modelled. For shapes built in code, attach your own with `lighten()`, as `tuft()` does.
 - **Lamps:** a lamp costs work only for pixels in its reach, so keep `distance` short. For more lights use `lanterns` in the map plan (baked, nearly free) or a glow sprite.
 - **Changing the number of lights** rebuilds every shader and freezes the picture. Keep a light in the scene and set its intensity to 0 instead.
+  A character's lamp stands in the world before the character does, for that reason. `tools/checks/smooth.mjs` guards it.
+- **What arrives during play goes through `prepare()`** (`src/render/usher.ts`) before it joins the scene: characters, bosses, dropped items. It builds
+  the shaders in the background and sends textures one at a time. Without it the first frame that shows the thing waits for all of it.
+- **One material, one kind of mesh.** If a skinned and a plain mesh share a material, or a tinted and an untinted herd, three looks the shader up again at every switch, in every frame. Give each kind its own copy with `twin()`.
+- **In code that runs every frame** make no new vectors, arrays or closures, and use `Math.sqrt` rather than `Math.hypot`, which is slow in Chrome. Short-lived memory is what the browser stops the game to clean up.
+- **Every `SkinnedMesh` needs a `boundingSphere`,** or three measures all its points in the first frame.
 - **Give `instanced()` an `order`** when the thing lies flat under others: 1 grass and litter, 2 paving, 3 ground, 4 far below. What is hidden then costs almost nothing.
 - **Add effects to the scene when the map loads**, hidden, so their shaders are ready before the first hit.
 - Large see-through sheets are the dearest effect there is. Prefer several small ones.
@@ -46,6 +52,22 @@ Noah asked that the look never slips, and under that everything is a blur. Hitch
 browser holds pages to 30 or the processor is the limit, it goes back and stays. After 20 smooth seconds it tries the next step up, and a step that failed is
 tried again after two minutes, then four, and so on. The next visit starts one step better than the last one ended. `node tools/governor.mjs`
 plays it against made-up machines.
+
+## Measuring the processor's work
+
+`node tools/frame.mjs --maps=autumn --slow=4` (needs `npm run dev`, or `--url=` for a built game) plays the same big fight every time with drawing switched off and a processor
+four times slower. `--boss` fights the boss, `--profile=20` lists the dearest functions, `--spikes=6` explains the slowest frames and `--garbage=20` says who makes
+short-lived memory. Compare two versions on the same machine only. The built game with the processor slowed four times, before and after the pass of 2026-12-23, 400 frames each:
+
+| Fight | Mean ms a frame | Slowest frame, ms | Memory made a frame, kB |
+| --- | --- | --- | --- |
+| Amber Cliffs, 10 enemies | 49 to 35 | 1862 to 488 | 1184 to 483 |
+| Golden Reach, 7 enemies | 48 to 32 | 3397 to 233 | 930 to 343 |
+| Glasswood, 5 enemies | 44 to 34 | 2602 to 412 | 1294 to 374 |
+| Amber Cliffs, boss | 42 to 28 | 2264 to 168 | 903 to 326 |
+| Glasswood, boss | 32 to 27 | 2003 to 222 | 1303 to 343 |
+
+Part of the mean is that one freeze, so the steady gain is smaller: the median fell by 5 to 25%. What is left of the slowest frames is mostly pictures being unpacked.
 
 ## Measuring on a real machine
 

@@ -14,7 +14,7 @@ import { rng } from './layout';
 // and a system with nothing alive is hidden and costs nothing.
 
 export type Rarity = 'common' | 'magic' | 'rare' | 'legendary';
-export type Surface = 'metal' | 'stone' | 'leaf' | 'ember' | 'arcane' | 'wood' | 'clay';
+export type Surface = 'metal' | 'stone' | 'leaf' | 'ember' | 'arcane' | 'wood' | 'clay' | 'ice' | 'lily' | 'petal';
 
 /** One table for loot colours, so beams, name labels and icons always agree. `beam` is metres, 0 for none. */
 export const RARITY: Record<Rarity, { css: string; color: THREE.Color; beam: number; tier: number }> = {
@@ -34,6 +34,9 @@ const SURFACE: Record<Surface, SurfaceLook> = {
   wood: { hot: C(1.0, 0.34, 0.07), sparks: 3, embers: 2, chips: 20, leaves: 0, shards: 0, fire: 0, dust: 4, chip: C(0.42, 0.22, 0.10), smoke: C(0.46, 0.33, 0.22) },
   clay: { hot: C(1.0, 0.45, 0.16), sparks: 3, embers: 1, chips: 18, leaves: 0, shards: 0, fire: 0, dust: 4, chip: C(0.12, 0.34, 0.35), smoke: C(0.48, 0.36, 0.30) },
   ember: { hot: C(1.0, 0.24, 0.03), sparks: 12, embers: 14, chips: 0, leaves: 0, shards: 0, fire: 2, dust: 1, chip: C(0.1, 0.1, 0.1), smoke: C(0.20, 0.12, 0.12) },
+  ice: { hot: C(0.20, 0.52, 1.0), sparks: 8, embers: 2, chips: 6, leaves: 0, shards: 9, fire: 0, dust: 4, chip: C(0.46, 0.70, 0.86), smoke: C(0.60, 0.70, 0.86) },
+  lily: { hot: C(0.40, 1.0, 0.26), sparks: 5, embers: 3, chips: 0, leaves: 13, shards: 0, fire: 0, dust: 2, chip: C(0.17, 0.44, 0.16), smoke: C(0.32, 0.48, 0.48) },
+  petal: { hot: C(1.0, 0.58, 0.18), sparks: 5, embers: 6, chips: 0, leaves: 15, shards: 0, fire: 0, dust: 1, chip: C(0.50, 0.48, 0.88), smoke: C(0.42, 0.42, 0.64) },
   arcane: { hot: C(0.40, 0.13, 1.0), sparks: 9, embers: 10, chips: 0, leaves: 0, shards: 9, fire: 1, dust: 1, chip: C(0.1, 0.1, 0.1), smoke: C(0.20, 0.13, 0.32) },
 };
 
@@ -632,7 +635,7 @@ export class CombatFx {
     const v = new THREE.Vector3(), p = new THREE.Vector3(), r = this.r;
     for (let i = 0; i < amount; i++) {
       const a = ((i + r()) / amount) * 6.283, s = reach * (1.6 + r() * 2);
-      this.sprite(Kind.Puff, p.set(at.x + Math.cos(a) * reach * 0.25, at.y + 0.2 + r() * 0.3, at.z + Math.sin(a) * reach * 0.25), v.set(Math.cos(a) * s, 0.5 + r() * 0.8, Math.sin(a) * s), 0.7 + r() * 0.7, SURFACE.stone.smoke, (0.6 + r() * 0.5) * Math.sqrt(reach), at.y, 3.2);
+      this.sprite(Kind.Puff, p.set(at.x + Math.cos(a) * reach * 0.25, at.y + 0.2 + r() * 0.3, at.z + Math.sin(a) * reach * 0.25), v.set(Math.cos(a) * s, 0.5 + r() * 0.8, Math.sin(a) * s), 0.7 + r() * 0.7, this.litter.dust, (0.6 + r() * 0.5) * Math.sqrt(reach), at.y, 3.2);
     }
   }
 

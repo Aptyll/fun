@@ -1,8 +1,6 @@
 // Contact sheets of the combat effects, saved to shots/fx-<name>.jpg: each cell is a moment after the hit, swing or drop.
 // Usage: node tools/fx.mjs [--cell=480] [--zoom=0.3] [name ...]   (needs playwright and a running `npm run dev`)
-import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
+import { flags, names, openBrowser, openGame, savePicture } from './lib/game.mjs';
 const HIT = [0.02, 0.06, 0.14, 0.3];
 const SETS = {
   metal: { surface: 'metal', times: HIT }, stone: { surface: 'stone', times: HIT }, leaf: { surface: 'leaf', times: HIT }, ember: { surface: 'ember', times: HIT }, arcane: { surface: 'arcane', times: HIT },
@@ -15,15 +13,9 @@ const SETS = {
   slam: { act: ['slam'], times: [0.36, 0.39, 0.42, 0.45, 0.5, 0.6] },
   whirl: { act: ['whirl'], times: [0.24, 0.32, 0.4, 0.5, 0.62, 0.75], zoom: 0.36 },
 };
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const names = process.argv.slice(2).filter((a) => !a.startsWith('--')), cell = +(flags.cell ?? 480), out = flags.out ?? 'shots';
-mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: cell, height: cell } });
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1800)); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
+const cell = +(flags.cell ?? 480), out = flags.out ?? 'shots';
+const browser = await openBrowser();
+const page = await openGame(browser, 'still', { width: cell, height: cell });
 for (const n of names.length ? names : Object.keys(SETS)) {
   const S = SETS[n], w = S.wide ? Math.round(cell * 1.9) : cell;
   await page.setViewportSize({ width: w, height: cell });
@@ -55,7 +47,7 @@ for (const n of names.length ? names : Object.keys(SETS)) {
     });
     return c.toDataURL('image/jpeg', 0.92);
   }, { S, w, h: cell, zoom: +(flags.zoom ?? S.zoom ?? 0.3), x: +(flags.x ?? -9), z: +(flags.z ?? 3) });
-  writeFileSync(`${out}/fx-${n}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+  savePicture(`${out}/fx-${n}.jpg`, data);
   console.log(n);
 }
 await browser.close();
