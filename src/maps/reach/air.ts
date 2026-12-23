@@ -32,7 +32,7 @@ function water(pipe: Pipeline): THREE.Mesh {
         float fres = 0.03 + 0.97*pow(1.0 - max(0.0, dot(n, V)), 5.0);
         vec3 R = reflect(-V, n);
         col = mix(col, vec3(0.62, 0.66, 0.86)*(0.7 + 0.5*R.y), min(1.0, fres*2.2));
-        float sp = max(0.0, dot(R, uSunDir)); col += vec3(1.0, 0.82, 0.55)*(pow(sp, 160.0)*14.0 + pow(sp, 20.0)*0.22);
+        float sp = max(0.0, dot(R, uSunDir)); col += vec3(1.0, 0.82, 0.55)*(pow(sp, 160.0)*9.0 + pow(sp, 20.0)*0.22);
         float foam = smoothstep(0.16, 0.0, thick - 0.05*texture2D(uNoise, vP.xz*0.6 + uTime*0.01).r);
         col = mix(col, vec3(0.95, 0.88, 0.72), foam*0.30);
         gl_FragColor = vec4(col*uAirlit, smoothstep(0.0, 0.05, thick));
