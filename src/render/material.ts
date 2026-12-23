@@ -43,6 +43,8 @@ export interface PatchOptions {
   abyss?: boolean;
   /** Extra GLSL run right after the base colour is known. */
   color?: string;
+  /** Extra GLSL run once `normal` and all lighting are known; may add to `outgoingLight`. */
+  late?: string;
   /** Extra vertex declarations and body, run before wind. */
   vertexHead?: string;
   vertexBody?: string;
@@ -144,6 +146,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           reflectedLight.indirectDiffuse += material.diffuseColor * pool * (1.0 - smoothstep(0.4, 4.5, over)) * smoothstep(-6.0, -0.5, over);
         }` : ''}`)
       .replace('#include <opaque_fragment>', `
+        ${o.late ?? ''}
         ${o.translucent ? `{
           vec3 V = normalize(cameraPosition - vWPos);
           float back = pow(clamp(dot(-V, uSunDir)*0.5 + 0.62, 0.0, 1.0), 2.0);
