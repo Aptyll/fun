@@ -47,8 +47,17 @@ for i in range(7200):
 for i in range(90):
     lay(r.integers(W), r.uniform(0, H), r.uniform(120, 300), r.uniform(2, 3), (250, 224, 164), 0.72)
 
-# stitches: flat strips of bark, each a hair different, going right round
+# the rope is twisted from strands as thick as an arm: between them it is deep and dark, coarse enough to be seen from the game's camera
+STRANDS = 4
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+u = ((yy - xx * LAY) / (H / STRANDS)) % 1
+bulge = np.sqrt(np.clip(1 - (2 * u - 1) ** 2, 0, 1))
+hgt = hgt * (0.55 + 0.45 * bulge) + 0.9 * bulge
+strand = (0.50 + 0.56 * np.clip(bulge * 1.15, 0, 1) ** 1.3) * (1.05 - 0.13 * u)  # each lit from one side
+col *= strand[..., None]
+col[..., 2] *= 0.92 + 0.08 * bulge
+
+# stitches: flat strips of bark, each a hair different, going right round
 for s in range(SEAMS):
     cx = s * W / SEAMS + r.uniform(-6, 6)
     wob = np.sin(yy / H * 2 * np.pi + s) * 4
@@ -59,7 +68,7 @@ for s in range(SEAMS):
     grain = 0.5 + 0.5 * np.sin(d * 1.1 + 1.5 * np.sin(yy / H * 4 * np.pi + s))
     tone = np.array((188, 148, 102), np.float32) * (0.82 + 0.26 * grain[..., None]) * (1.12 - 0.35 * e[..., None] ** 3)
     col[band] = tone[band]
-    hgt[band] = (0.98 + 0.14 * np.sqrt(np.clip(1 - e ** 2, 0, 1)) + 0.02 * grain)[band]
+    hgt[band] = (1.85 + 0.14 * np.sqrt(np.clip(1 - e ** 2, 0, 1)) + 0.02 * grain)[band]
     edge = (e >= 1) & (e < 1.5)  # the straw sinks into shade beside it
     col[edge] *= (0.70 + 0.6 * (e[edge] - 1))[:, None]
 

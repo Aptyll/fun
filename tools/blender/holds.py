@@ -974,7 +974,7 @@ def main():
         straw.data.materials.clear()
         straw.data.materials.append(plain)
         straw.select_set(True)
-    bake(f"hold_{name}", everything, res=1024 if name in SMALL and not draft else 2048, spp=10, emissive=True, margin=0.002, draft=draft, settle=with_straw)
+    bake(f"hold_{name}", everything, res=1024 if name in SMALL and not draft else 2048, spp=10, emissive=True, margin=0.002, draft=draft, settle=with_straw, relief=0.5, quality=80)
     print("of rope:", sum(len(q.vertices) - 2 for q in straw.data.polygons), "tris")
     # the picture itself, on one short piece
     ROPES.clear()

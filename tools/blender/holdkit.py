@@ -84,17 +84,18 @@ STRAW = []  # its one material
 BLOCKS = []  # places besides the hands where nobody can walk
 
 
-def rope(path, out, rad, tint, phase=0.0, sides=6, spread=112, tips=(False, False), free=0):
-    """A rope lying on a surface: only the part that shows is built, `spread` degrees either side of `out`. The first `free` rings hang free and are whole."""
+def rope(path, out, rad, tint, phase=0.0, sides=6, spread=112, tips=(False, False), free=0, worn=None, calm=None):
+    """A rope lying on a surface: only the part that shows is built, `spread` degrees either side of `out`. The first `free` rings hang free and are whole. `worn(colour, up)` weathers a corner by how far it faces the sky, -1 to 1. `calm(i)`, 0 to 1, is how faint its twist is at ring i; the game reads it from a second UV map."""
     wide = [spread + (180 - spread) * ease(free + 3, free, i) if free else spread for i in range(len(path))]
     n = len(path)
     own = 0.82 + 0.4 * (phase * 7.3 % 1)  # nobody sews at quite the same distance
-    rings = []
+    rings, sky = [], {}
     dist = [0.0]
     for a, b in zip(path, path[1:]):
         dist.append(dist[-1] + (b - a).length)
     bm = bmesh.new()
-    uv, cl = bm.loops.layers.uv.new("UVMap"), bm.verts.layers.float_color.new("tint")
+    uv, still, cl = bm.loops.layers.uv.new("UVMap"), bm.loops.layers.uv.new("calm"), bm.verts.layers.float_color.new("tint")
+    quiet = {}
     for i, p in enumerate(path):
         d = (path[min(i + 1, n - 1)] - path[max(i - 1, 0)]).normalized()
         o = (out[i] - d * out[i].dot(d)).normalized()
@@ -102,18 +103,20 @@ def rope(path, out, rad, tint, phase=0.0, sides=6, spread=112, tips=(False, Fals
         ring = []
         for k in range(sides + 1):
             a = math.radians(-wide[i] + 2 * wide[i] * k / sides)
-            ring.append(bm.verts.new(p + (o * math.cos(a) + s * math.sin(a)) * rad[i]))
+            face = o * math.cos(a) + s * math.sin(a)
+            ring.append(bm.verts.new(p + face * rad[i]))
+            sky[ring[-1]], quiet[ring[-1]] = face.z, calm(i) if calm else 0
         rings.append(ring)
     lookup = {}
     for i, ring in enumerate(rings):
         for k, v in enumerate(ring):
-            lookup[v] = (dist[i] / (SPAN * own) + phase, 0.5 + (k / sides - 0.5) * wide[i] / 180, tint(i / (n - 1), i))
+            lookup[v] = (dist[i] / (SPAN * own) + phase, 0.5 + (k / sides - 0.5) * wide[i] / 180, worn(tint(i / (n - 1), i), sky[v]) if worn else tint(i / (n - 1), i))
     for j, on in ((0, tips[0]), (n - 1, tips[1])):
-        if on:  # a rounded end, bound off
-            q = path[j] + (path[j] - path[1 if j == 0 else n - 2]).normalized() * rad[j] * 0.7
+        if on:  # cut off blunt
+            q = path[j] + (path[j] - path[1 if j == 0 else n - 2]).normalized() * rad[j] * 0.12
             v = bm.verts.new(q)
             u, _, c = lookup[rings[j][0]]
-            lookup[v] = (u + (0.1 if j else -0.1), 0.5, tuple(x * 0.8 for x in c))
+            lookup[v] = (u + (0.1 if j else -0.1), 0.5, tuple(x * 0.55 for x in c))
             for k in range(sides):
                 f = (rings[j][k], rings[j][k + 1], v)
                 bm.faces.new(f if j else f[::-1])
@@ -123,6 +126,7 @@ def rope(path, out, rad, tint, phase=0.0, sides=6, spread=112, tips=(False, Fals
     for f in bm.faces:
         for l in f.loops:
             l[uv].uv = lookup[l.vert][:2]
+            l[still].uv = (quiet.get(l.vert, 0), 0)
     for v, (_, _, c) in lookup.items():
         v[cl] = (*c, 1)
     me = bpy.data.meshes.new("rope")
@@ -138,7 +142,13 @@ def rope(path, out, rad, tint, phase=0.0, sides=6, spread=112, tips=(False, Fals
     return ob
 
 
-SILVER, HONEY, DAMP = Vector((1.0, 0.89, 0.71)), Vector((0.62, 0.36, 0.17)), Vector((0.56, 0.40, 0.26))
+SILVER, HONEY, DAMP = Vector((0.92, 0.80, 0.62)), Vector((0.62, 0.38, 0.19)), Vector((0.50, 0.38, 0.27))
+RAIN, CORD = Vector((0.50, 0.445, 0.42)), (0.13, 0.085, 0.08)  # straw that has stood in the rain; tarred cord
+
+
+def weathered(much):
+    """Grey-brown on top, where rain falls, golden only underneath."""
+    return lambda c, up: tuple(clamp(x) for x in Vector(c).lerp(RAIN * (0.75 + 0.35 * c[0]), much * ease(-0.25, 0.75, up)))
 
 
 def hood(h, upto=1.0, whole=False, fresh=False):
@@ -148,9 +158,9 @@ def hood(h, upto=1.0, whole=False, fresh=False):
     for k in range(round(n * upto)):
         finger, place = divmod(k, h.each)
         g = 1 - ((place - (h.each - 1) / 2) / (h.each / 2)) ** 2  # 0 at the groove between fingers, 1 on its back
-        reach = [0.55, 1.05, 0.35, 0.85, 0.62, 0.95][(finger + h.seed) % 6] * (0.62 + 0.38 * g) * h.b / 3  # fingertips end at different places
+        reach = [0.55, 1.05, 0.35, 0.85, 0.62, 0.95][(finger + h.seed) % 6] * (0.62 + 0.38 * g) * h.b / 3.6  # fingertips end at different places
         path, out, rad, high = [], [], [], []
-        own = rnd.uniform(0.90, 1.06)
+        own, rain = rnd.uniform(0.74, 1.10), rnd.uniform(0.40, 1.0)  # no two evenings' rope alike
         for i in range(seg + 1):
             th = -HALF + math.pi * i / seg
             t = (k + 0.5) / n
@@ -158,15 +168,15 @@ def hood(h, upto=1.0, whole=False, fresh=False):
                 d = t - et
                 pull = math.exp(-((th - ec) / ew) ** 2 * 1.4)
                 t += eh * pull * (1 if d > 0 else -1) * math.exp(-abs(d) / (eh * 2.2))
-            part = ease(-0.75, -HALF, th)  # fingers part where they end
+            part = ease(-0.95, -HALF, th)  # fingers part where they end
             mid = (finger + 0.5) / h.fingers
             t = mid + (t - mid) * (1 - 0.30 * part)
             step = 0.5 / n
             wide = (h.surf(th, t + step) - h.surf(th, t - step)).length
             nn = h.norm(th, t)
             fade = 1 - 0.75 * ease(0.7, HALF, th)
-            r = clamp(wide * 0.60, 0.045, 0.27)
-            path.append(h.surf(th, t) + nn * ((0.52 * g - 0.24) * fade + 0.015 * math.sin(i * 1.7 + k * 2.1)))
+            r = clamp(wide * 0.66, 0.045, 0.27)  # pressed against its neighbours
+            path.append(h.surf(th, t) + nn * ((0.42 * g - 0.19) * fade + 0.015 * math.sin(i * 1.7 + k * 2.1)))
             out.append(nn)
             rad.append(r)
             high.append(path[-1].z)
@@ -174,24 +184,28 @@ def hood(h, upto=1.0, whole=False, fresh=False):
         d = (path[0] - path[1]).normalized()
         above = n - 1 - k  # the topmost ropes end at very different lengths, as fingertips do
         if above < 4 and upto == 1.0:
-            reach = (0.45, 1.25, 0.75, 1.55)[(above + h.seed) % 4] * h.b / 3
+            reach = (0.45, 1.25, 0.75, 1.55)[(above + h.seed) % 4] * h.b / 3.6
         for s in range(1, 4):
             path.insert(0, path[0] + (d + Vector((-0.30, 0, -0.10)) * s).normalized() * reach / 3)
             out.insert(0, out[0])
-            rad.insert(0, rad[0] * (1 - 0.05 * s))
+            rad.insert(0, rad[0])
             high.insert(0, high[0])
 
         def tint(u, i, g=g, own=own, high=tuple(high)):
             if fresh:  # new straw is gold; rain and years make it silver
-                return tuple(clamp(x * own) for x in Vector((0.80, 0.60, 0.36)).lerp(Vector((1.0, 0.90, 0.68)), clamp(1.2 * g)))
+                return tuple(clamp(x * own) for x in Vector((0.66, 0.52, 0.34)).lerp(Vector((0.90, 0.83, 0.67)), clamp(1.2 * g)))
             c = HONEY.lerp(SILVER, clamp(1.15 * g - 0.05))
             z = high[min(i, len(high) - 1)]
             c = c.lerp(DAMP, 0.62 * (1 - ease(0.35, 1.5, z + 0.25 * math.sin(i * 0.9 + k))))
             c = c * own * (0.88 + 0.16 * ease(1.5, h.r1 + 1.2, z))
             return tuple(clamp(x) for x in c)
-        rope([h.m @ p for p in path], [h.m.to_3x3() @ o for o in out], rad, tint, rnd.random(), sides=9 if whole else 7, tips=(True, False), free=0 if whole else 5, spread=180 if whole else 112)
+        rope([h.m @ p for p in path], [h.m.to_3x3() @ o for o in out], rad, tint, rnd.random(), sides=9 if whole else 7, tips=(True, False), free=0 if whole else 5, spread=180 if whole else 112, worn=weathered(rain * (0.25 if fresh else 1)), calm=None if fresh else lambda i, k=k: ease(5, 15, i) * (1 - ease(0.65, 0.95, (k + 0.5) / n)))  # full at the tips and round the opening, faint towards the back; few loose ropes need all of it, or they look like fruit
         R3 = h.m.to_3x3()
-        fray(h.m @ path[0], (R3 @ (path[0] - path[1])).normalized(), (R3 @ out[0]).normalized(), rad[0], tint(0, 0), k + h.seed * 20)
+        off = (R3 @ (path[0] - path[1])).normalized()
+        end, face = h.m @ path[0], (R3 @ out[0]).normalized()
+        fray(end - off * 0.03, off, face, rad[0], (0.90, 0.74, 0.47), k + h.seed * 20, n=15, long=0.30)
+        # bound with tarred cord a hand's width before the end, so the twist can't open
+        rope([end - off * v for v in (0.30, 0.265, 0.20, 0.165)], [face] * 4, [rad[0] * v for v in (0.98, 1.09, 1.09, 0.98)], lambda u, i: CORD, 0.1, sides=8, spread=180)
 
 
 def fray(p, d, up, r, tint, seed, n=6, long=0.34):
@@ -199,13 +213,14 @@ def fray(p, d, up, r, tint, seed, n=6, long=0.34):
     rnd = random.Random(seed)
     bm = bmesh.new()
     uv, cl = bm.loops.layers.uv.new("UVMap"), bm.verts.layers.float_color.new("tint")
+    bm.loops.layers.uv.new("calm")
     s = d.cross(up).normalized()
     up = s.cross(d)
     for k in range(n):
         a, reach = rnd.uniform(0, TAU), long * rnd.uniform(0.5, 1.15)
         side = up * math.sin(a) + s * math.cos(a)
-        q = p + side * r * rnd.uniform(0.2, 0.75)
-        w = d.cross(side).normalized() * 0.016
+        q = p + side * r * rnd.uniform(0.35, 0.95)
+        w = d.cross(side).normalized() * 0.028
         far = q + d * reach + side * reach * rnd.uniform(0.1, 0.55) - Vector((0, 0, reach * 0.18))
         mid = q + (far - q) * 0.5 + d * 0.03
         vs = [bm.verts.new(v) for v in (q - w, q + w, mid + w * 0.8, far, mid - w * 0.8)]
