@@ -24,5 +24,5 @@ export function soundBoss(place: () => { x: number; z: number } | undefined) {
     const name = WARNINGS[move as MoveName];
     if (name) sounds.play(name, { at: place(), pitch: (phase - 1) * 1.6 }); // its moves quicken with each part, and so do the warnings
   });
-  on('blow', ({ move, at }) => { if (move && BLOWS[move]) sounds.play(BLOWS[move], { at, gain: move === 'stone' && fighting ? 1.8 : 1 }); });
+  on('blow', ({ move, at }) => { if (move && BLOWS[move]) sounds.play(BLOWS[move], { at, gain: move === 'stone' && fighting ? 5 : 0 }); });
 }
