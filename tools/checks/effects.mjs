@@ -20,4 +20,24 @@ export default {
     if (!(one > 0)) return 'A heavy blow gave no light';
     if (six > one * 2.6) return `Six blows at once shine ${(six / one).toFixed(1)} times as bright as one`;
   },
+  'every ability shows something, mastered or plain, and leaves nothing burning': () => {
+    const { hero, combat, THREE } = fun, { spawn } = places.world.map, still = new THREE.Vector3(), wrong = [];
+    const seen = () => { const on = []; for (const g of [hero.play.group, hero.waves.mesh, hero.guard.group, hero.star.fx.group]) g.traverseVisible((o) => { if (o.isMesh) on.push(o); }); return on.length; };
+    let t = 12000;
+    const run = (seconds) => { let most = 0; for (let i = 0; i < seconds * 60; i++) { t += 1 / 60; combat.update(1 / 60, t); hero.update(1 / 60, t, still); most = Math.max(most, seen()); } return most; };
+    for (const a of hero.forms.list) for (const f of a.forms) {
+      hero.forms.fill({ earned: 1e9 }); hero.forms.pick(f.id); hero.forms.lit = () => 4;
+      hero.place(spawn.x, spawn.z, 0); run(0.1);
+      const before = combat.nextSprite;
+      hero.act(a.move, 0, 3);
+      const most = run(1.2), drew = combat.nextSprite !== before;
+      if (!most && !drew) wrong.push(`${f.id} showed nothing`);
+      run(6);
+      if (seen()) wrong.push(`${f.id} was still burning after 7 s`);
+      hero.act(a.move, 0, 3); hero.place(spawn.x, spawn.z, 0);
+      if (seen()) wrong.push(`${f.id} stayed when the hero was put somewhere else`);
+    }
+    delete hero.forms.lit; hero.forms.fill(null); hero.place(spawn.x, spawn.z, spawn.heading); combat.clear();
+    if (wrong.length) return wrong.join('; ');
+  },
 };

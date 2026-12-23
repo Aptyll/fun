@@ -38,7 +38,7 @@ const BLEACHED = `{
 }`;
 
 /** The sun stands north of the road, so what faces the camera is in shade. Paint there is mixed lighter, or doors, letters and drawings would not be seen. */
-const FACED = 'diffuseColor.rgb *= 1.4 + 1.5*max(0.0, (vec4(normalize(vNormal), 0.0)*viewMatrix).z);';
+const FACED = 'diffuseColor.rgb *= 1.3 + 1.5*max(0.0, (vec4(normalize(vNormal), 0.0)*viewMatrix).z);';
 
 const mood: Mood = {
   sunDir: [0.62, 0.95, -0.12], sun: rgb(1.0, 0.72, 0.46), sunPower: 5.8,

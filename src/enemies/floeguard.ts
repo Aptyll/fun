@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import type { Blow, Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
 
 export const FLOEGUARD: Nature = {
-  kind: 'floeguard', surface: 'ice', health: 135, damage: 21, radius: 0.85, height: 2.1, weight: 4.5, scale: 1.12, nimble: 3.5, turning: 1.9, menace: 0.55,
+  kind: 'floeguard', surface: 'ice', health: 135, damage: 32, radius: 0.85, height: 2.1, weight: 4.5, scale: 1.12, nimble: 3.5, turning: 1.9, menace: 0.55,
 };
 
 const COVER = 1.15; // half the angle its shield covers, in radians
@@ -70,7 +71,7 @@ export class Floeguard extends Enemy {
     const { hero, warnings, fx } = this.arena, to = this.toHero(P), d = to.length(), size = this.body.root.scale.x;
     if (d > 1e-3) to.divideScalar(d);
     const facing = Math.atan2(to.x, to.z), off = Math.abs(wrap(facing - this.heading));
-    this.wait -= dt;
+    this.wait -= dt * DIFFICULTY.tempo;
     if ((this.dented -= dt) < 0) this.dents = this.bored = 0;
     switch (this.state) {
       case 'wake':

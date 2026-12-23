@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type { Assets, Kit } from '../../world/assets';
 import { Dresser } from '../../world/dress';
-import { block, edgeDist, heightAt, pathDist, TELEPORTER } from '../../world/layout';
+import { block, rimDist as edgeDist, heightAt, pathDist, TELEPORTER } from '../../world/layout';
+import { shelfHead } from './shelfplan';
 import { place } from '../../world/scatter';
-import { at, BRIDGE, GATE, WHEEL, BRINKS, FOUNTAIN, LAMPS, LOWER, POOLS, RUNS, STAIRS, TURN, UPPER, URNS, uv } from './plan';
+import { at, BRIDGE, GATE, WHEEL, BRINKS, FOUNTAIN, inCourt, LAMPS, LOWER, MILLSTONES, POOLS, RUNS, STAIRS, TURN, UPPER, URNS, uv } from './plan';
 
 /** Everything hard: cliff rim, terrace walls, stairs, pool rims, aqueducts and garden pieces. */
 export function buildProps(A: Assets): THREE.Group {
@@ -13,7 +14,7 @@ export function buildProps(A: Assets): THREE.Group {
   const stop = (u: number, v: number, rad: number, low = false) => { const [x, z] = at(u, v); block(x, z, rad, low); };
   const dry = (u: number, v: number) => { const [x, z] = at(u, v); return edgeDist(x, z) > 0.2; };
 
-  D.skirt((x, z) => { const [u, v] = uv(x, z); return BRINKS.some((b) => Math.abs(u - b.u) < b.w * 0.5 + 0.9 && Math.abs(v - b.v) < 3); });
+  D.skirt((x, z) => { const [u, v] = uv(x, z); return BRINKS.some((b) => Math.abs(u - b.u) < b.w * 0.5 + 0.9 && Math.abs(v - b.v) < 3); }, (x, z) => shelfHead(x, z) > 0.3);
   const ty = D.terrace();
   D.put(M, 'rail', place(tx - 4.2, ty - 0.05, tz - 3.4, 1.9, 1.15)); D.put(M, 'rail', place(tx - 2.0, ty - 0.05, tz - 4.1, 1.6, 1.1));
   D.put(M, 'handles', place(tx + 0.6, ty - 0.4, tz + 4.2, 0.5, 1.2));
@@ -40,8 +41,10 @@ export function buildProps(A: Assets): THREE.Group {
   }
   for (const s of STAIRS) {
     set(G, 'stairs', s.u, s.v + 1.0, s.low, 0, [1, s.rise / 1.3, 1]);
-    for (const e of [-2.05, 2.05]) for (const v of [0.4, 1.1, 1.8]) stop(s.u + e, s.v + v, 0.3);
+    for (const e of [-2.05, 2.05]) for (const v of [0.4, 1.1, 1.8, 2.4]) stop(s.u + e, s.v + v, 0.3);
   }
+
+  for (const u of [-52.7, -53.4, -54.1, -54.8]) stop(u, 9, 0.55), stop(u, -9.5, 0.55); // no stepping down where a wall meets the cliff
 
   // --- stone rims round the built pools; gone in places
   for (const p of POOLS) {
@@ -58,7 +61,7 @@ export function buildProps(A: Assets): THREE.Group {
     const [u0, u1] = p.u, [v0, v1] = p.v, o = 0.12;
     run(u0, u1, v1 - o, true); run(v0, v1, u0 + o, false); run(v0, v1, u1 - o, false);
     if (v0 > -7.2) run(u0, u1, v0 + o, true);
-    for (const u of [u0 + o, u1 - o]) if (Math.abs(p.v[1] - 6.6) > 0.1) set(G, 'urn', u, v1 - o, p.y + 0.12, 0, 0.95), stop(u, v1 - o, 0.4);
+    for (const u of [u0 + o, u1 - o]) if (Math.abs(p.v[1] - 6.6) > 0.1 && u0 > -40) set(G, 'urn', u, v1 - o, p.y + 0.12, 0, 0.95), stop(u, v1 - o, 0.4);
   }
 
   // --- the aqueduct: strides in from the far crags over the drop and breaks off above the canal
@@ -94,12 +97,15 @@ export function buildProps(A: Assets): THREE.Group {
   for (let i = 0; i < 13; i++) set(G, D.pick('stepstone', 3), -12.4 + i * 1.05 + (r() - 0.5) * 0.4, 17.0 + Math.sin(i * 0.9) * 0.7 - i * 0.1, LOWER - 0.10 + r() * 0.03, r() * 6, 0.9 + r() * 0.3, 0.55 + r() * 0.2);
   for (let i = 0; i < 7; i++) set(G, D.pick('stepstone', 3), -3.6 + Math.sin(i * 1.3) * 0.35, 8.9 + i * 1.12, LOWER - 0.08, r() * 6, 0.9 + r() * 0.3, 0.55 + r() * 0.2);
 
+  for (const [i, s] of MILLSTONES.entries()) set(A.own.millstone, 'millstone', s.u, s.v, s.h, i * 1.9);
+
   // --- fallen stone, thickest near old walls
   for (let i = 0; i < 230; i++) {
     const u = -54 + r() * 62, v = -19 + r() * 39, [x, z] = at(u, v), p = pathDist(x, z);
     if (edgeDist(x, z) < 0.8 || BRINKS.some((b) => Math.hypot(u - b.u, v - b.v) < 4) || p < 0.25 || r() > 0.55 / (1 + p * 0.35) || (Math.abs(u - BRIDGE.u) < 4 && Math.abs(v) < 2.4) || STAIRS.some((s) => Math.hypot(u - s.u, v - s.v) < 3.2)) continue;
     const big = r() < 0.16, s = big ? 0.75 + r() * 0.45 : 0.3 + r() * 0.35;
-    D.ruin(r() < 0.55 ? D.pick('block', 5) : D.pick('rock', 5), x, z, r() * 6.28, s, -0.2 * s, big ? 0.65 : 0);
+    const what = r() < 0.55 ? D.pick('block', 5) : D.pick('rock', 5), turn = r() * 6.28;
+    if (!inCourt(u, v, 0.6) && shelfHead(x, z) < 0.2) D.ruin(what, x, z, turn, s, -0.2 * s, big ? 0.65 : 0);
   }
   for (const l of LAMPS) D.machine('lamp', l[0], l[1], l[2], 1.05, -0.05, 0.45);
   D.machine('pod', ...at(-24.4, 4.8), 0.4, 1.1, -0.05, 1.2);

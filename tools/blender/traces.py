@@ -27,8 +27,8 @@ def house():
     sill = 0.95
     a, b = door[0] - door[1] / 2, door[0] + door[1] / 2
     c, d = win[0] - win[1] / 2, win[0] + win[1] / 2
-    L = -W / 2 + 0.05
-    for x0, x1, z0, z1 in ((L, a, 0.5, EAVE), (a, b, door[2], EAVE), (b, c, 0.5, EAVE), (c, d, 0.5, sill), (c, d, sill + win[2], EAVE), (d, -L, 0.5, EAVE)):
+    L, top = -W / 2 + 0.05, EAVE - 0.13  # the roof's inside starts there
+    for x0, x1, z0, z1 in ((L, a, 0.5, top), (a, b, door[2], top), (b, c, 0.5, top), (c, d, 0.5, sill), (c, d, sill + win[2], top), (d, -L, 0.5, top)):
         out.append(box((x1 - x0, 0.22, z1 - z0), "plaster", 0, loc=((x0 + x1) / 2, 0.02, z0)))
     for s in (-1, 1):
         out.append(box((0.22, D - 0.1, EAVE - 0.5), "plaster", 0, loc=(s * (W / 2 - 0.1), D / 2, 0.5)))
@@ -39,7 +39,7 @@ def house():
     out.append(box((W - 0.5, 1.1, 0.06), "dark", 0, loc=(0, 0.6, 0.06)))
     # timber: corner posts, a rail, braces, frames
     for x in (-W / 2 + 0.02, W / 2 - 0.02):
-        out.append(plank((0.24, 0.3, EAVE - 0.45), (x, 0.0, 0.5), (0, r.uniform(-1, 1), 0), bevel=0.03))
+        out.append(plank((0.24, 0.3, EAVE - 0.63), (x, 0.0, 0.5), (0, r.uniform(-1, 1), 0), bevel=0.03))
     out.append(plank((W + 0.16, 0.28, 0.15), (0, -0.02, EAVE - 0.33), (0, 0.4, 0), bevel=0.03))
     out.append(plank((0.18, 0.27, 1.55), (-0.2, -0.02, 0.55), (0, 1, 0)))
     out.append(plank((0.16, 0.26, 1.35), (2.12, -0.02, 0.66), (0, -26, 0)))
@@ -54,8 +54,8 @@ def house():
     out.append(plank((0.055, 0.07, win[2]), (win[0], 0.03, sill), bevel=0.01))
     out.append(plank((win[1], 0.07, 0.055), (win[0], 0.03, sill + win[2] * 0.52), bevel=0.01))
     out.append(box((win[1], 0.02, win[2]), "pane", 0, loc=(win[0], 0.07, sill)))
-    # shutters folded back, one hanging by a hinge
-    for s, tilt in ((-1, 0), (1, 5)):
+    # shutters folded back, one of them swinging
+    for s, tilt in ((-1, 0), (1, 1)):
         for k in range(3):
             out.append(plank((0.17, 0.05, win[2] + 0.04), (win[0] + s * (win[1] / 2 + 0.24 + 0.18 * k), -0.16, sill - 0.02 - (0.05 if tilt else 0) * k), (0, s * tilt, 0), "shutter", 0.012))
         for z in (0.16, 0.7):
@@ -65,7 +65,7 @@ def house():
     leaf += [plank((0.95, 0.05, 0.12), (0.5, -0.05, z), mat="shutter", bevel=0.012) for z in (0.35, 1.45)]
     leaf.append(lathe([(0.02, 0), (0.05, 0.02), (0.05, 0.05), (0.02, 0.07)], "iron", 8, loc=(0.84, -0.04, 0.95), rot=(90, 0, 0)))
     out += [xf(o, (a + 0.02, -0.08, 0), (0, 0, -68)) for o in leaf]
-    # roof: courses of split shingles, swaybacked, a few gone
+    # roof: courses of split shingles, a little swaybacked but sound: people lived here nine days ago
     slope = math.degrees(math.atan2(RIDGE - EAVE, D / 2))
     for s in (-1, 1):
         n, run = 9, math.hypot(D / 2 + 0.34, RIDGE - EAVE + 0.5)
@@ -74,18 +74,18 @@ def house():
             x = -W / 2 - 0.35 - r.uniform(0, 0.15)
             while x < W / 2 + 0.3:
                 w = min(r.uniform(0.26, 0.5), W / 2 + 0.42 - x)
-                sag = -0.10 * math.cos(x / W * math.pi)
-                if r.random() > 0.04 and w > 0.08:
+                sag = -0.05 * math.cos(x / W * math.pi)
+                if w > 0.08:
                     y = D / 2 + s * (D / 2 + 0.34) * (1 - t)
                     z = EAVE - 0.38 + (RIDGE - EAVE + 0.42) * t + sag
                     out.append(box((w - 0.015, run / n * 1.65, 0.05), "shingle", 0.012, 1, loc=(x + w / 2, y, z + r.uniform(-0.01, 0.015)), rot=(-s * slope, r.uniform(-1.5, 1.5), r.uniform(-2, 2))))
                 x += w
         out.append(prism([(-W / 2 - 0.3, 0), (W / 2 + 0.3, 0), (W / 2 + 0.3, 0.05), (-W / 2 - 0.3, 0.05)], run * 0.98, "dark", 0,
-                         loc=(0, D / 2 + s * (D / 4 + 0.2), (EAVE + RIDGE) / 2 - 0.30), rot=(-s * slope, 0, 0)))
+                         loc=(0, D / 2 + s * (D / 4 + 0.2), (EAVE + RIDGE) / 2 - 0.40), rot=(-s * slope, 0, 0)))
         for x in (-W / 2 - 0.34, W / 2 + 0.34):  # bargeboards
             out.append(plank((0.09, run * 1.02, 0.2), (x, D / 2 + s * (D / 4 + 0.22), (EAVE + RIDGE) / 2 - 0.24), (-s * slope, 0, 0)))
     for k in range(6):
-        out.append(plank((1.02, 0.2, 0.1), (-W / 2 - 0.1 + 1.08 * k, D / 2, RIDGE - 0.02 - 0.10 * math.cos((k - 2.5) / 5 * math.pi)), (0, r.uniform(-2, 2), 0), "shingle", 0.03))
+        out.append(plank((1.02, 0.2, 0.1), (-W / 2 - 0.1 + 1.08 * k, D / 2, RIDGE - 0.02 - 0.05 * math.cos((k - 2.5) / 5 * math.pi)), (0, r.uniform(-2, 2), 0), "shingle", 0.03))
     # chimney
     out += courses(0.72, 0.72, 2.7, 5.0, 60, 0.36, x=1.5, y=D / 2 + 0.55, mat="stone", per=2)
     out.append(chisel((0.95, 0.95, 0.16), "stone", 61, 0, bevel=0.03, nicks=8, loc=(1.5, D / 2 + 0.55, 4.98)))
@@ -226,18 +226,6 @@ def sack(seed=1, s=1.0, mat="sack"):
     return out
 
 
-def case():
-    """A travelling case, strapped, with a blanket rolled on top and a pot tied to it."""
-    out = [box((0.62, 0.3, 0.42), "leather", 0.04)]
-    for x in (-0.18, 0.18):
-        out.append(box((0.055, 0.32, 0.435), "strap", 0.012, 1, loc=(x, 0, 0)))
-        out.append(box((0.07, 0.02, 0.06), "brass", 0.006, 1, loc=(x, -0.165, 0.24)))
-    out.append(cyl(0.11, 0.6, "cloth2", 12, 0.03, loc=(-0.3, 0, 0.53), rot=(0, 90, 0)))
-    out += [cyl(0.118, 0.04, "rope", 12, 0.01, loc=(x, 0, 0.53), rot=(0, 90, 0)) for x in (-0.2, 0.16)]
-    out.append(lathe([(0.09, 0), (0.12, 0.03), (0.125, 0.12), (0.13, 0.125), (0.115, 0.125), (0.1, 0.03)], "iron", 12, loc=(0.4, -0.03, 0.05), rot=(78, 0, 25)))
-    return out
-
-
 def basket():
     out = []
     for k in range(5):
@@ -249,8 +237,30 @@ def basket():
     return out
 
 
+def apples():
+    """A picking basket, full, set down where somebody stopped."""
+    r, out = random.Random(23), []
+    for k in range(5):
+        out.append(arc(0.17 + 0.02 * k, 0.195 + 0.02 * k, 0.055 * k, 0.055 * k + 0.056, 0, 360, "straw", 16, 0, 0.01))
+    out.append(cyl(0.18, 0.03, "straw", 14, 0))
+    out.append(tube([(-0.25, 0, 0.24), (-0.2, 0, 0.44), (0, 0, 0.52), (0.2, 0, 0.44), (0.25, 0, 0.24)], 0.018, "straw", 7))
+    ring = [(0, 0, 0.27)] + [(0.115 * math.cos(a), 0.115 * math.sin(a), 0.25) for a in (0.3, 1.55, 2.8, 4.1, 5.3)] + [(0.2 * math.cos(a), 0.2 * math.sin(a), 0.2) for a in (0.1, 0.9, 1.7, 2.5, 3.3, 4.1, 4.9, 5.7)]
+    for k, at in enumerate(ring):
+        out += [xf(o, at, (r.uniform(-30, 30), r.uniform(-30, 30), 0)) for o in fruit(k % 4 != 1)]
+    return out
+
+
+def fruit(red=True):
+    return [lathe([(0.012, 0.012), (0.05, 0), (0.066, 0.045), (0.055, 0.092), (0.012, 0.085)], "apple" if red else "apple2", 9), cyl(0.006, 0.035, "bark", 5, 0, loc=(0, 0, 0.08), rot=(8, 0, 0))]
+
+
+def fallen():
+    """Three that rolled out."""
+    return [xf(o, at, (a, 0, 0)) for at, a, red in (((0, 0, 0), 0, True), ((0.24, 0.12, 0.03), 60, False), ((-0.13, 0.31, 0.02), -50, True)) for o in fruit(red)]
+
+
 def cart():
-    """A handcart with a household on it: a mattress, a chair upside down, a clock wrapped in a quilt."""
+    """A handcart with the day's picking on it."""
     out = [plank((0.24, 1.5, 0.05), (-0.36 + 0.245 * k, 0, 0.5)) for k in range(4)]
     for s in (-1, 1):
         out.append(plank((0.06, 1.55, 0.26), (s * 0.5, 0, 0.5)))
@@ -264,11 +274,10 @@ def cart():
         out.append(plank((0.06, 0.06, 0.48), (s * 0.4, -0.7, 0.02), (4, 0, 0)))
     out.append(plank((1.0, 0.06, 0.26), (0, 0.74, 0.5)))
     out.append(cyl(0.03, 1.3, "iron", 8, 0, loc=(-0.65, 0.12, 0.42), rot=(0, 90, 0)))
-    out.append(box((0.84, 1.15, 0.2), "cloth", 0.08, 3, loc=(0, 0.1, 0.55), rot=(0, 1, 2)))
-    out += [box((0.86, 0.035, 0.205), "cloth2", 0.012, 1, loc=(0, y, 0.552), rot=(0, 1, 2)) for y in (-0.25, 0.1, 0.45)]
-    out.append(box((0.4, 0.26, 0.62), "cloth2", 0.07, 3, loc=(-0.18, 0.42, 0.72), rot=(-12, 5, 8)))
-    out += [box((0.42, 0.28, 0.035), "rope", 0.01, 1, loc=(-0.18, 0.42 + dz * 0.2, 0.74 + dz), rot=(-12, 5, 8)) for dz in (0.16, 0.42)]
-    out += [xf(o, (0.24, 0.1, 1.2), (176, 0, 24)) for o in stool(0.44, 0.17)]
+    for x, y, turn in ((-0.23, 0.44, 20), (0.24, 0.42, 130), (-0.22, -0.08, 250), (0.23, -0.1, 70)):
+        out += [xf(o, (x, y, 0.55), (0, 0, turn), 0.84) for o in apples()]
+    out.append(box((0.7, 0.3, 0.09), "cloth", 0.035, 2, loc=(0.02, -0.52, 0.55), rot=(0, 1, 5)))
+    out.append(box((0.71, 0.05, 0.095), "cloth2", 0.012, 1, loc=(0.02, -0.56, 0.55), rot=(0, 1, 5)))
     return out
 
 
@@ -452,6 +461,8 @@ def build():
     paint("yellow", dark="#e8a820", mid="#ffc838", light="#ffe070", wear=0, bump=0)
     paint("cut", dark="#e0c492", mid="#f0d8a8", light="#fff0cc", wear=0, bump=0)
     paint("duck", dark="#b8801c", mid="#e8b030", light="#ffd868", edge="#fff0b8", wear=0.6, wear_r=0.012, ao_dist=0.08, chips=0.4, chip_col="#a87c50")
+    paint("apple", dark="#8a2418", mid="#c23c26", light="#e8713c", edge="#ffc48c", wear=0.3, wear_r=0.012, ao_dist=0.08, rough=0.4)
+    paint("apple2", dark="#a87a20", mid="#d8ac38", light="#f2d468", edge="#fff0b0", wear=0.3, wear_r=0.012, ao_dist=0.08, rough=0.4)
     paint("bill", dark="#a84a1c", mid="#d86a2a", light="#f09450", wear=0.4, wear_r=0.008)
     paint("leaf", dark="#8a3414", mid="#c8581c", light="#ee9038", wear=0, bump=0.1)
     paint("leaf2", dark="#9a6a18", mid="#d09a2c", light="#f0c654", wear=0, bump=0.1)
@@ -459,7 +470,7 @@ def build():
     # spaced well apart: parts that touch in the layout bake black
     kit = [("house", house()), ("table", table()), ("bench", bench()), ("stool", stool()), ("supper", supper()), ("cleared", cleared()),
            ("candle", candle(0, 0, 0, 0.05)), ("candle_lit", lit_candle(0, 0, 0, 0.24)), ("sack0", sack(1)), ("sack1", sack(2, 0.8, "cloth2")), ("sack2", sack(3, 1.15)),
-           ("case", case()), ("basket", basket()), ("cart", cart()), ("duck", duck()), ("letter", letter()), ("chair", chair()), ("crate", crate()), ("diary", diary()),
+           ("basket", basket()), ("apples", apples()), ("fallen", fallen()), ("cart", cart()), ("duck", duck()), ("letter", letter()), ("chair", chair()), ("crate", crate()), ("diary", diary()),
            ("hook", hook()), ("firststone", firststone()), ("heights", heights()), ("picture", picture()), ("rag", rag())]
     out, x = [], 0.0
     for n, parts in kit:
@@ -475,7 +486,7 @@ if __name__ == "__main__":
     o = build()
     if prev:
         # laid out in rows, so that small things can be seen
-        rows = [["house", "rag", "firststone", "heights"], ["table", "bench", "stool", "cart", "case", "chair", "crate", "hook"], ["sack0", "sack1", "sack2", "basket", "duck", "supper", "cleared", "diary", "picture", "letter", "candle", "candle_lit"]]
+        rows = [["house", "rag", "firststone", "heights"], ["table", "bench", "stool", "cart", "chair", "crate", "hook"], ["sack0", "sack1", "sack2", "basket", "apples", "fallen", "duck", "supper", "cleared", "diary", "picture", "letter", "candle", "candle_lit"]]
         by = {b.name: b for b in o}
         for k, row in enumerate(rows):
             x = -5.5

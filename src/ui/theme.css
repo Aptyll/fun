@@ -3,6 +3,8 @@
   --ink: #f6e6d0;        /* text */
   --ink-soft: #cfb79d;   /* labels, hints */
   --gold: #f0c878;       /* what is selected, what matters */
+  --brass: #6b4a34;      /* edges of tiles, cards and windows at rest */
+  --plate: linear-gradient(#f8ead2, #d3b691); /* what a key's name is printed on, in #2a171c */
   --ember: #e8894a;      /* fills */
   --night: #1b1320;      /* behind everything */
   --text: Alegreya, Georgia, serif;
@@ -82,8 +84,6 @@ button.ui-key:focus-visible, button.ui-key[data-asking] { background: linear-gra
 [data-screen='title'] > * { transition: opacity .2s; }
 [data-screen='title'][inert]:not(.leaving) > * { opacity: 0; } /* another screen is in front */
 [data-screen='title'].leaving { opacity: 0; pointer-events: none; }
-#health { transition: opacity 1.2s ease-out .8s; }
-[data-title] :is(#health, #skills, #hint) { opacity: 0 !important; }
 @media (max-aspect-ratio: 1) {
   [data-screen='title'] { grid-template-rows: 1fr auto; place-content: stretch; padding: 11vh 24px 7vh; background: linear-gradient(#1b132090, #1b132000 45%, #1b132000 60%, #1b1320d0); }
   [data-screen='title'] h1 { align-self: start; font-size: min(24vw, 165vw / var(--longest), 170px); }

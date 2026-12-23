@@ -1,0 +1,35 @@
+/* A conversation up close. Sits where the health and ability display usually is, which makes room for it. */
+#converse { place-items: end center; padding: 0 16px max(18px, 2.4vh); background: linear-gradient(#1b132000 45%, #1b1320b0); }
+#converse .box { zoom: var(--text-size, 1); position: relative; display: grid; grid-template-columns: 190px 1fr; column-gap: 26px; width: min(100%, 860px); padding: 22px 30px 20px 26px;
+  background: #1b1320f2; box-shadow: 0 0 0 1px #f0c87866, 0 14px 50px #000a; }
+#converse .face { grid-row: 1 / span 4; width: 190px; height: 190px; align-self: end; }
+#converse .face canvas { display: block; width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 0 0 2px #c08a45; }
+#converse .name { grid-column: 2; margin: 0 40px 2px 0; color: var(--gold); font: 400 30px/1.15 var(--display); }
+#converse .words { grid-column: 2; min-height: 2.8em; margin: 0 0 12px; font: 500 22px/1.4 var(--text); text-wrap: pretty; }
+#converse .words.new { animation: talk-page .16s ease-out; }
+@keyframes talk-page { from { opacity: 0; transform: translateY(3px); } }
+#converse .leave { position: absolute; right: 10px; top: 8px; width: 34px; height: 34px; border: 0; background: none; color: var(--ink-soft); font: 400 26px/1 var(--text); cursor: pointer; }
+#converse .leave:hover { color: var(--gold); }
+
+#converse .card { grid-column: 2; margin: 0 0 12px; padding: 12px 18px 13px; background: #ead7b4; color: #38222a; }
+#converse .card[hidden] { display: none; }
+#converse .card p { margin: 0; font: 500 18px/1.35 var(--text); }
+#converse .card .title { margin: 0 0 3px; font: 400 25px/1.15 var(--display); color: #7a2f1c; }
+#converse .card .aim { margin-top: 5px; font-weight: 700; }
+#converse .card .reward { margin-top: 8px; padding-top: 7px; border-top: 1px solid #38222a40; }
+#converse .card .reward span { color: #7a2f1c; font-weight: 700; }
+
+#converse .replies { grid-column: 2; display: grid; gap: 4px; }
+#converse .replies.two { grid-template-columns: 1fr 1fr; }
+#converse .replies.one { justify-content: end; }
+#converse .reply { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 5px 14px; border: 0; background: #f6e6d012; color: var(--ink); font: 500 20px/1.25 var(--text); text-align: left; cursor: pointer; outline: none; }
+#converse .reply i { min-width: 1em; color: var(--gold); font-style: normal; font-size: .85em; text-align: center; font-variant-numeric: lining-nums; }
+#converse .reply.asked { color: var(--ink-soft); }
+#converse .reply:hover { background: #f6e6d026; }
+#converse .reply:focus-visible, #converse .reply[data-pad-focus] { background: linear-gradient(#f0c878, #c98a48); color: #24141a; outline: none; }
+#converse .reply:is(:focus-visible, [data-pad-focus]) i { color: #6a2a16; }
+#converse .reply kbd { padding: 0 6px; min-width: 12px; border-radius: 4px; background: #1b1320; color: var(--ink); font: 700 .75em/1.5 var(--text); text-align: center; }
+
+:root[data-talking] :is(#hud, #hint, #hudtip, #newability, #caption, #talk) { opacity: 0 !important; transition: opacity .2s; }
+@media (max-width: 700px) { #converse .box { grid-template-columns: 110px 1fr; column-gap: 16px; padding: 14px 16px; } #converse .face { width: 110px; height: 110px; } }
+@media (prefers-reduced-motion: reduce) { #converse .words.new { animation: none; } :root[data-talking] :is(#hud, #hint, #hudtip, #newability, #caption, #talk) { transition: none; } }

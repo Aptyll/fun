@@ -63,8 +63,11 @@ export class Prismsnail extends Enemy {
       case 'stalk':
         this.face = facing;
         if (lightReach(this.pos.x, this.pos.z, facing, d) >= d - 0.5) this.blind = 0;
-        else if ((this.blind += dt) > 5) { this.blind = 1; this.round *= -1; }
-        if (this.blind > 1) this.travel(Q.set(to.z * this.round, 0, -to.x * this.round).addScaledVector(to, 0.6), 1.5); // comes round what hides the hero, or it would wait there for good
+        else if ((this.blind += dt) > 9) { this.blind = 1; this.round *= -1; }
+        if (this.blind > 1) { // comes round what hides the hero, or it would wait there for good. It slides along the rock: `travel` steers clear of rock, and would turn it back
+          this.want.set(to.z * this.round, 0, -to.x * this.round).addScaledVector(to, 0.4).normalize();
+          this.pace = 1.5 * (1 - this.slowed);
+        }
         else this.travel(Q.copy(to).multiplyScalar(d < 4.5 ? -1 : d > 8 ? 1 : 0), 1.25);
         if (hero.down) break;
         if (d < BURST && this.flashIn < 0 && this.arena.turn(this, [GATHER])) {

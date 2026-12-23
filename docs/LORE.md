@@ -16,6 +16,9 @@ the light because he still remembers that dark. The flame Maren kept, and shared
 - Leave traces of people the player can meet (`STORY.md`, `QUESTS.md`), so that finding it before or after meeting them means something.
 - Clean and kind. The lost are lost, not dead. No graves, ghosts, curses or fortune-telling.
 
+- Say little. A place without any words is often the better find: leave it unexplained, and leave quiet stretches between two of them.
+- The people left nine days ago. Only the drawing, the first stone and the board by the shelter are older.
+
 ## Adding one
 1. Give it an entry in `src/lore/pages.ts`. Its id is saved, so never rename it. `later` is added once the land's village is home again.
 2. Lay it out in the map's own file and list it in the map's `traces` (`src/maps/autumn/traces.ts` is the example). `settle(home)` builds what differs

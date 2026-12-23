@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { pebbles } from '../../world/probe';
 import { U } from '../../render/material';
 import type { Pipeline } from '../../render/pipeline';
 import type { Assets } from '../../world/assets';
-import { edgeDist, heightAt } from '../../world/layout';
+import { rimDist as edgeDist, heightAt } from '../../world/layout';
 import { place } from '../../world/scatter';
+import { buildFlood, floodLevel } from './flood';
 import { Mirror } from './mirror';
 import { at, BRINKS, CHANNEL, CRAGS, drained, FOUNTAIN, LOWER, POOLS, SPRINGS, TURN, UPPER, waterLevel } from './plan';
 
@@ -11,20 +13,40 @@ import { at, BRINKS, CHANNEL, CRAGS, drained, FOUNTAIN, LOWER, POOLS, SPRINGS, T
 export interface Fall { x: number; y: number; z: number; heading: number; w: number; to: number; throw: number }
 
 const spill = (u: number, v: number, w: number, y: number, to: number, thrown = 0.55): Fall => { const [x, z] = at(u, v); return { x, y, z, heading: TURN, w, to, throw: thrown }; };
+// the second brink's water lands on the shelf below, so shelf.ts draws it
 export const FALLS: Fall[] = [
   spill(-20, -9.4, 0.86, UPPER + 5.79, -0.12, 2.3), // the broken aqueduct
   spill(-8.6, -7.55, 1.2, UPPER - 0.14, -0.12), spill(-20, 7.6, 1.2, -0.14, LOWER - 0.12), spill(-2.4, 7.6, 1.2, -0.14, LOWER - 0.12),
   // over the cliff: the sheet slides to the edge first, so it starts a little inland
-  ...BRINKS.map((b) => spill(b.u, b.v - 1.0, b.w, LOWER - 0.12, -46, 6.2)),
+  ...BRINKS.slice(0, 1).map((b) => spill(b.u, b.v - 1.0, b.w, LOWER - 0.12, -46, 6.2)),
 ];
 /** Where falls land in a pool: x, z, height of the water, strength. Rings spread from here. */
 const LANDINGS = FALLS.filter((f) => f.to > -5).map((f) => new THREE.Vector4(f.x + Math.sin(f.heading) * f.throw, f.z + Math.cos(f.heading) * f.throw, f.to, f.y - f.to > 3 ? 1 : 0.55));
 
-const HEAD = /* glsl */ `
+export const HEAD = /* glsl */ `
 uniform sampler2D tDepth, tWorld, uNoise; uniform vec2 uRes, uNF; uniform float uTime;
 float viewZ(float d){ return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x)); }`;
 
-const premultiplied = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation } as const;
+/** The painted night sky every water here reflects, and rings that spread from a point. */
+export const NIGHT = /* glsl */ `
+      vec2 rings(vec2 d, float k, float speed){ float r=length(d)+1e-3; return d/r*sin(r*k-uTime*speed); }
+      vec3 night(vec3 r){
+        float up=clamp(r.y,0.,1.);
+        vec3 c=mix(vec3(0.085,0.185,0.315), vec3(0.030,0.078,0.165), smoothstep(0.3,0.9,up));
+        vec2 q=r.xz/max(up,0.2);
+        float cloud=texture2D(uNoise, q*0.10+vec2(uTime*0.0012,0.3)).b*0.7+texture2D(uNoise,q*0.27+0.2).r*0.3;
+        const vec3 M=vec3(-0.180,0.680,-0.711);
+        float m=dot(r,M), disc=smoothstep(0.99900,0.99945,m), glow=exp(-(1.0-m)*130.0);
+        c+=vec3(0.15,0.25,0.38)*smoothstep(0.42,0.75,cloud)*(0.35+1.8*glow);
+        float seas=texture2D(uNoise, r.xz*3.1).r;
+        c+=vec3(1.25,1.5,1.75)*disc*(0.35+1.0*smoothstep(0.3,0.7,seas))+vec3(0.16,0.32,0.56)*glow;
+        vec2 s=q*21.0, cell=floor(s); float h=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5);
+        float big=fract(h*7919.0); vec2 off=(fract(vec2(h*3571.0,h*6121.0))-0.5)*0.6; // few stars, scattered off the grid, most of them faint
+        c+=vec3(0.45,0.55,0.7)*step(0.972,h)*smoothstep(0.10+0.12*big,0.0,length(fract(s)-0.5-off))*(0.12+0.75*big*big*big)*(0.8+0.2*sin(uTime*1.3+h*900.0));
+        return c;
+      }`;
+
+export const premultiplied = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation } as const;
 
 /**
  * Still water over the flooded terraces. It is drawn after the solid world, so it can read that picture, bent, for
@@ -55,9 +77,9 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
     }
   }
   const sinks = (y: number) => y === LOWER + waterLevel({ ...POOLS[0], y: 0 });
-  const mirror = new Mirror([...tops].map(([y, p]) => ({
+  const mirror = new Mirror([...[...tops].map(([y, p]) => ({
     surface: new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)), y: () => (sinks(y) ? y - drained.value : y),
-  })));
+  })), floodLevel]); // the flood last, so its layer is easy to find
   // grass and paving lie too low to show, and the cliff only shows its underside
   mirror.collect(world, (o) => o.material === A.cliffs.mat || o.geometry.userData.flat === true);
   const k = pos.length / 3, [c0, c1] = CHANNEL.v;
@@ -74,22 +96,7 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
     vertexShader: 'attribute float aEdge; uniform float uDrained; varying float vEdge; varying vec3 vP; void main(){ vEdge=aEdge; vP=position; if (vP.y<-1.0) vP.y-=uDrained; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
     fragmentShader: HEAD + /* glsl */ `
       varying vec3 vP; varying float vEdge; uniform sampler2D tMirror; uniform float uDrained; uniform vec3 uHero; uniform sampler2D uGroundMap, uGlowMap, uSunMap; uniform vec4 uGroundRect, uSunRect, uLand[LANDINGS];
-      vec2 rings(vec2 d, float k, float speed){ float r=length(d)+1e-3; return d/r*sin(r*k-uTime*speed); }
-      vec3 night(vec3 r){
-        float up=clamp(r.y,0.,1.);
-        vec3 c=mix(vec3(0.085,0.185,0.315), vec3(0.030,0.078,0.165), smoothstep(0.3,0.9,up));
-        vec2 q=r.xz/max(up,0.2);
-        float cloud=texture2D(uNoise, q*0.10+vec2(uTime*0.0012,0.3)).b*0.7+texture2D(uNoise,q*0.27+0.2).r*0.3;
-        const vec3 M=vec3(-0.180,0.680,-0.711);
-        float m=dot(r,M), disc=smoothstep(0.99900,0.99945,m), glow=exp(-(1.0-m)*130.0);
-        c+=vec3(0.15,0.25,0.38)*smoothstep(0.42,0.75,cloud)*(0.35+1.8*glow);
-        float seas=texture2D(uNoise, r.xz*3.1).r;
-        c+=vec3(1.25,1.5,1.75)*disc*(0.35+1.0*smoothstep(0.3,0.7,seas))+vec3(0.16,0.32,0.56)*glow;
-        vec2 s=q*21.0, cell=floor(s); float h=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5);
-        float big=fract(h*7919.0); vec2 off=(fract(vec2(h*3571.0,h*6121.0))-0.5)*0.6; // few stars, scattered off the grid, most of them faint
-        c+=vec3(0.45,0.55,0.7)*step(0.972,h)*smoothstep(0.10+0.12*big,0.0,length(fract(s)-0.5-off))*(0.12+0.75*big*big*big)*(0.8+0.2*sin(uTime*1.3+h*900.0));
-        return c;
-      }
+      ${NIGHT}
       void main(){
         vec2 suv=gl_FragCoord.xy/uRes; float mz=viewZ(gl_FragCoord.z), sz=viewZ(texture2D(tDepth,suv).r);
         if (sz<mz-0.004) discard;
@@ -152,17 +159,16 @@ export function buildWater(A: Assets, pipe: Pipeline, world: THREE.Object3D): TH
   o.onBeforeRender = (r, _, cam) => mirror.render(r, cam as THREE.PerspectiveCamera, pipe.soft.uRes.value.x, pipe.soft.uRes.value.y, world, pipe.lean);
   m.addEventListener('dispose', () => mirror.dispose());
   o.renderOrder = -10;
+  o.add(buildFlood(pipe, mirror.target.texture));
   return o;
 }
 
 /** Springs on the crags across the drop: each spills from the edge its rock turns to the camera. */
 function springs(A: Assets): Fall[] {
-  const ray = new THREE.Raycaster(), out: Fall[] = [];
+  const out: Fall[] = [];
   for (const [i, off, w] of SPRINGS) {
-    const c = CRAGS[i], rock = new THREE.Mesh(A.canyon.geo[c.k], new THREE.MeshBasicMaterial());
-    rock.matrixAutoUpdate = false;
-    rock.matrixWorld.copy(place(c.x, c.y, c.z, c.ry, c.s ?? 1));
-    const top = (z: number) => { ray.set(new THREE.Vector3(c.x + off, 40, c.z + z), new THREE.Vector3(0, -1, 0)); return ray.intersectObject(rock)[0]?.point; };
+    const c = CRAGS[i], drop = pebbles(A.canyon.geo[c.k], place(c.x, c.y, c.z, c.ry, c.s ?? 1));
+    const top = (z: number) => drop(c.x + off, 40, c.z + z)?.point;
     let edge: THREE.Vector3 | undefined;
     for (let z = 0; z < 16; z += 0.4) { const p = top(z); if (!p || (edge && p.y < edge.y - 2.5)) break; edge = p; }
     if (edge) out.push({ x: edge.x, y: edge.y + 0.1, z: edge.z - 0.6, heading: 0, w, to: edge.y - 44, throw: 2.6 });

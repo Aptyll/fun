@@ -25,9 +25,6 @@ export const PAGES = {
     hint: 'A house stands south of the pillars, with supper on the table.',
     picture: 'hill',
     text: [
-      '*Crayon on brown paper, soft from folding, and a good deal older than its frame.',
-      '*A black hill, with a yellow square in every house on it. High on the path, very small, somebody is coming down.',
-      '*On the back, in a neat hand:',
       'He wants it where he can see it from bed.',
     ],
     later: ['*Someone has stood a new candle in the window beside it.'],
@@ -38,10 +35,9 @@ export const PAGES = {
     text: [
       'Corin,',
       'Posy is with us. She would not go without you, so her duck is staying here to wait.',
-      'We knocked. The big one at the gate would not hear us. It only kept saying numbers. Now we are going back along the road, all of us holding one rope.',
       'Come after us. Somebody always leaves a light on.',
     ],
-    later: ['*The bundles are gone, and so is the duck. On the stone where it stood, in chalk, in a large hand and a very small one: FOUND.'],
+    later: ['*The baskets are gone, and so is the duck. On the stone where it stood, in chalk, in a large hand and a very small one: FOUND.'],
   },
   'autumn/stone': {
     map: 'autumn', title: 'The first stone',
@@ -53,15 +49,6 @@ export const PAGES = {
       'Is there enough?',
     ],
     later: ['*Somebody has answered in chalk: There was for us.'],
-  },
-  'autumn/heights': {
-    map: 'autumn', title: 'Marks on a board',
-    hint: 'Two children came back every summer to a place the wind never found.',
-    text: [
-      '*Two columns of knife cuts in an old doorpost, one cut for each summer. The M begins high. The T begins very low.',
-      '*One summer is missing from both.',
-      '*After it the T goes on, and beside every new cut somebody has scratched a tiny candle. By the last one he is taller than she is.',
-    ],
   },
 } satisfies Record<string, Page>;
 

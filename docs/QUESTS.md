@@ -3,9 +3,9 @@
 A quest is a short errand someone asks for in person. It sends the hero to look around, fight or find something, and it changes
 something in the world that stays changed.
 
-- **No quest list.** The person asking waves and shows a small bubble. A single ember then leads the way around water and walls (`route.ts`), and hides during a fight.
-- **Short.** One or two sentences a bubble, five bubbles at most. The hero never speaks. The story behind it is in `STORY.md`.
-- **Never in the way.** Talking does not stop the game. Walk off and it ends; a quest only starts or finishes after the last line.
+- **No quest list.** The person asking waves and has a flame over their head. A single ember then leads the way around water and walls (`route.ts`), and hides during a fight.
+- **Short.** One or two sentences a page, five pages at most. How to write conversations with answers: `DIALOGUE.md`. The story behind it is in `STORY.md`.
+- **Never in the way.** The player can leave a talk at any time; a quest only starts or finishes after the last line.
 - **Forgiving.** Things done before being asked count. Progress is saved at each step.
 - **Colours.** Friendly light is warm amber. Hot pink belongs to enemies, blue to the teleporter.
 
@@ -32,6 +32,7 @@ One quest each, and each is a different kind of thing to do. All four end with t
 - None of them is a puzzle. Nothing can be done wrong, and what is done stays done. Noah: "it should be easier to progress through a level".
 - The ember leads from the first word to the last. In Golden Reach it keeps to the footprints.
 - `node tools/quests.mjs [map]` plays them on foot and takes pictures. `tools/checks/later-quests.mjs` finishes each one in the automatic check.
+- After the quest, small talk goes round through `folk.next`. The first of it is about the map's boss, and changes once `found.has('boss/<name>')`. It hints and never sends: nobody has to meet a boss.
 - `quests.log.restored(map)` answers whether a map's main quest is finished, from any map.
 - Quest models are in `errands.glb` (`tools/blender/errands.py`). `Parts` hangs them in the world, and `talk.offer` gives something to do by hand.
 

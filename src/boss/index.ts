@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Boss, Stage } from './boss';
 import { tellBoss } from './events';
+import { PLACE as COURT } from './heron/tuning';
 import { PLACE as HARBOUR } from './harbour/tuning';
 import type { OpenLamp, Snuffer } from './snuffer/snuffer';
 import { PLACE as GROTTO } from './snuffer/tuning';
@@ -9,12 +10,16 @@ import { PLACE as YARD } from './tuning';
 /** Which boss lives on which map. A boss's code comes with its model, so neither delays the start of the game. */
 const POSTS: Record<string, { boss: string; home: { x: number; z: number }; arrive: (s: Stage) => Promise<Boss> }> = {
   autumn: { boss: 'gatewarden', home: YARD.home, arrive: async (s) => (await import('./gatewarden')).Gatewarden.arrive(s) },
+  moonwater: { boss: 'heron', home: COURT.home, arrive: async (s) => (await import('./heron/heron')).Heron.arrive(s) },
   reach: { boss: 'harbour', home: HARBOUR.home, arrive: async (s) => (await import('./harbour/harbour')).Harbourmaster.arrive(s) },
   glasswood: { boss: 'snuffer', home: GROTTO.home, arrive: async (s) => (await import('./snuffer/snuffer')).Snuffer.arrive(s) },
 };
 
 /** The name a map's boss has among the finds once it is freed, or '' where there is none. */
 export const freedOf = (map: string) => (POSTS[map] ? `boss/${POSTS[map].boss}` : '');
+
+/** Where a map's boss sleeps, if it has one. */
+export const freedAt = (map: string) => POSTS[map]?.home;
 
 /** Brings each map its boss and takes it away again. The model is only downloaded once the hero has settled in, or heads that way. */
 export class BossFights {
@@ -40,7 +45,8 @@ export class BossFights {
   private async fetch() {
     const { map } = this;
     try {
-      const b = await POSTS[map].arrive(this.stage);
+      const b = await POSTS[map].arrive(this.stage), { health, harm } = this.stage.times();
+      b.toughen(health, harm);
       if (map === this.map && !this.now) { this.now = b; void this.stage.warm(); } else b.dispose(); // shaders ready before it is first seen
     } catch (e) {
       console.warn('The boss could not load', e);
@@ -65,6 +71,9 @@ export class BossFights {
     this.since += dt;
     if (this.since > 8 || (this.since > 1 && far < 42)) void this.load();
   }
+
+  /** The post of this map's boss, whether it is here yet or not. */
+  get home() { return POSTS[this.map]?.home; }
 
   /** Where the boss stands, once it is here. */
   get place() { return this.now?.pos; }
