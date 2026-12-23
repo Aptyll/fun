@@ -86,6 +86,10 @@ export default {
     talk.add({ who, news: () => false, begin: () => ({ lines: ['Hm.'] }), calls: { line: 'You there!', remember } });
     talk.danger = () => true; talk.update(0); if (bubble()) wrong.push('called into a fight');
     talk.danger = () => false; talk.update(0); if (!bubble().includes('You there!')) wrong.push('no call');
+    let used = 0; const tasks = talk.tasks; talk.tasks = [{ at: fun.hero.pos, height: 1, label: () => 'Turn', run: () => used++ }];
+    talk.update(0); if (!bubble().includes('You there!')) wrong.push('a label hides what is called out');
+    talk.press(); if (used !== 1) wrong.push('the key does nothing during a call');
+    talk.tasks = tasks;
     talk.update(60); talk.update(0); if (bubble()) wrong.push('called twice');
     if (input.paused) wrong.push('the call stops the hero');
     talk.danger = danger; talk.clear();

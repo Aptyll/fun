@@ -6,7 +6,8 @@ import { floorAt } from '../game/ground';
 import { patch } from '../render/material';
 import { noise2 } from '../world/layout';
 import { Feet, type Model } from './body';
-import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
+import { damp } from '../game/ease';
+import { type Arena, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const DUNEDELVER: Nature = {
   kind: 'dunedelver', surface: 'stone', health: 78, damage: 17, radius: 0.6, height: 1.2, weight: 2, scale: 1.12, nimble: 8, turning: 7, menace: 0.36, balance: { size: 4, opens: 1.5 },

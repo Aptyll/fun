@@ -85,7 +85,7 @@ export default {
     fight.on('hit', (h) => { if (h.from === b) hits.push(h); });
     e.rouse(0, true); for (let i = 0; i < 40; i++) enemies.update(1 / 30, 950 + i / 30);
     e.health.max = e.health.current = 1e5;
-    let at = 960; for (let i = 0; i < 6 && hits.length < 6; i++) wait(40, () => { at += 1 / 30; fun.warnings.update(at); enemies.update(1 / 30, at); }); // how often he dares differs from fight to fight
+    let at = 960; for (let i = 0; i < 6 && hits.length < 6; i++) wait(40, () => { at += 1 / 30; fun.warnings.update(at); enemies.update(1 / 30, at); if (b.level > 1) b.grow(1); }); // how often he dares differs from fight to fight, and now and then he gains a level on the way
     if (hits.length < 4) return `Bram struck ${hits.length} times in four minutes`;
     const most = Math.max(...hits.map((h) => h.damage));
     if (most > 12 * 0.25 * 3) return `One blow dealt ${most.toFixed(1)}`;

@@ -33,7 +33,13 @@ Walk the whole path by script with `node tools/firsthour.mjs`. `quests.mark` say
 5. Nell asks about her husband in Bellfrost, which is the reason to go on. Barnaby stands in the square from the next visit.
 
 The gain is the same 20 health as before, never twice. Road lamps are scenery: they burn once Hearthwick does, and those an old save had lit stay lit.
-The map says where people stand: `village.stands: { nell: [x, z, heading], barnaby: [...] }`. `src/folk/nell.ts` is a stand-in until her model is in.
+Its people live in `src/villagers/hearthwick.ts`; the quest only talks to them (`folkOf(world).people`). `village.stands` says where Barnaby stands.
+
+Three quiet moments belong to it. None is a task, none is rewarded, and no guide points to them:
+
+- **The line before the gate** (`src/quests/waiting.ts`): near the baskets a voice counts three numbers, once. Whoever sits down beside the wooden duck and stays hears two more lines, and one from the freed Gatewarden.
+- **Somebody in the dark** (`src/quests/knocking.ts`): thumping in the mist, homes to knock on, and no guide until Nell calls or 40 seconds have passed.
+- **What Linden did** (`theGreatLamp`): he waits on the south bridge, tells only the hero, and Nell asks once. Both answers bring him in, and people remember which it was.
 What quests leave the hero is in `src/quests/gains.ts` and is given at the start, whichever land is played.
 
 ## The later maps

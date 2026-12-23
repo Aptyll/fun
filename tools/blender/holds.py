@@ -659,8 +659,9 @@ def site_home():
     warm = Hand(1, 2.5, 2.9, 36, 2.9, 2.6, 3.0, 1.05, 1.8, 84, skew=0.25, fingers=4, each=3, seed=5)
     quiet = Hand(-1, 2.5, 2.7, 27, 2.4, 2.1, 2.4, 0.95, 1.3, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=12)
     p = []
-    hood(warm, 2 / 12, whole=True, fresh=True)
-    hood(quiet, 5 / 9, whole=True, fresh=True)
+    # no two loose ends alike, or from above they are a bunch of fruit: one cut short, one far too long, one over the edge and along the ground
+    hood(warm, 2 / 12, whole=True, fresh=True, ends=(1.1, 0.25))
+    hood(quiet, 5 / 9, whole=True, fresh=True, ends=(0.5, 1.45, -0.8, (0.8, 1.0), -0.35))
     for h in (warm, quiet):
         p += plinth(h, h.seed)
     p += [o for i, o in enumerate(boards(quiet, 0.02)) if i % 7 != 3]
@@ -699,6 +700,14 @@ def site_home():
     p += plat
     foot = warm.at(-0.75, 1.35, 0)
     p += ladder(foot, warm.at(0.35, 0.75, warm.foot + 1.62))
+    # two fresh boards pinched over the loose courses keep them down until the needle has been through
+    for th in (-0.98, 0.98):
+        for off in (0.31, -0.27):
+            a, c = quiet.on(th, 0.0, off), quiet.on(th, 0.76, off)
+            p.append(log([a - (c - a).normalized() * 0.12, a.lerp(c, 0.5) + (quiet.on(th, 0.35, off) - a.lerp(c, 0.5)) * 0.9, c], [0.125, 0.125, 0.11], "fresh", sides=6, wobble=0.03, seed=int(off * 9) + 3))
+        a, c = quiet.on(th, 0.66, 0.44), quiet.on(th, 0.66, -0.40)
+        p.append(log([a, c], 0.042, "maple", sides=6, seed=4))  # the peg through both
+        p += [lashing(quiet.on(th, 0.62, off), quiet.on(th, 0.68, off) - quiet.on(th, 0.56, off), 0.14, "wool", 5, 0.034) for off in (0.31, -0.27)]
     # the seat a roper hangs in, let down on two cords from the rib tips
     hung = -0.42
     c = quiet.on(hung, 0.44, 0.62)
@@ -724,7 +733,7 @@ def site_home():
     end = dr + Vector((0.0, 0.40, 1.22))
     hangs += [ring] + [ring.lerp(end, k / 6) - Vector((0, 0, 0.42 * math.sin(math.pi * k / 6))) for k in range(1, 7)]
     path = run + hangs
-    rope(path, outs + [Vector((0, 0, 1))] * len(hangs), [0.19] * 13 + [0.15, 0.12] + [0.088] * len(hangs), STRAWY, sides=8, spread=180, tips=(True, True))
+    rope(path, outs + [Vector((0, 0, 1))] * len(hangs), [0.13] * (len(run) + len(hangs)), STRAWY, sides=8, spread=180, tips=(True, True))
     p += needle(quiet.on(-0.30, t - 0.01, 0.20), quiet.m.to_3x3() @ Vector((0.45, 0.35, 0.75)))
     # three poles carry a ring from an old machine; rope pulled through it is always the same girth
     for k in range(3):
@@ -734,15 +743,15 @@ def site_home():
     way = (end - hangs[5])
     way.z = 0
     q = way.to_track_quat("Z", "Y").to_matrix().to_4x4()
-    band = tube([(0.17 * math.cos(a), 0.17 * math.sin(a), 0) for a in (TAU * i / 18 for i in range(19))], 0.055, "red", sides=8, subdiv=1, cap=False)
-    bolts = [ball(0.032, "iron", (0.225 * math.cos(a), 0.225 * math.sin(a), 0), u=6, v=4) for a in (TAU * i / 6 for i in range(6))]
+    band = tube([(0.215 * math.cos(a), 0.215 * math.sin(a), 0) for a in (TAU * i / 18 for i in range(19))], 0.055, "red", sides=8, subdiv=1, cap=False)
+    bolts = [ball(0.032, "iron", (0.27 * math.cos(a), 0.27 * math.sin(a), 0), u=6, v=4) for a in (TAU * i / 6 for i in range(6))]
     for o in [band] + bolts:
         o.data.transform(Matrix.Translation(ring) @ q)
         p.append(o)
-    p.append(tube([ring + Vector((0, 0, 0.20)), (ring.x, ring.y, 2.12)], 0.018, "iron", sides=5, subdiv=1))
+    p.append(tube([ring + Vector((0, 0, 0.25)), (ring.x, ring.y, 2.12)], 0.018, "iron", sides=5, subdiv=1))
     turn = math.degrees(math.atan2(way.y, way.x))
     p += [xf(o, dr, (0, 0, turn)) for o in drum()]
-    coiled(dr, turn)
+    coiled(dr, turn, thick=0.115, rounds=5)
     # steam box with the boiler, in front of the quiet hand
     p += [xf(o, (-5.35, -3.7, 0), (0, 0, 62)) for o in trough()]
     # a rib just out of the steam, clamped to a row of pegs until it keeps its curve

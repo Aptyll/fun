@@ -82,7 +82,18 @@ const sit = clip('sit', REST, [
 /** The same on a bench: the seat carries the hips, and the feet stand in front. */
 const bench = clip('bench', sit.keys[1].p, [[0, {}], [0.5, { hip: [0, -0.44, -0.3], hipR: [-0.08, 0, 0], spine: [0.16, 0, 0], head: [-0.06, 0, 0], footL: [0.07, 0, 0.3, 0, 0.14], footR: [-0.07, 0, 0.24, 0, -0.14], free: [0.24, 1.0, 0.42] }]]);
 
-const GESTURES: Record<Emote | 'bench', Gesture> = {
+/** Three knocks at a door, with the free hand. `BLOWS`: the seconds at which the knuckles land. */
+export const BLOWS = [0.5, 0.78, 1.06];
+export const KNOCK = clip('knock', REST, [
+  [0, {}],
+  [0.36, { free: [0.12, 1.5, 0.42], elbow: [0.1, 0.12], spine: [0.05, -0.08, 0], head: [-0.04, 0.06, 0] }],
+  ...BLOWS.flatMap((t): [number, Parameters<typeof pose>[0]][] => [[t, { free: [0.12, 1.5, 0.58] }], [t + 0.16, { free: [0.12, 1.5, 0.43] }]]),
+  [2.3, { head: [-0.02, -0.2, 0.06] }], // and listens
+  [2.8, { free: [0.4, 0.86, 0.06], elbow: [0.1, 0], spine: [0, 0.12, -0.05], head: [0, 0.12, 0] }],
+]);
+
+const GESTURES: Record<Emote | 'bench' | 'knock', Gesture> = {
+  knock: { clip: KNOCK, legs: 0 },
   wave: { clip: wave, legs: 0 }, laugh: { clip: laugh, legs: 1 }, point: { clip: point, legs: 0 }, thanks: { clip: thanks, legs: 0.6 },
   cheer: { clip: cheer, legs: 1 }, bow: { clip: bow, legs: 1 }, dance: { clip: dance, legs: 1, loop: 0.3 }, sit: { clip: sit, legs: 1, loop: 1.1 }, bench: { clip: bench, legs: 1, loop: 0.5 },
 };
@@ -94,7 +105,7 @@ export interface Body { staged: ((p: Pose) => void) | null; readonly vel: { x: n
 /** Plays gestures on one figure through its `staged` hook. A scene that uses the hook comes first. Walking, fighting or falling ends a gesture. */
 export class Gestures {
   /** What is being shown now. */
-  now: Emote | null = null;
+  now: Emote | 'knock' | null = null;
   private g: Gesture | null = null;
   private t = 0;
   private w = 0;
@@ -105,7 +116,7 @@ export class Gestures {
   constructor(private hero: Body) {}
 
   /** `on` a bench: sitting uses its seat instead of the ground. */
-  play(e: Emote, on: 'ground' | 'bench' = 'ground') {
+  play(e: Emote | 'knock', on: 'ground' | 'bench' = 'ground') {
     if (this.hero.down || (this.hero.staged && this.hero.staged !== this.mine)) return false;
     this.now = e; this.g = GESTURES[e === 'sit' && on === 'bench' ? 'bench' : e]; this.t = 0; this.ending = false;
     this.hero.staged = this.mine;

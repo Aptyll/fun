@@ -38,6 +38,7 @@ The unfinished house shows steps 1 to 3 side by side. Nobody in the village says
 - The script also writes `src/maps/town/holds.json`: where nobody can walk, where the door hangs, where Nell's sill is.
 - The signs are in `src/maps/town/marks.json`. Boards and thrown pictures are cut from the same file. Keep every gap at least 8 of 100 wide, or it closes up in the mist.
 - Smooth, yellow, tapered ropes look like bananas from the game's camera. What keeps them rope: the coarse twist, blunt tips bound in dark cord, weathered tops, and ropes that lie pressed together until their last third. The twist is faint at a home's back (`calm`, kept in a second UV map), so that the eye can rest; not on the unfinished house, whose few loose ropes need all of it. After changing `make_rope.py`, put the picture's new middle colour into `STRAW_ROPE` in `src/maps/town/index.ts`.
+- Work in progress needs disorder. `hood(..., ends=)` gives each loose rope of an unfinished house its own length, or lets it hang to the ground; ropes that all end in one tidy fan look like fruit again. Tools that are taken down later are of pale, `fresh` wood.
 - Relief and roughness are saved at half size, since nobody can tell from this far. The whole game has a size limit (`tools/check.mjs`).
 - Firelight inside is worked out while baking and kept in the glow map, so it costs no lamp and wakes with the village.
 - Front is -Y in Blender and +Z in the game, and faces the great lamp. The origin is on the ground in the middle of the way.

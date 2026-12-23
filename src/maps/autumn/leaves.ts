@@ -24,5 +24,6 @@ export function buildFallingLeaves(): THREE.Mesh {
   });
   const o = new THREE.Mesh(g, m);
   o.frustumCulled = false;
+  o.name = 'falling leaves';
   return o;
 }

@@ -4,7 +4,9 @@ import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { settings } from '../game/settings';
 import { Feet, type Model } from './body';
-import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
+import { damp } from '../game/ease';
+import { type Arena, ease, Enemy, type Nature, type Rank } from './enemy';
+import type { Ending } from './remains';
 import type { Shine } from './shelter';
 
 export const LAMPWRIGHT: Nature = {
@@ -17,14 +19,27 @@ const LOAD = 0.7, AIR = 0.85, GAP = 0.46, SPARKS = 3, SMALL = 1.05; // sparks on
 const FLASH = 0.8, GLARE = 2.6, SPENT = 1.1; // when cornered: a burst of light, then a moment without any
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), W = new THREE.Vector3();
 
+const OUT = 2.8; // seconds after the blow at which its lantern goes out, last of all
+/** Nobody is in its clothes any more: coat and cape sink into a heap, and the lantern that was its head rolls on. The light in it turns gold again, and goes out last of all. */
+const END: Ending = {
+  lasting: ['lantern', 'lamp', 'coat', 'cape', 'scarf', 'head'], fan: 0.3, go: [0.8, 3], up: [0.4, 2], lies: 1.7,
+  parts: {
+    coat: { wait: 0.04, go: 1.1, up: 0, spin: 0, slumps: 0.15 },
+    cape: { wait: 0.06, go: 1.7, up: 0.2, spin: 0, slumps: 0.22, bed: 0.1 },
+    scarf: { wait: 0.05, go: 2.3, up: 0.9, aside: 0.5, spin: 1.5 },
+    head: { wait: 0.03, go: 3.3, up: 2.4, aside: 0.05, spin: 4.5, skids: true, tips: true, stays: 1.0 },
+    lamp: { go: 3.4, up: 2.4, aside: 0.5, spin: 5 },
+    lantern: { go: 3, up: 2.8, aside: -0.45, spin: 5 },
+  },
+};
+
 /**
  * Old lamp-keeper that has lost its way. Everyone in its light takes far less from each blow, so it is the one to reach first, and it knows:
  * it keeps behind the others and backs away. Any blow puts its light out for a while.
  */
 export class Lampwright extends Enemy {
   override readonly keepsLight = true;
-  protected lasting = ['lantern', 'lamp', 'cape', 'scarf'];
-  protected puffs = 3;
+  protected override ending = END;
   private feet: Feet; private shine: Shine;
   private spin: number; private reload: number; private scared = 0; private dark = 0; private calmFor = 0;
   private thrown = 0; private many = SPARKS; private friends = 0;
@@ -132,6 +147,19 @@ export class Lampwright extends Enemy {
     this.body.point('lamp', shine.from, 0, -0.25, 0);
     shine.ground = this.pos.y;
   }
+
+  protected override mourn(dt: number) {
+    const { body, arena } = this, { age } = body.remains!, left = 1 - ease(OUT - 0.5, OUT, age), at = body.remains!.where('head', P);
+    body.folds = ease(0.05, 0.5, age);
+    body.warmth.value = Math.min(1, age / 0.25);
+    const gutter = settings.calm ? 1 : 0.8 + 0.2 * Math.sin(age * 31) * Math.sin(age * 17);
+    body.glow = 2.2 * left * gutter;
+    if (at === null || left <= 0) return;
+    if ((this.ember -= dt) > 0) return;
+    this.ember = 0.13;
+    arena.fx.embers(P, 0.5, { spread: 0.12, light: 0.8 * left * gutter });
+  }
+  private ember = 0;
 
   dispose() { this.shine.out(); super.dispose(); }
 

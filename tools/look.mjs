@@ -15,6 +15,14 @@ const VIEWS = {
   moonwater: ['key', 'bridge', 'plaza', 'west', 'falls'],
   reach: ['arch', 'ship', 'oasis', 'basin', 'pier'],
   glasswood: ['key', 'elder', 'grotto'],
+  hearthwick: ['square', 'south'],
+  'hearthwick-lit': ['square', 'loaf', 'all'],
+  orchard: ['orchard'],
+};
+/** Maps seen in more than one state: what to pass to tools/shots.mjs for each. */
+const STATES = {
+  'hearthwick-lit': ['--map=hearthwick', '--time=dusk', '--lit=1'], // the hour in which a village wakes: signs, beams and lit windows show
+  orchard: ['--map=autumn', '--hearthwick=1'],
 };
 // How far a view may drift before someone has to look at it. Fractions, except `spot`: brightness out of 255 in one of 16 x 9 squares.
 const LIMIT = { light: 0.06, colour: 0.08, detail: 0.08, spot: 14 };
@@ -29,7 +37,7 @@ mkdirSync(KEPT, { recursive: true });
 const run = promisify(execFile), queue = [...maps];
 const worker = async () => {
   for (let m; (m = queue.shift());) {
-    const { stdout } = await run('node', ['tools/shots.mjs', `--map=${m}`, '--size=960x540', '--alone=1', `--out=${OUT}/${m}`, ...url, ...VIEWS[m]]);
+    const { stdout } = await run('node', ['tools/shots.mjs', ...(STATES[m] ?? [`--map=${m}`]), '--size=960x540', '--alone=1', `--out=${OUT}/${m}`, ...url, ...VIEWS[m]]);
     const bad = stdout.split('\n').filter((l) => /^\[(error|pageerror)\]/.test(l));
     if (bad.length) throw new Error(`${m}: ${bad[0]}`);
   }

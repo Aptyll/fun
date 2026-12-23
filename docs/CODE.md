@@ -34,6 +34,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/world/brook.ts` | A small stream for a map without a water level: spring, bed, falls and spray |
 | `src/world/dress.ts` | Shared prop placing: cliff skirt, teleporter terrace, walls, machinery |
 | `src/world/combatfx.ts` | Hits, sword trails and loot beams, with one colour table for item rarity. `src/dev/fxpreview.ts` shows how to call it |
+| `src/world/quake.ts` | The paving stones that jump and stay crooked under a boss's blow. `combat.quake(at, reach)` starts it, with dust and loose stones |
 | `src/world/telegraph.ts` | Pink warnings on the ground before an enemy's blow: circle, fan, lane and travelling ring |
 | `src/props/` | Breakables, chests, and the bell and lantern puzzles. A map lists its own in `props` (see `plan.ts`; `src/maps/autumn/finds.ts` is an example). One draw call for all of them |
 | `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees, from the map's plan. Scenery only, no collision or shadows |
@@ -65,6 +66,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/hero/worn.ts` | Cloak, mail and belt charm on the hero's body: `hero.worn.wear('cloak', 'cloak-rare')`. Each look is its own small file, fetched when first worn |
 | `src/input/` | Named actions fed by any device: `input.ts` is what the game reads, `desktop.ts` (keyboard and mouse) and `gamepad.ts` report to it. `bindings.ts` says which key does what, and remembers the player's changes |
 | `src/hero/energy.ts` | What abilities cost, and how energy comes back |
+| `src/hero/silhouette.ts` | The hero's ember-edged shape, shown through a big enemy or boss that stands between him and the camera |
 | `src/input/gamepad.ts` | Controllers: sticks and buttons (`pad.ts`), moving through screens marked `data-screen` (`padmenu.ts`), vibration (`rumble.ts`), and `<button-hint for="attack">` labels plus the button layout (`hints.ts`) |
 
 ## Fights and bosses
@@ -76,7 +78,8 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/game/stats.ts` | The hero's numbers: base values plus named bonuses from gear and upgrades |
 | `src/game/ground.ts` | Walking: standing height, and moving around props, bodies and the cliff edge |
 | `src/enemies/enemies.ts` | Places a map's fights, wakes enemies in waves and shares out turns to attack. `docs/ENEMIES.md` says how each one fights |
-| `src/enemies/enemy.ts`, `body.ts` | What all enemies share: senses, walking, reactions; joints, planted feet and falling apart |
+| `src/enemies/enemy.ts`, `body.ts` | What all enemies share: senses, walking, reactions; joints, planted feet |
+| `src/enemies/remains.ts` | How a beaten enemy flies apart, lies still and sinks; the plan each kind can give for it |
 | `src/enemies/hazards.ts` | Lobbed shells and lingering mist |
 | `src/boss/` | The bosses: the Gatewarden, who was first, and one folder for each of the others. Each has a `tuning.ts` with its numbers, lines and place; `events.ts` is what others can listen to. `docs/BOSS.md` and the document named after each boss describe the fights |
 | `src/ui/bossbar.ts` | The boss's name, health and spoken lines, on screen only during its fight |

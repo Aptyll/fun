@@ -125,6 +125,7 @@ export class Combat {
   private heard: { [K in keyof Events]?: ((e: Events[K]) => void)[] } = {};
   private hold = 0;
   private slow = 0;
+  private felled = 0; // seconds in which another kill counts as part of the same crowd
 
   constructor(readonly fx: CombatFx) {}
 
@@ -171,7 +172,7 @@ export class Combat {
     const apart = target.side === 'ally' || blow.from?.side === 'ally'; // the camera and the held action answer to the player's own blows only
     if (!blow.quiet || turned) this.fx.impact(at, { dir: hit.dir, surface: turned ? 'metal' : target.surface, tint: target.side === 'hero' ? HOSTILE : undefined, power: turned ? 0.7 : power, floor: target.pos.y, apart });
     if (target.side === 'prop') this.pause(0.015);
-    else if (!apart && (hit.fatal || power >= 0.5)) this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.02 * power); // quick blows barely hold the action and small burns not at all, or fights stutter
+    else if (!apart && (hit.fatal || power >= 0.5)) { this.pause(hit.fatal ? (this.felled > 0 ? 0.04 : 0.085) : power > 1.4 ? 0.085 : 0.02 * power); if (hit.fatal) this.felled = 0.6; } // quick blows barely hold the action and small burns not at all, or fights stutter
     if (broke) this.crack(hit, apart);
     target.hurt?.(hit);
     this.tell('hit', hit);
@@ -203,6 +204,7 @@ export class Combat {
     const held = Math.min(this.hold, dt), drag = 1 - 0.7 * Math.min(1, this.slow / 0.4);
     this.hold -= held;
     this.slow = Math.max(0, this.slow - dt);
+    this.felled = Math.max(0, this.felled - dt);
     return (dt - held * 0.94) * drag;
   }
 }
