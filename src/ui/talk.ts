@@ -82,9 +82,10 @@ export class Talk {
   private readonly key = '<kbd><button-hint for="interact">T</button-hint></kbd>';
   private at = new THREE.Vector3();
   private size = { w: 0, h: 0 };
+  private page = { w: 1, h: 1 }; // the picture's size, kept because asking for it in the middle of a frame makes the browser lay out the page
   private wanted: Speaker | null = null; // clicked from afar: talk on arrival
 
-  constructor(private input: Input, private view: HTMLCanvasElement, private camera: THREE.Camera, private hero: Hero) {
+  constructor(private input: Input, view: HTMLCanvasElement, private camera: THREE.Camera, private hero: Hero) {
     this.marks = new NewsMarks(view, camera);
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -92,6 +93,9 @@ export class Talk {
     this.box.id = 'talk';
     this.box.setAttribute('role', 'status');
     document.body.append(this.box);
+    const measure = () => { this.page = { w: view.clientWidth, h: view.clientHeight }; };
+    measure();
+    new ResizeObserver(measure).observe(view);
     input.on('interact', () => this.press());
     this.box.addEventListener('pointerdown', (e) => { if (!input.paused) { e.stopPropagation(); this.press(true); } });
     input.people.push((e) => this.people.some((s) => s.who.here && this.over(s, e)));
@@ -193,7 +197,7 @@ export class Talk {
 
   private project(p: THREE.Vector3, up: number) {
     const v = this.at.copy(p).setY(p.y + up).project(this.camera);
-    return { x: ((v.x + 1) / 2) * this.view.clientWidth, y: ((1 - v.y) / 2) * this.view.clientHeight };
+    return { x: ((v.x + 1) / 2) * this.page.w, y: ((1 - v.y) / 2) * this.page.h };
   }
 
   private show(html: string, kind: string) {
@@ -217,7 +221,7 @@ export class Talk {
     else if (!task && this.shout) this.show(`<b>${who.def.name}</b>${this.shout.line}`, 'call');
     else this.show(`<b>${who.def.name}</b>${key}`, 'brief');
     // sits above the head, and stays on screen while someone is speaking
-    const { w, h } = this.size, p = this.project(who.pos, who.def.height + 0.75), W = this.view.clientWidth, H = this.view.clientHeight;
+    const { w, h } = this.size, { w: W, h: H } = this.page, p = this.project(who.pos, who.def.height + 0.75);
     if (!this.with && !this.shout && (p.x < 0 || p.x > W || p.y < 0 || p.y > H)) { this.show('', ''); return; }
     const side = this.project(this.hero.pos, 1).x - p.x, lean = !this.with && (task || !this.shout) ? 0.5 : side > 0 ? 0.86 : 0.14; // speech leans away from the hero, so it does not cover them
     const x = THREE.MathUtils.clamp(p.x - w * lean, 10, W - w - 10), y = THREE.MathUtils.clamp(p.y - h - 8, 10, H - h - 80);

@@ -6,6 +6,7 @@ import { CHOICES } from './render/governor';
 import { LightRig } from './render/lightrig';
 import { Quality } from './render/quality';
 import { SunShadow } from './render/shadow';
+import { openHouse, send } from './render/usher';
 import { after, FIRST, MAPS, ROUTE } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets, prefetch, spare } from './world/assets';
@@ -58,9 +59,9 @@ import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { Adventurers } from './adventurers';
 import { AbilityScreen } from './ui/abilities';
-import { setupParty } from './party';
 import { Practice } from './practice';
 import { Look } from './loot/look';
+import { setupParty } from './party';
 import { Quests } from './quests/quests';
 import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
@@ -87,7 +88,7 @@ const keep = !previewFx && !still; // practice never touches saved progress
 
 const renderer = (() => {
   try {
-    return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
+    return new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: still });
   } catch (e) {
     loading.fail('This browser could not start 3D graphics (WebGL 2). Try an up to date Chrome, Edge, Firefox or Safari with hardware acceleration on.');
     throw e;
@@ -105,6 +106,7 @@ const pipe = new Pipeline(renderer, 4);
 
 const light = new LightRig(renderer, scene), { sun } = light;
 const shadow = new SunShadow(renderer, sun, 4096), quality = new Quality(renderer, camera, pipe, shadow);
+openHouse(renderer, scene, camera);
 const eye = new Eye(camera, shadow);
 
 async function start() {
@@ -155,7 +157,14 @@ async function start() {
   if (still) enemies.luck = () => 1;
   enemies.onBeaten = ({ opens }) => { if (opens) props?.unseal(opens); };
   if (!previewFx) await enemies.enter(fights(world.map), tier(), beginning);
-  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, times: () => walk.times(place()), owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level: level + walk.times(place()).levels, piece: i === rarities.indexOf('rare') /* the first rare one belongs to the map's set */ }))), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
+  const boss = new BossFights({
+    A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings,
+    times: () => walk.times(place()),
+    // the first rare one belongs to the map's set
+    owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level: level + walk.times(place()).levels, piece: i === rarities.indexOf('rare') }))),
+    opened: (id) => props?.unseal(id),
+    perform: (id, script) => { if (still || stage.on || seen.has(id)) return false; seen.add(id); void stage.play(script); return true; },
+  });
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
   let lamp: GreatLamp | null = null, owed = false;
   const openLamp = async () => { lamp = await boss.finale(); };
@@ -209,7 +218,7 @@ async function start() {
   const adventurers = new Adventurers({ pipe, scene, glow: fx, hero, fight, fx: combat, enemies, social, together, lit: (id) => query.has('folk') || (!!quests && journey.restored(quests.log, id)), low: () => quality.level.name === 'low', keep });
   if (!preview) await adventurers.enter(world.map);
   together.gather((id) => adventurers.rejoin(id));
-  const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
+  const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), warm: () => pipe.warm(scene, fx, camera), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
     if (busy() || e.ctrlKey || e.metaKey || e.altKey) return; // keys belong to the open screen, or to the browser
@@ -221,7 +230,7 @@ async function start() {
     if (e.code === 'KeyO') events.begin();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); eye.scroll(e.deltaY); }, { passive: false });
-  const follow = (dt: number) => { eye.partner = quests?.talk.close?.pos ?? null; eye.follow(dt, hero, boss.lean(), screen); };
+  const follow = (dt: number) => { eye.partner = quests?.talk.close?.pos ?? null; eye.follow(dt, hero, boss.lean(), screen, events.view); };
   let ticked = 0, waited = 0; // seconds the fight stood still behind the gear screen, so that its own clock never jumps
   const tick = (t: number) => {
     const dt = THREE.MathUtils.clamp(t - ticked, 0, 0.05);
@@ -307,6 +316,7 @@ async function start() {
     world.charge = 0;
     travelling = false;
     loading.lift();
+    void send([scene, fx]); // what stands further on, before the hero gets there
   };
   /** The furthest walk open: one more than the last boss was freed on. */
   const furthest = () => { let n = 1; while (n < WALKS && found.has(FREED, n)) n++; return n; };
@@ -558,7 +568,7 @@ async function start() {
   };
   await pipe.warm(scene, fx, camera);
   if (!preview) caption.arrive(world.map.name);
-  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void enemies.follow().then(async (more) => { if (more) await pipe.warm(scene, fx, camera); }); void refine().finally(() => quality.settling(false)).then(() => { void loadAtlas(); return prefetch(after(world.map).skin); }); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void enemies.follow().then(async (more) => { if (more) await pipe.warm(scene, fx, camera); }); void refine().finally(() => quality.settling(false)).then(() => { void send([scene, fx]); void loadAtlas(); return prefetch(after(world.map).skin); }); });
 }
 
 start().catch((e) => {

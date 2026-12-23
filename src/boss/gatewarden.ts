@@ -14,6 +14,7 @@ import { Body } from './body';
 import { Boss, damp, type Stage } from './boss';
 import { GOLD, type Joints, PINK, wrap } from './puppet';
 import { AT, blank, BLOW, CALM, type ClipName, CLIPS, GUARD, type Pose, RAM, REST, SLEEP } from './poses';
+import { meeting, parting } from './story/gatewarden';
 import { ARMOUR, DAMAGE, HEALTH, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN, REWARD } from './tuning';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = Math.random;
@@ -22,7 +23,7 @@ const STEAM = new THREE.Color(0.52, 0.45, 0.47);
 const SHED = [[], ['stoneShoulderL', 'stoneShoulderR', 'stoneChestL', 'stoneChestR'], ['stoneThighL', 'stoneThighR', 'stoneBackL', 'stoneBackR']];
 const PIER = ['stoneBack', 'stoneChest', 'stoneShoulder', 'stoneThigh']; // bottom to top
 
-type State = 'asleep' | 'wake' | 'ready' | 'move' | 'run' | 'shift' | 'leave' | 'calm';
+type State = 'asleep' | 'meet' | 'wake' | 'ready' | 'move' | 'run' | 'shift' | 'leave' | 'calm';
 interface Rock { mesh: THREE.Mesh; to: THREE.Vector3; from: THREE.Vector3; t: number; time: number; warn?: Telegraph; state: 'free' | 'held' | 'air' | 'down'; keep: boolean; block: { x: number; z: number; r: number } }
 
 /** Beaten once, it keeps the gate open for good: saved with the other finds. */
@@ -47,6 +48,21 @@ export class Gatewarden extends Boss<ClipName> {
   private shake = 0; private steam = 0; private wary = false;
   private spot: { x: number; z: number; heading: number } | null = null;
   private gone = false;
+  private told = false; // about the wick, in the scene of its freeing
+  private lost = false;
+  /** The wick of the village lamp goes to the hero, as a small warm light from its furnace. */
+  handOver() {
+    this.told = true;
+    const { fx, hero } = this.s, to = hero.pos.clone().setY(hero.pos.y + 1.1);
+    fx.stream(this.body.point('torso', 0, 0.3, 0.9), to, GOLD);
+    this.after(0.7, () => fx.burst(to, GOLD, 0.6, hero.pos.y));
+  }
+
+  /** Throws its rewards. The scene of its freeing keeps them back until it is over, so their light does not cover it. */
+  give: (() => void) | null = null;
+  /** While it is met for the first time: how warm its lamp turns, and how bright. The scene sets them. */
+  readonly heart = { hope: 0, power: 0.5 };
+  readonly scenes = { meet: () => meeting(this), free: () => parting(this) };
 
   private constructor(s: Stage, body: Body) {
     super(s);
@@ -80,14 +96,14 @@ export class Gatewarden extends Boss<ClipName> {
   /** Its furnace stands open: the moment to strike. */
   get open() { return this.pose[AT.doors] > 0.6 && (this.state === 'move'); }
   get armour() { return this.open ? ARMOUR.open : this.part === 0 ? ARMOUR.stone : ARMOUR.bare; }
-  get safe() { return this.state === 'shift' || this.state === 'leave'; }
-  get fighting() { return this.state !== 'asleep' && this.state !== 'leave' && this.state !== 'calm'; }
+  get safe() { return this.state === 'shift' || this.state === 'leave' || this.state === 'meet'; }
+  get fighting() { return this.state !== 'asleep' && this.state !== 'meet' && this.state !== 'leave' && this.state !== 'calm'; }
 
   hurt(hit: Hit) {
     this.body.glow.flash = this.open ? 1 : 0.6;
     this.shake = Math.max(this.shake, 0.5);
     if (hit.fatal) return this.soften();
-    if (this.state === 'asleep') return this.wake();
+    if (this.state === 'asleep') return this.greet();
     if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) this.shift();
   }
 
@@ -199,6 +215,7 @@ export class Gatewarden extends Boss<ClipName> {
       this.thud(at, 2.6, 2); this.shake = 1; this.tell('blow', 'crash', at);
       this.state = 'move'; this.vel.set(0, 0, 0);
       this.play('dazed', { end: 3.0 }, 0.06);
+      if (!this.lost) { this.lost = true; this.speak(LINES.dazed); }
     } else if (this.ran <= 0) {
       this.state = 'move'; fx.billow(this.at(0, 0.8), 2, 16);
       this.play('skid', {}, 0.1);
@@ -276,11 +293,20 @@ export class Gatewarden extends Boss<ClipName> {
     for (const r of this.rocks) if (r.state === 'held') this.clearRock(r);
   }
 
-  private wake() {
+  /** The hero has come close: the first time they meet, later it only wakes. */
+  private greet() { if (!this.s.perform?.('boss/gatewarden/meet', this.scenes.meet())) this.wake(); }
+
+  /** For the scene of the first meeting: it plays its part and nothing can hurt it. */
+  meet() { this.state = 'meet'; this.play('meet'); }
+
+  /** `met`: it is on its feet already and has said its piece. */
+  wake(met = false) {
     this.state = 'wake';
     this.tell('start');
-    this.after(1.0, () => { this.bar.show(true); this.bar.say(LINES.start, this.time); });
+    const line = this.greeting(LINES);
+    this.after(1.0, () => { this.bar.show(true); if (!met) this.bar.say(line, this.time); });
     this.play('wake', { cues: [[BLOW.pound, () => { this.thud(this.at(-1.85, 1.0), 2.2, 1.7); this.tell('blow', 'pound', this.at(-1.85, 1)); }]], then: () => { this.state = 'ready'; this.rest = 0.3; } });
+    if (met) { this.act!.t = 0.95; this.act!.end += 1.5; } // stands a moment longer, until the player has the hero back
   }
 
   /** The next part begins: armour bursts off, and some of the light it had locked away goes to the hero. */
@@ -290,7 +316,7 @@ export class Gatewarden extends Boss<ClipName> {
     this.state = 'shift';
     this.vel.set(0, 0, 0);
     this.tell('phase');
-    if (this.part === 1) this.after(0.5, () => this.bar.say(LINES.phase2, this.time));
+    this.after(0.5, () => this.bar.say(this.part === 1 ? LINES.phase2 : LINES.phase3, this.time));
     this.play('burst', {
       cues: [[BLOW.burst, () => {
         const { hero, fight, fx } = this.s;
@@ -324,12 +350,13 @@ export class Gatewarden extends Boss<ClipName> {
     const drops: Rarity[] = ['legendary', 'rare', 'rare', 'magic', 'magic', 'common'];
     const throws = owe(drops, REWARD); // stored together with the victory, so closing the game now costs neither and gives neither twice
     found.add(FREED);
-    drops.forEach((_, i) => this.after(2.3 + i * 0.16, () => {
+    this.give = () => { this.give = null; drops.forEach((_, i) => this.after(i * 0.16, () => {
       const a = this.heading + (i - (drops.length - 1) / 2) * 0.34, d = 3.0 + (i % 2) * 1.1, at = V(this.pos.x + Math.sin(a) * d, 0, this.pos.z + Math.cos(a) * d);
       const off = Math.hypot(at.x - arena.x, at.z - arena.z);
       if (off > arena.r - 0.5) at.set(arena.x + ((at.x - arena.x) / off) * (arena.r - 0.5), 0, arena.z + ((at.z - arena.z) / off) * (arena.r - 0.5));
       throws[i](this.body.point('torso', 0, 0.6, 1.1), at.setY(floorAt(at.x, at.z) + 0.05));
-    }));
+    })); };
+    if (!this.s.perform?.('boss/gatewarden/free', this.scenes.free())) this.after(2.3, () => this.give?.());
     this.after(3.2, () => { this.spot = this.rested; });
     let t = 3.6;
     const set = (n: string, time: number, lift: number) => { const g = this.gatePlace(n); this.after(t, () => this.body.carry(n, g.p, g.q, 0, time, lift, () => { fx.billow(g.p, 0.9, 7); fx.jolt(V(0, n === 'arch3' ? -4 : -0.9, 0)); this.tell('blow', 'stone', g.p); })); };
@@ -338,7 +365,7 @@ export class Gatewarden extends Boss<ClipName> {
     for (const k of [0, 6, 1, 5, 2, 4]) { set(`arch${k}`, 1.1, 1.0); t += 0.2; }
     t += 0.5;
     set('arch3', 1.3, 1.4);
-    this.after(t + 1.9, () => { this.bar.say(LINES.end, this.time, 4.6); this.gateBlocks(); this.tell('end'); });
+    this.after(t + 1.9, () => { this.bar.say(LINES.end, this.time, 4.6); this.gateBlocks(); this.tell('end'); if (!this.told) this.after(5, () => this.bar.say(LINES.wick, this.time, 5)); });
   }
 
   /** Where a stone belongs in the finished gate. */
@@ -447,7 +474,7 @@ export class Gatewarden extends Boss<ClipName> {
 
     if (this.state === 'asleep') {
       if (far > PLACE.wake + 2) this.wary = false;
-      if (!this.wary && far < PLACE.wake && !hero.down) this.wake();
+      if (!this.wary && far < PLACE.wake && !hero.down) this.greet();
     } else if (this.state === 'ready') this.think(dt);
     else if (this.state === 'run') this.run(dt);
     else if (this.state === 'leave') {
@@ -469,6 +496,7 @@ export class Gatewarden extends Boss<ClipName> {
     }
     if (this.fighting) {
       this.away = Math.hypot(hero.pos.x - arena.x, hero.pos.z - arena.z) > PLACE.leash || hero.health.dead ? this.away + dt : 0;
+      this.remark(LINES.fell);
       if (this.away > 1.2) this.leave();
     }
     this.spread(DAMAGE.wave);
@@ -511,12 +539,15 @@ export class Gatewarden extends Boss<ClipName> {
       const flick = this.act?.name === 'soften' && this.act.t < 1.6 ? 0.25 + 0.75 * +(Math.sin(t * 34) + Math.sin(t * 21) > 0.4) : 1;
       if (this.act?.name !== 'soften' || this.act.t > 1.3) g.tint.lerp(GOLD, 1 - Math.exp(-1.6 * dt));
       g.power = damp(g.power, 2.4 * flick, 20, dt);
+    } else if (this.state === 'meet') {
+      g.tint.lerpColors(PINK, GOLD, this.heart.hope); g.power = damp(g.power, this.heart.power, 9, dt);
     } else {
       g.tint.lerp(PINK, 1 - Math.exp(-3 * dt));
       g.power = damp(g.power, this.state === 'asleep' ? 0.5 + 0.2 * breath : 2.4 + this.part * 0.7 + windup * 1.6 + (this.open ? 1.5 + Math.sin(t * 12) * 0.5 : 0), 9, dt);
     }
-    this.steam += dt * (this.state === 'asleep' ? 0.8 : this.state === 'calm' ? 1.6 : 4 + this.part * 3 + (this.state === 'run' ? 14 : 0));
+    this.steam += dt * (this.state === 'asleep' || this.state === 'meet' ? 0.8 : this.state === 'calm' ? 1.6 : 4 + this.part * 3 + (this.state === 'run' ? 14 : 0));
     for (; this.steam > 1; this.steam--) fx.puff(body.point('stack', -0.1, 1.2, -0.12), V((rnd() - 0.7) * 0.8, 1.3 + rnd(), (rnd() - 0.3) * 0.6), 1.1 + rnd() * 0.8, 0.9 + rnd() * 0.6, STEAM);
+    this.voice();
     this.bar.update(dt, t);
   }
   private saluted = 0;

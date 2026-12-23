@@ -18,6 +18,7 @@ import { GOLD, type Joints, PINK, wrap } from '../puppet';
 import { LampBody } from './body';
 import { LampLight } from './light';
 import { AT, blank, BLOW, type ClipName, CLIPS, GUARD, LAMP as OPEN_LAMP, SLEEP, WALKING } from './poses';
+import { meeting } from '../story/snuffer';
 import { FREED, ARMOUR, DAMAGE, HEALTH, LAMP, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN, PULL, REWARD } from './tuning';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = Math.random;
@@ -27,7 +28,7 @@ const WICK = 3.44 - 0.55;
 
 /** One of the three lamps round the ground. The hero lights it by coming close, or by striking it. */
 interface Lamp { at: THREE.Vector3; lit: boolean; level: number; flame: THREE.Mesh; halo: Light; pool: Light; mark: Light; call: Light; target: Fighter }
-type State = 'asleep' | 'wake' | 'ready' | 'move' | 'shift' | 'leave' | 'calm';
+type State = 'asleep' | 'meet' | 'wake' | 'ready' | 'move' | 'shift' | 'leave' | 'calm';
 /** The ending's hold on the finished lamp. */
 export interface OpenLamp { /** Tip of the wick. */ wick: THREE.Vector3; /** 0 cold and dark, 1 burning. Colours the lamp only. */ setLight: (k: number) => void; /** The three lamps round the ground, 1 as usual. */ setRound: (k: number) => void }
 
@@ -50,7 +51,8 @@ export class Snuffer extends Boss<ClipName> {
   /** True while the lamps are out and its shutters locked. */
   private shut = false; private dark = 0; private sinceHush = 0;
   private rest = 0; private closing = 0; private hugged = 0; private away = 0; private lastMove = ''; private again = 0;
-  private shake = 0; private wary = false; private gone = false; private walking = false; private cold = 0;
+  private shake = 0; private wary = false; private gone = false; private walking = false; private cold = 0; private marvelled = false;
+  readonly scenes = { meet: () => meeting(this) };
   private bodyBlock = { x: 0, z: 0, r: 1.5 };
 
   private constructor(s: Stage, private body: LampBody) {
@@ -83,14 +85,14 @@ export class Snuffer extends Boss<ClipName> {
   /** Its shutters are flung wide: the moment to strike. */
   get open() { return this.pose[AT.open] > 0.65 && this.state === 'move'; }
   get armour() { return this.open ? ARMOUR.open : this.shut ? ARMOUR.shut : ARMOUR.usual; }
-  get safe() { return this.state === 'shift' || this.state === 'leave'; }
-  get fighting() { return this.state !== 'asleep' && this.state !== 'leave' && this.state !== 'calm'; }
+  get safe() { return this.state === 'shift' || this.state === 'leave' || this.state === 'meet'; }
+  get fighting() { return this.state !== 'asleep' && this.state !== 'meet' && this.state !== 'leave' && this.state !== 'calm'; }
 
   hurt(hit: Hit) {
     this.body.glow.flash = this.open ? 1 : this.shut ? 0.2 : 0.6;
     this.shake = Math.max(this.shake, this.shut ? 0.2 : 0.5);
     if (hit.fatal) return this.soften();
-    if (this.state === 'asleep') return this.wake();
+    if (this.state === 'asleep') return this.greet();
     if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) this.shift();
   }
 
@@ -134,6 +136,7 @@ export class Snuffer extends Boss<ClipName> {
     this.tell('blow', 'dazzle', this.pos);
     this.s.fx.jolt(V(0, 1.6, 0));
     this.play('dazed', { end: LAMP.dazzle }, 0.08);
+    if (!this.marvelled) { this.marvelled = true; this.speak(LINES.dazzled); }
   }
 
   private hush() {
@@ -263,11 +266,20 @@ export class Snuffer extends Boss<ClipName> {
 
   // ------------------------------------------------------------ the course of the fight
 
-  private wake() {
+  /** The hero has come close: the first time they meet, later it only wakes. */
+  private greet() { if (!this.s.perform?.('boss/snuffer/meet', this.scenes.meet())) this.wake(); }
+
+  /** For the scene of the first meeting: it plays its part and nothing can hurt it. */
+  meet() { this.state = 'meet'; this.play('meet'); }
+
+  /** `met`: its hood is up already and Tallow has said his piece. */
+  wake(met = false) {
+    const line = this.greeting(LINES);
     this.state = 'wake';
     this.tell('start');
-    this.after(1.5, () => { this.bar.show(true); this.bar.say(LINES.start, this.time); });
+    this.after(1.5, () => { this.bar.show(true); if (!met) this.bar.say(line, this.time); });
     this.play('wake', { cues: [[BLOW.land, () => { this.thud(this.at(0, 0), 3, 1.6); this.tell('blow', 'land', this.pos); }]], then: () => { this.state = 'ready'; this.rest = 0.3; } });
+    if (met) { this.act!.t = 1.25; this.act!.end += 1.5; } // stands a moment longer, until the player has the hero back
   }
 
   /** The next part begins. Light it had gathered escapes to the hero, and it puts the lamps out. */
@@ -404,7 +416,7 @@ export class Snuffer extends Boss<ClipName> {
 
     if (this.state === 'asleep') {
       if (far > PLACE.wake + 2) this.wary = false;
-      if (!this.wary && far < PLACE.wake && !hero.down) this.wake();
+      if (!this.wary && far < PLACE.wake && !hero.down) this.greet();
     } else if (this.state === 'ready') this.think(dt);
     else if (this.state === 'leave' || this.walking) {
       const to = this.walking ? rested : home;
@@ -418,6 +430,7 @@ export class Snuffer extends Boss<ClipName> {
     }
     if (this.fighting) {
       this.away = Math.hypot(hero.pos.x - arena.x, hero.pos.z - arena.z) > PLACE.leash || hero.health.dead ? this.away + dt : 0;
+      this.remark(LINES.fell);
       if (this.away > 1.2) this.leave();
     }
     if (this.fighting && !this.shut && this.state !== 'shift' && this.act?.name !== 'dazed') this.sinceHush += dt; // moves count too, or it would hardly ever come round
@@ -456,7 +469,7 @@ export class Snuffer extends Boss<ClipName> {
       this.heart.power = k * 1.1; this.spill.power = own * 0.6;
     } else {
       g.tint.lerp(PINK, 1 - Math.exp(-3 * dt));
-      const asleep = this.state === 'asleep', full = asleep ? 0.45 : 1 + this.part * 0.12;
+      const asleep = this.state === 'asleep' || this.state === 'meet' && this.act!.t < 7.2, full = asleep ? 0.45 : 1 + this.part * 0.12;
       body.flame = damp(body.flame, full, 5, dt);
       g.power = damp(g.power, asleep ? 0.7 + 0.2 * breath : this.shut ? 1.5 : 2.3 + this.part * 0.4 + out * 1.2 + (this.act?.name === 'glare' ? 1.2 : 0), 9, dt);
       this.beams.hoard = asleep ? 0 : 0.25 + 0.75 * out;
@@ -468,6 +481,7 @@ export class Snuffer extends Boss<ClipName> {
     if (this.fighting && rnd() < dt * (2 + this.part * 3)) fx.puff(body.point('cab', 0.59, 1.75, -0.22), V(rnd() * 0.4, 1 + rnd() * 0.5, -0.2), 1.2, 0.5, new THREE.Color(0.5, 0.48, 0.5));
     this.glow.update(); this.beams.update(t);
     if (far >= 36) this.glow.mesh.visible = false;
+    this.voice();
     this.bar.update(dt, t);
   }
 

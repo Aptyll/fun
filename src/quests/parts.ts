@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { twin } from '../render/material';
 import { settled } from '../render/shadow';
+import { prepare } from '../render/usher';
 import { type Kit, kit } from '../world/assets';
 
 const SETTLE = 0.5; // seconds of play before the models are fetched
@@ -38,7 +39,7 @@ export class Parts {
   /**
    * Hangs a piece on `on`. `lit` sets how brightly it glows, `ghost` how solid it is (0 to 1), and `tint` multiplies its paint. Leave the shadow off what is small or inside something else.
    * `fixed` is for what never moves: its shadow is drawn once. */
-  put(on: THREE.Object3D, name: string, o: { lit?: Lit; tint?: THREE.Color; ghost?: Lit; shadow?: boolean; fixed?: boolean } = {}) { this.wanted.push({ on, name, ...o }); if (this.model) this.hang(); }
+  put(on: THREE.Object3D, name: string, o: { lit?: Lit; tint?: THREE.Color; ghost?: Lit; shadow?: boolean; fixed?: boolean } = {}) { this.wanted.push({ on, name, ...o }); if (this.model) this.show(this.make()); }
 
   /** Fetches the models, trying again after a dropped connection. Safe to call often. */
   arrive() { return (this.coming ??= this.fetch()); }
@@ -50,12 +51,16 @@ export class Parts {
         if (this.gone) { m.mat.dispose(); return; }
         this.model = m;
         this.mats.push(m.mat);
-        this.hang();
+        const add = this.make();
+        await prepare(add.map((a) => a.mesh));
+        if (!this.gone) this.show(add);
       } catch { await new Promise((r) => setTimeout(r, 5000)); }
     }
   }
 
-  private hang() {
+  /** Turns everything asked for so far into meshes, and says where they belong. */
+  private make() {
+    const add: { to: THREE.Object3D; mesh: THREE.Mesh }[] = [];
     const { geo, mat } = this.model!;
     const plain = this.wanted.filter((w) => !w.lit && !w.tint && !w.ghost);
     for (const { on, name, lit, tint, ghost, fixed, shadow = !lit } of this.wanted) {
@@ -69,7 +74,7 @@ export class Parts {
         mesh.frustumCulled = false; // they move, and stand far apart
         let top = on;
         while (top.parent && !(top.parent as THREE.Scene).isScene) top = top.parent;
-        top.add(mesh);
+        add.push({ to: top, mesh });
         this.rows.push({ mesh, on: same });
         continue;
       }
@@ -81,10 +86,15 @@ export class Parts {
       }
       const o = new THREE.Mesh(geo[name], m);
       o.castShadow = shadow; o.receiveShadow = true;
-      on.add(o);
+      add.push({ to: on, mesh: o });
       if (ghost) { m.alphaHash = true; this.ghosts.push({ m, mesh: o, ghost, shadow }); }
     }
     this.wanted = [];
+    return add;
+  }
+
+  private show(add: { to: THREE.Object3D; mesh: THREE.Mesh }[]) {
+    for (const { to, mesh } of add) to.add(mesh);
     this.settle();
   }
 
