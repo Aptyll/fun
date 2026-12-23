@@ -52,7 +52,7 @@ export class Drumlin extends Enemy {
     switch (this.state) {
       case 'wake':
         this.face = facing;
-        if (this.age > 0.7) this.go('stalk');
+        if (this.age > 0.7) { if (this.eager) this.wait = 0; this.go('stalk'); }
         break;
       case 'stalk': {
         this.face = facing;
@@ -66,7 +66,7 @@ export class Drumlin extends Enemy {
         this.travel(dir, d > 8 ? 4.8 : 3.2);
         if (hero.down) { this.wait = 1; break; }
         if (this.wait > 0 || d < 2.2 || d > 9) break;
-        if (clearWay(this.pos, hero.pos, this.radius * 0.7) && this.arena.turn(this)) {
+        if (clearWay(this.pos, hero.pos, this.radius * 0.7) && this.arena.turn(this, [CURL + d / FAST])) {
           this.way.copy(to);
           this.go('curl');
           this.warning = warnings.start({ shape: 'lane', length: FAR, width: this.radius * 2 + 0.25 }, this.pos, facing, CURL);

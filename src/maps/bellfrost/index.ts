@@ -78,7 +78,7 @@ export const bellfrost: MapDef = {
         dust *= 1.0 - 0.65*trod; snowK = dust;
         diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.333))), diffuseColor.rgb, 0.35)*vec3(0.78,0.88,1.06);`, { fragHead: TRACKED, surface: ' ' }),
     },
-    own: { frost: { ground: 0.5, rim: 0.4, snow: 0.74 }, ice: ICE_LOOK },
+    own: { frost: { ground: 0.5, rim: 0.4, snow: 0.74, branch: true }, ice: ICE_LOOK },
   },
   soilMean: 0.54,
   build(A) {

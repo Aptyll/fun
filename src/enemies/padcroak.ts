@@ -47,7 +47,7 @@ export class Padcroak extends Enemy {
     switch (this.state) {
       case 'wake':
         this.face = facing;
-        if (this.age > 0.6) { this.go('stalk'); this.pause = rnd() * 0.3; }
+        if (this.age > 0.6) { this.go('stalk'); this.pause = rnd() * 0.3; if (this.eager) this.wait = 0; }
         break;
       case 'stalk': {
         this.face = facing;
@@ -61,9 +61,9 @@ export class Padcroak extends Enemy {
         }
         this.pause -= dt;
         if (hero.down) { this.wait = 1; break; }
-        if (d < 2.6 && this.flopWait < 0 && this.arena.turn(this)) { this.squat(); break; }
+        if (d < 2.6 && this.flopWait < 0 && this.arena.turn(this, [SQUAT + FLIGHT])) { this.squat(); break; }
         if (d > 3 && d < LONG - 0.6 && this.wait < 0) {
-          if (Math.abs(hero.pos.y - this.pos.y) < 0.7 && clearWay(this.pos, hero.pos, 0.2) && this.arena.turn(this)) {
+          if (Math.abs(hero.pos.y - this.pos.y) < 0.7 && clearWay(this.pos, hero.pos, 0.2) && this.arena.turn(this, [SWELL])) {
             this.go('swell');
             this.warning = warnings.start({ shape: 'lane', length: LONG, width: 1.05 }, this.pos, facing, SWELL);
             break;
@@ -164,8 +164,9 @@ export class Padcroak extends Enemy {
     const breath = Math.sin(t * 2.6 + seed), H = this.hide, croak = asleep ? 0 : Math.max(0, Math.sin(t * 1.3 + seed)) ** 6 * 0.35;
     const shake = this.swell * Math.sin(t * 44) * 0.012 + (state === 'stuck' && age > 0.5 ? Math.sin(t * 26) * 0.05 : 0);
     body.pose('body', this.tilt, 0, shake + hit * Math.sin(age * 20) * 0.15, 0, breath * 0.012 - H * 0.84 - this.squash * 0.2 + this.air / s, -this.swell * 0.12 + (out ? 0.1 : 0));
-    body.pose('head', -0.38 * this.gape - this.swell * 0.12, 0, 0, 0, 0, 0);
-    body.pose('jaw', 0.3 * this.gape);
+    const small = 1 - H * 0.55; // drawn in, so that only the pad shows
+    body.pose('head', -0.38 * this.gape - this.swell * 0.12, 0, 0, 0, -0.12 * H, -0.2 * H, small);
+    body.pose('jaw', 0.3 * this.gape, 0, 0, 0, -0.2 * H, -0.2 * H, small);
     const puff = Math.max(this.swell, croak);
     body.pose('pouch', 0, 0, 0, 0, -0.05 * puff, 0.09 * puff, 1 + puff * 0.75);
     for (const n of ['eye_l', 'eye_r']) body.pose(n, flat * 0.4, 0, 0, 0, -0.18 * H - 0.1 * flat + Math.max(0, Math.sin(t * 2.1 + seed * 2) - 0.96) * -2, 0);

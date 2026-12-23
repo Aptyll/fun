@@ -52,8 +52,8 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
 - `node tools/fight.mjs --map=bellfrost --at=x,z` photographs a fight; with `--stats` it only plays it and prints who won and what hurt. 
 
 ## Enemies for the other maps
-Two for each map, each asking something different of the player. All are in play; the table is the idea each began from. Colours are chosen against the
-ground they stand on: warm on snow, violet on sand.
+Two for each map, each asking something different of the player, all in play. The table is the idea each one began from.
+Colours are chosen against the ground they stand on: warm on snow, violet on sand.
 
 | Enemy | Map | Role | Attack idea | Opening |
 | --- | --- | --- | --- | --- |

@@ -62,7 +62,7 @@ export class Nightbloom extends Enemy {
     switch (this.state) {
       case 'wake':
         this.face = facing;
-        if (this.age > 0.8) this.go('stalk');
+        if (this.age > 0.8) { if (this.eager) this.wait = 0; this.go('stalk'); }
         break;
       case 'stalk': {
         this.face = facing;
@@ -70,8 +70,8 @@ export class Nightbloom extends Enemy {
         const far = THREE.MathUtils.clamp((d - 4) * 0.7, -0.8, 1);
         this.travel(Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * 0.5 * (1 - Math.abs(far))).addScaledVector(to, far), d > 8 ? 3.4 : 1.9);
         if (hero.down) { this.wait = 1; break; }
-        if (this.wait < 0 && d < 6.6 && this.arena.turn(this)) {
-          this.left = this.elite || this.health.ratio < 0.5 ? 3 : 2;
+        if (this.wait < 0 && d < 6.6 && this.arena.turn(this, this.beats(d))) {
+          this.left = this.rounds;
           this.firm = false;
           this.go('open');
           this.brew(OPEN);
@@ -108,6 +108,14 @@ export class Nightbloom extends Enemy {
         if (this.age > 1.9) { this.wait = 1.6 + rnd(); this.go('stalk'); }
         break;
     }
+  }
+
+  private get rounds() { return this.elite || this.health.ratio < 0.5 ? 3 : 2; }
+
+  /** When each ring reaches a hero `d` metres away, and when the flower snaps shut. */
+  private beats(d: number) {
+    const reach = OPEN + (Math.max(0, d - RING.from) / (RING.radius - RING.from)) * RING.time, n = this.rounds;
+    return [...Array.from({ length: n }, (_, i) => reach + i * GAP), OPEN + (n - 1) * GAP + LINGER + SNAP];
   }
 
   /** Paints the band a ring is about to rise from, so the first step of it is never a surprise. */
