@@ -12,11 +12,19 @@ export interface Assets {
   stone: Kit; paving: Kit; cliffs: Kit; canyon: Kit; trees: Kit; machines: Kit; hero: Kit;
   /** Kits only the current map uses, by name. */
   own: Record<string, Kit>;
+  /** Data textures only the current map uses, by file name. */
+  tex: Record<string, THREE.Texture>;
   pads: Pads; rig: RigData; ground: THREE.Texture; groundN: THREE.Texture; noise: THREE.Texture; leaves: THREE.Texture;
 }
 
-/** How a map changes the shared kits: extra material options for each and for the ground, and kits of its own. */
-export interface Skin { dress?: Partial<Record<Shared | 'ground', PatchOptions>>; own?: Record<string, PatchOptions> }
+/**
+ * How a map changes the shared kits: extra material options for each and for the ground, kits of its own,
+ * its own ground texture and normal map (`groundFiles`), and other data textures (`textures`, read back from Assets.tex).
+ */
+export interface Skin {
+  dress?: Partial<Record<Shared | 'ground', PatchOptions>>; own?: Record<string, PatchOptions>;
+  groundFiles?: [string, string]; textures?: string[];
+}
 
 const base = import.meta.env.BASE_URL;
 
@@ -95,11 +103,12 @@ let hero: Promise<Kit> | undefined; // the hero walks through every map, so thei
 
 export async function loadAssets(skin: Skin = {}): Promise<Assets> {
   const worn = (n: Shared, glow = 1) => kit(n, { ...DRESS[n], ...skin.dress?.[n] }, glow);
-  const own = Promise.all(Object.entries(skin.own ?? {}).map(async ([n, o]) => [n, await kit(n, o)] as const));
-  const [stone, paving, cliffs, canyon, trees, machines, heroKit, mine, pads, rig, ground, groundN, noise, leaves] = await Promise.all([
+  const own = Promise.all(Object.entries(skin.own ?? {}).map(async ([n, o]) => [n, await kit(n, o, 1.6)] as const));
+  const [stone, paving, cliffs, canyon, trees, machines, heroKit, mine, pads, rig, ground, groundN, noise, leaves, tex] = await Promise.all([
     worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), worn('trees'), worn('machines', 1.25),
     (hero ??= kit('hero', { abyss: true, hero: true }, 4)), own,
-    json('trees.json'), json('hero.json'), texture('ground.webp', true), texture('ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
+    json('trees.json'), json('hero.json'), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
+    Promise.all((skin.textures ?? []).map(async (f) => [f, await texture(f, false)] as const)),
   ]);
-  return { stone, paving, cliffs, canyon, trees, machines, hero: heroKit, own: Object.fromEntries(mine), pads, rig, ground, groundN, noise, leaves };
+  return { stone, paving, cliffs, canyon, trees, machines, hero: heroKit, own: Object.fromEntries(mine), pads, rig, ground, groundN, noise, leaves, tex: Object.fromEntries(tex) };
 }

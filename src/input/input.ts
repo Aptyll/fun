@@ -13,6 +13,8 @@ export interface Source {
   steer(out: Vector3, hero: Vector3): boolean;
   /** Writes which way to face and returns true, or returns false while this device is not aiming. */
   aim?(out: Vector3): boolean;
+  /** Writes the point on the ground attacks should go to and returns true, for devices that point at things. Unlike `aim` it does not turn a walking hero. */
+  spot?(out: Vector3): boolean;
   /** Lets go of everything: the hero travelled, a menu opened or the window lost focus. */
   reset(): void;
 }
@@ -31,7 +33,7 @@ export class Input {
   private bound = new Map<Action, Set<() => void>>();
   private down = new Set<Action>();
   private watchers = new Set<(d: Device) => void>();
-  private aimed = new Vector3();
+  private aimed = new Vector3(); private pointed = new Vector3();
   private stopped = false;
 
   constructor() { addEventListener('blur', () => this.reset()); }
@@ -45,6 +47,9 @@ export class Input {
     this.bound.set(a, fns.add(fn));
     return () => { fns.delete(fn); };
   }
+
+  /** Where the device in use points, or null when it cannot. */
+  spot(): Vector3 | null { return this.sources.some((s) => s.device === this.device && s.spot?.(this.pointed)) ? this.pointed : null; }
 
   /** Whether anything answers to this action, so on-screen buttons and hints can leave out empty slots. */
   has(a: Action) { return !!this.bound.get(a)?.size; }

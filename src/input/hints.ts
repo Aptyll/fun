@@ -38,11 +38,19 @@ function draw(what: HintName, family: Family) {
 let family: Family | null = null; // null while keyboard, mouse or touch is in use
 const live = new Set<ButtonHint>();
 
+const heard = new Set<(f: Family | null) => void>();
+/** Runs `fn` now and whenever the buttons to show change; null means none. For labels drawn on a canvas, with `glyphOf`. */
+export function onButtons(fn: (f: Family | null) => void) { heard.add(fn); fn(family); }
+const SIGNS: Record<string, string> = { Cross: '✕', Circle: '○', Square: '□', Triangle: '△' };
+/** A button as plain text, one or two characters. */
+export const glyphOf = (what: HintName, f: Family) => { const n = nameOf(what, f); return SIGNS[n] ?? n; };
+
 /** Switches every hint on the page to a controller's buttons, or back to its own text with null. */
 export function showButtons(f: Family | null) {
   if (f === family) return;
   family = f;
   live.forEach((h) => h.draw());
+  heard.forEach((fn) => fn(f));
 }
 
 /** `<button-hint for="attack">1</button-hint>` shows its own text, and the matching button while a controller is in use. */
