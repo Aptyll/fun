@@ -62,6 +62,8 @@ const REST = 240; // seconds until a beaten fight fills again, once the hero is 
 const PACK = 4; // from so many enemies on, a fight may bring forth an elite that is not planned
 const CHANCE = { first: 0.3, again: 0.65 }; // of that, on the first visit and when the place has filled again
 const SCARS = 0.5; // share of its wounds an enemy mends after the hero fell, so every try counts. It mends all of them when he runs
+const LAST = 0.3; // seconds of slower time when the player fells the last of a group
+const LITTER = 6; // so many beaten enemies lie about at most: before one more, the oldest sinks
 const CLIMB = 2; // levels it can gain that way, so a long stay on one map does not run away
 
 interface Fight { plan: Encounter; level: number; /** Its level on the first visit. */ first: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number; /** `company` when it woke. */ company: number }
@@ -115,6 +117,10 @@ export class Enemies {
       join: (e, beside) => { this.add(e); const f = this.fights.find((f) => f.waves.some((w) => w.includes(beside))); if (f) { e.brace(f.company); f.waves.find((w) => w.includes(beside))!.push(e); } },
     };
     fight.on('death', (h) => { if (h.target === hero) this.fell = true; });
+    fight.on('death', ({ target, from, lingering }) => { // the last of a group falls: the moment lasts a little longer
+      const f = this.fights.find((f) => f.waves.some((w) => w.includes(target as Enemy))), all = f?.waves.flat();
+      if (all && all.length > 2 && !lingering && from?.side !== 'ally' && all.every((e) => e.health.dead)) fight.linger(LAST);
+    });
     fight.on('revive', () => {
       this.hazards.clear(); this.light.clear();
       for (const f of this.fights) { this.rest(f); f.done = this.arena.time; } // what was cleared stays clear on the way back
@@ -292,6 +298,8 @@ export class Enemies {
       e.body.root.resting = !up;
       if (up) e.update(dt);
     }
+    const fallen = this.all.filter((e) => e.health.dead && e.body.remains && !e.gone).sort((a, b) => b.body.remains!.age - a.body.remains!.age);
+    for (const e of fallen.slice(0, Math.max(0, fallen.length - LITTER))) e.body.remains!.hasten();
     if (this.all.some((e) => e.gone)) {
       for (const e of this.all) if (e.gone) e.dispose();
       this.all = this.all.filter((e) => !e.gone);

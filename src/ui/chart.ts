@@ -19,6 +19,7 @@ export interface ChartRig {
   pipe: Pipeline; scene: THREE.Scene; fx: THREE.Scene; hero: Hero; explored: Explored; world(): World;
   /** Hides whoever hunts the hero while the land is drawn: a map does not tell where they wait. */ hush(on: boolean): void;
   /** People worth finding, by name. */ people(): { name: string; x: number; z: number }[];
+  /** The next step of the quest, and where it is if that is known. */ goal(): { aim: string; at: { x: number; z: number } | null };
 }
 
 /**
@@ -44,8 +45,9 @@ export class Chart {
   open() {
     const { map } = this.rig.world();
     this.root.setAttribute('aria-label', `Map of ${map.name}`);
-    this.root.innerHTML = `<h2>${map.name}</h2><div class="chart-marks"></div><button class="ui-item ui-small" data-back>Back</button>`;
+    this.root.innerHTML = `<h2>${map.name}</h2><p class="chart-aim"></p><div class="chart-marks"></div><button class="ui-item ui-small" data-back>Back</button>`;
     this.root.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.close();
+    this.root.querySelector('.chart-aim')!.textContent = this.rig.goal().aim;
     this.fresh = true; this.passed = 0; this.was = 0; this.t0 = U.uTime.value;
     open(this.root, { back: () => this.close() });
   }
@@ -96,6 +98,8 @@ export class Chart {
     if (map.way) put('portal', map.way.x, map.way.z, 'The way on');
     if (village) put(village.lit ? 'lit' : 'lamp', village.lamp.x, village.lamp.z, 'Great lamp', true);
     for (const p of people()) put('person', p.x, p.z, p.name);
+    const { at } = this.rig.goal();
+    if (at) put('goal', at.x, at.z, '', true); // also in the mist: it says where to go, and nothing about what is there
     const you = put('hero', hero.pos.x, hero.pos.z, '', true)!;
     you.querySelector('svg')!.style.transform = `rotate(${(180 - THREE.MathUtils.radToDeg(hero.heading)).toFixed(0)}deg)`;
   }
@@ -106,5 +110,6 @@ const SIGNS: Record<string, string> = {
   portal: '<svg viewBox="-10 -10 20 20"><circle r="7"/><circle r="2.6"/></svg>',
   lamp: '<svg viewBox="-9 -12 18 24"><path d="M-5 -5L-7 -8H7L5 -5V5H-5ZM-3 5V10H3V5"/></svg>',
   lit: '<svg viewBox="-9 -12 18 24"><path d="M-5 -5L-7 -8H7L5 -5V5H-5ZM-3 5V10H3V5"/></svg>',
+  goal: '<svg viewBox="-12 -12 24 24"><path d="M0 -11Q1.6 -1.6 11 0Q1.6 1.6 0 11Q-1.6 1.6 -11 0Q-1.6 -1.6 0 -11Z"/></svg>',
   person: '<svg viewBox="-8 -8 16 16"><path d="M0 -6L6 0L0 6L-6 0Z"/></svg>',
 };

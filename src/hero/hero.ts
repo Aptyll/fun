@@ -683,7 +683,7 @@ export class Hero implements Fighter {
     const heat = Math.min(1, this.alert * 0.65 + this.swing * 0.6), p = new THREE.Vector3(), drift = this.vel.clone().multiplyScalar(0.25), hot = this.alert;
     const { fire, rig } = this;
     const lids = this.lids * (this.staged ? 1 : Math.max(blink(t), hot)); // no blinking in a fight, and in a scene only when it says so
-    this.eyes.set(lids, this.gaze.x, this.gaze.y, this.gentle);
+    this.eyes.set(lids, this.gaze.x, this.gaze.y, this.gentle, this.gentle && Math.asin(THREE.MathUtils.clamp(-p.setFromMatrixColumn(rig.joints.head.bone.matrixWorld, 2).normalize().y, 0, 1)));
     for (const i of [0, 1]) { const e = this.eyes.at(i, p); fire.setEye(i, rig.point('head', p, e.x, e.y, e.z)); }
     fire.update(heat, this.life, lids);
     U.uLife.value = this.life;

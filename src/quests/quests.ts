@@ -58,6 +58,7 @@ export class Quests {
   private errands: Errand[] = [];
   private sparks?: Sparks;
   private map = '';
+  private led = ''; // the step the guiding light last had a place for
   /** How a village wakes: with a scene, where the game has one for it. */
   wake = (world: World) => { world.village?.relight(); };
 
@@ -85,6 +86,7 @@ export class Quests {
     this.errands = [];
     this.sparks?.dispose();
     this.sparks = undefined;
+    this.led = '';
   }
 
   /** Everyone who stands on this map. */
@@ -103,7 +105,10 @@ export class Quests {
   get goal(): Goal | null { return this.errands.some((e) => e.quiet) ? null : goalOf(this.map, this.log); }
 
   /** Where that is on this map, for a mark on a map of the land. Null while the guide is silent. */
-  get mark(): { x: number; z: number } | null { const t = this.sparks?.target; return this.goal && t && (t.x || t.z) ? { x: t.x, z: t.z } : null; }
+  get mark(): { x: number; z: number } | null { const t = this.sparks?.target, goal = this.goal; return goal && t && goal.aim === this.led ? { x: t.x, z: t.z } : null; }
 
-  update(dt: number, t: number) { for (const e of this.errands) e.update(dt, t); }
+  update(dt: number, t: number) {
+    for (const e of this.errands) e.update(dt, t);
+    if (this.sparks?.leads) this.led = this.goal?.aim ?? ''; // it pauses in talks and fights, but a place never outlives its step
+  }
 }

@@ -4,7 +4,7 @@ Each enemy is made from something already in the ruin. They share one hostile co
 reads as the hero (gold), the teleporter (blue) or the violet mist.
 
 **Tone:** clean storybook adventure. No skulls, horns, undead, blood, ritual or dark magic.
-Beaten enemies fall apart into leaves, gears and blocks.
+Beaten enemies fall apart into leaves, gears and blocks. A deadly blow looks like no other: the body leaves along it in a narrow fan, light parts first and the heaviest last; the brightest moment is the first; what is left lies still, loses its pink, and sinks piece by piece (`src/enemies/remains.ts`). Every kind may have its own ending (`ending` in its file): a Rustling goes in a gust of leaves, a Scrapjaw's shell skids away, a Lampwright's empty clothes sink while the lantern that was its head burns on in gold, a Ruinbound collapses where it stood. The last of a group of three or more holds time a little longer; kills in quick succession hold it shorter. Look at them with `node tools/kill.mjs`.
 
 | Enemy | Role | Size | Attack idea | What gives it away |
 | --- | --- | --- | --- | --- |

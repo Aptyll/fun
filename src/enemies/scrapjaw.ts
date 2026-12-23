@@ -5,6 +5,7 @@ import { settings } from '../game/settings';
 import { Feet, type Model } from './body';
 import { damp } from '../game/ease';
 import { type Arena, ease, Enemy, type Nature, type Rank } from './enemy';
+import type { Ending } from './remains';
 
 export const SCRAPJAW: Nature = {
   kind: 'scrapjaw', surface: 'metal', health: 150, damage: 14, radius: 0.85, height: 1.8, weight: 3.2, scale: 1, nimble: 4, turning: 4.5, menace: 0.5, balance: { size: 5, opens: 1.7 },
@@ -16,8 +17,19 @@ const GAP = 0.36, SHOTS = [0, 1, 2].map((i) => LOAD + AIR + i * GAP); // between
 const OPEN = 0.62, REACH = 2.9, ARC = 0.8, AFTER = 1.05; // bite
 const P = new THREE.Vector3(), Q = new THREE.Vector3();
 
+/** Its legs fly off and the shell, all that was on it still in place, skids away spinning. */
+const END: Ending = {
+  fan: 0.4, go: [3, 6.2], up: [1.6, 3.6], lies: 2.1,
+  parts: {
+    body: { go: 4.4, up: 1.3, aside: 0, spin: 4, wait: 0.07, skids: true, tips: true, holds: ['shell_l', 'shell_r', 'shell_b', 'mortar'], stays: 0.3 },
+    jaw: { go: 3.2 }, stack: { go: 7, up: 4.4 },
+  },
+};
+
 /** Walking mortar. Keeps its distance and lobs mist; bites whoever comes close, then stands open for a moment. */
 export class Scrapjaw extends Enemy {
+  protected override ending = END;
+  private skid = new THREE.Vector3(); // where it last left a mark
   private feet: Feet;
   private spin: number; private reload: number; private hunger = 0.6;
   private salvo = 0;
@@ -93,6 +105,15 @@ export class Scrapjaw extends Enemy {
       hazards.lob(this, from, at, AIR + i * GAP, 1.5, this.damage * SHELL);
     }
     this.arena.fx.impact(from, { dir: new THREE.Vector3(0, 1, 0), surface: 'metal', power: 0.6, floor: this.pos.y });
+  }
+
+  /** The shell throws sparks and leaves a scraped line for as long as it slides. */
+  protected override mourn(dt: number) {
+    const { fx } = this.arena, go = this.body.remains!.where('body', P);
+    if (!go || go < 0.9 || this.body.remains!.age < 0.2) { this.skid.copy(P); return; }
+    P.y = this.pos.y + 0.1;
+    fx.scrape(P, this.body.remains!.way, go, dt);
+    if (P.distanceTo(this.skid) > 0.55) { this.skid.copy(P); fx.scorch(Q.copy(P).setY(this.pos.y), 0.42, 0.25, 2.2); }
   }
 
   protected animate(dt: number) {

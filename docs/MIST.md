@@ -39,4 +39,5 @@ With no mist all three are skipped.
 - What was discovered since the map was last open clears while one watches, spreading from the hero.
 - The land is drawn once when the map opens. After that only the mist and the air are drawn again (`pipe.render(..., true)`), so an open map costs less than play.
 - Marks show only on ground the hero has seen, except the hero and a village's great lamp. Enemies are left out: a map does not tell where they wait.
-- A new map needs nothing. Look at it with `node tools/chart.mjs <map>`.
+- A new map needs nothing. Look at it with `node tools/chart.mjs <map>`. `--quest` begins the quest.
+- The next step of the quest is marked in gold, also in the mist, from `quests.mark`. A place is dropped as soon as its step is done.
