@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import type { Assets } from '../world/assets';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { Health } from '../game/health';
-import { type CombatFx, type LootDrop, type Rarity, type Surface } from '../world/combatfx';
+import type { Loot } from '../loot/loot';
+import { type CombatFx, type Rarity, type Surface } from '../world/combatfx';
 import { BLOCKERS } from '../world/layout';
 import { Hero } from '../hero/hero';
 
 /** A practice target: the smallest useful Fighter. */
-interface Dummy extends Fighter { mesh: THREE.Mesh; back: number; shake: number; block: { x: number; z: number; r: number } }
+interface Dummy extends Fighter { noLoot: true; mesh: THREE.Mesh; back: number; shake: number; block: { x: number; z: number; r: number } }
 
 const ORDER: Rarity[] = ['common', 'magic', 'rare', 'legendary'];
 const HOLD = 2.4; // seconds the self-playing demo lets a beam stand before collecting it
@@ -18,13 +19,12 @@ const HOLD = 2.4; // seconds the self-playing demo lets a beam stand before coll
  */
 export class FxPreview {
   private dummies: Dummy[] = [];
-  private drops: { loot: LootDrop; since: number }[] = [];
   private taken = -99; // last time a person pressed something
   private kills = 0;
   private time = 0;
   private nextBlow = 0;
 
-  constructor(A: Assets, scene: THREE.Scene, private fx: CombatFx, combat: Combat, private hero: Hero) {
+  constructor(A: Assets, scene: THREE.Scene, private fx: CombatFx, combat: Combat, private hero: Hero, private loot: Loot) {
     const tint = (m: THREE.MeshStandardMaterial, c: number, glow = 0) => {
       const k = m.clone();
       k.onBeforeCompile = m.onBeforeCompile; k.customProgramCacheKey = m.customProgramCacheKey;
@@ -39,7 +39,7 @@ export class FxPreview {
       const block = { x, z, r: 0.55 };
       BLOCKERS.push(block);
       const d: Dummy = {
-        side: 'enemy', kind: 'dummy', pos: at, radius: 0.5, height: 1.5, health: new Health(36), surface, weight: Infinity, mesh, back: 0, shake: 0, block,
+        side: 'enemy', kind: 'dummy', noLoot: true, pos: at, radius: 0.5, height: 1.5, health: new Health(36), surface, weight: Infinity, mesh, back: 0, shake: 0, block,
         hurt: (hit) => { d.shake = 1; if (hit.fatal) this.shatter(d, hit); },
       };
       this.dummies.push(d);
@@ -59,21 +59,13 @@ export class FxPreview {
     d.mesh.visible = false;
     BLOCKERS.splice(BLOCKERS.indexOf(d.block), 1);
     // fixed order so every rarity turns up quickly in the preview
-    const best = ORDER[1 + (this.kills++ % 3)], n = 2, a0 = Math.atan2(dir.x, dir.z);
-    for (let i = 0; i < n; i++) this.drop(mid, d.pos, i ? 'common' : best, a0 + (i ? -1.1 : 0.7), i ? 1.2 : 1.0);
-  }
-
-  private drop(from: THREE.Vector3, around: THREE.Vector3, rarity: Rarity, angle: number, far: number) {
-    const x = around.x + Math.sin(angle) * far, z = around.z + Math.cos(angle) * far;
-    const loot = this.fx.loot(from, new THREE.Vector3(x, Hero.floor(x, z), z), rarity);
-    this.drops.push({ loot, since: this.time });
-    return loot;
+    this.loot.drop(d.pos, { rarity: ORDER[1 + (this.kills++ % 3)], from: mid });
   }
 
   /** One of each rarity in a row beside the hero. */
   shower() {
     const p = this.hero.pos;
-    ORDER.forEach((r, i) => this.drop(p.clone().setY(p.y + 1), new THREE.Vector3(p.x - 2.7 + i * 1.8, 0, p.z - 1.7), r, 0, 0));
+    ORDER.forEach((rarity, i) => this.loot.drop({ x: p.x - 2.7 + i * 1.8, z: p.z - 1.7 }, { rarity, from: p.clone().setY(p.y + 1) }));
   }
 
   /** Passes a person's steering through, or walks, fights and collects by itself. */
@@ -81,10 +73,8 @@ export class FxPreview {
     if (want.lengthSq() > 0) this.taken = this.time;
     if (this.time - this.taken < 15) return want;
     const { hero } = this, near = <T>(list: T[], at: (o: T) => THREE.Vector3) => list.sort((a, b) => at(a).distanceTo(hero.pos) - at(b).distanceTo(hero.pos))[0];
-    if (this.drops.length) {
-      const ready = near(this.drops.filter((d) => this.time - d.since > HOLD), (d) => d.loot.at);
-      return ready ? want.copy(ready.loot.at).sub(hero.pos).setY(0).normalize().multiplyScalar(0.7) : want.set(0, 0, 0);
-    }
+    const { any, at } = this.loot.nearest(HOLD);
+    if (any) return at ? want.copy(at).sub(hero.pos).setY(0).normalize().multiplyScalar(0.7) : want.set(0, 0, 0);
     const d = near(this.dummies.filter((o) => !o.health.dead), (o) => o.pos);
     if (!d) return want.set(0, 0, 0);
     want.copy(d.pos).sub(hero.pos).setY(0);
@@ -103,12 +93,5 @@ export class FxPreview {
       d.mesh.scale.copy(d.mesh.userData.scale).multiplyScalar(d.back ? grow : 1);
       d.mesh.rotation.z = Math.sin(time * 46) * 0.05 * d.shake;
     }
-    this.drops = this.drops.filter(({ loot, since }) => {
-      const dist = Math.hypot(loot.at.x - this.hero.pos.x, loot.at.z - this.hero.pos.z);
-      loot.focus += ((dist < 2.4 ? 1 : 0) - loot.focus) * (1 - Math.exp(-8 * dt));
-      if (dist > 0.75 || !loot.landed() || time - since < 1) return true;
-      loot.take(this.hero.pos.clone().setY(this.hero.pos.y + 1.1));
-      return false;
-    });
   }
 }
