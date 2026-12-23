@@ -10,7 +10,9 @@ function pass(frag: string, uniforms: Record<string, THREE.IUniform>) {
 
 const RECON = /* glsl */ `
 uniform sampler2D tDepth; uniform mat4 uInvProj; uniform mat4 uInvView; uniform vec2 uTexel;
-vec3 viewPos(vec2 uv){ float d = texture2D(tDepth, uv).r; vec4 p = uInvProj * vec4(uv*2.0-1.0, d*2.0-1.0, 1.0); return p.xyz/p.w; }
+// the camera is a plain perspective, so only these few terms of the inverse are ever in play
+float linZ(vec2 uv){ return uInvProj[3][2]/(uInvProj[2][3]*(texture2D(tDepth, uv).r*2.0-1.0) + uInvProj[3][3]); }
+vec3 viewPos(vec2 uv){ float z = linZ(uv); return vec3((uv*2.0-1.0)*vec2(uInvProj[0][0], uInvProj[1][1])*z/uInvProj[3][2], z); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056,0.00583715)))); }`;
 
 /** Ground-truth-style ambient occlusion at half size: two horizon slices with a wide and a tight radius. */
@@ -49,11 +51,11 @@ varying vec2 vUv; ${RECON}
 uniform sampler2D tColor, tAO, uNoise; uniform float uTime; uniform vec3 uCam; uniform vec2 uAOTexel; uniform vec3 uFocus;
 uniform vec4 uGlow[4]; uniform vec3 uGlowCol[4]; uniform float uAOOn;
 uniform vec3 uDeep, uPale, uWarm, uHaze, uFogCol; uniform float uFog; uniform vec2 uWind; uniform sampler2D uSunMap; uniform vec4 uSunRect;
-float linZ(vec2 uv){ return viewPos(uv).z; }
 float inscatter(vec3 ro, vec3 rd, vec3 c, float t){ // light scattered along the view ray from a point
   vec3 q = ro - c; float b = dot(rd,q), h = 1.0/sqrt(max(dot(q,q)-b*b, 0.25));
   return h*(atan((t+b)*h) - atan(b*h));
 }
+float blur(vec2 a, vec2 b){ return 0.5*log2(max(max(dot(a,a), dot(b,b)), 1e-12)*float(textureSize(uNoise, 0).x*textureSize(uNoise, 0).x)); } // mip level for a texture laid at one tile per metre
 float depthHaze(float y, float dy){ float below = max(0.0, -1.2 - y); return 1.0 - exp(-below*(0.006 + 0.00021*below)/max(-dy, 0.1)); }
 void main(){
   vec3 col = texture2D(tColor, vUv).rgb;
@@ -71,15 +73,7 @@ void main(){
     col *= mix(vec3(0.20,0.11,0.17), vec3(1.0), ao);
   }
   // --- mist ---
-  float along = dot(wp.xz-uFocus.xz, vec2(0.45,-0.9));
   vec3 deep = uDeep, pale = uPale, warm = uWarm;
-  // where the ray meets the mist sea far below, used for colour and for the backdrop
-  float tSea = (uCam.y+64.0)/max(-rd.y, 0.02);
-  vec2 sea = uCam.xz + rd.xz*min(tSea, 260.0);
-  float big = texture2D(uNoise, sea*0.0042 + vec2(uTime*0.0007, 0.0), 2.0).b;
-  float mid = texture2D(uNoise, sea*0.0095 + vec2(-uTime*0.0022, uTime*0.0012), 3.0).r;
-  vec3 air = mix(deep, pale, smoothstep(0.22, 0.85, big*0.85 + mid*0.25));
-  air = mix(air, warm, 0.35*smoothstep(0.55, 0.95, mid)*smoothstep(0.3,0.8,big));
   // depth haze below the plateau
   // thin near the rim and thicker with depth, so distance shows as steps of fading tone instead of a solid lid
   float f = depthHaze(wp.y, rd.y);
@@ -98,20 +92,31 @@ void main(){
     }
   }
   if (d >= 1.0) f = 1.0;
-  col = mix(col, air, f);
-  // drifting sheets at several depths, each only in front of what is already there
-  float jitter = ign(gl_FragCoord.xy)*0.6;
-  for (int i=0;i<5;i++){
-    float h = -6.0 - float(i)*(7.0 + 1.6*float(i)) - jitter;
-    float ts = (h-uCam.y)/min(rd.y,-0.02);
-    if (ts > 0.0){
-      vec2 p = uCam.xz + rd.xz*ts;
-      float sp = 0.006 + float(i)*0.002;
-      float n = texture2D(uNoise, p*(0.0105-0.0010*float(i)) + vec2(uTime*sp, uTime*sp*0.4) + float(i)*0.37, 2.5).r;
-      float n2 = texture2D(uNoise, p*(0.030-0.003*float(i)) - vec2(uTime*sp*1.7, 0.0) + float(i)*0.71, 2.0).g;
-      float a = smoothstep(0.38, 1.0, n*0.82+n2*0.22) * 0.22 * clamp((t-ts)*0.10, 0.0, 1.0);
-      if (d >= 1.0) a = smoothstep(0.38, 1.0, n*0.82+n2*0.22)*0.22;
-      col = mix(col, air*1.12 + pale*0.06, a);
+  // slopes for the texture reads below, taken out here because they are undefined inside a branch
+  float jitter = ign(gl_FragCoord.xy)*0.6, jx = dFdx(jitter), jy = dFdy(jitter);
+  vec2 slant = rd.xz/min(rd.y,-0.02), sx = dFdx(slant), sy = dFdy(slant);
+  // where the ray meets the mist sea far below, used for colour and for the backdrop
+  vec2 sea = uCam.xz + rd.xz*min((uCam.y+64.0)/max(-rd.y, 0.02), 260.0), wx = dFdx(sea), wy = dFdy(sea);
+  // solid ground on the plateau has no mist over it, and that is most of the picture
+  if (f > 0.0 || wp.y < -6.0) {
+    float far = blur(wx, wy);
+    float big = textureLod(uNoise, sea*0.0042 + vec2(uTime*0.0007, 0.0), far + log2(0.0042) + 2.0).b;
+    float mid = textureLod(uNoise, sea*0.0095 + vec2(-uTime*0.0022, uTime*0.0012), far + log2(0.0095) + 3.0).r;
+    vec3 air = mix(deep, pale, smoothstep(0.22, 0.85, big*0.85 + mid*0.25));
+    air = mix(air, warm, 0.35*smoothstep(0.55, 0.95, mid)*smoothstep(0.3,0.8,big));
+    col = mix(col, air, f);
+    // drifting sheets at several depths, each only in front of what is already there
+    for (int i=0;i<5;i++){
+      float h = -6.0 - float(i)*(7.0 + 1.6*float(i)) - jitter, drop = h-uCam.y;
+      float ts = drop/min(rd.y,-0.02);
+      if (ts > 0.0 && (ts < t || d >= 1.0)){
+        vec2 p = uCam.xz + rd.xz*ts;
+        float wide = blur(drop*sx - jx*slant, drop*sy - jy*slant), sp = 0.006 + float(i)*0.002, k1 = 0.0105-0.0010*float(i), k2 = 0.030-0.003*float(i);
+        float n = textureLod(uNoise, p*k1 + vec2(uTime*sp, uTime*sp*0.4) + float(i)*0.37, wide + log2(k1) + 2.5).r;
+        float n2 = textureLod(uNoise, p*k2 - vec2(uTime*sp*1.7, 0.0) + float(i)*0.71, wide + log2(k2) + 2.0).g;
+        float a = smoothstep(0.38, 1.0, n*0.82+n2*0.22) * 0.22 * (d >= 1.0 ? 1.0 : clamp((t-ts)*0.10, 0.0, 1.0));
+        col = mix(col, air*1.12 + pale*0.06, a);
+      }
     }
   }
   // thin ground haze lifts the far side of the plateau
@@ -228,7 +233,10 @@ export class Pipeline {
     this.mood = m;
   }
 
-  setSize(w: number, h: number) {
+  setSize(w: number, h: number, samples = this.samples) {
+    if (this.world && this.world.width === w && this.world.height === h && this.samples === samples) return;
+    this.samples = samples;
+    this.world?.depthTexture?.dispose();
     for (const t of [this.world, this.ao, this.air, ...this.down, ...this.up]) t?.dispose();
     const hdr = { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false } as const;
     this.world = new THREE.WebGLRenderTarget(w, h, { ...hdr, depthBuffer: true, samples: this.samples });
@@ -248,6 +256,17 @@ export class Pipeline {
     this.quad.material = m;
     this.renderer.setRenderTarget(target);
     this.renderer.render(this.qs, this.qc);
+  }
+
+  /** Builds every shader the scene could need, hidden things included, so the first hit or new enemy does not freeze the picture. Asked for together, drivers build them side by side. */
+  async warm(scene: THREE.Scene, fx: THREE.Scene, cam: THREE.Camera) {
+    const r = this.renderer;
+    r.setRenderTarget(this.world);
+    const solid = r.compileAsync(scene, cam);
+    r.setRenderTarget(this.air);
+    const glow = r.compileAsync(fx, cam);
+    r.setRenderTarget(null);
+    await Promise.all([solid, glow]);
   }
 
   render(scene: THREE.Scene, fx: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) {

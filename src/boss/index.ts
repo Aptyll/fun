@@ -28,7 +28,7 @@ export class BossFights {
     try {
       const { Gatewarden } = await import('./gatewarden'); // its code comes with its model, so neither delays the start
       const g = await Gatewarden.arrive(this.stage);
-      if (map === this.map && !this.now) this.now = g; else g.dispose();
+      if (map === this.map && !this.now) { this.now = g; void this.stage.warm(); } else g.dispose(); // shaders ready before it is first seen
     } catch (e) {
       console.warn('The boss could not load', e);
       this.since = 0; this.asked = false; // try again in a while

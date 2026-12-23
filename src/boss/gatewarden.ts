@@ -626,4 +626,6 @@ export class Gatewarden implements Fighter {
     this.body.mesh.skeleton.dispose();
     this.bar.dispose();
   }
+  /** Prepares shaders for whatever just joined the scene. */
+  warm: () => Promise<void>;
 }
