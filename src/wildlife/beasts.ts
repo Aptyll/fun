@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { BLOCKERS, type P2, rng } from '../world/layout';
 import { beast, type BeastKind } from './bodies';
-import { damp, footing, NEAR, safe, type Walker, wrap } from './ground';
+import { damp, wrap } from '../game/ease';
+import { footing, NEAR, safe, type Walker } from './ground';
 import { Herd } from './rigs';
 
 interface Nature {
