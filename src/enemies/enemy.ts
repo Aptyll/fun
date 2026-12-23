@@ -1,0 +1,202 @@
+import * as THREE from 'three';
+import type { Combat, Fighter, Hit } from '../game/combat';
+import { floorAt, glide } from '../game/ground';
+import { Health } from '../game/health';
+import type { Hero } from '../hero/hero';
+import type { CombatFx, Surface } from '../world/combatfx';
+import { BLOCKERS, edgeDist } from '../world/layout';
+import type { Telegraph, Telegraphs } from '../world/telegraph';
+import type { Hazards } from './hazards';
+import { Body, type Model } from './body';
+
+/** What an enemy can see and use. One per game, handed to every enemy. */
+export interface Arena {
+  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards;
+  /** Every enemy still standing. */
+  readonly crowd: readonly Enemy[];
+  /** Asks for a turn to attack. Turns are few, so a pack takes them one after another. */
+  turn(e: Enemy): boolean;
+  time: number;
+  /** 0 to 1. */
+  readonly rnd: () => number;
+}
+
+export interface Nature {
+  kind: string; surface: Surface;
+  health: number; damage: number;
+  radius: number; height: number; weight: number; scale: number;
+  /** How quickly it takes up speed and how quickly it turns. */ nimble: number; turning: number;
+  /** Share of the music's heat it brings. */ menace: number;
+}
+
+export interface Rank { level: number; elite: boolean }
+
+export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
+export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+export const ease = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
+const T = new THREE.Vector3();
+
+/** True when a body of `radius` can go straight from a to b: no props in the way and solid ground at the end. */
+export function clearWay(a: { x: number; z: number }, b: { x: number; z: number }, radius: number) {
+  const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+  if (edgeDist(b.x, b.z) < radius + 0.6) return false;
+  return BLOCKERS.every((o) => {
+    const k = THREE.MathUtils.clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / l2, 0, 1);
+    return Math.hypot(a.x + dx * k - o.x, a.z + dz * k - o.z) > o.r + radius;
+  });
+}
+
+/**
+ * Anything that fights the hero. A subclass gives it a body, decides what it does (`think`) and moves its parts (`animate`).
+ * It starts asleep, disguised as part of the scenery, until its group is roused.
+ */
+export abstract class Enemy implements Fighter {
+  readonly side = 'enemy';
+  readonly kind: string; readonly surface: Surface;
+  readonly pos = new THREE.Vector3(); readonly home = new THREE.Vector3(); readonly vel = new THREE.Vector3();
+  readonly radius: number; readonly height: number; readonly weight: number;
+  readonly health: Health;
+  readonly level: number; readonly elite: boolean;
+  /** Set for summoned helpers, which drop nothing. */
+  noLoot = false;
+  readonly body: Body;
+  heading = 0;
+  protected state = 'asleep';
+  /** Seconds in the current state. */
+  protected age = 0;
+  protected damage: number;
+  /** Where it wants to go (length up to 1) and how fast that is; and where it looks. */
+  protected want = new THREE.Vector3(); protected pace = 0; protected face: number | null = null;
+  protected warning: Telegraph | null = null;
+  /** Parts that lie around for a moment after it falls apart. Left out: all of them. */
+  protected lasting?: readonly string[];
+  /** Bursts of its own material when it falls apart. */
+  protected puffs = 1;
+  private shove = new THREE.Vector3();
+  private delay = 0; // before it reacts to being roused, so a pack does not move as one
+  /** Its body has fallen apart and faded. */
+  gone = false;
+
+  constructor(readonly nature: Nature, model: Model, protected arena: Arena, x: number, z: number, heading: number, rank: Rank) {
+    const s = nature.scale * (rank.elite ? 1.25 : 1), grow = rank.level - 1;
+    this.kind = nature.kind; this.surface = nature.surface;
+    this.level = rank.level; this.elite = rank.elite;
+    this.radius = nature.radius * s; this.height = nature.height * s; this.weight = nature.weight * (rank.elite ? 2 : 1);
+    this.health = new Health(Math.round(nature.health * (1 + 0.18 * grow) * (rank.elite ? 2.4 : 1)));
+    this.damage = nature.damage * (1 + 0.1 * grow) * (rank.elite ? 1.15 : 1);
+    this.body = new Body(model);
+    this.body.root.scale.setScalar(s);
+    this.pos.set(x, floorAt(x, z), z);
+    this.home.copy(this.pos);
+    this.heading = heading;
+  }
+
+  protected abstract think(dt: number): void;
+  protected abstract animate(dt: number): void;
+  /** Called when a blow broke its balance. Return false to stand firm. */
+  protected abstract stagger(hit: Hit): boolean;
+
+  get asleep() { return this.state === 'asleep'; }
+  /** It knows about the hero and means harm. */
+  get hunting() { return !this.asleep && this.state !== 'return' && !this.health.dead; }
+  /** Holds one of the few turns to attack. */
+  abstract readonly attacking: boolean;
+
+  /** Notices the hero, after `delay` seconds. */
+  rouse(delay = 0) { if (this.asleep && !this.delay) this.delay = delay + 1e-3; else if (this.state === 'return') this.go('stalk'); }
+  /** Loses interest: walks home, mends and hides again. */
+  calm() { if (this.hunting) { this.drop(); this.go('return'); } this.delay = 0; }
+
+  protected go(state: string) { this.state = state; this.age = 0; }
+  /** Takes back a warning whose blow will not come. */
+  protected drop() { this.warning?.cancel(); this.warning = null; }
+
+  /** Puts the body where it belongs in its first pose. Call at the end of a constructor. */
+  protected settle() {
+    this.body.root.position.copy(this.pos);
+    this.body.root.rotation.y = this.heading;
+    this.animate(0);
+  }
+
+  protected toHero(out = T) { return out.subVectors(this.arena.hero.pos, this.pos).setY(0); }
+
+  hurt(hit: Hit) {
+    this.body.flash.value = 0.6;
+    this.shove.add(hit.shove);
+    if (hit.fatal) {
+      this.drop();
+      this.go('beaten');
+      this.body.root.position.copy(this.pos);
+      this.body.burst(hit.shove, hit.power > 1.4 ? 1.35 : 1, this.arena.rnd, this.lasting);
+      for (let i = 0; i < this.puffs; i++) this.arena.fx.impact(T.copy(this.pos).setY(this.pos.y + this.height * (0.4 + i * 0.25)), { dir: new THREE.Vector3(hit.dir.x * 0.4, 1, hit.dir.z * 0.4), surface: this.surface, power: 1.4, floor: this.pos.y });
+      return;
+    }
+    if (this.asleep) this.delay = 1e-3;
+    else if (this.state === 'return') this.go('stalk');
+    else if (this.stagger(hit)) { this.drop(); this.go('stagger'); }
+  }
+
+  /** Strikes the hero if they still stand in the warned area. */
+  protected blow(kind: string, push: number, power: number, share = 1) {
+    const { hero, fight } = this.arena, hit = this.warning?.covers(hero.pos, hero.radius * 0.5) ? fight.strike(hero, { from: this, kind, damage: this.damage * share, push, power }) : null;
+    this.warning = null;
+    return hit;
+  }
+
+  update(dt: number) {
+    const { body } = this, { root } = body;
+    body.flash.value = Math.max(0, body.flash.value - dt * 6);
+    if (this.health.dead) { this.gone = body.scatter(dt, floorAt); return; }
+    this.age += dt;
+    if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) this.go('wake'); }
+    this.want.set(0, 0, 0); this.pace = 0; this.face = null;
+    if (this.state === 'return') this.walkHome(dt);
+    else if (!this.asleep) this.think(dt);
+
+    // --- travel
+    const { nimble, turning } = this.nature;
+    this.vel.x = damp(this.vel.x, this.want.x * this.pace, nimble, dt);
+    this.vel.z = damp(this.vel.z, this.want.z * this.pace, nimble, dt);
+    let x = this.vel.x + this.shove.x, z = this.vel.z + this.shove.z;
+    if (!this.asleep) for (const o of this.arena.crowd) { // room for each other, without hard edges
+      if (o === this) continue;
+      const ex = this.pos.x - o.pos.x, ez = this.pos.z - o.pos.z, d = Math.hypot(ex, ez), m = this.radius + o.radius + 0.25;
+      if (d < m && d > 1e-3) { const k = (((m - d) / m) * 7 * o.weight) / (this.weight + o.weight) / d; x += ex * k; z += ez * k; }
+    }
+    this.shove.multiplyScalar(Math.exp(-8 * dt));
+    if (Math.abs(x) + Math.abs(z) > 1e-3) glide(this.pos, x * dt, z * dt, this.radius * 0.8, this.arena.hero.down ? [] : [{ x: this.arena.hero.pos.x, z: this.arena.hero.pos.z, r: this.arena.hero.radius }]);
+    this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 14, dt);
+    if (this.face !== null) this.heading += wrap(this.face - this.heading) * (1 - Math.exp(-turning * dt));
+    root.position.copy(this.pos);
+    root.rotation.y = this.heading;
+    this.animate(dt);
+  }
+
+  /** Heads along `dir`, bending around props that stand in the way. */
+  protected travel(dir: THREE.Vector3, pace: number) {
+    const l = dir.length();
+    this.pace = pace;
+    if (l < 1e-4) return;
+    this.want.copy(dir).divideScalar(Math.max(1, l));
+    const ux = dir.x / l, uz = dir.z / l;
+    let near = 2.2 + this.radius, turn = 0;
+    for (const b of BLOCKERS) {
+      const ex = b.x - this.pos.x, ez = b.z - this.pos.z, ahead = ex * ux + ez * uz, side = ex * uz - ez * ux, room = b.r + this.radius + 0.15;
+      if (ahead > 0 && ahead - b.r < near && Math.abs(side) < room) { near = ahead - b.r; turn = (side > 0 ? -1 : 1) * (1 - Math.abs(side) / room * 0.5); }
+    }
+    if (turn) {
+      const w = this.want.length();
+      this.want.set(this.want.x + uz * turn * 1.6, 0, this.want.z - ux * turn * 1.6).setLength(w);
+    }
+  }
+
+  private walkHome(dt: number) {
+    const to = T.subVectors(this.home, this.pos).setY(0), d = to.length();
+    this.health.heal(this.health.max * 0.3 * dt);
+    if (d < 0.4 || this.age > 14) { this.pos.x = this.home.x; this.pos.z = this.home.z; this.health.heal(1e9); this.vel.set(0, 0, 0); this.go('asleep'); return; }
+    this.face = Math.atan2(to.x, to.z);
+    this.travel(to.multiplyScalar(1 / d), 3.2);
+  }
+
+  dispose() { this.drop(); this.arena.fight.remove(this); this.body.dispose(); }
+}

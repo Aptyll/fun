@@ -1,0 +1,137 @@
+import * as THREE from 'three';
+import type { Hit } from '../game/combat';
+import { floorAt } from '../game/ground';
+import { Feet, type Model } from './body';
+import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
+
+export const RUSTLING: Nature = {
+  kind: 'rustling', surface: 'leaf', health: 24, damage: 9, radius: 0.5, height: 0.95, weight: 0.65, scale: 1.05, nimble: 9, turning: 11, menace: 0.28,
+};
+
+const AIM = 0.36, COIL = 0.62, FLIGHT = 0.36, REST = 0.85; // seconds: follows the hero, holds still, in the air, off balance
+const NEAR = 2.4, FAR = 5.2; // leap distances, in metres
+const P = new THREE.Vector3(), Q = new THREE.Vector3();
+
+/** Pack ambusher. Hides as a shrub, circles just out of reach, and leaps when its turn comes. */
+export class Rustling extends Enemy {
+  protected lasting = ['crown', 'back_l', 'back_r', 'tail']; // it comes apart into leaves and nothing else
+  protected puffs = 2;
+  private feet: Feet;
+  private spin: number; // which way it circles
+  private range = 4; private rethink = 0; private wait: number;
+  private from = new THREE.Vector3(); private to = new THREE.Vector3();
+  private air = 0;
+  // eased pose values
+  private hide = 1; private sink = 1; private bristle = 0; private nod = 0; private tilt = 0; private bright = 0; private step = 0;
+
+  constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
+    super(RUSTLING, model, arena, x, z, heading, rank);
+    this.spin = arena.rnd() < 0.5 ? -1 : 1;
+    this.wait = 0.4 + arena.rnd() * 1.2;
+    this.feet = new Feet(this.body, [['arm_l', 'leg_r'], ['arm_r', 'leg_l']], floorAt);
+    this.feet.onStep = () => { this.step = 1; };
+    this.settle();
+    this.feet.plant(0.6);
+    this.settle();
+  }
+
+  get attacking() { return this.state === 'coil' || this.state === 'leap'; }
+
+  protected stagger(hit: Hit) { return this.state !== 'leap' || hit.power > 1.4; }
+
+  protected think(dt: number) {
+    const { hero, warnings, rnd } = this.arena, to = this.toHero(P), d = to.length();
+    if (d > 1e-3) to.divideScalar(d);
+    const facing = Math.atan2(to.x, to.z);
+    switch (this.state) {
+      case 'wake':
+        this.face = facing;
+        if (this.age > 0.55) this.go('stalk');
+        break;
+      case 'stalk': {
+        this.face = facing;
+        this.wait -= dt;
+        if ((this.rethink -= dt) < 0) { // now and then it changes its mind about where to stand
+          this.rethink = 0.8 + rnd() * 1.4;
+          this.range = 3.2 + rnd() * 1.6;
+          if (rnd() < 0.35) this.spin *= -1;
+        }
+        const far = d - this.range, dir = Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * ease(3, 0.5, Math.abs(far)) * 0.75).addScaledVector(to, THREE.MathUtils.clamp(far * 0.9, -1, 1));
+        this.travel(dir, d > 7 ? 5.4 : 4.2);
+        if (hero.down) { this.wait = 0.8; break; }
+        if (this.wait > 0 || d < NEAR || d > FAR) break;
+        this.aim(to, d);
+        if (clearWay(this.pos, this.to, this.radius * 0.7) && this.arena.turn(this)) {
+          this.go('coil');
+          this.warning = warnings.start({ shape: 'circle', radius: 1.15 * this.body.root.scale.x }, this.to, 0, COIL + FLIGHT);
+        } else this.wait = 0.15;
+        break;
+      }
+      case 'coil':
+        if (this.age < AIM) { this.aim(to, d); this.warning?.at.copy(this.to); this.face = facing; }
+        else this.face = Math.atan2(this.to.x - this.pos.x, this.to.z - this.pos.z);
+        if (this.age >= COIL) { this.from.copy(this.pos); this.go('leap'); }
+        break;
+      case 'leap': {
+        const k = Math.min(1, this.age / FLIGHT);
+        this.vel.set(0, 0, 0);
+        this.pos.x = THREE.MathUtils.lerp(this.from.x, this.to.x, k);
+        this.pos.z = THREE.MathUtils.lerp(this.from.z, this.to.z, k);
+        this.air = 4 * k * (1 - k) * 1.15;
+        if (k === 1) {
+          this.air = 0;
+          this.feet.plant();
+          this.blow('leap', 4.5, 1.1);
+          this.go('rest');
+        }
+        break;
+      }
+      case 'rest':
+        if (this.age > REST) { this.wait = 1.0 + rnd() * 1.6; this.go('stalk'); }
+        break;
+      case 'stagger':
+        this.air = damp(this.air, 0, 14, dt);
+        if (this.age > 0.42) { this.wait = Math.max(this.wait, 0.35); this.go('stalk'); }
+        break;
+    }
+  }
+
+  /** Lands just short of where the hero is heading, so the hero stands well inside the circle. */
+  private aim(to: THREE.Vector3, d: number) {
+    const { hero } = this.arena, reach = THREE.MathUtils.clamp(d - 0.6, NEAR - 0.8, FAR);
+    this.to.copy(this.pos).addScaledVector(to, reach).addScaledVector(hero.vel, 0.16);
+    this.to.y = floorAt(this.to.x, this.to.z);
+  }
+
+  protected animate(dt: number) {
+    const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.7 + this.home.z, v = Math.hypot(this.vel.x, this.vel.z), hidden = state === 'asleep';
+    const coil = state === 'coil' ? ease(0, 0.3, age) : 0, leap = state === 'leap', rest = state === 'rest' ? 1 - ease(0.45, REST, age) : 0, hit = state === 'stagger' ? 1 - ease(0.1, 0.42, age) : 0;
+    const wake = state === 'wake' ? Math.sin(Math.PI * Math.min(1, age / 0.55)) : 0;
+    this.sink = damp(this.sink, hidden ? 1 : coil * 0.5 + rest * 0.35, hidden ? 5 : 16, dt);
+    this.hide = damp(this.hide, hidden ? 1 : 0, hidden ? 4 : 14, dt);
+    this.bristle = damp(this.bristle, coil + wake + hit * 0.6, 18, dt);
+    this.nod = damp(this.nod, hidden ? 1 : rest * 0.35 - coil * 0.25, 10, dt);
+    this.tilt = damp(this.tilt, leap ? -0.5 + (age / FLIGHT) * 0.95 : coil * 0.16 - hit * 0.45 + Math.min(0.12, v * 0.02), leap ? 30 : 14, dt);
+    this.step = damp(this.step, 0, 12, dt);
+    // shut eyes, except for a peek now and then: the one thing that gives the shrub away
+    const peek = ease(0.93, 0.97, Math.sin(t * 0.9 + seed)), blink = Math.sin(t * 2.3 + seed * 3) > 0.985 ? 0.1 : 1;
+    this.bright = damp(this.bright, hidden ? peek * 0.55 : (0.85 + coil * 1.6 + (leap ? 1.2 : 0)) * blink - rest * 0.4, 16, dt);
+    body.glow = this.bright;
+
+    const shiver = (wake + coil * 0.35) * Math.sin(t * 58 + seed) * 0.06, breath = Math.sin(t * 3.1 + seed) * 0.012;
+    const lift = wake * 0.32 + this.air / body.root.scale.x, turn = this.face === null ? 0 : wrap(this.face - this.heading);
+    body.pose('body', this.tilt, shiver, shiver * 1.4, 0, -this.sink * 0.2 + breath + lift - this.step * 0.03, -coil * 0.16);
+    body.pose('head', this.nod * 0.75 - this.tilt * 0.6 + (leap ? -0.25 : 0), turn * 0.5 + (rest + hit) * Math.sin(age * 22) * 0.25, Math.sin(t * 1.3 + seed) * 0.12 * (1 - this.sink), 0, -this.nod * 0.12 - this.hide * 0.06, -this.nod * 0.1 - this.hide * 0.2, 1 - this.hide * 0.2);
+    const b = this.bristle, rustle = Math.sin(t * 11 + seed) * 0.03 * Math.min(1, v * 0.4 + b * 2);
+    body.pose('crown', -0.1 * b + rustle, 0, rustle, 0, 0.05 * b + this.hide * 0.05, this.hide * 0.16, 1 + 0.2 * b + this.hide * 0.32); // asleep, the leaves close over its face
+    body.pose('back_l', 0, 0.1 * b, -0.24 * b - rustle, 0.05 * b, 0, this.hide * 0.12, 1 + 0.18 * b + this.hide * 0.3);
+    body.pose('back_r', 0, -0.1 * b, 0.24 * b + rustle, -0.05 * b, 0, this.hide * 0.12, 1 + 0.18 * b + this.hide * 0.3);
+    body.pose('tail', 0.35 * b + rustle * 2, 0, rustle, 0, 0, 0, 1 + 0.15 * b);
+
+    if (leap || this.air > 0.05) { // arms out ahead, hind legs trailing
+      const k = Math.min(1, age / FLIGHT), { x, z } = this.pos, s = Math.sin(this.heading), c = Math.cos(this.heading), y = this.pos.y + this.air;
+      for (const [name, side, up, ahead] of [['arm_l', 0.4, 0.62 - k * 0.45, 0.95], ['arm_r', -0.4, 0.62 - k * 0.45, 0.95], ['leg_l', 0.32, 0.12, -0.75 + k * 0.6], ['leg_r', -0.32, 0.12, -0.75 + k * 0.6]] as const)
+        body.reach(name, P.set(x + c * side + s * ahead, y + up, z - s * side + c * ahead));
+    } else this.feet.update(dt, this.vel, { time: 0.1 + 0.05 * ease(3, 0.5, v), slack: 0.05 + v * 0.045, lift: 0.1 + v * 0.012 }, 1 - this.sink * 0.28 - this.hide * 0.12);
+  }
+}

@@ -7,14 +7,46 @@ lampwright  old lamp-keeping machine that has lost its way
 
 Tone: storybook adventure. No skulls, horns, blood or ritual; beaten enemies fall apart into leaves, gears and blocks.
 They share one hostile colour (hot magenta) that nothing friendly in the world uses.
-Every enemy is modelled in a fixed key pose facing -Y with its feet on z = 0. These are
-concept models: they are not split into joints for animation yet.
+Every enemy is modelled in a fixed key pose facing -Y with its feet on z = 0.
+`--play` builds the versions the game loads: lighter, and divided into rigid parts by bone (see RIG).
+Without it you get the full detail still models used for the concept sheets.
 """
+import json
 import kit
 from kit import *
 from kit import _finish
 
 GLOW = "#ff1f7c"
+LITE = False  # set by --play: fewer triangles, for enemies that appear in groups
+
+# Joints of the enemies that are in the game: bone -> (parent, position). A bone's parts turn around its position.
+# Limbs are named in pairs, arm_x and hand_x or leg_x and shin_x: src/enemies/body.ts finds them by name.
+RIG = {
+    "rustling": dict(body=(None, (0, 0.12, 0.42)), head=("body", (0, -0.27, 0.58)),
+                     crown=("body", (0, 0.15, 0.50)), back_l=("body", (0, 0.15, 0.50)), back_r=("body", (0, 0.15, 0.50)), tail=("body", (0, 0.25, 0.45)),
+                     **{k + n: v for n, s in (("_l", 1), ("_r", -1)) for k, v in dict(
+                         arm=("body", (s * 0.25, -0.13, 0.56)), hand=("arm" + n, (s * 0.45, -0.22, 0.46)),
+                         leg=("body", (s * 0.27, 0.30, 0.38)), shin=("leg" + n, (s * 0.34, 0.39, 0.17))).items()}),
+}
+SCRAP_LEGS = (("_fr", -1, -1, 1.02, -0.72), ("_fl", 1, -1, 1.10, -0.50), ("_br", -1, 1, 1.0, 0.85), ("_bl", 1, 1, 0.95, 0.95))
+
+
+def scrap_leg(sx, sy, fx, fy):
+    hip, foot = Vector((sx * 0.46, 0.08 + sy * 0.34, 0.95)), Vector((sx * fx, fy, 0.0))
+    return hip, (hip + foot) / 2 + Vector((sx * 0.20, sy * 0.06, 0.72)), foot
+
+
+RIG["scrapjaw"] = dict(
+    body=(None, (0, 0.08, 0.95)), jaw=("body", (0, -0.10, 0.80)), mortar=("body", (0.05, 0.26, 1.34)),
+    shell_l=("body", (0.35, 0.10, 1.15)), shell_r=("body", (-0.35, 0.10, 1.15)), shell_b=("body", (0, 0.45, 1.15)), stack=("body", (-0.34, 0.20, 1.36)),
+    **{k + n: v for n, *q in SCRAP_LEGS for k, v in dict(leg=("body", tuple(scrap_leg(*q)[0])), shin=("leg" + n, tuple(scrap_leg(*q)[1]))).items()})
+
+
+def on(bone, parts):
+    """Marks parts as belonging to a bone."""
+    for o in parts:
+        o["bone"] = bone
+    return parts
 LEAF = dict(edge="#fff0b0", cavity="#8a3418", wear=0.35, wear_r=0.01, bump=0.08, ao_dist=0.16, scale=2.5, rough=0.75)
 
 
@@ -67,6 +99,8 @@ def aim(ob, at, direction, roll=0.0, scale=None):
 
 
 def ball(at, r, mat, rot=(0, 0, 0), sides=20):
+    if LITE:
+        sides = max(5, sides // 2) if sides < 28 else 16
     s = (r,) * 3 if isinstance(r, (int, float)) else r
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=sides, v_segments=sides // 2 + 2, radius=1)
@@ -75,7 +109,10 @@ def ball(at, r, mat, rot=(0, 0, 0), sides=20):
 
 def fuse(parts, voxel=0.03, smooth=8, rough=0.0, freq=3.0, seed=0):
     """Melt parts into one sculpted skin."""
+    bone = parts[0].get("bone")
     ob = group("fused", parts)
+    if bone:
+        ob["bone"] = bone
     mat = ob.data.materials[0]
     m = ob.modifiers.new("r", "REMESH")
     m.mode, m.voxel_size, m.use_smooth_shade = "VOXEL", voxel, True
@@ -86,6 +123,9 @@ def fuse(parts, voxel=0.03, smooth=8, rough=0.0, freq=3.0, seed=0):
         n = [v.normal.copy() for v in ob.data.vertices]
         for v, d in zip(ob.data.vertices, n):
             v.co += d * rough * noise.noise(v.co * freq + Vector((seed, 0, 0)))
+    if LITE:
+        ob.modifiers.new("d", "DECIMATE").ratio = 0.10
+        apply(ob)
     ob.data.materials.clear()
     ob.data.materials.append(mat)
     for p in ob.data.polygons:
@@ -122,7 +162,7 @@ def leaf(L, W, mat, curl=0.35):
         w = prof[i] + (prof[i + 1] - prof[i]) * (v * 5 - i)
         x = (u * 2 - 1)
         return (x * W / 2 * w, abs(x) * W * 0.16 * w - curl * L * v * v, L * v)
-    return sheet(f, 4, 6, mat, 0.012)
+    return sheet(f, 2, 4, mat, 0) if LITE else sheet(f, 4, 6, mat, 0.012)
 
 
 def mask(w, h, depth, mat, jaw=0.6, thick=0.03, brow=0.0):
@@ -142,7 +182,7 @@ def mask(w, h, depth, mat, jaw=0.6, thick=0.03, brow=0.0):
 def spike(pts, r, mat, sides=8):
     """Tapering horn, claw or root."""
     n = len(pts) - 1
-    return tube(pts, [max(r * (1 - i / n) ** 0.8, 0.004) for i in range(n + 1)], mat, sides, subdiv=5)
+    return tube(pts, [max(r * (1 - i / n) ** 0.8, 0.004) for i in range(n + 1)], mat, 5 if LITE else sides, subdiv=2 if LITE else 5)
 
 
 def bolt(at, d, r=0.035):
@@ -154,25 +194,32 @@ def bolt(at, d, r=0.035):
 def rustling():
     rnd = random.Random(11)
     p = []
-    body = [ball((0, 0.12, 0.50), (0.34, 0.42, 0.31), "bark", (18, 0, 0)), ball((0, -0.20, 0.56), (0.25, 0.24, 0.22), "bark"),
-            ball((0, 0.42, 0.40), (0.22, 0.25, 0.2), "bark")]
-    for s in (-1, 1):  # long front arms, knuckles down; tucked hind legs
-        body += [ball((s * 0.27, -0.14, 0.54), 0.15, "bark"),
-                 tube([(s * 0.24, -0.12, 0.56), (s * 0.45, -0.22, 0.46), (s * 0.47, -0.42, 0.16)], [0.11, 0.085, 0.10], "bark", 10),
-                 ball((s * 0.47, -0.46, 0.12), (0.125, 0.14, 0.095), "bark"),
-                 ball((s * 0.28, 0.34, 0.33), (0.13, 0.2, 0.17), "bark", (30, 0, 0)),
-                 ball((s * 0.35, 0.25, 0.07), (0.10, 0.14, 0.085), "bark"),
-                 tube([(s * 0.30, 0.24, 0.26), (s * 0.35, 0.40, 0.14), (s * 0.35, 0.24, 0.06)], [0.09, 0.06, 0.075], "bark", 8)]
-    p.append(fuse(body, 0.026, 6, 0.03, 7))
-    for s in (-1, 1):
+    skin = [on("body", [ball((0, 0.12, 0.50), (0.34, 0.42, 0.31), "bark", (18, 0, 0)), ball((0, -0.20, 0.56), (0.25, 0.24, 0.22), "bark"),
+                        ball((0, 0.42, 0.40), (0.22, 0.25, 0.2), "bark")])]
+    for s, n in ((-1, "_r"), (1, "_l")):  # long front arms, knuckles down; tucked hind legs
+        elbow = (s * 0.45, -0.22, 0.46)
+        if LITE:  # separate skins that overlap at a ball in each joint
+            skin += [on("arm" + n, [ball((s * 0.27, -0.14, 0.54), 0.15, "bark"), tube([(s * 0.24, -0.12, 0.56), (s * 0.36, -0.165, 0.53), elbow], [0.11, 0.095, 0.085], "bark", 10), ball(elbow, 0.092, "bark")]),
+                     on("hand" + n, [ball(elbow, 0.088, "bark"), tube([elbow, (s * 0.475, -0.33, 0.31), (s * 0.47, -0.42, 0.16)], [0.085, 0.085, 0.10], "bark", 10), ball((s * 0.47, -0.46, 0.12), (0.125, 0.14, 0.095), "bark")]),
+                     on("leg" + n, [ball((s * 0.28, 0.34, 0.33), (0.13, 0.2, 0.17), "bark", (30, 0, 0)), tube([(s * 0.30, 0.24, 0.26), (s * 0.34, 0.37, 0.18)], [0.09, 0.07], "bark", 8)]),
+                     on("shin" + n, [tube([(s * 0.34, 0.39, 0.17), (s * 0.35, 0.33, 0.10), (s * 0.35, 0.24, 0.06)], [0.07, 0.065, 0.075], "bark", 8), ball((s * 0.35, 0.25, 0.07), (0.10, 0.14, 0.085), "bark")])]
+        else:
+            skin[0] += [ball((s * 0.27, -0.14, 0.54), 0.15, "bark"),
+                        tube([(s * 0.24, -0.12, 0.56), elbow, (s * 0.47, -0.42, 0.16)], [0.11, 0.085, 0.10], "bark", 10),
+                        ball((s * 0.47, -0.46, 0.12), (0.125, 0.14, 0.095), "bark"),
+                        ball((s * 0.28, 0.34, 0.33), (0.13, 0.2, 0.17), "bark", (30, 0, 0)),
+                        ball((s * 0.35, 0.25, 0.07), (0.10, 0.14, 0.085), "bark"),
+                        tube([(s * 0.30, 0.24, 0.26), (s * 0.35, 0.40, 0.14), (s * 0.35, 0.24, 0.06)], [0.09, 0.06, 0.075], "bark", 8)]
+    p += [fuse(b, 0.026, 6, 0.03, 7) for b in skin]
+    for s, n in ((-1, "_r"), (1, "_l")):
         for k, a in enumerate((-32, 0, 32)):
             d = Vector((math.sin(math.radians(a)), -math.cos(math.radians(a)), 0))
             o = Vector((s * 0.47, -0.52, 0.12)) + d * 0.04
-            p.append(spike([o, o + d * 0.08 + Vector((0, 0, 0.02)), o + d * 0.15 + Vector((0, 0, -0.07))], 0.046, "pale"))
+            p += on("hand" + n, [spike([o, o + d * 0.08 + Vector((0, 0, 0.02)), o + d * 0.15 + Vector((0, 0, -0.07))], 0.046, "pale")])
         for a in (-20, 20):
             d = Vector((math.sin(math.radians(a)), -math.cos(math.radians(a)), 0))
             o = Vector((s * 0.35, 0.20, 0.06))
-            p.append(spike([o, o + d * 0.07 + Vector((0, 0, 0.02)), o + d * 0.13 + Vector((0, 0, -0.04))], 0.028, "pale"))
+            p += on("shin" + n, [spike([o, o + d * 0.07 + Vector((0, 0, 0.02)), o + d * 0.13 + Vector((0, 0, -0.04))], 0.028, "pale")])
 
     # acorn face: chestnut cheeks, a scaly cap, leaf ears and a cheeky grin
     head = Matrix.Translation((0, -0.46, 0.62)) @ Matrix.Rotation(math.radians(-14), 4, "X") @ Matrix.Rotation(math.radians(9), 4, "Y")
@@ -194,7 +241,7 @@ def rustling():
         h.append(aim(leaf(0.30, 0.17, "leafB", 0.15), (s * 0.25, 0.02, 0.07), (s * 0.85, 0.12, 0.42), s * 25))
     for o in h:
         o.data.transform(head)
-    p += h
+    p += on("head", h)
 
     # leaf mantle in overlapping rows from tail to crown
     n = 118
@@ -217,21 +264,23 @@ def rustling():
         xc = yc.cross(zc)
         m = Matrix((xc, yc, zc)).transposed().to_4x4()
         lf.data.transform(Matrix.Translation(c - d * 0.03) @ m @ Matrix.Rotation(rnd.uniform(-0.3, 0.3), 4, "Z"))
-        p.append(lf)
-    for s in (-1, 1):  # leaf ruffs on the shoulders and wrists
+        p += on("crown" if up > 0.72 else "tail" if d.y > 0.45 else "back_l" if d.x > 0 else "back_r", [lf])
+    for s, n in ((-1, "_r"), (1, "_l")):  # leaf ruffs on the shoulders and wrists
         for k in range(9):
             a = math.radians(-40 + k * 27)
             o = Vector((s * (0.30 + 0.10 * math.cos(a)), -0.16 + 0.11 * math.sin(a), 0.63 + 0.03 * math.cos(a)))
-            p.append(aim(leaf(0.19, 0.13, rnd.choice(["leafA", "leafB", "leafC"]), 0.25), o, (s * (0.55 + 0.5 * math.cos(a)), 0.55 * math.sin(a) + 0.15, 0.25 - 0.1 * k / 9), 180 if k % 2 else 160))
+            p += on("arm" + n, [aim(leaf(0.19, 0.13, rnd.choice(["leafA", "leafB", "leafC"]), 0.25), o, (s * (0.55 + 0.5 * math.cos(a)), 0.55 * math.sin(a) + 0.15, 0.25 - 0.1 * k / 9), 180 if k % 2 else 160)])
         for k in range(6):
             a = TAU * k / 6
             o = Vector((s * 0.47 + 0.085 * math.cos(a), -0.36 + 0.07 * math.sin(a), 0.25))
-            p.append(aim(leaf(0.14, 0.10, rnd.choice(["leafA", "leafC"]), 0.2), o, (0.7 * math.cos(a), 0.7 * math.sin(a) + 0.35, 0.75), rnd.uniform(0, 360)))
+            p += on("hand" + n, [aim(leaf(0.14, 0.10, rnd.choice(["leafA", "leafC"]), 0.2), o, (0.7 * math.cos(a), 0.7 * math.sin(a) + 0.35, 0.75), rnd.uniform(0, 360))])
     for x, L in ((-0.12, 0.34), (0.02, 0.46), (0.15, 0.3)):  # twigs poking out of the mantle
+        first = len(p)
         p.append(spike([(x, 0.12, 0.76), (x * 1.6, 0.18, 0.76 + L * 0.55), (x * 1.5 + 0.05, 0.12, 0.76 + L)], 0.026, "bark", 6))
         p.append(spike([(x * 1.5, 0.17, 0.76 + L * 0.5), (x * 1.5 - 0.09, 0.2, 0.76 + L * 0.72), (x * 1.5 - 0.10, 0.18, 0.76 + L * 0.9)], 0.014, "bark", 6))
         lf = leaf(0.17, 0.12, "leafB", 0.2)
         p.append(aim(lf, (x * 1.5 + 0.05, 0.12, 0.74 + L), (0.5, 0.1, 0.6), rnd.uniform(0, 360)))
+        on("crown", p[first:])
     return p
 
 
@@ -247,18 +296,19 @@ def scrapjaw():
     # iron hull with an enamel shell split into plates
     p.append(xf(lathe([(0.05, -0.30), (0.40, -0.26), (0.56, -0.05), (0.56, 0.10), (0.45, 0.26), (0.05, 0.30)], "iron", 20, 0.02), (0, 0.08, 1.0), (0, 0, 0), (1, 1.15, 1)))
     for k in range(5):
-        a = 90 + (k - 2) * 52
+        a, first = 90 + (k - 2) * 52, len(p)
         for r0, r1, z0, z1, ins in ((0.40, 0.67, 0.02, 0.30, 0.09), (0.18, 0.52, 0.27, 0.44, 0.08)):
             p.append(xf(arc(r0, r1, z0, z1, a - 24, a + 24, "red", 6, ins, 0.03), (0, 0.08, 1.0), (0, 0, 0), (1, 1.15, 1)))
         c = math.radians(a)
         for q in (-17, 17):
             b = math.radians(a + q)
             p.append(bolt((0.575 * math.cos(b), 0.08 + 0.66 * math.sin(b), 1.29), (0, 0, 1), 0.028))
+        on(("shell_l", "shell_l", "shell_b", "shell_r", "shell_r")[k], p[first:])
     # jaw: hinged red scoop with iron teeth around a furnace throat
     p.append(ball((0, -0.44, 0.97), (0.33, 0.20, 0.20), "void"))
     p.append(ball((0, -0.50, 0.95), (0.22, 0.12, 0.10), "glow"))
     for r0, r1, z0, z1, a0, a1, at, tilt, n in ((0.30, 0.53, 0, 0.17, 200, 340, 1.10, 12, 3), (0.24, 0.57, -0.05, 0.16, 196, 344, 0.66, 20, 5)):
-        step = (a1 - a0) / n
+        step, first = (a1 - a0) / n, len(p)
         p.append(xf(arc(r0, r1 - 0.045, z0 + 0.01, z1 - 0.015, a0, a1, "iron", 14, 0.03, 0.015), (0, -0.24, at), (tilt, 0, 0)))
         for k in range(n):
             q = a0 + step * k
@@ -269,13 +319,15 @@ def scrapjaw():
                 b = bolt((r1 * 0.985 * math.cos(c), r1 * 0.985 * math.sin(c), z0 + 0.045), (math.cos(c), math.sin(c), 0), 0.022)
                 b.data.transform(m)
                 p.append(b)
-    p.append(xf(arc(0.1, 0.40, 0.02, 0.12, 180, 360, "iron", 10, 0.03, 0.02), (0, -0.24, 0.68), (20, 0, 0)))
+        if at < 1:
+            on("jaw", p[first:])
+    p += on("jaw", [xf(arc(0.1, 0.40, 0.02, 0.12, 180, 360, "iron", 10, 0.03, 0.02), (0, -0.24, 0.68), (20, 0, 0))])
     for k in range(7):
         a = math.radians(212 + k * 19.4)
         c, s = math.cos(a), math.sin(a)
         big = (0.8, 1.45, 0.85, 1.05, 0.7, 1.45, 0.9)[k]
         b = Vector((c * 0.45, -0.24 + s * 0.46, 0.72 + s * -0.16))
-        p.append(spike([b, b + Vector((c * 0.03, s * 0.03, 0.11 * big)), b + Vector((0, 0, 0.17 * big))], 0.05, "steel", 6))
+        p += on("jaw", [spike([b, b + Vector((c * 0.03, s * 0.03, 0.11 * big)), b + Vector((0, 0, 0.17 * big))], 0.05, "steel", 6)])
         b = Vector((c * 0.42, -0.24 + s * 0.43, 1.10 + s * 0.09))
         p.append(spike([b, b + Vector((c * 0.02, s * 0.02, -0.08)), b + Vector((0, 0, -0.12 * big))], 0.042, "steel", 6))
     # three mismatched lenses
@@ -286,7 +338,7 @@ def scrapjaw():
         p.append(ball(Vector((x, y, z)) + d * 0.06, r * 0.92, "glow"))
     # mortar on the back, fed by hoses
     d = Vector((0.0, -0.42, 1)).normalized()
-    base = Vector((0.05, 0.26, 1.34))
+    base, first = Vector((0.05, 0.26, 1.34)), len(p)
     p.append(aim(cyl(0.29, 0.22, "iron", 16, 0.03), base - d * 0.05, d))
     p.append(aim(cyl(0.22, 0.52, "red", 14, 0.03, r2=0.24), base + d * 0.12, d))
     for t in (0.22, 0.40):
@@ -297,18 +349,17 @@ def scrapjaw():
         a = TAU * k / 6
         q = d.to_track_quat("Z", "Y") @ Vector((0.27 * math.cos(a), 0.27 * math.sin(a), 0))
         p.append(bolt(base + d * 0.72 + q * 0.93, d, 0.026))
+    on("mortar", p[first:])
     for s in (-1, 1):
         p.append(tube([(s * 0.30, 0.30, 1.36), (s * 0.50, 0.44, 1.62), (s * 0.40, 0.70, 1.50), (s * 0.30, 0.72, 1.12)], 0.055, "iron", 10, ridges=0))
         p.append(tube([(s * 0.18, 0.36, 1.45), (s * 0.26, 0.62, 1.70), (s * 0.14, 0.80, 1.44), (s * 0.12, 0.72, 1.05)], 0.04, "red", 10))
     # exhaust stack with a torn cap
-    p.append(xf(cyl(0.09, 0.45, "iron", 10, 0.015), (-0.34, 0.20, 1.36), (-14, -16, 0)))
-    p.append(xf(arc(0.06, 0.125, 0, 0.09, 0, 360, "brass", 10, 0.01, 0.01), (-0.46, 0.30, 1.76), (-14, -16, 0)))
+    p += on("stack", [xf(cyl(0.09, 0.45, "iron", 10, 0.015), (-0.34, 0.20, 1.36), (-14, -16, 0)),
+                      xf(arc(0.06, 0.125, 0, 0.09, 0, 360, "brass", 10, 0.01, 0.01), (-0.46, 0.30, 1.76), (-14, -16, 0))])
     # four pistoned legs; one is a mismatched iron replacement
-    for i, (sx, sy, fx, fy) in enumerate(((-1, -1, 1.02, -0.72), (1, -1, 1.10, -0.50), (-1, 1, 1.0, 0.85), (1, 1, 0.95, 0.95))):
-        shell = "iron" if i == 1 else "red"
-        hip = Vector((sx * 0.46, 0.08 + sy * 0.34, 0.95))
-        foot = Vector((sx * fx, fy, 0.0))
-        knee = (hip + foot) / 2 + Vector((sx * 0.20, sy * 0.06, 0.72))
+    for n, sx, sy, fx, fy in SCRAP_LEGS:
+        shell, first = "iron" if n == "_fl" else "red", len(p)
+        hip, knee, foot = scrap_leg(sx, sy, fx, fy)
         out = (foot - hip)
         out.z = 0
         out.normalize()
@@ -320,10 +371,11 @@ def scrapjaw():
         p.append(aim(plate, hip + th * 0.18 + Vector((0, 0, 0.05)), th))
         p.append(aim(cyl(0.13, 0.26, "iron", 12, 0.02), knee - out.cross(Vector((0, 0, 1))) * 0.13, out.cross(Vector((0, 0, 1)))))
         p.append(aim(cyl(0.075, 0.31, "brass", 8, 0.012), knee - out.cross(Vector((0, 0, 1))) * 0.155, out.cross(Vector((0, 0, 1)))))
-        sh = foot - knee
+        on("leg" + n, p[first:])
+        sh, first = foot - knee, len(p)
         p.append(aim(prism([(-0.13, 0), (-0.15, 0.24), (-0.06, sh.length * 0.64), (0.05, sh.length * 0.66), (0.10, 0.28), (0.09, 0)], 0.15, shell, 0.025), knee, sh, 0 if sx > 0 else 0))
         p.append(tube([knee + sh * 0.12 - out * 0.13, knee + sh * 0.6 - out * 0.10], 0.028, "brass", 8))
-        p.append(tube([hip + Vector((0, 0, -0.10)) + out * 0.1, knee + sh * 0.35 - out * 0.10], [0.035, 0.03], "iron", 8))
+        p += on("leg" + n, [tube([hip + Vector((0, 0, -0.10)) + out * 0.1, knee + sh * 0.35 - out * 0.10], [0.035, 0.03], "iron", 8)])
         u = sh.normalized()
         p.append(aim(box((0.30, 0.20, 0.09), "iron", 0.02), foot - u * 0.46, u))
         p.append(aim(box((0.31, 0.03, 0.035), "glow", 0.005, 1), foot - u * 0.54 + Vector((0, -0.07, 0)), u))
@@ -331,6 +383,9 @@ def scrapjaw():
             w = (out + out.cross(Vector((0, 0, 1))) * g * 0.8).normalized()
             b = foot - u * 0.38
             p.append(spike([b, b + w * 0.16 + Vector((0, 0, -0.08)), Vector((b.x, b.y, 0)) + w * 0.20], 0.075, "brass", 8))
+        for o in p[first:]:
+            if "bone" not in o:
+                o["bone"] = "shin" + n
     return p
 
 
@@ -528,12 +583,48 @@ def build(names=None):
     return [group(n, ALL[n](), (i * 4.0 - 6, 0, 0)) for i, n in enumerate(names or ALL)]
 
 
+def build_play(name):
+    """Game version: one mesh per bone, each measured in the shared model space."""
+    global LITE
+    LITE = True
+    finish = kit._finish
+    kit._finish = globals()["_finish"] = lambda bm, n, mat, bevel, segments, smooth=True: finish(bm, n, mat, bevel, min(segments, 1), smooth)
+    reset()
+    mats()
+    parts = {}
+    for o in ALL[name]():
+        parts.setdefault(o.get("bone", "body"), []).append(o)
+    assert set(parts) == set(RIG[name]), set(parts) ^ set(RIG[name])
+    # limbs stand apart while baking so joints are not painted with each other's shadow; the rest shades itself in place
+    out, x = [], 3.0
+    for bone, obs in parts.items():
+        limb = bone.split("_")[0] in ("arm", "hand", "leg", "shin", "head", "mortar", "jaw")
+        out.append(group(bone, obs, (x if limb else 0, 0, 0)))
+        x += 2.0 if limb else 0
+        print(name, bone, sum(len(p.vertices) - 2 for p in out[-1].data.polygons), "tris", flush=True)
+    return out
+
+
+def joint(name, parts):
+    """Moves every part's origin to its joint and hangs it on its parent."""
+    by = {o.name: o for o in parts}
+    for b, (parent, at) in RIG[name].items():
+        by[b].data.transform(Matrix.Translation(-Vector(at)))
+        by[b].parent = by[parent] if parent else None
+        by[b].location = Vector(at) - (Vector(RIG[name][parent][1]) if parent else Vector())
+
+
 if __name__ == "__main__":
-    # kept out of public/ so players do not download models the game does not use yet
-    kit.OUT = os.path.join(ROOT, "art", "enemies")
     # one atlas each, so detail holds up when the camera zooms in
     draft, prev = args()
     picked = [a for a in sys.argv[1:] if a in ALL] or list(ALL)
+    if "--play" in sys.argv:
+        kit.OUT = os.path.join(kit.OUT, "enemies")
+        for n in [n for n in picked if n in RIG]:
+            bake(n, build_play(n), 1024, spp=8, emissive=True, margin=0.003, draft=draft, settle=lambda parts: joint(n, parts))
+        sys.exit()
+    # full detail models stay out of public/ so players do not download them
+    kit.OUT = os.path.join(ROOT, "art", "enemies")
     if prev:
         preview("enemies", build(picked), prev, cam=(2, -15, 8), look=(-0.2, 0, 1.1), fov=48, res=(1600, 700), spp=8)
     else:
