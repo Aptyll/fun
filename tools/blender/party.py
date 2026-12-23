@@ -3,6 +3,7 @@
 MEMBER holds the same numbers as `L` in src/party/frames.ts, in CSS pixels from the top left.
 Usage: party.py [--draft]            the frame
        party.py --faces DIR          the faces, from the pictures classes.py wrote to DIR
+       party.py --people             the faces of the adventurers: those of their class, in their own cloth (src/adventurers/cast.ts)
 """
 import os
 import sys
@@ -28,6 +29,26 @@ def faces(folder):
         Image.fromarray((rgb * 255).astype(np.uint8)).resize((size, size), Image.LANCZOS).save(f"{HUD}/face-{name}.webp", quality=86, method=6)
 
 
+def people():
+    import re
+    import numpy as np
+    from PIL import Image
+    cast = open(os.path.join(HUD, "..", "..", "src", "adventurers", "cast.ts")).read()
+    base = np.asarray(Image.open(f"{HUD}/face-emberblade.webp").convert("RGB")).astype(np.float32) / 255
+    r, g, b = base[..., 0], base[..., 1], base[..., 2]
+    red = np.clip((r - g - np.clip(g - b, 0, 1) * 2.2 - 0.05) / 0.16, 0, 1)[..., None]  # cloth is red all over; gold has more green than blue
+    folds = (r / np.median(r[red[..., 0] > 0.9]))[..., None]  # its light and shade
+    for name, cloth in re.findall(r"role\('(\w+)', \[[^]]*\], -?\d+, '#(\w{6})'", cast):
+        dye = np.array([int(cloth[i:i + 2], 16) for i in (0, 2, 4)], np.float32) / 255
+        dye = dye * (0.62 / max(dye.max(), 0.45)) ** 0.6  # small and in a dark ring, dark cloth needs more light
+        rgb = base * (1 - red) + np.clip(dye * folds ** 1.15, 0, 1) * red
+        Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8)).save(f"{HUD}/face-{name.lower()}.webp", quality=86, method=6)
+        print(name, "#" + cloth)
+
+
+if "--people" in sys.argv:
+    people()
+    sys.exit()
 if "--faces" in sys.argv:
     faces(sys.argv[sys.argv.index("--faces") + 1])
     sys.exit()

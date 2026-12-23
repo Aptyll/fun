@@ -8,6 +8,7 @@ import { block, heightAt } from '../world/layout';
 import { Echo } from './echo';
 import { Parts } from './parts';
 import { closest } from './route';
+import { giveGains } from './gains';
 import type { Errand, Here } from './quests';
 import { Rush } from './rush';
 
@@ -56,7 +57,7 @@ const GATES: { u: number; v: number }[] = [
 /** The drowned garden: open its three gates, in any order, so that the water kept here can go on to those who wait for it. */
 export function letItRun({ world, hero, fight, log, sparks, talk, pipe, fx }: Here): Errand {
   const p = log.of(ID), parts = new Parts(), echo = new Echo(pipe);
-  const step = (s: Step) => { p.step = s; log.save(); }, reward = () => hero.stats.set('quest:water', { add: { healthOnKill: 3 } });
+  const step = (s: Step) => { p.step = s; log.save(); giveGains(hero.stats, log); };
   const hester = new Folk(HESTER, ...STAND);
   world.solid.add(hester.root);
   fx.add(echo.group);
@@ -84,7 +85,7 @@ export function letItRun({ world, hero, fight, log, sparks, talk, pipe, fx }: He
     return gate;
   });
   let nearest: (typeof gates)[number] | undefined;
-  if (p.step === Step.Done) { hester.flame = 1; reward(); }
+  if (p.step === Step.Done) hester.flame = 1;
 
   drained.value = SUNK[next()];
   turning.value = p.step >= Step.Open ? 1 : 0;
@@ -93,7 +94,7 @@ export function letItRun({ world, hero, fight, log, sparks, talk, pipe, fx }: He
     news: () => p.step === Step.Unasked || p.step === Step.Open,
     begin() {
       if (p.step === Step.Open) return { lines: LINES.done, then: () => {
-        step(Step.Done); reward(); hester.cheer();
+        step(Step.Done); hester.cheer();
         hero.health.heal(hero.health.max);
         talk.say(hester, LINES.thanks, 'Every foe you beat gives you back 3 more health');
       } };

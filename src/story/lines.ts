@@ -3,13 +3,13 @@
 /** The opening scene, src/scenes/opening.ts. */
 export const OPENING = [
   'Every village on this road had a great lamp, to bring its people home.',
-  'One by one they were put out. The last to go dark was Hearthwick, nine days ago.',
-  'Light the lamp again, and they can find their way home.',
+  'One by one they were put out.',
+  'The last to go dark was Hearthwick, nine days ago.',
+  'Light its lamp again, and its people can find their way home.',
 ];
 
-/** Shown the first time the hero reaches a place, by the map's `name`. */
+/** Shown the first time the hero reaches a place, by the map's `name`. Hearthwick has none: it is met in silence. */
 export const PLACES: Record<string, string> = {
-  Hearthwick: 'The first village on the Lamp Road. Forty people called it home, and every one of them left a lamp in the window.',
   Bellfrost: 'The bell here used to call people home. Nobody has rung it since the mist.',
   'Moonwater Gardens': 'These gardens once fed anyone who came. Then every terrace shut its gate, to save the water.',
   'Golden Reach': 'The last ship was safely away. It turned back for the ones left behind.',

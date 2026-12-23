@@ -3,7 +3,8 @@ import { DIFFICULTY } from '../game/difficulty';
 import type { Blow, Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
-import { type Arena, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
+import { damp, wrap } from '../game/ease';
+import { type Arena, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const FLOEGUARD: Nature = {
   kind: 'floeguard', surface: 'ice', health: 135, damage: 42, radius: 0.85, height: 2.1, weight: 4.5, scale: 1.12, nimble: 3.5, turning: 1.9, menace: 0.55, balance: { size: 5.5, opens: 2, gain: 1 },

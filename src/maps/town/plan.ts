@@ -1,9 +1,11 @@
+import * as THREE from 'three';
 import type { CanyonPlan } from '../../world/canyon';
+import { type Causeway, deck } from '../../world/causeway';
 import type { Lamp } from '../../world/dress';
 import { type Layout, type P2, smooth } from '../../world/layout';
-import { along, type SunPool } from '../../world/light';
+import { along, type GlowPool, type SunPool } from '../../world/light';
 import type { Haunt } from '../../social/haunts';
-import { CUES } from '../../village/cues';
+import type { Cues } from '../../village/cues';
 import type { Home, VillageDef } from '../../village/plan';
 import marks from './marks.json';
 
@@ -16,8 +18,8 @@ export const SQUARE = { x: 0, z: 0, r: 7.5 };
 export const FIRE = { x: 4.7, z: 4.3 };
 /** Room for a caravan's wagon, 7 by 5 m, kept free of everything else. */
 export const WAGON = { x: -14.2, z: 3.4, heading: Math.PI / 2 };
-/** Where the road meets the cliff. `heading` points out of the town. */
-export const CROSSINGS = [{ to: 'autumn', x: 0, z: 31, heading: 0 }, { to: 'bellfrost', x: 9, z: -26.4, heading: Math.PI }];
+/** Bridges, where a road meets the cliff. `heading` points out of the town. The south one leads to the Gatewarden's gate, the north one to Bellfrost. */
+export const CROSSINGS = { autumn: { x: 0, z: 31, heading: 0 }, bellfrost: { x: 9, z: -26.4, heading: Math.PI } } satisfies Record<string, Causeway>;
 
 type V3 = [number, number, number];
 /** A house, standing on the middle of its floor. Everything but x and z is in its own metres: +z is its front. */
@@ -80,19 +82,21 @@ export function trodden(x: number, z: number): number {
 export const FORGE = { x: 16.1, z: 8.6, ry: -0.08 };
 /** Before the forge, so that whoever works at it faces the street. */
 export const ANVIL = { x: at(FORGE, 1.9, 2.0)[0], z: at(FORGE, 1.9, 2.0)[1], ry: FORGE.ry };
-export const WELL = { x: -5.6, z: 4.5, ry: 0.3 };
+export const WELL = { x: -7.6, z: 2.9, ry: 0.3 }; // clear of the beam that carries the foxes' sign, which bleached its roof at night
 export const BOARD = { x: -3.9, z: 19.2, ry: 0.12 };
 export const POSTBOX = { x: 3.3, z: 17.4, ry: -0.4 };
 /** Market stalls. Whoever sells stands behind the counter, at -z. */
 export const STALLS = [{ k: 0, x: -5.6, z: 23.4, ry: 0.28 }, { k: 1, x: 9.8, z: 5.4, ry: -0.16 }, { k: 2, x: 5.5, z: 23.2, ry: -0.2 }];
 /** Benches seat two and are looked at from the front, except those by the fire. */
-export const BENCHES = [{ x: -6.6, z: 19.6, ry: 0.3 }, { x: -7.9, z: 2.2, ry: 1.2 }, { x: -22, z: -4.8, ry: 0.1 }, { x: 25.4, z: 2.6, ry: -0.2 }];
+export const BENCHES = [{ x: -6.6, z: 19.6, ry: 0.3 }, { x: -9.9, z: 4.7, ry: 0.9 }, { x: -22, z: -4.8, ry: 0.1 }, { x: 25.4, z: 2.6, ry: -0.2 }];
 export const TABLES = [{ x: -10, z: -2.7, ry: 0.4 }];
 /** The long table laid for forty, bent round the great lamp from north to west so that everybody can see it. Angles in degrees from east over north, as in tools/blender/supper.py. */
 export const SUPPER = { from: 78, to: 172, benches: [5.13, 7.11], r: 6.12, seats: 20 };
 const round = (r: number, a: number): P2 => [r * Math.cos((a * Math.PI) / 180), -r * Math.sin((a * Math.PI) / 180)];
 /** Every metre or so along the table and its benches, to keep the hero out. */
 export const SUPPER_BLOCKS: P2[] = [...SUPPER.benches, SUPPER.r].flatMap((r) => { const n = Math.ceil((r * (SUPPER.to - SUPPER.from) * Math.PI) / 180 / 0.75); return Array.from({ length: n + 1 }, (_, i) => round(r, SUPPER.from + 1.5 + ((SUPPER.to - SUPPER.from - 3) * i) / n)); });
+/** The crate beside that fire on which Nell kneads: `ry` points from her to the flames, so they light her face. `h` is its height. */
+export const TROUGH = { x: 4.12, z: 2.55, ry: 0.31, h: 0.47 };
 export const LOGS = [0.35, 2.5, 4.5].map((a) => ({ x: FIRE.x + Math.sin(a) * 1.75, z: FIRE.z + Math.cos(a) * 1.75, ry: a }));
 
 /** Level ground under every house, and the rise the chapel stands on. */
@@ -120,7 +124,7 @@ export const LAYOUT: Layout = {
     { w: 1.7, pts: [[13, 2.2], [15.6, 7], [19.4, 11.4], [25, 11]] },
     ...HOLDS.map((h) => ({ w: 1.7, pts: [at(h, 0, -h.d / 2), at(h, 0, h.d / 2), at(h, 0, Math.hypot(h.x, h.z) - 6)] })),
   ],
-  relief,
+  relief, ledges: Object.values(CROSSINGS).map(deck),
 };
 
 /** Real lights: by the inn's porch, over the anvil and at the storehouse. */
@@ -138,6 +142,11 @@ export const SUN_POOLS: SunPool[] = [
   ...HOLDS.flatMap((h): SunPool[] => [[...at(h, 0, h.d / 2 + 1.5), 3.6, 0.9], [...at(h, 0, -h.d / 2 - PICTURE / 2), 3.6, 0.7]]),
   ...along([[[8, 1.4], [28, 0]], [[-6, 0], [-22, -2.6]]], 3, 0.6),
 ];
+
+/** What the open rooms throw out onto the ground before them: the fire's colour, brightest at the sill. */
+export const ROOM_LIGHT: GlowPool[] = HOLDS.filter((h) => h.id !== 'unfinished').flatMap((h): GlowPool[] => [
+  [...at(h, h.warm * 2.5, 0.5), 4.4, new THREE.Color(1.0, 0.41, 0.12).multiplyScalar(6.5)], [...at(h, h.warm * -1.8, 0), 2.6, new THREE.Color(1.0, 0.42, 0.13).multiplyScalar(3)],
+]);
 
 const SOUTH = 0, seat = (b: { x: number; z: number; ry: number }, x: number, z: number, kind: Haunt['kind'], turn = 0): Haunt => { const [px, pz] = at(b, x, z); return { x: px, z: pz, heading: b.ry + turn, kind }; };
 const towards = (x: number, z: number, [tx, tz]: P2, kind: Haunt['kind']): Haunt => ({ x, z, heading: Math.atan2(tx - x, tz - z), kind });
@@ -173,7 +182,9 @@ const homes: Home[] = [
 ];
 /** Height of the flame in the great lamp. */
 export const FLAME = 5.55;
-export const VILLAGE: VillageDef = { lamp: [0, FLAME, 0], near: 3.4, first: 'loaf', homes, cues: { ...CUES, signs: [['loaf', 10.5], ['kettle', 12], ['foxes', 13.5], ['hare', 22], ['unfinished', 24]] } };
+/** First its own house, then three signs, then nothing for six seconds, then a lantern on the road. src/scenes/homecoming.ts films it. */
+export const CUES: Cues = { catch: 7, front: [[7, 0], [9, 1], [25, 1], [32, 1.3], [63, 1.34], [81, 2]], signs: [['loaf', 10], ['kettle', 11.3], ['foxes', 13.2], ['hare', 22], ['unfinished', 24]], doors: 33, end: 63 };
+export const VILLAGE: VillageDef = { lamp: [0, FLAME, 0], near: 3.4, first: 'loaf', homes, cues: CUES, stands: { barnaby: [-2.9, 3.6, 0.4] } };
 
 export const CRAGS: CanyonPlan['crags'] = [
   { k: 'crag1', x: -9, y: -16, z: -54, ry: 0.15 }, { k: 'crag2', x: 58, y: -8, z: -22, ry: 0.5 }, { k: 'crag1', x: -46, y: -12, z: -46, ry: 2.7 }, { k: 'crag0', x: -58, y: -9, z: -6, ry: 0.5 },

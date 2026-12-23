@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { toward } from './actors';
 import { say } from './say';
 import type { Script } from './stage';
@@ -42,8 +43,9 @@ export const example: Script = ({ me, cast }) => {
       [hello.t - 0.6, () => me.face(facing)],
       [listens + 0.5, () => me.gesture('nod')],
       [ask.t - 0.6, () => me.mood('worried')],
-      [answers + 0.3, () => me.gesture('shake')],
-      [answers + 1.9, () => { me.mood('glad'); me.gesture('heart', { hold: 1 }); }],
+      [answers - 0.3, () => me.glance(new Vector3(spot.x, me.pos.y, spot.z).lerp(barnaby.pos, 0.4))], // looks down to think it over
+      [answers + 0.7, () => { me.glance(null); me.gesture('shake'); }],
+      [answers + 2.1, () => { me.mood('glad'); me.gesture('heart', { hold: 1 }); }],
       [well.end - 1, () => barnaby.gesture('nod')],
     ],
     marks: [[me, spot.x, spot.z, facing]],

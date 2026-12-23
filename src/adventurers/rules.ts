@@ -8,5 +8,7 @@ export const RULES = {
   /** Share of health they get up with. */ risen: 0.6,
   /** Metres a second: strolling, on their way, catching up with the one they follow. */ stroll: 2.1, walk: 3.7, run: 6.6, haste: 8,
   /** Levels between them and the hero beyond which they would rather not travel together. */ apart: 6,
+  /** Fights won side by side before someone asks to come along, metres they stand from the hero then, and seconds before anybody asks again. */ fights: 2, asking: 9, between: 600,
+  /** Seconds before they react to a marked place on the ground. */ react: 0.35,
   /** Seconds they do not ask again after no answer, and after a no. */ ignored: 900, declined: 1800,
 } as const;

@@ -7,6 +7,7 @@ import { type Light, PropGlow, Shine } from '../props/glow';
 import { block, heightAt, type P2 } from '../world/layout';
 import { Parts } from './parts';
 import { closest } from './route';
+import { giveGains } from './gains';
 import type { Errand, Here } from './quests';
 import { Trail } from './trail';
 import { Walker } from './walker';
@@ -63,7 +64,7 @@ const LANDED: { by: P2; home: P2; tint: string; shape: 0 | 1 | 2 }[] = [
 /** The stranded crew: bring back what the launch is missing, then give it enough of your own flame for one more flight. */
 export function oneMoreFlight({ world, hero, fight, log, sparks, talk, pipe, fx, combat }: Here): Errand {
   const p = log.of(ID), parts = new Parts(), glow = new PropGlow(pipe);
-  const step = (s: Step) => { p.step = s; log.save(); }, reward = () => hero.stats.set('quest:ship', { more: { moveSpeed: 0.06 } });
+  const step = (s: Step) => { p.step = s; log.save(); giveGains(hero.stats, log); };
   const tamsin = new Folk(TAMSIN, ...STAND);
   world.solid.add(tamsin.root);
   fx.add(glow.mesh);
@@ -122,7 +123,7 @@ export function oneMoreFlight({ world, hero, fight, log, sparks, talk, pipe, fx,
   const saved = LANDED.map((l) => new Walker(parts, world.solid, glow, l.shape, new THREE.Color(l.tint)));
   const face = ([x, z]: P2) => Math.atan2(tamsin.pos.x - x, tamsin.pos.z - z);
   if (p.step >= Step.Back) saved.forEach((w, i) => w.stand(...LANDED[i].home, face(LANDED[i].home), true));
-  if (p.step === Step.Done) { tamsin.flame = 1; reward(); }
+  if (p.step === Step.Done) tamsin.flame = 1;
 
   let trip = -1, drain = 0; // seconds since the flame was given; -1 while the launch rests
   const far = new THREE.Vector3(30, 15, -26), smooth = (k: number) => k * k * (3 - 2 * k);
@@ -142,7 +143,7 @@ export function oneMoreFlight({ world, hero, fight, log, sparks, talk, pipe, fx,
     begin() {
       if (trip >= 0) return { lines: ['Watch, watch, watch!'] };
       if (p.step === Step.Back) return { lines: LINES.back, then: () => {
-        step(Step.Done); reward(); tamsin.cheer();
+        step(Step.Done); tamsin.cheer();
         hero.health.heal(hero.health.max);
         talk.say(tamsin, LINES.thanks, 'You move a little faster');
       } };

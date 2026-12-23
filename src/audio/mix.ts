@@ -28,6 +28,7 @@ const PLACES: Record<string, Place> = {
   'ui.upgrade': { rank: 4 },
   'puzzle.': { rank: 3 },
   'wake.': { rank: 4 }, // a village and its great lamp
+  'dough.': { rank: 3 }, 'knock.': { rank: 3 }, // in the dark, before it wakes
   'boss.': { rank: 3, most: 5, fight: true },
   'boss.step': { rank: 1, trim: -3, most: 2 },
   'hit.': { rank: 2, most: 5, fight: true },

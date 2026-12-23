@@ -1,21 +1,20 @@
 import * as THREE from 'three';
 import type { Hit, Prey } from '../../game/combat';
 import { DIFFICULTY } from '../../game/difficulty';
-import { floorAt, glide } from '../../game/ground';
+import { floorAt } from '../../game/ground';
 import { Health } from '../../game/health';
 import { at as garden, POOLS, waterLevel } from '../../maps/moonwater/plan';
 import { dryStone, flood, floodAt, reflectIn, STONES } from '../../maps/moonwater/flood';
 import { found } from '../../props/found';
 import { type Light, PropGlow, Shine } from '../../props/glow';
 import { BossBar } from '../../ui/bossbar';
-import { kit } from '../../world/assets';
 import type { Rarity } from '../../world/combatfx';
-import { url } from '../../world/files';
 import { BLOCKERS } from '../../world/layout';
 import type { Telegraph } from '../../world/telegraph';
-import { Boss, damp, type Stage } from '../boss';
+import { damp, wrap } from '../../game/ease';
+import { Boss, machine, type Stage } from '../boss';
 import type { Pose } from '../keys';
-import { GOLD, type Joints, PINK, wrap } from '../puppet';
+import { GOLD, PINK } from '../puppet';
 import { Blossom } from './blossom';
 import { BILL, HeronBody } from './body';
 import { AT, blank, BLOW, type ClipName, CLIPS, FOUNT, GUARD, SLEEP } from './poses';
@@ -43,11 +42,9 @@ export class Heron extends Boss<ClipName> {
   readonly health = new Health(HEALTH);
   heading = home.heading;
   state: State = 'asleep';
-  private marvelled = false; private told = false;
-  /** Throws its rewards. The scene of its freeing keeps them back until it is over, so their light does not cover it. */
-  give: (() => void) | null = null;
+  private marvelled = false;
   readonly scenes = { meet: () => meeting(this), free: () => parting(this) };
-  protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
+  protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly place = PLACE; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
   protected bar = new BossBar(NAME, this.health, PARTS, this.balance);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
   /** Water is on its way to be struck, and the hero should be on a stone by `end`. Read by tools/bossbot.mjs. */
@@ -58,8 +55,8 @@ export class Heron extends Boss<ClipName> {
   private tide = 0; private pace = 0.2;
   private wetFor = 0; private dryFor = 0; private sinceSurge = 0;
   private open_ = false; private aloft = false; private aiming: { yaw: number; pitch: number } | null = null;
-  private rest = 0; private closing = 0; private hugged = 0; private away = 0; private lastMove = ''; private again = 0; private drunk = 0;
-  private shake = 0; private wary = false; private gone = false; private walking = false; private pouring = 0; private done = false;
+  private drunk = 0;
+  private walking = false; private pouring = 0; private done = false;
   private block = { x: 0, z: 0, r: 0.9 };
 
   private constructor(s: Stage, private body: HeronBody) {
@@ -84,10 +81,7 @@ export class Heron extends Boss<ClipName> {
 
   /** Downloads the machine and puts it at its post. */
   static async arrive(stage: Stage) {
-    const [k, j] = await Promise.all([
-      kit('heron', { hero: true, rim: 0.45, color: 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.15)); diffuseColor.rgb *= 1.0 - 0.9*texture2D(emissiveMap, vEmissiveMapUv).r;' }), // the light's own colour only, no white paint under it
-      fetch(url('models/heron.json')).then((r) => r.json() as Promise<Joints>),
-    ]);
+    const [k, j] = await machine('heron', 0.45, 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.15)); ');
     return new Heron(stage, new HeronBody(k, j));
   }
 
@@ -96,7 +90,7 @@ export class Heron extends Boss<ClipName> {
   /** Bill stuck, drinking or choking: the moment to strike. */
   get open() { return this.open_; }
   get armour() { return this.open_ ? ARMOUR.open : ARMOUR.usual; }
-  get safe() { return this.state === 'shift' || this.state === 'leave' || this.state === 'meet' || this.aloft; }
+  get safe() { return super.safe || this.aloft; }
   /** For tools/checks/heron.mjs: the stones to stand on, the middle of the court, and how the water stands. */
   get stones() { return STONES; }
   get middle() { return arena; }
@@ -104,7 +98,6 @@ export class Heron extends Boss<ClipName> {
   get flooded() { return this.tide > 0 && this.level > this.tide - 0.01; }
   /** Set free and pouring for good. */
   get fountain() { return this.pouring > 0; }
-  get fighting() { return this.state !== 'asleep' && this.state !== 'meet' && this.state !== 'leave' && this.state !== 'calm'; }
 
   protected get helpless() { return this.act?.name === 'choke' || this.act?.name === 'stuck'; }
 
@@ -112,10 +105,7 @@ export class Heron extends Boss<ClipName> {
     this.body.glow.flash = this.open_ ? 1 : 0.6;
     this.shake = Math.max(this.shake, 0.5);
     if (rnd() < 0.5) for (let i = 0; i < 5; i++) this.spray.drop(hit.at, V((rnd() - 0.5) * 3, 1 + rnd() * 2.5, (rnd() - 0.5) * 3), 0.7, this.time); // it leaks a little
-    if (hit.fatal) return this.soften();
-    if (this.state === 'asleep') return this.greet();
-    if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) return this.shift();
-    if (hit.broke) return this.topple();
+    if (this.stagger(hit)) return;
     if (this.act?.name === 'drink') { this.drunk += hit.lost; if (this.drunk > this.health.max * DRINK.choke) this.choke(); }
   }
 
@@ -306,9 +296,6 @@ export class Heron extends Boss<ClipName> {
 
   // ------------------------------------------------------------ the course of the fight
 
-  /** The hero has come close: the first time they meet, later it only wakes. */
-  private greet() { if (!this.s.perform?.('boss/heron/meet', this.scenes.meet())) this.wake(); }
-
   /** For the scene of the first meeting: it plays its part and nothing can hurt it. */
   meet() { this.state = 'meet'; this.play('meet'); }
 
@@ -331,7 +318,7 @@ export class Heron extends Boss<ClipName> {
   }
 
   /** The next part begins: some of what it kept escapes to the hero, and it floods the court. */
-  private shift() {
+  protected shift() {
     this.drop();
     this.part++;
     this.state = 'shift';
@@ -341,7 +328,7 @@ export class Heron extends Boss<ClipName> {
       cues: [[BLOW.burst, () => {
         const { hero, fx } = this.s;
         this.wade(this.at(0, 0.4), 2.6); fx.billow(this.pos, 3, 16); fx.jolt(V(0, -1.8, 0.6)); this.shake = 1; this.tell('blow', 'burst', this.pos);
-        for (const p of this.prey) if (this.near(this.pos, p) < 5) this.blow('gust', 0, 11, 1, p);
+        this.gust();
         hero.health.heal(MERCY);
         fx.stream(this.body.point('body'), hero.pos.clone().setY(hero.pos.y + 1.1), MOON);
         fx.burst(hero.pos.clone().setY(hero.pos.y + 1), MOON, 0.7, hero.pos.y);
@@ -351,8 +338,8 @@ export class Heron extends Boss<ClipName> {
   }
 
   /** Beaten. The Glare goes out of its water; it walks into the pool and remembers what it was made for. */
-  private soften() {
-    const { owe, fx } = this.s;
+  protected soften() {
+    const { fx } = this.s;
     this.drop();
     this.state = 'calm'; this.shake = 1; this.tide = 0; this.pace = 0.07;
     this.tell('calm');
@@ -362,12 +349,11 @@ export class Heron extends Boss<ClipName> {
     this.play('soften', { then: () => { this.walking = true; } }, 0.1);
     this.after(1.6, () => this.bar.say(LINES.calm, this.time, 3.6));
     const drops: Rarity[] = ['legendary', 'rare', 'rare', 'magic', 'magic', 'common'];
-    const throws = owe(drops, REWARD); // stored together with the victory, so closing the game now costs neither and gives neither twice
-    found.add(FREED);
-    this.give = () => { this.give = null; drops.forEach((_, i) => this.after(i * 0.16, () => {
-      const a = home.heading - 1.1 + i * 0.44, d = 2.6 + (i % 2) * 1.2, at = V(arena.x + Math.sin(a) * d, 0, arena.z + Math.cos(a) * d); // on open ground, away from the pool
-      throws[i](this.body.point('body', 0, 0.4, 0.6), at.setY(floorAt(at.x, at.z) + 0.05));
-    })); };
+    const pay = this.reward(drops, REWARD, () => this.body.point('body', 0, 0.4, 0.6), (i) => {
+      const a = home.heading - 1.1 + i * 0.44, d = 2.6 + (i % 2) * 1.2;
+      return V(arena.x + Math.sin(a) * d, 0, arena.z + Math.cos(a) * d); // on open ground, away from the pool
+    });
+    this.give = () => { this.give = null; pay(); };
     if (!this.s.perform?.('boss/heron/free', this.scenes.free())) this.after(1.4, () => this.give?.());
   }
 
@@ -383,12 +369,7 @@ export class Heron extends Boss<ClipName> {
   }
 
   /** The wick of the village lamp goes to the hero, as a small light. */
-  handOver() {
-    const { fx, hero } = this.s, to = hero.pos.clone().setY(hero.pos.y + 1.1);
-    this.told = true;
-    fx.stream(this.body.point('head', 0, 0, 1), to, GOLD);
-    this.after(0.7, () => fx.burst(to, GOLD, 0.6, hero.pos.y));
-  }
+  handOver() { this.passWick(this.body.point('head', 0, 0, 1)); }
 
   private finish() {
     this.done = true;
@@ -437,54 +418,41 @@ export class Heron extends Boss<ClipName> {
     else if (this.hugged > 3.4) { pick = this.part && this.lastMove !== 'dive' && rnd() < 0.5 ? 'dive' : 'beat'; this.hugged = 0; }
     else {
       const fits: Record<MoveName, boolean> = { stab: d < 6 && Math.abs(off) < 0.5, beat: d < 4.4 && Math.abs(off) < 1, jet: d > 2, dive: true, pour: false, surge: false, drink: false };
-      const all = (Object.entries(P.moves) as [MoveName, number][]).filter(([m]) => fits[m] && !(m === this.lastMove && (this.again > 0 || m !== 'stab')));
-      if (all.length && (d < 6 || this.closing > 0.8)) { let r = rnd() * all.reduce((n, [, w]) => n + w, 0); pick = all.find(([, w]) => (r -= w) <= 0)?.[0] ?? all[0][0]; }
+      const all = this.options(P.moves, fits, 'stab');
+      if (all.length && (d < 6 || this.closing > 0.8)) pick = this.weigh(all);
     }
     if (pick) this.begin(pick);
   }
 
   /** Starts a move now. Also used by tools/boss.mjs to look at one move at a time. */
   begin(m: MoveName) {
-    this.spent();
-    this.again = m === this.lastMove ? this.again + 1 : 0;
-    this.lastMove = m; this.closing = 0; this.vel.set(0, 0, 0);
-    this.state = 'move';
+    this.chose(m);
     this.tell('warn', m === 'dive' ? 'fly' : m);
     this[m]();
   }
 
   update(dt: number, t: number) {
     if (this.gone) return;
-    const { hero } = this.s, { body, spray } = this, far = this.near(this.pos), seen = far < 38;
+    const { body, spray } = this, far = this.near(this.pos), seen = far < 38;
     this.time = t;
     body.mesh.visible = this.glow.mesh.visible = spray.group.visible = seen;
     if (far > 44 && (this.state === 'asleep' || this.done)) return;
     this.aiming = null;
     this.runLater(t);
 
-    if (this.state === 'asleep') {
-      if (far > PLACE.wake + 2) this.wary = false;
-      if (!this.wary && far < PLACE.wake && !hero.down) this.greet();
-    } else if (this.state === 'ready') this.think(dt);
+    if (this.state === 'asleep') this.listen(far);
+    else if (this.state === 'ready') this.think(dt);
     else if (this.state === 'leave' || this.walking) {
-      const to = this.walking ? rested : home;
-      if (Math.hypot(this.pos.x - to.x, this.pos.z - to.z) > 0.25) { this.walk(dt, to, 2.2); this.turn(dt, to, 2.6); }
-      else {
-        this.vel.set(0, 0, 0);
-        const d = wrap(to.heading - this.heading);
-        this.heading += clamp(d, -1.8 * dt, 1.8 * dt);
-        if (Math.abs(d) < 0.03) { if (this.walking) this.settle(); else { this.state = 'asleep'; this.wary = true; this.ease(1.4); } }
-      }
+      if (this.goTo(dt, this.walking ? rested : home, { walk: 2.2, turn: 2.6 }) === 'there') { if (this.walking) this.settle(); else this.doze(1.4); }
     }
     if (this.fighting) {
-      this.away = Math.hypot(hero.pos.x - arena.x, hero.pos.z - arena.z) > PLACE.leash || hero.health.dead ? this.away + dt : 0;
       this.remark(LINES.fell);
-      if (this.away > 1.2) this.leave();
+      if (this.left(dt)) this.leave();
     }
     if (this.act?.name === 'drink' && this.open_) this.health.heal(Math.max(0, Math.min(this.health.max * DRINK.heal * dt, this.health.max * (PARTS[this.part - 1] ?? 1) - this.health.current))); // never back into the part before
     this.chase?.();
     this.spread(DAMAGE.wave);
-    if (!this.aloft) this.part_(dt);
+    if (!this.aloft && this.state !== 'asleep' && !this.done) this.nudge(dt, 0.75); // nobody can stand between its legs
 
     // --- the tide
     const { level, struck } = flood, wet = this.tide > 0;
@@ -498,7 +466,7 @@ export class Heron extends Boss<ClipName> {
     if (this.act) {
       const a = this.advance(dt, this.act);
       if (a) {
-        if (this.state !== 'calm') { this.open_ = false; this.ease(0.35); this.state = 'ready'; this.rest = PLAN[this.part].rest * (0.8 + rnd() * 0.4); }
+        if (this.state !== 'calm') { this.open_ = false; this.recover(0.35, PLAN[this.part].rest); }
         a.then?.();
       }
     } else if (!this.hanging) want.set(this.state === 'asleep' ? SLEEP : this.state === 'calm' && this.done ? FOUNT : GUARD);
@@ -538,21 +506,11 @@ export class Heron extends Boss<ClipName> {
     this.bar.update(dt, t);
   }
 
-  /** Nobody can stand between its legs: it moves them aside gently. */
-  private part_(dt: number) {
-    const { hero } = this.s, x = hero.pos.x - this.pos.x, z = hero.pos.z - this.pos.z, d = Math.hypot(x, z);
-    if (this.state !== 'asleep' && !this.done && d < 0.75 && d > 0.01) glide(hero.pos, (x / d) * 3 * dt, (z / d) * 3 * dt, hero.radius);
-  }
-
   /** Takes it off the map. */
   dispose() {
-    if (this.fighting) this.tell('reset');
-    this.gone = true;
+    this.retire(this.block);
     this.drop();
     flood.level.value = flood.struck.value = 0;
-    this.s.fight.remove(this);
-    const i = BLOCKERS.indexOf(this.block);
-    if (i >= 0) BLOCKERS.splice(i, 1);
     this.glow.dispose(); this.spray.dispose(); this.blossom.dispose();
     this.body.dispose();
     this.bar.dispose();

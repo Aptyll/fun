@@ -23,8 +23,11 @@ export class QuestLog {
 
   reached(id: string, step: number): boolean { return this.peek(id).step >= step; }
 
-  /** Whether the main quest of a map is finished, whichever map is being played. */
-  restored(map: string): boolean { const m = MAIN[map]; return !!m && this.reached(...m); }
+  /** Whether the light is back in a land, whichever map is being played. Hearthwick's lamp also lights the road that leads to it, across the Amber Cliffs. */
+  restored(map: string): boolean {
+    const m = MAIN[map];
+    return this.reached(`village:${map}`, 1) || (!!m && this.reached(...m)) || (map === 'autumn' && this.reached('village:hearthwick', 1));
+  }
 
   save() { write('quests', { version: 1, all: this.all }); }
 

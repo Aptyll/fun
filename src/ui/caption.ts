@@ -36,6 +36,13 @@ export class Caption {
     if (PLACES[map]) this.once(map, [PLACES[map]]);
   }
 
+  /** Call when the hero leaves a map: its lines make no sense on the next one. Those not shown yet wait for the next visit. */
+  leave() {
+    for (const { id } of this.queue) waiting.delete(id);
+    this.queue = this.queue.filter((l) => !l.id);
+    if (this.left > FADE) this.left = FADE;
+  }
+
   /** A line that is not part of the story and may come again. */
   say(line: string) { this.queue.push({ id: '', line }); }
 

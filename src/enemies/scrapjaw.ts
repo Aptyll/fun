@@ -3,7 +3,8 @@ import { DIFFICULTY } from '../game/difficulty';
 import { floorAt } from '../game/ground';
 import { settings } from '../game/settings';
 import { Feet, type Model } from './body';
-import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
+import { damp } from '../game/ease';
+import { type Arena, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const SCRAPJAW: Nature = {
   kind: 'scrapjaw', surface: 'metal', health: 150, damage: 14, radius: 0.85, height: 1.8, weight: 3.2, scale: 1, nimble: 4, turning: 4.5, menace: 0.5, balance: { size: 5, opens: 1.7 },

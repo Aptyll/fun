@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BARNABY, LINES } from '../folk/barnaby';
 import { Folk } from '../folk/folk';
 import { lampHead } from '../world/dress';
+import { giveGains } from './gains';
 import type { Errand, Here } from './quests';
 
 export const ID = 'road'; // name in the save
@@ -20,15 +21,14 @@ export function lightTheRoad({ world, hero, fight, log, sparks, talk }: Here): E
   let rest = left() ? EMBER : BURN; // the smaller lanterns off the road, which wake together once all four lamps burn
   let sharing = 0; // counts up while the lantern on his shell takes the flame
   const danger = () => fight.within('enemy', hero.pos, 9).some((f) => !(f as { asleep?: boolean }).asleep); // hidden ones do not count, or the light would give them away
-  const reward = () => hero.stats.set('quest:road', { add: { health: 20 } });
 
   /** From coals to a full flame. */
   const kindle = (i: number, v: number) => { world.flame[i].value = COALS + (1 - COALS) * v; };
   const own = world.lit.length - 1; // the last lantern is the hero's own: it never waits
   world.lit.forEach((l, i) => { if (i === own) return; l.value = i < heads.length ? smoulder(warm[i]) : rest; kindle(i, i < heads.length ? warm[i] : +!left()); });
-  if (p.step === Step.Done) { barnaby.flame = 1; reward(); }
+  if (p.step === Step.Done) barnaby.flame = 1;
 
-  const step = (s: Step) => { p.step = s; log.save(); };
+  const step = (s: Step) => { p.step = s; log.save(); giveGains(hero.stats, log); };
   talk.add({
     who: barnaby,
     news: () => p.step === Step.Unasked || (p.step === Step.Lighting && !left()),
@@ -74,7 +74,6 @@ export function lightTheRoad({ world, hero, fight, log, sparks, talk }: Here): E
         if (sharing > WARM) {
           sparks.burst(glass, t);
           barnaby.flame = 2.4;
-          reward();
           hero.health.heal(hero.health.max);
           step(Step.Done);
           talk.say(barnaby, LINES.thanks, 'Your health grows by 20');

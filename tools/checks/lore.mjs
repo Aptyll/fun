@@ -1,7 +1,7 @@
 // Things to find and read (docs/LORE.md): each can be reached, read and kept, none lies in a fight, and the book opens, turns and closes.
 export default {
   'everything to read can be reached, read, and stays in the book': async () => {
-    const { MAPS, layout: L } = places, { hero, quests, enemies, input, pagesFound } = fun, home = places.world.map.id, road = quests.log.of('road'), step = road.step, SAVED = 'fun.save.quests', saved = localStorage.getItem(SAVED), wrong = [];
+    const { MAPS, layout: L } = places, { hero, quests, enemies, input, pagesFound } = fun, home = places.world.map.id, road = quests.log.of('road'), step = road.step, village = quests.log.of('village:hearthwick'), burns = village.step, SAVED = 'fun.save.quests', saved = localStorage.getItem(SAVED), wrong = [];
     const book = () => document.querySelector('[data-screen="book"]:not([hidden])');
     /** Every spot a hero can walk to from where they arrive. */
     const walk = (from) => {
@@ -16,8 +16,8 @@ export default {
     };
     try {
       for (const lit of [false, true]) for (const [id, map] of Object.entries(MAPS).filter(([, m]) => m.traces)) {
-        road.step = lit ? 2 : 0;
-        localStorage.setItem(SAVED, JSON.stringify({ version: 1, all: { road } })); // the book reads what is saved
+        road.step = lit ? 2 : 0; village.step = lit ? 1 : 0; // without Hearthwick the road's own quest decides
+        localStorage.setItem(SAVED, JSON.stringify({ version: 1, all: { road, 'village:hearthwick': village } })); // the book reads what is saved
         await fun.travel(id);
         await quests.everyone();
         enemies.clear();
@@ -38,7 +38,7 @@ export default {
       }
     } finally {
       book()?.querySelector('[data-back]').click();
-      road.step = step;
+      road.step = step; village.step = burns;
       if (saved === null) localStorage.removeItem(SAVED); else localStorage.setItem(SAVED, saved);
       await fun.travel(home);
     }

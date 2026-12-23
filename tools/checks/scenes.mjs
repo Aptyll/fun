@@ -2,7 +2,8 @@
 /** In the page. Plays a scene without drawing it, skipping `at` seconds in (or never), and says what it left behind. */
 const play = async (name, at) => {
   const { fun } = window, { stage, hero, U, pipe, world, THREE } = fun, none = new THREE.Vector3(), key = () => dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })), root = document.documentElement;
-  const count = () => { let n = 0; for (const s of [fun.scene, world.glow]) s.traverse(() => n++); return n; }, before = count(), lamp = pipe.glows[0];
+  const all = (o) => (o.name === 'villagers' ? 0 : o.children.reduce((n, c) => n + all(c), 1)); // villagers take up and put down things all day
+  const count = () => all(fun.scene) + all(world.glow), before = count(), lamp = pipe.glows[0];
   if (name === 'opening') await fun.fetchHearth();
   const real = (window.realNow ??= performance.now.bind(performance)); window.late ??= 0;
   performance.now = () => real() + window.late;
@@ -37,9 +38,10 @@ const play = async (name, at) => {
   if (fun.input.paused) return 'The controls stayed off';
   if (root.dataset.scene !== undefined) return 'The health bar stayed hidden';
   if (hero.staged || hero.life !== 1) return 'The hero kept a pose or the glow of the scene';
+  if (hero.lids !== 1 || hero.gentle || hero.gaze.length()) return 'The eyes kept the look of the scene';
   if (hero.spared || pipe.lens.soft) return 'The hero stayed out of reach, or the picture blurred';
   if (fun.quests?.folk.some((f) => f.led)) return 'A villager still waits for the scene to tell them what to do';
-  if (U.uHush.value !== 1 || U.uThin.value !== 1 || !U.uFlameCol.value.r !== (name !== 'ending') || world.sky.touch || pipe.glows[0] !== lamp) return 'The light of the scene stayed on';
+  if (U.uHush.value !== 1 || U.uThin.value !== 1 || !U.uFlameCol.value.r !== (name !== 'ending') || hero.gentle !== 0 || U.uShade.value !== 0 || !hero.weapon.visible || world.sky.touch || pipe.glows[0] !== lamp) return 'The light of the scene stayed on';
   const left = count() - before; // the ending leaves its lamp and crystals standing, once
   if (left && !(name === 'ending' && at === undefined)) return `${left} things of the scene stayed in the world`;
   if (places.layout.edgeDist(hero.pos.x, hero.pos.z) < 1 || places.layout.BLOCKERS.some((b) => Math.hypot(hero.pos.x - b.x, hero.pos.z - b.z) < b.r + hero.radius)) return 'The hero ends inside something';
@@ -49,6 +51,7 @@ const play = async (name, at) => {
   return '';
 };
 const both = (name) => `(async () => { const play = ${play}; for (const at of [undefined, 1, 13, 24]) { const why = await play('${name}', '${name}' === 'ending' && at === 1 ? 6 : at); if (why) return (at === undefined ? 'Played through' : 'Skipped after ' + at + ' s') + ': ' + why; } return ''; })()`;
+const inHearthwick = (run) => `(async () => { const from = fun.world.map.id; await fun.travel('hearthwick'); const why = await ${run} || (fun.world.village.awake ? '' : 'The village did not wake'); await fun.travel(from); return why; })()`;
 /** The example is made of actors and framed shots only, so it stands for every scene made that way. */
 const acted = `(async () => {
   await fun.quests.everyone(); fun.quests.update(0.03, 5);
@@ -76,6 +79,7 @@ const inGlasswood = (run) => `(async () => { const from = fun.world.map.id; awai
 
 export default {
   'the opening can be watched or skipped': both('opening'),
+  'the lighting of Hearthwick\'s lamp can be watched or skipped': inHearthwick(both('homecoming')),
   'a scene made of actors can be watched or skipped': acted,
   'the ending can be watched or skipped': inGlasswood(both('ending')),
   'a late ending catches up with its music, and the hero still walks to the lamp': inGlasswood(`(async () => {

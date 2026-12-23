@@ -105,6 +105,10 @@ export class Villager {
   aside?: THREE.Vector3;
   /** Hears each blow, stitch or pull of whatever they work at, at the moment it lands. */
   onStrike?: () => void;
+  /** Doesn't wave, whatever they have to say. */
+  hushed = false;
+  /** One of those landed in this very update. */
+  struck = false;
   private act?: Playing; private last?: Playing & { w: number };
   private feels: Feeling = { ...MOODS.plain };
   private face = blank();
@@ -245,6 +249,9 @@ export class Villager {
     const [comes, waits] = this.def.height < who.def.height ? [this, who] : [who, this];
     waits.turnTowards(comes.pos); comes.held!.comes = true;
   }
+  private grasp = { L: { at: new THREE.Vector3(), k: 0, on: false }, R: { at: new THREE.Vector3(), k: 0, on: false } };
+  /** Reaches for a place in the world with one hand, or stops reaching. Call it again as the place moves. */
+  touch(hand: 'L' | 'R', at: THREE.Vector3 | null) { const g = this.grasp[hand]; g.on = !!at; if (at) g.at.copy(at); }
   /** Lets go. */
   release() { const h = this.held; if (!h || !h.to) return; h.to = 0; h.who.release(); }
   /** How far apart two people stand to hold each other. */
@@ -272,6 +279,7 @@ export class Villager {
 
   /** `eye` is who watches, usually the hero: far from them, less is worked out. Scenes leave it out. */
   update(dt: number, eye?: THREE.Vector3) {
+    this.struck = false;
     if (!this.root.visible) return;
     this.t += dt;
     this.settled = min(1, this.settled + dt / 0.55); // here and not where they are drawn: far away people get up too
@@ -282,7 +290,7 @@ export class Villager {
     const d = eye ? hypot(eye.x - this.pos.x, eye.z - this.pos.z) : 0;
     this.owed = min(0.1, this.owed + dt);
     if (d > FAR || (d > NEAR && this.seen++ % 2)) return;
-    if (eye && this.hail && !this.speaking && d > 3 && d < 15 && !this.act && this.t > this.waveAt) { this.gesture('wave'); this.waveAt = this.t + 5; }
+    if (eye && this.hail && !this.hushed && !this.speaking && d > 3 && d < 15 && !this.act && this.t > this.waveAt) { this.gesture('wave'); this.waveAt = this.t + 5; }
     this.show(this.owed, eye && d < 8 ? eye : undefined);
     this.owed = 0;
   }
@@ -399,7 +407,7 @@ export class Villager {
       j.w = clamp(j.w + (j.name === this.job ? dt : -dt) / 0.4, 0, 1);
       j.t += dt * (this.speaking && job.strike ? 0 : 1); // nobody hammers while they talk
       const now = (j.t / job.length) % 1, w = soft(j.w);
-      if (job.strike && j.w > 0.9 && (before <= now ? before < job.strike && now >= job.strike : now >= job.strike || before < job.strike)) this.onStrike?.();
+      if (job.strike && j.w > 0.9 && [job.strike].flat().some((at) => (before <= now ? before < at && now >= at : now >= at || before < at))) { this.struck = true; this.onStrike?.(); }
       this.play(p, { move: job, t: now * job.length }, w);
       this.shiver(p, job.shake, j.t, w * (this.speaking ? 0.2 : 1));
     }
@@ -447,11 +455,11 @@ export class Villager {
     const run = this.v / m.run;
     for (let i = 0; i < 2; i++) {
       this.flick[i] = max(0, this.flick[i] - dt * 4);
-      const tw = sin(this.flick[i] * PI * 2) * this.flick[i] * 0.30 * m.lively, back = F.ear + m.ears * 0.6 + run * 0.35;
+      const tw = sin(this.flick[i] * PI * 2) * this.flick[i] * 0.30 * m.lively, hang = m.ears * (1 - F.perk), back = F.ear + hang * 0.6 + run * 0.35;
       f.ears[i] = -back + tw * 0.6 + 0.02 * breath;
-      f.tips[i] = -back * 0.7 + tw + run * 0.16 * sin(this.phase * TAU * 2 - 0.9) * m.bounce + m.ears * 0.9;
+      f.tips[i] = -back * 0.7 + tw + run * 0.16 * sin(this.phase * TAU * 2 - 0.9) * m.bounce + hang * 0.9;
     }
-    f.splay = F.splay + m.ears * 0.15;
+    f.splay = F.splay + m.ears * (1 - F.perk) * 0.15;
 
     // ---- the tail follows late and wags when glad
     p.tail[0] += 0.05 * sin(still * 1.2) - run * 0.30 + F.slouch * 0.8 + 0.08 * run * sin(this.phase * TAU * 2);
@@ -570,7 +578,10 @@ export class Villager {
 
   private hug(p: Pose, dt: number) {
     const h = this.held, b = this.body!;
-    if (!h) { b.reach.L.share = b.reach.R.share = 0; return; }
+    if (!h) {
+      for (const n of ['L', 'R'] as const) { const g = this.grasp[n]; g.k = clamp(g.k + (g.on ? dt : -dt) / 0.45, 0, 1); b.reach[n].share = soft(g.k); b.reach[n].to.copy(g.at); }
+      return;
+    }
     if (h.to && !(h.near ||= hypot(h.who.pos.x - this.pos.x, h.who.pos.z - this.pos.z) < Villager.closeness(this, h.who) + 0.07)) {
       if (h.low) this.lay(p, OPEN, soft((h.open = min(1, (h.open ?? 0) + dt / 0.5))));
       return;

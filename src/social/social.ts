@@ -72,6 +72,7 @@ export class Social {
   private waiting: { at: number; run: () => void }[] = [];
   private asked: Person | null = null;
   private keep = false; private known = false;
+  private danger = () => false; // a fight is on: no menu over the heads of those who help
   private task = { at: new THREE.Vector3(), height: 1.9, label: () => (this.asked?.nameless ? 'A traveller' : this.asked?.name ?? ''), run: () => { if (this.asked) this.greet(this.asked); } };
 
   /** Once, when the game starts. `keep`: remember that the lantern was explained. */
@@ -85,6 +86,7 @@ export class Social {
     this.chat = new Chat((text) => this.typed(text), (on) => { o.input.reset(); if (on) this.body.stop(); });
     o.input.on('chat', () => this.chat.start());
     o.input.on('emotes', () => this.emotes());
+    if (o.talk) this.danger = () => o.talk!.danger?.() ?? false;
     if (o.talk) o.talk.passer = () => { if (this.asked) this.task.at.copy(this.asked.pos); return this.asked ? this.task : undefined; };
   }
 
@@ -208,7 +210,7 @@ export class Social {
     this.clock += dt;
     const due = this.waiting.filter((w) => w.at <= this.clock);
     if (due.length) { this.waiting = this.waiting.filter((w) => w.at > this.clock); for (const w of due) w.run(); }
-    this.asked = hidden || this.hero.down ? null : this.nearest(REACH);
+    this.asked = hidden || this.hero.down || this.danger() ? null : this.nearest(REACH);
     if (!hidden && !this.known) { const p = this.nearest(7); if (p) this.met(p); }
     this.plates.update(dt, this.you, this.asked, hidden);
     this.chat.update(dt, hidden);
@@ -218,6 +220,10 @@ export class Social {
   move(dt: number) { this.body.update(dt); }
   /** Sits the player on a bench or the ground. */
   sit(on: 'ground' | 'bench') { return this.body.play('sit', on); }
+  /** What the player's body is showing now, if anything. */
+  get showing() { return this.body.now; }
+  /** The player knocks at whatever they stand before. Says whether they could. */
+  knock() { return this.body.play('knock'); }
 }
 
 export const social = new Social();

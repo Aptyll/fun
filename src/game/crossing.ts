@@ -1,17 +1,28 @@
 import * as THREE from 'three';
+import { freedOf } from '../boss';
 import { MAPS } from '../maps';
 import type { MapDef } from '../maps/map';
+import { found } from '../props/found';
 import { type Causeway, deckAt, MIST, onDeck } from '../world/causeway';
 
-/** A way off this land on foot: the bridge, the land it leads to, and the bridge a walker comes out on there. */
-export interface Crossing { from: Causeway; to: MapDef; onto?: Causeway }
+/** A way off this land on foot: the bridge or gate, the land it leads to, and the bridge a walker comes out on there. */
+export interface Crossing { from: Causeway; to: MapDef; onto?: Causeway; /** The land being left. */ here: MapDef }
 
 /** The bridges a land has, and where they lead. */
-export const crossings = (m: MapDef): Crossing[] => Object.entries(m.roads ?? {}).map(([id, from]) => ({ from, to: MAPS[id], onto: MAPS[id].roads?.[m.id] }));
+export const crossings = (m: MapDef): Crossing[] => Object.entries(m.roads ?? {}).map(([id, from]) => ({ here: m, from, to: MAPS[id], onto: MAPS[id].roads?.[m.id] }));
+/** The way through this land's gate, if it leads into another land and not to the travel map. */
+export function beyond(m: MapDef): Crossing | null {
+  const { gate } = m, to = gate?.to && MAPS[gate.to];
+  return gate && to ? { here: m, from: gate, to, onto: to.roads?.[m.id] } : null;
+}
+
+/** Two steps in front of a gate, with the gate behind. */
+export const before = (g: Causeway) => ({ x: g.x + Math.sin(g.heading) * 2.4, z: g.z + Math.cos(g.heading) * 2.4, heading: g.heading });
 
 /** Where someone who crosses on foot appears, already on their way in. */
-export function landing({ to, onto }: Crossing) {
-  if (!onto) return to.arrive;
+export function landing({ here, to, onto }: Crossing) {
+  // through a gate they step out in front of it, unless its boss still holds it shut
+  if (!onto) return to.gate?.to === here.id && found.has(freedOf(to.id)) ? before(to.gate) : to.arrive;
   const [x, z] = onDeck(onto, MIST.from);
   return { x, z, heading: onto.heading + Math.PI };
 }

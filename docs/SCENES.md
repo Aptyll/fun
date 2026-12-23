@@ -4,7 +4,8 @@ Short scenes played in the game's own world, with its own hero and light. No vid
 
 | Scene | When | Length |
 | --- | --- | --- |
-| `opening.ts` | A new game, after Begin. One night Hearthwick and its great lamp go dark; in the morning Maren shares her light with the hero, and the dark village is shown as the goal | 28 s |
+| `opening.ts` | A new game, after Begin. One night Hearthwick and its great lamp go dark; in the morning Maren shares her light with the hero, sets the hood straight, and the dark village is shown as the goal | 31 s |
+| `homecoming.ts` | The hero lights Hearthwick's great lamp. Homes wake, lanterns come up the road, and Corin finds Posy | 63 s |
 | `ending.ts` | After the Great Snuffer. The hero gives its flame to the great lamp and goes dark. The lamps it lit shine back and wake it | 62 s |
 
 - The first key, click or button shows "Press again to skip", the second skips. The ending ignores both for its first 5 seconds, because
@@ -14,9 +15,12 @@ Short scenes played in the game's own world, with its own hero and light. No vid
 - Leaving Glasswood before the ending keeps it waiting: it starts when the hero comes near the great lamp.
 - After the ending the lamp stays lit, the four crystals stay and the glass stays warm, on later visits too.
 
-The opening brings its own models (`tools/blender/hearth.py`, `src/scenes/hearth.ts`): the laid table, Maren, and a Hearthwick made to be seen
-from far away. They are fetched while the title is on screen and freed afterwards. The night and the morning use the same picture of the
+The opening brings its own models (`src/scenes/hearth.ts`): the laid table (`tools/blender/hearth.py`) and Hearthwick with its real homes, made to be seen
+from far away (`tools/blender/hamlet.py`; run it again when a home changes its shape). They are fetched while the title is on screen and freed afterwards. The night and the morning use the same picture of the
 table, so keep the two shots alike. The night is a memory: the hero wakes in the light the player then plays in.
+
+Three things keep the time of the homecoming: the seconds at the top of `homecoming.ts`, `CUES` in `src/maps/town/plan.ts` (what the village does) and
+`MOMENTS` in `tools/music/the_lamp_is_lit.py` (the music). Change one, change all three. The seats at the table are the same as in the villagers' own evening.
 
 ## Making one
 `src/scenes/example.ts` shows everything below in 27 seconds: the hero walks up to Barnaby and they talk. Copy it. Players never see it.
@@ -75,14 +79,17 @@ What works:
 
 - Gestures: nod, shake, bow, wave, point, give, take, knock, raise, kneel, heart. They use the hero's left hand, so weapons never matter.
   `hold` keeps one at its height; the next gesture, or `gesture(null)`, ends it. `gesture` returns its length in seconds.
-- Moods: calm, glad, worried, sad, surprised. On the hero they show in the glow of the eyes and the way it stands.
+- Moods: calm, glad, worried, sad, surprised. On the hero they show in the shape and glow of the eyes and the way it stands.
+- The hero's eyes blink by themselves and reach what it looks at before the head does. `me.glance(someone or point)` moves the eyes alone, and
+  `me.shut = true` closes them. A glance away before an answer says a lot in a close shot.
 - Whoever speaks a line moves as somebody talking.
 - A hero who gets stuck walks through what is in the way after 0.7 s, so a scene never hangs. Plan a clear way all the same.
 - Barnaby, Ansel, Hester, Tamsin and Umber turn, look, talk, nod, shake and wave, but cannot walk: `walkTo` throws.
 - Anything else that moves goes into `frame(t)`: `hero.staged` for a pose of your own (`poses.ts`), `steer`, and `lights.ts` for flames and streams of light.
   Don't mix `hero.staged`, `hero.life` or `steer` with calls to `me` in one scene.
-- The hero's eyes: `hero.lids` (0 shut to 1 open), `hero.gaze` (-1 to 1, `x` towards the hero's left, `y` up) and `hero.gentle` (0 to 1, level and
-  round instead of slanted), apart from the glow in `hero.life`. Put them back in `end`. With `hero.staged` set the hero blinks only when the scene says so.
+- In a scene that sets `hero.staged` itself, the eyes are yours too: `hero.lids` (0 shut to 1 open), `hero.gaze` (-1 to 1, `x` towards the hero's
+  left, `y` up) and `hero.gentle` (0 to 1, level and round instead of slanted), apart from the glow in `hero.life`. The hero blinks only when the
+  scene says so. Put them back in `end`.
 
 ### Beginning, ending, skipping
 - `away` leaves the game's own view slowly, `home` returns to it, so play goes on without a cut. Without `away` the scene begins with a cut.

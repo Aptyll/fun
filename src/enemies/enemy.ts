@@ -51,7 +51,6 @@ export interface Rank { level: number; elite: boolean; power?: PowerName }
 
 const SHELTERED = 100; // armour: half of every blow gets through
 
-export { damp, wrap };
 export const ease = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
 const FEET = 0.45; // seconds of finding its feet again, which still count as open
 const DAZED = 0.4; // how fast one with light in its eyes still lives
@@ -218,7 +217,7 @@ export abstract class Enemy implements Fighter {
   protected toHero(out = T) { return out.subVectors(this.bait?.at ?? this.arena.hero.pos, this.pos).setY(0); }
 
   hurt(hit: Hit) {
-    this.body.flash.value = hit.quiet ? 0.16 : settings.calm || hit.lingering ? 0.25 : 0.6; // light that hits again and again would bleach it
+    this.body.flash.value = (hit.quiet ? 0.16 : settings.calm || hit.lingering ? 0.25 : 0.6) * Math.min(1, 1.3 / this.height); // light that hits again and again would bleach it, and so would as much light on a big body as on a small one
     this.voice.hurt(hit);
     if (this.taste.grudge && hit.from && !hit.lingering) { const on = this.arena.prey.find((p) => p === hit.from); if (on) { this.grudge = { on, until: this.arena.time + this.taste.grudge }; this.mind = 0; } }
     if (this.sheltered > 0.5 && !hit.lingering) this.arena.fx.impact(hit.at, { dir: hit.dir, surface: 'arcane', power: 0.5, floor: this.pos.y });

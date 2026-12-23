@@ -123,6 +123,9 @@ export class Talk {
   /** Adds something to do by hand. */
   offer(t: Task) { this.tasks.push(t); }
 
+  /** Whether such a line is to be read now. */
+  get calling() { return !!this.shout; }
+
   /** One line called out from any distance. It needs no answer and goes by itself; a conversation comes first. */
   call(who: Voice, line: string, seconds = 1.6 + line.length * 0.055) { this.shout = { who, line, left: seconds }; }
 

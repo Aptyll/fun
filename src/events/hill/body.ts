@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { type Joints, ONE, Puppet, wrap } from '../../boss/puppet';
+import { wrap } from '../../game/ease';
+import { type Joints, ONE, Puppet } from '../../boss/puppet';
 import { floorAt } from '../../game/ground';
 import type { Assets, Kit } from '../../world/assets';
 import { Builder, canopy, col, EMBER, grassMaterial, leaf, leafMaterial, type Pad, petalMaterial, tuft, UP } from '../../world/foliage';

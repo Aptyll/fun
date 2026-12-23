@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { Kit } from '../world/assets';
 import { floorAt } from '../game/ground';
 import { AT, type Pose } from './poses';
-import { type Joints, ONE, Puppet, wrap } from './puppet';
+import { wrap } from '../game/ease';
+import { type Joints, ONE, Puppet } from './puppet';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0);
 const sides = [['L', 1], ['R', -1]] as const;

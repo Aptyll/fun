@@ -5,7 +5,8 @@ import { floorAt } from '../game/ground';
 import type { Warning } from '../world/telegraph';
 import { type Beam, lightReach } from './beams';
 import type { Model } from './body';
-import { type Arena, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
+import { damp, wrap } from '../game/ease';
+import { type Arena, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const PRISMSNAIL: Nature = {
   kind: 'prismsnail', surface: 'arcane', health: 120, damage: 11, radius: 0.72, height: 1.7, weight: 3.4, scale: 1.12, nimble: 3, turning: 2.4, menace: 0.45, balance: { size: 6, opens: 1.6 },

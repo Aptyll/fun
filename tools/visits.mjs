@@ -115,11 +115,12 @@ export async function visits({ browser, serve, check, must }) {
     await first.close({ runBeforeUnload: false });
     const other = await visit('&class=wayfinder'), theirs = await owned(other);
     must(!theirs.items.length && !theirs.embers, `The other hero began with ${theirs.items.length} items and ${theirs.embers} embers`);
-    await other.evaluate(() => { fun.loot.gear.gain(3); fun.hero.forms.learn(150); fun.quests.log.of('road').found.push(0); fun.quests.log.save(); });
+    await other.evaluate(() => { fun.loot.gear.gain(3); fun.hero.forms.learn(150); fun.quests.log.of('road').found.push(0); fun.quests.log.of('bell').step = 4; fun.quests.log.save(); });
     must(await stored(other) === before, 'Playing the other hero changed the first one\'s gear');
     await other.close({ runBeforeUnload: false });
     const again = await visit('&class=wayfinder');
     must((await owned(again)).embers === 3 && await again.evaluate(() => fun.hero.forms.sparks === 1 && fun.quests.log.of('road').found.length === 1), 'The other hero\'s progress was not kept');
+    must(await again.evaluate(() => fun.hero.stats.sources.get('quest:bell')?.add?.armour === 10), 'What a quest gave in another land was missing after a reload');
     await again.close({ runBeforeUnload: false });
     const back = await visit(), now = await owned(back);
     must(JSON.stringify(now) === JSON.stringify(mine) && await back.evaluate(() => !fun.quests.log.of('road').found.length), 'The first hero did not come back as they were');
@@ -131,6 +132,48 @@ export async function visits({ browser, serve, check, must }) {
     const again = await visit(), now = await again.evaluate(() => ({ walk: fun.walk.now, level: fun.hero.forms.level, seconds: fun.clock.seconds, five: fun.clock.levels[5], packs: fun.fights().length > places.world.map.encounters.length }));
     must(now.walk === 3 && now.level >= 5 && now.seconds >= 5000 && now.five >= 5000 && now.packs, `It came back as ${JSON.stringify(now)}`);
     await again.close({ runBeforeUnload: false });
+  });
+  await check('a hero from before Hearthwick keeps everything, wakes where they always did, and can light its lamp', async () => {
+    const own = await browser.newContext({ viewport: { width: 320, height: 180 } });
+    await own.addInitScript(blind);
+    const open = async (query) => {
+      const page = await own.newPage();
+      page.setDefaultTimeout(90000);
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`http://127.0.0.1:${server.address().port}/?debug${query}`);
+      await page.waitForFunction(() => window.fun?.loot && document.querySelector('#veil')?.classList.contains('gone'), null, { timeout: 90000 });
+      return page;
+    };
+    const has = (page) => page.evaluate(() => { const { log } = fun.quests, { worn, bag, embers } = fun.loot.gear; return JSON.stringify({ embers, items: [...Object.values(worn), ...bag].map((i) => i.id).sort(), quests: ['road', 'bell'].map((q) => [log.of(q).step, log.of(q).found.length]), boss: fun.found.has('boss/gatewarden'), health: fun.hero.health.max, level: fun.hero.forms.level }); });
+    const old = await open('&play');
+    await old.evaluate(() => {
+      const { log } = fun.quests;
+      Object.assign(log.of('road'), { step: 2, found: [0, 1, 2, 3] }); log.of('bell').step = 4; log.save();
+      fun.loot.gear.gain(23); fun.hero.forms.learn(400); fun.found.add('boss/gatewarden'); localStorage.setItem('fun.settings', '{"quality":"low"}');
+    });
+    await old.reload();
+    await old.waitForFunction(() => window.fun?.loot && document.querySelector('#veil')?.classList.contains('gone'), null, { timeout: 90000 });
+    const before = await has(old);
+    await old.close({ runBeforeUnload: false });
+    const now = await open('&hearthwick');
+    must(await has(now) === before, `It was ${before}, and now it is ${await has(now)}`);
+    await now.evaluate(() => { [...document.querySelectorAll('[data-screen="title"] button')].find((b) => /^Continue/.test(b.textContent)).click(); });
+    await now.waitForFunction(() => !document.querySelector('[data-screen="title"]:not(.leaving)') && !fun.stage.on, null, { timeout: 60000 });
+    const x = await now.evaluate(() => fun.hero.pos.x);
+    must(x < 12, `They woke in the orchard, at ${x.toFixed(0)}`);
+    await now.close({ runBeforeUnload: false });
+    const there = await open('&hearthwick&map=hearthwick');
+    const story = await there.evaluate(async () => {
+      await fun.quests.everyone();
+      const { lamp } = fun.world.village;
+      if (fun.villages.villageLit('hearthwick')) return 'It burns although nobody lit it';
+      fun.hero.place(lamp.x + 1, lamp.z + 1, 0);
+      fun.quests.update(1 / 30, 1); fun.input.press('interact', 'desktop'); fun.input.release('interact');
+      return fun.villages.villageLit('hearthwick') ? '' : 'The lamp did not take the flame';
+    });
+    must(!story, story);
+    must(await has(there) === before, `Lighting it changed ${before} to ${await has(there)}`); // the health of the old road quest is the same gift
+    await own.close();
   });
   await check('no errors over several visits', () => must(!errors.length, [...new Set(errors)].slice(0, 5).join('\n          ')));
   await context.close();

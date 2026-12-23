@@ -6,6 +6,7 @@ import { sounds } from '../audio/sounds';
 import type { Pipeline } from '../render/pipeline';
 import { Marks } from './marks';
 import { CELLS, PAINT, PAINT_GLSL } from './paint';
+import { calmRoad, LASTS, shakeRoad } from './quake';
 import { Scars } from './scars';
 import { rng } from './layout';
 import { TouchFx, type TouchKind } from './touchfx';
@@ -578,6 +579,28 @@ export class CombatFx {
     this.light(out(0, 0, 0.6), c, 2.0 * glare, 0.5);
   }
 
+  /**
+   * The ground gives way under something enormous: it cracks for `reach` metres, the paving jumps and stays crooked, a low wall of dust rolls out,
+   * and stones and leaves jump. No fire and no glow: the colours of warnings and of the hero's own blows stay theirs.
+   */
+  quake(at: THREE.Vector3, reach: number, dust = this.litter.dust) {
+    const { r, litter: L } = this, v = new THREE.Vector3(), p = new THREE.Vector3(), floor = at.y;
+    const out = (a: number, d: number, up: number) => p.set(at.x + Math.cos(a) * d, floor + up, at.z + Math.sin(a) * d);
+    this.scars.add(this.time, at, reach * 1.05, L.dust, r(), 0, LASTS);
+    shakeRoad(this.time, at, reach);
+    const puffs = Math.round(9 + reach * 5);
+    for (let i = 0; i < puffs; i++) { // starts at the edge of the fist, so the blow itself stays in sight
+      const a = ((i + r()) / puffs) * 6.283, go = (2.6 + r() * 1.6) * reach;
+      this.sprite(Kind.Puff, out(a, reach * 0.45, 0.2), v.set(Math.cos(a) * go, 0.3 + r() * 0.6, Math.sin(a) * go), 0.8 + r() * 0.6, dust, (0.8 + r() * 0.6) * Math.sqrt(reach), floor, 3.8);
+    }
+    for (let i = 0; i < 14 * reach; i++) {
+      const a = r() * 6.283, near = r(), go = 1 + near * 3.2, up = 5.5 - near * 3 + r() * 1.5; // the closer to the middle, the higher
+      v.set(Math.cos(a) * go, up, Math.sin(a) * go);
+      if (L.leaf && i % 2) this.sprite(Kind.Leaf, out(a, (0.4 + near) * reach * 0.8, 0.1), v, 1.5 + r() * 1.2, L.leaf, 0.15 + r() * 0.1, floor, 2.6);
+      else this.sprite(Kind.Chip, out(a, (0.35 + near * 0.6) * reach, 0.1), v, 0.8 + r() * 0.5, L.lump, 0.09 + r() * r() * 0.26, floor, 1.2);
+    }
+  }
+
   /** One leaf that comes loose at `at` and drifts down to `floor`, in the colour of the map. */
   leaf(at: THREE.Vector3, floor: number) { const { r } = this; this.sprite(Kind.Leaf, at, TMP.set(r() * 1.6 - 1.4, 0.4 + r() * 0.8, r() * 1.4 - 0.4), 2.2 + r() * 1.6, this.litter.leaf ?? this.litter.lump, 0.17 + r() * 0.09, floor, 2.4); }
 
@@ -819,6 +842,7 @@ export class CombatFx {
     this.sp.aVel.array.fill(0); this.sp.aVel.needsUpdate = true;
     this.trails.forEach((t) => t.clear());
     this.scars.clear();
+    calmRoad();
     this.touches.clear();
     this.kick.set(0, 0, 0); this.kickVel.set(0, 0, 0);
   }
@@ -881,6 +905,13 @@ export class CombatFx {
 
   private light(p: THREE.Vector3, c: THREE.Color, power: number, life: number) {
     if (settings.calm) { power *= 0.35; life *= 1.8; } // a soft swell instead of a flash
+    // each light multiplies what is drawn, so quick blows on one spot would bleach it: a new one is weaker by what still burns there
+    let burning = 0;
+    for (let j = 0; j < SPLASHES; j++) {
+      const { aPos: at, aVel: v } = this.li, k = (this.time - at.getW(j)) / Math.abs(v.getW(j));
+      if (k >= 0 && k < 1) burning += Math.max(v.getX(j), v.getY(j), v.getZ(j)) * (1 - k) ** 1.6 * Math.max(0, 1 - Math.hypot(at.getX(j) - p.x, at.getZ(j) - p.z) / 4.4);
+    }
+    power /= 1 + burning * 0.8;
     const i = this.nextLight;
     this.nextLight = (i + 1) % SPLASHES;
     this.li.aPos.setXYZW(i, p.x, p.y, p.z, this.time);

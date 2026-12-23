@@ -3,7 +3,8 @@ import { DIFFICULTY } from '../game/difficulty';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
-import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
+import { damp } from '../game/ease';
+import { type Arena, clearWay, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const PADCROAK: Nature = {
   kind: 'padcroak', surface: 'lily', health: 58, damage: 38, radius: 0.6, height: 1.05, weight: 1.6, scale: 1.18, nimble: 16, turning: 10, menace: 0.34, skittish: true,
