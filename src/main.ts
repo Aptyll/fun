@@ -3,7 +3,8 @@ import { Pipeline } from './render/pipeline';
 import { U } from './render/material';
 import { FIRST, MAPS } from './maps';
 import type { MapDef } from './maps/map';
-import { loadAssets } from './world/assets';
+import { loadAssets, prefetch } from './world/assets';
+import { refine, survive } from './world/refine';
 import { TELEPORTER } from './world/layout';
 import { thinGrass } from './world/foliage';
 import { World } from './world/world';
@@ -28,6 +29,7 @@ const renderer = (() => {
     throw e;
   }
 })();
+survive(canvas);
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the grade pass encodes to sRGB itself
 renderer.shadowMap.enabled = true;
@@ -184,6 +186,7 @@ async function start() {
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     goal = null; held = false; armed = false;
     focus.set(hero.pos.x, 0.8, hero.pos.z);
+    if (!still) void prefetch(MAPS[next.leadsTo].skin);
   };
   const jump = async () => {
     const next = MAPS[world.map.leadsTo];
@@ -217,6 +220,7 @@ async function start() {
   };
 
   if (still) {
+    if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
         THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, combat, preview, camera, sun, U, tick,
@@ -285,7 +289,7 @@ async function start() {
       acc = frames = 0;
     }
   };
-  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); void refine().then(() => prefetch(MAPS[world.map.leadsTo].skin)); });
   const hint = document.querySelector<HTMLElement>('#hint')!;
   if (preview) hint.textContent = 'Plays by itself. Take over any time: 1 attack, 2 spin, 5 drop one of each rarity, WASD or click to walk.';
   setTimeout(() => { hint.style.opacity = '0'; }, 20000);

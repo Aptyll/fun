@@ -24,6 +24,7 @@ const SHOTS = {
 };
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const soft = flags.soft ? "&soft" : "";
 const [width, height] = (flags.size ?? '1280x720').split('x').map(Number);
 const out = flags.out ?? 'shots';
 mkdirSync(out, { recursive: true });
@@ -32,7 +33,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${flags.map ? `&map=${flags.map}` : ''}`);
+await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${soft}${flags.map ? `&map=${flags.map}` : ''}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
 for (const n of names.length ? names : Object.keys(SHOTS).filter((n) => !/\d$/.test(n))) {
   const [info, data] = await page.evaluate((o) => {

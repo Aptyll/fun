@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'meshopt-decoder';
 import { patch, type PatchOptions } from '../render/material';
 import type { RigData } from '../hero/rig';
 import { DUSTY } from './paving';
 import { track } from '../ui/loading';
+import { size, url } from './files';
+import { later } from './refine';
 
 export type Pads = Record<string, [number, number, number, number, number][]>;
 
@@ -18,40 +21,61 @@ export interface Assets {
 /** How a map changes the shared kits: extra material options for each, and kits of its own. */
 export interface Skin { dress?: Partial<Record<Shared, PatchOptions>>; own?: Record<string, PatchOptions> }
 
-const base = import.meta.env.BASE_URL;
-
 const files = new Map<string, Promise<Kit>>();
 const shared = new Set<THREE.BufferGeometry>();
 export const ownedByKits = (g: THREE.BufferGeometry) => shared.has(g);
 
 /** Downloads a model file once and keeps it, so going back to a map is quick. */
-function file(name: string): Promise<Kit> {
+function file(name: string, quiet = false): Promise<Kit> {
   let p = files.get(name);
-  if (!p) files.set(name, (p = download(name)));
+  if (!p) files.set(name, (p = download(name, quiet)));
   p.catch(() => files.delete(name)); // a dropped connection should not stick
   return p;
 }
 
-async function download(name: string): Promise<Kit> {
-  const loader = new GLTFLoader(), progress = track(name);
+/** Fetches models only another map uses, without showing progress, so that travelling there is quick. */
+export async function prefetch(skin: Skin = {}) {
+  for (const name of Object.keys(skin.own ?? {})) await file(name, true).catch(() => {}); // travelling tries again and reports it
+}
+
+async function download(name: string, quiet: boolean): Promise<Kit> {
+  const loader = new GLTFLoader(), progress = quiet ? () => {} : track(`models/${name}.glb`);
+  loader.setMeshoptDecoder(MeshoptDecoder);
   // decode embedded textures through <img>: strict hosts forbid fetching blob: URLs
   loader.register((p) => {
     p.textureLoader = new THREE.TextureLoader(p.options.manager);
     return { name: 'image-element-textures' };
   });
-  const g = await loader.loadAsync(`${base}models/${name}.glb`, (e) => progress(e.loaded));
+  const g = await loader.loadAsync(url(`models/${name}.glb`), (e) => progress(e.loaded));
   const geo: Kit['geo'] = {};
   let mat: THREE.MeshStandardMaterial | undefined;
   g.scene.traverse((o) => {
     if (o instanceof THREE.Mesh) {
-      geo[o.name] = o.geometry;
+      geo[o.name] = plain(o.geometry);
       shared.add(o.geometry);
       mat ??= o.material as THREE.MeshStandardMaterial;
     }
   });
   if (!mat) throw new Error(`${name}.glb has no mesh`);
-  for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) if (t) t.anisotropy = 8;
+  const { textures = [], images = [] } = g.parser.json as { textures?: { source?: number; extensions?: { EXT_texture_webp?: { source: number } } }[]; images?: { extras?: { full?: string } }[] };
+  for (const [slot, t] of [['map', mat.map], ['normalMap', mat.normalMap], ['other', mat.roughnessMap], ['other', mat.emissiveMap]] as const) {
+    if (!t) continue;
+    t.anisotropy = 8;
+    const x = textures[g.parser.associations.get(t)?.textures ?? -1], full = images[x?.extensions?.EXT_texture_webp?.source ?? x?.source ?? -1]?.extras?.full;
+    if (full) later(name, slot, t, new URL(full, new URL(url(`models/${name}.glb`), document.baseURI)).href);
+  }
   return { geo, mat };
+}
+
+/** Packed normals arrive as small integers. Turned back into floats, a published model is the same to the rest of the game as one from Blender. */
+function plain(g: THREE.BufferGeometry) {
+  const n = g.getAttribute('normal');
+  if (n?.normalized) {
+    const f = new Float32Array(n.count * 3);
+    for (let i = 0; i < n.count; i++) f.set([n.getX(i), n.getY(i), n.getZ(i)], i * 3);
+    g.setAttribute('normal', new THREE.BufferAttribute(f, 3));
+  }
+  return g;
 }
 
 /** A kit with its own copy of the material, so each map can dress it differently. */
@@ -79,7 +103,9 @@ const textures = new Map<string, Promise<THREE.Texture>>();
 function texture(f: string, srgb: boolean) {
   let p = textures.get(f);
   if (!p) {
-    textures.set(f, (p = new THREE.TextureLoader().loadAsync(`${base}textures/${f}`).then((t) => {
+    const progress = track(`textures/${f}`);
+    textures.set(f, (p = new THREE.TextureLoader().loadAsync(url(`textures/${f}`)).then((t) => {
+      progress(size(`textures/${f}`)); // images only report when they are complete
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.anisotropy = 8;
@@ -90,7 +116,7 @@ function texture(f: string, srgb: boolean) {
   return p;
 }
 
-const json = async (f: string) => (await fetch(`${base}models/${f}`)).json();
+const json = async (f: string) => (await fetch(url(`models/${f}`))).json();
 let hero: Promise<Kit> | undefined; // the hero walks through every map, so their material is made once
 
 export async function loadAssets(skin: Skin = {}): Promise<Assets> {

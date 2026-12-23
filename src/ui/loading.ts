@@ -1,16 +1,16 @@
-declare const __MODEL_BYTES__: Record<string, number>; // filled in by vite.config.ts
+import { size } from '../world/files';
 
 const veil = document.querySelector<HTMLElement>('#veil')!;
 const words = veil.querySelector<HTMLElement>('p')!, bar = veil.querySelector<HTMLElement>('i')!;
 const got: Record<string, number> = {};
 
-/** Call once when a model starts loading; the returned function takes the bytes received so far. */
-export function track(model: string) {
-  got[model] = 0;
+/** Call once when a model or texture starts loading; the returned function takes the bytes received so far. */
+export function track(file: string) {
+  got[file] = 0;
   return (bytes: number) => {
-    got[model] = bytes;
-    const names = Object.keys(got), sum = (of: Record<string, number>) => names.reduce((n, k) => n + (of[k] ?? 0), 0);
-    bar.style.transform = `scaleX(${Math.min(1, sum(got) / Math.max(1, sum(__MODEL_BYTES__)))})`;
+    got[file] = bytes;
+    const names = Object.keys(got), have = names.reduce((n, k) => n + got[k], 0), all = names.reduce((n, k) => n + size(k), 0);
+    bar.style.transform = `scaleX(${Math.min(1, have / Math.max(1, all))})`;
   };
 }
 
