@@ -14,11 +14,13 @@ import { heightAt, TELEPORTER, useLayout } from './layout';
 import { glowMap, sunMap } from './light';
 import { CRACKS } from './paving';
 import { buildTerrain } from './terrain';
+import { Wildlife } from '../wildlife';
 
 /** The map being played: its solid scenery, its glow layer and its lights. Only one exists at a time. */
 export class World {
   readonly solid = new THREE.Group();
   readonly glow: THREE.Group;
+  readonly wildlife: Wildlife;
   private fires: THREE.PointLight[];
   readonly sky: Sky;
   private rain: THREE.Group;
@@ -53,6 +55,9 @@ export class World {
     this.glow = buildFx(pipe, [...at, ...(map.lanterns ?? []).map((l) => lampHead(l, reach))], map.pools, mood.glimmer);
     this.glow.add((this.rain = buildRain(pipe)));
     if (map.air) this.glow.add(...map.air(A, pipe));
+    this.wildlife = new Wildlife(map.wildlife, pipe);
+    this.solid.add(this.wildlife.solid);
+    this.glow.add(this.wildlife.glow);
 
     const tp = new THREE.Vector3(TELEPORTER[0], heightAt(...TELEPORTER) + 1.5, TELEPORTER[1]);
     this.blue.position.copy(tp);
@@ -96,6 +101,7 @@ export class World {
     this.shine(this.sky);
     this.rain.visible = this.sky.weather.rain > 0;
     U.uCharge.value = this.charge;
+    this.wildlife.update(t);
     const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2), power = this.sky.live.lampPower;
     for (const g of this.lampGlow) g.power = (0.035 * power) / this.map.mood.lampPower;
     this.fires.forEach((l, i) => { l.color.copy(this.sky.live.lamp); l.intensity = power * (flick + 0.04 * Math.sin(t * 13 + i * 2)); });

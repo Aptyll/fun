@@ -9,6 +9,7 @@ import type { Glimmer } from '../world/fx';
 import type { Layout } from '../world/layout';
 import type { GlowPool, SunPool } from '../world/light';
 import type { GroundPaint, Rect } from '../world/terrain';
+import type { WildlifePlan } from '../wildlife';
 
 /** Every colour and light level that gives a map its weather and time of day. */
 export interface Mood {
@@ -79,6 +80,8 @@ export interface MapDef {
   lanterns?: Lamp[];
   /** Changes to the shared materials, such as settled snow, and any models only this map uses. */
   skin?: Skin;
+  /** Birds, animals and butterflies. */
+  wildlife?: WildlifePlan;
   /** Where fights happen. Left out: a peaceful place. */
   encounters?: Encounter[];
   /** Everything specific to the map. Runs after the ground and paving exist. */

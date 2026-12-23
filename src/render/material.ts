@@ -44,6 +44,8 @@ export interface PatchOptions {
   rim?: number;
   /** Keeps a character readable: never fully in shade, with a bright edge on the side away from the camera. */
   hero?: boolean;
+  /** Least share of sun it ever gets, 0 to 1, so small things stay visible in deep shade. */
+  lit?: number;
   /** Scenery out in the canyon, beyond the placed sun pools: lit by broad drifting cloud shade, dimmer the deeper it lies. */
   open?: boolean;
   /** GLSL value in 0..1 that decides which leaves go first when a crown thins in front of the hero. */
@@ -173,6 +175,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
             : 'smoothstep(0.12, 0.80, texture2D(uSunMap, (q - uSunRect.xy)*uSunRect.zw).r + drift*0.45)'};
           ${o.hero ? 'sunlit = max(sunlit, 0.62);' : `vec2 toHero = vWPos.xz - uHero.xz;
           sunlit = max(sunlit, 0.42*exp(-dot(toHero, toHero)*0.16)); // the hero carries a little light into the shade`}
+          ${o.lit ? `sunlit = max(sunlit, ${o.lit.toFixed(2)});` : ''}
           directLight.color *= mix(0.06, 1.25, sunlit)${o.hero ? '*1.3' : ''};
         }`))
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>

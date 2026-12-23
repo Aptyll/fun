@@ -183,6 +183,7 @@ async function start() {
   };
   input.on('attack', () => strike('attack'));
   input.on('dodge', () => hero.act('roll'));
+  fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
   input.on('skill1', () => strike('whirl'));
   input.on('skill2', () => strike('leap'));
   input.on('skill3', () => strike('wave'));
