@@ -37,8 +37,10 @@ The hero alone is about 59 k. Aim for 15 k triangles or fewer for an enemy that 
 | Sun shadow map | 4096 | 2048 | 2048 |
 | Grass | all | 75%, simpler blades | 50%, simpler blades |
 
-Auto starts at high with at most 3.7 M pixels. After about two seconds below 50 frames a second it steps down, sharpness first. If no step helps, as when a
-browser holds pages to 30 or the processor is the limit, it goes back and stays. It climbs only with proof of spare room. `node tools/governor.mjs`
+Auto starts at high with at most 5.2 M pixels. After about two seconds below 50 frames a second it steps down, sharpness first, never below 0.85 M pixels:
+Noah asked that the look never slips, and under that everything is a blur. Hitches while full textures arrive do not count. If no step helps, as when a
+browser holds pages to 30 or the processor is the limit, it goes back and stays. After 20 smooth seconds it tries the next step up, and a step that failed is
+tried again after two minutes, then four, and so on. The next visit starts one step better than the last one ended. `node tools/governor.mjs`
 plays it against made-up machines.
 
 ## Measuring on a real machine

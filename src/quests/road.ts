@@ -7,8 +7,8 @@ import type { Errand, Here } from './quests';
 export const ID = 'road'; // name in the save
 enum Step { Unasked, Lighting, Done }
 const NEAR = 2.3, WARM = 1.1; // metres from a lamp, and seconds it takes to catch
-/** Lamps nobody has lit still smoulder, because their warm light is half of how the road looks. Lighting one makes it burn. */
-export const EMBER = 0.5, EMBERS = 0.4;
+/** Lamps nobody has lit already glow, because their warm pools are half of how the road looks. Lighting one makes it burn well above that. */
+const EMBER = 1, BURN = 1.6;
 const CROWDED = 7; // no lamp catches while an enemy stands this close
 
 /** Light the road: Barnaby asks the hero to share their fire with the four dead lamps of the Amber Cliffs. */
@@ -16,13 +16,13 @@ export function lightTheRoad({ world, hero, fight, log, sparks, talk }: Here): E
   const p = log.of(ID), map = world.map, heads = map.lamps.map((l) => lampHead(l, map.lampReach));
   const barnaby = new Folk(BARNABY, -4.4, -2.2, 0.6);
   const left = () => heads.length - p.found.length;
-  const warm: number[] = heads.map((_, i) => (p.found.includes(i) ? 1 : 0)), smoulder = (v: number) => EMBER + (1 - EMBER) * v, chest = new THREE.Vector3(), way = new THREE.Vector3(), glass = new THREE.Vector3();
-  let rest = left() ? EMBERS : 1; // the smaller lanterns off the road, which wake together once all four lamps burn
+  const warm: number[] = heads.map((_, i) => (p.found.includes(i) ? 1 : 0)), smoulder = (v: number) => EMBER + (BURN - EMBER) * v, chest = new THREE.Vector3(), way = new THREE.Vector3(), glass = new THREE.Vector3();
+  let rest = left() ? EMBER : BURN; // the smaller lanterns off the road, which wake together once all four lamps burn
   let sharing = 0; // counts up while the lantern on his shell takes the flame
   const danger = () => fight.within('enemy', hero.pos, 9).some((f) => !(f as { asleep?: boolean }).asleep); // hidden ones do not count, or the light would give them away
   const reward = () => hero.stats.set('quest:road', { add: { health: 20 } });
 
-  heads.forEach((_, i) => { world.lit[i].value = smoulder(warm[i]); });
+  world.lit.forEach((l, i) => { l.value = i < heads.length ? smoulder(warm[i]) : rest; });
   if (p.step === Step.Done) { barnaby.flame = 1; reward(); }
 
   const step = (s: Step) => { p.step = s; log.save(); };
@@ -56,9 +56,9 @@ export function lightTheRoad({ world, hero, fight, log, sparks, talk }: Here): E
         sparks.burst(h, t);
         world.lit[i].value = 2.6; // flares up, then settles
       });
-      for (const i of p.found) world.lit[i].value += (1 - world.lit[i].value) * (1 - Math.exp(-2.5 * dt));
+      for (const i of p.found) world.lit[i].value += (BURN - world.lit[i].value) * (1 - Math.exp(-2.5 * dt));
 
-      rest += ((left() ? EMBERS : 1) - rest) * (1 - Math.exp(-0.9 * dt));
+      rest += ((left() ? EMBER : BURN) - rest) * (1 - Math.exp(-0.9 * dt));
       for (let i = heads.length; i < world.lit.length; i++) world.lit[i].value = rest;
 
       if (sharing > 0 && p.step !== Step.Done) {
