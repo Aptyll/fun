@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
@@ -83,8 +84,6 @@ export abstract class Enemy implements Fighter {
   protected warning: Telegraph | null = null;
   /** Parts that lie around for a moment after it falls apart. Left out: all of them. */
   protected lasting?: readonly string[];
-  /** Bursts of its own material when it falls apart. */
-  protected puffs = 1;
   private shove = new THREE.Vector3();
   private nook = { last: new THREE.Vector3(), idle: 0, detour: 0, side: 1, tries: 0 }; // see `unstick`
   private slant = new THREE.Vector3(); private slanting = new THREE.Vector3(); // tilt away from blows, and how fast it changes
@@ -98,8 +97,8 @@ export abstract class Enemy implements Fighter {
     this.kind = nature.kind; this.surface = nature.surface;
     this.level = rank.level; this.elite = rank.elite;
     this.radius = nature.radius * s; this.height = nature.height * s; this.weight = nature.weight * (rank.elite ? 2 : 1);
-    this.health = new Health(Math.round(nature.health * (1 + 0.18 * grow) * (rank.elite ? 2.4 : 1) + (rank.power ? TOUGH.health * (1 + 0.18 * grow) : 0)));
-    this.damage = nature.damage * (1 + 0.1 * grow) * (rank.power ? TOUGH.damage : rank.elite ? 1.15 : 1);
+    this.health = new Health(Math.round(nature.health * (1 + DIFFICULTY.bulk * grow) * (rank.elite ? 2.4 : 1) + (rank.power ? TOUGH.health * (1 + DIFFICULTY.bulk * grow) : 0)));
+    this.damage = nature.damage * DIFFICULTY.harm * (1 + DIFFICULTY.sting * grow) * (rank.power ? TOUGH.damage : rank.elite ? 1.15 : 1);
     this.body = new Body(model);
     this.body.root.scale.setScalar(s);
     if (rank.power) this.body.dye(TINT[rank.power]);
@@ -180,7 +179,7 @@ export abstract class Enemy implements Fighter {
   /** What the last blow leaves behind: by default all of its parts, scattered. */
   protected crumble(hit: Hit) {
     this.body.burst(hit.shove, hit.power > 1.4 ? 1.35 : 1, this.arena.rnd, this.lasting);
-    for (let i = 0; i < this.puffs; i++) this.arena.fx.impact(T.copy(this.pos).setY(this.pos.y + this.height * (0.4 + i * 0.25)), { dir: new THREE.Vector3(hit.dir.x * 0.4, 1, hit.dir.z * 0.4), surface: this.surface, power: 1.4, floor: this.pos.y });
+    this.arena.fx.shatter(T.copy(this.pos).setY(this.pos.y + this.height * 0.5), this.surface, hit.dir, this.height, this.pos.y);
   }
 
   /** Leaves at once and without a trace, because something else takes its place. Nobody counts it as beaten. */

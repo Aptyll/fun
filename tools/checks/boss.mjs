@@ -19,7 +19,7 @@ export default {
     hero.place(-49, 9, -1.6);
     if (!bossRun(6, () => boss.now.state !== 'asleep' && boss.now.state !== 'wake')) return `It never finished waking (${boss.now.state})`;
   },
-  'a fallen hero sends it back to its post, mended but a little worn': () => {
+  'a fallen hero sends it back to its post, as strong as before': () => {
     const { boss, hero, fight } = fun, { max } = boss.now.health;
     fight.strike(boss.now, { from: hero, damage: 200, kind: 'test' });
     if (boss.now.health.ratio === 1) return 'A blow took no health from it';
@@ -28,7 +28,7 @@ export default {
     hero.place(-30, 5, -1.6);
     if (!bossRun(40, () => boss.now.state === 'asleep')) return `It never went back to rest (${boss.now.state})`;
     if (boss.now.health.ratio < 1) return 'It rested without mending';
-    if (Math.abs(boss.now.health.max / max - 0.9) > 0.01) return `Its full health went from ${max} to ${boss.now.health.max}`;
+    if (boss.now.health.max !== max) return `Its full health went from ${max} to ${boss.now.health.max}`;
     bossRun(10);
     if (hero.down) return 'The hero stayed down';
   },

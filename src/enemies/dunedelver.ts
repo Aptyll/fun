@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIFFICULTY } from '../game/difficulty';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { sounds } from '../audio/sounds';
 import type { Hit } from '../game/combat';
@@ -99,7 +100,7 @@ export class Dunedelver extends Enemy {
         this.face = Math.atan2(this.vel.x, this.vel.z);
         this.travel(Q.copy(to).multiplyScalar(hero.down ? -0.4 : ease(0.2, 1.2, d)), 5);
         if ((this.trail -= dt) < 0) { this.trail = 0.07; fx.puff(Q.copy(this.pos).setY(this.pos.y + 0.12), P.set(rnd() - 0.5, 0.6, rnd() - 0.5), 0.7, 0.75, DUST); }
-        if (!hero.down && this.age > 0.7 && (d < 0.9 || (this.age > LONGEST && d < 4)) && this.arena.turn(this, [TREMBLE])) {
+        if (!hero.down && this.age > 0.7 / DIFFICULTY.tempo && (d < 0.9 || (this.age > LONGEST && d < 4)) && this.arena.turn(this, [TREMBLE])) {
           this.warning = warnings.start({ shape: 'circle', radius: CIRCLE * this.body.root.scale.x }, this.pos, 0, TREMBLE);
           sounds.play('step.sand', { at: this.pos, pitch: -7, gain: 6 });
           this.go('tremble');
