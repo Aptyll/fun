@@ -89,6 +89,18 @@ Rebuild models with Python 3.13 and `pip install bpy==5.3.1 scikit-image`, then 
 Item icons come from the same models: `python3 tools/blender/weapons.py --icons` for blades, `wear.py --icons` for everything else.
 `node tools/serve.mjs` serves `dist/` under a strict content policy, matching hosted pages.
 
+## Download size
+
+Commit plain `.glb` files from Blender. `npm run build` packs everything in `public/models` by itself (`tools/pack.ts`): shapes are compressed, and
+each large texture is split into a small copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play.
+The build prints the totals. `npm run dev` skips all of this and loads the plain files.
+
+- Load models with `kit()` from `src/world/assets.ts`, or `openModel()` from `src/world/model.ts` for anything with its own structure. Published models are packed,
+  so a separate `GLTFLoader` cannot read them; the build stops if it finds one.
+- Load other files in `public/models` and `public/textures` through `url()` from `src/world/files.ts`, so a new release never mixes with old cached files.
+- Models and textures only one map uses belong in that map's `skin`. They load with the map, or quietly beforehand while the hero is next door.
+- Anything not needed for the first picture (weapons, bosses, music) should load after play starts.
+
 ## Adding a map
 
 Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps/index.ts`. `src/maps/map.ts` explains every field. The useful ones:
