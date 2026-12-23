@@ -367,7 +367,7 @@ def head():
     V = lambda x, y, z: (o.x + x, o.y + y, o.z + z)
     chain = lambda pts, rs, k=0.02, sq=(1, 1, 1): blend(k, *[limb(a, b, r, q, sq) for a, b, r, q in zip(pts, pts[1:], rs, rs[1:])])
     outer = blend(0.06, ball(V(0, 0.035, 0.180), (0.182, 0.195, 0.185)), ball(V(0, -0.070, 0.150), (0.156, 0.140, 0.170)),
-                  chain([V(0, -0.105, 0.300), V(0, 0.000, 0.372), V(0, 0.100, 0.362), V(0, 0.190, 0.262), V(0, 0.222, 0.160)], [0.036, 0.054, 0.072, 0.082, 0.070], 0.04),
+                  chain([V(0, -0.105, 0.300), V(0, 0.000, 0.372), V(0, 0.100, 0.362), V(0, 0.190, 0.262), V(0, 0.236, 0.165)], [0.036, 0.054, 0.072, 0.084, 0.066], 0.04),
                   limb(V(0, 0.010, -0.150), V(0, 0.025, 0.060), 0.186, 0.150, (1.16, 0.90, 1)))
     # heavy folds: two that frame the opening and run down over the collar, swags under the chin, long ones down the back
     frames = [chain([V(s * 0.176, -0.050, 0.050), V(s * 0.184, -0.060, -0.040), V(s * 0.186, -0.080, -0.120), V(s * 0.130, -0.140, -0.190)], [0.016, 0.028, 0.032, 0.020]) for s in (1, -1)]
@@ -385,7 +385,7 @@ def head():
         h = np.clip((o.z + 0.36 - p[:, 2]) / 0.30, 0, 1)
         back = np.clip((p[:, 1] - o.y + 0.07) / 0.10, 0, 1)
         return (np.abs(np.cos(a * 3.5 + 0.9 * np.sin(p[:, 2] * 9 + a))) ** 0.7 - 0.6) * h * back
-    folded = ripple(ripple(draped, 0.034, pleat), 0.019, swag)
+    folded = ripple(ripple(draped, 0.026, pleat), 0.019, swag)
     # the opening faces forward and up, so the eyes stay visible from the high game camera
     tilt = math.radians(26)
     D = np.array((0, -math.cos(tilt), math.sin(tilt)))
@@ -458,7 +458,13 @@ def head():
     # the hood's point: a long soft tail with gold rings and an ember tassel
     h = [AT["tail%d" % i] for i in range(4)]
     end = h[3] + Vector((0, 0.0, -0.115))
-    tail = [tube([Vector(V(0, 0.130, 0.262))] + h + [end], [0.092, 0.084, 0.064, 0.045, 0.029, 0.010], "hood", 14, subdiv=5, ridges=3, ridge=0.12, twist=0.22)]
+    tail = [tube([Vector(V(0, 0.130, 0.262))] + h + [end], [0.050, 0.058, 0.060, 0.045, 0.029, 0.010], "hood", 14, subdiv=5, ridges=3, ridge=0.12, twist=0.22)]
+    d = (h[2] - h[1]).normalized()  # a gold cuff where the point leaves the hood, over the seam between them
+    turn = Vector((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4()
+    turn.translation = h[1] - d * 0.012
+    cuff = lathe([(0.058, -0.024), (0.074, -0.020), (0.079, -0.010), (0.073, 0.0), (0.077, 0.010), (0.071, 0.019), (0.056, 0.022)], "gold", 18)
+    cuff.data.transform(turn)
+    tail.append(cuff)
     d = (end - h[3]).normalized()
     turn = Vector((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4()
     turn.translation = h[3].lerp(end, 0.42)
@@ -508,7 +514,8 @@ def cape():
         return 1.0 - 0.10 * math.sin(math.pi * u) ** 2 - 0.085 * abs(2 * q - 1) ** 1.6 * (0.6 + 0.4 * math.sin(17 * u)) - 0.018 * abs(math.sin(41 * u)) - 0.012 * abs(math.sin(67 * u + 1))
     ob, info = sheet(F, 9, 10, burnt, 0.016, "crimson", "gold", "plum", 60, 16, side=0.022, edge=0.040, hem="singe", fold=pleats(8, 0.034))
     # a short mantle over the shoulders, cut from the same cloth space so it swings with the cape
-    over, _ = sheet(F, 9, 10, lambda u: 0.27 + 0.085 * (1 - abs(2 * u - 1)) ** 1.1, 0.014, "hood", "gold", "plum", 40, 6, side=0.030, edge=0.020, fold=pleats(8, 0.016, 0.0, 2.0), lift=0.046)
+    folds = pleats(8, 0.016, 0.0, 2.0)
+    over, _ = sheet(F, 9, 10, lambda u: 0.27 + 0.085 * (1 - abs(2 * u - 1)) ** 1.1, 0.014, "hood", "gold", "plum", 40, 6, side=0.030, edge=0.020, fold=lambda u, v: folds(u, v) - 0.050 * max(0.0, 1 - v / 0.13), lift=0.046)
     CLOTH["cape"] = dict(bone="chest", **info)
     return [ob, over]
 
