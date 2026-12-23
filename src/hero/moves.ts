@@ -65,6 +65,29 @@ const whirl = clip('whirl', GUARD, [
   [0.8, { hip: [0, -0.26, 0.02], spine: [0.2, 0.62, 0], grip: [0.2, 1.06, 0.36], blade: [0.93, -0.02, 0.2], spin: TURN * 2, trail: 0 }],
   [1.05, { hip: [0, -0.13, 0], spine: [0.14, 0.4, 0], grip: [0.1, 1.08, 0.36], blade: [0.7, 0.35, 0.5], knees: 0.12 }],
 ], { free: 0.74, strikes: [0.28, 0.52] });
+/** Thrown forward through the air, landing blade first. The hero adds the distance to the target while airborne. */
+const leap = clip('leap', GUARD, [
+  [0, {}],
+  [0.13, { hip: [0, -0.34, 0], hipR: [0.3, -0.2, 0], spine: [0.3, -0.2, 0], head: [-0.2, 0.1, 0], grip: [-0.3, 1.05, 0.05], blade: [-0.35, 0.1, -0.9], flat: [0.9, 0.2, 0], knees: 0.2 }],
+  [0.3, { hip: [0, 0.75, 0.05], hipR: [-0.05, 0, 0], spine: [-0.3, 0, 0], head: [0.2, 0, 0], grip: [-0.02, 1.84, 0.12], blade: [0, 0.35, -0.93], flat: [1, 0, 0], footL: [0.03, 0.95, 0.55, 0.7, 0.1], footR: [-0.04, 0.72, 0.1, 1.1, -0.1], knees: 0.1, travel: 0.5 }],
+  [0.42, { hip: [0, 0.66, 0.08], spine: [-0.36, 0, 0], grip: [-0.02, 1.88, 0.14], blade: [0, 0.6, -0.8], footL: [0.05, 0.75, 1.0, 0.4, 0.1], footR: [-0.05, 0.75, 0.55, 0.9, -0.1], travel: 0.85 }],
+  [0.5, { hip: [0, -0.02, 0.06], hipR: [0.15, 0, 0], spine: [0.3, 0, 0], head: [-0.2, 0, 0], grip: [0, 1.28, 0.56], blade: [0, 0.42, 0.9], footL: [0.06, 0.08, 1.42, -0.1, 0.05], footR: [-0.08, 0.08, 0.72, 0.4, -0.3], travel: 1.08, trail: 1 }],
+  [0.54, { hip: [0, -0.38, 0.06], hipR: [0.24, 0, 0], spine: [0.56, 0, 0], head: [-0.5, 0, 0], grip: [0, 1.0, 0.54], blade: [0, 0.46, 0.89], footL: [0.06, 0, 1.42, 0, 0.05], footR: [-0.1, 0, 0.68, 0.75, -0.3], knees: 0.25, travel: 1.12, trail: 1 }],
+  [0.62, { hip: [0, -0.42, 0.05], trail: 0 }],
+  [0.8, { hip: [0, -0.36, 0.05], head: [-0.6, 0, 0] }],
+  [1.1, { hip: [0, -0.13, 0], hipR: [0.06, -0.42, 0], spine: [0.14, 0.16, 0], head: [0.05, 0.14, 0], grip: [-0.06, 1.1, 0.35], blade: [0.16, 0.66, 0.73], footR: [-0.07, 0, 0.88, 0.12, -0.6], knees: 0.12 }],
+], { free: 0.76, impact: 0.54, strikes: [0.54] });
+
+/** A rising cut from low behind the hip that throws the wave of embers. */
+const wave = clip('wave', GUARD, [
+  [0, {}],
+  [0.17, { hip: [-0.05, -0.24, -0.06], hipR: [0.12, -0.7, 0], spine: [0.22, -0.6, 0.1], head: [-0.05, 0.6, 0], grip: [-0.42, 0.98, 0.02], blade: [-0.4, -0.3, -0.86], flat: [0.6, 0.7, -0.3], footL: [0.05, 0.02, 0.45, -0.1, 0.1], travel: 0.06 }],
+  [0.26, { hip: [0, -0.18, 0.04], hipR: [0.08, -0.1, 0], spine: [0.12, 0, 0], head: [0, 0, 0], grip: [-0.04, 1.08, 0.54], blade: [-0.1, -0.12, 0.98], flat: [0.8, 0.6, 0], footL: [0.06, 0, 0.72, 0, 0.1], travel: 0.3, trail: 1 }],
+  [0.34, { hip: [0, -0.06, 0.05], hipR: [0.02, 0.3, 0], spine: [-0.14, 0.5, -0.06], head: [0.08, -0.4, 0], grip: [0.2, 1.52, 0.38], blade: [0.5, 0.82, 0.25], footR: [-0.08, 0, -0.2, 0.6, -0.4], travel: 0.42, trail: 1 }],
+  [0.44, { spine: [-0.18, 0.66, -0.08], grip: [0.24, 1.6, 0.24], blade: [0.5, 0.75, -0.4], trail: 0 }],
+  [0.74, { hip: [0, -0.12, 0.02], hipR: [0.06, 0, 0], spine: [0.1, 0.3, 0], head: [0, -0.1, 0], grip: [0.05, 1.15, 0.36], blade: [0.35, 0.7, 0.5] }],
+], { free: 0.46, layered: true, strikes: [0.28] });
+
 // foot keys are measured from where the move began; while spinning the feet stay under the body instead
 for (const k of whirl.keys) if (k.t < 0.6) for (const foot of [AT.footL, AT.footR]) k.p[foot + 2] += k.p[AT.travel];
 
@@ -104,7 +127,7 @@ const rise = clip('rise', fall.keys[fall.keys.length - 1].p, [
   [1.35, { hip: [0, -0.11, 0], hipR: [0.06, -0.42, 0], spine: [0.14, 0.16, 0], head: [0.05, 0.14, 0], footR: [-0.07, 0, -0.25, 0.12, -0.6], grip: [-0.06, 1.1, 0.35], blade: [0.16, 0.66, 0.73], flat: [1, 0, -0.2], two: 1, knees: 0.12 }],
 ], { free: 1.15 });
 
-export const MOVES = { slash: slashRight, backslash: slashLeft, slam, whirl, roll, hit, fall, rise } satisfies Record<string, Clip>;
+export const MOVES = { slash: slashRight, backslash: slashLeft, slam, whirl, leap, wave, roll, hit, fall, rise } satisfies Record<string, Clip>;
 export type Move = keyof typeof MOVES;
 /** Pressing attack repeatedly walks through these. */
 export const COMBO: Move[] = ['slash', 'backslash', 'slam'];
