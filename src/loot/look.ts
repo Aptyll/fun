@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { iconUrl, loadBlades, loadWear, lying } from '../items/art';
+import { iconUrl, loadBlades, loadBows, loadWear, lying } from '../items/art';
 import type { Worn } from '../hero/worn';
 import type { Assets } from '../world/assets';
 import { slotOf, type Item, type Slot } from './items';
@@ -12,7 +12,8 @@ export interface Outfit { blade(geo: THREE.BufferGeometry, mat: THREE.Material):
 const id = (i: Item) => `${i.kind}-${i.rarity}`;
 const isBlade = (i: Item) => slotOf(i) === 'blade';
 /** The models are large, so each file is only downloaded once something in it turns up. */
-const models = (i: Item) => (isBlade(i) ? loadBlades() : loadWear());
+const held = (i: Item) => (i.kind.endsWith('bow') ? loadBows() : loadBlades());
+const models = (i: Item) => (isBlade(i) ? held(i) : loadWear());
 
 export class Look {
   private wanted = ''; // the blade that should be in the hand once its model is here
@@ -26,7 +27,7 @@ export class Look {
     if (this.wanted === (this.wanted = blade ? id(blade) : 'none')) return;
     if (!blade) { outfit.blade(A.hero.geo.sword, A.hero.mat); return; }
     const want = this.wanted;
-    loadBlades().then((k) => { if (this.wanted === want) outfit.blade(k.geo[want], k.mat); }, (e) => { this.wanted = ''; console.warn('Blade could not load', e); });
+    held(blade).then((k) => { if (this.wanted === want) outfit.blade(k.geo[want], k.mat); }, (e) => { this.wanted = ''; console.warn('Blade could not load', e); });
   }
 
   /** A model to lie on the ground. It appears once its file is here; until then the light marks the spot. */

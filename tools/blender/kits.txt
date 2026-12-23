@@ -22,3 +22,5 @@ tamsin
 umber
 refuge
 errands
+wayfinder
+bows

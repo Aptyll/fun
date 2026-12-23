@@ -201,16 +201,17 @@ function drawMap() {
 
 const ready = (page, errors) => page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 }).then(() => {}, () => { throw new Error(`It never became ready. ${errors[0] ?? 'No error was printed.'}`); });
 
-/** The rules of the game, one file per area in tools/checks/. Nothing is drawn, so these are quick. */
+/** The rules of the game, one file per area in tools/checks/. Nothing is drawn, so these are quick. A file that exports `query`, such as 'class=wayfinder', gets a page opened with it. */
 async function rules() {
-  const { page, errors, close } = await open('still', { width: 64, height: 36 });
-  if (await check('the rules page starts', () => ready(page, errors))) {
-    for (const f of readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort()) {
-      for (const [name, run] of Object.entries((await import(`./checks/${f}`)).default)) await check(`${f.slice(0, -4)}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
-    }
+  const files = readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort(), pages = new Map([['', []]]);
+  for (const f of files) { const { default: list, query = '' } = await import(`./checks/${f}`); if (!pages.has(query)) pages.set(query, []); pages.get(query).push([f.slice(0, -4), list]); }
+  for (const [query, areas] of pages) {
+    const { page, errors, close } = await open(`still${query && `&${query}`}`, { width: 64, height: 36 }), where = query && ` with ${query}`;
+    if (await check(`the rules page starts${where}`, () => ready(page, errors)))
+      for (const [area, list] of areas) for (const [name, run] of Object.entries(list)) await check(`${area}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
+    await check(`no errors in the rules${where}`, clean(errors));
+    await close();
   }
-  await check('no errors in the rules', clean(errors));
-  await close();
 }
 
 await check('size of the whole game', () => {

@@ -6,7 +6,6 @@ import { floorAt, glide } from '../../game/ground';
 import { ATTACKS } from '../../hero/attacks';
 import type { Hero } from '../../hero/hero';
 import type { Move } from '../../hero/moves';
-import { AT } from '../../hero/pose';
 import type { Pipeline } from '../../render/pipeline';
 import { edgeDist } from '../../world/layout';
 import { type Ribbon, type RibbonLook, Ribbons } from '../../world/ribbons';
@@ -113,10 +112,11 @@ export class WayCraft implements Craft {
       return this.tell(move, this.rains.at(-1)!.at);
     }
     if (move === 'fan') {
-      const wide = forms.has('whirlwind'), n = wide ? WAY.whirlwind.arrows : WAY.fan.arrows, face = hero.heading + hero.stance[AT.spin];
-      if (hero.moveAge < 0.3) { this.met = new Set(); this.leaves.burst(hero.pos, 22, { out: 3, up: 2.4 }); if (forms.has('thornring')) this.plant(WAY.thornring.arrows, WAY.thornring.radius, WAY.thornring.seconds, { move, damage: WAY.thornring.damage }); }
-      for (let i = 0; i < n; i++) this.send({ move, heading: face + (n > 1 ? i / (n - 1) - 0.5 : 0) * WAY.fan.spread * 2 * (wide ? 1.4 : 1), damage: wide ? WAY.whirlwind.damage : 1, look: HEAVY },
+      const wide = forms.has('whirlwind'), n = wide ? WAY.whirlwind.arrows : WAY.fan.arrows;
+      if (hero.moveAge < 0.3) { this.met = new Set(); this.quarter = 0; this.leaves.burst(hero.pos, 22, { out: 3, up: 2.4 }); if (forms.has('thornring')) this.plant(WAY.thornring.arrows, WAY.thornring.radius, WAY.thornring.seconds, { move, damage: WAY.thornring.damage }); }
+      for (let i = 0; i < n; i++) this.send({ move, heading: hero.heading + (this.quarter + (i + 0.5) / n) * (Math.PI / 2), from: hero.pos.clone().setY(hero.pos.y + 1.15), damage: wide ? WAY.whirlwind.damage : 1, look: HEAVY },
         { range: (wide ? WAY.whirlwind.range : WAY.fan.range), pierce: wide ? Infinity : 1, met: this.met, homing: 0, to: null });
+      this.quarter++; // one quarter for each arrow volley, as he turns: together an even ring
       this.release(0.8);
       return this.tell(move);
     }
@@ -133,14 +133,14 @@ export class WayCraft implements Craft {
       this.leaves.burst(hero.pos, 16, { out: 2, up: 2.4, way: this.b.copy(string.way).multiplyScalar(2.5) });
       return this.tell(move);
     }
-    const closes = move === 'longshot';
-    this.send({ move, look: closes ? HEAVY : LIGHT }, closes ? { pierce: 1, speed: WAY.arrow.speed * 1.2 } : {});
-    this.release(closes ? 1.2 : 0.5);
-    if (closes) this.leaves.burst(hero.pos, 6, { out: 1.4, up: 1.4 });
+    const strong = move === 'longshot' || move === 'heavyshot';
+    this.send({ move, look: strong ? HEAVY : LIGHT }, strong ? { pierce: 1, speed: WAY.arrow.speed * 1.2 } : {});
+    this.release(strong ? 1.2 : 0.5);
+    if (strong) this.leaves.burst(hero.pos, 6, { out: 1.4, up: 1.4 });
     return this.tell(move);
   }
 
-  private met = new Set<Fighter>();
+  private met = new Set<Fighter>(); private quarter = 0;
 
   private tell(move: Move, at?: THREE.Vector3) {
     this.combat.tell('swing', { hero: this.hero, move, at: at ?? this.hero.pos.clone(), heading: this.hero.heading });

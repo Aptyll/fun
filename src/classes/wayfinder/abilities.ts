@@ -3,9 +3,9 @@ import type { AbilityInfo } from '../../hero/forms';
 /** What each form does, in numbers. Damage is a share of the plain ability's own unless noted. */
 export const WAY = {
   arrow: { speed: 36, homing: 1.4 },
-  fan: { arrows: 3, spread: 0.5, range: 7 },
+  fan: { arrows: 4 /* each quarter turn */, range: 7 },
   thornring: { arrows: 12, radius: 2.7, seconds: 6, damage: 0.6 },
-  whirlwind: { arrows: 6, range: 9.5, damage: 0.8 },
+  whirlwind: { arrows: 8, range: 9.5, damage: 0.8 },
   vault: { metres: 4.6, spread: 0.13, arrows: 3 },
   caltrops: { arrows: 7, radius: 1.1, seconds: 6, damage: 1.1 },
   secondwind: { within: 3 },

@@ -75,6 +75,9 @@ const longshot = clip('longshot', pose(ready, BOW_GUARD), [
   [0.76, { ...ready, footL: [0.03, 0, 0.36, 0, 0.1] }],
 ], { free: 0.45, layered: true, strikes: [0.3] });
 
+/** The same with a bow as thick as an arm, where every arrow is drawn like this. */
+const heavyshot: Clip = { ...longshot, name: 'heavyshot' };
+
 /** Up off the ground and once around, an arrow leaving at every turn of the shoulder. */
 const TURN = Math.PI * 2, tight = (draw: number, up = -0.1): Spec => aim([0.05, -0.7, 0], [0.1, -0.5, 0.04], draw, { up, cant: 1.0, at: [-0.12, 1.36, 0.22] });
 const fan = clip('fan', BOW_GUARD, [
@@ -132,7 +135,7 @@ const rainfall = clip('rainfall', BOW_GUARD, [
   [0.88, { ...ready, footR: [-0.06, 0, -0.26, 0.08, -0.95] }],
 ], { free: 0.5, layered: true, strikes: [0.35] });
 
-export const WAY_CLIPS = { loose, quickshot, longshot, fan, vault, piercer, thicket, rainfall } satisfies Record<string, Clip>;
+export const WAY_CLIPS = { loose, quickshot, longshot, heavyshot, fan, vault, piercer, thicket, rainfall } satisfies Record<string, Clip>;
 type Own = keyof typeof WAY_CLIPS;
 
 /** What each arrow does to one enemy. `reach` is how wide it counts; how arrows fly and how many there are is in craft.ts. */
@@ -140,6 +143,7 @@ export const WAY_ATTACKS: Partial<Record<Own, Attack>> = {
   loose: { damage: 0.72, reach: 0.2, ahead: 0, arc: Math.PI, push: 1.4, power: 0.85, range: 13, aimed: true, pace: 0.94 },
   quickshot: { damage: 0.72, reach: 0.2, ahead: 0, arc: Math.PI, push: 1.4, power: 0.85, range: 13, aimed: true, pace: 0.94 },
   longshot: { damage: 1.5, reach: 0.26, ahead: 0, arc: Math.PI, push: 5, power: 1.45, range: 14, aimed: true, pace: 0.6, closes: true },
+  heavyshot: { damage: 1.5, reach: 0.26, ahead: 0, arc: Math.PI, push: 4, power: 1.45, range: 14, aimed: true, pace: 0.6 },
   fan: { damage: 1.5, reach: 0.34, ahead: 0, arc: Math.PI, push: 5, power: 1.2, turns: false },
   vault: { damage: 0.8, reach: 0.26, ahead: 0, arc: Math.PI, push: 4, power: 1.1, range: 12, aimed: true },
   piercer: { damage: 2.6, reach: 0.6, ahead: 0, arc: Math.PI, push: 7, power: 1.8, range: 15, aimed: true },
@@ -148,6 +152,6 @@ export const WAY_ATTACKS: Partial<Record<Own, Attack>> = {
 };
 /** As in hero/attacks.ts: seconds between uses, and speed compared with the keyframes. */
 export const WAY_WAIT: Partial<Record<Own, number>> = { fan: 5, vault: 6, piercer: 6, thicket: 10, rainfall: 14 };
-export const WAY_TEMPO: Partial<Record<Own, number>> = { fan: 1.1, vault: 1.05, piercer: 1.1, longshot: 1.1 };
+export const WAY_TEMPO: Partial<Record<Own, number>> = { fan: 1.1, vault: 1.05, piercer: 1.1, longshot: 1.1, heavyshot: 1.1 };
 
 export type WayForm = 'thornring' | 'whirlwind' | 'caltrops' | 'secondwind' | 'splinter' | 'recall' | 'ambush' | 'windrun' | 'gale' | 'snare' | 'parting';
