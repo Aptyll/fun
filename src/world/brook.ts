@@ -13,14 +13,15 @@ export interface Fall { x: number; y: number; z: number; heading: number; w: num
  */
 export interface Brook { level: number; area: [x0: number, z0: number, x1: number, z1: number]; flow: P2[]; falls: Fall[] }
 
-const HEAD = /* glsl */ `
+export const waterUniforms = (pipe: Pipeline) => ({ ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, uSunMap: U.uSunMap, uSunRect: U.uSunRect, uGleam: U.uGleam, uAirlit: U.uAirlit });
+export const WATER_HEAD = /* glsl */ `
 uniform sampler2D tDepth, tWorld, uNoise, uSunMap; uniform vec4 uSunRect; uniform vec2 uRes, uNF; uniform float uTime; uniform vec3 uGleam, uAirlit;
 float viewZ(float d){ return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x)); }
 float day(vec3 p){ return smoothstep(0.1, 0.8, texture2D(uSunMap, (p.xz - uSunRect.xy)*uSunRect.zw).r); }`;
-const over = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation } as const;
+export const over = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation } as const;
 
 export function buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flow, falls }: Brook): THREE.Object3D[] {
-  const shared = { ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, uSunMap: U.uSunMap, uSunRect: U.uSunRect, uGleam: U.uGleam, uAirlit: U.uAirlit };
+  const shared = waterUniforms(pipe);
 
   // --- the surface, wherever the bed lies under it. Each corner knows its depth, the way the water runs there and how fast
   const S = 0.2, nx = Math.ceil((x1 - x0) / S), nz = Math.ceil((z1 - z0) / S), pos: number[] = [], run: number[] = [], deep: number[] = [], idx: number[] = [], id = new Map<number, number>();
@@ -58,7 +59,7 @@ export function buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flow
   const water = new THREE.Mesh(g, new THREE.ShaderMaterial({
     ...over, defines: { LANDS: Math.max(1, lands.length) }, uniforms: { ...shared, uHero: U.uHero, uLand: { value: lands.length ? lands : [new THREE.Vector3(1e4, 1e4, 0)] } },
     vertexShader: 'attribute vec3 aRun; attribute vec2 aDeep; varying vec3 vP, vR; varying vec2 vD; void main(){ vP=position; vR=aRun; vD=aDeep; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-    fragmentShader: HEAD + /* glsl */ `
+    fragmentShader: WATER_HEAD + /* glsl */ `
       varying vec3 vP, vR; varying vec2 vD; uniform vec3 uHero, uLand[LANDS];
       void main(){
         vec2 suv=gl_FragCoord.xy/uRes; float mz=viewZ(gl_FragCoord.z), sz=viewZ(texture2D(tDepth,suv).r);
@@ -97,7 +98,12 @@ export function buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flow
       }`,
   }));
   water.renderOrder = -10;
+  return [water, ...buildFalls(pipe, falls)];
+}
 
+/** Only the falling water and its spray, for water that leaves some other pool. `warm` makes the spray steam: bigger, slower, rising. */
+export function buildFalls(pipe: Pipeline, falls: Fall[], warm = false): THREE.Object3D[] {
+  const shared = waterUniforms(pipe);
   // --- falling water
   const fp: number[] = [], fq: number[] = [], fi: number[] = [];
   for (const f of falls) for (const layer of [0, 1]) {
@@ -113,7 +119,7 @@ export function buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flow
   const sheet = new THREE.Mesh(fg, new THREE.ShaderMaterial({
     ...over, side: THREE.DoubleSide, uniforms: shared,
     vertexShader: 'attribute vec4 aFall; varying vec4 vF; varying vec3 vP; void main(){ vF=aFall; vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-    fragmentShader: HEAD + /* glsl */ `varying vec4 vF; varying vec3 vP;
+    fragmentShader: WATER_HEAD + /* glsl */ `varying vec4 vF; varying vec3 vP;
       void main(){
         float soft=clamp((viewZ(texture2D(tDepth,gl_FragCoord.xy/uRes).r)-viewZ(gl_FragCoord.z)+0.05)/0.15,0.,1.); if (soft<=0.0) discard;
         float drop=vF.y, along=sqrt(drop+0.05)*1.4+drop*0.22-uTime*1.5, torn=smoothstep(0.0,0.9,drop/vF.z);
@@ -132,7 +138,7 @@ export function buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flow
   const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (const f of falls) for (let i = 0; i < 12; i++) {
     const long = f.y - f.to > 12, s = f.w * (r() - 0.5) * 1.2, o = long ? f.out * (0.3 + r()) : f.out;
-    at.push(f.x + Math.sin(f.heading) * o + Math.cos(f.heading) * s, long ? f.y - 1.5 - r() * 12 : f.to, f.z + Math.cos(f.heading) * o - Math.sin(f.heading) * s, (long ? 2.4 : 0.9) * (0.7 + r() * 0.6));
+    at.push(f.x + Math.sin(f.heading) * o + Math.cos(f.heading) * s, long ? f.y - 1.5 - r() * 12 : f.to, f.z + Math.cos(f.heading) * o - Math.sin(f.heading) * s, (long ? 2.4 : 0.9) * (warm ? 1.5 : 1) * (0.7 + r() * 0.6));
     rnd.push(r(), r());
   }
   const sg = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1);
@@ -144,11 +150,11 @@ export function buildBrook(pipe: Pipeline, { level, area: [x0, z0, x1, z1], flow
     vertexShader: /* glsl */ `attribute vec4 aAt; attribute vec2 aR; varying vec2 vUv; varying float vA, vK; uniform float uTime;
       void main(){ vUv=uv; vK=aR.x; float t=fract(uTime*(0.22+0.2*aR.y)+aR.x); vA=smoothstep(0.,.2,t)*(1.-t);
         vec4 v=viewMatrix*vec4(aAt.xyz+vec3((aR.y-0.5)*t, aAt.w*(0.1+0.45*t), t*0.5),1.); v.xy+=position.xy*aAt.w*(0.55+0.9*t); gl_Position=projectionMatrix*v; }`,
-    fragmentShader: HEAD + /* glsl */ `varying vec2 vUv; varying float vA, vK;
+    fragmentShader: WATER_HEAD + /* glsl */ `varying vec2 vUv; varying float vA, vK;
       void main(){ float r=length(vUv-0.5)*2.0, n=texture2D(uNoise,vUv*0.35+vK*7.0+vec2(0.,-uTime*0.03)).r;
         float soft=clamp((viewZ(texture2D(tDepth,gl_FragCoord.xy/uRes).r)-viewZ(gl_FragCoord.z)+0.1)/0.7,0.,1.), a=pow(max(0.,1.-r),1.4)*smoothstep(0.2,0.8,n)*vA*0.38*soft;
         gl_FragColor=vec4(uGleam*a,a*0.7); }`,
   }));
   spray.renderOrder = -8; spray.frustumCulled = false;
-  return [water, sheet, spray];
+  return [sheet, spray];
 }

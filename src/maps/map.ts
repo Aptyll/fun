@@ -99,6 +99,8 @@ export interface MapDef {
   wildlife?: WildlifePlan;
   /** Where fights happen. Left out: a peaceful place. */
   encounters?: Encounter[];
+  /** Share of full health the hero regains each second at a spot, such as in a warm spring. */
+  balm?(x: number, z: number): number;
   /** Side places worth finding. */
   hidden?: Hidden[];
   /** Everything specific to the map. Runs after the ground and paving exist. */

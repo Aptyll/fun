@@ -12,6 +12,7 @@ import { Batch } from './batch';
 import { Chest } from './chest';
 import { Debris } from './debris';
 import { found } from './found';
+import { Frozen } from './frozen';
 import { PropGlow } from './glow';
 import type { Clutter, PropPlan } from './plan';
 import { Bells, Lanterns } from './puzzles';
@@ -42,7 +43,7 @@ export class Props {
   readonly chests: Chest[] = [];
   readonly breakables: Breakable[] = [];
   private batch: Batch; private debris: Debris; private glow: PropGlow;
-  private puzzles: (Bells | Lanterns)[] = [];
+  private puzzles: (Bells | Lanterns | Frozen)[] = [];
   private mine: Fighter[];
 
   constructor(plan: PropPlan, map: string, A: Assets, pipe: Pipeline, solid: THREE.Object3D, shine: THREE.Object3D, private fight: Combat, private fx: CombatFx, private find: (f: Find) => void, owe: Owe, private tell: PropTell = () => {}) {
@@ -60,7 +61,10 @@ export class Props {
     for (const p of plan.puzzles) {
       const chest = this.chests.find((c) => c.spot.id === p.opens);
       if (!chest) throw new Error(`no chest ${p.opens} on ${map}`);
-      this.puzzles.push(p.kind === 'bells' ? new Bells(p, chest, rig) : new Lanterns(p, chest, rig));
+      if (p.kind === 'ice') {
+        const ice = new Frozen(p, chest, { pipe, fight, fx, tell: (what, at) => tell(what, at, { kind: 'pot' }) });
+        this.puzzles.push(ice); solid.add(ice.solid); shine.add(ice.group);
+      } else this.puzzles.push(p.kind === 'bells' ? new Bells(p, chest, rig) : new Lanterns(p, chest, rig));
     }
     for (const [x, z, ry, size] of plan.rubble) this.put('rubble', x, z, ry, size);
     // groups huddle around their middle; anything that would stand on the road, in a prop or at the brink tries again

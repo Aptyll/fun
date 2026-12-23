@@ -57,6 +57,11 @@ export default {
         if (visit(c) === !!c.spot.sealed) say(`chest "${c.spot.id}" ${c.spot.sealed ? 'opened through its seal' : 'did not open'}`);
       }
       for (const p of P.puzzles) {
+        if (p.body?.kind === 'ice') { // a chest frozen in ice: ordinary blows must free it
+          for (let n = 0; n < 12 && p.chest.sealed; n++) hit(p.chest.pos, 1.7);
+          if (!visit(p.chest)) say(`breaking the ice does not open "${p.chest.spot.id}"`);
+          continue;
+        }
         const parts = p.bells ?? p.lamps;
         for (const o of parts) if (!near(o.pos.x, o.pos.z, 1.3)) say(`a ${p.bells ? 'bell' : 'lantern'} at ${o.pos.x.toFixed(1)}, ${o.pos.z.toFixed(1)} is out of reach`);
         if (p.lamps) { // the best of the three middle lanterns, at a run of 5.6 m/s, with a second for the swings

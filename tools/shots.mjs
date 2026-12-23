@@ -8,6 +8,12 @@ const require = createRequire(import.meta.url), { chromium } = (() => { try { re
 // name: hero x, z and heading h, zoom, and optionally where to look (fx, fz) instead of at the hero
 const PLACES = {
   bellfrost: {
+    spring: { x: -0.4, z: 28.4, h: 2.6, fx: 1.6, fz: 27, zoom: 1.2 },
+    pools: { x: 3.4, z: 25.4, h: 0.6, zoom: 0.75 },
+    frozen: { x: 10.2, z: 27.4, h: 2.9, fx: 10, fz: 26, zoom: 0.7 },
+    down: { x: -9, z: 23, h: 0, zoom: 1.15 },
+    head: { x: -9, z: 15.4, h: 0, fz: 17, zoom: 1.1 },
+    brink: { x: 0.6, z: 31, h: 0, fz: 31, zoom: 1.2 },
     arrive: { x: -27.4, z: -1.4, h: 1.4, zoom: 1.12 },
     road: { x: -17, z: 1.8, h: 1.5, run: 1.1, fx: -14, zoom: 1.0 },
     cabin: { x: -15.4, z: -4.2, h: 2.6, fz: -7, zoom: 0.95 },

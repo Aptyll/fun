@@ -19,7 +19,9 @@ export type Puzzle =
   /** Bells struck in the order of the dots on their posts, one to three. A wrong one starts it over. */
   | { kind: 'bells'; opens: string; at: [x: number, z: number, ry: number][] }
   /** Lanterns that burn for some seconds once struck. All must burn at the same time. */
-  | { kind: 'lanterns'; opens: string; at: [x: number, z: number][]; seconds: number };
+  | { kind: 'lanterns'; opens: string; at: [x: number, z: number][]; seconds: number }
+  /** The chest stands frozen in a block of ice that takes this many blows. `at` is where to stand for them. */
+  | { kind: 'ice'; opens: string; at: [x: number, z: number][]; blows: number };
 
 /** Things to break, open and solve on one map. Positions that land on paving, props or the cliff edge are moved or left out. */
 export interface PropPlan {
