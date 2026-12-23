@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { MistPlan, Mood } from '../maps/map';
+import { gather } from '../world/herd';
 import { U } from './material';
 
 const FS_VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -256,6 +257,7 @@ export class Pipeline {
   setSize(w: number, h: number, samples = this.samples) {
     if (this.world && this.world.width === w && this.world.height === h && this.samples === samples) return;
     this.samples = samples;
+    U.uCover.value = samples > 1 ? 1 : 0;
     this.world?.depthTexture?.dispose();
     for (const t of [this.world, this.ao, this.air, ...this.down, ...this.up]) t?.dispose();
     const hdr = { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false } as const;
@@ -291,6 +293,7 @@ export class Pipeline {
 
   render(scene: THREE.Scene, fx: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) {
     const r = this.renderer, { width: w, height: h } = this.world;
+    gather(cam, h);
     r.autoClear = true;
     r.setRenderTarget(this.world);
     r.render(scene, cam);

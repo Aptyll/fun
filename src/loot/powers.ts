@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Combat, Fighter } from '../game/combat';
 import { floorAt } from '../game/ground';
+import { closes } from '../hero/attacks';
 import type { Hero } from '../hero/hero';
 import type { CombatFx } from '../world/combatfx';
 import type { Gear } from './gear';
@@ -53,7 +54,7 @@ export class Powers {
       }
     });
     fight.on('swing', ({ move, at, heading }) => {
-      if ((move === 'slam' || move === 'leap') && this.has.wave) {
+      if ((closes(move) || move === 'leap') && this.has.wave) {
         const way = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
         this.waves.push({ at: at.clone(), way, left: POWER.wave.range, damage: POWER.wave.damage * this.has.wave, struck: new Set() });
       }
