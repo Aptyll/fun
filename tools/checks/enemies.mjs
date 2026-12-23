@@ -30,6 +30,30 @@ export default {
     if (!seen) return 'It attacked, but enemies.heat stayed 0, so the music would not know';
     if (!foe.health.dead || enemies.heat) return 'A huge blow did not end the fight';
   },
+  'a wide blow cannot reach the next wave in its sleep, and can once it wakes': async () => {
+    const { hero, fight, enemies, warnings, travel, THREE, U } = fun, still = new THREE.Vector3(), start = places.world.map.id;
+    await travel('glasswood');
+    const { at, waves } = places.world.map.encounters.at(-1), of = (w) => waves[w].map((s) => enemies.all.find((e) => e.kind === s.kind && Math.hypot(e.home.x - s.x, e.home.z - s.z) < 0.5));
+    const first = of(0), next = of(1), strike = (e) => fight.strike(e, { from: hero, damage: 1, kind: 'test' });
+    let t = 600, wrong;
+    const run = (seconds, until) => { for (let i = 0; i < seconds * 60; i++) { t += 1 / 60; U.uTime.value = t; warnings.update(t); hero.update(1 / 60, t, still); hero.health.current = hero.health.max; enemies.update(1 / 60, t); if (until?.()) return true; } return false; };
+    if ([...first, ...next].some((e) => !e)) wrong = 'Someone of the last fight is missing';
+    else {
+      hero.place(at[0], at[1], 0);
+      run(2);
+      if (!first[0].hunting) wrong = 'The first wave did not wake';
+      else if (next.some((e) => !e.asleep)) wrong = 'The second wave did not wait for the first';
+      else if (next.some(strike)) wrong = 'A blow reached the second wave in its sleep';
+      else {
+        for (let i = 0; i < 40 && !next.every((e) => e.hunting); i++) { for (const e of enemies.all) if (e.hunting && !next.includes(e)) fight.strike(e, { from: hero, damage: 1e6, kind: 'test' }); run(0.5); }
+        if (!next.every((e) => e.hunting)) wrong = 'The second wave never woke';
+        else if (!next.every(strike)) wrong = 'Awake, the second wave still could not be struck';
+      }
+    }
+    await travel(start);
+    hero.health.current = hero.health.max;
+    return wrong;
+  },
   'an enemy behind a wall keeps moving instead of standing there': () => {
     if (places.world.map.id !== 'autumn') return;
     const { hero, fight, enemies, warnings, THREE } = fun, still = new THREE.Vector3(), { spawn } = places.world.map, x = -14.8, z = -11.6; // a nook that once held a Rustling for good

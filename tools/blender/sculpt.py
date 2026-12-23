@@ -244,6 +244,55 @@ def cloth_panel(F, cols, rows, thick, mat, trim, nu, nv, hem=0.9, side=0.05, lin
     return ob, rest
 
 
+def sheet(F, cols, rows, cut, thick, mat, trim, lining, nu, nv, side=0.035, edge=0.05, hem=None, fold=None, lift=0.0):
+    """Like cloth_panel, but the lower edge follows v = cut(u). Cutting in cloth space keeps the simulated grid coarse and the outline sharp.
+    `hem` is another material for the lower border. `fold(u, v)` pushes the sheet out into pleats finer than the simulated grid, and `lift` lays it
+    over another sheet with the same F."""
+    fold = fold or (lambda u, v: 0.0)
+    bm = bmesh.new()
+    lay = bm.verts.layers.float_vector.new("_cloth")
+
+    us = sorted({0, 1, side, 1 - side} | {i / nu for i in range(nu + 1) if side * 1.3 < i / nu < 1 - side * 1.3})
+    S = []
+    for s in (1, -1):
+        g = []
+        for u in us:
+            e = 0.5 / nu
+            lean = (cut(min(1, u + e)) - cut(max(0, u - e))) / (min(1, u + e) - max(0, u - e))
+            low, band = cut(u), edge * min(2.6, math.hypot(1, lean * 1.6))  # keeps the border even along steep cuts
+            col = []
+            for v in [(low - band) * j / nv for j in range(nv + 1)] + [low]:
+                off = s * thick * (0.75 if u in (0, 1, side, 1 - side) or v >= low - band - 1e-6 else 0.5)
+                off += lift + fold(u, v)
+                p = bm.verts.new(Vector(F(u, v)) + out_of(F, u, v) * off)
+                p[lay] = (u, v, off)
+                col.append(p)
+            g.append(col)
+        S.append(g)
+    A, B = S
+    n, m = len(us) - 1, nv + 1
+    for i in range(n):
+        for j in range(m):
+            e = 3 if hem and j == m - 1 else 1 if i in (0, n - 1) or j == m - 1 else 0
+            bm.faces.new((A[i][j], A[i + 1][j], A[i + 1][j + 1], A[i][j + 1])).material_index = e
+            bm.faces.new((B[i + 1][j], B[i][j], B[i][j + 1], B[i + 1][j + 1])).material_index = e or 2
+        for j in (0, m):
+            bm.faces.new((A[i][j], B[i][j], B[i + 1][j], A[i + 1][j])).material_index = 3 if hem and j else 1
+    for i in (0, n):
+        for j in range(m):
+            bm.faces.new((A[i][j], A[i][j + 1], B[i][j + 1], B[i][j])).material_index = 1
+    ob = kit._finish(bm, "sheet", None, 0, 0)
+    for k in (mat, trim, lining) + ((hem,) if hem else ()):
+        ob.data.materials.append(MATS[k])
+    return ob, dict(cols=cols, rows=rows, rest=[list(F(i / (cols - 1), j / (rows - 1))) for j in range(rows) for i in range(cols)])
+
+
+def out_of(F, u, v):
+    e = 1e-3
+    u, v = min(max(u, e), 1 - e), min(max(v, e), 1 - e)
+    return (Vector(F(u + e, v)) - Vector(F(u - e, v))).cross(Vector(F(u, v + e)) - Vector(F(u, v - e))).normalized()
+
+
 # ------------------------------------------------------------------ skin weights
 
 def skin(obs, weight, order):

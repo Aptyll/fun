@@ -74,12 +74,12 @@ function land() {
     let checked = true;
     git('fetch', '-q', 'origin', 'main', SHA);
     if (!works('push', '-q', 'origin', `${SHA}:refs/heads/main`)) { // someone merged past the line meanwhile
-      if (+ATTEMPT < 2) return again({ attempt: 2 });
-      // it happened twice, so waiting could go on for ever: join the two, and let the check before publishing judge the result
+      const past = git('diff', '--name-only', `${SHA}...origin/main`).split('\n').filter((f) => !/^(\.github|docs)\/|\.md$|^tools\/merge-line\.mjs$/.test(f));
+      if (past.length && +ATTEMPT < 2) return again({ attempt: 2 });
+      // nothing the game or its check is made of, so what was tested still holds; or it happened twice, and waiting could go on for ever: then the check before publishing judges
       git('checkout', '-q', '--detach', 'origin/main');
-      if (!works('merge', '--no-ff', '-q', '-m', `Merge ${names} from the merge line`, SHA)) return again({});
-      git('push', '-q', 'origin', 'HEAD:refs/heads/main');
-      checked = false;
+      if (!works('merge', '--no-ff', '-q', '-m', `Merge ${names} from the merge line`, SHA) || !works('push', '-q', 'origin', 'HEAD:refs/heads/main')) return again({});
+      checked = !past.length;
     }
     say(`merged ${names}`);
     for (const { n, sha, branch } of prs) { // pushed while the round ran: GitHub shows the pull request as merged, but these commits are not in it
@@ -94,8 +94,9 @@ function land() {
     return again({});
   }
   else {
+    // curl, because gh refuses text with colours in it
     const failed = api(`actions/runs/${RUN}/jobs?per_page=50`).jobs.filter((j) => j.conclusion === 'failure').flatMap((j) => {
-      const log = run('gh', ['api', `repos/${REPO}/actions/jobs/${j.id}/logs`]).split('\n').map((l) => l.replace(/^\S+Z /, ''));
+      const log = run('curl', ['-sSfL', '-H', `Authorization: Bearer ${process.env.GH_TOKEN}`, `https://api.github.com/repos/${REPO}/actions/jobs/${j.id}/logs`]).split('\n').map((l) => l.replace(/^\S+Z /, ''));
       return log.flatMap((l, i) => (/ FAIL /.test(l) ? [l, log[i + 1]] : /error TS\d+/.test(l) ? [l] : []));
     });
     sendBack(prs[0], `Together with the newest \`main\` it fails the check:\n\n\`\`\`\n${failed.slice(0, 20).join('\n').slice(0, 3000) || 'see the run'}\n\`\`\`\nhttps://github.com/${REPO}/actions/runs/${RUN}`);
