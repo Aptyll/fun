@@ -9,7 +9,6 @@ import { Rumble } from './rumble';
 
 const PLAY = ['attack', 'dodge', 'skill1', 'skill2', 'skill3', 'interact'] as const satisfies readonly Action[];
 const MENU = ['pause', 'inventory', 'map', 'forms'] as const satisfies readonly Action[];
-const HINT = 12000; // ms the start line shows again when a controller is picked up
 
 /** Plays the game with a controller: a source for the shared input, plus menus, vibration and button hints. */
 export class GamepadSource implements Source {
@@ -23,17 +22,11 @@ export class GamepadSource implements Source {
   private nudge = 0; // how far the mouse moved since the controller was last touched
 
   constructor(private input: Input) {
-    let told = false;
     input.onDevice((d) => {
-      document.documentElement.dataset.device = d; // index.html hides the cursor and picks the hint line by it
+      document.documentElement.dataset.device = d; // index.html hides the cursor
       showButtons(d === 'gamepad' ? this.pad.family : null);
       if (d !== 'gamepad') { this.menu.leave(); return; }
       this.nudge = 0;
-      const hint = document.querySelector<HTMLElement>('#hint');
-      if (told || !hint) return;
-      told = true;
-      hint.style.opacity = '';
-      setTimeout(() => { hint.style.opacity = '0'; }, HINT);
     });
     addEventListener('pointermove', (e) => {
       if (input.device !== 'gamepad' || e.pointerType !== 'mouse') return;

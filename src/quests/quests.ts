@@ -1,11 +1,16 @@
 import type * as THREE from 'three';
 import type { Combat } from '../game/combat';
+import * as ansel from '../folk/ansel';
 import type { Folk } from '../folk/folk';
+import * as hester from '../folk/hester';
+import * as tamsin from '../folk/tamsin';
+import * as umber from '../folk/umber';
 import type { Hero } from '../hero/hero';
 import type { Input } from '../input/input';
 import type { Pipeline } from '../render/pipeline';
 import { Talk } from '../ui/talk';
 import type { World } from '../world/world';
+import { meet } from './company';
 import { QuestLog } from './log';
 import { lightTheRoad } from './road';
 import { Sparks } from './sparks';
@@ -17,7 +22,13 @@ export interface Here { world: World; hero: Hero; fight: Combat; log: QuestLog; 
 export interface Errand { folk: Folk[]; update(dt: number, t: number): void; dispose(): void }
 
 /** Quests by map id. Each one sets itself up from saved progress every time the hero arrives. */
-const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [lightTheRoad] };
+const ERRANDS: Record<string, ((here: Here) => Errand)[]> = {
+  autumn: [lightTheRoad],
+  bellfrost: [meet(ansel.ANSEL, ansel.LINES, ansel.STAND)],
+  moonwater: [meet(hester.HESTER, hester.LINES, hester.STAND)],
+  reach: [meet(tamsin.TAMSIN, tamsin.LINES, tamsin.STAND)],
+  glasswood: [meet(umber.UMBER, umber.LINES, umber.STAND)],
+};
 
 /** The friendly side of a map: who is there, what they say and what they ask for. */
 export class Quests {
