@@ -12,6 +12,14 @@ morning. Nobody explains what it means.
 | **Posy**, at the Two Foxes | His small daughter. Carries a wooden duck | On her toes, leaning into whatever comes next. Bounces when she runs |
 | **Linden**, at the Boot | Hare, postman. Ran first and never knocked | Pulled to one side by his bag, ears half down |
 | **Maren** | Hedgehog, old keeper. Gave her hood away and walked on with one small lamp | Small, upright, brisk |
+| **Orla** | Ox, smith. The largest hands in the village, and the most careful | Heavy and gentle |
+| **Pim** | Mouse, trader. Never sells the last of anything | Quick, a paw on his belly |
+| **Hale** | Elk, builds. Lets people hang their lanterns on his antlers | Tall, ducks under doors that are high enough |
+| **Nib** | Squirrel, measures and sews, and corrects Hale | Runs, never quite arrives |
+| **Moss** | Toad, keeps the Warm Kettle. Hums, badly | Rolls from side to side |
+| **Wenna** | Ewe. Everything on her belt belongs to somebody else | Calm, short steps |
+| **Bean** | Wenna's youngest. Asks why | Bounces |
+| **Thistle** | Goat, old. Complains, and counts heads at every supper | Bent, a hand on the hip |
 
 ## Putting one in the world
 
@@ -33,8 +41,9 @@ nell.update(dt, hero.pos);        // every frame; scenes leave the hero out
 | `gesture(name)` gives `{ length, over }` | Once, on top of everything: `GESTURES` in `poses.ts` |
 | `be('stand' \| 'sit' \| 'kneel', seat)` | The body. `seat` is its height in metres; a child's feet hang and swing |
 | `work(name)` | The hands, for as long as it takes, also while walking or sitting: `WORKS` in `poses.ts`. `onStrike` hears each blow or stitch |
-| `embrace(other)`, `release()` | Face to face, `Villager.closeness(a, b)` apart. The taller kneels to a child |
-| `hold(object, joint, at)`, `drop(object)` | Something in a hand |
+| `embrace(other)`, `release()` | Face to face, `Villager.closeness(a, b)` apart. The taller kneels to a child and opens both arms; from up to 3 m away the smaller one comes the last steps alone |
+| `carry(await thing('duck'), 'under' \| 'both' \| 'hang')`, `drop(object)` | Something carried, upright whatever the hands do: a duck, a lantern, a basket from `things.ts`. Called again it moves to the new place without a jump |
+| `hold(object, joint, at)` | Something fixed to one joint |
 | `aside` | Where they look while a talk makes them sad |
 
 Everything moves in `update` and from its own clock, never by a timer, so a scene can stop, slow or skip it.

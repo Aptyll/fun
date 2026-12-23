@@ -38,3 +38,5 @@ foxes
 linden
 maren
 keepers
+neighbours
+things

@@ -1,5 +1,5 @@
 // Contact sheets of the villagers in the game, close up: how they stand, walk, feel and gesture. Needs a running `npm run dev`.
-// Usage: node tools/villagers.mjs line|faces|gestures|walk|embrace|poses [--who=nell,posy] [--map=amber] [--out=shots] [--size=420x420] [--grey]
+// Usage: node tools/villagers.mjs line|faces|gestures|walk|carry|embrace|poses [--who=nell,posy] [--map=amber] [--out=shots] [--size=420x420] [--grey]
 import { flags, names, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
 
 const kinds = names.length ? names : ['line'], out = flags.out ?? 'shots';
@@ -86,18 +86,36 @@ const make = {
       for (let i = 0; i < n; i++) { run(fast ? 0.09 : 0.16); look(mid(v), v.body.data.height * 3.2, 1.35, 0.1); snap(r * n * 2 + k * n + i, `${id} ${fast ? 'run' : 'walk'}`); }
     }));
   },
-  /** Posy runs to her father. */
-  embrace: () => {
-    const { cast, open, snap, run, look, only, THREE, Villager } = window.kit, { corin, posy } = cast;
+  /** What people carry: a duck under an arm and held out, a lantern, a basket. */
+  carry: async () => {
+    const { cast, open, snap, run, look, only } = window.kit, { thing } = await import('/src/villagers/things.ts'), { corin, posy, nell, linden } = cast;
     open(8, 4);
+    const show = (i, who, label) => { run(0.8); look(who.pos.clone().setY(who.pos.y + who.def.height * 0.55), who.def.height * 2.7, i % 2 ? -0.5 : 0.6, 0.18); snap(i, label); };
+    const duck = await thing('duck'), lamp = await thing('lantern'), apples = await thing('basket');
+    only('posy'); posy.carry(duck, 'under'); posy.work('underarm'); show(0, posy, 'under her arm'); show(1, posy, 'under her arm');
+    posy.carry(duck, 'both'); posy.work('offer'); show(2, posy, 'held out');
+    posy.work('clutch'); show(3, posy, 'held close'); posy.drop(duck);
+    only('corin'); corin.carry(duck, 'both'); corin.work('clutch'); corin.mood('sad'); show(4, corin, 'Corin has it'); corin.drop(duck);
+    only('linden'); linden.carry(lamp, 'hang'); linden.work('lantern'); show(5, linden, 'lantern'); linden.drop(lamp);
+    only('nell'); nell.carry(apples, 'both'); nell.work('basket'); show(6, nell, 'basket');
+    nell.walkTo(nell.pos.x, nell.pos.z + 5); show(7, nell, 'walking with it');
+  },
+  /** Posy sees her father, holds out the duck, and goes into his arms by herself. */
+  embrace: async () => {
+    const { cast, open, snap, run, look, only, THREE } = window.kit, { thing } = await import('/src/villagers/things.ts'), { corin, posy } = cast, duck = await thing('duck');
+    open(12, 4);
     only('corin', 'posy');
-    const z = corin.pos.z;
-    posy.place(corin.pos.x, z + 4.5, Math.PI);
-    corin.lookAt(posy); posy.lookAt(corin); posy.mood('glad'); corin.mood('surprised');
-    corin.be('kneel');
-    posy.walkTo(corin.pos.x, z + Villager.closeness(corin, posy), { run: true, heading: Math.PI });
-    const at = new THREE.Vector3(corin.pos.x, corin.pos.y + 0.7, z + 0.5);
-    for (let i = 0; i < 8; i++) { run(i < 4 ? 0.4 : 0.45); if (i === 3) { corin.embrace(posy); corin.mood('glad'); posy.lookAt(); corin.lookAt(); } look(at, 6.2, i < 6 ? 1.2 : i === 6 ? 0.4 : 2.6, 0.15); snap(i); }
+    const { x, z } = corin.pos, at = new THREE.Vector3(x, corin.pos.y + 0.75, z + 0.8);
+    corin.place(x, z, 0); posy.place(x, z + 2, Math.PI);
+    corin.lookAt(posy); posy.lookAt(corin); posy.carry(duck, 'under'); posy.work('underarm'); corin.mood('surprised');
+    const shot = (i, s, turn = 1.35, far = 6) => { run(s); look(at, far, turn, 0.15); snap(i); };
+    shot(0, 1);
+    corin.be('kneel'); posy.carry(duck, 'both'); posy.work('offer'); posy.mood('glad'); shot(1, 1);
+    corin.gesture('take'); corin.mood('sad'); shot(2, 0.7);
+    posy.drop(duck); posy.work(); corin.carry(duck, 'both'); shot(3, 0.6);
+    corin.drop(duck); window.kit.fun.scene.add(duck); duck.position.set(x + 0.5, corin.pos.y + 0.14, z + 0.35); duck.rotation.y = 0.6;
+    corin.embrace(posy); corin.mood('glad'); posy.lookAt(); corin.lookAt();
+    shot(4, 0.35); shot(5, 0.3); shot(6, 0.3); shot(7, 0.35); shot(8, 0.4); shot(9, 0.8); shot(10, 0.3, 0.3, 5); shot(11, 0.3, 2.6, 5);
   },
 };
 await Promise.all(kinds.map(async (kind) => {

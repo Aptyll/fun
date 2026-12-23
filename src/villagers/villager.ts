@@ -43,9 +43,20 @@ const soft = (x: number) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Something that wavers without repeating soon, -1 to 1. */
 const drift = (t: number, k = 0) => sin(t * 0.73 + k) * 0.5 + sin(t * 1.31 + k * 2.3) * 0.3 + sin(t * 2.17 + k * 0.7) * 0.2;
-const spot = new THREE.Vector3(), here = new THREE.Vector3(), local = new THREE.Vector3();
+const spot = new THREE.Vector3(), here = new THREE.Vector3(), local = new THREE.Vector3(), tilt = new THREE.Matrix4(), lean = new THREE.Euler();
+const pA = new THREE.Vector3(), pB = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), sA = new THREE.Vector3(), sB = new THREE.Vector3();
+/** Moves `m` towards `to`, `k` from 0 to 1. */
+function blend(m: THREE.Matrix4, to: THREE.Matrix4, k: number) {
+  m.decompose(pA, qA, sA); to.decompose(pB, qB, sB);
+  return m.compose(pA.lerp(pB, k), qA.slerp(qB, k), sA);
+}
+/** Down on one knee with both arms wide. */
+const OPEN: Omit<Key, 't'> = { armL: [0.62, -0.18, 0.62], armR: [0.62, -0.18, 0.62], wristL: [-0.3, 0, 0], wristR: [-0.3, 0, 0], elbow: [0.3, 0.3], spine: [0.10, 0, 0] };
 const NEAR = 14, FAR = 30; // metres from whoever watches: beyond the first they are posed every other frame, beyond the second not at all
 const ON_FACE: Place[] = ['mouth', 'eye', 'brow'];
+
+/** How something is carried: between both hands, hanging from the right one, or under the left arm. */
+export type Carry = 'both' | 'hang' | 'under';
 
 interface Playing { move: Move; name: Gesture; t: number }
 /** A gesture under way. `done` resolves when it is over, and at once if another one takes its place. */
@@ -93,10 +104,10 @@ export class Villager {
   private headYaw = 0; private headPitch = 0; private eyeYaw = 0; private eyePitch = 0;
   private blinkAt = 1; private glance = 0; private glanceAt = 0; private talk = 0; private jaw = 0;
   private waveAt = 0;
-  private held?: { who: Villager; k: number; to: number; low: boolean };
+  private held?: { who: Villager; k: number; to: number; low: boolean; near?: boolean; comes?: boolean; open?: number };
   private flick = [0, 0]; private flickAt = 2;
   private where = new Map<string, [number, number, number]>();
-  private things: { o: THREE.Object3D; bone: string; at: THREE.Matrix4 }[] = [];
+  private things: { o: THREE.Object3D; bone: string; at: THREE.Matrix4; how?: Carry; k?: number; was?: THREE.Matrix4 }[] = [];
   private m: Required<Omit<Manner, 'hands'>> & Pick<Manner, 'hands'>;
 
   constructor(readonly def: VillagerLook, x: number, z: number, heading = 0) {
@@ -209,13 +220,18 @@ export class Villager {
   }
   get being() { return this.stance; }
 
-  /** Takes `who` in both arms, and the other way round. They should stand face to face, close enough to touch; the taller kneels to a child. */
+  /**
+   * Takes `who` in both arms, and the other way round. The taller kneels to a child and opens both arms; whoever is smaller comes the last steps
+   * alone. Send them near each other first: 3 m or less, with nothing between.
+   */
   embrace(who: Villager) {
     const low = this.def.height > who.def.height * 1.25, high = who.def.height > this.def.height * 1.25;
     this.held = { who, k: 0, to: 1, low };
     who.held = { who: this, k: 0, to: 1, low: high };
     if (low) this.be('kneel');
     if (high) who.be('kneel');
+    const [comes, waits] = this.def.height < who.def.height ? [this, who] : [who, this];
+    waits.turnTowards(comes.pos); comes.held!.comes = true;
   }
   /** Lets go. */
   release() { const h = this.held; if (!h || !h.to) return; h.to = 0; h.who.release(); }
@@ -228,6 +244,16 @@ export class Villager {
     this.things.push({ o, bone, at });
     if (this.body) this.root.add(o);
   }
+  /**
+   * Carries something the way people do, whatever the hands are doing: `both` between two hands, `hang` from the right hand by its ring, `under` the
+   * left arm. It stays upright, and goes from one way to another without a jump when called again for the same thing.
+   */
+  carry(o: THREE.Object3D, how: Carry) {
+    const known = this.things.find((x) => x.o === o);
+    if (known) { known.how = how; known.k = 0; known.was = new THREE.Matrix4().copy(o.matrix); return; }
+    this.hold(o);
+    Object.assign(this.things[this.things.length - 1], { how, k: 1 });
+  }
   drop(o: THREE.Object3D) { this.things = this.things.filter((x) => x.o !== o); o.removeFromParent(); o.matrixAutoUpdate = true; }
 
   // ---- every frame
@@ -236,6 +262,7 @@ export class Villager {
   update(dt: number, eye?: THREE.Vector3) {
     if (!this.root.visible) return;
     this.t += dt;
+    this.comeClose();
     this.move(dt);
     if (this.act && (this.act.t += dt) >= this.act.move.length) this.act = undefined;
     if (!this.body) return;
@@ -271,6 +298,14 @@ export class Villager {
     this.stir = damp(this.stir, this.v < 0.3 ? clamp(abs(rate) * 0.6, 0, 1) : 0, 7, dt);
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.heading;
+  }
+
+  /** Whoever is smaller goes the last steps into the other's arms, waiting only until those are open. */
+  private comeClose() {
+    const h = this.held;
+    if (!h?.comes || h.near || !h.to || this.way.length || (h.who.held?.low && (h.who.held.open ?? 0) < 0.55)) return;
+    const dx = this.pos.x - h.who.pos.x, dz = this.pos.z - h.who.pos.z, d = hypot(dx, dz), c = Villager.closeness(this, h.who);
+    if (d > c + 0.05) this.walkTo(h.who.pos.x + (dx / d) * c, h.who.pos.z + (dz / d) * c, { run: d > 1.2 });
   }
 
   private weight({ move, t }: Playing) { return min(soft(t / (move.into ?? 0.3)), soft((move.length - t) / (move.out ?? 0.35))); }
@@ -412,11 +447,34 @@ export class Villager {
 
     this.root.updateWorldMatrix(true, false);
     b.solve(p, f, this.root.matrixWorld);
-    for (const { o, bone, at: off } of this.things) {
+    for (const x of this.things) {
       // the bone is already in the world; what hangs on it is a child of the root like the skin
-      o.matrix.copy(this.root.matrixWorld).invert().multiply(b.joints[bone].bone.matrixWorld).multiply(off);
+      const { o, bone, at: off } = x;
+      if (x.how) {
+        this.put(x.how, o.matrix);
+        if (x.was && (x.k = min(1, x.k! + dt / 0.35)) < 1) blend(o.matrix, x.was, 1 - soft(x.k));
+      } else o.matrix.copy(this.root.matrixWorld).invert().multiply(b.joints[bone].bone.matrixWorld).multiply(off);
       o.matrixWorldNeedsUpdate = true;
     }
+  }
+
+  /** Where a carried thing is, in the body's own space. */
+  private put(how: Carry, out: THREE.Matrix4) {
+    const b = this.body!, { handL, handR, chest } = b.joints, palm = b.data.palm;
+    if (how === 'under') { // against the ribs, under the upper arm, its nose forward
+      const { armL, foreL } = b.joints;
+      local.copy(armL.pos).lerp(foreL.pos, 0.75).add(here.set(-palm * 0.7, -palm * 0.5, palm * 1.3).applyQuaternion(chest.q));
+      return out.makeRotationFromQuaternion(chest.q).multiply(tilt.makeRotationX(-0.12)).setPosition(local);
+    }
+    // the middle of a palm lies a little beyond the wrist
+    const grip = (h: typeof handL, to: THREE.Vector3) => to.copy(h.at).normalize().multiplyScalar(palm * 0.9).applyQuaternion(h.q).add(h.pos);
+    if (how === 'hang') {
+      grip(handR, local);
+      const swing = 0.05 * sin(this.t * 2.1) + 0.12 * min(1, this.v) * sin(this.phase * TAU - 0.6);
+      return out.makeRotationX(swing).setPosition(local);
+    }
+    grip(handL, local).add(grip(handR, here)).multiplyScalar(0.5);
+    return out.makeRotationFromEuler(lean.set(chest.q.x * 0.6, 0, 0)).setPosition(local.x, local.y, local.z + palm * 0.4);
   }
 
   /** Hips on the seat, whatever its height; feet that don't reach the ground from there hang, and swing a little. */
@@ -488,6 +546,11 @@ export class Villager {
   private hug(p: Pose, dt: number) {
     const h = this.held, b = this.body!;
     if (!h) { b.reach.L.share = b.reach.R.share = 0; return; }
+    if (h.to && !(h.near ||= hypot(h.who.pos.x - this.pos.x, h.who.pos.z - this.pos.z) < Villager.closeness(this, h.who) + 0.07)) {
+      if (h.low) this.lay(p, OPEN, soft((h.open = min(1, (h.open ?? 0) + dt / 0.5))));
+      return;
+    }
+    if (h.low && h.k < 1 && h.open) this.lay(p, OPEN, soft(h.open = max(0, h.open - dt / 0.6)));
     h.k = clamp(h.k + (h.to ? dt / 0.7 : -dt / 0.6), 0, 1);
     const w = soft(h.k), him = h.who, hb = him.body;
     if (h.k === 0 && !h.to) { this.held = undefined; b.reach.L.share = b.reach.R.share = 0; if (h.low) this.be('stand'); return; }
@@ -519,7 +582,7 @@ export class Villager {
     }
     if (!on) { yaw = 0.42 * drift(t * 0.33, 2); pitch = 0.05 + 0.05 * drift(t * 0.27, 6); keen = 1.8; }
     if (this.v > 0.4 && !aim) { yaw *= 0.4; pitch = 0.04; }
-    if (this.held) { yaw = pitch = 0; on = false; }
+    if (this.held?.near) { yaw = pitch = 0; on = false; }
     if (away && !this.aside) { yaw = clamp(yaw + 0.55, -1, 1); pitch = 0.42; keen = 2.6; }
     // the head takes most of it and the eyes the rest; eyes get there first
     const hy = clamp(yaw * 0.8, -1.05, 1.05), hp = on && !away ? clamp(pitch * 0.85 - this.bent, -0.8, 0.45) : clamp(pitch * 0.75, -0.5, 0.5);
