@@ -13,7 +13,7 @@ def mats():
     paint("hide", dark="#b8866a", mid="#e6bc92", light="#ffe4bc", edge="#fff2da", cavity="#744454", wear=0.3, wear_r=0.015, bump=0.2, ao_dist=0.14,
           scale=3.2, streak=(1.4, 1.4, 0.5), rough=0.85)
     paint("belly", dark="#dcb896", mid="#f6dcba", light="#fff4de", cavity="#94605c", wear=0.2, wear_r=0.01, bump=0.15, ao_dist=0.12, scale=3.4, rough=0.85)
-    paint("fur", dark="#5c54b4", mid="#8680dc", light="#b8b6ff", edge="#e6e6ff", cavity="#38307a", wear=0.5, wear_r=0.02, bump=0.25, ao_dist=0.22,
+    paint("fur", dark="#7a74cc", mid="#a8a4f0", light="#d2d0ff", edge="#e6e6ff", cavity="#38307a", wear=0.5, wear_r=0.02, bump=0.25, ao_dist=0.22,
           scale=2.2, streak=(1.8, 1.8, 0.35), rough=0.9)
     paint("face", dark="#cc9078", mid="#f2c0a0", light="#ffe2c6", edge="#fff2e0", cavity="#844c62", wear=0.3, wear_r=0.015, bump=0.15, ao_dist=0.14, scale=3, rough=0.7)
     paint("ice", dark="#6fb8dc", mid="#a4def2", light="#e2faff", edge="#ffffff", cavity="#3f78b4", top="#ffffff", wear=1.0, wear_r=0.03, bump=0.18,
@@ -36,7 +36,6 @@ def drumlin():
     f.joint("tail_1", "body", (0, 0.60, 0.40))
     f.joint("tail_2", "tail_1", (0, 0.84, 0.28))
     f.joint("ball", "root", (0, 0, 0.56), spare=True)
-    f.fx("roll", "root", (0, 0, 0.05))
     f.add("body", skin([ball(C + Vector((0, 0, -0.06)), (0.36, 0.52, 0.32), "hide"), ball((0, -0.36, 0.48), (0.24, 0.22, 0.22), "hide")], 420, 0.04))
 
     def dome(t0, t1, l0, l1, sx, sy, sz, c, flare=0.05):

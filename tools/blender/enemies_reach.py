@@ -26,7 +26,6 @@ def dunedelver():
     f.joint("jaw", "head", (0, -0.50, 0.70))
     f.joint("tail_1", "body", (0, 0.62, 0.36))
     f.joint("scarf", "body", (0.16, 0.20, 0.96))
-    f.fx("burst", "root", (0, -0.1, 0))
     f.add("body", skin([ball((0, 0.20, 0.50), (0.45, 0.48, 0.40), "fur"), ball((0, -0.08, 0.66), (0.41, 0.36, 0.36), "fur"), ball((0, 0.45, 0.42), (0.32, 0.26, 0.28), "fur")], 460, 0.05))
     rnd = random.Random(6)
     for i, (y, z, r, n) in enumerate(((0.02, 0.62, 0.40, 9), (0.26, 0.54, 0.44, 10), (0.50, 0.44, 0.33, 8))):  # bristling back

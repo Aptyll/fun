@@ -5,7 +5,6 @@ node whose origin is its pivot and whose axes match the world at rest, so game c
 `fx` points become empty nodes: muzzles, places to spawn effects. A joint made with `spare=True` is an alternative body
 (such as a rolled-up ball) that the game should hide until it is needed; it carries {"spare": true} in its extras.
 """
-import tempfile
 from collections import defaultdict
 
 import enemies
@@ -68,23 +67,20 @@ class Figure:
         # parts are painted apart from each other, so a turned joint never uncovers a baked-in black patch
         for i, ob in enumerate(self.meshes):
             ob.location = ((i % 5) * 6.0, (i // 5) * 6.0, 0)
-        kit.OUT = tempfile.mkdtemp()
-        bake("e_" + self.name, self.meshes, self.res, spp=10, emissive=True, margin=0.004, draft=draft)
+        kit.OUT = DEST
+        bake(self.name, self.meshes, self.res, spp=10, emissive=True, margin=0.004, draft=draft, settle=self.settle)
+        print(f"{self.name}: {sum(self.tris().values())} tris, {len(self.meshes)} parts, {os.path.getsize(os.path.join(DEST, self.name + '.glb')) // 1024} KB", flush=True)
+
+    def settle(self, _):
+        """Put the parts back together, and export the empty joints with them."""
         self.pose()
-        im = bpy.data.images[f"e_{self.name}_orm"]  # gloss is soft; half size saves a quarter of the download
+        im = bpy.data.images[self.name + "_orm"]  # gloss is soft; half size saves a quarter of the download
         im.scale(self.res // 2, self.res // 2)
         im.pack()
-        bpy.ops.object.select_all(action="DESELECT")
         for ob in self.nodes.values():
             ob.select_set(True)
-            if not ob.get("spare"):
-                if "spare" in ob:
-                    del ob["spare"]
-        os.makedirs(DEST, exist_ok=True)
-        path = os.path.join(DEST, self.name + ".glb")
-        bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_image_format="WEBP", export_image_quality=86,
-                                  export_yup=True, export_animations=False, export_extras=True)
-        print(f"{self.name}: {sum(self.tris().values())} tris, {len(self.meshes)} parts, {os.path.getsize(path) // 1024} KB", flush=True)
+            if "spare" in ob and not ob["spare"]:
+                del ob["spare"]
 
 
 # ------------------------------------------------------------------ shapes

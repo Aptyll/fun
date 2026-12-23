@@ -25,7 +25,7 @@ const data = await page.evaluate(async ({ foes, x, z, zoom, fx, fz, h }) => {
     const root = (seen[f.name] ??= await new GLTFLoader().loadAsync(`/models/enemies/${f.name}.glb`)).scene.clone(true);
     root.traverse((o) => {
       if (o.isMesh) {
-        if (!o.material.userData.dressed) { o.material.emissiveIntensity = 4.5; patch(o.material, { hero: true }); o.material.userData.dressed = true; }
+        if (!o.material.userData.dressed) { o.material.emissiveIntensity = 3.2; patch(o.material, { hero: true }); o.material.userData.dressed = true; }
         o.castShadow = o.receiveShadow = true;
       }
       if (o.userData.spare) o.visible = false;

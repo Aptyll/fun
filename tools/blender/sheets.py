@@ -27,6 +27,8 @@ FOES = {
     "geodling": ("glass", 1.5, 24, {"half_l": (0, 6, 24), "half_r": (0, -6, -24), "shift": {"half_l": (0.50, 0, 0.03), "half_r": (-0.50, 0, 0.03)}}),
 }
 
+KEY = {"galewing": {"body": (24, 12, 0), "head": (-22, 0, 8), "wingtip_l": (0, 10, 0), "wingtip_r": (0, -10, 0), "foot_l": (-30, 0, 0), "foot_r": (-30, 0, 0)}}
+
 
 def foe(name, pose=None):
     before = set(bpy.data.objects)
@@ -88,11 +90,11 @@ def one(name, out, draft):
         concept.BAKED.clear()
         world()
         key_rig(max(1, h / 2))
-        pose = None if view == "key" else {"shut": True} if act == "shut" else act
+        pose = KEY.get(name) if view == "key" else {"shut": True} if act == "shut" else act
         new = foe(name, pose)
         new["root"].rotation_euler.z = math.radians(turn)
         wide = {"galewing": 1.25, "prismsnail": 1.1, "padcroak": 1.1}.get(name, 1)
-        island(ground, (0.55 + h * 0.42) * wide)
+        island(ground, (0.55 + h * 0.42) * wide * (0.72 if name == "galewing" else 1))
         k = 1.12 if view == "key" else 1.28
         look = Vector((0, 0, h * 0.42))
         d = (h * 2.6 + 2.3) * k * wide

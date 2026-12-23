@@ -116,6 +116,7 @@ def geodling():
     C = Vector((0, 0.02, 0.80))
     f.joint("body", "root", (0, 0.02, 0.36))
     f.fx("split", "body", C)
+    f.add("body", aim(crystal(0.34, 0.13, "glow", 6, 0.6, 0.45), C, (0, 0, 1)), aim(crystal(0.34, 0.13, "glow", 6, 0.6, 0.45), C, (0, 0, -1)))  # the core that holds both halves
     rnd = random.Random(9)
 
     def shellpoint(a, e, k=1.0, s=1):
