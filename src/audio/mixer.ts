@@ -76,13 +76,13 @@ export class Mixer {
     if (this.ctx) this.outs[group].level.gain.setTargetAtTime(this.volume(group) ** 2, this.ctx.currentTime, 0.03);
   }
 
-  /** Lowers a group by `db` for a moment, so that something important is heard. */
-  duck(group: Group, db: number, seconds: number) {
+  /** Lowers a group by `db` for a moment, so that something important is heard. `down` and `up` are how gently it goes and returns. */
+  duck(group: Group, db: number, seconds: number, down = 0.03, up = 0.35) {
     if (!this.ctx) return;
     const g = this.outs[group].dip.gain, t = this.ctx.currentTime;
     g.cancelScheduledValues(t);
-    g.setTargetAtTime(gain(-Math.abs(db)), t, 0.03);
-    g.setTargetAtTime(1, t + seconds, 0.35);
+    g.setTargetAtTime(gain(-Math.abs(db)), t, down);
+    g.setTargetAtTime(1, t + seconds, up);
   }
 
   /** Everything else makes room for `seconds`, for a warning that has to be heard. */

@@ -21,6 +21,19 @@ const field = (id) => `(${(id) => {
 const rule = (id, body) => new Function(`const T = ${field(id)}; try { return (${body})(T); } finally { T.end(); }`);
 
 export default {
+  'a watchfire is heard when set down, at each answer, when it ends and when it comes home': new Function(`return (${(make) => {
+    const { sounds } = fun, play = sounds.play, wrong = [];
+    for (const [id, script, want] of [
+      ['', ({ hero, dummy, run, blow }) => { const d = dummy(0, 3); hero.act('watchfire'); run(1); blow(d); run(0.5); blow(d); run(12); }, 'set,flare,flare,out'],
+      ['homefire', ({ hero, run }) => { hero.act('watchfire'); run(3); hero.act('watchfire'); run(2); }, 'set,home'],
+    ]) {
+      const heard = [], T = make(id);
+      sounds.play = function (name) { if (name.startsWith('watch.')) heard.push(name.slice(6)); };
+      try { script(T); } finally { sounds.play = play; T.end(); }
+      if (heard.join() !== want) wrong.push(`${id || 'plain'}: heard ${heard.join()}, not ${want}`);
+    }
+    return wrong.join('; ');
+  } })((id) => id ? ${field('homefire')} : ${field('')});`),
   'a watchfire strikes as it is set down, and again when a blow lands near it': rule('', ({ hero, dummy, run, blow, on }) => {
     const near = dummy(0, 3), side = dummy(-2, 1), far = dummy(0, 9);
     hero.act('watchfire'); run(1);

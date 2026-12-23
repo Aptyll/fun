@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Hit } from '../../game/combat';
+import type { Hit, Prey } from '../../game/combat';
 import { DIFFICULTY } from '../../game/difficulty';
 import { floorAt, glide } from '../../game/ground';
 import { Health } from '../../game/health';
@@ -116,7 +116,7 @@ export class Heron extends Boss<ClipName> {
     if (this.act?.name === 'drink') { this.drunk += hit.lost; if (this.drunk > this.health.max * DRINK.choke) this.choke(); }
   }
 
-  private strike(kind: keyof typeof DAMAGE, push: number, power: number) { return this.blow(kind, DAMAGE[kind], push, power); }
+  private strike(kind: keyof typeof DAMAGE, push: number, power: number, who?: Prey) { return this.blow(kind, DAMAGE[kind], push, power, who); }
 
   /** Water where there is any, dust where there is none. */
   private wade(at: THREE.Vector3, size: number) {
@@ -142,7 +142,7 @@ export class Heron extends Boss<ClipName> {
       cues: [[BLOW.stab, () => {
         const at = this.at(0, 4.4);
         this.wade(at, 0.7); this.s.fx.impact(at.clone().setY(at.y + 0.15), { surface: 'stone', dir: V(0, 1, 0), power: 0.8, floor: at.y }); this.s.fx.jolt(V(0, -0.8, 0.3)); this.tell('blow', 'stab', at);
-        if (w.covers(this.s.hero.pos, 0.2)) this.strike('stab', 5, 1.3);
+        for (const p of this.under(w, 0.2)) this.strike('stab', 5, 1.3, p);
       }]],
       then: n > 1 ? () => { this.state = 'move'; this.tell('warn', 'stab'); this.stab(n - 1); } : undefined,
     }, 0.1);
@@ -156,22 +156,22 @@ export class Heron extends Boss<ClipName> {
       cues: [[BLOW.beat, () => {
         const at = this.at(0, 2.4);
         this.wade(at, 1.7); this.wade(this.at(1.6, 1.8), 1.1); this.wade(this.at(-1.6, 1.8), 1.1); this.s.fx.billow(at, 2.6, 16); this.s.fx.jolt(V(0, 0, 1.6)); this.tell('blow', 'beat', at);
-        if (w.covers(this.s.hero.pos, 0.2)) this.strike('beat', 14, 1.5);
+        for (const p of this.under(w, 0.2)) this.strike('beat', 14, 1.5, p);
       }]],
     });
   }
 
   /** A jet of water swept across the ground. The marks fill one after another, in the order it passes. Cross it, or stay ahead of it. */
   private jet(way: 1 | -1 = rnd() < 0.5 ? 1 : -1, left = PLAN[this.part].sweeps) {
-    const { hero } = this.s, { speed } = PLAN[this.part], lead = BLOW.jet / speed, gap = 0.135 / speed, step = FAN / (LANES - 1), sweep = gap * (LANES - 1);
-    const mid = Math.atan2(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z), start = mid - (way * FAN) / 2, lanes: Telegraph[] = [], from = this.at(0, 0).clone();
-    let hit = false;
+    const { foe } = this, { speed } = PLAN[this.part], lead = BLOW.jet / speed, gap = 0.135 / speed, step = FAN / (LANES - 1), sweep = gap * (LANES - 1);
+    const mid = Math.atan2(foe.pos.x - this.pos.x, foe.pos.z - this.pos.z), start = mid - (way * FAN) / 2, lanes: Telegraph[] = [], from = this.at(0, 0).clone();
+    const hit = new Set<Prey>();
     for (let i = 0; i < LANES; i++) lanes.push(this.warn({ shape: 'fan', radius: REACH, arc: step / 2 }, from, lead + i * gap, start + way * step * i));
     lanes.forEach((l, i) => this.after(lead + i * gap, () => {
       if (this.act?.name !== 'jet') return;
       if (!i) this.tell('blow', 'jet', this.pos);
-      if (!hit && l.covers(hero.pos, 0.2) && !hero.safe) { hit = true; this.strike('jet', 8, 1.4); }
-      const far = this.near(from) < 7 ? this.near(from) : 5 + rnd() * 4, p = V(from.x + Math.sin(l.heading) * far, 0, from.z + Math.cos(l.heading) * far);
+      for (const p of this.under(l, 0.2)) if (!hit.has(p) && !p.safe) { hit.add(p); this.strike('jet', 8, 1.4, p); }
+      const far = this.near(from, foe) < 7 ? this.near(from, foe) : 5 + rnd() * 4, p = V(from.x + Math.sin(l.heading) * far, 0, from.z + Math.cos(l.heading) * far);
       this.wade(p.setY(floorAt(p.x, p.z)), 0.8);
     }));
     const t0 = this.time;
@@ -201,18 +201,18 @@ export class Heron extends Boss<ClipName> {
   }
 
   private stoop(left: number) {
-    const { hero } = this.s, { speed } = PLAN[this.part], hover = 0.9 / speed, lead = 1.0 / Math.min(1.1, speed);
+    const { foe } = this, { speed } = PLAN[this.part], hover = 0.9 / speed, lead = 1.0 / Math.min(1.1, speed);
     this.act = null; this.hanging = true;
-    // a shadow of light follows the hero, then stops: from then on the place is fixed
+    // a shadow of light follows its target, then stops: from then on the place is fixed
     const t0 = this.time;
     this.chase = () => {
       const k = clamp((this.time - t0) / hover, 0, 1);
-      this.shade.at.set(hero.pos.x, hero.pos.y + 0.12 + Math.max(0, flood.level.value - 0.1), hero.pos.z); this.shade.power = k * 1.1; this.shade.size = 3.4 - k * 1.2;
+      this.shade.at.set(foe.pos.x, foe.pos.y + 0.12 + Math.max(0, flood.level.value - 0.1), foe.pos.z); this.shade.power = k * 1.1; this.shade.size = 3.4 - k * 1.2;
     };
     this.after(hover, () => {
       if (!this.hanging) return;
       this.chase = null;
-      const to = V(hero.pos.x, 0, hero.pos.z), stone = STONES.find((s) => Math.hypot(s.x - to.x, s.z - to.z) < s.r + 0.1);
+      const to = V(foe.pos.x, 0, foe.pos.z), stone = STONES.find((s) => Math.hypot(s.x - to.x, s.z - to.z) < s.r + 0.1);
       if (stone) to.set(stone.x, 0, stone.z);
       const far = Math.hypot(to.x - arena.x, to.z - arena.z);
       if (far > arena.r - 0.6) to.set(arena.x + ((to.x - arena.x) / far) * (arena.r - 0.6), 0, arena.z + ((to.z - arena.z) / far) * (arena.r - 0.6));
@@ -230,7 +230,7 @@ export class Heron extends Boss<ClipName> {
           then: () => {
             this.aloft = false; this.shade.power = 0; this.state = 'move';
             this.thud(to, 2, 1.8); this.wade(to, 2.2); this.wade(this.pos, 1.2); this.tell('blow', stone ? 'stuck' : 'dive', to);
-            if (w.covers(hero.pos, 0.2)) this.strike('dive', 9, 1.7);
+            for (const p of this.under(w, 0.2)) this.strike('dive', 9, 1.7, p);
             if (stone) { this.open_ = true; this.shake = 1; this.play('stuck', { end: STUCK + 1.0, cues: [[4.1, () => { this.open_ = false; this.tell('blow', 'free', to); }]] }, 0.05); if (!this.marvelled) { this.marvelled = true; this.speak(LINES.stuck); } }
             else {
               if (this.part) this.ripple(0.62, to, 7.5, 1.35);
@@ -266,10 +266,9 @@ export class Heron extends Boss<ClipName> {
       follow: () => { if (this.surging) flood.charge.value = clamp((this.time - t0) / wait, 0.001, 1); },
       cues: [[2.18, () => {
         this.surging = null; flood.charge.value = 0; flood.struck.value = 1;
-        const { hero } = this.s;
         this.wade(this.pos, 2.4); this.s.fx.jolt(V(0, -3, 0.6)); this.tell('blow', 'surge', this.pos);
         for (let i = 0; i < 6; i++) { const a = rnd() * 6.283, d = 2.5 + rnd() * 3.6, p = V(arena.x + Math.cos(a) * d, 0, arena.z + Math.sin(a) * d); this.after(0.03 + d * 0.02, () => this.wade(p.setY(floorAt(p.x, p.z)), 0.9)); }
-        if (this.wet(hero.pos)) this.strike('surge', 6, 1.8);
+        for (const p of this.prey) if (this.wet(p.pos)) this.strike('surge', 6, 1.8, p);
       }]],
     });
   }
@@ -336,7 +335,7 @@ export class Heron extends Boss<ClipName> {
       cues: [[BLOW.burst, () => {
         const { hero, fx } = this.s;
         this.wade(this.at(0, 0.4), 2.6); fx.billow(this.pos, 3, 16); fx.jolt(V(0, -1.8, 0.6)); this.shake = 1; this.tell('blow', 'burst', this.pos);
-        if (this.near(this.pos) < 5) this.blow('gust', 0, 11, 1);
+        for (const p of this.prey) if (this.near(this.pos, p) < 5) this.blow('gust', 0, 11, 1, p);
         hero.health.heal(MERCY);
         fx.stream(this.body.point('body'), hero.pos.clone().setY(hero.pos.y + 1.1), MOON);
         fx.burst(hero.pos.clone().setY(hero.pos.y + 1), MOON, 0.7, hero.pos.y);
@@ -418,11 +417,11 @@ export class Heron extends Boss<ClipName> {
   // ------------------------------------------------------------ choosing what to do
 
   private think(dt: number) {
-    const { hero } = this.s, d = this.near(this.pos), off = this.turn(dt, hero.pos, 2.4), P = PLAN[this.part], flooded = this.tide > 0;
+    const { hero } = this.s, foe = this.quarry(), d = this.near(this.pos, foe), close = this.near(this.pos), off = this.turn(dt, foe.pos, 2.4), P = PLAN[this.part], flooded = this.tide > 0;
     this.rest -= dt * DIFFICULTY.bossTempo;
-    this.hugged = d < 2.3 ? this.hugged + dt : Math.max(0, this.hugged - dt);
+    this.hugged = close < 2.3 ? this.hugged + dt : Math.max(0, this.hugged - dt);
     if (hero.down) { this.walk(dt, null, 0); return; }
-    this.walk(dt, d > 4.4 ? hero.pos : null, 1.9 * P.speed);
+    this.walk(dt, d > 4.4 ? foe.pos : null, 1.9 * P.speed);
     if (this.rest > 0) return;
     this.closing += dt;
     let pick: MoveName | null = null;
@@ -440,6 +439,7 @@ export class Heron extends Boss<ClipName> {
 
   /** Starts a move now. Also used by tools/boss.mjs to look at one move at a time. */
   begin(m: MoveName) {
+    this.spent();
     this.again = m === this.lastMove ? this.again + 1 : 0;
     this.lastMove = m; this.closing = 0; this.vel.set(0, 0, 0);
     this.state = 'move';

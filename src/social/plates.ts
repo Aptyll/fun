@@ -55,7 +55,7 @@ export class Plates {
   /** After the camera has moved. `asked`: whoever the talk hint stands over, whose name it already shows. `hidden`: a menu or scene has the screen. */
   update(dt: number, hero: Person, asked: Person | null, hidden: boolean) {
     const W = this.view.clientWidth, H = this.view.clientHeight, far = (p: Person) => Math.hypot(p.pos.x - hero.pos.x, p.pos.z - hero.pos.z);
-    const named = new Set([...this.tags.keys()].filter((p) => p !== hero && !p.gone && far(p) < NEAR).sort((a, b) => far(a) - far(b)).slice(0, MOST));
+    const named = new Set([...this.tags.keys()].filter((p) => p !== hero && !p.gone && !p.nameless && far(p) < NEAR).sort((a, b) => far(a) - far(b)).slice(0, MOST));
     for (const [p, t] of this.tags) {
       t.left = Math.max(0, t.left - dt);
       const near = !hidden && !p.gone && far(p) < HEAR, talks = near && t.left > 0, plate = !hidden && named.has(p) && p !== asked;

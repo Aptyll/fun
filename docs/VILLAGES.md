@@ -40,6 +40,10 @@ All times are in `src/village/cues.ts`. Nothing keeps a clock of its own, so cha
 
 `stepOf(homecomer, seconds)` in `walk.ts` says where somebody on the way home is at any moment.
 
+## What is heard
+
+`sound.ts` follows the same times: the flame in the hand, a second of silence, the lamp, one warm note for each home the light reaches, and a sound for each sign. The recipes are in `tools/sounds/village.py`; a home with a sign gets its own by adding `wake.village.<home>` there, and stays silent without one. All of it stays under the music. `node tools/mix.mjs --watch=wake. waking` records it with the music and measures that.
+
 ## What is remembered
 
 Nothing here is saved. `src/quests/villages.ts` keeps two separate things with the quests: whether the lamp of a map burns, and whether a person is home. When the story lights the lamp of the village one stands in, the waking starts by itself, unless a scene is leading it. Whoever comes back later finds the village awake.
