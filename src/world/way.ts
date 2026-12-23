@@ -66,12 +66,13 @@ export class WayOn {
     this.glow.value += THREE.MathUtils.clamp(full - this.glow.value, -dt / 1.6, dt / 1.6);
     const { x, z, gate, onFoot } = this.at, dx = hero.x - x, dz = hero.z - z, d = Math.hypot(dx, dz);
     if (d > 3) this.ready = true;
+    let through = false;
     if (onFoot && gate !== undefined) {
       const before = this.ahead, side = dx * Math.cos(gate) - dz * Math.sin(gate);
       this.ahead = dx * Math.sin(gate) + dz * Math.cos(gate);
-      if (this.ready && up && !held && before > 0 && before < 2 && this.ahead <= 0 && Math.abs(side) < HALF) this.charge = 1;
+      through = this.ready && up && !held && before > 0 && before < 2 && this.ahead <= 0 && Math.abs(side) < HALF;
     }
-    this.charge = THREE.MathUtils.clamp(this.charge + (this.ready && up && (d < 1.3 || this.charge === 1) ? dt / (fight ? 2.5 : 0.9) : -dt * 2), 0, 1);
+    this.charge = through ? 1 : THREE.MathUtils.clamp(this.charge + (this.ready && up && d < 1.3 ? dt / (fight ? 2.5 : 0.9) : -dt * 2), 0, 1);
     this.flare.value = this.charge;
     if (this.charge < 1 || held) return false;
     this.ready = false; // whoever stays has to step away before it asks again
