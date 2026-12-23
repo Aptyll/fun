@@ -27,7 +27,9 @@ import { Touch } from './input/touch';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
 import * as loading from './ui/loading';
-import { back, busy, onScreens, paused } from './ui/screens';
+import { pauseMenu } from './ui/pause';
+import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
+import { Title, type View } from './ui/title';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
@@ -87,19 +89,27 @@ function reflect({ mood }: MapDef) {
   scene.environment = t.texture;
 }
 
-const focus = new THREE.Vector3(), kick = new THREE.Vector3(); // kick: small camera push from hits
+const focus = new THREE.Vector3(), look = new THREE.Vector3(), kick = new THREE.Vector3(); // kick: small camera push from hits
 let zoom = 1;
 const PITCH = THREE.MathUtils.degToRad(47), DIST = 33;
 let pitch = PITCH; // only the test viewpoints lower the camera
+let intro: { view: View; share: number } | null = null; // the title's camera, and how much of it is mixed in
 function aim() {
-  const d = DIST * zoom;
-  camera.position.set(focus.x, focus.y + Math.sin(pitch) * d, focus.z + Math.cos(pitch) * d);
-  camera.lookAt(focus);
+  let d = DIST * zoom, tilt = pitch;
+  look.copy(focus);
+  if (intro) {
+    const { view, share: k } = intro;
+    look.lerp(new THREE.Vector3(view.x, view.y, view.z), k);
+    d += (DIST * view.zoom - d) * k;
+    tilt += (view.pitch - tilt) * k;
+  }
+  camera.position.set(look.x, look.y + Math.sin(tilt) * d, look.z + Math.cos(tilt) * d);
+  camera.lookAt(look);
   camera.position.add(kick);
   camera.updateMatrixWorld();
   // snap the shadow frustum to whole texels so edges do not crawl while walking
   const texel = 48 / 4096, right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(), up = new THREE.Vector3().crossVectors(sunDir, right);
-  const p = focus.clone().add(new THREE.Vector3(0, 0, -2));
+  const p = look.clone().add(new THREE.Vector3(0, 0, -2));
   const a = Math.round(p.dot(right) / texel) * texel, b = Math.round(p.dot(up) / texel) * texel, c = p.dot(sunDir);
   sun.target.position.copy(right.multiplyScalar(a).addScaledVector(up, b).addScaledVector(sunDir, c));
   sun.position.copy(sun.target.position).addScaledVector(sunDir, 55);
@@ -207,7 +217,7 @@ async function start() {
     world.update(dt, t, hero.pos);
     shine(world.sky.live);
     aim();
-    pipe.render(scene, fx, camera, focus);
+    pipe.render(scene, fx, camera, look);
   };
 
   // --- travel: stand on the teleporter until it fires, then step off it somewhere else
@@ -310,6 +320,21 @@ async function start() {
   if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, mixer, music, input, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
+  const hint = document.querySelector<HTMLElement>('#hint')!;
+  if (preview) hint.textContent = 'Plays by itself. Take over any time: right click attacks, 5 drops one of each rarity, WASD or click to walk.';
+  /** Runs once the player has control. Anything that greets a new game belongs here, not at load time. */
+  const begin = () => {
+    onMenuKey(() => { if (!travelling) pauseMenu(input); });
+    setTimeout(() => { hint.style.opacity = '0'; }, 20000);
+  };
+  // `?map=`, `?play` and the effects preview go straight in
+  let title: Title | null = null;
+  if (preview || query.has('map') || query.has('play')) begin();
+  else {
+    title = new Title(begin);
+    hero.place(Title.hero.x, Title.hero.z, Title.hero.heading);
+    focus.set(hero.pos.x, 0.8, hero.pos.z);
+  }
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false, drawn = 0;
   const loop = (now: number) => {
     const raw = (now - last) / 1000;
@@ -328,6 +353,11 @@ async function start() {
     healthBar.update(dt, t);
     skills.update(dt);
     follow(dt);
+    if (title) {
+      const view = title.update(Math.min(0.1, raw), t);
+      intro = title.share > 0 ? { view, share: title.share } : null;
+      if (!intro) title = null;
+    }
     world.sky.advance(dt);
     tick(t);
     acc += raw; frames++;
@@ -344,9 +374,6 @@ async function start() {
     }
   };
   requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); });
-  const hint = document.querySelector<HTMLElement>('#hint')!;
-  if (preview) hint.textContent = 'Plays by itself. Take over any time: right click attacks, 5 drops one of each rarity, WASD or click to walk.';
-  setTimeout(() => { hint.style.opacity = '0'; }, 20000);
 }
 
 start().catch((e) => {
