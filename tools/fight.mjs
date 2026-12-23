@@ -12,7 +12,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.stack));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${flags.map ?? 'autumn'}`);
+await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${flags.map ? `&map=${flags.map}` : ''}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
 await page.evaluate(({ x, z, mode }) => {
   const { fun } = window, { hero, enemies, fight, warnings, combat, U, THREE } = fun, log = { beaten: [], taken: {}, falls: 0, evades: 0 };
@@ -29,7 +29,7 @@ await page.evaluate(({ x, z, mode }) => {
       want.set(0, 0, 0);
       const foes = fight.within('enemy', hero.pos, 9).filter((e) => mode === 'fight' || e.hunting), foe = foes[0];
       if (foe && mode !== 'stand') {
-        const danger = mode === 'dodge' && enemies.all.some((e) => e.warning?.progress > 0.72 && e.warning.covers(hero.pos, 0.3));
+        const danger = mode === 'dodge' && enemies.all.some((e) => e.warning?.progress > 0.72 && e.warning.covers(hero.pos, 0.3) || e.ring?.covers(hero.pos, 0.6) || (e.state === 'sweep' && Math.abs(Math.sin(Math.atan2(hero.pos.x - e.pos.x, hero.pos.z - e.pos.z) - e.aim)) * hero.pos.distanceTo(e.pos) < 1.1));
         want.subVectors(foe.pos, hero.pos).setY(0);
         const d = want.length() - foe.radius;
         want.normalize();

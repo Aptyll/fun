@@ -6,16 +6,19 @@ import type { Hero } from '../hero/hero';
 import type { CombatFx, Surface } from '../world/combatfx';
 import { BLOCKERS, edgeDist } from '../world/layout';
 import type { Telegraph, Telegraphs } from '../world/telegraph';
+import type { Beams } from './beams';
 import type { Hazards } from './hazards';
 import { Body, type Model } from './body';
 
 /** What an enemy can see and use. One per game, handed to every enemy. */
 export interface Arena {
-  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards;
+  readonly hero: Hero; readonly fight: Combat; readonly fx: CombatFx; readonly warnings: Telegraphs; readonly hazards: Hazards; readonly beams: Beams;
   /** Every enemy still standing. */
   readonly crowd: readonly Enemy[];
   /** Asks for a turn to attack. Turns are few, so a pack takes them one after another. */
   turn(e: Enemy): boolean;
+  /** Brings in an enemy that appears in the middle of a fight. It belongs to the same wave as `beside`. */
+  join(e: Enemy, beside: Enemy): void;
   time: number;
   /** 0 to 1. */
   readonly rnd: () => number;
@@ -130,14 +133,22 @@ export abstract class Enemy implements Fighter {
       this.drop();
       this.go('beaten');
       this.body.root.position.copy(this.pos);
-      this.body.burst(hit.shove, hit.power > 1.4 ? 1.35 : 1, this.arena.rnd, this.lasting);
-      for (let i = 0; i < this.puffs; i++) this.arena.fx.impact(T.copy(this.pos).setY(this.pos.y + this.height * (0.4 + i * 0.25)), { dir: new THREE.Vector3(hit.dir.x * 0.4, 1, hit.dir.z * 0.4), surface: this.surface, power: 1.4, floor: this.pos.y });
+      this.crumble(hit);
       return;
     }
     if (this.asleep) this.delay = 1e-3;
     else if (this.state === 'return') this.go('stalk');
     else if (this.stagger(hit)) { this.drop(); this.go('stagger'); }
   }
+
+  /** What the last blow leaves behind: by default all of its parts, scattered. */
+  protected crumble(hit: Hit) {
+    this.body.burst(hit.shove, hit.power > 1.4 ? 1.35 : 1, this.arena.rnd, this.lasting);
+    for (let i = 0; i < this.puffs; i++) this.arena.fx.impact(T.copy(this.pos).setY(this.pos.y + this.height * (0.4 + i * 0.25)), { dir: new THREE.Vector3(hit.dir.x * 0.4, 1, hit.dir.z * 0.4), surface: this.surface, power: 1.4, floor: this.pos.y });
+  }
+
+  /** Leaves at once and without a trace, because something else takes its place. Nobody counts it as beaten. */
+  protected vanish() { this.drop(); this.health.current = 0; this.body.root.visible = false; this.gone = true; }
 
   /** Strikes the hero if they still stand in the warned area. */
   protected blow(kind: string, push: number, power: number, share = 1) {
@@ -149,7 +160,7 @@ export abstract class Enemy implements Fighter {
   update(dt: number) {
     const { body } = this, { root } = body;
     body.flash.value = Math.max(0, body.flash.value - dt * 6);
-    if (this.health.dead) { this.gone = body.scatter(dt, floorAt); return; }
+    if (this.health.dead) { this.gone ||= body.scatter(dt, floorAt); return; }
     this.age += dt;
     if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) this.go('wake'); }
     this.want.set(0, 0, 0); this.pace = 0; this.face = null;

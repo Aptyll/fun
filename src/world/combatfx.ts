@@ -459,6 +459,29 @@ export class CombatFx {
     for (let i = 0; i < 14; i++) { const a = r() * 6.283; this.sprite(Kind.Ember, at, v.set(Math.cos(a) * 2.6, 0.4 + r(), Math.sin(a) * 2.6), 0.4 + r() * 0.4, c, 0.07 + r() * 0.05, floor, 3); }
   }
 
+  /** Embers rising from a spot, for things that burn. `count` can be a fraction: it becomes a chance. */
+  embers(at: THREE.Vector3, count: number, o: { spread?: number; speed?: number; color?: THREE.Color; light?: number; size?: number; to?: THREE.Vector3 } = {}) {
+    const r = this.r, c = o.color ?? SURFACE.ember.hot, spread = o.spread ?? 0.3, speed = o.speed ?? 0.8, p = new THREE.Vector3(), v = new THREE.Vector3();
+    for (let n = Math.floor(count + r()); n > 0; n--) {
+      const life = 0.35 + r() * 0.5;
+      p.copy(at).add(v.set(r() - 0.5, 0, r() - 0.5).multiplyScalar(2 * spread));
+      if (o.to) p.lerp(o.to, r()).y += r() * 0.15; // strung along a line instead
+      this.sprite(Kind.Ember, p, v.set(r() - 0.5, 0.5 + r(), r() - 0.5).multiplyScalar(speed * 1.6), life, c, (0.10 + r() * 0.10) * (o.size ?? 1), at.y, 1.6);
+    }
+    if (o.light) this.light(p.copy(at).setY(at.y + 0.5), c, o.light, 0.35);
+  }
+
+  /** A ring of fire racing outward over the ground. */
+  nova(at: THREE.Vector3, radius: number) {
+    const v = new THREE.Vector3(), c = SURFACE.ember.hot, soft = c.clone().multiplyScalar(0.3), floor = at.y;
+    this.sprite(Kind.GroundRing, v.copy(at).setY(floor + 0.08), new THREE.Vector3(), 0.45, soft, radius * 1.05, floor, 1);
+    for (let i = 0; i < 34; i++) {
+      const a = (i / 34) * 6.283 + this.r() * 0.2, life = 0.3 + this.r() * 0.3, go = radius / life * 1.1;
+      this.sprite(Kind.Ember, at.clone().setY(floor + 0.35), v.set(Math.cos(a) * go, 0.6 + this.r(), Math.sin(a) * go), life, c, 0.16 + this.r() * 0.12, floor, 1.5);
+    }
+    this.light(at.clone().setY(floor + 0.6), c, 1.6, 0.4);
+  }
+
   /** Dust thrown outward along the ground: footfalls, landings, heavy blows. `reach` is roughly how far it rolls, in metres. */
   billow(at: THREE.Vector3, reach: number, amount = 10) {
     const v = new THREE.Vector3(), p = new THREE.Vector3(), r = this.r;
