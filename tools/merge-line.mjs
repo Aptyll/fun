@@ -1,5 +1,5 @@
 // The merge line: puts waiting pull requests into main, tested together, so nobody has to start over because main moved.
-// Runs on GitHub in .github/workflows/merge.yml. A pull request joins with the label "merge". Not meant to be run by hand.
+// Runs on GitHub in .github/workflows/merge.yml. How to join is in that file. Not meant to be run by hand.
 //   plan: merges everything that waits into one candidate on top of main, for the check jobs to test
 //   land: makes a good candidate the new main, or halves a bad one until the pull request at fault is found
 import { execFileSync } from 'node:child_process';
@@ -21,7 +21,7 @@ function waiting() {
 function sendBack({ n }, why) {
   say(`#${n} leaves the line: ${why}`);
   api(`issues/${n}/labels/${LABEL}`, '-X', 'DELETE');
-  api(`issues/${n}/comments`, '-f', `body=Not merged. ${why}\n\nAdd the label \`${LABEL}\` again when it is ready.`);
+  api(`issues/${n}/comments`, '-f', `body=Not merged. ${why}\n\nWhen it is ready, join the line again as described in \`.github/workflows/merge.yml\`.`);
 }
 const again = (inputs) => { say(`next round: ${JSON.stringify(inputs)}`); run('gh', ['api', `repos/${REPO}/actions/workflows/merge.yml/dispatches`, '-f', 'ref=main', ...Object.entries(inputs).flatMap(([k, v]) => ['-f', `inputs[${k}]=${v}`])]); };
 
