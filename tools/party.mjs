@@ -1,15 +1,11 @@
 // Pictures of the party on screen: three members in different states, and someone who asks to come along. To shots/party/.
 // Usage: node tools/party.mjs [--url=http://localhost:5173/] [--size=1600x900] [--scale=1] [--text=1]   (needs `npm run dev`, or a built game with --url)
-import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).map((a) => a.slice(2).split('='))), [width, height] = (flags.size ?? '1600x900').split('x').map(Number);
+import { flags, openBrowser, openGame, size } from './lib/game.mjs';
+const { width, height } = size('1600x900');
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: +(flags.scale ?? 1) })).newPage();
-page.on('pageerror', (e) => console.error('[pageerror]', e.stack));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&soft`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 180000 });
+const browser = await openBrowser();
+const page = await openGame(browser, 'still&soft', { width, height, scale: +(flags.scale ?? 1) });
 await page.evaluate((text) => {
   if (text) fun.set('textSize', text);
   const { x, z } = places.world.map.spawn, { hero, party, together, THREE } = fun;

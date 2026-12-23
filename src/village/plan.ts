@@ -55,5 +55,7 @@ export interface VillageDef {
   /** Where someone with something to say stands, by name: x, z, heading. */
   stands?: Record<string, [x: number, z: number, heading: number]>;
   asleep?: Partial<Asleep>;
+  /** The time of day over it while it sleeps, and from which time runs on once the lamp is lit: 'dusk' unless said otherwise. */
+  hour?: string;
   cues?: Cues;
 }
