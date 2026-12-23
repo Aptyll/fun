@@ -26,6 +26,14 @@ const setup = () => {
 const rule = (body) => new Function(`const T = (${setup})(); try { return (${body})(T); } finally { T.end(); }`);
 
 export default {
+  'what the player lit is what an ability leaves': () => {
+    const { forms, touches } = fun.hero;
+    try {
+      forms.fill({ earned: 1e9, picked: { whirl: 'sweep' }, lit: { around: ['shape', 'touch'], arrive: ['shape'] }, chosen: { whirl: { touch: 'touch.alight' }, leap: { touch: 'touch.held' } } });
+      const got = touches.chosen.touch('whirl'), dark = touches.chosen.touch('leap');
+      if (got !== 'touch.alight' || dark) return `The spin leaves ${got}, and a leap without that spark ${dark}`;
+    } finally { forms.fill(null); }
+  },
   'an ability sets its enemies alight, and the fire goes out': rule(({ hero, dummy, choose, run, on, count }) => {
     const f = dummy(1.5, 0, Infinity);
     choose({ whirl: ['alight'] });

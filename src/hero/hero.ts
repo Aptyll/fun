@@ -173,6 +173,7 @@ export class Hero implements Fighter {
     this.star = new FallingStar(pipe, this, combat, this.forms, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
     this.touches = new Touches(this, combat);
+    if (!new URLSearchParams(location.search).has('build')) this.touches.chosen = { touch: (m) => this.forms.touch(m as Move), follow: (m) => this.forms.follow(m as Move) };
     this.craft = CLASS.craft?.(pipe, this, combat);
     if (this.craft) this.effects.add(this.craft.group);
     this.held = new Set(this.forms.list.map((a) => a.move));
