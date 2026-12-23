@@ -6,6 +6,7 @@ import type { Assets } from '../../world/assets';
 import type { GroundPaint } from '../../world/terrain';
 import type { MapDef } from '../map';
 import { buildAir } from './air';
+import { ENCOUNTERS } from './encounters';
 import { DEEP, rising, ROCK, STONES } from './deep';
 import { buildCrystals, buildFungi, buildSedge } from './flora';
 import { CRAGS, ELDER, GLOW_POOLS, LAMPS, LAYOUT, SUN_POOLS } from './plan';
@@ -43,7 +44,7 @@ export const glasswood: MapDef = {
   id: 'glasswood', name: 'Glasswood', loading: 'Waking the crystals',
   layout: LAYOUT, bounds: [-66, -26, 84, 50], sunRect: [-72, -36, 112, 72],
   spawn: { x: 4.6, z: 4.4, heading: 4.6 }, arrive: { x: 5.2, z: 4.6, heading: 4.7 },
-  lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS], props: FINDS, glowPools: GLOW_POOLS, ground, wildlife: WILDLIFE,
+  lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS], props: FINDS, glowPools: GLOW_POOLS, ground, wildlife: WILDLIFE, encounters: ENCOUNTERS,
   mood: {
     sunDir: [0.42, 1.0, 0.10], sun: rgb(0.74, 0.92, 1.0), sunPower: 4.4,
     sky: rgb(0.20, 0.30, 0.62), bounce: rgb(0.08, 0.52, 0.50), skyPower: 0.80,
