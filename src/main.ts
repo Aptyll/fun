@@ -85,7 +85,6 @@ import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
 import { type Script, Stage } from './scenes/stage';
 import { afterwards, ending, type GreatLamp } from './scenes/ending';
 import { FREED } from './boss/snuffer/tuning';
-import { ORCHARD } from './maps/autumn/orchard'; // the opening still wakes the hero in the clearing, so it waits until it has moved to the orchard
 import { example } from './scenes/example';
 import { opening } from './scenes/opening';
 import { fetchHearth, forgetHearth } from './scenes/hearth';
@@ -540,10 +539,7 @@ async function start() {
     onMenuKey(() => { if (stage.on) stage.nudge(); else if (!travelling) pauseMenu(input, () => abilities.open(), () => chart.open()); });
     if (query.get('scene') === 'ending') void playEnding(false); // with ?map=glasswood, to see it without the fight
     else if (query.get('scene') === 'example') void quests?.everyone().then(() => stage.play(example));
-    else if (title && !seen.has('opening')) {
-      if (ORCHARD) { hero.place(spawn.x, spawn.z, spawn.heading); eye.jump(hero.pos.x, hero.pos.z); } // the title showed the hero by the teleporter
-      else { seen.add('opening'); void playOpening(); }
-    }
+    else if (title && !seen.has('opening')) { seen.add('opening'); void playOpening(); }
     begun = true;
   };
   // `?map=`, `?play` and the effects preview go straight in

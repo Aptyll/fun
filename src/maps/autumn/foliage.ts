@@ -80,7 +80,7 @@ export function buildFoliage(A: Assets): THREE.Group {
     const k = r() < 0.45 ? 0 : r() < 0.72 ? 1 : 2;
     if (ORCHARD && k === 2 && x > 14) continue; // nothing orange beside the olive rows, least of all where the hero wakes
     const m = place(x, heightAt(x, z) - 0.05, z, r() * 6.28, 0.75 + r() * 0.6);
-    if (Math.max(kept(x, z), kept(x - 0.7, z), kept(x + 0.7, z), kept(x, z - 0.8)) < 0.1) shrubs[k].push({ m }); // decided last, so that the rest of the map stays as it was
+    if (Math.hypot(x + 60.4, z - 6.2) > 3.2 && Math.max(kept(x, z), kept(x - 0.7, z), kept(x + 0.7, z), kept(x, z - 0.8)) < 0.1) shrubs[k].push({ m }); // decided last, so that the rest of the map stays as it was; the opening looks out over the cliffs from the first spot
   }
   for (const [x, z, s, k] of [[4.6, 2.6, 1.25, 0], [5.8, 1.7, 1.1, 1], [3.2, 3.8, 1.3, 0], [2.0, 4.6, 1.1, 1], [6.6, 3.0, 1.0, 0], [0.4, -4.4, 0.9, 0], [-1.0, -3.4, 0.9, 1]] as const)
     if (!ORCHARD || z < 0) shrubs[k].push({ m: place(x, heightAt(x, z) - 0.05, z, x * 7, s) });
