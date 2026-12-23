@@ -4,6 +4,7 @@ import { sounds } from '../audio/sounds';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { closes } from '../hero/attacks';
+import { PLAIN } from '../hero/energy';
 import type { Hero } from '../hero/hero';
 import type { CombatFx } from '../world/combatfx';
 import { Card, type LegendFx } from '../world/legendfx';
@@ -40,6 +41,7 @@ export class Legends {
   private grown = 0; private oak: { at: THREE.Vector3; born: number } | null = null; // grown: how far the acorn has come
   private whirl = 0;
   private song = 0; private idle = 0; private burst = -1; private ploughed: THREE.Vector3[] = [];
+  private stood = 0; private lit = 0; // lamppost: how long the hero has stood still, and how far its light has spread
   private felt: Record<string, WeakMap<Fighter, number>> = { road: new WeakMap(), leaves: new WeakMap() };
 
   constructor(private fight: Combat, private fx: CombatFx, private hero: Hero, private gear: Gear, private art: LegendFx) {
@@ -61,6 +63,10 @@ export class Legends {
       if (this.has.farsight && blow.from === hero && !blow.echo && target.side === 'enemy') {
         const { from, full, damage } = LEGEND.farsight;
         blow.damage *= 1 + damage * this.has.farsight * Math.max(0, Math.min(1, (flat(target.pos, hero.pos) - from) / (full - from)));
+      }
+      if (this.has.stray && blow.from === hero && !blow.echo && target.side === 'enemy' && !this.foes(target.pos, LEGEND.stray.apart).some((f) => f !== target)) {
+        blow.damage *= 1 + LEGEND.stray.damage * this.has.stray;
+        fx.embers(target.pos.clone().setY(target.pos.y + target.height * 0.7), 8, { spread: 0.25, speed: 1.6, light: 0.8 });
       }
       if (target !== hero || blow.damage <= 0 || blow.kind === 'mist') return;
       if (this.oak && flat(this.oak.at, hero.pos) < LEGEND.oak.range) blow.damage *= 1 - LEGEND.oak.guard;
@@ -112,6 +118,7 @@ export class Legends {
     if (this.counted === this.time) return;
     this.counted = this.time;
     if (this.has.glass && this.glass < LEGEND.glass.blows && ++this.glass === LEGEND.glass.blows) sounds.play('legend.glass.whole');
+    if (this.has.rounds && PLAIN.has(h.kind)) this.hero.hasten(LEGEND.rounds.sooner * this.has.rounds);
     if (this.has.wren && this.idle < 0.1) { this.song = Math.min(LEGEND.wren.most, this.song + 1); this.sing(); }
     this.grow(1);
   }
@@ -178,7 +185,8 @@ export class Legends {
   /** Puts everything out, for travel, after a fall and when an item comes off. */
   clear() {
     this.suns = []; this.rings = []; this.flying = []; this.lamps = []; this.hush = [];
-    this.quiet = this.flock = this.glass = this.grown = this.whirl = this.song = 0;
+    this.quiet = this.flock = this.glass = this.grown = this.whirl = this.song = this.stood = this.lit = 0;
+    this.hero.stats.set('corner');
     this.oak = this.shards = null;
     this.slipped = false; this.slowUntil = -1; this.ploughed = [];
     this.sing();
@@ -192,6 +200,7 @@ export class Legends {
     this.time += dt;
     if (has.suns) this.drawSuns();
     if (has.bell) this.toll(dt);
+    if (has.corner) this.stand(dt);
     if (has.wren) this.stay(dt);
     if (this.ploughed.length) this.turn();
     if (has.swallows) this.fly(dt);
@@ -200,6 +209,19 @@ export class Legends {
     if (has.road) this.shine();
     if (has.oak) this.shade(dt);
     if (has.leaves) this.leaves(dt);
+  }
+
+  /** Lamppost: whoever stands still long enough stands in its light. */
+  private stand(dt: number) {
+    const { hero } = this, { still, damage, armour, range } = LEGEND.corner, was = this.stood >= still;
+    this.stood = Math.hypot(hero.vel.x, hero.vel.z) > 1 || hero.doing === 'roll' || hero.down ? 0 : this.stood + dt;
+    const on = this.stood >= still;
+    if (on !== was) {
+      hero.stats.set('corner', on ? { add: { armour: armour * this.has.corner! }, more: { damage: damage * this.has.corner! } } : undefined);
+      if (on) { this.fx.embers(hero.pos, 14, { spread: 0.6, light: 1.2 }); sounds.play('puzzle.lantern', { gain: -6 }); }
+    }
+    this.lit += ((on ? 1 : 0) - this.lit) * (1 - Math.exp(-(on ? 5 : 9) * dt));
+    if (this.lit > 0.02) this.art.put(Card.Pool, here(hero.pos.x, hero.pos.y + 0.1, hero.pos.z), range * (0.6 + 0.4 * this.lit), { strength: this.lit * 0.9, part: 0.4, seed: 0.6 });
   }
 
   /** Shortbow: its song lasts as long as the archer keeps moving. */

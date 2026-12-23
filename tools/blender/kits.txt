@@ -39,6 +39,7 @@ supper
 hearth
 wayfinder
 bows
+crooks
 sage
 orchard
 nell

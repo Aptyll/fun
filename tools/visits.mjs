@@ -16,39 +16,7 @@ export async function visits({ browser, serve, check, must }) {
   /** Everything the player owns, as ids and numbers. Plain finds left on the ground do not count: nobody misses them. */
   const owned = (page) => page.evaluate(() => { const { worn, bag, ground, embers } = fun.loot.gear; return { items: [...Object.values(worn), ...bag, ...ground.filter((i) => i.rarity !== 'common')].map((i) => i.id).sort(), embers }; });
   const stored = (page) => page.evaluate(() => localStorage.getItem('fun.save.gear'));
-  let first, had;
-  await check('closing in the middle of a fight loses nothing', async () => {
-    first = await visit();
-    await first.evaluate(() => {
-      const { loot, fight, hero } = fun, far = (d) => hero.pos.clone().setX(hero.pos.x + d);
-      for (const slot of ['blade', 'cloak', 'mail', 'keepsake', 'mail']) loot.gear.take(loot.loot.drop(far(6), { slot, rarity: 'rare' }));
-      loot.gear.gain(11);
-      loot.loot.owe([{ rarity: 'legendary' }, { rarity: 'rare' }]); // a chest is just opening
-      const foe = [...fight.fighters].find((f) => f.side === 'enemy');
-      if (foe) fight.strike(foe, { from: hero, damage: 1e6, kind: 'test' }); // drops the moment before the end
-      fight.strike(hero, { from: null, damage: 60, kind: 'test' });
-    });
-    had = await owned(first);
-    must(had.items.length >= 7, `The test set up only ${had.items.length} items`);
-    await first.close({ runBeforeUnload: false });
-    first = await visit();
-    const now = await owned(first), lost = had.items.filter((i) => !now.items.includes(i)), extra = now.items.length - new Set(now.items).size;
-    must(!lost.length && !extra && now.embers === had.embers, `${lost.length} of ${had.items.length} items lost, ${extra} doubled, embers ${had.embers} then ${now.embers}`);
-    must(await first.evaluate(() => !fun.hero.health.dead && fun.hero.health.ratio === 1), 'The hero did not start healthy');
-    return `${had.items.length} items`;
-  });
-  await check('a second tab takes over, and the first can no longer overwrite it', async () => {
-    const second = await visit();
-    await first.waitForSelector('[data-screen="elsewhere"]', { timeout: 20000 });
-    await second.evaluate(() => fun.loot.gear.gain(100));
-    const good = await stored(second);
-    await first.evaluate(() => { fun.loot.gear.gain(1); fun.quests.log.save(); dispatchEvent(new Event('pagehide')); });
-    must(await stored(second) === good, 'The older tab wrote over newer progress');
-    await first.click('[data-screen="elsewhere"] button');
-    await second.waitForSelector('[data-screen="elsewhere"]', { timeout: 60000 });
-    await first.waitForFunction(() => window.fun?.loot && document.querySelector('#veil')?.classList.contains('gone'), null, { timeout: 90000 });
-    must((await owned(first)).embers === had.embers + 100, 'Going back to the first tab lost what was earned in the second');
-  });
+  // these two load the game many times, so they come first: a game left open in another tab would take half of the computer
   await check('New game on the title asks first, then erases and goes straight in', async () => {
     const own = await browser.newContext({ viewport: { width: 320, height: 180 } }), page = await own.newPage();
     page.setDefaultTimeout(90000);
@@ -75,21 +43,6 @@ export async function visits({ browser, serve, check, must }) {
     must(await page.evaluate(() => fun.loot.gear.embers === 0 && !localStorage.getItem('fun.save.gear')), 'Progress came back after starting over');
     must(await page.evaluate(() => /low/.test(localStorage.getItem('fun.settings'))), 'Starting over forgot the settings');
     await own.close();
-  });
-  await check('another hero starts with nothing, and both keep their own progress', async () => {
-    const mine = await owned(first), before = await stored(first);
-    await first.close({ runBeforeUnload: false });
-    const other = await visit('&class=wayfinder'), theirs = await owned(other);
-    must(!theirs.items.length && !theirs.embers, `The other hero began with ${theirs.items.length} items and ${theirs.embers} embers`);
-    await other.evaluate(() => { fun.loot.gear.gain(3); fun.hero.forms.learn(150); fun.quests.log.of('road').found.push(0); fun.quests.log.of('bell').step = 4; fun.quests.log.save(); });
-    must(await stored(other) === before, 'Playing the other hero changed the first one\'s gear');
-    await other.close({ runBeforeUnload: false });
-    const again = await visit('&class=wayfinder');
-    must((await owned(again)).embers === 3 && await again.evaluate(() => fun.hero.forms.sparks === 1 && fun.quests.log.of('road').found.length === 1), 'The other hero\'s progress was not kept');
-    must(await again.evaluate(() => fun.hero.stats.sources.get('quest:bell')?.add?.armour === 10), 'What a quest gave in another land was missing after a reload');
-    await again.close({ runBeforeUnload: false });
-    const back = await visit(), now = await owned(back);
-    must(JSON.stringify(now) === JSON.stringify(mine) && await back.evaluate(() => !fun.quests.log.of('road').found.length), 'The first hero did not come back as they were');
   });
   await check('a controller alone chooses another hero on the title', async () => {
     const own = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await own.newPage();
@@ -123,6 +76,54 @@ export async function visits({ browser, serve, check, must }) {
     await page.waitForFunction(() => !document.querySelector('[data-screen="title"]:not(.leaving)'), null, { timeout: 60000 });
     must(await page.evaluate(() => localStorage.getItem('fun.hero')) === 'wayfinder', 'The chosen hero was not the one played');
     await own.close();
+  });
+  let first, had;
+  await check('closing in the middle of a fight loses nothing', async () => {
+    first = await visit();
+    await first.evaluate(() => {
+      const { loot, fight, hero } = fun, far = (d) => hero.pos.clone().setX(hero.pos.x + d);
+      for (const slot of ['blade', 'cloak', 'mail', 'keepsake', 'mail']) loot.gear.take(loot.loot.drop(far(6), { slot, rarity: 'rare' }));
+      loot.gear.gain(11);
+      loot.loot.owe([{ rarity: 'legendary' }, { rarity: 'rare' }]); // a chest is just opening
+      const foe = [...fight.fighters].find((f) => f.side === 'enemy');
+      if (foe) fight.strike(foe, { from: hero, damage: 1e6, kind: 'test' }); // drops the moment before the end
+      fight.strike(hero, { from: null, damage: 60, kind: 'test' });
+    });
+    had = await owned(first);
+    must(had.items.length >= 7, `The test set up only ${had.items.length} items`);
+    await first.close({ runBeforeUnload: false });
+    first = await visit();
+    const now = await owned(first), lost = had.items.filter((i) => !now.items.includes(i)), extra = now.items.length - new Set(now.items).size;
+    must(!lost.length && !extra && now.embers === had.embers, `${lost.length} of ${had.items.length} items lost, ${extra} doubled, embers ${had.embers} then ${now.embers}`);
+    must(await first.evaluate(() => !fun.hero.health.dead && fun.hero.health.ratio === 1), 'The hero did not start healthy');
+    return `${had.items.length} items`;
+  });
+  await check('a second tab takes over, and the first can no longer overwrite it', async () => {
+    const second = await visit();
+    await first.waitForSelector('[data-screen="elsewhere"]', { timeout: 20000 });
+    await second.evaluate(() => fun.loot.gear.gain(100));
+    const good = await stored(second);
+    await first.evaluate(() => { fun.loot.gear.gain(1); fun.quests.log.save(); dispatchEvent(new Event('pagehide')); });
+    must(await stored(second) === good, 'The older tab wrote over newer progress');
+    await first.click('[data-screen="elsewhere"] button');
+    await second.waitForSelector('[data-screen="elsewhere"]', { timeout: 60000 });
+    await first.waitForFunction(() => window.fun?.loot && document.querySelector('#veil')?.classList.contains('gone'), null, { timeout: 90000 });
+    must((await owned(first)).embers === had.embers + 100, 'Going back to the first tab lost what was earned in the second');
+  });
+  await check('another hero starts with nothing, and both keep their own progress', async () => {
+    const mine = await owned(first), before = await stored(first);
+    await first.close({ runBeforeUnload: false });
+    const other = await visit('&class=wayfinder'), theirs = await owned(other);
+    must(!theirs.items.length && !theirs.embers, `The other hero began with ${theirs.items.length} items and ${theirs.embers} embers`);
+    await other.evaluate(() => { fun.loot.gear.gain(3); fun.hero.forms.learn(150); fun.quests.log.of('road').found.push(0); fun.quests.log.of('bell').step = 4; fun.quests.log.save(); });
+    must(await stored(other) === before, 'Playing the other hero changed the first one\'s gear');
+    await other.close({ runBeforeUnload: false });
+    const again = await visit('&class=wayfinder');
+    must((await owned(again)).embers === 3 && await again.evaluate(() => fun.hero.forms.sparks === 1 && fun.quests.log.of('road').found.length === 1), 'The other hero\'s progress was not kept');
+    must(await again.evaluate(() => fun.hero.stats.sources.get('quest:bell')?.add?.armour === 10), 'What a quest gave in another land was missing after a reload');
+    await again.close({ runBeforeUnload: false });
+    const back = await visit(), now = await owned(back);
+    must(JSON.stringify(now) === JSON.stringify(mine) && await back.evaluate(() => !fun.quests.log.of('road').found.length), 'The first hero did not come back as they were');
   });
   await check('the walk, the level and the time played are there on the next visit', async () => {
     const page = await visit();

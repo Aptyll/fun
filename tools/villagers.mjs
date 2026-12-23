@@ -1,5 +1,5 @@
 // Contact sheets of the villagers in the game, close up: how they stand, walk, feel and gesture. Needs a running `npm run dev`.
-// Usage: node tools/villagers.mjs line|faces|gestures|walk|carry|embrace|poses [--who=nell,posy] [--map=amber] [--out=shots] [--size=420x420] [--grey]
+// Usage: node tools/villagers.mjs line|faces|gestures|walk|carry|pair|embrace|poses [--who=nell,posy] [--map=amber] [--out=shots] [--size=420x420] [--grey]
 import { flags, names, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
 
 const kinds = names.length ? names : ['line'], out = flags.out ?? 'shots';
@@ -99,6 +99,19 @@ const make = {
     only('linden'); linden.carry(lamp, 'hang'); linden.work('lantern'); show(5, linden, 'lantern'); linden.drop(lamp);
     only('nell'); nell.carry(apples, 'both'); nell.work('basket'); show(6, nell, 'basket');
     nell.walkTo(nell.pos.x, nell.pos.z + 5); show(7, nell, 'walking with it');
+  },
+  /** Hale and Nib with a roof rib between them, straight on and round a corner. */
+  pair: async () => {
+    const { cast, open, snap, look, only, THREE, fun } = window.kit, { thing } = await import('/src/villagers/things.ts'), { Pair } = await import('/src/villagers/pair.ts'), { hale, nib } = cast, rib = await thing('rib');
+    open(6, 3);
+    only('hale', 'nib');
+    const { x, z } = hale.pos, mid = new THREE.Vector3();
+    hale.place(x, z, Math.PI / 2);
+    const two = new Pair(hale, nib, rib);
+    fun.scene.add(rib);
+    hale.walkTo(x + 4, z + 3, { via: [{ x: x + 2.4, z }] });
+    for (let i = 0; i < 6; i++) { for (let k = 0; k < 42; k++) two.update(1 / 60); mid.copy(hale.pos).add(nib.pos).multiplyScalar(0.5); mid.y += 1.1; look(mid, 9.5, i < 3 ? 0.35 : 0.7, 0.22); snap(i); }
+    rib.removeFromParent();
   },
   /** Posy sees her father, holds out the duck, and goes into his arms by herself. */
   embrace: async () => {
