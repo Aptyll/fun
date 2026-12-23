@@ -55,6 +55,7 @@ import { pauseMenu } from './ui/pause';
 import { elsewhere } from './ui/elsewhere';
 import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
 import { Title, type View } from './ui/title';
+import { tameWindow } from './ui/window';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
@@ -181,6 +182,7 @@ async function start() {
   input.add(new Desktop(input, canvas, camera, fight.fighters));
   onScreens(() => { input.paused = busy(); });
   input.on('pause', back);
+  tameWindow();
   input.on('forms', () => abilities.toggle());
   const help = new HelpLine(input);
   fight.on('act', ({ hero: h, move }) => { if (h === hero && move === 'roll') help.did('dodge'); });
@@ -203,7 +205,7 @@ async function start() {
   quests?.enter(world);
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
-    if (busy()) return; // keys belong to the open screen
+    if (busy() || e.ctrlKey || e.metaKey || e.altKey) return; // keys belong to the open screen, or to the browser
     if (e.repeat || keys.use(e.code)) return; // a key the player chose does only that
     if (e.code === 'F3') { e.preventDefault(); fps.hidden = !fps.hidden; }
     if (!query.has('debug')) return;

@@ -14,7 +14,7 @@ const MIDDLE: Record<Family, string[]> = { xbox: ['View', 'Menu', 'LS', 'RS'], p
 export function nameOf(what: HintName, family: Family): string {
   if (what === 'move' || what === 'aim') return (what === 'move') === settings.swapSticks ? 'Right stick' : 'Left stick';
   const swap = family === 'nintendo';
-  const b = what === 'yes' ? (swap ? 1 : 0) : what === 'no' ? (swap ? 0 : 1) : buttons.of(what)[0];
+  const b = what === 'yes' ? (swap ? 1 : 0) : what === 'no' ? (swap ? 0 : 1) : buttons.has(what) ? buttons.of(what)[0] : undefined;
   return b === undefined ? '' : buttonName(b, family); // some things have no button
 }
 /** The name of one button by its position. */
