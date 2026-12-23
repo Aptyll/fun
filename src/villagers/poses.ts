@@ -95,6 +95,10 @@ export const WORKS = {
   twist: { length: 1.1, keys: [{ t: 0, head: [0.20, 0, 0], armL: [-0.16, -0.46, 0.50], armR: [-0.16, -0.46, 0.56], wristL: [-0.3, 0, 0.5], wristR: [-0.3, 0, 0.5] }], shake: [['armL', 2, 0.06, 1.8], ['armR', 2, -0.06, 1.8]] },
   /** A knotted cord held out between both hands, looked along, and moved on. */
   measure: { length: 3.4, keys: [{ t: 0, armL: [0.10, -0.06, 0.62], armR: [0.10, -0.06, 0.62], head: [0.06, 0, 0] }, { t: 0.3, armL: [0.62, -0.04, 0.55], armR: [0.62, -0.04, 0.55], head: [0.02, 0.28, 0.10] }, { t: 0.7, armL: [0.62, -0.04, 0.55], armR: [0.62, -0.04, 0.55], head: [0.04, -0.28, -0.06] }, { t: 1, armL: [0.10, -0.06, 0.62], armR: [0.10, -0.06, 0.62], head: [0.06, 0, 0] }] },
+  /** Round and round with a crank in front of the belly, the whole back in it. */
+  crank: { length: 1.6, strike: 0.75, keys: [0, 0.25, 0.5, 0.75, 1].map((t) => { const a = t * Math.PI * 2, up = Math.sin(a), out = Math.cos(a); return { t, spine: [0.20 + 0.09 * out - 0.05 * up, 0.06 * up, 0] as [number, number, number], head: [0.12, 0, 0] as [number, number, number], armR: [-0.04, -0.46 + 0.17 * up, 0.62 + 0.17 * out] as [number, number, number], armL: [-0.12, -0.46 + 0.17 * up, 0.60 + 0.17 * out] as [number, number, number] }; }) },
+  /** Hand over hand along a rope that comes from above. */
+  feed: { length: 1.5, strike: 0.5, keys: [{ t: 0, head: [-0.10, 0, 0], armR: [-0.06, 0.34, 0.66], armL: [-0.10, -0.34, 0.60] }, { t: 0.5, spine: [0.08, 0, 0], armR: [-0.10, -0.34, 0.60], armL: [-0.06, 0.34, 0.66] }, { t: 1, head: [-0.10, 0, 0], spine: [0, 0, 0], armR: [-0.06, 0.34, 0.66], armL: [-0.10, -0.34, 0.60] }] },
   // carrying
   /** A toy, a loaf or a letter bag, clamped under the left arm. */
   underarm: { length: 1, keys: [{ t: 0, armL: [0.10, -0.52, 0.34], elbow: [0.25, 0] }] },

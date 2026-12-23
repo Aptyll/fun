@@ -71,6 +71,8 @@ export interface Acting { readonly length: number; readonly over: boolean }
 export class Villager {
   readonly root = new THREE.Group();
   readonly pos = new THREE.Vector3();
+  /** Metres above the ground they stand on: a seat hung from the ribs, a platform. Set it before `place`. */
+  lift = 0;
   heading: number;
   /** As for every friendly character: beckons to the hero from afar, and is talking now. */
   hail = false; speaking = false;
@@ -148,7 +150,7 @@ export class Villager {
 
   /** Puts them somewhere at once and ends whatever they were doing. */
   place(x: number, z: number, heading = this.heading) {
-    this.pos.set(x, floorAt(x, z), z);
+    this.pos.set(x, floorAt(x, z) + this.lift, z);
     this.heading = this.want = heading;
     this.way = []; this.v = 0; this.stir = 0; this.lastX = NaN;
     for (const f of Object.values(this.feet)) { f.z = 0; f.down = true; f.home = 1; }
@@ -174,7 +176,7 @@ export class Villager {
   /** Somebody else decides where they are at this moment, such as a scene that can jump in time. Call it before every `update`; the legs keep up with `pace`, metres a second. */
   follow({ x, z, heading, pace }: { x: number; z: number; heading: number; pace: number }) {
     this.way = [];
-    this.pos.set(x, floorAt(x, z), z);
+    this.pos.set(x, floorAt(x, z) + this.lift, z);
     this.want = heading;
     this.v = pace; this.led = true;
   }
@@ -289,7 +291,7 @@ export class Villager {
         speed = (this.running ? m.run : m.walk) * clamp(1.5 - off * 1.1, 0, 1) * (final ? clamp(d / (this.running ? 1.3 : 0.55), 0.22, 1) : 1);
         const step = min(d, this.v * dt);
         this.pos.x += (dx / d) * step; this.pos.z += (dz / d) * step;
-        this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 14, dt);
+        this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z) + this.lift, 14, dt);
       }
     }
     if (!this.led) this.v = damp(this.v, speed, speed > this.v ? 5 : 9, dt);
