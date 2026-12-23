@@ -31,6 +31,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/world/combatfx.ts` | Hits, sword trails and loot beams, with one colour table for item rarity. `src/dev/fxpreview.ts` shows how to call it |
 | `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees, from the map's plan. Scenery only, no collision or shadows |
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
+| `src/wildlife/` | Birds, animals, butterflies and fireflies. Each map lists its own; `docs/WILDLIFE.md` says how |
 | `src/world/*` | Terrain, foliage and effects shared by all maps |
 | `src/hero/hero.ts` | Movement, collision and which animation plays; `act()` starts a move, `blade()`, `swing` and `onStrike` feed combat |
 | `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |

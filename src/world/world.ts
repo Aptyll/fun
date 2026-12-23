@@ -11,11 +11,13 @@ import { heightAt, TELEPORTER, useLayout } from './layout';
 import { sunMap } from './light';
 import { CRACKS } from './paving';
 import { buildTerrain } from './terrain';
+import { Wildlife } from '../wildlife';
 
 /** The map being played: its solid scenery, its glow layer and its lights. Only one exists at a time. */
 export class World {
   readonly solid = new THREE.Group();
   readonly glow: THREE.Group;
+  readonly wildlife: Wildlife;
   private lamps: THREE.PointLight[];
   private blue = new THREE.PointLight(new THREE.Color(0.30, 0.50, 1.0), 95, 15, 1.8);
   private sunMap: THREE.DataTexture;
@@ -36,6 +38,9 @@ export class World {
     U.uSunRect.value.set(x, z, 1 / w, 1 / d);
     this.solid.add(buildTerrain(A, map.bounds, map.ground), ...map.build(A));
     this.glow = buildFx(pipe, map.lamps, map.pools, mood.glimmer);
+    this.wildlife = new Wildlife(map.wildlife, pipe);
+    this.solid.add(this.wildlife.solid);
+    this.glow.add(this.wildlife.glow);
 
     const tp = new THREE.Vector3(TELEPORTER[0], heightAt(...TELEPORTER) + 1.5, TELEPORTER[1]);
     this.blue.position.copy(tp);
@@ -60,6 +65,7 @@ export class World {
 
   update(t: number) {
     U.uCharge.value = this.charge;
+    this.wildlife.update(t);
     const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2), power = this.map.mood.lampPower;
     this.lamps.forEach((l, i) => { l.intensity = power * (flick + 0.04 * Math.sin(t * 13 + i * 2)); });
     this.blue.intensity = 95 * (0.94 + 0.06 * Math.sin(t * 3.1)) * (1 + 5 * this.charge * this.charge);

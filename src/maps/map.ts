@@ -5,6 +5,7 @@ import type { Glimmer } from '../world/fx';
 import type { Layout } from '../world/layout';
 import type { SunPool } from '../world/light';
 import type { GroundPaint, Rect } from '../world/terrain';
+import type { WildlifePlan } from '../wildlife';
 
 /** Every colour and light level that gives a map its weather and time of day. */
 export interface Mood {
@@ -43,6 +44,8 @@ export interface MapDef {
   mood: Mood;
   /** Changes to the shared materials, such as settled snow, and any models only this map uses. */
   skin?: Skin;
+  /** Birds, animals and butterflies. */
+  wildlife?: WildlifePlan;
   /** Everything specific to the map. Runs after the ground and paving exist. */
   build(A: Assets): THREE.Object3D[];
 }

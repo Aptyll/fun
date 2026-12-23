@@ -7,6 +7,7 @@ import { buildFoliage } from './foliage';
 import { buildFallingLeaves } from './leaves';
 import { CRAGS, LAMPS, LAYOUT, ROADS, SUN_POOLS } from './plan';
 import { buildProps } from './props';
+import { WILDLIFE } from './wildlife';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 const STRAW = C('#9c7a4a'), RUST = C('#8a5a3a'), SOIL = C('#5a463f'), PATH = C('#76655c'), GOLD = C('#b3935a');
@@ -24,7 +25,7 @@ export const autumn: MapDef = {
   id: 'autumn', name: 'Amber Cliffs', loading: 'Gathering leaves', leadsTo: 'autumn',
   layout: LAYOUT, bounds: [-66, -30, 84, 58], sunRect: [-72, -36, 112, 72],
   spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 4.4, z: -2.6, heading: 4.9 },
-  lamps: LAMPS, pools: SUN_POOLS, ground,
+  lamps: LAMPS, pools: SUN_POOLS, ground, wildlife: WILDLIFE,
   mood: {
     sunDir: [0.62, 0.95, -0.12], sun: rgb(1.0, 0.72, 0.46), sunPower: 5.8,
     sky: rgb(0.44, 0.42, 0.80), bounce: rgb(0.50, 0.23, 0.16), skyPower: 0.72,
