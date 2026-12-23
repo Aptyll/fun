@@ -85,6 +85,9 @@ They used to deal about 3% of all damage each, because the hero's gear is not co
 | Golden Reach | 2.6 (3) | 0.25 |
 | Glasswood | 2.5 (2) | 1.6 |
 
+Then the Harbourmaster's throw and haul went from 62 and 71 to 44 and 62: caught by both in a row, a healthy hero fell within seconds of the start. The average player now loses 3 of 16 first tries to it, was 11,
+and still falls to it 0.26 times in a whole run (20 runs).
+
 A careful player: Golden Reach 0.1 (8 runs), no first try lost at the Bellwether (20) or the Harbourmaster (16). A weak player still falls 17 times in Golden Reach, 10 of them in the last ordinary fight, and gives up there.
 That fight's line-up is the next thing to change.
 

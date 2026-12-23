@@ -38,7 +38,7 @@ export const MERCY = 30;
 /** Item level of what it drops. */
 export const REWARD = 9;
 
-export const DAMAGE = { cast: 62, haul: 71, whirl: 62, reel: 56, pinch: 55, stamp: 49, gale: 72, devil: 18 };
+export const DAMAGE = { cast: 44, haul: 62, whirl: 62, reel: 56, pinch: 55, stamp: 49, gale: 72, devil: 18 };
 export type MoveName = 'cast' | 'whirl' | 'pinch' | 'stamp' | 'gale' | 'devils';
 
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */
