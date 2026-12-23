@@ -10,9 +10,10 @@ export type BossMoment =
   /** The gate stands and it has said its last line. */ | 'end'
   /** The hero fell or left; it goes back to its post. */ | 'reset'
   /** A move begins its warning (`move`). */ | 'warn'
+  /** One of the last fight's three lamps is 'lit' or goes 'out' (`move`, `at`). */ | 'lamp'
   /** A blow lands (`move`, `at`). Also 'step' for its footfalls and 'stone' for blocks landing. */ | 'blow';
 
-export interface BossDetail { boss: string; phase: number; move?: string; at?: { x: number; y: number; z: number } }
+export interface BossDetail { /** 'gatewarden' or 'snuffer'. */ boss: string; phase: number; move?: string; at?: { x: number; y: number; z: number } }
 export type BossEvent = CustomEvent<BossDetail>;
 
 export const bossEvents = new EventTarget();
