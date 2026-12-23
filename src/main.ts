@@ -240,6 +240,7 @@ async function start() {
     U.uHero.value.copy(hero.pos);
     quests?.update(dt, t);
     world.update(dt, t, hero.pos);
+    U.uEmber.value.multiplyScalar(hero.worn.light);
     shine(world.sky.live);
     aim();
     quests?.talk.update();

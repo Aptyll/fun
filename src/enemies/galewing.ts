@@ -9,6 +9,7 @@ export const GALEWING: Nature = {
 
 const LIFT = 0.85, AIM = 0.55, WIND = 7.6, OPEN = 0.36; // wings go up, follows the hero until AIM, then a gust this far and this wide
 const TUCK = 0.9, SWOOP = 0.55, LONG = 9.4, WIDE = 1.5; // the dive along a line
+const PASS = TUCK + SWOOP * 0.45; // about when it reaches the hero
 const RUNDOWN = 2.1, REWIND = 0.6; // out of spring on the ground, then up again
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), SAND = new THREE.Color(0.84, 0.62, 0.42);
 
@@ -57,10 +58,10 @@ export class Galewing extends Enemy {
         this.travel(Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * (1 - ease(0.8, 3, Math.abs(away))) * 0.8).addScaledVector(to, THREE.MathUtils.clamp(away * 0.6, -1, 1)), 4);
         if (hero.down || this.wait > 0 || d > WIND - 0.8) break;
         if (this.spring <= 0 && this.path(to)) {
-          if (!this.arena.turn(this)) { this.wait = 0.15; break; }
-          this.warning = warnings.start({ shape: 'lane', length: this.far, width: WIDE }, this.pos, facing, TUCK + SWOOP * 0.45);
+          if (!this.arena.turn(this, [PASS])) { this.wait = 0.15; break; }
+          this.warning = warnings.start({ shape: 'lane', length: this.far, width: WIDE }, this.pos, facing, PASS);
           this.go('tuck');
-        } else if (this.arena.turn(this)) {
+        } else if (this.arena.turn(this, [LIFT])) {
           this.warning = warnings.start({ shape: 'fan', radius: WIND, arc: OPEN }, this.pos, facing, LIFT);
           this.go('lift');
         } else this.wait = 0.15;
