@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sounds } from '../audio/sounds';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
@@ -58,9 +59,11 @@ export class Scrapjaw extends Enemy {
         if (d < REACH + 0.2 && this.hunger < 0 && this.arena.turn(this)) {
           this.warning = warnings.start({ shape: 'fan', radius: REACH * this.body.root.scale.x, arc: ARC }, this.pos, this.heading, OPEN);
           this.go('bite');
+          sounds.play('chest.creak', { at: this.pos, pitch: -4 }); // the jaw opens
         } else if (d > 3.4 && d < 13 && this.reload < 0 && this.arena.turn(this)) {
           this.salvo = this.elite || this.health.ratio < 0.5 ? 3 : 1; // a damaged one stops saving shells
           this.go('load');
+          sounds.play('step.metal', { at: this.pos, pitch: -5 });
         }
         break;
       }
@@ -73,7 +76,7 @@ export class Scrapjaw extends Enemy {
         break;
       case 'bite':
         if (this.age < OPEN * 0.5) { this.face = facing; if (this.warning) { this.warning.heading = this.heading; this.warning.at.copy(this.pos); } }
-        if (this.age > OPEN) { this.blow('bite', 8, 1.6, 1.1); this.go('chewed'); }
+        if (this.age > OPEN) { sounds.play('swing.heavy', { at: this.pos, pitch: -4 }); this.blow('bite', 8, 1.6, 1.1); this.go('chewed'); }
         break;
       case 'chewed': // jaw stuck in the paving: the moment to strike back
         if (this.age > AFTER) { this.hunger = 1.1; this.go('stalk'); }
@@ -91,6 +94,7 @@ export class Scrapjaw extends Enemy {
       if (i) { const a = this.heading + Math.PI / 2 * (i === 1 ? 1 : -1); at.x += Math.sin(a) * (2.4 + rnd()); at.z += Math.cos(a) * (2.4 + rnd()); }
       hazards.lob(this, from, at, AIR + i * 0.22, 1.5, this.damage);
     }
+    sounds.play('hit.heavy', { at: this.pos, pitch: 4, gain: -3 });
     this.arena.fx.impact(from, { dir: new THREE.Vector3(0, 1, 0), surface: 'metal', power: 0.6, floor: this.pos.y });
   }
 
