@@ -20,8 +20,8 @@ void main(){
   vec2 go = vec2(-0.9, 0.35)*(uTime*0.42 + uWind.y);
   float broad = textureLod(uNoise, (p + go)*0.017, 3.4).b, small = textureLod(uNoise, (p + go*1.5)*0.052 + 0.37, 2.5).r;
   float lump = smoothstep(0.24, 0.70, broad*0.55 + small*0.45);
-  // it lies low over paving, so the way shows as a trough through it
-  float high = mix(uBody.x, uBody.y, lump)*mix(0.78, 1.0, smoothstep(0.0, 2.6, toPaving));
+  // it lies low over paving, so the way shows as a trough through it: a deep one in a village, where the road must lead to the lamp
+  float homes = clamp((uMurk - uVeil)*4.0, 0.0, 1.0), high = mix(uBody.x, uBody.y, lump)*mix(mix(0.78, 0.5, homes), 1.0, smoothstep(-0.6*homes, 2.6, toPaving));
   // it sinks away around the hero, around enemies on the hunt, and where somebody just walked
   vec2 to = p - uHero.xz; float d = length(to), open = 1.0 - smoothstep(uBody.z - 3.2, uBody.z + 1.6, d + (small - 0.5)*3.4);
   for (int i = 0; i < 4; i++) if (uFoes[i].w > 0.0) { // and all the way from them to the hero, so no shot comes out of nothing
