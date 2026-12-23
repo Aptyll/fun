@@ -7,10 +7,12 @@ const visit = (kind) => `(async () => {
   let t = 100;
   const seen = new Set(), run = (seconds, until) => { for (let i = 0; i < seconds * 60; i++) { t += 1 / 60; U.uTime.value = t; warnings.update(t); hero.update(1 / 60, t, still); hero.health.current = hero.health.max; enemies.update(1 / 60, t); if (until?.()) return true; } return false; };
   fight.on('hit', (h) => { if (h.target === hero && h.from === foe) seen.add(h.kind); });
+  hero.stats.set('check', { add: { armour: 900 } }); // one blow here fells a hero without gear
   hero.place(x + 3.5, z + 1, 0);
   let wrong;
   WHAT
   foe.state === 'gone' || fight.strike(foe, { from: null, damage: 1e6, kind: 'test' });
+  hero.stats.set('check');
   await travel(start);
   hero.health.current = hero.health.max;
   return wrong;

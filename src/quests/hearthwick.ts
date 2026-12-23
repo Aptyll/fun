@@ -162,7 +162,7 @@ export function theGreatLamp(here: Here): Errand {
     get quiet() { return dark.quiet || (lit() && !home); },
     update(dt, t) {
       answer -= dt;
-      if (!home && village.awake && !village.led && corin.visible && (seen += dt) > MOMENT) { home = true; talk.call({ pos: foot, def: { name: 'Their light stays with you', height: 2.3 } }, 'Your health grows by 20.', 6); } // people first, thanks after, and never over a scene
+      if (!home && village.awake && !village.led && corin.visible && (seen += dt) > MOMENT) { home = true; talk.call({ pos: foot, def: { name: '', height: 2.3 } }, 'Your health grows by 20.', 6); } // people first, thanks after, and never over a scene
       dark.update(dt);
       if (!p.found.includes(HEARD) && memory.has('nell.met')) { p.found.push(HEARD); log.save(); }
       if (home && memory.has('nell.oswin') && p.step < Tale.Onward) { to(Tale.Onward); leaves = true; }
