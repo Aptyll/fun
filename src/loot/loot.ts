@@ -52,7 +52,7 @@ export class Loot {
       const from = t.pos.clone().setY(t.pos.y + Math.min(1.2, t.height * 0.6)), level = t.level ?? 1;
       if (t.elite) { this.drop(t.pos, { level: level + 1, best: 'magic', from }); return; }
       // luck builds with every foe that leaves nothing, so a dry spell always ends
-      const chance = this.empty && gear.sinceDrop >= 2 ? 1 : (CHANCE[t.kind] ?? USUAL) + gear.sinceDrop * 0.045; // and the very first find comes early
+      const chance = this.empty ? 1 : (CHANCE[t.kind] ?? USUAL) + gear.sinceDrop * 0.045; // and the very first foe always leaves something
       gear.sinceDrop++;
       this.drop(t.pos, { level, chance, from });
     });
