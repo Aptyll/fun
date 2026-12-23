@@ -3,6 +3,9 @@ import { patch } from '../../render/material';
 import type { Assets } from '../../world/assets';
 import { ICE, lakeDist } from './plan';
 
+/** How strongly the northern lights show in the ice, 0 to 1. */
+export const AURORA = { value: 0 };
+
 /** Colour of thick ice seen from above: you look past surface cracks to sheets of white hanging in blue-green depth. */
 const LAKE = /* glsl */ `{
   vec3 V = normalize(cameraPosition - vWPos);
@@ -25,6 +28,15 @@ const LAKE = /* glsl */ `{
   diffuseColor.rgb = mix(diffuseColor.rgb, uSnowTint*(0.92+0.16*w2), snowK*0.94);
 }`;
 
+/** Curtains of light far overhead, seen only as they slide across the ice. */
+const AURORA_GLOW = /* glsl */ `if (uAurora > 0.0) {
+  vec3 R = reflect(normalize(vWPos - cameraPosition), vec3(0.0,1.0,0.0));
+  vec2 sky = vWPos.xz*0.018 + R.xz/max(R.y, 0.2)*0.5;
+  float fold = texture2D(uNoise, sky*0.35 + vec2(uTime*0.004, 0.0)).r, band = abs(fract(sky.x*0.9 + fold*1.7 + uTime*0.006) - 0.5)*2.0;
+  float ray = 0.55 + 0.45*texture2D(uNoise, vec2(sky.x*3.0 + fold*2.0, sky.y*0.12 + uTime*0.01)).g, curtain = pow(1.0 - band, 3.0)*ray;
+  totalEmissiveRadiance += (mix(vec3(0.03,0.85,0.45), vec3(0.42,0.16,0.80), smoothstep(0.35, 0.75, texture2D(uNoise, sky*0.5 + 0.3).b))*curtain*0.75)*uAurora*(1.0 - snowK*0.75);
+}`;
+
 export function buildLake(A: Assets): THREE.Mesh {
   const g = new THREE.PlaneGeometry(27, 22, 72, 60).rotateX(-Math.PI / 2), p = g.getAttribute('position'), shore = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) shore[i] = lakeDist(p.getX(i), p.getZ(i));
@@ -34,12 +46,12 @@ export function buildLake(A: Assets): THREE.Mesh {
   g.setIndex(keep);
   const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.13, envMapIntensity: 1.6 }), {
     vertexHead: 'attribute float aShore; varying float vShore;', vertexBody: 'vShore = aShore;',
-    fragHead: 'varying float vShore; uniform sampler2D uIce, uTracks; uniform vec4 uTrackRect; float glint = 0.0;',
+    fragHead: 'varying float vShore; uniform sampler2D uIce, uTracks; uniform vec4 uTrackRect; uniform float uAurora; float glint = 0.0;',
     color: LAKE,
-    surface: 'roughnessFactor = mix(roughnessFactor, 0.6, glint*0.7); normal = normalize(normal + (texture2D(uNoise, vWPos.xz*0.35).rgb - 0.5)*0.05*(1.0-snowK));',
+    surface: 'roughnessFactor = mix(roughnessFactor, 0.6, glint*0.7); normal = normalize(normal + (texture2D(uNoise, vWPos.xz*0.35).rgb - 0.5)*0.05*(1.0-snowK));' + AURORA_GLOW,
   });
   const base = mat.onBeforeCompile;
-  mat.onBeforeCompile = (s, r) => { s.uniforms.uIce = { value: A.tex['ice.webp'] }; base.call(mat, s, r); };
+  mat.onBeforeCompile = (s, r) => { s.uniforms.uIce = { value: A.tex['ice.webp'] }; s.uniforms.uAurora = AURORA; base.call(mat, s, r); };
   const m = new THREE.Mesh(g, mat);
   m.position.y = ICE;
   m.receiveShadow = true;
