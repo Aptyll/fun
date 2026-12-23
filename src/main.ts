@@ -73,6 +73,7 @@ import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
 import { type Script, Stage } from './scenes/stage';
 import { afterwards, ending, type GreatLamp } from './scenes/ending';
 import { FREED } from './boss/snuffer/tuning';
+import { ORCHARD } from './maps/autumn/orchard'; // the opening still wakes the hero in the clearing, so it waits until it has moved to the orchard
 import { opening } from './scenes/opening';
 import { seen } from './scenes/seen';
 import { social } from './social/social';
@@ -322,6 +323,8 @@ async function start() {
   const portal = (dt: number) => {
     if (preview) return;
     for (const w of ways) if (w.update(dt, hero.pos, !hero.down, busy(), boss.now?.fighting)) { const next = after(world.map); if (next.village) void jump(next, next.spawn); else consult(); } // a road that ends at a village's gate goes on inside it
+    const { arrive } = world.map;
+    if (home !== arrive && Math.hypot(hero.pos.x - arrive.x, hero.pos.z - arrive.z) < 9) home = arrive; // whoever falls later need not walk the way in again
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7 && !hero.down;
     if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
     if (on && world.charge === 0) loadAtlas();
@@ -479,7 +482,7 @@ async function start() {
     loot.loot.resume();
     onMenuKey(() => { if (stage.on) stage.nudge(); else if (!travelling) pauseMenu(input, () => abilities.open()); });
     if (query.get('scene') === 'ending') void playEnding(false); // with ?map=glasswood, to see it without the fight
-    else if (title && !seen.has('opening')) { seen.add('opening'); void stage.play(opening); }
+    else if (title && !ORCHARD && !seen.has('opening')) { seen.add('opening'); void stage.play(opening); }
     begun = true;
   };
   // `?map=`, `?play` and the effects preview go straight in

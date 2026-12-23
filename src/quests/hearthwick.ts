@@ -6,6 +6,9 @@ import { Folk } from '../folk/folk';
 import { NELL } from '../folk/nell';
 import { floorAt } from '../game/ground';
 import { ROUTE } from '../maps';
+import { U } from '../render/material';
+import { TELEPORTER } from '../world/layout';
+import { lampHead } from '../world/dress';
 import type { Combat } from '../game/combat';
 import type { Hero } from '../hero/hero';
 import { found } from '../props/found';
@@ -27,6 +30,7 @@ export const AT_GATE = 1, HEARD = 2;
 /** The Gatewarden kept the wick of the lamp. Freed, it gave it to the hero, also to one who never heard of the lamp. */
 export const hasWick = () => found.has('boss/gatewarden');
 
+const LOST = 40; // seconds without meeting Barnaby after which the guiding light shows the way to him
 const HAIL = 11, SIGHT = 24; // metres at which Barnaby calls out, and from which the gate can be seen
 
 /** The task as a talk offers it. The deed itself counts, whether or not anyone was promised it. */
@@ -69,18 +73,31 @@ export function theRoadHome(here: Here): Errand {
   });
   world.solid.add(barnaby.root);
 
+  const past = () => memory.has('barnaby.met') || (hero.pos.x < barnaby.pos.x && Math.hypot(hero.pos.x - barnaby.pos.x, hero.pos.z - barnaby.pos.z) > 1.5 * HAIL); // met, or walked past him on the way west
+  // the last burning lamp is what a lost hero walks towards, so it outshines the teleporter until they have met Barnaby beside it
+  const [lx, , lz] = lampHead(world.map.lanterns!.at(-1)!).toArray(), glow = U.uFlameCol.value;
+  let warm = 1, alone = 0;
   return {
     folk: [barnaby],
+    get quiet() { return !past(); }, // nothing on screen explains the road before he does
     update(dt, t) {
       hail();
+      const near = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]) < 6, leads = !memory.has('barnaby.met');
+      world.rest = leads && !near ? 1 : 0;
+      if (warm > 0.01 || leads) {
+        warm += ((leads ? 1 : 0) - warm) * (1 - Math.exp(-1.5 * dt));
+        U.uFlame.value.set(lx, hero.pos.y + 2, lz, 0.05);
+        world.lit[own].value = 1 + 1.5 * warm;
+        glow.setRGB(1, 0.42, 0.13).multiplyScalar(warm > 0.01 ? 4.5 * warm * (0.94 + 0.06 * Math.sin(t * 7)) : 0);
+      }
       if (!p.found.includes(AT_GATE) && Math.hypot(hero.pos.x - YARD.arena.x, hero.pos.z - YARD.arena.z) < SIGHT) { p.found.push(AT_GATE); log.save(); }
       barnaby.hail = news();
       barnaby.speaking = talk.with === barnaby;
       barnaby.update(dt, t, hero.pos);
-      const goal = talk.with || hunted(fight, hero) ? null : hasWick() ? YARD.gate : memory.has('barnaby.met') || Math.hypot(hero.pos.x - barnaby.pos.x, hero.pos.z - barnaby.pos.z) > 1.5 * HAIL ? YARD.arena : null; // also for a hero who walked past him
+      const goal = talk.with || hunted(fight, hero) ? null : hasWick() ? YARD.gate : past() ? YARD.arena : (alone += dt) > LOST ? barnaby.pos : null; // before that, the lamp and what lies on the lane lead to him, and the light only helps whoever stays away long
       sparks.lead(hero.pos, goal && way.set(goal.x, 0, goal.z), dt, t);
     },
-    dispose() { barnaby.dispose(); },
+    dispose() { barnaby.dispose(); glow.setRGB(0, 0, 0); world.rest = 0; },
   };
 }
 

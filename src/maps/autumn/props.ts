@@ -4,6 +4,7 @@ import { Dresser, type Lamp } from '../../world/dress';
 import { block, rimDist as edgeDist, pathDist, TELEPORTER } from '../../world/layout';
 import { place } from '../../world/scatter';
 import { hideaway } from './finds';
+import { dressOrchard, EAST, ORCHARD } from './orchard';
 import { PLAZA } from './plan';
 
 /** Everything hard: the plateau rim, ruins and machinery. */
@@ -33,15 +34,16 @@ export function buildProps(A: Assets, lamps: Lamp[]): THREE.Group {
   D.ruin('pillar_broken', -15.2, 1.4, 0.4, 1, -0.1); D.ruin('pillar', -21.5, 9.2, 0.2, 1, -0.1); D.ruin('pillar_broken', -3.8, 4.4, 1.2, 0.95, -0.1);
   D.ruin('steps', -14.6, -13.4, -1.4, 1, -0.1, 0); for (const z of [-14.3, -13.4, -12.5]) block(-14.2, z, 0.7);
   block(-9.0, 12.6, 0.5); block(-2.6, -11.4, 0.55); block(-7.0, -7.4, 0.55); block(tx - 1.7, tz - 2.3, 0.45); // wall ends, the wreck's tail and the pad's pipes
-  for (const [x, z, s] of [[-2.6, 3.4, 1], [-1.6, 4.0, 0.7], [0.6, 6.2, 1.1], [7.2, 4.4, 1.1], [-8.4, -1.2, 1.1], [-17, 8.2, 1.1], [-24, 1.4, 1.1], [-28, -9.4, 1.2], [-47, -1.4, 1.2]] as const) {
+  for (const [x, z, s] of [[-2.6, 3.4, 1], [-1.6, 4.0, 0.7], [0.6, 6.2, 1.1], [ORCHARD ? 9.4 : 7.2, ORCHARD ? 3.6 : 4.4, 1.1], [-8.4, -1.2, 1.1], [-17, 8.2, 1.1], [-24, 1.4, 1.1], [-28, -9.4, 1.2], [-47, -1.4, 1.2]] as const) {
     D.ruin('rockpile', x, z, x * 3.1, s * 0.8, -0.1, 0.9 * s);
   }
-  for (let i = 0; i < 260; i++) {
-    const x = -60 + r() * 72, z = -23 + r() * 45, p = pathDist(x, z);
+  const scatter = (from: number, to: number, n: number) => { for (let i = 0; i < n; i++) {
+    const x = from + r() * (to - from), z = -23 + r() * 45, p = pathDist(x, z);
     if (edgeDist(x, z) < 0.8 || p < 0.1 || r() > 0.8 / (1 + p * 0.5)) continue;
     const big = r() < 0.2, s = big ? 0.8 + r() * 0.5 : 0.35 + r() * 0.35;
     D.ruin(r() < 0.3 ? D.pick('block', 5) : D.pick('rock', 5), x, z, r() * 6.28, s, -0.18 * s, big ? 0.7 : 0);
-  }
+  } };
+  scatter(-60, 12, 260);
 
   // --- machinery left to rust in the grass
   D.machine('wreck', -10.6, -5.6, 0.7, 1.25, -0.25, 1.9); block(-12.2, -4.3, 1.5); block(-9.2, -6.8, 1.4);
@@ -55,6 +57,8 @@ export function buildProps(A: Assets, lamps: Lamp[]): THREE.Group {
   D.put(C, 'cliff1', place(-1.2, 2.6, -13.6, 0.35, [0.8, 0.9, 0.9])); D.put(C, 'cliff0', place(-5.4, 3.8, -15.8, 0.1, [0.9, 0.9, 0.9])); D.put(C, 'cliff2', place(2.2, 0.9, -11.8, 0.5, [0.65, 0.8, 0.7]));
 
   hideaway(D);
+  dressOrchard(D);
+  if (ORCHARD) scatter(12, EAST, 90);
 
   return D.build();
 }

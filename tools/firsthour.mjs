@@ -48,7 +48,10 @@ const picture = async (n) => { await w('wait', 0.1); await page.waitForTimeout(5
 const listen = async () => { const said = []; if (!(await page.evaluate(() => fun.quests.talk.with && 1))) await w('press'); for (let i = 0; i < 40; i++) { const s = await w('hear'); if (!s) break; said.push(s); } return { words: said.join(' ').split(' ').length, said }; };
 if (flags.part !== 'village') {
   log('first look', await w('wait', 1)); await picture('1-wakes');
-  log('to Barnaby', await w('go', ...await w('near', 'Barnaby'), 2)); await picture('2-barnaby');
+  let walked = 0;
+  for (const [x, z] of [[49, 4.2], [33, 4.6], [18.6, 8.6], [4.8, 5.2]]) { const { seconds, left } = await w('go', x, z); walked += seconds; if (left > 2) log('stuck on the lane', { x, z, left }); } // nothing but the lane leads here
+  walked += (await w('go', ...await w('near', 'Barnaby'), 2.4)).seconds;
+  log('to Barnaby', walked); await picture('2-barnaby');
   await w('press'); await picture('2-talk'); log('Barnaby', await listen());
   log('the road to the gate', await w('follow', -51.2, 8.6, 6)); await picture('3-gate');
   await page.evaluate(() => { fun.found.add('boss/gatewarden'); for (const f of [...fun.fight.fighters]) if (f.side === 'enemy') fun.fight.remove(f); });

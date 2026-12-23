@@ -1,6 +1,7 @@
 import { around, type PropPlan } from '../../props/plan';
 import type { Dresser } from '../../world/dress';
 import { LEDGE_CHEST, trail } from './ledge';
+import { ORCHARD_CLUTTER } from './orchard';
 import type { SunPool } from '../../world/light';
 
 /**
@@ -17,6 +18,7 @@ export const FINDS: PropPlan = {
     [-27.4, 15.6, 1.7, 'stack crate bowl jar'], [-42.8, 12.4, 1.6, 'crate barrel jar'], [-37.8, -6.4, 1.5, 'jar jar bowl'],
     [-43.6, -3.2, 1.6, 'crate barrel'], [-55.8, -9.4, 1.7, 'stack barrel jar'],
     [-5.6, 14.0, 1.4, 'jar bowl'], [3.6, 14.0, 1.4, 'crate jar'], [-13.4, 18.4, 1.4, 'barrel crate'],
+    ...ORCHARD_CLUTTER,
   ],
   rubble: [[-52.9, -15.4, 0.4, 1.35], [-51.5, -14.4, 2.0, 1.15]],
   chests: [

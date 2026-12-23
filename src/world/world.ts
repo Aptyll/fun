@@ -42,13 +42,15 @@ export class World {
   private glowMap: THREE.DataTexture | null;
   /** 0 to 1 while the teleporter gathers itself for a jump. */
   charge = 0;
+  /** How far the teleporter should dim itself, 0 to 1, where another light has to lead. It works all the same. */
+  rest = 0;
 
   private constructor(readonly map: MapDef, pipe: Pipeline, A: Awaited<ReturnType<typeof loadAssets>>) {
     this.lit = [...map.lamps, ...(map.lanterns ?? [])].map(() => ({ value: 1 }));
     this.flame = this.lit.map(() => ({ value: 1 }));
     this.burn = map.village ? this.lit.map(() => ({ value: 0 })) : this.flame;
     this.sky = new Sky(map);
-    U.uFlameCol.value.setRGB(0, 0, 0); U.uKindle.value.w = 0; U.uHush.value = U.uLife.value = 1;
+    U.uFlameCol.value.setRGB(0, 0, 0); U.uKindle.value.w = 0; U.uRest.value = 0; U.uHush.value = U.uLife.value = 1;
     const mood = this.sky.live;
     useLayout(map.layout);
     CRACKS.length = 0;
@@ -131,13 +133,15 @@ export class World {
     this.shine(this.sky);
     this.rain.visible = this.sky.weather.rain > 0;
     U.uCharge.value = this.charge;
+    U.uRest.value += ((this.charge > 0 ? 0 : this.rest) - U.uRest.value) * (1 - Math.exp(-2.5 * dt));
+    this.portalGlow.power = 0.075 * (1 - 0.85 * U.uRest.value);
     this.wildlife.update(t);
     const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2), power = this.sky.live.lampPower;
     const lamps = this.map.lamps.length, lit = (i: number) => (i < lamps ? this.lit[i].value * (this.village?.wokenAt(...this.post(i)) ?? 1) : 1); // open fires never go out
     this.lampGlow.forEach((g, i) => { g.power = (0.035 * power * lit(i)) / this.map.mood.lampPower; });
     this.fires.forEach((l, i) => { l.color.copy(this.sky.live.lamp); l.intensity = lit(i) * power * (flick + 0.04 * Math.sin(t * 13 + i * 2)); });
     this.glass.forEach((m, i) => { m.material.emissiveIntensity = 1.25 * this.lit[i].value * this.burn[i].value; });
-    this.blue.intensity = 95 * (0.94 + 0.06 * Math.sin(t * 3.1)) * (1 + 5 * this.charge * this.charge);
+    this.blue.intensity = 95 * (0.94 + 0.06 * Math.sin(t * 3.1)) * (1 + 5 * this.charge * this.charge) * (1 - 0.8 * U.uRest.value);
   }
 
   /** Frees everything this map put on the graphics card. Model kits stay, since the next map shares most of them. */

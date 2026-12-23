@@ -20,9 +20,13 @@ No quest is ever needed to travel: every portal works from the start.
 
 ## Hearthwick, the first village (ready, but not in the game yet)
 
-`src/quests/hearthwick.ts` takes the place of "Light the road" as soon as `MAPS.hearthwick` exists and has a `village` (see VILLAGES.md). Nothing else has to be switched on.
+`src/quests/hearthwick.ts` takes the place of "Light the road" as soon as `hearthwick` stands in `ROUTE` (src/maps/index.ts). Until it opens for everybody, `?hearthwick` in the address puts it there.
 
-1. Barnaby calls out once, tells of Hearthwick and its forty people, and sends the hero to the Gatewarden. After that the road is quiet.
+The hero wakes in the orchard east of the clearing (`src/maps/autumn/orchard.ts`, also only with `?hearthwick`). Nobody speaks there and nothing is written on screen:
+apples rolled down the lane and the last burning lamp lead on, and the teleporter dims itself until Barnaby has been met. The guiding light helps only after 40 seconds.
+Walk the whole path by script with `node tools/firsthour.mjs`. `quests.mark` says where the next goal lies, for a map of the land.
+
+1. Barnaby calls out once by the last burning lamp, tells of Hearthwick and its forty people, and sends the hero to the Gatewarden. After that the road is quiet.
 2. The Gatewarden, freed, gives back the lamp's wick. `found` already keeps that, so a boss freed early or in an old save counts.
 3. Nell, the one who stayed, explains it again for a hero who came by portal. The lamp itself says it has no wick.
 4. The hero lights the lamp. That is saved before anything is seen; the village's own light and scenes follow from it.

@@ -89,5 +89,8 @@ export class Quests {
   /** What to do next here, for the line on screen. */
   get goal(): Goal | null { return this.errands.some((e) => e.quiet) ? null : goalOf(this.map, this.log); }
 
+  /** Where that is on this map, for a mark on a map of the land. Null while the guide is silent. */
+  get mark(): { x: number; z: number } | null { const t = this.sparks?.target; return this.goal && t && (t.x || t.z) ? { x: t.x, z: t.z } : null; }
+
   update(dt: number, t: number) { for (const e of this.errands) e.update(dt, t); }
 }

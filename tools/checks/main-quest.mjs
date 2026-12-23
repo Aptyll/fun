@@ -92,8 +92,15 @@ export default {
 
   'Hearthwick, in the order of the road: Barnaby, the Gatewarden, the lamp, Nell': withVillage(async ({ go, speak, press, wait, free, p, quests, hero, villages }) => {
     const aims = [], note = () => aims.push(quests.goal?.aim), health = hero.health.max;
-    await go('autumn'); note();
+    await go('autumn'); hero.place(3.7, -2.2, 0); wait(0.1);
+    if (quests.goal || quests.mark) return 'The guide explains the road before Barnaby does';
+    if (places.world.rest !== 0) return 'The teleporter is dim although the hero stands by it';
+    hero.place(8, 6.5, 0); wait(0.1);
+    if (places.world.rest !== 1) return 'The teleporter outshines the lamp the hero should walk to';
     if (!speak('Barnaby', 'What happened here?', 'How did you get out?', 'I’ll light the lamp.', 'Accept').includes('shut') || p().step !== 1) return 'Barnaby did not give the task';
+    wait(0.1); note();
+    if (places.world.rest !== 0) return 'The teleporter stays dim after Barnaby';
+    if (!quests.mark) return 'No place to mark on a map';
     hero.place(-44, 6, 0); wait(0.1); note();
     if (!speak('Barnaby').includes('West')) return 'Barnaby does not say where to go';
     free(); note();
