@@ -17,12 +17,14 @@ const remembered = (): [number, number] => {
 /** Times the graphics card, in browsers that allow it (mostly Chrome and Edge on computers). */
 class CardClock {
   private gl: WebGL2RenderingContext;
-  private ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+  private ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null = null;
   private query: WebGLQuery | null = null;
   private open = false;
   constructor(r: THREE.WebGLRenderer) {
     this.gl = r.getContext() as WebGL2RenderingContext;
-    this.ext = this.gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    const find = () => { this.ext = this.gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.query = null; this.open = false; };
+    find();
+    r.domElement.addEventListener('webglcontextrestored', find);
   }
   start() {
     if (!this.ext || this.query) return; // one frame in flight at a time is plenty

@@ -258,7 +258,7 @@ export class Pipeline {
     this.renderer.render(this.qs, this.qc);
   }
 
-  /** Builds every shader the scene could need, hidden things included, so the first hit or new enemy does not freeze the picture. */
+  /** Builds every shader the scene could need, hidden things included, so the first hit or new enemy does not freeze the picture. Asked for together, drivers build them side by side. */
   async warm(scene: THREE.Scene, fx: THREE.Scene, cam: THREE.Camera) {
     const r = this.renderer;
     r.setRenderTarget(this.world);

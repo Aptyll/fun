@@ -6,7 +6,8 @@ import { Quality } from './render/quality';
 import { SunShadow } from './render/shadow';
 import { after, FIRST, MAPS } from './maps';
 import type { MapDef } from './maps/map';
-import { loadAssets } from './world/assets';
+import { loadAssets, prefetch } from './world/assets';
+import { refine, survive } from './world/refine';
 import * as layout from './world/layout';
 import { TELEPORTER } from './world/layout';
 import { World } from './world/world';
@@ -52,6 +53,7 @@ const renderer = (() => {
     throw e;
   }
 })();
+survive(canvas);
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the grade pass encodes to sRGB itself
 renderer.shadowMap.enabled = true;
@@ -121,8 +123,9 @@ async function start() {
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
   const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
+  canvas.addEventListener('webglcontextrestored', () => reflect(world.map)); // baked on the graphics card, so it goes when the card is taken away
   void Enemies.fetch(world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
-  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, get world() { return world; } } }); // tools/check.mjs walks the maps through this
+  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
@@ -234,6 +237,7 @@ async function start() {
     home = next.arrive;
     input.reset(); armed = false;
     focus.set(hero.pos.x, 0.8, hero.pos.z);
+    if (!still) void prefetch(after(next).skin);
   };
   const jump = async () => {
     const next = after(world.map);
@@ -268,9 +272,10 @@ async function start() {
   };
 
   if (still) {
+    if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, enemies, preview, camera, sun, quality, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, combat, warnings, fight, enemies, preview, camera, sun, quality, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -310,8 +315,9 @@ async function start() {
   }
 
   mixer.listen();
-  await pipe.warm(scene, fx, camera);
   if (query.has('bench')) {
+    await pipe.warm(scene, fx, camera);
+    await refine();
     loading.lift();
     const { spawn: s, lamps } = world.map, spots = [s, ...[0, 1, 2].map((i) => lamps[Math.floor((i * lamps.length) / 3)]).filter(Boolean).map(([x, z]) => ({ x, z }))];
     await showBench({ renderer, quality, map: world.map.id, spots, draw(spot, n) { focus.set(spot.x + Math.sin(n * 0.02) * 2, 0.8, spot.z); zoom = 1.1; tick(5 + n / 60); } });
@@ -378,8 +384,9 @@ async function start() {
       acc = frames = 0;
     }
   };
+  await pipe.warm(scene, fx, camera);
   if (!preview) caption.arrive(world.map.name);
-  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); void refine().then(() => prefetch(after(world.map).skin)); });
 }
 
 start().catch((e) => {

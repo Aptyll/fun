@@ -36,8 +36,14 @@ export class SunShadow {
     Object.assign(sun.shadow.camera, { left: -HALF, right: HALF, top: HALF, bottom: -HALF, near: 1, far: 110 });
     sun.shadow.camera.updateProjectionMatrix();
     this.resize(size);
-    // three calls this from inside its own render, the one place where shadow materials can be drawn
-    const draw = r.shadowMap.render.bind(r.shadowMap);
+    this.hook();
+    // a browser that takes the graphics card away hands back an empty one, and three starts over with a new shadow drawer
+    r.domElement.addEventListener('webglcontextrestored', () => { this.ready = false; this.hook(); });
+  }
+
+  /** three calls this from inside its own render, the one place where shadow materials can be drawn. */
+  private hook() {
+    const { r, sun } = this, draw = r.shadowMap.render.bind(r.shadowMap);
     r.shadowMap.render = (lights, scene, camera) => {
       if (!(lights as unknown as THREE.Light[]).includes(sun)) return;
       this.update(scene, () => draw(lights, scene, camera));
