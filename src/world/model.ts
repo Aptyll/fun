@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'meshopt-decoder';
 import { track } from '../ui/loading';
 import { url } from './files';
+import { lighten, rejoin } from './herd';
 import { later } from './refine';
 
 /**
@@ -17,12 +18,16 @@ export async function openModel(name: string, quiet = false): Promise<GLTF> {
     p.textureLoader = new THREE.TextureLoader(p.options.manager);
     return { name: 'image-element-textures' };
   });
-  const g = await loader.loadAsync(address, (e) => progress(e.loaded)), mats = new Set<THREE.MeshStandardMaterial>();
+  const g = await loader.loadAsync(address, (e) => progress(e.loaded)), mats = new Set<THREE.MeshStandardMaterial>(), waits: Promise<void>[] = [];
   g.scene.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     plain(o.geometry);
+    // lighter versions of scenery, worked out by tools/lod.ts
+    const { lighter } = o.userData as { lighter?: { index: number; off: number }[] };
+    if (lighter) waits.push(Promise.all(lighter.map(async ({ index, off }) => ({ geo: rejoin(o.geometry, await g.parser.getDependency('accessor', index) as THREE.BufferAttribute), off }))).then((l) => lighten(o.geometry, l)));
     mats.add(o.material as THREE.MeshStandardMaterial);
   });
+  await Promise.all(waits);
   const { textures = [], images = [] } = g.parser.json as { textures?: { source?: number; extensions?: { EXT_texture_webp?: { source: number } } }[]; images?: { extras?: { full?: string } }[] };
   for (const m of mats) for (const [slot, t] of [['map', m.map], ['normalMap', m.normalMap], ['other', m.roughnessMap], ['other', m.emissiveMap]] as const) {
     if (!t) continue;

@@ -1,7 +1,7 @@
 // Single sounds that happen now and then: a leaf on stone, a falling pebble, singing ice, a drip. Each is computed dry,
 // then given the echo of its place. Tuned ones use D, E, F sharp, A and B, which suit both pieces of music.
 
-export type Grain = 'skitter' | 'pebble' | 'metal' | 'wood' | 'tick' | 'crackle' | 'ice' | 'bell' | 'drip' | 'glass' | 'wings';
+export type Grain = 'pebble' | 'metal' | 'wood' | 'ice' | 'bell' | 'drip' | 'glass' | 'wings';
 export type Space = 'canyon' | 'cave' | 'open';
 
 const TAU = Math.PI * 2;
@@ -34,13 +34,6 @@ function creak(out: Float32Array, sr: number, body: number[], f0: number, f1: nu
 }
 
 const MAKE: Record<Grain, { sec: number; wet: number; gen: (out: Float32Array, sr: number) => void }> = {
-  skitter: { sec: 1.1, wet: 0.12, gen(out, sr) {
-    for (let t = 0.02, gap = between(0.02, 0.05), c = between(7, 16); c > 0 && t < 1; c--, t += gap * between(0.5, 1.6), gap *= 1.09) {
-      const s = Math.round(t * sr), fall = sr * between(0.0015, 0.006), a = between(0.2, 1), soft = between(0.2, 0.55);
-      let low = 0;
-      for (let i = 0; i < fall * 5 && s + i < out.length; i++) { low += (white() - low) * soft; out[s + i] += low * a * Math.min(1, i / (fall * 0.7)) * Math.exp(-i / fall); }
-    }
-  } },
   pebble: { sec: 1.6, wet: 1.6, gen(out, sr) {
     for (let t = 0.01, gap = between(0.2, 0.34), a = 1; t < 1.4 && a > 0.12; t += gap, gap *= between(0.62, 0.95), a *= between(0.6, 0.85)) {
       const f = between(700, 1500);
@@ -49,10 +42,6 @@ const MAKE: Record<Grain, { sec: number; wet: number; gen: (out: Float32Array, s
   } },
   metal: { sec: 2.2, wet: 0.5, gen: (out, sr) => creak(out, sr, [between(280, 360), between(610, 760), between(1150, 1420)], between(38, 60), between(22, 48)) },
   wood: { sec: 1.7, wet: 0.3, gen: (out, sr) => creak(out, sr, [between(190, 240), between(430, 520), between(820, 960)], between(26, 40), between(44, 70)) },
-  tick: { sec: 0.4, wet: 0.35, gen: (out, sr) => { const f = between(1900, 3100); ring(out, sr, 0, [[f, 1, 0.012], [f * 1.51, 0.5, 0.008], [f * 0.37, 0.4, 0.02]]); } },
-  crackle: { sec: 0.35, wet: 0, gen(out, sr) {
-    for (let c = between(1, 5); c > 0; c--) ring(out, sr, between(0, 0.28), [[between(900, 3600), 1, between(0.0006, 0.002)]], between(0.2, 1));
-  } },
   /** A crack far across a frozen lake: high notes travel through ice faster than low ones, so it arrives as a falling chirp. */
   ice: { sec: 1.4, wet: 1.3, gen(out, sr) {
     const top = between(1500, 2600), low = between(150, 260), slide = between(0.02, 0.05);
