@@ -119,11 +119,11 @@ async function start() {
   scene.add(hero.root);
   const hud = new Hud(hero, slots(hero.forms.list), document.querySelector('#hint')!), caption = new Caption();
   if (!still && !previewFx) { remember(hero.forms); rememberClock(); hero.forms.watch((up) => { if (up) reached(hero.forms.level); }); }
+  const practice = new Practice({ A, pipe, scene, fx, camera, eye, hero, world: () => world, shine: () => light.shine(world.sky.live), company: (on) => { enemies.show(on); quests?.show(on); },
+    dress: (h) => { new Look(A, h.outfit).wear(loot.gear.worn); h.wield(loot.gear.worn.blade?.kind); } });
   const carry = () => carries(hero.forms.list);
   carry();
   hero.forms.watch(carry);
-  const practice = new Practice({ A, pipe, scene, fx, camera, eye, hero, world: () => world, shine: () => light.shine(world.sky.live), company: (on) => { enemies.show(on); quests?.show(on); },
-    dress: (h) => { new Look(A, h.outfit).wear(loot.gear.worn); h.wield(loot.gear.worn.blade?.kind); } });
   const abilities = new AbilityScreen(hero.forms, practice);
   fight.on('death', ({ target }) => {
     const chief = target === boss.now;
@@ -202,6 +202,7 @@ async function start() {
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move()));
   hud.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
+  if (quests) quests.talk.danger = () => enemies.heat > 0 || !!boss.now?.fighting;
   quests?.enter(world);
   const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
   const fps = document.querySelector<HTMLElement>('#fps')!;
@@ -215,7 +216,7 @@ async function start() {
     if (e.code === 'KeyO') events.begin();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); eye.scroll(e.deltaY); }, { passive: false });
-  const follow = (dt: number) => eye.follow(dt, hero, boss.lean(), screen);
+  const follow = (dt: number) => { eye.partner = quests?.talk.close?.pos ?? null; eye.follow(dt, hero, boss.lean(), screen); };
   let ticked = 0, waited = 0; // seconds the fight stood still behind the gear screen, so that its own clock never jumps
   const tick = (t: number) => {
     const dt = THREE.MathUtils.clamp(t - ticked, 0, 0.05);
@@ -236,6 +237,7 @@ async function start() {
     eye.aim();
     quests?.talk.update(dt);
     quality.clock.start();
+    quests?.talk.paint(renderer, scene);
     pipe.render(scene, fx, camera, eye.look);
     quality.clock.stop();
   };

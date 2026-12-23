@@ -2,7 +2,7 @@
 const form = (id) => `(${(id) => {
   const { hero, fight, THREE } = fun, still = new THREE.Vector3(), { spawn } = places.world.map, blows = [];
   hero.forms.fill({ earned: 1e9 });
-  if (id) hero.forms.pick(id);
+  if (id) hero.forms.take(hero.forms.list.find((a) => a.forms.some((f) => f.id === id)).role, id);
   hero.place(spawn.x, spawn.z, 0);
   const dummies = [];
   const dummy = (x, z, weight = 1) => {
@@ -25,7 +25,7 @@ export default {
     dummy(4.4, 0, Infinity);
     hero.act('whirl'); run(1.2);
     const wide = blows.length;
-    hero.forms.pick('sweep'); hero.place(x, z, 0); blows.length = 0;
+    hero.forms.back('around'); hero.place(x, z, 0); blows.length = 0;
     hero.act('whirl'); run(1.2);
     if (!wide || blows.length) return `At 4.4 m it struck ${wide} times, and a plain spin ${blows.length}`;
   }),
@@ -34,7 +34,7 @@ export default {
     hero.act('whirl'); run(2.6);
     const long = blows.length;
     if (hero.doing) return `The hero was still busy after 2.6 s (${hero.doing})`;
-    hero.forms.pick('unbroken'); hero.place(hero.pos.x, hero.pos.z, 0); blows.length = 0;
+    hero.forms.back('around'); hero.place(hero.pos.x, hero.pos.z, 0); blows.length = 0;
     hero.act('whirl'); run(2.6);
     if (blows.length !== 2 || long !== 6) return `A plain spin struck ${blows.length} times and an unbroken one ${long}, instead of 2 and 6`;
   }),
@@ -135,7 +135,7 @@ export default {
     const { hero } = fun, { forms } = hero, { keep } = forms;
     try {
       forms.fill(null);
-      if (forms.knows('guard') || forms.pick('mend') || hero.ready('star') !== 0) return 'A new hero already has them';
+      if (forms.knows('guard') || forms.take('guard', 'mend') || hero.ready('star') !== 0) return 'A new hero already has them';
       hero.act('guard'); hero.update(1 / 60, 900, new fun.THREE.Vector3());
       if (hero.doing) return 'A new hero could use the guard';
       let saved;
@@ -160,17 +160,17 @@ export default {
     const { forms } = fun.hero;
     try {
       forms.fill(null);
-      if (forms.pick('fan')) return 'A form could be picked before any was earned';
+      if (forms.take('ahead', 'fan')) return 'A form could be picked before any was earned';
       forms.learn(130);
-      if (forms.spare !== 1 || !forms.pick('fan') || forms.pick('charge')) return 'One choice did not give exactly one form';
-      if (!forms.pick('homing') || !forms.has('homing') || forms.has('fan')) return 'Changing between the two forms of one ability failed';
+      if (forms.sparks !== 1 || !forms.take('ahead', 'fan') || forms.take('dodge', 'charge')) return 'One choice did not give exactly one form';
+      if (!forms.take('ahead', 'homing') || !forms.has('homing') || forms.has('fan')) return 'Changing between the two forms of one ability failed';
       let saved;
       forms.keep = (all) => { saved = JSON.stringify(all); };
       forms.learn(1);
       forms.fill(JSON.parse(saved));
       if (!forms.has('homing')) return 'The form was lost by saving and loading';
       for (const bad of ['x', 3, [], { earned: 'many', picked: 7 }, { earned: 130, picked: { wave: 'sword', roll: 'fan' } }]) forms.fill(bad);
-      if (forms.spare !== 1) return 'A damaged save gave the wrong number of choices';
+      if (forms.sparks !== 1) return 'A damaged save gave the wrong number of choices';
     } finally { forms.keep = () => {}; forms.fill(null); }
   },
   'a spark lights the next step, in order and from its level on': () => {
@@ -241,7 +241,7 @@ export default {
       forms.fill({ version: 2, earned: 5000, picked: { whirl: 'sweep', wave: 'spiral', shield: 'wide' } });
       forms.learn(10);
       if (saved.picked.wave !== 'spiral' || saved.picked.shield !== 'wide' || saved.earned !== 5010) return `Saving dropped them: ${JSON.stringify(saved)}`;
-      forms.pick('fan');
+      forms.take('ahead', 'fan');
       if (saved.picked.wave !== 'fan' || saved.picked.shield !== 'wide') return `A new choice did not take its place: ${JSON.stringify(saved)}`;
     } finally { forms.keep = keep; forms.fill(null); }
   },

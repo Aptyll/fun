@@ -3,7 +3,7 @@ import { type FolkLook, habit } from './folk';
 
 /** The gardener of Moonwater Gardens: a heron who counts everything and still lays the table for guests. */
 export const HESTER: FolkLook = {
-  name: 'Hester', model: 'hester', scale: 1.02, height: 2.2, radius: 0.6,
+  name: 'Hester', model: 'hester', scale: 1.02, height: 2.2, radius: 0.6, portrait: { up: 0.84, show: 0.56, turn: 0.75 },
   joints: { head: [0, 1.30, 0.17], lids: [0, 1.30, 0.17], arm: [-0.25, 1.26, 0.0], lantern: [0.60, 1.86, 0.56] },
   manner({ head, arm }, { t, root, wave, talk, joy, idle, breath }) {
     // counts the beds: a sharp little nod for each, moving along the row, then once more from the start
