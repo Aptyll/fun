@@ -71,14 +71,14 @@ export class Bindings<U extends string, C extends string | number> {
 export const keys = new Bindings<KeyUse, string>({
   walkTo: ['Mouse0'], up: ['KeyW', 'ArrowUp'], left: ['KeyA', 'ArrowLeft'], down: ['KeyS', 'ArrowDown'], right: ['KeyD', 'ArrowRight'],
   attack: ['KeyF'], dodge: ['Space'], skill1: ['Mouse2'], skill2: ['Digit1'], skill3: ['Digit2'],
-  interact: ['KeyT'], inventory: ['KeyI', 'KeyC'], map: ['Tab', 'KeyM'], stand: ['ShiftLeft'], mute: ['KeyN'], pause: [],
-}, ['KeyQ', 'KeyE', 'KeyR', 'KeyG', 'KeyH', 'KeyV', 'KeyB', 'KeyZ', 'KeyX', 'KeyJ', 'KeyK', 'KeyL', 'KeyO', 'KeyP'], 'keys', (c): c is string => typeof c === 'string' && usableKey(c), (_, i) => i > 0);
+  interact: ['KeyT'], inventory: ['KeyI', 'KeyC'], map: ['Tab', 'KeyM'], forms: ['KeyK'], stand: ['ShiftLeft'], mute: ['KeyN'], pause: [],
+}, ['KeyQ', 'KeyE', 'KeyR', 'KeyG', 'KeyH', 'KeyV', 'KeyB', 'KeyZ', 'KeyX', 'KeyJ', 'KeyL', 'KeyO', 'KeyP'], 'keys', (c): c is string => typeof c === 'string' && usableKey(c), (_, i) => i > 0);
 
 /** Controller buttons by position. Pause and the d-pad stay where they are, so the menus always work. */
 export const buttons = new Bindings<Action, number>({
   attack: [BTN.left, BTN.rt], dodge: [BTN.down], skill1: [BTN.up], skill2: [BTN.right], skill3: [BTN.rb], interact: [BTN.lb],
-  inventory: [BTN.view], map: [BTN.l3], pause: [BTN.start],
-}, [BTN.lt, BTN.r3], 'buttons', (c): c is number => typeof c === 'number' && usableButton(c));
+  inventory: [BTN.view], map: [BTN.l3], forms: [BTN.r3], pause: [BTN.start],
+}, [BTN.lt], 'buttons', (c): c is number => typeof c === 'number' && usableButton(c));
 
 /** Escape is the way out of everything, and the others belong to the browser or the system. */
 export const usableKey = (code: string) => code !== '' && !/^(Escape|F\d+|Control|Alt|Meta|OS|ContextMenu|PrintScreen|Unidentified)/.test(code);
