@@ -28,6 +28,11 @@ export const U = {
   uAirlit: { value: new THREE.Color(1, 1, 1) },
   uEmber: { value: new THREE.Color(0, 0, 0) },
   uLantern: { value: new THREE.Color(0, 0, 0) },
+  uWind: { value: new THREE.Vector2() }, // extra wind from the weather: strength 0 to 1, and how far it has blown
+  uRain: { value: 0 },
+  uWet: { value: 0 },
+  uGleam: { value: new THREE.Color() }, // sky seen in wet stone
+  uFog: { value: 0 },
 };
 
 export interface PatchOptions {
@@ -39,6 +44,8 @@ export interface PatchOptions {
   rim?: number;
   /** Keeps a character readable: never fully in shade, with a bright edge on the side away from the camera. */
   hero?: boolean;
+  /** Least share of sun it ever gets, 0 to 1, so small things stay visible in deep shade. */
+  lit?: number;
   /** Scenery out in the canyon, beyond the placed sun pools: lit by broad drifting cloud shade, dimmer the deeper it lies. */
   open?: boolean;
   /** GLSL value in 0..1 that decides which leaves go first when a crown thins in front of the hero. */
@@ -80,11 +87,11 @@ const settle = (amount: number, far = false) => /* glsl */ `{
 
 const WIND = /* glsl */ `
 vec3 windOffset(vec3 wp, float amt, float phase){
-  float g = texture2D(uNoise, wp.xz*0.018 + vec2(-uTime*0.022, uTime*0.012)).r;
+  float g = texture2D(uNoise, wp.xz*0.018 + vec2(-0.022, 0.012)*(uTime + uWind.y)).r;
   float gust = smoothstep(0.35, 0.8, g);
   float s = sin(uTime*1.7 + wp.x*0.55 + wp.z*0.4 + phase);
   float f = sin(uTime*5.1 + phase*7.0 + wp.x*2.0)*0.35;
-  return vec3(-1.0, -0.12, 0.45) * amt * (gust*1.3 + s*0.35 + f*(0.3+gust));
+  return vec3(-1.0, -0.12, 0.45) * amt * (gust*1.3*(1.0+uWind.x) + uWind.x*0.7 + s*0.35 + f*(0.3+gust+uWind.x*0.8));
 }`;
 
 /** Adds drifting canopy shade, wind, translucency and a painter's rim light to a standard material. */
@@ -102,7 +109,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         : '';
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWPos; uniform float uTime; uniform sampler2D uNoise; uniform vec3 uHero;
+        varying vec3 vWPos; uniform float uTime; uniform sampler2D uNoise; uniform vec3 uHero; uniform vec2 uWind;
         ${o.wind ? 'attribute float aSway; attribute float aPhase;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${WIND} ${o.vertexHead ?? ''}`)
@@ -122,8 +129,8 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         gl_Position = projectionMatrix * mvPosition;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWPos; uniform float uTime; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
-        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern; uniform float uSoilMean; float sunlit = 1.0; float snowK = 0.0;
+        varying vec3 vWPos; uniform float uTime, uWet; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
+        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam; uniform float uSoilMean; float sunlit = 1.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
         ${lit ? 'uniform sampler2D uGlowMap;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${o.fragHead ?? ''}`)
@@ -151,6 +158,18 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           metalnessFactor *= 1.0 - snowK;
           totalEmissiveRadiance *= 1.0 - 0.95*snowK;` : ''}
         ${o.surface ?? ''}`)
+      .replace('#include <lights_physical_fragment>', `${o.open || o.abyss ? '' : `if (uWet > 0.0) {
+          // rain darkens what it soaks and leaves a sheen on what faces up${o.wind ? '' : ', with standing water in the low spots'}
+          float up = smoothstep(0.25, 0.9, inverseTransformDirection(normal, viewMatrix).y);
+          diffuseColor.rgb *= 1.0 - uWet*(0.12 + 0.24*up);
+          ${o.wind ? 'roughnessFactor = mix(roughnessFactor, 0.55, uWet*up*0.6);' : `
+          float pool = ${o.ground ? '0.0' : 'smoothstep(0.55, 0.62, texture2D(uNoise, vWPos.xz*0.13, 1.5).g*0.8 + texture2D(uNoise, vWPos.zx*0.31, 1.5).r*0.2) * up * uWet'};
+          roughnessFactor = mix(mix(roughnessFactor, 0.42, uWet*up*0.8), 0.10, pool*0.9);
+          normal = normalize(mix(normal, normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz), pool*0.8));
+          diffuseColor.rgb *= 1.0 - 0.45*pool;
+          wetUp = up*uWet; wetPool = pool;`}
+        }`}
+        #include <lights_physical_fragment>`)
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(
         'getDirectionalLightInfo( directionalLight, directLight );',
         `getDirectionalLightInfo( directionalLight, directLight );
@@ -162,6 +181,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
             : 'smoothstep(0.12, 0.80, texture2D(uSunMap, (q - uSunRect.xy)*uSunRect.zw).r + drift*0.45)'};
           ${o.hero ? 'sunlit = max(sunlit, 0.62);' : `vec2 toHero = vWPos.xz - uHero.xz;
           sunlit = max(sunlit, 0.42*exp(-dot(toHero, toHero)*0.16)); // the hero carries a little light into the shade`}
+          ${o.lit ? `sunlit = max(sunlit, ${o.lit.toFixed(2)});` : ''}
           directLight.color *= mix(0.06, 1.25, sunlit)${o.hero ? '*1.3' : ''};
         }`))
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
@@ -184,6 +204,12 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           reflectedLight.indirectDiffuse += material.diffuseColor * pool * (1.0 - smoothstep(0.4, 4.5, over)) * smoothstep(-6.0, -0.5, over);
         }` : ''}`)
       .replace('#include <opaque_fragment>', `
+        ${o.open || o.abyss || o.wind ? '' : `if (wetUp > 0.0) {
+          // the bright band of sky over the mist, caught stone by stone as each one tips a little differently
+          vec3 R = reflect(normalize(vWPos - cameraPosition), inverseTransformDirection(normal, viewMatrix));
+          float band = pow(clamp(dot(R, vec3(0.12, 0.70, -0.70)), 0.0, 1.0), 26.0), cloud = texture2D(uNoise, vWPos.xz*0.05 + R.xz*0.4 + vec2(uTime*0.004, 0.0)).r;
+          outgoingLight += uGleam * (band*wetUp*0.16 + wetPool*(0.05 + 0.22*smoothstep(0.35, 0.75, cloud))) * mix(0.55, 1.0, sunlit);
+        }`}
         ${o.translucent ? `{
           vec3 V = normalize(cameraPosition - vWPos);
           float back = pow(clamp(dot(-V, uSunDir)*0.5 + 0.62, 0.0, 1.0), 2.0);

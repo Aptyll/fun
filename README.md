@@ -18,6 +18,7 @@ With a controller: left stick or d-pad walks, right stick aims, X or right trigg
 On a phone or tablet the left thumb walks and the right one has the buttons; hold attack to keep swinging.
 Right mouse button or 1 attacks toward the mouse; hold it to keep swinging. Space dodges. Q spins, E leaps and slams, R sends a wave of embers.
 Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
+To try the light and weather, for now: T hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
 
 Stand on the glowing teleporter to travel to the next map. Add `?map=bellfrost` to the address to start there.
 
@@ -31,7 +32,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/render/pipeline.ts` | HDR frame: world, contact shading, layered mist, glow effects, bloom, colour grade |
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
 | `src/maps/` | One folder per map. `map.ts` says what a map consists of; `autumn/plan.ts` holds the outline, paths, sun pools, lamps and crags |
-| `src/sky/` | Time of day: blends a map's moods in place. A map lists its hours in `sky`; `?time=<name>` holds one of them |
+| `src/sky/` | Time of day and weather: blends a map's moods in place. A map lists its hours and weather in `sky`; `?time=night&weather=rain,fog` holds them. Read `world.sky.weather` and `world.sky.share('night')` to follow along |
 | `src/world/world.ts` | Builds the current map and frees it on travel. Standing on the teleporter goes to the next map in `src/maps/index.ts` |
 | `src/world/tracks.ts` | Footprints pressed into snow (or sand) |
 | `src/world/layout.ts` | Ground questions for the current map: edge distance, path distance, height |
@@ -41,6 +42,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/props/` | Breakables, chests, and the bell and lantern puzzles. A map lists its own in `props` (see `plan.ts`; `src/maps/autumn/finds.ts` is an example). One draw call for all of them |
 | `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees, from the map's plan. Scenery only, no collision or shadows |
 | `src/world/paving.ts` | Flagstones, joint grass and the soil that settles over them |
+| `src/wildlife/` | Birds, animals, butterflies and fireflies. Each map lists its own; `docs/WILDLIFE.md` says how |
 | `src/world/*` | Terrain, foliage and effects shared by all maps |
 | `src/hero/hero.ts` | Movement, collision and which animation plays; `act()` starts a move, `attacks.ts` says what each attack does |
 | `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |
@@ -69,6 +71,8 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/story/lines.ts` | The story lines players read; `docs/STORY.md` is the story guide. `src/ui/caption.ts` shows each once, `?story` replays them |
 | `src/input/gamepad.ts` | Controllers: sticks and buttons (`pad.ts`), moving through screens marked `data-screen` (`padmenu.ts`), vibration (`rumble.ts`), and `<button-hint for="attack">` labels plus the button layout (`hints.ts`) |
 | `src/audio/mixer.ts` | The one way sound gets out: starts on the first key or click, a volume per group (music, ambience, effects, interface), M to mute |
+| `src/audio/sounds.ts` | Plays short sounds: `sounds.play('hit.metal', { at })`, with panning, distance and a limit on how many at once |
+| `src/audio/action.ts`, `menu.ts` | Which sound goes with which event: the hero, blows and footsteps, and every screen's buttons |
 | `src/audio/ambience/` | Wind, water, machine hum and small far-off sounds, all computed while playing, so nothing to download. `beds.ts` says what each map sounds like, `voices.ts` what each machine does; `sounds(kind, x, z)` puts a voice anywhere |
 | `src/input/` | Named actions fed by any device: `input.ts` is what the game reads, `desktop.ts` and `touch.ts` report to it |
 | `src/audio/music.ts` | Plays the score and rests between pieces |
@@ -86,8 +90,20 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |
 
 Rebuild models with Python 3.13 and `pip install bpy==5.3.1 scikit-image`, then `tools/blender/build_all.sh [kit ...]`.
-Item icons come from the same models: `python3 tools/blender/weapons.py --icons`.
+Item icons come from the same models: `python3 tools/blender/weapons.py --icons` for blades, `wear.py --icons` for everything else.
 `node tools/serve.mjs` serves `dist/` under a strict content policy, matching hosted pages.
+
+## Download size
+
+Commit plain `.glb` files from Blender. `npm run build` packs everything in `public/models` by itself (`tools/pack.ts`): shapes are compressed, and
+each large texture is split into a small copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play.
+The build prints the totals. `npm run dev` skips all of this and loads the plain files.
+
+- Load models with `kit()` from `src/world/assets.ts`, or `openModel()` from `src/world/model.ts` for anything with its own structure. Published models are packed,
+  so a separate `GLTFLoader` cannot read them; the build stops if it finds one.
+- Load other files in `public/models` and `public/textures` through `url()` from `src/world/files.ts`, so a new release never mixes with old cached files.
+- Models and textures only one map uses belong in that map's `skin`. They load with the map, or quietly beforehand while the hero is next door.
+- Anything not needed for the first picture (weapons, bosses, music) should load after play starts.
 
 ## Adding a map
 
@@ -118,3 +134,23 @@ Credits for the recorded instruments: piano from Salamander Grand Piano by Alexa
 (CC0), guitar and celesta from the MuseScore_General soundfont by S. Christian Collins, Frank Wen and others (MIT).
 Fonts: Alegreya and Fondamento, both SIL OFL (`public/fonts/OFL.txt`).
 The loading screen and `public/credits.html` carry these credits for players: update them when the instruments change.
+
+## Sound effects
+
+`npm run dev`, then open `/sounds.html` to hear every sound, alone and in short scenes. The game plays them by name:
+
+```ts
+sounds.play('break.wood', { at: crate.pos });   // also gain (dB), pitch (semitones), delay (seconds)
+```
+
+Blows between fighters, swings, footsteps, loot and screens already have theirs. A map says what its ground sounds like with `footing`, such as
+`{ open: 'snow', path: 'stone' }`. To change or add a sound, edit `tools/sounds/recipes.py`, then:
+
+```sh
+pip install numpy scipy                # and ffmpeg
+tools/sounds/fetch_samples.sh          # recordings, kept outside the repository
+python3 tools/sounds/build.py          # writes src/audio/bank/effects.mp3 and effects.json
+```
+
+They are layered from earshot by Leon Lin (MIT, partly from public domain recordings) and sounds by Kenney (CC0), plus synthesised weight and air.
+The licence and full credits ship in `public/sounds/CREDITS.txt`: keep them.

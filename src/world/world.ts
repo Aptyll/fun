@@ -3,6 +3,7 @@ import { SOURCES, sounds } from '../audio/ambience/sources';
 import type { MapDef } from '../maps/map';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
+import { buildRain } from '../sky/rain';
 import { Sky } from '../sky/sky';
 import { arrived } from '../ui/loading';
 import { loadAssets, ownedByKits } from './assets';
@@ -13,15 +14,18 @@ import { heightAt, TELEPORTER, useLayout } from './layout';
 import { glowMap, sunMap } from './light';
 import { CRACKS } from './paving';
 import { buildTerrain } from './terrain';
+import { Wildlife } from '../wildlife';
 
 /** The map being played: its solid scenery, its glow layer and its lights. Only one exists at a time. */
 export class World {
   readonly solid = new THREE.Group();
   readonly glow: THREE.Group;
+  readonly wildlife: Wildlife;
   private fires: THREE.PointLight[];
   readonly sky: Sky;
   /** How brightly each lamp burns, then each lantern: 1 is lit, 0 is dark. Quests change it. The lanterns' light on the ground is baked as one, so turn those up and down together. */
   readonly lit: { value: number }[];
+  private rain: THREE.Group;
   private lampGlow: Pipeline['glows'] = [];
   private glass: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = []; // lamp models that can go dark
   private blue = new THREE.PointLight(new THREE.Color(0.30, 0.50, 1.0), 95, 15, 1.8);
@@ -38,7 +42,7 @@ export class World {
     CRACKS.length = 0;
     SOURCES.length = 0;
     forgetGrass();
-    this.shine();
+    this.shine(this.sky);
     U.uEdgeDir.value.set(...(map.edgeFrom ?? [0.62, 0.42, -0.66]));
     U.uSoilMean.value = map.soilMean ?? 0.19;
     U.uPad.value.set(TELEPORTER[0], 0, TELEPORTER[1]);
@@ -55,7 +59,11 @@ export class World {
     const reach = map.lampReach, lanterns = map.lanterns ?? [], fires = (map.fires ?? []).map(([x, y, z]) => new THREE.Vector3(x, heightAt(x, z) + y, z));
     const heads = map.lamps.map((l) => lampHead(l, reach)), at = [...heads, ...fires];
     this.glow = buildFx(pipe, [...heads, ...lanterns.map((l) => lampHead(l, reach)), ...fires], map.pools, mood.glimmer, this.lit);
+    this.glow.add((this.rain = buildRain(pipe)));
     if (map.air) this.glow.add(...map.air(A, pipe));
+    this.wildlife = new Wildlife(map.wildlife, pipe);
+    this.solid.add(this.wildlife.solid);
+    this.glow.add(this.wildlife.glow);
 
     const tp = new THREE.Vector3(TELEPORTER[0], heightAt(...TELEPORTER) + 1.5, TELEPORTER[1]);
     this.blue.position.copy(tp);
@@ -80,8 +88,7 @@ export class World {
   }
 
   /** Hands the current mood to the shared material values. */
-  private shine() {
-    const m = this.sky.live;
+  private shine({ live: m, weather: w }: Sky) {
     U.uSunDir.value.set(...m.sunDir).normalize();
     U.uThrough.value.copy(m.through);
     U.uRimTint.value.copy(m.rim);
@@ -91,12 +98,16 @@ export class World {
     U.uAirlit.value.copy(m.airlit);
     U.uEmber.value.copy(m.ember);
     U.uLantern.value.copy(m.lamp).multiplyScalar(m.lanternPower * (this.lit[this.map.lamps.length]?.value ?? 1));
+    U.uWind.value.set(w.gust, w.run);
+    U.uRain.value = w.rain; U.uWet.value = w.wet; U.uGleam.value.copy(m.pale); U.uFog.value = w.fog;
   }
 
   update(dt: number, t: number, hero: THREE.Vector3) {
     this.map.live?.(dt, hero);
-    this.shine();
+    this.shine(this.sky);
+    this.rain.visible = this.sky.weather.rain > 0;
     U.uCharge.value = this.charge;
+    this.wildlife.update(t);
     const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2), power = this.sky.live.lampPower;
     const lamps = this.map.lamps.length, lit = (i: number) => (i < lamps ? this.lit[i].value : 1); // open fires never go out
     this.lampGlow.forEach((g, i) => { g.power = (0.035 * power * lit(i)) / this.map.mood.lampPower; });

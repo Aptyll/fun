@@ -368,8 +368,13 @@ def lit():
         g.put(ns["OUT"].inputs[0], b.outputs[0])
 
 
-def icons(objs):
-    """Each item alone on a clear square, laid corner to corner, filling about 85% of it."""
+def slant(ob):
+    """Corner to corner, turned to show its thickness, and broadened because a true sword is a thread at this size."""
+    return Matrix.Rotation(math.radians(42), 4, "Y") @ Matrix.Rotation(math.radians(-24), 4, "Z") @ Matrix.Diagonal((1.45, 1.45, 1, 1))
+
+
+def icons(objs, pose=slant):
+    """Each item alone on a clear square, filling about 85% of it. `pose` turns an object towards the viewer."""
     import numpy as np
     from PIL import Image, ImageFilter
     os.makedirs(ICONS, exist_ok=True)
@@ -395,8 +400,7 @@ def icons(objs):
     for ob in objs:
         for o in objs:
             o.hide_render = o is not ob
-        # turned a little to show its thickness, broadened a little because a true sword is a thread at this size
-        ob.matrix_world = Matrix.Rotation(math.radians(42), 4, "Y") @ Matrix.Rotation(math.radians(-24), 4, "Z") @ Matrix.Diagonal((1.45, 1.45, 1, 1))
+        ob.matrix_world = pose(ob)
         bpy.context.view_layer.update()
         P = [ob.matrix_world @ v.co for v in ob.data.vertices]
         lo, hi = [min(p[i] for p in P) for i in (0, 2)], [max(p[i] for p in P) for i in (0, 2)]

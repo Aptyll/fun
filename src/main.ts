@@ -3,7 +3,8 @@ import { Pipeline } from './render/pipeline';
 import { U } from './render/material';
 import { after, FIRST, MAPS } from './maps';
 import type { MapDef } from './maps/map';
-import { loadAssets } from './world/assets';
+import { loadAssets, prefetch } from './world/assets';
+import { refine, survive } from './world/refine';
 import * as layout from './world/layout';
 import { TELEPORTER } from './world/layout';
 import { thinGrass } from './world/foliage';
@@ -13,8 +14,11 @@ import { CombatFx, type LootDrop } from './world/combatfx';
 import { Enemies } from './enemies/enemies';
 import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
+import { ActionSounds, propSounds } from './audio/action';
+import { menuSounds } from './audio/menu';
 import { Ambience } from './audio/ambience';
 import { mixer } from './audio/mixer';
+import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { type Find, Props } from './props/props';
@@ -47,6 +51,7 @@ const renderer = (() => {
     throw e;
   }
 })();
+survive(canvas);
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the grade pass encodes to sRGB itself
 renderer.shadowMap.enabled = true;
@@ -135,7 +140,7 @@ async function start() {
   const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
   void Enemies.fetch(world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
-  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, get world() { return world; } } }); // tools/check.mjs walks the maps through this
+  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
@@ -155,7 +160,7 @@ async function start() {
   let lights: LootDrop[] = [];
   const find = (f: Find) => { if (Math.random() < f.chance) lights.push(combat.loot(f.from, f.to, f.best ?? 'common')); };
   const gather = () => { lights = lights.filter((l) => { if (!l.landed() || Math.hypot(l.at.x - hero.pos.x, l.at.z - hero.pos.z) > 0.9) return true; l.take(hero.pos.clone().setY(hero.pos.y + 1.1)); return false; }); };
-  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find) : null);
+  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, propSounds) : null);
   let props = await furnish();
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings);
   if (!preview) await enemies.enter(world.map.encounters);
@@ -181,6 +186,7 @@ async function start() {
   };
   input.on('attack', () => strike('attack'));
   input.on('dodge', () => hero.act('roll'));
+  fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
   input.on('skill1', () => strike('whirl'));
   input.on('skill2', () => strike('leap'));
   input.on('skill3', () => strike('wave'));
@@ -193,6 +199,8 @@ async function start() {
     if (busy()) return; // keys belong to the open screen
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
+    if (e.code === 'KeyT') world.sky.nextHour(); // temporary, to try the light and weather
+    if (e.code === 'KeyY') world.sky.nextWeather();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
   const comfortable = () => (input.device === 'touch' && innerHeight < 500 ? 0.75 : 1); // closer on a phone held sideways, where everything is small
@@ -249,6 +257,7 @@ async function start() {
     home = next.arrive;
     input.reset(); armed = false;
     focus.set(hero.pos.x, 0.8, hero.pos.z);
+    if (!still) void prefetch(after(next).skin);
   };
   const jump = async () => {
     const next = after(world.map);
@@ -283,9 +292,10 @@ async function start() {
   };
 
   if (still) {
+    if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, enemies, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, enemies, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -325,11 +335,13 @@ async function start() {
   }
 
   mixer.listen();
+  menuSounds();
+  const action = new ActionSounds(hero, fight);
   const music = new Music();
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
   gamepad.onPress = () => mixer.wake();
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, mixer, music, input, quests, get map() { return world.map.id; } } });
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, combat, get props() { return props; }, mixer, music, sounds, action, input, quests, get world() { return world; }, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   const hint = document.querySelector<HTMLElement>('#hint')!;
@@ -364,6 +376,7 @@ async function start() {
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     enemies.update(dt, t);
     healthBar.update(dt, t);
+    action.update(dt, world.map);
     skills.update(dt);
     caption.update(dt);
     follow(dt);
@@ -387,8 +400,9 @@ async function start() {
       acc = frames = 0;
     }
   };
+  await Promise.all([scene, fx].map((s) => renderer.compileAsync(s, camera))); // every shader at once: drivers do that in parallel, but one by one if the first frame asks for them
   if (!preview) caption.arrive(world.map.name);
-  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); void refine().then(() => prefetch(after(world.map).skin)); });
 }
 
 start().catch((e) => {
