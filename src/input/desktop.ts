@@ -16,13 +16,14 @@ export class Desktop implements Source {
   constructor(private input: Input, view: HTMLElement, private camera: THREE.Camera) {
     const point = (e: PointerEvent) => this.mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     view.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return; // fingers belong to touch.ts
       input.use('desktop');
       if (input.paused) return;
       point(e); this.held = true; this.pick();
       view.setPointerCapture(e.pointerId);
     });
-    view.addEventListener('pointermove', point);
-    addEventListener('pointerup', () => { this.held = false; });
+    view.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') point(e); });
+    addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') this.held = false; });
     addEventListener('keydown', (e) => {
       input.use('desktop');
       this.keys.add(e.code);
