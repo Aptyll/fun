@@ -14,8 +14,11 @@ import { CombatFx, type LootDrop } from './world/combatfx';
 import { Enemies } from './enemies/enemies';
 import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
+import { ActionSounds, propSounds } from './audio/action';
+import { menuSounds } from './audio/menu';
 import { Ambience } from './audio/ambience';
 import { mixer } from './audio/mixer';
+import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { type Find, Props } from './props/props';
@@ -156,7 +159,7 @@ async function start() {
   let lights: LootDrop[] = [];
   const find = (f: Find) => { if (Math.random() < f.chance) lights.push(combat.loot(f.from, f.to, f.best ?? 'common')); };
   const gather = () => { lights = lights.filter((l) => { if (!l.landed() || Math.hypot(l.at.x - hero.pos.x, l.at.z - hero.pos.z) > 0.9) return true; l.take(hero.pos.clone().setY(hero.pos.y + 1.1)); return false; }); };
-  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find) : null);
+  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, propSounds) : null);
   let props = await furnish();
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings);
   if (!preview) await enemies.enter(world.map.encounters);
@@ -182,6 +185,7 @@ async function start() {
   };
   input.on('attack', () => strike('attack'));
   input.on('dodge', () => hero.act('roll'));
+  fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
   input.on('skill1', () => strike('whirl'));
   input.on('skill2', () => strike('leap'));
   input.on('skill3', () => strike('wave'));
@@ -192,6 +196,8 @@ async function start() {
     if (busy()) return; // keys belong to the open screen
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
+    if (e.code === 'KeyT') world.sky.nextHour(); // temporary, to try the light and weather
+    if (e.code === 'KeyY') world.sky.nextWeather();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
   const comfortable = () => (input.device === 'touch' && innerHeight < 500 ? 0.75 : 1); // closer on a phone held sideways, where everything is small
@@ -322,11 +328,13 @@ async function start() {
   }
 
   mixer.listen();
+  menuSounds();
+  const action = new ActionSounds(hero, fight);
   const music = new Music();
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
   gamepad.onPress = () => mixer.wake();
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, mixer, music, input, get map() { return world.map.id; } } });
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, combat, get props() { return props; }, mixer, music, sounds, action, input, get world() { return world; }, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   const hint = document.querySelector<HTMLElement>('#hint')!;
@@ -361,6 +369,7 @@ async function start() {
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     enemies.update(dt, t);
     healthBar.update(dt, t);
+    action.update(dt, world.map);
     skills.update(dt);
     caption.update(dt);
     follow(dt);
