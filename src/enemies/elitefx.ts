@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import type { Combat } from '../game/combat';
-import type { Hero } from '../hero/hero';
+import type { Combat, Prey } from '../game/combat';
 import type { Pipeline } from '../render/pipeline';
 import { changing, copies, roaming } from '../world/cards';
 import { additive } from '../world/fx';
@@ -69,10 +68,10 @@ export class EliteFx {
   private hoops: (Hoop & { tint: THREE.Color })[] = [];
   private bubbles: (Bubble & { tint: THREE.Color })[] = [];
   private scorches: Scorch[] = [];
-  private burnt = 0; private time = 0; private now = { value: 0 }; // `now` hands the fight's clock to the ground that burns; the world's runs on behind the gear screen
+  private burnt = new WeakMap<Prey, number>(); private time = 0; private now = { value: 0 }; // `now` hands the fight's clock to the ground that burns; the world's runs on behind the gear screen
   private sets;
 
-  constructor(pipe: Pipeline, glow: THREE.Object3D, private fight: Combat, private hero: Hero) {
+  constructor(pipe: Pipeline, glow: THREE.Object3D, private fight: Combat, private prey: readonly Prey[]) {
     const hoop = batch(new THREE.CylinderGeometry(1, 1, 1, 72, 1, true), HOOPS, { aAt: 4, aTint: 4, aTilt: 2 });
     const bubble = batch(new THREE.IcosahedronGeometry(1, 4), BUBBLES, { aAt: 4, aTint: 4 });
     const scorch = batch(new THREE.BoxGeometry(1, 1, 1), SCORCHES, { aFrom: 4, aTo: 4, aTime: 4 });
@@ -119,11 +118,11 @@ export class EliteFx {
 
   update(t: number) {
     this.time = this.now.value = t;
-    const { hero } = this;
     this.scorches = this.scorches.filter((s) => t < s.until);
-    if (this.scorches.length && t > this.burnt && !hero.down && !hero.safe) {
-      const s = this.hot(hero.pos, 0.05);
-      if (s && t >= s.from) { this.burnt = t + POWER.smouldering.again; this.fight.strike(hero, { from: null, kind: 'scorch', damage: s.damage, power: 0.45, dir: new THREE.Vector3(0, 1, 0) }); }
+    if (this.scorches.length) for (const p of this.prey) {
+      if (t <= (this.burnt.get(p) ?? 0) || p.down || p.safe) continue;
+      const s = this.hot(p.pos, 0.05);
+      if (s && t >= s.from) { this.burnt.set(p, t + POWER.smouldering.again); this.fight.strike(p, { from: null, kind: 'scorch', damage: s.damage, power: 0.45, dir: new THREE.Vector3(0, 1, 0) }); }
     }
     const [hoops, bubbles, scorches] = this.sets;
     const lit = this.hoops.filter((h) => h.power > 0.02).slice(0, HOOPS), full = this.bubbles.filter((b) => b.power > 0.02).slice(0, BUBBLES);

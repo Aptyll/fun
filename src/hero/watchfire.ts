@@ -64,7 +64,7 @@ export class Watchfire {
       this.show.strike(at, reach, true);
       for (const kind of ['enemy', 'prop'] as const) for (const f of combat.within(kind, at, reach)) if (!felt.has(f)) { felt.add(f); this.cut(f, A, at); }
     }
-    sounds.play('puzzle.lantern', { at: pos, pitch: -3 });
+    sounds.play('watch.set', { at: pos });
   }
 
   /** The fire leaves its bowls and flies back to the hero. */
@@ -73,7 +73,7 @@ export class Watchfire {
       this.flights.push({ at: f.at.clone().setY(f.at.y + 0.75), met: new Set(), share: f.share });
       this.end(f);
     }
-    sounds.play('swing.light', { at: this.hero.pos, pitch: 3 });
+    sounds.play('watch.home', { at: this.hero.pos });
   }
 
   private end(f: Fire) { f.bowl.out(); this.fires.splice(this.fires.indexOf(f), 1); }
@@ -82,10 +82,10 @@ export class Watchfire {
     const { combat, hero } = this, { flare, recall } = WATCH;
     this.clock += dt;
     for (const f of [...this.fires]) {
-      if (this.clock >= f.until) { this.end(f); continue; }
+      if (this.clock >= f.until) { sounds.play('watch.out', { at: f.at }); this.end(f); continue; }
       if (!f.woken) continue;
       f.woken = false; f.next = this.clock + flare.apart;
-      f.bowl.flare(); this.show.strike(f.at, f.reach, false);
+      f.bowl.flare(); this.show.strike(f.at, f.reach, false); sounds.play('watch.flare', { at: f.at });
       for (const e of combat.within('enemy', f.at, f.reach)) if (!(e as Fighter & { asleep?: boolean }).asleep) { this.show.lick(f.at, e.pos.clone().setY(e.pos.y + e.height * 0.5)); this.cut(e, { damage: flare.damage * f.share, push: flare.push, power: flare.power, reach: f.reach, ahead: 0, arc: Math.PI }, f.at); }
     }
     for (const w of [...this.flights]) {

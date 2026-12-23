@@ -6,8 +6,11 @@ import type { Health } from './health';
 
 // Who can be hit, what a blow does, and who hears about it. The hero, enemies and loot only meet here.
 
-/** Props are breakable scenery: the hero's blows break them, but nothing aims at them and they count as nobody beaten. */
-export type Side = 'hero' | 'enemy' | 'prop';
+/**
+ * Allies fight on the hero's side and can be hurt like the hero, but what is said to the player alone (red edges, vibration, held action) leaves them out.
+ * Props are breakable scenery: the hero's blows break them, but nothing aims at them and they count as nobody beaten.
+ */
+export type Side = 'hero' | 'ally' | 'enemy' | 'prop';
 
 /** Anything that can be hurt. Add it to the fight with `combat.add`. */
 export interface Fighter {
@@ -35,6 +38,17 @@ export interface Fighter {
   slowed?: number;
   /** Runs after a blow took health, also for the last one. React here: flinch, slide along `hit.push`, fall apart when `hit.fatal`. */
   hurt?(hit: Hit): void;
+}
+
+/** Someone enemies can turn on: the hero, or an ally in the fight. */
+export interface Prey extends Fighter {
+  readonly side: 'hero' | 'ally';
+  /** How it moves, so that enemies can lead their shots. */
+  readonly vel: THREE.Vector3;
+  /** Fallen, or for another reason nobody to go for. Blows around it do it no harm either. */
+  readonly down: boolean;
+  /** It belongs to the player's party. */
+  readonly company?: boolean;
 }
 
 /** An attack about to land. */
@@ -139,9 +153,10 @@ export class Combat {
       ...blow, target, lost, power, turned, at, fatal: target.health.dead, dir: (blow.dir ?? away).clone().normalize(),
       shove: away.multiplyScalar((blow.push ?? 0) / target.weight),
     };
-    if (!blow.quiet || turned) this.fx.impact(at, { dir: hit.dir, surface: turned ? 'metal' : target.surface, tint: target.side === 'hero' ? HOSTILE : undefined, power: turned ? 0.7 : power, floor: target.pos.y });
+    const apart = target.side === 'ally' || blow.from?.side === 'ally'; // the camera and the held action answer to the player's own blows only
+    if (!blow.quiet || turned) this.fx.impact(at, { dir: hit.dir, surface: turned ? 'metal' : target.surface, tint: target.side === 'hero' ? HOSTILE : undefined, power: turned ? 0.7 : power, floor: target.pos.y, apart });
     if (target.side === 'prop') this.pause(0.015);
-    else if (hit.fatal || power >= 0.5) this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.02 * power); // quick blows barely hold the action and small burns not at all, or fights stutter
+    else if (!apart && (hit.fatal || power >= 0.5)) this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.02 * power); // quick blows barely hold the action and small burns not at all, or fights stutter
     target.hurt?.(hit);
     this.tell('hit', hit);
     if (hit.fatal) this.tell('death', hit);

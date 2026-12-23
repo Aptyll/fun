@@ -1,9 +1,10 @@
+import type { Prey } from '../../game/combat';
 import * as THREE from 'three';
 import type { Pipeline } from '../../render/pipeline';
 import { additive } from '../../world/fx';
 
 /** A small whirlwind of sand that wanders outward. */
-export interface Devil { at: THREE.Vector3; from: THREE.Vector3; angle: number; turn: number; age: number; life: number; hit: number; /** 0 to 1, how grown it is. It only hurts when grown. */ k: number }
+export interface Devil { at: THREE.Vector3; from: THREE.Vector3; angle: number; turn: number; age: number; life: number; /** Until what age it spares whom it has just struck. */ hit: Map<Prey, number>; /** 0 to 1, how grown it is. It only hurts when grown. */ k: number }
 const MOST = 8;
 
 /** Draws the whirlwinds: one draw call, only while there are any. */

@@ -1,4 +1,3 @@
-import type { Hero } from './hero';
 import { REST } from './moves';
 import { type Clip, clip, mix, type Pose, pose, sample, SIZE } from './pose';
 
@@ -89,6 +88,9 @@ const GESTURES: Record<Emote | 'bench', Gesture> = {
 };
 const IN = 0.16, OUT = 0.22; // seconds to take a gesture up, and to drop it
 
+/** A figure with the hero's body. */
+export interface Body { staged: ((p: Pose) => void) | null; readonly vel: { x: number; z: number }; readonly down: boolean }
+
 /** Plays gestures on one figure through its `staged` hook. A scene that uses the hook comes first. Walking, fighting or falling ends a gesture. */
 export class Gestures {
   /** What is being shown now. */
@@ -100,7 +102,7 @@ export class Gestures {
   private readonly p: Pose = new Float64Array(SIZE);
   private readonly mine = (out: Pose) => { if (this.g) mix(out, out, sample(this.g.clip, this.t, this.p), this.w, this.g.legs); };
 
-  constructor(private hero: Hero) {}
+  constructor(private hero: Body) {}
 
   /** `on` a bench: sitting uses its seat instead of the ground. */
   play(e: Emote, on: 'ground' | 'bench' = 'ground') {
