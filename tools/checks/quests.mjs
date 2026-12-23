@@ -3,7 +3,6 @@ export default {
   'the road quest can be finished': async () => {
     const { hero, quests, enemies, input, world } = fun, p = quests.log.of('road'), { talk } = quests;
     await quests.everyone();
-    await enemies.enter(world.map.encounters); // checks before this one may have emptied the map
     let t = 100;
     const wait = (s) => { for (let i = 0; i < s * 30; i++) quests.update(1 / 30, (t += 1 / 30)); };
     const speak = () => { for (let i = 0; i < 12; i++) { input.press('interact', 'desktop'); input.release('interact'); if (!talk.with) return; } };

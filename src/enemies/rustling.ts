@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
-import { sounds } from '../audio/sounds';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
@@ -69,7 +68,6 @@ export class Rustling extends Enemy {
         if (this.wait > 0 || d < NEAR || d > FAR) break;
         if (this.aim() && this.arena.turn(this, [COIL + FLIGHT])) {
           this.go('coil');
-          sounds.play('hit.leaf', { at: this.pos, pitch: -5 }); // a rustle as it crouches
           this.warning = warnings.start({ shape: 'circle', radius: 1.15 * this.body.root.scale.x }, this.to, 0, COIL + FLIGHT);
         } else this.wait = 0.15;
         break;
@@ -77,7 +75,7 @@ export class Rustling extends Enemy {
       case 'coil':
         if (this.age < AIM) { this.aim(); this.warning?.at.copy(this.to); this.face = facing; }
         else this.face = Math.atan2(this.to.x - this.pos.x, this.to.z - this.pos.z);
-        if (this.age >= COIL) { this.from.copy(this.pos); this.go('leap'); sounds.play('swing.light', { at: this.pos, pitch: -3 }); }
+        if (this.age >= COIL) { this.from.copy(this.pos); this.go('leap'); }
         break;
       case 'leap': {
         const k = Math.min(1, this.age / FLIGHT);
