@@ -37,6 +37,13 @@ export default {
     root().querySelector('[data-back]').click();
     return at !== 'bellfrost' ? `It starts on "${at}"` : open !== 'autumn,bellfrost,moonwater' ? `It offers "${open}"` : '';
   },
+  'a dodge in a boss fight does not set off the far-end portal, but standing in it does': () => {
+    const { x, z } = places.world.map.way, [way] = fun.ways, V = fun.THREE.Vector3, far = new V(x + 9, 0, z), here = new V(x, 0, z);
+    const stand = (fight) => { way.update(9, far, true, false); for (let t = 0; t < 6; t += 0.05) if (way.update(0.05, here, true, false, fight)) return t; return 99; };
+    const calm = stand(false), fight = stand(true);
+    way.update(9, far, true, false);
+    return calm < 1.2 && fight > 2 && fight < 3 ? '' : `It takes ${calm.toFixed(1)} s, and ${fight.toFixed(1)} s in a boss fight`;
+  },
   'a controller picks a place on the travel map': async () => {
     const route = ['autumn', 'bellfrost', 'moonwater', 'reach', 'glasswood'].map((id) => ({ id, name: id }));
     const root = () => document.querySelector('[data-screen="atlas"]');
