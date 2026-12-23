@@ -7,6 +7,9 @@ import type { Hero } from '../hero/hero';
 import type { Move } from '../hero/moves';
 import type { StyleName } from '../hero/styles';
 import type { Pipeline } from '../render/pipeline';
+import type { Kit } from '../world/assets';
+import { SAGE_ABILITIES } from './sage/abilities';
+import { sageCraft } from './sage/craft';
 import { WAY_ABILITIES } from './wayfinder/abilities';
 import { WayCraft } from './wayfinder/craft';
 import { type ClassId, CLASS_IDS, playing } from './who';
@@ -47,14 +50,14 @@ export interface HeroClass {
   abilities: AbilityInfo[];
   /** How it fights with what it starts with (src/hero/styles.ts). Left out: like a greatsword. */
   style?: StyleName;
-  craft?: (pipe: Pipeline, hero: Hero, combat: Combat) => Craft;
+  craft?: (pipe: Pipeline, hero: Hero, combat: Combat, model: Kit) => Craft;
 }
 
 export const CLASSES: Record<ClassId, HeroClass> = {
   emberblade: { id: 'emberblade', name: 'Emberblade', about: 'Fights up close with great blades and fire.', ready: true, model: 'hero', base: {}, abilities: EMBERBLADE },
   wayfinder: { id: 'wayfinder', name: 'Wayfinder', about: 'Keeps moving and strikes from afar with a longbow.', ready: true, model: 'wayfinder', style: 'longbow', base: { health: 82, moveSpeed: 1.06 }, abilities: WAY_ABILITIES,
     craft: (pipe, hero, combat) => new WayCraft(pipe, hero, combat) },
-  sage: { id: 'sage', name: 'Lantern Sage', about: 'Holds back crowds with light.', ready: false, model: 'hero', base: {}, abilities: EMBERBLADE },
+  sage: { id: 'sage', name: 'Lantern Sage', about: 'Holds back crowds with light.', ready: false, model: 'sage', style: 'crook', base: { health: 90 }, abilities: SAGE_ABILITIES, craft: sageCraft },
   forgeheart: { id: 'forgeheart', name: 'Forgeheart', about: 'Slow and sturdy, with hammer and shield.', ready: false, model: 'hero', base: {}, abilities: EMBERBLADE },
 };
 

@@ -62,6 +62,7 @@ export class Hero implements Fighter {
   /** Gear he visibly has on: hero.worn.wear('cloak', 'cloak-rare'). */
   readonly worn: Worn;
   private solids: Record<string, Capsule & { from: [string, number, number, number]; to: [string, number, number, number] }> = {};
+  private lap: Capsule | null = null; // the robe between the knees, for classes that wear one
   private trail: SwordTrail;
   private fire: SpiritFire;
   private eyes: THREE.Vector3[];
@@ -148,6 +149,11 @@ export class Hero implements Fighter {
       solid('arm' + n, 0.1, ['arm' + n, 0, 0, 0], ['fore' + n, 0, 0, 0]);
     }
     const S = this.solids, legs = [S.thighL, S.thighR, S.shinL, S.shinR];
+    if (A.rig.robe) { // a long robe reaches further out than the legs in it, and spans the gap between them
+      for (const l of legs) l.r = A.rig.robe * 0.8;
+      this.lap = { a: new THREE.Vector3(), b: new THREE.Vector3(), r: A.rig.robe };
+      legs.push(this.lap as typeof S.thighL);
+    }
     const tune = {
       cape: { hold: [9, 1.6], wind: 5, solids: [S.trunk, S.coat, ...legs, S.armL, S.armR] },
       tailL: { hold: [16, 5], wind: 1.5, solids: legs }, tailR: { hold: [16, 5], wind: 1.5, solids: legs }, tabard: { hold: [14, 3.5], wind: 1.5, solids: legs },
@@ -171,7 +177,7 @@ export class Hero implements Fighter {
     this.guard = new EmberGuard(pipe, this, combat, this.forms, (target, how) => this.cut('guard', target, how));
     this.star = new FallingStar(pipe, this, combat, this.forms, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
-    this.craft = CLASS.craft?.(pipe, this, combat);
+    this.craft = CLASS.craft?.(pipe, this, combat, A.hero);
     if (this.craft) this.effects.add(this.craft.group);
     this.forms.watch((opened) => { if (opened) this.play.flare(); });
   }
@@ -355,7 +361,7 @@ export class Hero implements Fighter {
   cut(move: Move, target: Fighter, A: Attack, origin?: THREE.Vector3) {
     const { now } = this.stats, crit = Math.random() < now.critChance, to = target.pos.clone().sub(origin ?? this.pos).setY(0).normalize();
     const dir = A.across ? new THREE.Vector3(to.z, 0, -to.x).multiplyScalar(A.across).addScaledVector(to, 0.55).setY(0.12) : to.setY(-0.5); // the way the edge travels
-    this.combat.strike(target, { from: this, origin, kind: move, crit, dir, echo: move === 'roll', /* a dodge is not an attack, so gear does not answer to it */ damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power });
+    this.combat.strike(target, { from: this, origin, kind: move, crit, dir, echo: move === 'roll', /* a dodge is not an attack, so gear does not answer to it */ damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power, quiet: A.quiet });
   }
 
   /** `want` is the desired direction of travel (length up to 1). `face` optionally points the hero elsewhere, for aiming while moving or standing. */
@@ -534,6 +540,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     this.last.set(this.out); this.lastAt.copy(this.pos); this.lastTurn = this.heading; this.lastTrail = trail;
     rig.finish(this.fresh ? 0 : dt, this.fresh, floor);
     for (const c of Object.values(this.solids)) { rig.point(c.from[0], c.a, c.from[1], c.from[2], c.from[3]); rig.point(c.to[0], c.b, c.to[1], c.to[2], c.to[3]); }
+    if (this.lap) { const { shinL: l, shinR: r } = this.solids; this.lap.a.lerpVectors(l.a, r.a, 0.5); this.lap.b.lerpVectors(l.b, r.b, 0.5); }
     const n = Math.min(6, Math.max(1, Math.round(dt / STEP)));
     this.worn.update(dt, this.fresh, floor);
     for (const { cloth: c, bone: name } of this.worn.sheets) {
@@ -553,6 +560,12 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     tip.set(0, 1.66, 0).applyMatrix4(this.sword.matrix);
     return { base, tip };
   }
+
+  /** World position of a point on what he holds, measured from the hand: y runs along it. */
+  held(out: THREE.Vector3, x: number, y: number, z: number) { return out.set(x, y, z).applyMatrix4(this.sword.matrix); }
+
+  /** He was carried somewhere at once: cloth, feet and pose start anew there instead of being dragged along. */
+  anew() { this.fresh = true; this.feet.mode = null; this.trail.clear(); }
 
   private trace(t: number, strength: number) {
     const m = this.sword.matrix.compose(this.rig.swordPos, this.rig.swordQ, new THREE.Vector3(1, 1, 1)).premultiply(this.rig.world);

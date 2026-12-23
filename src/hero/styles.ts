@@ -128,7 +128,7 @@ export const STYLES: Record<StyleName, Style> = {
   greatsword: { guard: GUARD, chain: ['slash', 'backslash', 'slam'], trail: 'greatsword' },
   cleaver: { guard: HEFT, chain: ['reap', 'fell'], trail: 'cleaver' },
   longblade: { guard: WARD, chain: ['nick', 'flick', 'flurry', 'pierce'], trail: 'longblade' },
-  crook: { guard: SAGE_GUARD, rest: SAGE_REST, run: SAGE_RUN, chain: ['mote', 'glint', 'gleam'], trail: 'greatsword' },
+  crook: { guard: SAGE_GUARD, rest: SAGE_REST, run: SAGE_RUN, chain: ['mote', 'glint', 'gleam'], trail: 'greatsword' }, // it cuts nothing, so the trail never shows
   longbow: { guard: BOW_GUARD, rest: BOW_REST, run: BOW_RUN, chain: ['loose', 'quickshot', 'longshot'], trail: 'longblade' },
   shortbow: { guard: BOW_GUARD, rest: BOW_REST, run: BOW_RUN, chain: ['quickshot', 'loose', 'quickshot', 'longshot'], trail: 'longblade' },
   greatbow: { guard: BOW_GUARD, rest: BOW_REST, run: BOW_RUN, chain: ['heavyshot', 'heavyshot', 'longshot'], trail: 'longblade' },

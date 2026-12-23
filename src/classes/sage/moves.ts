@@ -21,15 +21,15 @@ export const SAGE_GUARD = pose({
   grip: [-0.34, 1.2, 0.32], blade: [0.08, 0.93, 0.34], flat: AHEAD, free: [0.34, 1.2, 0.36], two: 0, elbow: [0.18, 0.12], knees: 0.1,
 }, SAGE_REST);
 
-/** Running: the lamp goes ahead and lights the way. */
-export const SAGE_RUN = pose({ grip: [-0.43, 1.1, 0.12], blade: [-0.1, 0.84, 0.52], flat: AHEAD, two: 0, elbow: [0.2, 0] }, SAGE_REST);
+/** Running: the lamp goes ahead and lights the way. The crook hangs from the chest, which leans forward, so here it leans back. */
+export const SAGE_RUN = pose({ grip: [-0.43, 1.14, 0.12], blade: [-0.2, 0.97, -0.1], flat: AHEAD, two: 0, elbow: [0.2, 0] }, SAGE_REST);
 
 /** The lamp is drawn back over the shoulder and flicked forward; its light flies on. */
 const mote = clip('mote', SAGE_GUARD, [
   [0, {}],
   [0.09, { hip: [-0.03, -0.12, -0.08], hipR: [0.02, -0.62, 0], spine: [-0.06, -0.42, 0.06], head: [0.02, 0.6, 0], grip: [-0.46, 1.38, 0.06], blade: [-0.3, 0.86, -0.42], free: [0.34, 1.26, 0.44] }],
   [0.17, { hip: [0, -0.15, 0.05], hipR: [0.08, -0.24, 0], spine: [0.16, 0.18, -0.02], head: [0, 0.12, 0], grip: [-0.2, 1.24, 0.6], blade: [0.04, 0.62, 0.78], free: [0.46, 1.04, -0.02], footL: [0.04, 0, 0.36, 0, 0.1], travel: 0.08 }],
-  [0.26, { spine: [0.17, 0.3, -0.03], grip: [-0.12, 1.18, 0.58], blade: [0.22, 0.6, 0.74] }],
+  [0.26, { spine: [0.17, 0.3, -0.03], grip: [-0.12, 1.18, 0.58], blade: [0.2, 0.82, 0.52] }],
   [0.52, { hip: [0, -0.11, 0], hipR: [0.05, -0.3, 0], spine: [0.1, 0.12, 0], head: [0.02, 0.2, 0], grip: [-0.2, 1.18, 0.44], blade: [0.16, 0.86, 0.46], free: [0.38, 1.12, 0.22] }],
 ], { free: 0.27, layered: true, strikes: [0.17] });
 
@@ -38,7 +38,7 @@ const glint = clip('glint', mote.keys[mote.keys.length - 1].p, [
   [0, { travel: 0, footL: [0.04, 0, 0.28, 0, 0.1] }],
   [0.09, { hipR: [0.02, 0.0, 0], spine: [-0.04, 0.56, -0.05], head: [0, -0.3, 0], grip: [0.0, 1.36, 0.32], blade: [0.66, 0.74, -0.2], free: [0.44, 1.0, -0.1] }],
   [0.17, { hip: [0, -0.15, 0.05], hipR: [0.08, -0.3, 0], spine: [0.16, -0.1, 0.02], head: [0, 0.24, 0], grip: [-0.24, 1.24, 0.6], blade: [-0.06, 0.62, 0.78], free: [0.42, 1.14, 0.3], footR: [-0.07, 0, -0.16, 0.2, -0.5], travel: 0.08 }],
-  [0.26, { spine: [0.15, -0.28, 0.03], grip: [-0.34, 1.2, 0.52], blade: [-0.3, 0.64, 0.7] }],
+  [0.26, { spine: [0.15, -0.28, 0.03], grip: [-0.34, 1.2, 0.52], blade: [-0.26, 0.82, 0.5] }],
   [0.52, { hip: [0, -0.1, -0.02], hipR: [0.04, -0.4, 0], spine: [0.08, -0.1, 0], head: [0.03, 0.36, 0], grip: [-0.34, 1.2, 0.36], blade: [0, 0.9, 0.4], free: [0.34, 1.2, 0.36] }],
 ], { free: 0.27, layered: true, strikes: [0.17] });
 
@@ -57,7 +57,7 @@ const flare = clip('flare', SAGE_GUARD, [
   [0, {}],
   [0.15, { hip: [0, 0.03, 0], hipR: [-0.06, -0.12, 0], spine: [-0.2, 0, 0], head: [-0.24, 0.1, 0], grip: [-0.22, 1.62, 0.3], blade: [0, 1, 0.02], two: 1 }],
   [0.21, { grip: [-0.22, 1.67, 0.3] }],
-  [0.28, { hip: [0, -0.26, 0.02], hipR: [0.12, 0, 0], spine: [0.24, 0, 0], head: [-0.02, 0, 0], grip: [-0.12, 1.2, 0.46], blade: [0, 1, -0.02], footL: [0.12, 0, 0.24, 0, 0.35], footR: [-0.12, 0, -0.22, 0.12, -0.5], knees: 0.24 }],
+  [0.28, { hip: [0, -0.26, 0.02], hipR: [0.12, 0, 0], spine: [0.24, 0, 0], head: [-0.02, 0, 0], grip: [-0.12, 1.24, 0.44], blade: [0, 1, -0.3], footL: [0.12, 0, 0.24, 0, 0.35], footR: [-0.12, 0, -0.22, 0.12, -0.5], knees: 0.24 }],
   [0.42, { hip: [0, -0.28, 0.02], spine: [0.27, 0, 0] }],
   [0.72, { hip: [0, -0.1, -0.02], hipR: [0.04, -0.4, 0], spine: [0.08, -0.05, 0], head: [0.03, 0.36, 0], grip: [-0.34, 1.2, 0.32], blade: [0.08, 0.93, 0.34], two: 0, footL: [0.03, 0, 0.26, 0, 0.1], footR: [-0.06, 0, -0.24, 0.1, -0.62], knees: 0.1 }],
 ], { free: 0.44, layered: true, strikes: [0.28] });
@@ -75,8 +75,8 @@ const lightstep = clip('lightstep', SAGE_GUARD, [
 const beam = clip('beam', SAGE_GUARD, [
   [0, {}],
   [0.13, { hip: [-0.02, -0.16, -0.12], hipR: [0.06, -0.7, 0], spine: [0.02, -0.42, 0.03], head: [0, 0.8, 0], grip: [-0.4, 1.28, 0.06], blade: [0.06, 0.82, -0.2], two: 0.4 }],
-  [0.22, { hip: [0, -0.24, 0.1], hipR: [0.12, -0.3, 0], spine: [0.22, 0.04, 0], head: [-0.1, 0.2, 0], grip: [-0.16, 1.26, 0.56], blade: [0, 0.42, 0.91], two: 1, footL: [0.05, 0, 0.5, 0, 0.1], footR: [-0.08, 0, -0.3, 0.35, -0.5], knees: 0.14 }],
-  [0.72, { hip: [0, -0.25, 0.06], spine: [0.18, 0.02, 0], grip: [-0.16, 1.27, 0.52], blade: [0, 0.45, 0.9] }],
+  [0.22, { hip: [0, -0.24, 0.1], hipR: [0.12, -0.3, 0], spine: [0.22, 0.04, 0], head: [-0.1, 0.2, 0], grip: [-0.16, 1.32, 0.52], blade: [0, 0.8, 0.6], two: 1, footL: [0.05, 0, 0.5, 0, 0.1], footR: [-0.08, 0, -0.3, 0.35, -0.5], knees: 0.14 }],
+  [0.72, { hip: [0, -0.25, 0.06], spine: [0.18, 0.02, 0], grip: [-0.16, 1.33, 0.49], blade: [0, 0.82, 0.57] }],
   [1.0, { hip: [0, -0.1, -0.02], hipR: [0.04, -0.4, 0], spine: [0.08, -0.05, 0], head: [0.03, 0.36, 0], grip: [-0.34, 1.2, 0.32], blade: [0.08, 0.93, 0.34], two: 0, footL: [0.03, 0, 0.26, 0, 0.1], footR: [-0.06, 0, -0.24, 0.1, -0.62], knees: 0.1 }],
 ], { free: 0.74, layered: true, strikes: [0.24, 0.36, 0.48, 0.6, 0.72] });
 
@@ -84,7 +84,7 @@ const beam = clip('beam', SAGE_GUARD, [
 const haven = clip('haven', SAGE_GUARD, [
   [0, {}],
   [0.07, { hip: [0, -0.04, 0], hipR: [0, -0.2, 0], spine: [-0.06, 0, 0], head: [-0.08, 0.1, 0], grip: [-0.24, 1.42, 0.34], blade: [0, 1, 0], flat: AHEAD }],
-  [0.14, { hip: [0, -0.24, 0], hipR: [0.08, -0.1, 0], spine: [0.12, 0, 0], head: [-0.04, 0.05, 0], grip: [-0.18, 1.18, 0.42], blade: [0, 1, 0.02], free: [0.56, 1.3, 0.24], footL: [0.12, 0, 0.22, 0, 0.35], footR: [-0.12, 0, -0.24, 0.12, -0.5], knees: 0.22 }],
+  [0.14, { hip: [0, -0.24, 0], hipR: [0.08, -0.1, 0], spine: [0.12, 0, 0], head: [-0.04, 0.05, 0], grip: [-0.18, 1.22, 0.4], blade: [0, 1, -0.14], free: [0.56, 1.3, 0.24], footL: [0.12, 0, 0.22, 0, 0.35], footR: [-0.12, 0, -0.24, 0.12, -0.5], knees: 0.22 }],
   [0.72, { hip: [0, -0.26, 0], free: [0.6, 1.34, 0.18] }],
   [0.98, { hip: [0, -0.1, -0.02], hipR: [0.04, -0.4, 0], spine: [0.08, -0.05, 0], head: [0.03, 0.36, 0], grip: [-0.34, 1.2, 0.32], blade: [0.08, 0.93, 0.34], free: [0.34, 1.2, 0.36], footL: [0.03, 0, 0.26, 0, 0.1], footR: [-0.06, 0, -0.24, 0.1, -0.62], knees: 0.1 }],
 ], { free: 0.76, layered: true });
@@ -108,7 +108,7 @@ export const SAGE_ATTACKS: Partial<Record<Own, Attack>> = {
   gleam: { damage: 1.35, reach: 1.9, ahead: 0, arc: Math.PI, push: 4, power: 1.45, range: 12, pace: 0.6, closes: true },
   flare: { damage: 1.5, reach: 4.2, ahead: 0, arc: Math.PI, push: 9, power: 1.6, turns: false, pace: 0.5 },
   lightstep: { damage: 0.9, reach: 1.1, ahead: 0, arc: Math.PI, push: 2, power: 1.1, range: 8, placed: true },
-  beam: { damage: 0.62, reach: 8.5, ahead: 0, arc: 0.2, push: 3.4, power: 0.7, range: 10, pace: 0.35 },
+  beam: { damage: 0.62, reach: 8.5, ahead: 0, arc: 0.2, push: 3.4, power: 0.5, range: 10, pace: 0.35 },
   beacon: { damage: 0.42, reach: 3.6, ahead: 0, arc: Math.PI, push: 0, power: 0.5, range: 11, placed: true },
 };
 /** As in hero/attacks.ts: seconds between uses, and speed compared with the keyframes. */

@@ -4,6 +4,8 @@ import { AT, read, type Pose } from './pose';
 
 export interface RigData {
   grip: number;
+  /** How far a long robe stands out from the middle of the legs. Left out: no robe. */
+  robe?: number;
   eyes: [number, number, number][];
   bones: { name: string; parent: string | null; at: [number, number, number] }[];
   cloth: Record<string, { bone: string; cols: number; rows: number; rest: number[] }>;
