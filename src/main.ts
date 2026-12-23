@@ -178,6 +178,7 @@ async function start() {
   if (keep) { const ids = read('found'); if (Array.isArray(ids)) found.fill(ids.filter((id) => typeof id === 'string')); found.keep = (all) => write('found', all); }
   const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, (best) => loot.loot.owe(best.map((b) => ({ best: b }))), propSounds) : null);
   let props = await furnish();
+  combat.visit(world.map.id);
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings, camera);
   if (still) enemies.luck = () => 1;
   enemies.onBeaten = ({ opens }) => { if (opens) props?.unseal(opens); };
@@ -288,6 +289,7 @@ async function start() {
     world.dispose();
     world = await World.load(next, pipe);
     enter();
+    combat.visit(next.id);
     loot.loot.here = next.id;
     props = await furnish();
     await enemies.enter(next.encounters);
