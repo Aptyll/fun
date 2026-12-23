@@ -7,15 +7,15 @@ from jointed import *
 
 
 def mats():
-    paint("shell", dark="#3f5f8c", mid="#6590bd", light="#a4cbe6", edge="#f2fbff", cavity="#2c3160", top="#f4f8ff", wear=1.0, wear_r=0.022,
-          bump=0.25, ao_dist=0.14, cracks=0.4, scale=2.6, rough=0.55)
+    paint("shell", dark="#a8442e", mid="#dc7444", light="#ffab6a", edge="#ffe9cc", cavity="#5a2440", wear=0.9, wear_r=0.022,
+          bump=0.25, ao_dist=0.14, cracks=0.4, scale=2.6, rough=0.5)
     paint("snow", dark="#cfdcf2", mid="#eef4ff", light="#ffffff", cavity="#8fa4d0", wear=0, bump=0.12, ao_dist=0.16, scale=2, rough=0.8)
-    paint("hide", dark="#a8705a", mid="#d69c78", light="#f6caa0", edge="#ffe6c8", cavity="#6a3c46", wear=0.3, wear_r=0.015, bump=0.2, ao_dist=0.14,
+    paint("hide", dark="#b8866a", mid="#e6bc92", light="#ffe4bc", edge="#fff2da", cavity="#744454", wear=0.3, wear_r=0.015, bump=0.2, ao_dist=0.14,
           scale=3.2, streak=(1.4, 1.4, 0.5), rough=0.85)
     paint("belly", dark="#dcb896", mid="#f6dcba", light="#fff4de", cavity="#94605c", wear=0.2, wear_r=0.01, bump=0.15, ao_dist=0.12, scale=3.4, rough=0.85)
-    paint("fur", dark="#8f9cd0", mid="#c6d0f0", light="#f2f5ff", edge="#ffffff", cavity="#5a5a96", wear=0.4, wear_r=0.02, bump=0.25, ao_dist=0.22,
+    paint("fur", dark="#5c54b4", mid="#8680dc", light="#b8b6ff", edge="#e6e6ff", cavity="#38307a", wear=0.5, wear_r=0.02, bump=0.25, ao_dist=0.22,
           scale=2.2, streak=(1.8, 1.8, 0.35), rough=0.9)
-    paint("face", dark="#4c6a98", mid="#7698c2", light="#a8c6e4", edge="#d8ecff", cavity="#343462", wear=0.3, wear_r=0.015, bump=0.15, ao_dist=0.14, scale=3, rough=0.7)
+    paint("face", dark="#cc9078", mid="#f2c0a0", light="#ffe2c6", edge="#fff2e0", cavity="#844c62", wear=0.3, wear_r=0.015, bump=0.15, ao_dist=0.14, scale=3, rough=0.7)
     paint("ice", dark="#6fb8dc", mid="#a4def2", light="#e2faff", edge="#ffffff", cavity="#3f78b4", top="#ffffff", wear=1.0, wear_r=0.03, bump=0.18,
           ao_dist=0.2, cracks=0.8, scale=1.5, rough=0.2)
 
@@ -89,7 +89,7 @@ def drumlin():
             l0 = -60 + k * 40
             H.append(plate(dome(t0, t0 + w, l0, l0 + 40, 0.215, 0.24, 0.205, HC, 0.05), "shell", 2, 2, 0.03, 0.03, 0.015))
     for s in (-1, 1):
-        H += eye((s * 0.128, -0.71, 0.545), (s * 0.62, -0.78, 0.28), 0.052, lid="hide", tilt=s * 14)
+        H += eye((s * 0.125, -0.725, 0.565), (s * 0.62, -0.74, 0.42), 0.066, lid="hide", tilt=s * 14)
     f.add("head", H)
     f.add("jaw", lighten(ball((0, -0.73, 0.40), (0.085, 0.18, 0.045), "belly", sides=10), 100), box((0.026, 0.018, 0.04), "tooth", 0.004, 1, loc=(-0.02, -0.885, 0.40)), box((0.026, 0.018, 0.04), "tooth", 0.004, 1, loc=(0.02, -0.885, 0.40)))
     for s, n in ((1, "ear_l"), (-1, "ear_r")):

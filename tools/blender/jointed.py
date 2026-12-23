@@ -71,6 +71,9 @@ class Figure:
         kit.OUT = tempfile.mkdtemp()
         bake("e_" + self.name, self.meshes, self.res, spp=10, emissive=True, margin=0.004, draft=draft)
         self.pose()
+        im = bpy.data.images[f"e_{self.name}_orm"]  # gloss is soft; half size saves a quarter of the download
+        im.scale(self.res // 2, self.res // 2)
+        im.pack()
         bpy.ops.object.select_all(action="DESELECT")
         for ob in self.nodes.values():
             ob.select_set(True)
@@ -211,6 +214,17 @@ def eye(at, d, r, lid=None, tilt=0, socket="ink", sides=12):
         b.data.transform(Matrix.Translation(at + d * r * 0.45 + z * r * 0.72) @ Matrix((x, z.cross(x), z)).transposed().to_4x4() @ Matrix.Rotation(math.radians(tilt), 4, "Y"))
         p.append(b)
     return p
+
+
+def paint(name, dark, mid, light, **k):
+    """Same as the kit's paint, in deeper body colours: the game's light washes characters out by about this much."""
+    def deep(h, sat, val):
+        r = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        top = max(r)
+        return "#" + "".join(f"{round(255 * max(0, min(1, (top - (top - c) * sat) * val))):02x}" for c in r)
+    if "emit" not in k:
+        dark, mid, light = deep(dark, 1.25, 0.86), deep(mid, 1.25, 0.88), deep(light, 1.15, 0.94)
+    return kit.paint(name, dark, mid, light, **k)
 
 
 def ring(r0, r1, z0, z1, mat, seg=14, bevel=0.008):
