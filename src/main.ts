@@ -164,7 +164,7 @@ async function start() {
   input.add(new Desktop(input, canvas, camera));
   onScreens(() => { input.paused = busy(); });
   input.on('pause', back);
-  const loot = setupLoot({ A, scene, camera, fight, combat, hero, input, keep }), { screen } = loot;
+  const loot = setupLoot({ A, pipe, scene, glow: fx, camera, fight, combat, hero, input, keep }), { screen } = loot;
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero, loot.loot) : null;
   // attacks go where the device points; left alone, the hero picks what is in front. A dodge goes the way he is walking
   const strike = (m: Move | 'attack') => {
