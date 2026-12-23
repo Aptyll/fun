@@ -53,6 +53,7 @@ export class Hero implements Fighter {
   private traveled = 0;
   private queued: { move: Move | 'attack'; aim?: number; far?: number } | null = null;
   private aim: number | null = null; // where the current attack points
+  private steer = new THREE.Vector3(); // direction asked for this frame, known even while an attack roots him
   private lunge = 0; // metres an attack still closes before it lands, or a leap still flies
   private again: Partial<Record<Move, number>> = {}; // moment on `clock` when each move may start again
   private clock = 0;
@@ -188,7 +189,7 @@ export class Hero implements Fighter {
   private begin(asked: Move | 'attack', aim?: number, far?: number) {
     const m = asked === 'attack' ? COMBO[this.combo++ % COMBO.length] : asked, chained = this.move !== null, v = Math.hypot(this.vel.x, this.vel.z);
     this.snapshot(m === 'hit' ? 0.04 : chained ? 0.07 : 0.1);
-    const going = v > 0.5 ? Math.atan2(this.vel.x, this.vel.z) : this.heading;
+    const { steer } = this, going = steer.lengthSq() > 0.01 ? Math.atan2(steer.x, steer.z) : v > 0.5 ? Math.atan2(this.vel.x, this.vel.z) : this.heading;
     this.aim = null; this.lunge = 0;
     if (m === 'roll') this.heading = aim ?? going;
     else if (ATTACKS[m]) {
@@ -246,6 +247,7 @@ export class Hero implements Fighter {
     // --- moves
     let M = this.move ? MOVES[this.move] : null;
     this.clock += dt;
+    this.steer.copy(want);
     if (this.clock - this.hurtAt > 6 && !this.down) this.health.heal(this.health.max * 0.04 * dt); // out of danger, he slowly mends
     let was = this.moveT; // strikes fall between this and the new time
     if (M) this.moveT += dt * (TEMPO[this.move!] ?? 1) * (ATTACKS[this.move!] ? this.stats.now.attackSpeed : 1);

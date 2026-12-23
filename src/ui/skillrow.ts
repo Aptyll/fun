@@ -1,4 +1,5 @@
 import type { Hero } from '../hero/hero';
+import type { Input } from '../input/input';
 import type { Move } from '../hero/moves';
 
 const S = 34; // CSS pixels at full size
@@ -14,6 +15,7 @@ export class SkillRow {
   private row = document.createElement('div');
   private slots: { slot: Slot; g: CanvasRenderingContext2D; shown: number; flash: number }[];
   private size = 1;
+  private keys = true; // letters only help at a keyboard
 
   constructor(private hero: Hero, slots: Slot[], after: Element) {
     const style = document.createElement('style');
@@ -28,6 +30,13 @@ export class SkillRow {
     after.after(this.row);
     this.resize();
     addEventListener('resize', () => this.resize());
+  }
+
+  /** Matches the device in use: touch draws its own buttons, and only a keyboard has these letters. */
+  follow(input: Input) {
+    const fit = () => { this.keys = input.device === 'desktop'; this.row.style.display = input.device === 'touch' ? 'none' : ''; this.slots.forEach((s) => { s.shown = -1; }); };
+    input.onDevice(fit);
+    fit();
   }
 
   private resize() {
@@ -77,6 +86,6 @@ export class SkillRow {
     else if (move === 'leap') { g.moveTo(m, y - 5.5); g.lineTo(m, y + 3.5); g.moveTo(m - 3.6, y); g.lineTo(m, y + 3.8); g.lineTo(m + 3.6, y); }
     else { g.arc(m - 1, y + 5, 7.5, -2.5, -0.64); g.moveTo(m - 4.5, y + 3); g.arc(m - 1, y + 5.4, 4, -2.5, -0.64); }
     g.stroke();
-    if (key) { g.fillStyle = r < 1 ? '#c79a7a' : '#fff0d2'; g.font = '600 7.5px Georgia, serif'; g.textAlign = 'center'; g.fillText(key, m, S - 6.6); }
+    if (this.keys) { g.fillStyle = r < 1 ? '#c79a7a' : '#fff0d2'; g.font = '600 7.5px Georgia, serif'; g.textAlign = 'center'; g.fillText(key, m, S - 6.6); }
   }
 }

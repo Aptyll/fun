@@ -173,7 +173,7 @@ const LEVELS = 6;
 
 /** Opaque world in HDR with MSAA, then AO + mist, additive effects, bloom, and the grade. */
 export class Pipeline {
-  exposure = 0.60;
+  private mood?: Mood;
   aoEnabled = true;
   glows: { pos: THREE.Vector3; color: THREE.Color; power: number }[] = [];
   private world!: THREE.WebGLRenderTarget;
@@ -206,11 +206,12 @@ export class Pipeline {
     this.qs.add(this.quad);
   }
 
+  /** Keeps `m`'s colours by reference, so a mood that changes in place shows at once. */
   setMood(m: Mood) {
     const a = this.mAir.uniforms, g = this.mGrade.uniforms;
     a.uDeep.value = m.deep; a.uPale.value = m.pale; a.uWarm.value = m.warm; a.uHaze.value = m.haze;
     g.uShadowTint.value = m.shadowTint; g.uLightTint.value = m.lightTint;
-    this.exposure = m.exposure;
+    this.mood = m;
   }
 
   setSize(w: number, h: number) {
@@ -289,7 +290,7 @@ export class Pipeline {
     const g = this.mGrade.uniforms;
     g.tColor.value = this.air.texture;
     g.tBloom.value = this.down[0].texture;
-    g.uExposure.value = this.exposure;
+    g.uExposure.value = this.mood?.exposure ?? 0.6;
     g.uAspect.value = w / h;
     g.uTexel.value.set(1 / w, 1 / h);
     this.draw(this.mGrade, null);

@@ -1,0 +1,97 @@
+import { Vector3 } from 'three';
+
+/** Things a player can ask for. Skills are slots: whoever binds one decides what it does. */
+export type Action = 'attack' | 'dodge' | 'skill1' | 'skill2' | 'skill3' | 'interact' | 'inventory' | 'pause';
+export type Device = 'desktop' | 'touch' | 'gamepad';
+
+/** One way to play. Directions are on the ground: x to the right of the screen, z towards the player, length 0 to 1. */
+export interface Source {
+  readonly device: Device;
+  /** Runs once a frame, before anything reads the input. For devices that have to be asked, such as gamepads. */
+  poll?(): void;
+  /** Writes the wanted walking direction and returns true, or returns false while this device is not steering. */
+  steer(out: Vector3, hero: Vector3): boolean;
+  /** Writes which way to face and returns true, or returns false while this device is not aiming. */
+  aim?(out: Vector3): boolean;
+  /** Writes the point on the ground attacks should go to and returns true, for devices that point at things. Unlike `aim` it does not turn a walking hero. */
+  spot?(out: Vector3): boolean;
+  /** Lets go of everything: the hero travelled, a menu opened or the window lost focus. */
+  reset(): void;
+}
+
+const MENU: ReadonlySet<Action> = new Set<Action>(['inventory', 'pause']); // these still work while a menu is open
+
+/** What the player wants, whichever device it came from. Devices report here and the game reads from here. */
+export class Input {
+  /** Wanted walking direction. */
+  readonly move = new Vector3();
+  /** Wanted facing, or null when the device leaves it to the game. */
+  aim: Vector3 | null = null;
+  /** The device used last. */
+  device: Device = matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'desktop';
+  private sources: Source[] = [];
+  private bound = new Map<Action, Set<() => void>>();
+  private down = new Set<Action>();
+  private watchers = new Set<(d: Device) => void>();
+  private aimed = new Vector3(); private pointed = new Vector3();
+  private stopped = false;
+
+  constructor() { addEventListener('blur', () => this.reset()); }
+
+  /** The first source that steers wins, so add the most deliberate one first. */
+  add(s: Source) { this.sources.push(s); }
+
+  /** Runs `fn` on every press of an action. Returns a function that undoes it. */
+  on(a: Action, fn: () => void) {
+    const fns = this.bound.get(a) ?? new Set();
+    this.bound.set(a, fns.add(fn));
+    return () => { fns.delete(fn); };
+  }
+
+  /** Where the device in use points, or null when it cannot. */
+  spot(): Vector3 | null { return this.sources.some((s) => s.device === this.device && s.spot?.(this.pointed)) ? this.pointed : null; }
+
+  /** Whether anything answers to this action, so on-screen buttons and hints can leave out empty slots. */
+  has(a: Action) { return !!this.bound.get(a)?.size; }
+  isHeld(a: Action) { return this.down.has(a); }
+
+  press(a: Action, from: Device) {
+    this.use(from);
+    if (this.stopped && !MENU.has(a)) return;
+    this.down.add(a);
+    for (const fn of [...this.bound.get(a) ?? []]) fn();
+  }
+
+  release(a: Action) { this.down.delete(a); }
+
+  /** Tells the game which device is in use. Sources call this for steering too, not only for buttons. */
+  use(d: Device) {
+    if (d === this.device) return;
+    this.device = d;
+    for (const fn of this.watchers) fn(d);
+  }
+
+  /** Runs `fn` whenever the player switches device. Returns a function that undoes it. */
+  onDevice(fn: (d: Device) => void) { this.watchers.add(fn); return () => { this.watchers.delete(fn); }; }
+
+  /** Set while a menu is open: the hero stands still and only menu actions get through. */
+  get paused() { return this.stopped; }
+  set paused(p: boolean) { if (p !== this.stopped) { this.stopped = p; this.reset(); } }
+
+  reset() {
+    this.down.clear();
+    this.move.set(0, 0, 0);
+    this.aim = null;
+    for (const s of this.sources) s.reset();
+  }
+
+  /** Once a frame, before the hero moves. */
+  update(hero: Vector3) {
+    for (const s of this.sources) s.poll?.();
+    this.move.set(0, 0, 0);
+    this.aim = null;
+    if (this.stopped) return;
+    if (!this.sources.some((s) => s.steer(this.move, hero))) this.move.set(0, 0, 0);
+    if (this.sources.some((s) => s.aim?.(this.aimed))) this.aim = this.aimed;
+  }
+}

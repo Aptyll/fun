@@ -7,13 +7,17 @@ import { loadAssets } from './world/assets';
 import { TELEPORTER } from './world/layout';
 import { thinGrass } from './world/foliage';
 import { World } from './world/world';
+import type { FullMood } from './sky/blend';
 import { CombatFx } from './world/combatfx';
+import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { Fall } from './game/fall';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
+import { Desktop } from './input/desktop';
+import { Input } from './input/input';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
 import * as loading from './ui/loading';
@@ -51,15 +55,19 @@ Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, n
 scene.add(sun, sun.target, sky);
 
 let envTarget: THREE.WebGLRenderTarget | undefined;
-/** Sets sun, sky and reflections for a map. */
-function light({ mood }: MapDef) {
+/** Sun and sky for this moment. */
+function shine(mood: FullMood) {
   sun.color.copy(mood.sun); sun.intensity = mood.sunPower;
   sky.color.copy(mood.sky); sky.groundColor.copy(mood.bounce); sky.intensity = mood.skyPower;
+  scene.environmentIntensity = mood.envPower;
   scene.background = mood.backdrop; // mist tone, so edges against the open drop blend without a dark outline
+}
+/** Bakes what metal reflects on a map. */
+function reflect({ mood }: MapDef) {
   // soft gradient studio so metal has something to reflect
   const s = new THREE.Scene(), ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide,
-    uniforms: { uLow: { value: mood.envLow }, uHigh: { value: mood.envHigh }, uSunCol: { value: mood.envSun }, uDir: { value: sunDir } },
+    uniforms: { uLow: { value: mood.envLow }, uHigh: { value: mood.envHigh }, uSunCol: { value: mood.envSun }, uDir: { value: new THREE.Vector3(...mood.sunDir).normalize() } },
     vertexShader: 'varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec3 p; uniform vec3 uLow, uHigh, uSunCol, uDir; void main(){ vec3 d=normalize(p); vec3 c=mix(uLow,uHigh,smoothstep(-.25,.35,d.y));
       c+=uSunCol*pow(max(0.,dot(d,uDir)),24.); c+=vec3(.7,.6,.9)*smoothstep(.55,.95,d.y); gl_FragColor=vec4(c,1.); }`,
@@ -70,7 +78,6 @@ function light({ mood }: MapDef) {
   envTarget?.dispose();
   envTarget = t;
   scene.environment = t.texture;
-  scene.environmentIntensity = mood.envPower;
 }
 
 const focus = new THREE.Vector3(), kick = new THREE.Vector3(); // kick: small camera push from hits
@@ -105,9 +112,9 @@ function resize() {
 async function start() {
   const fx = new THREE.Scene();
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
-  const enter = () => { light(world.map); scene.add(world.solid); fx.add(world.glow); };
+  const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
-  const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
+  const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);
@@ -116,7 +123,7 @@ async function start() {
   const fall = new Fall(fight, hero, () => {
     hero.place(home.x, home.z, home.heading);
     hero.lie();
-    goal = null; armed = false;
+    input.reset(); armed = false;
     focus.set(hero.pos.x, 0.8, hero.pos.z);
   });
   fx.add(hero.effects);
@@ -125,48 +132,29 @@ async function start() {
   resize();
   addEventListener('resize', resize);
 
-  // --- input
-  const keys = new Set<string>(), ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), mouse = new THREE.Vector2();
-  let held = false, swinging = false, aimed = false, goal: THREE.Vector3 | null = null;
-  const pick = () => { ray.setFromCamera(mouse, camera); goal = ray.ray.intersectPlane(ground, new THREE.Vector3()); };
-  const point = (e: PointerEvent) => mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
-  canvas.addEventListener('pointerdown', (e) => { point(e); aimed = true; if (e.button === 2) swinging = true; else { held = true; pick(); } canvas.setPointerCapture(e.pointerId); document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; });
-  canvas.addEventListener('pointermove', (e) => { point(e); aimed = e.pointerType === 'mouse'; swinging &&= (e.buttons & 2) !== 0; held &&= (e.buttons & 5) !== 0; }); // a second mouse button arrives as a move
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  addEventListener('pointerup', () => { held = swinging = false; });
-  addEventListener('blur', () => { keys.clear(); held = swinging = false; });
-  const fps = document.querySelector<HTMLElement>('#fps')!;
-  // --- fighting: attacks go toward the mouse, a dodge goes the way the hero is walking
-  const MOVE_KEYS: Record<string, Move> = { KeyQ: 'whirl', KeyE: 'leap', KeyR: 'wave', Space: 'roll' }, spot = new THREE.Vector3();
+  // --- input: every device reports to `input`, and the game reads from it
+  const input = new Input();
+  input.add(new Desktop(input, canvas, camera));
+  // attacks go where the device points; left alone, the hero picks what is in front. A dodge goes the way he is walking
   const strike = (m: Move | 'attack') => {
-    if (!aimed || m === 'roll') { hero.act(m); return; }
-    ray.setFromCamera(mouse, camera);
-    if (!ray.ray.intersectPlane(ground, spot)) return;
-    const x = spot.x - hero.pos.x, z = spot.z - hero.pos.z;
-    hero.act(m, Math.atan2(x, z), Math.hypot(x, z));
+    const at = input.spot(), way = input.aim;
+    if (at) hero.act(m, Math.atan2(at.x - hero.pos.x, at.z - hero.pos.z), Math.hypot(at.x - hero.pos.x, at.z - hero.pos.z));
+    else hero.act(m, way ? Math.atan2(way.x, way.z) : undefined);
   };
+  input.on('attack', () => strike('attack'));
+  input.on('dodge', () => hero.act('roll'));
+  input.on('skill1', () => strike('whirl'));
+  input.on('skill2', () => strike('leap'));
+  input.on('skill3', () => strike('wave'));
+  skills.follow(input);
+  canvas.addEventListener('pointerdown', () => { document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; });
+  const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
-    keys.add(e.code);
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
-    if (MOVE_KEYS[e.code]) { e.preventDefault(); strike(MOVE_KEYS[e.code]); }
   });
-  addEventListener('keyup', (e) => keys.delete(e.code));
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
   let zoomTo = 1;
-  const want = new THREE.Vector3();
-  const steer = () => {
-    const k = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
-    want.set(k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), 0, k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'));
-    if (want.lengthSq() > 0) { goal = null; return want.normalize(); }
-    if (held) pick();
-    if (goal) {
-      want.set(goal.x - hero.pos.x, 0, goal.z - hero.pos.z);
-      const d = want.length();
-      if (d < 0.25) { goal = null; want.set(0, 0, 0); } else want.multiplyScalar(Math.min(1, d / 0.8) / d);
-    }
-    return want;
-  };
 
   const follow = (dt: number) => {
     const k = 1 - Math.exp(-5.5 * dt);
@@ -181,10 +169,12 @@ async function start() {
     ticked = t;
     preview?.update(dt, t);
     combat.update(dt, t);
+    warnings.update(t);
     kick.copy(combat.kick);
     U.uTime.value = t;
     U.uHero.value.copy(hero.pos);
     world.update(t);
+    shine(world.sky.live);
     aim();
     pipe.render(scene, fx, camera, focus);
   };
@@ -195,12 +185,13 @@ async function start() {
   let armed = true, travelling = false; // armed: the hero has been off the pad since the last jump
   const travel = async (next: MapDef) => {
     await loadAssets(next.skin); // download before letting go of the old map, so a lost connection leaves it standing
+    warnings.clear();
     world.dispose();
     world = await World.load(next, pipe);
     enter();
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     home = next.arrive;
-    goal = null; held = swinging = false; armed = false;
+    input.reset(); armed = false;
     focus.set(hero.pos.x, 0.8, hero.pos.z);
   };
   const jump = async () => {
@@ -237,7 +228,7 @@ async function start() {
   if (still) {
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, skills, fall, combat, fight, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, skills, fall, input, combat, warnings, fight, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -247,6 +238,7 @@ async function start() {
           const dir = new THREE.Vector3(want[0], 0, want[1]);
           hero.update(dt, t, preview?.steer(dir) ?? dir);
           follow(dt);
+          world.sky.advance(dt);
           tick(t);
         },
         /** Renders one deterministic frame: hero at (x,z) facing `h`, after running for `run` seconds and then playing `acts` ([time, move] pairs) for `after` seconds. */
@@ -275,7 +267,7 @@ async function start() {
   }
 
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, music } });
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, music, input } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false;
@@ -287,12 +279,14 @@ async function start() {
     requestAnimationFrame(loop);
     if (travelling) return;
     t += dt;
-    if (swinging || keys.has('Digit1')) strike('attack');
     portal(dt);
-    hero.update(dt, t, preview?.steer(steer()) ?? steer());
+    input.update(hero.pos);
+    if (input.isHeld('attack')) strike('attack');
+    hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     healthBar.update(dt, t);
     skills.update(dt);
     follow(dt);
+    world.sky.advance(dt);
     tick(t);
     acc += raw; frames++;
     if (acc > 0.75) {
