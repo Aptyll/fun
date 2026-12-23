@@ -305,6 +305,7 @@ async function start() {
     if (world.charge === 1) void jump();
   };
 
+  soundBoss(() => boss.place);
   if (still) {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
@@ -364,7 +365,6 @@ async function start() {
   const music = new Music();
   music.visit(world.map.id); // before the first sound, so another map's music isn't fetched for nothing
   scoreBoss(music);
-  soundBoss(() => boss.place);
   music.follow(fight);
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });

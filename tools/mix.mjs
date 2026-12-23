@@ -58,7 +58,7 @@ const record = async ([name, scene]) => {
       return connect.call(this, to, ...rest);
     };
     const load = (p) => import(/* @vite-ignore */ `/src/audio/${p}.ts`);
-    const [{ mixer }, { sounds }, { Music }, { Ambience }, { ActionSounds }, { scoreBoss }, { soundBoss }] = await Promise.all([load('mixer'), load('sounds'), load('music'), load('ambience/index'), load('action'), import('/src/boss/score.ts'), import('/src/boss/sounds.ts')]);
+    const [{ mixer }, { sounds }, { Music }, { Ambience }, { ActionSounds }, { scoreBoss }] = await Promise.all([load('mixer'), load('sounds'), load('music'), load('ambience/index'), load('action'), import('/src/boss/score.ts')]);
     const until = async (ok) => { for (let i = 0; i < 1200 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)); if (!ok()) throw new Error(`gave up waiting for ${ok}`); };
     // Amber Road begins partway in
     const start = AudioBufferSourceNode.prototype.start;
@@ -77,7 +77,7 @@ const record = async ([name, scene]) => {
     mixer.wake();
     for (let g = 0; g < 4; g++) tap(mixer.outs[['music', 'ambience', 'effects', 'interface'][g]].level, g + 1);
     const music = new Music(), action = new ActionSounds(hero, fight), ambience = new Ambience(ctx, mixer.out('ambience'));
-    scoreBoss(music); soundBoss(() => fun.boss.place); music.follow(fight);
+    scoreBoss(music); music.follow(fight);
     await until(() => sounds.ready && music.walk?.voice);
     music.walk.from -= scene.from;
     await until(() => music.tapes.sparks_on_the_road);
