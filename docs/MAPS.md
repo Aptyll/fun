@@ -9,4 +9,4 @@ Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps
 - `build`: scenery. `air`: glow drawn after the mist. `live`: runs every frame.
 - `pools`: places without a sun pool are in deep shade. `fires`, `lanterns` and `glowPools` add warm or coloured light. Add viewpoints for the map in `tools/shots.mjs`.
 - `way`: a second portal at the far end, always open, so nobody has to walk back. Keep it easy to see from the road and out of any boss's reach. Only the last map leaves it out.
-- The travel map needs an island: add the place to `VIEWS` in `tools/atlas/render.mjs`, `ISLANDS` in `tools/atlas/paint.py` and `SPOTS` in `src/ui/atlas.ts`.
+- The travel map needs an island: add the place to `VIEWS` in `tools/atlas/render.mjs`, `ISLANDS` in `tools/atlas/paint.py` and `FEET` in `src/ui/atlas.ts`.

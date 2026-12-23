@@ -1,7 +1,7 @@
 // The travel map: what can be chosen, and that keys and a controller work on it. Each check runs in the page by itself, so each brings its own helpers.
 export default {
   'every map has an island on the travel map': async () => {
-    const route = ['autumn', 'bellfrost', 'moonwater', 'reach', 'glasswood'].map((id) => ({ id, name: id }));
+    const route = ['autumn', 'hearthwick', 'bellfrost', 'moonwater', 'reach', 'glasswood'].map((id) => ({ id, name: id }));
     const root = () => document.querySelector('[data-screen="atlas"]');
     const show = (here, been) => {
       const said = [];
@@ -12,8 +12,10 @@ export default {
     show('autumn', ['autumn']);
     const drawn = [...root().querySelectorAll('.atlas-place')].map((b) => b.dataset.place), missing = places.ROUTE.map((m) => m.id).filter((id) => !drawn.includes(id));
     const pictures = [...root().querySelectorAll('img')], loaded = await later(() => pictures.every((i) => i.complete)) && pictures.every((i) => i.naturalWidth > 0);
+    const box = (id) => root().querySelector(`[data-place=${id}]`).getBoundingClientRect(), crowded = route.slice(2).some(({ id }, i) => box(id).left < box(route[i].id).right);
     root().querySelector('[data-back]').click();
-    return missing.length ? `No island for ${missing.join(', ')}. See SPOTS in src/ui/atlas.ts` : loaded ? '' : 'A picture in public/atlas is missing';
+    if (crowded) return 'Two islands in one row overlap';
+    return missing.length ? `No island for ${missing.join(', ')}. See FEET in src/ui/atlas.ts` : loaded ? '' : 'A picture in public/atlas is missing';
   },
   'only seen places and the next one can be chosen': () => {
     const route = ['autumn', 'bellfrost', 'moonwater', 'reach', 'glasswood'].map((id) => ({ id, name: id }));
