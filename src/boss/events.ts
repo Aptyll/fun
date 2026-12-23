@@ -13,7 +13,7 @@ export type BossMoment =
   /** One of the last fight's three lamps is 'lit' or goes 'out' (`move`, `at`). */ | 'lamp'
   /** A blow lands (`move`, `at`). Also 'step' for its footfalls and 'stone' for blocks landing. */ | 'blow';
 
-export interface BossDetail { /** 'gatewarden' or 'snuffer'. */ boss: string; phase: number; move?: string; at?: { x: number; y: number; z: number } }
+export interface BossDetail { /** 'gatewarden', 'snuffer' or 'harbour'. */ boss: string; phase: number; move?: string; at?: { x: number; y: number; z: number } }
 export type BossEvent = CustomEvent<BossDetail>;
 
 export const bossEvents = new EventTarget();
