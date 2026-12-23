@@ -60,6 +60,8 @@ export interface PatchOptions {
   surface?: string;
   /** Extra GLSL run right after the base colour is known. May set `snowK` to give a spot the look of snow. */
   color?: string;
+  /** Extra GLSL run once `normal` and all lighting are known; may add to `outgoingLight`. */
+  late?: string;
   /** Extra vertex declarations and body, run before wind. */
   vertexHead?: string;
   vertexBody?: string;
@@ -93,6 +95,12 @@ vec3 windOffset(vec3 wp, float amt, float phase){
   float f = sin(uTime*5.1 + phase*7.0 + wp.x*2.0)*0.35;
   return vec3(-1.0, -0.12, 0.45) * amt * (gust*1.3*(1.0+uWind.x) + uWind.x*0.7 + s*0.35 + f*(0.3+gust+uWind.x*0.8));
 }`;
+
+/** three works out every lamp for every pixel, near or not. A lamp out of reach adds nothing, so its share of the work is skipped. */
+const SKIP_DARK = (() => {
+  const src = THREE.ShaderChunk.lights_fragment_begin, call = 'RE_Direct( directLight,', at = src.indexOf(call, src.indexOf('getPointLightInfo('));
+  return at < 0 ? src : `${src.slice(0, at)}if ( directLight.visible ) ${src.slice(at)}`;
+})();
 
 /** Adds drifting canopy shade, wind, translucency and a painter's rim light to a standard material. */
 export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOptions = {}): T {
@@ -170,7 +178,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           wetUp = up*uWet; wetPool = pool;`}
         }`}
         #include <lights_physical_fragment>`)
-      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(
+      .replace('#include <lights_fragment_begin>', SKIP_DARK.replace(
         'getDirectionalLightInfo( directionalLight, directLight );',
         `getDirectionalLightInfo( directionalLight, directLight );
         {
@@ -204,6 +212,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           reflectedLight.indirectDiffuse += material.diffuseColor * pool * (1.0 - smoothstep(0.4, 4.5, over)) * smoothstep(-6.0, -0.5, over);
         }` : ''}`)
       .replace('#include <opaque_fragment>', `
+        ${o.late ?? ''}
         ${o.open || o.abyss || o.wind ? '' : `if (wetUp > 0.0) {
           // the bright band of sky over the mist, caught stone by stone as each one tips a little differently
           vec3 R = reflect(normalize(vWPos - cameraPosition), inverseTransformDirection(normal, viewMatrix));

@@ -13,7 +13,7 @@ npm run check    # play the built game in a browser and report what is broken (n
 Every merge to `main` is built and published to https://aptyll.github.io/fun/ by `.github/workflows/pages.yml`, once GitHub Pages is
 switched on with "GitHub Actions" as its source. That page is public.
 
-Click or hold to walk, or use WASD. T talks to someone nearby, and so does clicking them. Scroll zooms. M turns all sound off and on. F shows frame rate and resolution.
+Click or hold to walk, or use WASD. T talks to someone nearby, and so does clicking them. Scroll zooms. M turns all sound off and on. F shows frame rate, resolution and quality level. Add `?bench` to the address for a speed test you can copy.
 With a controller: left stick or d-pad walks, right stick aims, X or right trigger attacks, A dodges, Y, B and RB are abilities, LB talks, View is the inventory and Menu pauses (same places on PlayStation and Nintendo).
 On a phone or tablet the left thumb walks and the right one has the buttons; hold attack to keep swinging.
 Right mouse button or 1 attacks toward the mouse; hold it to keep swinging. Space dodges. Q spins, E leaps and slams, R sends a wave of embers.
@@ -30,6 +30,8 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | Where | What |
 | --- | --- |
 | `src/render/pipeline.ts` | HDR frame: world, contact shading, layered mist, glow effects, bloom, colour grade |
+| `src/render/quality.ts` | Quality levels, and `governor.ts`, which finds the best one a machine can hold. `docs/PERFORMANCE.md` has the budget every map must keep |
+| `src/render/shadow.ts` | Sun shadows: still scenery is drawn once and kept, moving things every frame |
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
 | `src/maps/` | One folder per map. `map.ts` says what a map consists of; `autumn/plan.ts` holds the outline, paths, sun pools, lamps and crags |
 | `src/maps/moonwater/` | Moonwater Gardens. `plan.ts` holds terraces, pools and stairs on the garden's own axes; `water.ts` draws the mirror water and falls, and can be reused with other pools |
