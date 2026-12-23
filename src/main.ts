@@ -260,6 +260,7 @@ async function start() {
     quests?.update(dt, t);
     if (stage.on) { stage.update(dt, t); intro = stage.view(); }
     world.update(dt, t, hero.pos);
+    U.uEmber.value.multiplyScalar(hero.worn.light);
     shine(world.sky.live);
     aim();
     quests?.talk.update();
