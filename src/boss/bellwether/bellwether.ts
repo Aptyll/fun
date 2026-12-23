@@ -54,7 +54,7 @@ export class Bellwether extends Boss<ClipName> {
   private storm = false; private hidden = false;
   private runs = 0; private ran = 0; private struck = false; private lane: Telegraph | null = null;
   private crust = BELL.crust; private tapped = 0; private rang = -99; private listening = false;
-  private shake = 0; private wary = false; private gone = false; private settling = false; private lying = false; private lastT = 0;
+  private shake = 0; private wary = false; private gone = false; private settling = false; private roam = 0; private lying = false; private lastT = 0;
   /** Its head and its hind quarters are solid too. */
   private solid = [{ x: NOWHERE, z: NOWHERE, r: 0.62 }, { x: NOWHERE, z: NOWHERE, r: 1.15 }];
 
@@ -413,7 +413,7 @@ export class Bellwether extends Boss<ClipName> {
     this.tell('calm');
     this.s.opened(this.kind);
     this.bar.show(false);
-    this.play('soften', { cues: [[0.5, () => { for (let k = 0; k < 3; k++) if (this.body.shards[k]) this.shed(k); }], [1.1, () => { for (let k = 2; k >= 0; k--) if (this.body.crust[k] > 0) this.chip(k); this.crust = 0; }], [2.6, () => this.sound(1)]], then: () => { this.settling = true; } }, 0.1);
+    this.play('soften', { cues: [[0.5, () => { for (let k = 0; k < 3; k++) if (this.body.shards[k]) this.shed(k); }], [1.1, () => { for (let k = 2; k >= 0; k--) if (this.body.crust[k] > 0) this.chip(k); this.crust = 0; }], [2.6, () => this.sound(1)]], then: () => { this.settling = true; this.roam = 0; } }, 0.1);
     this.after(2.8, () => this.bar.say(LINES.calm, this.time, 4));
     const drops: Rarity[] = ['legendary', 'rare', 'rare', 'magic', 'magic', 'common'];
     const throws = owe(drops, REWARD); // stored together with the victory, so closing the game now costs neither and gives neither twice
@@ -508,6 +508,8 @@ export class Bellwether extends Boss<ClipName> {
     } else if (this.state === 'ready') this.think(dt);
     else if (this.state === 'run') this.race(dt);
     else if (this.state === 'leave' || this.settling) {
+      this.roam += dt;
+      if (this.settling && this.roam > 9) { this.pos.x = damp(this.pos.x, home.x, 3, dt); this.pos.z = damp(this.pos.z, home.z, 3, dt); } // whatever kept it: the way on opens only once it lies down
       if (Math.hypot(this.pos.x - home.x, this.pos.z - home.z) > 0.25) { this.walk(dt, home, 2.8); this.turn(dt, home, 2.8); if (this.settling) this.nudge(dt); }
       else {
         this.vel.set(0, 0, 0);

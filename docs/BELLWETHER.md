@@ -1,8 +1,8 @@
 # The Bellwether, Bellfrost's boss
 
 A sheep the size of a hay cart that once led travellers over the pass by following the great bell. When the bell fell silent it lost its
-way, and the bell round its own neck filled with ice. It sleeps by the frozen waterfall. Nobody has to fight it: the road over the lake
-passes it by. It is freed, not killed: the ice falls off, its bell rings, and it lies down where it can see the road.
+way, and the bell round its own neck filled with ice. It sleeps by the frozen waterfall. The road over the lake passes it by without
+waking it, but it holds the way on to the next map until it is freed (`way` in the map's `index.ts`, opened by its 'end' event). It is freed, not killed: the ice falls off, its bell rings, and it lies down where it can see the road.
 
 No horns, nothing dark about it. It never speaks.
 

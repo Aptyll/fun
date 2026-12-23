@@ -55,10 +55,16 @@ export default {
     hero.health.heal(1000); hero.place(1.6, -1.6, 0);
     sheepRun(8, () => b.state === 'ready');
     for (let i = 0; i < 60 && !b.health.dead; i++) { hero.health.heal(1000); seen.add(b.part); fight.strike(b, { from: hero, damage: 1e6, kind: 'test' }); sheepRun(1); }
+    let told = 0; const tell = b.tell;
+    b.tell = function (what, ...a) { if (what === 'end') told++; return tell.call(this, what, ...a); };
+    b.pos.x = 1; b.pos.z = 6.4; // the far end of the lake, with the hero between it and its place
+    hero.place(1.2, 1, 0);
     if (!b.health.dead) return `It was still fighting in part ${b.part + 1} after a minute of huge blows`;
     if (!(seen.has(1) && seen.has(2))) return `Parts seen: ${[...seen].map((p) => p + 1)}`;
     hero.health.heal(1000);
     if (!sheepRun(40, () => b.lying)) return `It never lay down (${b.state})`;
+    delete b.tell;
+    if (told !== 1) return `The end was told ${told} times, and the way on waits for it`;
     if (hero.health.ratio < 1) return 'It hurt the hero after being freed';
     const got = fun.loot.loot.lying.map((l) => l.item.rarity);
     fun.loot.leave(); fun.loot.gear.reset(); // the checks after this one start without gear
