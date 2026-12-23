@@ -13,7 +13,7 @@ page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${flags.map ? `&map=${flags.map}` : ''}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
 const rows = await page.evaluate(async () => {
-  await window.fun.quests.everyone(); // characters and quest models come a moment after play starts, and they count too
+  await window.fun.quests.everyone(); window.fun.quests.update(0.03, 1); // characters and quest models come a moment after play starts, and they count too
   const { world, scene, shot } = window.fun, { map } = world, out = [];
   let lamps = 0, moving = 0;
   scene.traverseVisible((o) => { if (o.isPointLight || o.isSpotLight) lamps++; });

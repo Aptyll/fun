@@ -148,7 +148,7 @@ export function ringTheBell({ world, hero, fight, log, sparks, talk, pipe, fx, c
       ansel.flame += ((p.step === Step.Done ? 1 : 0) - ansel.flame) * (1 - Math.exp(-2.5 * dt));
       ansel.speaking = talk.with === ansel;
       ansel.update(dt, t, hero.pos);
-      if (ansel.here) ansel.lanternAt(halo.at);
+      if (ansel.here) { ansel.lamp.removeFromParent(); ansel.lanternAt(halo.at); } // his model hangs the lamp up again when it arrives
       halo.power = ansel.here ? ansel.flame * 0.9 : 0;
       pool.at.set(halo.at.x, ansel.pos.y + 0.08, halo.at.z); pool.power = halo.power * 0.6;
 
