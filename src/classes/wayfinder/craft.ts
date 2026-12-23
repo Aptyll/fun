@@ -254,10 +254,10 @@ export class WayCraft implements Craft {
         if (best && most > 0.2) { const k = min(1, (WAY.gale.pace * dt) / most); r.at.x += (best.pos.x - r.at.x) * k; r.at.z += (best.pos.z - r.at.z) * k; r.at.y = floorAt(r.at.x, r.at.z); this.mark.move(r.at); }
       }
       // what is seen: an arrow every few hundredths, landing just as the next beat strikes
-      if (this.clock < r.from + seconds - 0.25) for (let n = Math.floor(dt * 34 + random()); n > 0; n--) {
+      if (this.clock < r.from + seconds - 0.25) for (let n = Math.floor(dt * 75 + random()); n > 0; n--) {
         const a = random() * 6.283, d = Math.sqrt(random()) * r.radius * 0.95, x = r.at.x + sin(a) * d, z = r.at.z + cos(a) * d;
         if (edgeDist(x, z) < 0.15) continue;
-        this.falling.push({ at: new THREE.Vector3(x, floorAt(x, z), z), lands: this.clock + 0.3, ribbon: this.ribbons.start(LIGHT), dir: new THREE.Vector3(0.24 + random() * 0.12, -1, 0.14 + random() * 0.12).normalize() });
+        this.falling.push({ at: new THREE.Vector3(x, floorAt(x, z), z), lands: this.clock + 0.3 + random() * dt, ribbon: this.ribbons.start(LIGHT), dir: new THREE.Vector3(0.24 + random() * 0.12, -1, 0.14 + random() * 0.12).normalize() });
       }
       if (this.clock >= r.next && r.beat < beats) {
         r.beat++; r.next += seconds / beats;
@@ -299,7 +299,7 @@ export class WayCraft implements Craft {
         break;
       }
       const rise = min(1, max(0, this.clock - s.born) / 0.08), left = s.until - this.clock, k = min(1, max(0, left) / 0.25);
-      if (rise > 0) this.arrows.put(this.a.copy(s.at).addScaledVector(s.dir, -SHAFT * 0.8 * k - (1 - rise) * 1.2), s.dir, s.trap ? 0 : 0, k);
+      if (rise > 0) this.arrows.put(this.a.copy(s.at).addScaledVector(s.dir, -SHAFT * 0.8 * k - (1 - rise) * 1.2), s.dir, s.trap ? 0.26 * k : 0, k);
     }
     this.stood = this.stood.filter((s) => s.until > this.clock);
   }

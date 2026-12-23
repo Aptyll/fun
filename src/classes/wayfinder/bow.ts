@@ -62,6 +62,7 @@ export class Arrows {
     this.q.setFromUnitVectors(Arrows.ahead, this.v.copy(dir).normalize());
     this.mesh.setMatrixAt(i, this.m.compose(nock, this.q, this.s.setScalar(size)));
     this.v.multiplyScalar((SHAFT - 0.03) * size).add(nock);
+    if (dir.y < -0.8 && glow < 0.3) this.v.copy(nock); // planted in the ground, it shines at the end that is seen
     this.tips.setXYZW(i, this.v.x, this.v.y, this.v.z, glow);
   }
   done() {

@@ -1,5 +1,5 @@
 // Plays the fights of the first map hundreds of times with three kinds of imagined player, to see how hard they are and how long they last.
-// Usage: npm run build, then node tools/balance.mjs [--runs=60] [--mode=fights|journey|road] [--skill=weak,average,strong] [--only=0,4] [--damage=0.2] [--health=0.2] [--pages=4] [--try=file.mjs] [--json=out.json]
+// Usage: npm run build, then node tools/balance.mjs [--runs=60] [--mode=fights|journey|road] [--skill=weak,average,strong] [--only=0,4] [--damage=0.2] [--health=0.2] [--pages=4] [--try=file.mjs] [--json=out.json] [--class=wayfinder]
 //   fights:  each fight alone, starting at full health, one try.
 //   journey: all fights in order from the entrance, falling and walking back included. road: the same without the side paths.
 //   --try: a module whose default export (plans, enemy?) changes the plans, and every enemy as it is placed, to test numbers before writing them into the game.
@@ -36,7 +36,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const open = async () => {
   const page = await (await browser.newContext({ viewport: { width: 64, height: 36 } })).newPage();
   page.on('pageerror', (e) => console.error('[pageerror]', e.stack));
-  await page.goto(`http://127.0.0.1:${server.address().port}/?still&soft`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/?still&soft${flags.class ? `&class=${flags.class}` : ''}`);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 180000 });
   if (change) await page.evaluate((c) => { window.change = (0, eval)(`(${c})`); window.change(places.world.map.encounters); }, change);
   await page.evaluate(install);
@@ -47,7 +47,7 @@ const open = async () => {
 function install() {
   const { fun, places } = window, { hero, fight, enemies, warnings, fall, U, THREE } = fun, { layout } = places, map = places.world.map, PLANS = map.encounters;
   const normal = ([m, s]) => m + s * Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(Math.random() * 6.2832);
-  hero.settle = () => {}; // skeleton, cloth and embers change nothing in a fight and take most of the time
+  hero.settle = () => { hero.weapon.matrix.makeRotationY(hero.heading).setPosition(hero.pos.x + Math.sin(hero.heading) * 0.4, hero.pos.y + 1.2, hero.pos.z + Math.cos(hero.heading) * 0.4); }; // skeleton, cloth and embers change nothing in a fight and take most of the time
   let t = 20, rec = null;
   fight.on('hit', (h) => { if (h.target === hero && rec) { rec.lost += h.lost; rec.by[h.kind] = (rec.by[h.kind] ?? 0) + h.lost; rec.low = Math.min(rec.low, hero.health.ratio); } });
   fight.on('evade', () => { if (rec) rec.dodged++; });
@@ -69,9 +69,11 @@ function install() {
   }
 
   // the boss stands apart from the ordinary fights; here it is simply the sixth
-  const { boss } = fun, BOSS = 5, GUARD = { at: [-50, 9], wake: 0 }; // in front of its post, close enough to wake it
+  const { boss } = fun, BOSS = 5, GUARDS = hero.forms.list.find((a) => a.role === 'guard').move, GUARD = { at: [-50, 9], wake: 0 }; // in front of its post, close enough to wake it
   const guard = () => (boss.now && !boss.now.health.dead && !['asleep', 'leave'].includes(boss.now.state) ? boss.now : null);
 
+  const AFAR = hero.forms.list.some((a) => a.move === 'vault'), turned = new THREE.Vector3();
+  const near = { around: AFAR ? 5 : 2.4, arrive: AFAR ? 0 : 6, ahead: AFAR ? 11 : 7, call: 9 }, SKILLS = hero.forms.list.filter((a) => near[a.role] !== undefined).map((a) => [a.move, near[a.role]]);
   function player(P) {
     const seen = new WeakMap(), want = new THREE.Vector3(), aside = new THREE.Vector3();
     let busy = true, until = 0, mark = null, noticed = 0, wayOut = -1, way = null, goal = null, near = 0, stuck = 0;
@@ -102,7 +104,7 @@ function install() {
           if (threat.w.size.shape === 'lane') aside.set(Math.cos(threat.w.heading), 0, -Math.sin(threat.w.heading)).multiplyScalar(Math.sign(aside.x * Math.cos(threat.w.heading) - aside.z * Math.sin(threat.w.heading)) || 1);
           if (threat.ring) { if (t < threat.plan.roll) return want; aside.negate(); }
           want.copy(aside.normalize());
-          if (t >= threat.plan.roll) hero.act(hero.ready('guard') === 1 && Math.random() < P.skills ? 'guard' : 'roll');
+          if (t >= threat.plan.roll) hero.act(hero.ready(GUARDS) === 1 && Math.random() < P.skills ? GUARDS : 'roll');
           return want;
         }
         // mist underfoot
@@ -117,7 +119,12 @@ function install() {
         if (foe !== mark) { mark = foe; noticed = t + Math.max(0.1, normal(P.react)) * (foes.length > 1 ? 0.7 : 1.3); } // it takes a moment to turn to someone new
         if (t < noticed) return want;
         const aim = angle + normal([0, P.aim]);
-        for (const [m, close] of [['whirl', 2.4], ['leap', 6], ['wave', 7], ['star', 9]]) if (d < close && hero.ready(m) === 1 && Math.random() < P.skills * dt) { hero.act(m, aim, d); return want; }
+        for (const [m, close] of SKILLS) if (d < close && hero.ready(m) === 1 && Math.random() < P.skills * dt) { hero.act(m, aim, d); return want; }
+        if (AFAR) { // stays out of reach and shoots while walking; how well depends on how much they notice
+          if (d < 4.2 && P.notice > 0.5) { want.copy(to).negate().addScaledVector(turned.set(to.z, 0, -to.x), 0.7).normalize(); if (d < 1.6 && Math.random() < P.notice * dt * 2) hero.act('vault', aim, d); } else if (d > 9) want.copy(to);
+          if (d < 11 && !hero.queued) hero.act('attack', aim, d);
+          return want;
+        }
         if (d > 2.0) want.copy(to); else if (!hero.queued) hero.act('attack', aim);
         return want;
       },
@@ -151,7 +158,7 @@ function install() {
     for (const item of [...loot.gear.bag]) loot.gear.melt(item);
   }
 
-  const FORMS = ['sweep', 'unbroken', 'hearth', 'twice', 'fan', 'homing', 'charge', 'escape', 'mend', 'carry', 'shower', 'draw'];
+  const FORMS = hero.forms ? hero.forms.list.flatMap((a) => a.forms.map((f) => f.id)) : ['sweep', 'unbroken', 'hearth', 'twice', 'fan', 'homing', 'charge', 'escape', 'mend', 'carry', 'shower', 'draw'];
   const still = new THREE.Vector3(), fresh = () => ({ seconds: 0, lost: 0, low: 1, falls: 0, dodged: 0, beaten: 0, by: {} });
   function step(want) {
     const dt = fight.pace(1 / 60);
