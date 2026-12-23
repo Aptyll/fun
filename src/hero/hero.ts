@@ -16,6 +16,8 @@ import { ease, stepLegs, strideLength, swingArms } from './gait';
 import { COMBO, GUARD, MOVES, REST, TRAIL, type Move } from './moves';
 import { AT, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
+import { U } from '../render/material';
+import { Worn, type Sheet } from './worn';
 
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -36,14 +38,17 @@ export class Hero implements Fighter {
   /** The forms the player gave the abilities. */
   readonly forms = new Forms();
   heading = 2.2;
+  /** For scenes: may change the pose the hero is about to take. */
+  staged: ((pose: Pose) => void) | null = null;
+  /** The hero's own fire: 1 as always, 0 dark. */
+  life = 1;
   private shove = new THREE.Vector3(); // sliding from a blow
   readonly rig: Rig;
   /** 0 to 1 while the edge is cutting; 0 through wind-up and recovery. */
   swing = 0;
   private sword: THREE.Mesh;
-  private body: THREE.Mesh;
-  private cloth: Cloth[] = [];
-  private clothBone: string[] = [];
+  /** Gear he visibly has on: hero.worn.wear('cloak', 'cloak-rare'). */
+  readonly worn: Worn;
   private solids: Record<string, Capsule & { from: [string, number, number, number]; to: [string, number, number, number] }> = {};
   private trail: SwordTrail;
   private impact: Impact;
@@ -86,17 +91,24 @@ export class Hero implements Fighter {
     this.struck = struckFlash(A.hero.mat);
     this.stats.watch(() => this.health.resize(this.stats.now.health));
     this.rig = new Rig(A.rig, SCALE);
-    const src = A.hero.geo.body, g = new THREE.BufferGeometry();
-    g.setIndex(src.index);
-    for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, src.getAttribute(k));
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(src.getAttribute('_joints').array), 4));
-    g.setAttribute('skinWeight', src.getAttribute('_weights'));
-    const body = (this.body = new THREE.SkinnedMesh(g, A.hero.mat));
-    body.bind(this.rig.skeleton, new THREE.Matrix4());
+    const skinned = (src: THREE.BufferGeometry, mat: THREE.Material) => {
+      const g = new THREE.BufferGeometry();
+      g.setIndex(src.index);
+      for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, src.getAttribute(k));
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(src.getAttribute('_joints').array), 4));
+      g.setAttribute('skinWeight', src.getAttribute('_weights'));
+      const m = new THREE.SkinnedMesh(g, mat);
+      m.bind(this.rig.skeleton, new THREE.Matrix4());
+      m.castShadow = m.receiveShadow = true;
+      m.frustumCulled = false;
+      return m;
+    };
+    const body = skinned(A.hero.geo.body, A.hero.mat), plates = skinned(A.hero.geo.plates, A.hero.mat);
     this.sword = new THREE.Mesh(A.hero.geo.sword, A.hero.mat);
     this.sword.matrixAutoUpdate = false;
-    for (const m of [body, this.sword]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; }
-    this.root.add(body, this.sword);
+    this.sword.castShadow = this.sword.receiveShadow = true;
+    this.sword.frustumCulled = false;
+    this.root.add(body, plates, this.sword);
 
     const solid = (name: string, r: number, from: [string, number, number, number], to: [string, number, number, number]) => {
       this.solids[name] = { a: new THREE.Vector3(), b: new THREE.Vector3(), r, from, to };
@@ -113,19 +125,19 @@ export class Hero implements Fighter {
       cape: { hold: [9, 1.6], wind: 5, solids: [S.trunk, S.coat, ...legs, S.armL, S.armR] },
       tailL: { hold: [16, 5], wind: 1.5, solids: legs }, tailR: { hold: [16, 5], wind: 1.5, solids: legs }, tabard: { hold: [14, 3.5], wind: 1.5, solids: legs },
     } as const;
-    for (const [name, t] of Object.entries(tune)) {
-      const c = A.rig.cloth[name];
-      const sheet = new Cloth(A.hero.geo[name], A.hero.mat, c.cols, c.rows, c.rest, this.rig.joints[c.bone].rest, SCALE, { hold: [...t.hold], wind: t.wind, solids: [...t.solids] });
-      this.cloth.push(sheet);
-      this.clothBone.push(c.bone);
-      this.root.add(sheet.mesh);
-    }
+    const sheet = (name: string, geo: THREE.BufferGeometry, mat: THREE.Material, c: (typeof A.rig.cloth)[string]): Sheet => {
+      const t = tune[name as keyof typeof tune];
+      return { bone: c.bone, cloth: new Cloth(geo, mat, c.cols, c.rows, c.rest, this.rig.joints[c.bone].rest, SCALE, { hold: [...t.hold], wind: t.wind, solids: [...t.solids] }) };
+    };
+    const sheets = Object.fromEntries(Object.keys(tune).map((name) => [name, sheet(name, A.hero.geo[name], A.hero.mat, A.rig.cloth[name])]));
+    for (const { cloth } of Object.values(sheets)) this.root.add(cloth.mesh);
+    this.worn = new Worn(pipe, this.root, this.rig, { plates, sheets }, { body: skinned, sheet, treat: (m) => { struckFlash(m, this.struck); } });
     this.trail = new SwordTrail(pipe);
     this.impact = new Impact(pipe);
     this.fire = new SpiritFire(pipe);
     this.waves = new EmberWave(pipe);
     this.eyes = A.rig.eyes.map((e) => new THREE.Vector3(...e));
-    this.effects.add(this.trail.mesh, this.impact.group, this.fire.group, this.waves.mesh);
+    this.effects.add(this.trail.mesh, this.impact.group, this.fire.group, this.waves.mesh, this.worn.halo);
     this.play = new FormPlay(pipe, this, combat, this.forms, {
       cut: (move, target, how) => this.cut(move, target, how),
       hasten: (seconds) => { for (const m of ['whirl', 'leap', 'wave'] as const) if (this.again[m]) this.again[m] -= seconds; },
@@ -135,10 +147,7 @@ export class Hero implements Fighter {
   }
 
   /** The parts gear can change. src/loot/look.ts decides how. */
-  get outfit() {
-    const [cape, tailL, tailR, tabard] = this.cloth.map((c) => c.mesh);
-    return { cloth: [cape, tabard], plates: [this.body, tailL, tailR], blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; } };
-  }
+  get outfit() { return { worn: this.worn, blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; } }; }
 
   static floor(x: number, z: number) { return floorAt(x, z); }
 
@@ -380,6 +389,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
 
     this.pos.y = damp(this.pos.y, Hero.floor(this.pos.x, this.pos.z), 16, dt);
     this.swing = Math.min(1, Math.max(0, trail));
+    this.staged?.(this.out);
     this.settle(dt, t, trail);
     this.sweep(dt, t);
     this.play.update(dt, t);
@@ -424,12 +434,13 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     rig.finish(this.fresh ? 0 : dt, this.fresh, floor);
     for (const c of Object.values(this.solids)) { rig.point(c.from[0], c.a, c.from[1], c.from[2], c.from[3]); rig.point(c.to[0], c.b, c.to[1], c.to[2], c.to[3]); }
     const n = Math.min(6, Math.max(1, Math.round(dt / STEP)));
-    this.cloth.forEach((c, i) => {
-      const bone = rig.joints[this.clothBone[i]].bone.matrixWorld;
-      if (this.fresh) { c.reset(); for (let k = 0; k < 60; k++) c.step(STEP, t, bone, floor); }
+    this.worn.update(dt, this.fresh, floor);
+    for (const { cloth: c, bone: name } of this.worn.sheets) {
+      const bone = rig.joints[name].bone.matrixWorld;
+      if (this.fresh || c.new) { c.reset(); for (let k = 0; k < 60; k++) c.step(STEP, t, bone, floor); }
       else for (let k = 0; k < n; k++) c.step(dt / n, t - dt + ((k + 1) * dt) / n, bone, floor);
       c.skin();
-    });
+    }
     this.trail.update(t);
     this.impact.update(t);
     this.burn(dt, t);
@@ -454,8 +465,9 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     const heat = Math.min(1, this.alert * 0.65 + this.swing * 0.6), p = new THREE.Vector3(), drift = this.vel.clone().multiplyScalar(0.25), hot = this.alert;
     const { fire, rig } = this;
     this.eyes.forEach((e, i) => fire.setEye(i, rig.point('head', p, e.x, e.y, e.z)));
-    fire.update(heat);
-    fire.shed(0, 4 + 44 * hot, dt, t, rig.point('head', p, 0, 0.2, 0.05), 0.17, drift);
+    fire.update(heat, this.life);
+    U.uLife.value = this.life;
+    fire.shed(0, (4 + 44 * hot) * this.life, dt, t, rig.point('head', p, 0, 0.2, 0.05), 0.17, drift);
     fire.shed(1, 24 * hot, dt, t, rig.point('padL', p, 0.05, 0.12, 0), 0.13, drift);
     fire.shed(2, 24 * hot, dt, t, rig.point('padR', p, -0.05, 0.12, 0), 0.13, drift);
     fire.shed(3, 110 * this.swing, dt, t, p.set(0, 0.9 + 0.6 * Math.sin(t * 37), 0).applyMatrix4(this.sword.matrix), 0.12, drift);

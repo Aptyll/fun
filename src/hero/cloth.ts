@@ -72,6 +72,8 @@ export class Cloth {
   }
 
   reset() { this.fresh = true; }
+  /** Not yet hanging: it has to settle before it is shown. */
+  get new() { return this.fresh; }
 
   step(dt: number, t: number, bone: THREE.Matrix4, floor: number) {
     const { p, prev, goal, rest, cols, rows, tune } = this, n = cols * rows, s = this.scale;

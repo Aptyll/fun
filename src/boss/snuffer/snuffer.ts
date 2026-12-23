@@ -17,7 +17,7 @@ import { GOLD, type Joints, PINK, wrap } from '../puppet';
 import { LampBody } from './body';
 import { LampLight } from './light';
 import { AT, blank, BLOW, type ClipName, CLIPS, GUARD, LAMP as OPEN_LAMP, SLEEP, WALKING } from './poses';
-import { ARMOUR, DAMAGE, HEALTH, LAMP, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN, PULL, REWARD } from './tuning';
+import { FREED, ARMOUR, DAMAGE, HEALTH, LAMP, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN, PULL, REWARD } from './tuning';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = Math.random;
 const { arena, home, rested } = PLACE, FLAME = new THREE.Color(1.0, 0.50, 0.15);
@@ -28,11 +28,10 @@ const WICK = 3.44 - 0.55;
 interface Lamp { at: THREE.Vector3; lit: boolean; level: number; flame: THREE.Mesh; halo: Light; pool: Light; mark: Light; call: Light; target: Fighter }
 type State = 'asleep' | 'wake' | 'ready' | 'move' | 'shift' | 'leave' | 'calm';
 /** The ending's hold on the finished lamp. */
-export interface OpenLamp { /** Tip of the wick. */ wick: THREE.Vector3; /** 0 cold and dark, 1 burning. Colours the lamp only. */ setLight: (k: number) => void }
+export interface OpenLamp { /** Tip of the wick. */ wick: THREE.Vector3; /** 0 cold and dark, 1 burning. Colours the lamp only. */ setLight: (k: number) => void; /** The three lamps round the ground, 1 as usual. */ setRound: (k: number) => void }
 
 /** Beaten once, it stays a lamp for good: saved with the other finds. How bright is up to the ending. */
-const FREED = 'boss/snuffer';
-let light = 0;
+let light = 0, round = 1;
 
 /** The last boss: Glasswood's great lamp, with Tallow at the levers. Tuning is in tuning.ts, poses in poses.ts, its body in body.ts. */
 export class Snuffer extends Boss<ClipName> {
@@ -154,7 +153,7 @@ export class Snuffer extends Boss<ClipName> {
     this.lamps.forEach((l, n) => {
       if (!l.lit && this.near(l.at) < LAMP.reach) this.kindle(l);
       l.level = damp(l.level, +l.lit, l.lit ? 7 : 10, dt);
-      const f = l.level * (0.93 + 0.07 * Math.sin(t * 13 + n * 2) * Math.sin(t * 7.3 + n));
+      const f = l.level * round * (0.93 + 0.07 * Math.sin(t * 13 + n * 2) * Math.sin(t * 7.3 + n));
       l.flame.visible = f > 0.02;
       l.flame.scale.set(1.5 * (0.5 + 0.5 * f), 1.5 * f, 1.5 * (0.5 + 0.5 * f)); l.flame.position.y = l.at.y + 1.44 * (1 - f);
       l.halo.power = f * 0.85; l.pool.power = f * 0.55;
@@ -336,7 +335,7 @@ export class Snuffer extends Boss<ClipName> {
       this.s.fight.remove(this);
       this.state = 'calm'; this.act = null; this.walking = false; this.cold = 1; this.fade = 1;
       this.pos.set(rested.x, floorAt(rested.x, rested.z), rested.z); this.heading = rested.heading;
-      this.pose.set(OPEN_LAMP);
+      this.pose.set(OPEN_LAMP); this.body.glow.tint.copy(GOLD);
       for (const l of this.lamps) { l.lit = true; l.level = 1; }
       this.body.flame = light;
       this.body.plant(this.pos, this.heading);
@@ -344,7 +343,7 @@ export class Snuffer extends Boss<ClipName> {
       this.blockLamp();
       this.s.opened(this.kind);
     }
-    return { wick: V(rested.x, floorAt(rested.x, rested.z) + WICK, rested.z), setLight: (k) => { light = THREE.MathUtils.clamp(k, 0, 1); } };
+    return { wick: V(rested.x, floorAt(rested.x, rested.z) + WICK, rested.z), setLight: (k) => { light = THREE.MathUtils.clamp(k, 0, 1); }, setRound: (k) => { round = k; } };
   }
 
   /** The hero fell or walked off: it goes back to its post, whole again. */

@@ -35,15 +35,20 @@ export class HelpLine {
   /** Takes back what `say` put there. */
   hush() { if (this.now === 'news') this.hide(); }
 
+  private told = false; // the attack line had its full time, so a dodge may be taught even if no blow was struck
+
   /** Once a frame while the player has control. `hunted`: an enemy is after the hero. `danger`: a blow is announced close by. */
   update(dt: number, hunted: boolean, danger: boolean) {
     const { input, learned } = this, { device } = input, knows = (l: Lesson) => learned.has(`${device}.${l}`);
     if (input.move.lengthSq() > 0 && (this.walked += dt) > 0.6) this.did('walk');
     this.wait -= dt; this.left -= dt;
     if (this.now === 'news') { if (this.left <= 0) this.hide(); return; }
-    // the most pressing thing first; a warning lasts a second, so its line stays long enough to read
-    const want: Lesson | null = danger && !knows('dodge') ? 'dodge' : hunted && !knows('attack') ? 'attack' : !hunted && this.wait <= 0 && !knows('walk') ? 'walk' : null;
-    if (want && this.now !== `${device}.${want}` && (this.left <= 0 || want === 'dodge')) this.show(`${device}.${want}`, TEXT[device][want], STAY);
+    const attacking = this.now === `${device}.attack`;
+    if (attacking && this.left <= 0) this.told = true;
+    // attacking comes first: enemies strike as soon as they wake, and a dodge can be taught at the next warning.
+    // A warning lasts a second, so its line stays long enough to read
+    const want: Lesson | null = danger && !knows('dodge') && (!hunted || knows('attack') || this.told) ? 'dodge' : hunted && !knows('attack') ? 'attack' : !hunted && this.wait <= 0 && !knows('walk') ? 'walk' : null;
+    if (want && this.now !== `${device}.${want}` && (this.left <= 0 || (want === 'dodge' && !attacking))) this.show(`${device}.${want}`, TEXT[device][want], STAY);
     else if (this.now && (learned.has(this.now) || !this.now.startsWith(device) || (!want && this.left <= 0))) this.hide();
   }
 
