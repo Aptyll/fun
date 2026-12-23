@@ -4,18 +4,17 @@ import { panel } from './panel';
 
 const SLIDERS: [string, Group[]][] = [['Music', ['music']], ['Sound', ['effects', 'ambience', 'interface']]];
 
-interface Switch { name: string; on(): boolean; set(on: boolean): void; /** Fires on the document when it changes by itself. */ event?: string }
+interface Choice { name: string; options: string[]; at(): number; pick(i: number): void; /** Fires on the document when it changes by itself. */ event?: string }
+const QUALITY = ['auto', 'low', 'medium', 'high'] as const;
 
 /** Volume, picture and window. Every change applies at once, so there is nothing to confirm. */
 export function settingsScreen() {
   const rows = SLIDERS.map(([name]) => `<label class="ui-row"><span>${name}</span><input class="ui-slider" type="range" min="0" max="100" step="5"></label>`);
-  const switches: Switch[] = [];
-  if (document.fullscreenEnabled) switches.push({
-    name: 'Full screen', on: () => !!document.fullscreenElement, event: 'fullscreenchange',
-    set: (on) => { void (on ? document.documentElement.requestFullscreen() : document.fullscreenElement && document.exitFullscreen())?.catch(() => {}); },
-  });
-  if (navigator.getGamepads?.().some((g) => g)) switches.push({ name: 'Vibration', on: () => settings.vibration, set: (on) => set('vibration', on) });
-  for (const s of switches) rows.push(`<div class="ui-row"><span>${s.name}</span><div class="ui-choices"><button class="ui-item ui-small">Off</button><button class="ui-item ui-small">On</button></div></div>`);
+  const choices: Choice[] = [{ name: 'Quality', options: ['Auto', 'Low', 'Mid', 'High'], at: () => QUALITY.indexOf(settings.quality), pick: (i) => set('quality', QUALITY[i]) }];
+  const toggle = (name: string, on: () => boolean, change: (on: boolean) => void, event?: string) => choices.push({ name, options: ['Off', 'On'], at: () => +on(), pick: (i) => change(!!i), event });
+  if (document.fullscreenEnabled) toggle('Full screen', () => !!document.fullscreenElement, (on) => { void (on ? document.documentElement.requestFullscreen() : document.fullscreenElement && document.exitFullscreen())?.catch(() => {}); }, 'fullscreenchange');
+  if (navigator.getGamepads?.().some((g) => g)) toggle('Vibration', () => settings.vibration, (on) => set('vibration', on));
+  for (const c of choices) rows.push(`<div class="ui-row"><span>${c.name}</span><div class="ui-choices" role="group" aria-label="${c.name}">${c.options.map((o) => `<button class="ui-item ui-small">${o}</button>`).join('')}</div></div>`);
   const p = panel('settings', 'Settings', `<div class="ui-rows">${rows.join('')}</div>`);
 
   p.root.querySelectorAll<HTMLInputElement>('.ui-slider').forEach((s, i) => {
@@ -33,10 +32,10 @@ export function settingsScreen() {
   });
 
   p.root.querySelectorAll('.ui-choices').forEach((box, i) => {
-    const s = switches[i], buttons = box.querySelectorAll('button');
-    const mark = () => buttons.forEach((b, on) => b.setAttribute('aria-pressed', `${s.on() === !!on}`));
-    buttons.forEach((b, on) => { b.onclick = () => { s.set(!!on); mark(); }; });
-    if (s.event) document.addEventListener(s.event, function follow() { if (box.isConnected) mark(); else document.removeEventListener(s.event!, follow); });
+    const c = choices[i], buttons = box.querySelectorAll('button');
+    const mark = () => buttons.forEach((b, k) => b.setAttribute('aria-pressed', `${c.at() === k}`));
+    buttons.forEach((b, k) => { b.onclick = () => { c.pick(k); mark(); }; });
+    if (c.event) document.addEventListener(c.event, function follow() { if (box.isConnected) mark(); else document.removeEventListener(c.event!, follow); });
     mark();
   });
   p.show();
