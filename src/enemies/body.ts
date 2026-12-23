@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { patch } from '../render/material';
+import { facing } from '../world/closed';
 import { openModel } from '../world/model';
 
 // The jointed body every enemy shares: rigid parts from a model's node tree, two-bone limbs that reach for a point,
@@ -68,6 +69,7 @@ async function download(name: string): Promise<Model> {
   const mat = meshes[0].material as THREE.MeshStandardMaterial;
   for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) if (t) t.anisotropy = 4;
   mat.side = THREE.DoubleSide; // leaves are single sheets
+  facing(`enemies/${name}`, mat);
   return { geo, mat, joints, marks, reach };
 }
 
