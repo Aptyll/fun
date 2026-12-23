@@ -16,6 +16,7 @@ const SCENES = {
   rain: { seconds: 60, from: 60, weather: 'rain,gust', start: [-24, 5], fight: true, walk: [[-34, 2]], unhurt: true },
   boss: { seconds: 90, from: 60, start: [-43, 7.6], fight: true, boss: true, unhurt: true, script: [[30, 'boss', 0.67], [55, 'boss', 0.34], [80, 'boss', 0.01]] },
   snuffer: { seconds: 90, from: 60, map: 'glasswood', start: [-43, -1], fight: true, boss: true, unhurt: true, script: [[30, 'boss', 0.67], [60, 'boss', 0.33], [84, 'boss', 0.01]] },
+  heron: { seconds: 90, from: 60, map: 'moonwater', start: [-45.4, 15.6], fight: true, boss: true, unhurt: true, script: [[25, 'boss', 0.69], [55, 'boss', 0.35], [84, 'boss', 0.01]] },
   travel: { seconds: 40, from: 90, peaceful: true, start: [-1, -0.4], walk: [[3, -2], [8.2, -3.9]], next: [[12, 1], [16, 3]] },
   menus: { seconds: 24, from: 40, peaceful: true, start: [-12, 4.2], script: [[5, 'play', 'ui.open'], [6, 'play', 'ui.move'], [6.4, 'play', 'ui.move'], [6.8, 'play', 'ui.move'], [7.6, 'play', 'ui.select'], [9, 'play', 'ui.equip'], [10, 'play', 'ui.upgrade'], [12.5, 'play', 'ui.deny'], [14, 'play', 'ui.back'], [15, 'play', 'ui.close']], still: [5, 15] },
   snow: { seconds: 60, from: 60, map: 'bellfrost', fight: true, hunt: true, unhurt: true },
