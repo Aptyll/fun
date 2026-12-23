@@ -12,7 +12,7 @@ const CROWDED = 7; // no lamp catches while an enemy stands this close
 /** Light the road: Barnaby asks the hero to share their fire with the four dead lamps of the Amber Cliffs. */
 export function lightTheRoad({ world, hero, fight, log, sparks, talk }: Here): Errand {
   const p = log.of(ID), map = world.map, heads = map.lamps.map((l) => lampHead(l, map.lampReach));
-  const barnaby = new Folk(BARNABY, world.assets.own.barnaby, -4.4, -2.2, 0.6);
+  const barnaby = new Folk(BARNABY, -4.4, -2.2, 0.6);
   const left = () => heads.length - p.found.length;
   const warm: number[] = heads.map((_, i) => (p.found.includes(i) ? 1 : 0)), chest = new THREE.Vector3(), way = new THREE.Vector3(), glass = new THREE.Vector3();
   let rest = left() ? 0 : 1; // the smaller lanterns off the road, which wake together once all four lamps burn
@@ -84,6 +84,7 @@ export function lightTheRoad({ world, hero, fight, log, sparks, talk }: Here): E
       const target = p.step !== Step.Lighting || sharing || talk.with || danger() ? null : dark < 0 ? way.copy(barnaby.pos) : way.set(map.lamps[dark][0], 0, map.lamps[dark][1]);
       sparks.lead(hero.pos, target, dt, t);
     },
+    folk: [barnaby],
     dispose() { barnaby.dispose(); },
   };
 }

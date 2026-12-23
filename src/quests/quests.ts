@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { Combat } from '../game/combat';
+import type { Folk } from '../folk/folk';
 import type { Hero } from '../hero/hero';
 import type { Input } from '../input/input';
 import type { Pipeline } from '../render/pipeline';
@@ -13,7 +14,7 @@ import { Sparks } from './sparks';
 export interface Here { world: World; hero: Hero; fight: Combat; log: QuestLog; sparks: Sparks; talk: Talk }
 
 /** A quest with its characters, running on one map. */
-export interface Errand { update(dt: number, t: number): void; dispose(): void }
+export interface Errand { folk: Folk[]; update(dt: number, t: number): void; dispose(): void }
 
 /** Quests by map id. Each one sets itself up from saved progress every time the hero arrives. */
 const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [lightTheRoad] };
@@ -47,6 +48,9 @@ export class Quests {
     this.sparks?.dispose();
     this.sparks = undefined;
   }
+
+  /** Resolves once everyone on this map stands in the world. They come by themselves; tests wait for it. */
+  async everyone() { await Promise.all(this.errands.flatMap((e) => e.folk).map((f) => f.arrive())); }
 
   update(dt: number, t: number) { for (const e of this.errands) e.update(dt, t); }
 }

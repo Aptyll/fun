@@ -16,9 +16,10 @@ page.on('pageerror', (e) => { failed++; console.log('[pageerror]', e.message); }
 const load = async () => {
   await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const { fun } = window; // the real enemies would stop a scripted walk; one is put back below
     fun.enemies.clear();
+    await fun.quests.everyone();
     const draw = fun.pipe.render.bind(fun.pipe);
     let clock = 12, on = false;
     fun.pipe.render = (...a) => { if (on) draw(...a); };
@@ -98,7 +99,7 @@ ok('the reward is still there next time', (await state()).max === 120 && (await 
 await page.evaluate(() => window.fun.travel('bellfrost'));
 await go(0.3);
 ok('the next map runs without him', (await bubble()) === '' && (await state()).max === 120);
-await page.evaluate(() => window.fun.travel('autumn'));
+await page.evaluate(() => window.fun.travel('autumn').then(() => window.fun.quests.everyone()));
 await go(0.3);
 ok('travelling away and back keeps one Barnaby', (await page.evaluate(() => { let n = 0; window.fun.scene.traverse((o) => { if (o.userData.folk) n++; }); return n; })) === 1);
 await browser.close();

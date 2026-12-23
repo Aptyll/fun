@@ -58,7 +58,7 @@ export class Talk {
     this.box.addEventListener('pointerdown', (e) => { if (!input.paused) { e.stopPropagation(); this.press(true); } });
     view.addEventListener('pointerdown', (e) => {
       if (input.paused || e.button) return; // the right button attacks
-      this.wanted = this.people.find((s) => this.over(s, e)) ?? null;
+      this.wanted = this.people.find((s) => s.who.here && this.over(s, e)) ?? null;
     });
   }
 
@@ -75,7 +75,7 @@ export class Talk {
 
   private far(f: Folk) { return Math.hypot(f.pos.x - this.hero.pos.x, f.pos.z - this.hero.pos.z); }
 
-  private near() { return this.people.filter((s) => this.far(s.who) < REACH + s.who.def.radius).sort((a, b) => this.far(a.who) - this.far(b.who))[0]; }
+  private near() { return this.people.filter((s) => s.who.here && this.far(s.who) < REACH + s.who.def.radius).sort((a, b) => this.far(a.who) - this.far(b.who))[0]; }
 
   /** Next line, or the start of a talk. `box`: the bubble itself was pressed, which also works from afar. */
   private press(box = false) {
@@ -88,7 +88,7 @@ export class Talk {
       return;
     }
     const s = this.near() ?? null;
-    if (s) this.start(s); else if (box) this.wanted = this.people.find((p) => p.news()) ?? null;
+    if (s) this.start(s); else if (box) this.wanted = this.people.find((p) => p.who.here && p.news()) ?? null;
   }
 
   private start(s: Speaker) {
@@ -121,7 +121,7 @@ export class Talk {
     const near = this.near();
     if (this.wanted && near === this.wanted && !this.with) { this.input.reset(); this.start(near); }
     if (this.wanted && this.input.move.lengthSq() === 0 && !near) this.wanted = null; // stopped short: they changed their mind
-    const who = this.with ?? near?.who ?? this.people.find((s) => s.news())?.who;
+    const who = this.with ?? near?.who ?? this.people.find((s) => s.who.here && s.news())?.who;
     if (!who || this.input.paused) { this.show('', ''); return; }
     const { key } = this;
     if (this.with) this.show(`<b>${who.def.name}</b>${this.lines[0]}${this.note && this.lines.length === 1 ? `<em>${key}${this.note}</em>` : key}`, '');

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Kit } from '../world/assets';
+import { type Kit, kit } from '../world/assets';
 import { twin } from '../render/material';
 import { floorAt } from '../game/ground';
 import { block } from '../world/layout';
@@ -7,6 +7,8 @@ import { block } from '../world/layout';
 /** What a friendly character looks like and how it is jointed. Metres, facing +z, feet at 0. */
 export interface FolkLook {
   name: string;
+  /** File in public/models, without the ending. */
+  model: string;
   /** Where each part of the model turns: the same numbers as JOINTS in the Blender script, as [x, z, -y] there. */
   joints: Record<'head' | 'lids' | 'arm' | 'lantern', [number, number, number]>;
   scale: number;
@@ -16,11 +18,16 @@ export interface FolkLook {
   radius: number;
 }
 
+const SETTLE = 0.5; // seconds of play before the model is fetched
+
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = THREE.MathUtils.clamp;
 
-/** A friendly character who stands somewhere, notices the hero, waves and talks. Built from rigid parts, moved in code. */
+/**
+ * A friendly character who stands somewhere, notices the hero, waves and talks. Built from rigid parts, moved in code.
+ * The model is fetched a moment after the game is on screen, so it adds nothing to the loading screen or to the first frames.
+ */
 export class Folk {
   readonly root = new THREE.Group();
   readonly pos: THREE.Vector3;
@@ -31,21 +38,42 @@ export class Folk {
   flame = 0;
   readonly lamp = new THREE.PointLight(new THREE.Color(1.0, 0.5, 0.18), 0, 7, 1.8);
   private parts: Record<string, THREE.Mesh> = {};
-  private glass: THREE.MeshStandardMaterial;
+  private mats: THREE.MeshStandardMaterial[] = [];
+  private coming?: Promise<void>;
+  private gone = false;
+  private waited = 0;
   private heading: number;
   private look = 0; private nod = 0; private lift = 0; private talk = 0; private turning = 0;
 
-  constructor(readonly def: FolkLook, kit: Kit, x: number, z: number, private home: number) {
+  constructor(readonly def: FolkLook, x: number, z: number, private home: number) {
     this.pos = new THREE.Vector3(x, floorAt(x, z), z);
     this.heading = home;
     this.root.position.copy(this.pos);
     this.root.scale.setScalar(def.scale);
     this.root.userData.folk = def.name;
     this.root.rotation.y = home;
-    kit.mat.emissiveIntensity = 0;
-    this.glass = twin(kit.mat);
-    for (const [n, geo] of Object.entries(kit.geo)) {
-      const m = (this.parts[n] = new THREE.Mesh(geo, n === 'lantern' ? this.glass : kit.mat));
+    block(x, z, def.radius);
+  }
+
+  /** True once the model stands in the world. */
+  get here() { return this.mats.length > 0; }
+
+  /** Fetches the model, trying again after a dropped connection. Safe to call often. */
+  arrive() { return (this.coming ??= this.fetch()); }
+
+  private async fetch() {
+    while (!this.gone && !this.here) {
+      try {
+        const model = await kit(this.def.model, { hero: true }, 0);
+        if (!this.gone) this.build(model);
+      } catch { await new Promise((r) => setTimeout(r, 5000)); }
+    }
+  }
+
+  private build({ geo, mat }: Kit) {
+    const { def } = this, glass = twin(mat);
+    for (const [n, g] of Object.entries(geo)) {
+      const m = (this.parts[n] = new THREE.Mesh(g, n === 'lantern' ? glass : mat));
       m.castShadow = m.receiveShadow = true;
       m.position.set(...(def.joints[n as keyof FolkLook['joints']] ?? [0, 0, 0]));
       m.rotation.order = n === 'arm' ? 'ZYX' : 'YXZ'; // the arm lifts first, then swings sideways
@@ -58,13 +86,14 @@ export class Folk {
     head.add(lids);
     this.lamp.position.set(0, -0.24, 0);
     lantern.add(this.lamp);
-    block(x, z, def.radius);
+    this.mats = [mat, glass];
   }
 
   /** Middle of the lantern's glass. */
   lanternAt(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return out.set(0, -0.24, 0).applyMatrix4(this.parts.lantern.matrixWorld); }
 
   update(dt: number, t: number, hero: THREE.Vector3) {
+    if (!this.here) { if ((this.waited += dt) > SETTLE) void this.arrive(); return; }
     const { head, lids, arm, lantern, body } = this.parts, dx = hero.x - this.pos.x, dz = hero.z - this.pos.z, d = Math.hypot(dx, dz);
     const to = Math.atan2(dx, dz);
 
@@ -97,10 +126,10 @@ export class Folk {
 
     lantern.rotation.set(0.05 * Math.sin(t * 2.1) + step * 0.1, 0.1 * Math.sin(t * 0.7), 0.06 * Math.sin(t * 1.7 + 1) - step * 0.12);
     const f = this.flame * (0.93 + 0.07 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2));
-    this.glass.emissiveIntensity = 1.6 * f;
+    this.mats[1].emissiveIntensity = 1.6 * f;
     this.lamp.intensity = 13 * f;
   }
 
   /** Frees what is only this character's; the model itself stays loaded. */
-  dispose() { this.root.removeFromParent(); this.glass.dispose(); }
+  dispose() { this.gone = true; this.root.removeFromParent(); this.mats.forEach((m) => m.dispose()); }
 }

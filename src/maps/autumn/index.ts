@@ -40,7 +40,6 @@ export const autumn: MapDef = {
   spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 4.4, z: -2.6, heading: 4.9 },
   lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, encounters: ENCOUNTERS,
   mood, sky: autumnSky(mood), lanterns: LANTERNS,
-  skin: { own: { barnaby: { hero: true } } },
   build: (A) => [
     buildProps(A, [...LAMPS, ...LANTERNS]),
     buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')] }),

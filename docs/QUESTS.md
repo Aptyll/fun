@@ -19,7 +19,7 @@ lantern takes the flame and the hero gains 20 health for good. Clear `fun.quests
 ## Adding a character
 
 1. Model it like `tools/blender/barnaby.py`: parts named `body`, `head`, `lids`, `arm` and `lantern`, each around its own joint, facing -Y.
-2. Describe it in `src/folk/<name>.ts` with its lines, and add the model to the map's `skin.own` so it only loads there.
+2. Describe it in `src/folk/<name>.ts` with its lines, naming the model file. It is fetched just after play starts on a map that needs it, so it adds nothing to the first wait.
 
 ## Adding a quest
 

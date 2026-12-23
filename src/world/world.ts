@@ -30,8 +30,7 @@ export class World {
   /** 0 to 1 while the teleporter gathers itself for a jump. */
   charge = 0;
 
-  private constructor(readonly map: MapDef, pipe: Pipeline, readonly assets: Awaited<ReturnType<typeof loadAssets>>) {
-    const A = assets;
+  private constructor(readonly map: MapDef, pipe: Pipeline, A: Awaited<ReturnType<typeof loadAssets>>) {
     this.lit = [...map.lamps, ...(map.lanterns ?? [])].map(() => ({ value: 1 }));
     this.sky = new Sky(map);
     const mood = this.sky.live;
