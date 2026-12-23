@@ -122,6 +122,7 @@ export class World {
     if (!this.sweep) U.uLit.value.set(lastLight, first, lastLight > -999 ? this.lit[lamps.length + lanterns.length - 1].value : first);
     U.uWind.value.set(w.gust, w.run);
     U.uRain.value = w.rain; U.uWet.value = w.wet; U.uGleam.value.copy(m.pale); U.uFog.value = w.fog;
+    U.uVeil.value = Math.max(this.map.veil ?? 0, w.fog * (0.55 + 0.35 * this.sky.share('night')));
   }
 
   update(dt: number, t: number, hero: THREE.Vector3) {

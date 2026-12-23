@@ -44,10 +44,12 @@ import { TOTAL, worth } from './game/levels';
 import { levels, walk, WALKS } from './game/walk';
 import { clock, reached, rememberClock } from './game/clock';
 import { Eye } from './game/eye';
+import { Explored } from './game/explored';
 import { Fall } from './game/fall';
 import * as journey from './game/journey';
 import { atlas, loadAtlas, mapOpen } from './ui/atlas';
 import { visited } from './ui/caption';
+import { Chart } from './ui/chart';
 import { onSetting, set, settings } from './game/settings';
 import { Hero } from './hero/hero';
 import { remember } from './hero/forms';
@@ -204,6 +206,11 @@ async function start() {
   quests?.enter(world);
   social.begin({ hero, camera, view: canvas, input, talk: quests?.talk, keep });
   const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
+  // the map of this land: the land itself from above, under mist where the hero has not been
+  const explored = new Explored(keep);
+  explored.enter(world.map);
+  const chart = new Chart({ pipe, scene, fx, hero, explored, world: () => world, hush: (on) => enemies.show(!on), people: () => (quests?.folk ?? []).filter((f) => f.root.visible).map((f) => ({ name: f.def.name, x: f.pos.x, z: f.pos.z })) });
+  input.on('map', () => { if (!travelling && !stage.on) chart.toggle(); });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
     if (busy() || e.ctrlKey || e.metaKey || e.altKey) return; // keys belong to the open screen, or to the browser
@@ -232,6 +239,8 @@ async function start() {
     if (stage.on) { stage.update(dt, t); eye.intro = stage.view(); }
     world.update(dt, t, hero.pos);
     U.uEmber.value.multiplyScalar(hero.worn.light);
+    explored.see(hero.pos.x, hero.pos.z, dt);
+    pipe.mist.update(dt, hero.pos, enemies.all, !!boss.now?.fighting);
     light.shine(world.sky.live);
     eye.aim();
     quests?.talk.update(dt);
@@ -270,6 +279,7 @@ async function start() {
     await pipe.warm(scene, fx, camera);
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     home = next.arrive;
+    explored.enter(next);
     input.reset(); armed = false;
     eye.jump(hero.pos.x, hero.pos.z);
     if (!still) void prefetch(after(next).skin);
@@ -341,9 +351,11 @@ async function start() {
         difficulty: DIFFICULTY,
         buttons,
         camera,
+        chart,
         combat,
         enemies,
         events,
+        explored,
         fall,
         fight,
         found,
@@ -470,7 +482,7 @@ async function start() {
   /** Runs once the player has control. Anything that greets a new game belongs here, not at load time. */
   const begin = () => {
     loot.loot.resume();
-    onMenuKey(() => { if (stage.on) stage.nudge(); else if (!travelling) pauseMenu(input, () => abilities.open()); });
+    onMenuKey(() => { if (stage.on) stage.nudge(); else if (!travelling) pauseMenu(input, () => abilities.open(), () => chart.open()); });
     if (query.get('scene') === 'ending') void playEnding(false); // with ?map=glasswood, to see it without the fight
     else if (title && !seen.has('opening')) { seen.add('opening'); void stage.play(opening); }
     begun = true;
@@ -496,6 +508,7 @@ async function start() {
     ambience?.update(t, world.map.id, hero.pos, world.charge, travelling, { ...world.sky.weather, night: world.sky.share('night') });
     if (travelling) { quality.pause(); return; }
     if (practice.on) { quality.pause(); input.update(hero.pos); practice.frame(raw); return; }
+    if (chart.on) { quality.pause(); input.update(hero.pos); chart.draw(now); return; }
     if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250 && !mapOpen()) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));
     t += dt;

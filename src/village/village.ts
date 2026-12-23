@@ -19,6 +19,7 @@ const ASLEEP: Asleep = {
   backdrop: rgb(0.20, 0.23, 0.36), deep: rgb(0.085, 0.095, 0.165), pale: rgb(0.34, 0.39, 0.56), warm: rgb(0.27, 0.27, 0.42), haze: rgb(0.13, 0.15, 0.25), fog: rgb(0.30, 0.36, 0.54),
   fade: 0.86, murk: 0.7,
 };
+const EMBER = rgb(1.3, 0.62, 0.22);
 const EDGE = 4.6; // metres over which the light's edge fades in, with its raggedness: a house is fully lit this far behind it
 const LIGHT = 150, FAR = 28; // the great lamp's own light: strength and reach
 
@@ -142,6 +143,7 @@ export class Village {
     if (share <= 0) return;
     for (const k of ['backdrop', 'deep', 'pale', 'warm', 'haze', 'fog'] as const) (m[k] as THREE.Color).lerp(z[k], share);
     m.airlit.lerp(z.sky, share * 0.8);
+    m.ember.lerp(EMBER, share); // the hero's own flame is the one warm light there is
     m.lightTint.lerp(rgb(0.97, 1.0, 1.04), share);
     m.glimmer.shaft.multiplyScalar(1 - share);
     m.glimmer.mote.lerp(z.pale, share).multiplyScalar(1 - 0.5 * share);
