@@ -1,0 +1,71 @@
+// Pictures of the powers of legendary gear, one contact sheet each, against real enemies in the first map.
+// Usage: npm run build, then node tools/legends.mjs [suns bell swallows hush glass road oak leaves all] [--cell=620] [--zoom=0.42] [--out=shots/legends]
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { serve } from './serve.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const args = process.argv.slice(2), flags = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), out = flags.out ?? 'shots/legends';
+const A = 'attack';
+/** `do`: [second, move], `go`: [until second, x, z] steering, `see`: moments to draw. `calm` keeps the enemies from attacking. `slip` lets a blow meet the hero in a dodge, `hurt` lands one. */
+const SCENES = {
+  suns: { wear: ['greatsword'], do: [[0, A], [0.4, A], [0.8, A], [1.8, A], [2.2, A], [2.6, A], [3.4, 'whirl']], see: [1.35, 2.15, 3.75] },
+  bell: { wear: ['cleaver'], do: [[1.5, A]], see: [1.4, 1.95, 2.05, 2.2], calm: 1 },
+  swallows: { wear: ['longblade'], do: [[0, A], [0.35, A], [0.7, A], [1.4, 'whirl'], [2.6, 'roll']], see: [2.4, 2.85, 3.0, 3.2] },
+  hush: { wear: ['cloak'], do: [[0.3, 'roll'], [1.0, A]], slip: 0.42, see: [0.45, 1.0, 1.25, 1.6] },
+  glass: { wear: ['mail'], do: [0, 0.35, 0.7, 1.6, 1.95, 2.3, 3.2, 3.55, 3.9, 4.8, 5.15, 5.5, 6.4, 6.75, 7.1, 7.9, 8.3, 8.7, 9.6, 10, 10.4, 11.3, 11.7].map((s) => [s, A]), hurt: 13, calm: 1, see: [6, 12.9, 13.05] },
+  road: { wear: ['lantern'], do: [[0, 'wave'], [1.6, 'whirl'], [3.6, 'leap']], go: [[0.7, 0, 0], [1.6, 1, -0.2], [2.4, 0, 0], [3.5, -0.4, 0.9]], see: [0.6, 2.4, 4.4, 5.2], zoom: 0.62, calm: 1 },
+  oak: { wear: ['acorn'], do: [0, 0.35, 0.7, 1.6, 1.95, 2.3, 3.2, 3.55, 3.9, 4.8, 5.15, 5.5, 6.4, 6.75, 7.1, 7.9, 8.3, 8.7, 9.2].map((s) => [s, A]), see: [9.4, 10.6, 13], zoom: 0.8, calm: 1 },
+  leaves: { wear: ['leaf'], do: [], go: [[1.6, 0.8, -0.6], [2.4, 0, 0]], see: [0.9, 1.4, 1.9], calm: 1 },
+  all: { wear: ['greatsword', 'cloak', 'mail', 'leaf'], do: [[0, A], [0.4, A], [0.8, A], [1.8, A], [2.2, A], [2.6, A], [3.3, 'whirl'], [4.5, 'leap']], go: [[4.4, 0, 0], [6.5, 0.7, 0.4]], see: [2.2, 3.7, 5.6] },
+};
+const names = args.filter((a) => !a.startsWith('--'));
+mkdirSync(out, { recursive: true });
+const server = await serve(0), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const cell = +(flags.cell ?? 620), page = await browser.newPage({ viewport: { width: cell, height: Math.round(cell * 0.72) } });
+page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+page.on('console', (m) => { if (m.type() === 'error') console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
+await page.goto(`http://127.0.0.1:${server.address().port}/?still`);
+await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
+for (const name of names.length ? names : Object.keys(SCENES)) {
+  const { data, notes } = await page.evaluate(async ({ S, zoom, x, z }) => {
+    const { fun } = window, { hero, fight, loot, enemies, THREE } = fun, still = new THREE.Vector3(), view = document.querySelector('#view'), dt = 1 / 60, notes = [];
+    loot.gear.reset();
+    enemies.clear();
+    const slots = { greatsword: 'blade', cleaver: 'blade', longblade: 'blade', cloak: 'cloak', mail: 'mail' };
+    for (const kind of S.wear) { let i; do { i = loot.loot.drop(hero.pos, { rarity: 'legendary', slot: slots[kind] ?? 'keepsake' }); } while (i.kind !== kind); loot.gear.take(i); }
+    loot.loot.lying.splice(0).forEach((l) => { loot.loot.group.remove(l.model); l.beam.take(); l.label.remove(); });
+    hero.stats.set('test', { add: { damage: -6 } }); // so the crowd lasts for the picture
+    let t = (window.__t = (window.__t ?? 40) + 60), at = 0;
+    hero.place(x, z, 0.95);
+    hero.health.heal(1e9);
+    const crowd = [[1.5, 0.9], [2.6, -0.3], [1.0, 2.6], [-1.8, 1.6]].map(([a, b], i) => enemies.spawn(i === 1 ? 'scrapjaw' : 'rustling', x + a, z + b, { level: 9, elite: false }, true));
+    crowd.forEach((e) => { e.rouse(0); if (S.calm) Object.assign(e, { arena: { ...e.arena, turn: () => false } }); });
+    const todo = [...S.do], strip = document.createElement('canvas'), g = strip.getContext('2d');
+    strip.width = view.width * S.see.length; strip.height = view.height;
+    await new Promise((r) => setTimeout(r, 1500)); // the blade's model arrives
+    let hit = false, n = 0;
+    for (const end of S.see) {
+      for (; at < end; at += dt) {
+        while (todo.length && at >= todo[0][0]) hero.act(todo.shift()[1]);
+        const leg = (S.go ?? []).find((l) => at < l[0]), w = leg ? new THREE.Vector3(leg[1], 0, leg[2]) : still, held = fight.pace(dt);
+        t += held;
+        hero.update(held, t, w);
+        enemies.update(held, t);
+        if (!hit && at >= (S.slip ?? S.hurt ?? 1e9)) { hit = true; notes.push(`blow at ${at.toFixed(2)}: ${hero.doing}, lost ${(fight.strike(hero, { from: crowd[0], damage: 20, kind: 'test', push: 4 })?.lost ?? 'nothing, slipped')}`); }
+        loot.update(held, t);
+        fun.combat.update(held, t); fun.warnings.update(t);
+        if (hero.health.ratio < 0.5) hero.health.heal(50);
+      }
+      fun.combat.kick.set(0, 0, 0);
+      fun.frame(hero.pos.x + 0.6, hero.pos.z + 0.2, S.zoom ?? zoom, t);
+      g.drawImage(view, n++ * view.width, 0);
+      notes.push(`${end}s ${loot.legends.art.n} cards`);
+    }
+    hero.stats.set('test');
+    enemies.clear(); loot.gear.reset();
+    return { data: strip.toDataURL('image/jpeg', 0.9), notes };
+  }, { S: SCENES[name], zoom: +(flags.zoom ?? 0.42), x: +(flags.x ?? -9), z: +(flags.z ?? 3) });
+  writeFileSync(`${out}/${name}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
+  console.log(name, notes.join(' | '));
+}
+await browser.close(); server.close();

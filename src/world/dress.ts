@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { sounds } from '../audio/ambience/sources';
 import type { Assets, Kit } from './assets';
-import { block, edgeDist, heightAt, OUTLINE, pathDist, rng, TELEPORTER } from './layout';
+import { block, BLOCKERS, edgeDist, heightAt, OUTLINE, pathDist, rng, TELEPORTER } from './layout';
 import { twin } from '../render/material';
 import { instanced, place, type Placement } from './scatter';
 
 /** x, z, facing */
 export type Lamp = [number, number, number];
 export const lampHead = ([x, z, ry]: Lamp, [out, up]: [number, number] = [0.76, 2.4]) => new THREE.Vector3(x + Math.cos(ry) * out, heightAt(x, z) + up, z - Math.sin(ry) * out);
+
+const STEP = 0.4; // metres: lower stones only brush the shins
 
 /** Places hard props on a map: collects them by model, then draws each model in one go. */
 export class Dresser {
@@ -89,6 +91,20 @@ export class Dresser {
     if (rad) block(x, z, rad);
   }
 
+  /** Stones too tall to step over stop whoever walks into them, even where nobody gave them a collision area by hand. */
+  private stop(stones: Record<string, Placement[]>) {
+    const v = new THREE.Vector3(), g = this.A.stone.geo;
+    for (const [n, list] of Object.entries(stones)) if (/^(rock|block)\d/.test(n)) for (const { m } of list) {
+      const p = g[n].getAttribute('position'), x = m.elements[12], z = m.elements[14];
+      if (edgeDist(x, z) < -1) continue; // out of reach
+      const floor = heightAt(x, z), box = new THREE.Box2();
+      for (let i = 0; i < p.count; i++) if (v.fromBufferAttribute(p, i).applyMatrix4(m).y > floor + STEP) box.expandByPoint(new THREE.Vector2(v.x, v.z));
+      if (box.isEmpty()) continue;
+      const at = box.getCenter(new THREE.Vector2()), size = box.getSize(new THREE.Vector2()), r = (size.x + size.y) * 0.25 * 0.92; // stones are rounded, so a little less than the box
+      if (r > 0.12 && !BLOCKERS.some((b) => Math.hypot(b.x - at.x, b.z - at.y) + r < b.r + 0.1)) block(at.x, at.y, r);
+    }
+  }
+
   /** Road lamps, one mesh each, because every lamp can be lit or dark by itself: see `lit` in world.ts. */
   lamps(lamps: Lamp[]) {
     const { geo, mat } = this.A.machines;
@@ -104,8 +120,9 @@ export class Dresser {
   }
 
   build(): THREE.Group {
+    this.stop(this.bag.get(this.A.stone) ?? {});
     const root = new THREE.Group();
-    for (const [k, b] of this.bag) for (const [n, list] of Object.entries(b)) root.add(instanced(k.geo[n], k.mat, list, { cell: k === this.caps ? 50 : 22 }));
+    for (const [k, b] of this.bag) for (const [n, list] of Object.entries(b)) { const g = instanced(k.geo[n], k.mat, list, { cell: k === this.caps ? 50 : 22 }); g.name = n; root.add(g); }
     if (this.single.length) root.add(...this.single);
     return root;
   }
