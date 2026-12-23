@@ -2,7 +2,8 @@ import { back } from '../ui/screens';
 import { BTN, type Pad } from './pad';
 
 // Moves through any open screen with a controller. A screen is an element with data-screen; its controls are ordinary buttons,
-// sliders, selects and tabindex=0 elements. `autofocus` marks where to start, `data-back` the control that B presses.
+// sliders, selects and tabindex=0 elements. `autofocus` marks where to start, `data-back` the control that B presses,
+// A screen that knows its own rows can answer `padstep` with preventDefault and move the focus itself.
 
 const CONTROLS = 'button, a[href], input:not([type=hidden]), select, summary, [tabindex="0"]';
 const FIRST = 380, AGAIN = 115; // ms before a held direction repeats, and between repeats
@@ -99,6 +100,10 @@ export class PadMenu {
     const e = this.at;
     if (!e) return;
     if (x && this.adjust(e, x)) return;
+    if (!e.dispatchEvent(new CustomEvent('padstep', { detail: [x, y], bubbles: true, cancelable: true }))) { // the screen moved by itself
+      if (document.activeElement !== e) this.select(document.activeElement as HTMLElement);
+      return;
+    }
     const from = e.getBoundingClientRect(), [fx, fy] = middle(from);
     let best: HTMLElement | undefined, cost = Infinity, round: HTMLElement | undefined, far = Infinity;
     for (const o of all) {
