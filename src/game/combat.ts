@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CombatFx, Surface } from '../world/combatfx';
+import { HOSTILE } from '../world/telegraph';
 import type { Health } from './health';
 
 // Who can be hit, what a blow does, and who hears about it. The hero, enemies and loot only meet here.
@@ -42,7 +43,7 @@ export interface Blow {
   dir?: THREE.Vector3;
   /** Speed in m/s given to a target of weight 1. */
   push?: number;
-  /** 1 is a light hit, 1.5 and up a heavy one. Sets the size of the effect and the pause. */
+  /** 1 is a light hit, 1.5 and up a heavy one, below 0.5 a burn or spark that does not pause the action. Sets the size of the effect and the pause. */
   power?: number;
 }
 
@@ -120,14 +121,17 @@ export class Combat {
       ...blow, target, lost, power, at, fatal: target.health.dead, dir: (blow.dir ?? away).clone().normalize(),
       shove: away.multiplyScalar((blow.push ?? 0) / target.weight),
     };
-    this.fx.impact(at, { dir: hit.dir, surface: target.surface, power, floor: target.pos.y });
+    this.fx.impact(at, { dir: hit.dir, surface: target.surface, tint: target.side === 'hero' ? HOSTILE : undefined, power, floor: target.pos.y });
     if (target.side === 'prop') this.pause(0.015);
-    else this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.045);
+    else if (hit.fatal || power >= 0.5) this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.045); // small burns must not make the game stutter
     target.hurt?.(hit);
     this.tell('hit', hit);
     if (hit.fatal) this.tell('death', hit);
     return hit;
   }
+
+  /** Shows that a blow slipped past `f`. */
+  slip(f: Fighter) { this.fx.slip(f.pos.clone().setY(f.pos.y + f.height * 0.5), f.pos.y); }
 
   /** Holds the action almost still for a moment, so a blow has weight. Several at once do not add up. */
   pause(seconds: number) { this.hold = Math.max(this.hold, seconds); }

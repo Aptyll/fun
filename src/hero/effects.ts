@@ -3,6 +3,19 @@ import { additive } from '../world/fx';
 import type { Pipeline } from '../render/pipeline';
 import { floorAt } from '../game/ground';
 
+/** Lets a material flash in the hostile colour. The returned value is the strength, 0 to 1. */
+export function struckFlash(m: THREE.Material) {
+  const flash = { value: 0 }, base = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => {
+    base.call(m, sh, r);
+    sh.uniforms.uStruck = flash;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uStruck;')
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.25, 0.16, 0.42), uStruck);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => `struck${key.call(m)}`;
+  return flash;
+}
+
 /** Ground burst for the slam: a hot ring, radial cracks and sparks thrown upward. */
 export class Impact {
   readonly group = new THREE.Group();

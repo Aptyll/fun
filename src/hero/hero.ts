@@ -7,7 +7,7 @@ import { Health } from '../game/health';
 import { HERO_BASE, Stats } from '../game/stats';
 import { AIRBORNE, ATTACKS, LEAP, TEMPO, WAIT } from './attacks';
 import { Cloth, type Capsule } from './cloth';
-import { EmberWave, Impact, SpiritFire } from './effects';
+import { EmberWave, Impact, SpiritFire, struckFlash } from './effects';
 import { SwordTrail } from '../world/combatfx';
 import { ease, stepLegs, strideLength, swingArms } from './gait';
 import { COMBO, GUARD, MOVES, REST, TRAIL, type Move } from './moves';
@@ -17,6 +17,7 @@ import { U } from '../render/material';
 
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const SAFE = 0.42; // clip seconds of a dodge in which blows pass through
 const SPEED = 5.6, SCALE = 1.06, STEP = 1 / 120;
 const buffer = (): Pose => new Float64Array(SIZE);
 
@@ -40,6 +41,7 @@ export class Hero implements Fighter {
   /** 0 to 1 while the edge is cutting; 0 through wind-up and recovery. */
   swing = 0;
   private sword: THREE.Mesh;
+  private body: THREE.Mesh;
   private cloth: Cloth[] = [];
   private clothBone: string[] = [];
   private solids: Record<string, Capsule & { from: [string, number, number, number]; to: [string, number, number, number] }> = {};
@@ -64,6 +66,8 @@ export class Hero implements Fighter {
   private clock = 0;
   private hurtAt = -99; private flinchAt = -99;
   private waves: EmberWave;
+  private struck: { value: number }; // body flash after a blow
+  private slipped = false; // a blow already passed through this dodge
   private combo = 0;
   private comboUntil = 0;
   private out = REST.slice();
@@ -77,6 +81,8 @@ export class Hero implements Fighter {
     combat.add(this);
     combat.on('hit', (h) => { if (h.from === this && h.target.side === 'enemy' && !h.echo && !this.down) this.health.heal(this.stats.now.healthOnHit); });
     combat.on('death', (h) => { if (h.target.side === 'enemy' && !this.down) this.health.heal(this.stats.now.healthOnKill); });
+    combat.on('evade', ({ target }) => { if (target === this && this.move === 'roll' && !this.slipped) { this.slipped = true; combat.slip(this); } });
+    this.struck = struckFlash(A.hero.mat);
     this.stats.watch(() => this.health.resize(this.stats.now.health));
     this.rig = new Rig(A.rig, SCALE);
     const src = A.hero.geo.body, g = new THREE.BufferGeometry();
@@ -84,7 +90,7 @@ export class Hero implements Fighter {
     for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, src.getAttribute(k));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(src.getAttribute('_joints').array), 4));
     g.setAttribute('skinWeight', src.getAttribute('_weights'));
-    const body = new THREE.SkinnedMesh(g, A.hero.mat);
+    const body = (this.body = new THREE.SkinnedMesh(g, A.hero.mat));
     body.bind(this.rig.skeleton, new THREE.Matrix4());
     this.sword = new THREE.Mesh(A.hero.geo.sword, A.hero.mat);
     this.sword.matrixAutoUpdate = false;
@@ -121,6 +127,12 @@ export class Hero implements Fighter {
     this.effects.add(this.trail.mesh, this.impact.group, this.fire.group, this.waves.mesh);
   }
 
+  /** The parts gear can change. src/loot/look.ts decides how. */
+  get outfit() {
+    const [cape, tailL, tailR, tabard] = this.cloth.map((c) => c.mesh);
+    return { cloth: [cape, tabard], plates: [this.body, tailL, tailR], blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; } };
+  }
+
   static floor(x: number, z: number) { return floorAt(x, z); }
 
   get armour() { return this.stats.now.armour; }
@@ -130,7 +142,7 @@ export class Hero implements Fighter {
   get doing() { return this.move; }
   /** 0 to 1 over a left and a right step. The left foot lands at 0, the right at a half. */
   get stride() { return this.phase; }
-  get safe() { return (this.move === 'roll' && this.moveT < 0.42) || this.move === 'rise'; }
+  get safe() { return (this.move === 'roll' && this.moveT < SAFE) || this.move === 'rise'; }
 
   /** 0 just after use, up to 1 when the move can be used again. */
   ready(m: Move) {
@@ -148,7 +160,8 @@ export class Hero implements Fighter {
     if (this.down) { if (m === 'rise') this.begin('rise'); return; }
     if (m === 'rise') return;
     if (m === 'hit' || m === 'fall') { this.begin(m); return; } // being struck interrupts anything
-    if (m !== 'attack' && (this.again[m] ?? 0) - this.clock > 0.25) return; // pressed far too early
+    // a press a little too early is remembered; for the dodge that is any time after its safe part
+    if (m !== 'attack' && (this.again[m] ?? 0) - this.clock > (m === 'roll' ? Math.max(0.25, this.wait('roll') - SAFE / TEMPO.roll!) : 0.25)) return;
     if (m === 'attack' && this.queued && this.queued.move !== 'attack') return; // holding attack must not push out an ability
     this.queued = { move: m, aim, far };
   }
@@ -174,6 +187,7 @@ export class Hero implements Fighter {
     this.lunge = 0;
     this.waves.clear();
     this.again = {};
+    this.struck.value = 0;
     this.hurtAt = this.flinchAt = -99;
     this.combo = this.phase = this.turn = this.alert = this.alertFor = 0;
     this.fade = 1;
@@ -206,6 +220,7 @@ export class Hero implements Fighter {
       if (m === 'leap') this.lunge = Math.min(LEAP.max, Math.max(LEAP.min, target ? d - 0.6 : far ?? 4)) - LEAP.own;
       else if (target && A.step) this.lunge = Math.min(A.step, Math.max(0, d - target.radius - A.reach * 0.6));
     }
+    this.slipped = false;
     this.move = m; this.moveT = 0; this.traveled = 0; this.queued = null;
     this.again[m] = this.clock + this.wait(m);
     this.alertFor = m === 'roll' ? this.alertFor : 4.5;
@@ -223,6 +238,7 @@ export class Hero implements Fighter {
 
   hurt(hit: Hit) {
     this.hurtAt = this.clock;
+    this.struck.value = hit.power > 1.4 ? 0.8 : 0.55; // seen on every blow, also when it does not break the swing
     if (hit.fatal) { this.shove.copy(hit.shove); this.begin('fall'); return; }
     if (this.airborne) return;
     // light blows do not break an attack, and a crowd cannot keep him reeling
@@ -254,6 +270,7 @@ export class Hero implements Fighter {
     // --- moves
     let M = this.move ? MOVES[this.move] : null;
     this.clock += dt;
+    this.struck.value = Math.max(0, this.struck.value - dt * 4.5);
     this.steer.copy(want);
     if (this.clock - this.hurtAt > 6 && !this.down) this.health.heal(this.health.max * 0.04 * dt); // out of danger, he slowly mends
     let was = this.moveT; // strikes fall between this and the new time
