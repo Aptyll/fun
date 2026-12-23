@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SOURCES, sounds } from '../audio/ambience/sources';
 import type { MapDef } from '../maps/map';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
@@ -33,6 +34,7 @@ export class World {
     const mood = this.sky.live;
     useLayout(map.layout);
     CRACKS.length = 0;
+    SOURCES.length = 0;
     forgetGrass();
     this.shine(this.sky);
     U.uEdgeDir.value.set(...(map.edgeFrom ?? [0.62, 0.42, -0.66]));
@@ -46,6 +48,7 @@ export class World {
     const [x, z, w, d] = map.sunRect;
     U.uSunRect.value.set(x, z, 1 / w, 1 / d);
     this.solid.add(buildTerrain(A, map.bounds, map.ground, map.skin?.dress?.ground), ...map.build(A));
+    for (const [x, , z] of map.fires ?? []) sounds('lamp', x, z);
     const reach = map.lampReach, at = [...map.lamps.map((l) => lampHead(l, reach)), ...(map.fires ?? []).map(([x, y, z]) => new THREE.Vector3(x, heightAt(x, z) + y, z))];
     this.glow = buildFx(pipe, [...at, ...(map.lanterns ?? []).map((l) => lampHead(l, reach))], map.pools, mood.glimmer);
     this.glow.add((this.rain = buildRain(pipe)));
