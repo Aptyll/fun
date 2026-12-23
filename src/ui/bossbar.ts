@@ -1,5 +1,6 @@
 import type { Balance } from '../game/balance';
 import type { Health } from '../game/health';
+import { addStyle } from './dom';
 
 const CSS = `
 #boss { position: fixed; left: 50%; top: 30px; width: min(440px, 62vw); transform: translateX(-50%); opacity: 0; transition: opacity .8s; pointer-events: none; text-align: center; color: #f6e6d0; font: 500 17px/1.3 Alegreya, Georgia, serif; letter-spacing: .08em; text-shadow: 0 1px 6px #000c; }
@@ -12,7 +13,7 @@ const CSS = `
 #boss .steady.near u { background: linear-gradient(90deg, #e09a2c, #ffe7a6); }
 #boss .steady.open u { background: linear-gradient(#fff0c2, #ffcf5e); }
 #boss b { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #1a1119; }
-#says { position: fixed; left: 50%; bottom: 17%; transform: translateX(-50%); max-width: 84vw; opacity: 0; transition: opacity .5s; pointer-events: none; text-align: center; color: #fbeedb; font: italic 500 22px/1.35 Alegreya, Georgia, serif; text-shadow: 0 1px 3px #000, 0 2px 12px #000c; }
+#says { position: fixed; left: 50%; top: 84px; /* under the bar: lower down it would lie over warnings on the ground */ transform: translateX(-50%); max-width: 84vw; opacity: 0; transition: opacity .5s; pointer-events: none; text-align: center; color: #fbeedb; font: italic 500 21px/1.3 Alegreya, Georgia, serif; text-shadow: 0 1px 3px #000, 0 2px 12px #000c; }
 `;
 
 /** A boss's name and health, on screen only while the fight lasts, and the few words it speaks. */
@@ -28,8 +29,7 @@ export class BossBar {
   private until = 0;
 
   constructor(name: string, private health: Health, parts: number[], private balance?: Balance) {
-    const style = document.createElement('style');
-    style.textContent = CSS;
+    const style = addStyle(CSS);
     this.root.id = 'boss'; this.words.id = 'says';
     this.words.setAttribute('role', 'status');
     this.root.innerHTML = `<div></div><div class="bar"><div class="in"><i></i><i></i>${parts.map((p) => `<b style="left:${p * 100}%"></b>`).join('')}</div></div>${balance ? '<div class="steady"><u></u></div>' : ''}`;
@@ -39,7 +39,7 @@ export class BossBar {
     this.root.setAttribute('aria-hidden', 'true');
     this.fills = [...this.root.querySelectorAll('i')];
     this.steady = this.root.querySelector('.steady');
-    document.body.append(style, this.root, this.words);
+    document.body.append(this.root, this.words);
     this.dispose = () => { style.remove(); this.root.remove(); this.words.remove(); };
   }
   dispose: () => void;

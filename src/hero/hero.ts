@@ -20,12 +20,15 @@ import { FallingStar, STAR } from './fallingstar';
 import { FormPlay } from './formplay';
 import { Forms } from './forms';
 import { ease, standing, stepLegs, strideLength, swingArms } from './gait';
+import { Heart } from './heart';
+import { HeartFx } from './heartfx';
+import { Meetings } from './meetings';
 import { MOVES, REST, type Move } from './moves';
 import { LEFTY } from '../classes/who';
 import { AT, mirror, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
 import { CLIPS, styleFor } from './styles';
-import { U } from '../render/material';
+import { twin, U } from '../render/material';
 import { Payback } from './payback';
 import { Touches } from './touch';
 import { Worn, type Sheet } from './worn';
@@ -86,13 +89,19 @@ export class Hero implements Fighter {
   private coast = new THREE.Vector3();
   private steer = new THREE.Vector3(); // direction asked for this frame, known even while an attack roots him
   private lunge = 0; // metres an attack still closes before it lands, or a leap still flies
-  private again: Partial<Record<Move, number>> = {}; // moment on `clock` when each move may start again
+  private again: Partial<Record<Move, number>> = {}; // moment on `clock` when each move is fully rested
+  private onKeys = new Set<Move>(); // the abilities on the keys
   private clock = 0;
   private hurtAt = -99; private flinchAt = -99;
   private waves: EmberWave;
   private play: FormPlay;
   /** What abilities leave on enemies and set off. */
   readonly touches: Touches;
+  /** The passives. */
+  readonly heart: Heart;
+  private signs: HeartFx;
+  /** What happens when two abilities meet. */
+  readonly meetings: Meetings;
   /** What the class being played adds, when it does more than swing a blade. */
   readonly craft: Craft | undefined;
   private guard: EmberGuard;
@@ -115,6 +124,7 @@ export class Hero implements Fighter {
   private free = 1; // share of his speed that nothing blocks
   private carry = 0; // how much the arms and blade are in their running pose; it follows the legs a little late
   private fresh = true;
+  private steel: [THREE.Material, THREE.Material]; // the hero's own paint, and the copy for sword and cloth
   private a = buffer(); private b = buffer(); private last = buffer(); private lastAt = new THREE.Vector3(); private lastTurn = 0; private lastTrail = 0;
 
   constructor(A: Assets, pipe: Pipeline, private combat: Combat) {
@@ -137,10 +147,15 @@ export class Hero implements Fighter {
       m.bind(this.rig.skeleton, new THREE.Matrix4());
       m.castShadow = m.receiveShadow = true;
       m.frustumCulled = false;
+      m.boundingSphere = new THREE.Sphere(); // only sorts it; left out, three measures every bent point in the first frame, which takes 20 ms
       return m;
     };
     const body = skinned(A.hero.geo.body, A.hero.mat), plates = skinned(A.hero.geo.plates, A.hero.mat);
-    this.sword = new THREE.Mesh(A.hero.geo.sword, A.hero.mat);
+    // sword and cloth are rigid to three and the body is not: with one material between them it would look up the shader twice in every frame
+    const steel = twin(A.hero.mat);
+    Object.defineProperty(steel, 'version', { get: () => A.hero.mat.version, set: () => {} }); // a call to renew the one renews both
+    this.steel = [A.hero.mat, steel];
+    this.sword = new THREE.Mesh(A.hero.geo.sword, steel);
     this.sword.matrixAutoUpdate = false;
     this.sword.castShadow = this.sword.receiveShadow = true;
     this.sword.frustumCulled = false;
@@ -170,7 +185,7 @@ export class Hero implements Fighter {
       const t = tune[name as keyof typeof tune];
       return { bone: c.bone, cloth: new Cloth(geo, mat, c.cols, c.rows, c.rest, this.rig.joints[c.bone].rest, SCALE, { hold: [...t.hold], wind: t.wind, solids: [...t.solids] }) };
     };
-    const sheets = Object.fromEntries(Object.keys(tune).map((name) => [name, sheet(name, A.hero.geo[name], A.hero.mat, A.rig.cloth[name])]));
+    const sheets = Object.fromEntries(Object.keys(tune).map((name) => [name, sheet(name, A.hero.geo[name], steel, A.rig.cloth[name])]));
     for (const { cloth } of Object.values(sheets)) this.root.add(cloth.mesh);
     this.worn = new Worn(pipe, this.root, this.rig, { plates, sheets }, { body: skinned, sheet, treat: (m) => { struckFlash(m, this.struck); } });
     this.trail = new SwordTrail(pipe);
@@ -190,16 +205,24 @@ export class Hero implements Fighter {
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
     this.touches = new Touches(this, combat);
     new Payback(this, combat);
+    if (!new URLSearchParams(location.search).has('build')) this.touches.chosen = { touch: (m) => this.forms.touch(m as Move), follow: (m) => this.forms.follow(m as Move), has: (id) => this.forms.has(id) };
+    this.heart = new Heart(this, combat);
+    this.signs = new HeartFx(pipe, this);
+    this.effects.add(this.signs.mesh);
+    this.meetings = new Meetings(this, combat);
     this.craft = CLASS.craft?.(pipe, this, combat, A.hero);
     if (this.craft) this.effects.add(this.craft.group);
+    this.onKeys = new Set(this.forms.list.map((a) => a.move));
     this.forms.watch((opened) => {
       this.grow();
+      for (const { move: m } of this.forms.list) if (!this.onKeys.has(m)) this.again[m] = Math.max(this.again[m] ?? 0, this.clock + this.wait(m) * this.forms.uses(m)); // new on its key: swapping in a fight gains nothing
+      this.onKeys = new Set(this.forms.list.map((a) => a.move));
       if (opened && !this.down) { this.play.flare(); this.health.heal(this.health.max); } // a new level makes whole again
     });
   }
 
   /** The parts gear can change. src/loot/look.ts decides how. */
-  get outfit() { return { worn: this.worn, blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { this.sword.geometry = geo; this.sword.material = mat; this.craft?.hold?.(geo, mat); } }; }
+  get outfit() { return { worn: this.worn, blade: (geo: THREE.BufferGeometry, mat: THREE.Material) => { const [own, steel] = this.steel; this.sword.geometry = geo; this.sword.material = mat === own ? steel : mat; this.craft?.hold?.(geo, mat); } }; }
 
   /** The strength that comes with the level. */
   private grow() {
@@ -241,17 +264,21 @@ export class Hero implements Fighter {
   /** Seconds between two uses of a move. */
   lasts(m: Move) { return this.wait(m); }
   /** Whether there is energy for a move. */
-  affords(m: Move) { return this.gratis(m) || this.energy.enough(m); }
+  affords(m: Move) { return this.gratis(m) || this.energy.enough(m) || this.heart.affords(m); }
   /** The second of two leaps is part of the first. */
   private gratis(m: Move) { return (m === 'leap' && this.play.encore) || !!this.craft?.free?.(m); }
 
   /** Brings every ability back this much sooner, or every other one. */
   hasten(seconds: number, but?: Move) { for (const { move: m } of this.forms.list) if (m !== 'roll' && m !== but && this.again[m]) this.again[m] -= seconds; }
   /** Makes a move usable again at once. */
-  renew(m: Move) { this.again[m] = this.clock; }
+  renew(m: Move) { this.again[m] = Math.min(this.again[m] ?? 0, this.clock + this.wait(m) * (this.forms.uses(m) - 1)); }
+  /** 0 to 1 on the way to one more use, or 1 when it has them all. */
+  regrows(m: Move) { const wait = this.wait(m), left = (this.again[m] ?? 0) - this.clock; return wait && left > 0 ? 1 - ((left / wait) % 1 || 1) : 1; }
+  /** How often a move can be used right now, one after the other. */
+  stock(m: Move) { const n = this.forms.uses(m), wait = this.wait(m); return wait ? Math.max(0, Math.min(n, n + Math.floor((this.clock - (this.again[m] ?? 0)) / wait + 1e-6))) : n; }
 
   /** Seconds until a move may start again; zero or less when it may. */
-  private left(m: Move) { return m === 'leap' && this.play.encore ? 0 : (this.again[m] ?? 0) - this.clock; }
+  private left(m: Move) { return m === 'leap' && this.play.encore ? 0 : (this.again[m] ?? 0) - this.clock - this.wait(m) * (this.forms.uses(m) - 1); }
 
   private wait(m: Move) { return m === 'roll' ? this.stats.now.dodgeWait : (WAIT[m] ?? 0) / Math.max(0.1, this.stats.now.haste); }
 
@@ -293,7 +320,7 @@ export class Hero implements Fighter {
     this.lunge = 0;
     this.waves.clear();
     this.play.clear();
-    this.guard.clear(); this.star.clear(); this.craft?.clear(); this.touches.clear();
+    this.guard.clear(); this.star.clear(); this.craft?.clear(); this.touches.clear(); this.heart.clear(); this.signs.clear(); this.meetings.clear();
     this.again = {};
     this.energy.fill();
     this.struck.value = 0;
@@ -346,8 +373,9 @@ export class Hero implements Fighter {
     }
     this.slipped = false;
     this.move = m; this.moveT = 0; this.traveled = 0; this.queued = null;
-    this.energy.spend(m, this.gratis(m));
-    this.again[m] = this.clock + this.wait(m);
+    const second = this.gratis(m), rested = this.again[m] ?? 0; // such a use belongs to the one before, and was paid with it
+    this.energy.spend(m, second || this.heart.begin(m));
+    this.again[m] = second ? Math.max(rested, this.clock + this.wait(m)) : Math.max(rested, this.clock) + this.wait(m);
     this.play.begin(m);
     const tone = this.play.show.edge(m), look = TRAILS[this.style.trail];
     this.trail.restyle(tone ? { ...look, edge: tone } : look);
@@ -371,6 +399,7 @@ export class Hero implements Fighter {
     this.hurtAt = this.clock;
     this.struck.value = (hit.power > 1.4 ? 0.8 : 0.55) * (settings.calm ? 0.4 : 1); // seen on every blow, also when it does not break the swing
     if (hit.fatal) { this.shove.copy(hit.shove); this.begin('fall'); return; }
+    if (this.heart.steady) return;
     if (this.airborne || (this.move && ATTACKS[this.move]?.firm && this.moveT < CLIPS[this.move].strikes![0])) return;
     // light blows do not break an attack, and a crowd cannot keep him reeling
     const heavy = hit.power > 1.4;
@@ -532,6 +561,9 @@ export class Hero implements Fighter {
     this.guard.update(dt);
     this.star.update(dt, t);
     this.touches.update(dt);
+    this.heart.update(dt);
+    this.signs.update(dt, this.down ? null : this.heart.signs);
+    this.meetings.update(dt);
     this.craft?.update(dt, t);
     for (const s of M?.strikes ?? []) if (this.moveT >= s && was < s) {
       this.land(this.move!, t);

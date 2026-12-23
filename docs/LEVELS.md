@@ -5,8 +5,8 @@ All numbers: `src/game/levels.ts`. Walks: `src/game/walk.ts`. Packs on later wal
 
 ## What a level gives
 
-Every level adds 2% health and damage and makes the hero whole. Levels 2, 4, 6, 7, 8 and 9 bring a form for one ability, level 3 the guard and level 5 the
-call (`GIFTS`). What abilities gain beyond that belongs to the ability system, which is being redesigned.
+Every level adds 2% health and damage, makes the hero whole, and brings a spark or an ability (`LEARNED`): the guard at 3, the call at 5, and at 10, 13, 16, 19 and
+22 a second ability for one of the keys. What sparks do is in `ABILITIES.md`.
 
 ## Where 20 hours come from
 

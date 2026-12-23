@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cards, changing, roaming } from '../world/cards';
 import { Marks } from '../world/marks';
 import type { Enemy } from './enemy';
 
@@ -6,9 +7,9 @@ const MAX = 32;
 
 /** A thin health bar over each enemy that has been hurt, gone when it falls or recovers. Below it, for the big ones, a gold line: how close their balance is to breaking. See docs/HUD.md. */
 export class Bars {
-  private geo = new THREE.InstancedBufferGeometry();
-  private at = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage); // top of the enemy, width
-  private fill = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage); // health now, health a moment ago, balance worn off (below 0: none), whether it stands open
+  private at = changing(MAX); // top of the enemy, width
+  private fill = changing(MAX); // health now, health a moment ago, balance worn off (below 0: none), whether it stands open
+  private geo = cards({ aAt: this.at, aFill: this.fill });
   private mesh: THREE.Mesh;
   private late = new WeakMap<Enemy, number>();
 
@@ -16,12 +17,7 @@ export class Bars {
 
   constructor(scene: THREE.Object3D) {
     this.marks = new Marks(scene);
-    const q = new THREE.PlaneGeometry(1, 1);
-    this.geo.index = q.index;
-    this.geo.setAttribute('position', q.getAttribute('position'));
-    this.geo.setAttribute('aAt', this.at);
-    this.geo.setAttribute('aFill', this.fill);
-    this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({
+    this.mesh = roaming(this.geo, new THREE.ShaderMaterial({
       vertexShader: /* glsl */ `attribute vec4 aAt; attribute vec4 aFill; varying vec2 vQ; varying vec4 vF; varying float vW; void main(){ vQ = vec2(position.x+0.5, 0.115-(0.5-position.y)*0.177); vF = aFill; vW = aAt.w;
         vec4 v = viewMatrix*vec4(aAt.xyz,1.0); v.xy += vec2(position.x*aAt.w, vQ.y-0.0575); gl_Position = projectionMatrix*v; }`,
       fragmentShader: /* glsl */ `varying vec2 vQ; varying vec4 vF; varying float vW; void main(){
@@ -36,7 +32,6 @@ export class Bars {
         gl_FragColor = vec4(c, 0.55+0.40*in_); }`,
       transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
     }));
-    this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 9;
     this.mesh.visible = false;
     scene.add(this.mesh);

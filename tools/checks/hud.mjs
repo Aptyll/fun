@@ -1,5 +1,15 @@
 // The on-screen display, energy and levels. Each check runs inside the page: see combat.mjs for the rules it has to keep.
 export default {
+  'the line about a new ability is one line at the bottom, not a column over the hero': async () => {
+    const note = document.querySelector('#newability'), was = [note.className, note.innerHTML];
+    note.innerHTML = '<span>Choose how an ability grows</span> <span class="ui-key">K</span>';
+    note.className = 'fresh on';
+    document.body.append(Object.assign(document.createElement('div'), { className: 'news', id: 'a-mark' })); // what stands over people with something to say
+    const { offsetWidth: w, offsetHeight: h, className } = note;
+    document.querySelector('#a-mark').remove();
+    [note.className, note.innerHTML] = was;
+    if (w < 150 || h > 80) return `With the classes "${className}" it is ${w} by ${h}`;
+  },
   'abilities cost energy, the dodge does not, and without energy nothing happens': () => {
     const { hero, THREE } = fun, still = new THREE.Vector3(), { spawn } = places.world.map;
     hero.place(spawn.x, spawn.z, 0);
@@ -41,8 +51,8 @@ export default {
     for (const [kind, got] of other) if (got < none + 3) return `A ${kind} brought ${(got - none).toFixed(1)}`;
     if (Math.abs(three - one) > 0.5) return `Hitting three at once brought ${three.toFixed(1)}, hitting one ${one.toFixed(1)}`;
   },
-  'the first nine levels each bring something, and the count matches what has opened': () => {
-    const { Forms } = { Forms: fun.hero.forms.constructor }, f = new Forms(fun.hero.forms.list), sum = () => f.spare;
+  'every level brings something, and the count matches what has opened': () => {
+    const { Forms } = { Forms: fun.hero.forms.constructor }, f = new Forms(fun.hero.forms.all), sum = () => f.sparks, second = [10, 13, 16, 19, 22];
     let last = 1, had = sum(), knew = ['guard', 'star'].filter((m) => f.knows(m)).length;
     if (f.level !== 1) return `A new hero is level ${f.level}`;
     for (let i = 0; i < 9000 && f.experience; i++) {
@@ -50,7 +60,7 @@ export default {
       if (before.have < 0 || before.have >= before.need) return `${before.have} of ${before.need} at level ${f.level}`;
       f.learn(20 + f.total * 0.002);
       const knows = ['guard', 'star'].filter((m) => f.knows(m)).length;
-      if (f.level > last && f.level < 10 && sum() === had && knows === knew) return `Level ${f.level} brought nothing`;
+      if (f.level > last && sum() === had && knows === knew && !second.includes(f.level)) return `Level ${f.level} brought nothing`;
       if (f.level === last && (sum() !== had || knows !== knew)) return `Something came in the middle of level ${last}`;
       if (f.knows('guard') !== (f.level >= at)) return `The guard is announced for level ${at} but came at another`;
       last = f.level; had = sum(); knew = knows;

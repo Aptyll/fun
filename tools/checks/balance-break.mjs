@@ -48,7 +48,7 @@ export default {
   'every boss breaks, stands open for about three seconds, and not again right after': async () => {
     const { boss, hero, fight, combat, warnings, fall, THREE } = fun, still = new THREE.Vector3(), start = places.world.map.id, wrong = [];
     let t = 5000;
-    for (const [map, off] of [['autumn', 3.6], ['moonwater', 3], ['reach', 3.6], ['glasswood', 3.6]]) {
+    for (const [map, off] of [['autumn', 3.6], ['bellfrost', 3.4], ['moonwater', 3], ['reach', 3.6], ['glasswood', 3.6]]) {
       if (places.world.map.id !== map) await fun.travel(map);
       if (!boss.now) await boss.load();
       const b = boss.now, run = (seconds, until = () => false) => {

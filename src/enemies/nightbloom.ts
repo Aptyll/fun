@@ -6,7 +6,7 @@ import { Feet, type Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const NIGHTBLOOM: Nature = {
-  kind: 'nightbloom', surface: 'petal', health: 105, damage: 18, radius: 0.65, height: 1.5, weight: 3.5, scale: 1.25, nimble: 5, turning: 4, menace: 0.42, balance: { size: 4, opens: 1.9, gain: 1 },
+  kind: 'nightbloom', surface: 'petal', health: 105, damage: 21, radius: 0.65, height: 1.5, weight: 3.5, scale: 1.25, nimble: 5, turning: 4, menace: 0.42, balance: { size: 4, opens: 1.9, gain: 1 },
 };
 
 const OPEN = 0.85, GAP = 1.05; // seconds to unfold, and between rings
@@ -123,7 +123,7 @@ export class Nightbloom extends Enemy {
     const { hero, fight, time } = this.arena;
     for (const r of this.rings) if (!r.hit && Math.abs(hero.pos.y - this.pos.y) < 0.8 && r.warning.covers(hero.pos, 0) && !hero.safe) {
       r.hit = true;
-      fight.strike(hero, { from: this, kind: 'ring', damage: this.damage * 0.35, push: 4, power: 1.1 });
+      fight.strike(hero, { from: this, kind: 'ring', damage: this.damage * 0.3, push: 4, power: 1.1 });
     }
     this.rings = this.rings.filter((r) => time < r.end);
   }

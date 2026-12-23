@@ -6,7 +6,7 @@ import { Feet, type Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
 
 export const FLOEGUARD: Nature = {
-  kind: 'floeguard', surface: 'ice', health: 135, damage: 32, radius: 0.85, height: 2.1, weight: 4.5, scale: 1.12, nimble: 3.5, turning: 1.9, menace: 0.55, balance: { size: 5.5, opens: 2, gain: 1 },
+  kind: 'floeguard', surface: 'ice', health: 135, damage: 42, radius: 0.85, height: 2.1, weight: 4.5, scale: 1.12, nimble: 3.5, turning: 1.9, menace: 0.55, balance: { size: 5.5, opens: 2, gain: 1 },
 };
 
 const COVER = 1.15; // half the angle its shield covers, in radians

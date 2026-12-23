@@ -21,7 +21,7 @@ It wakes when the hero comes within 9 m. Four mooring posts stand round the grou
 - Every blow is marked on the ground first, and each has a sound of its own. The shortest warning is 0.78 s, the pincer in part 3.
 - One blow can't carry it past the end of a part. Each part that ends gives the hero 30 health.
 - If the hero falls or walks away it returns to its post, mends and sets the posts up again.
-- Freed, it stays at its mooring, saved with the other finds as `boss/harbour`. It drops six items of level 5, one of them legendary.
+- Freed, it stays at its mooring, saved with the other finds as `boss/harbour`. It drops six items of level 9, one of them legendary.
 
 How it differs: the Gatewarden is about dodging and hammer blows, the Snuffer about keeping lamps lit. This one is about where you stand.
 
@@ -38,3 +38,7 @@ Its sounds are made in `tools/sounds/harbour.py` and connected in `src/boss/soun
 
   In level 3 magic gear it won 6 of 6 at skill 1, in about 170 s, hit only by whirlwinds. At skill 0.75 it won 3 of 7, and lost the last three with 20, 20 and 1% of the boss left.
   In level 3 rare gear it won 3 of 3 at 0.75, in about 70 s. So every blow can be dodged, and a player who misses one in four falls more often than not. Few runs, so read them as rough.
+
+## What it says
+The people of Sailrest fled the mist in one of its ships, the wind took it, and the rope broke. Lines are `LINES` in `tuning.ts`; the first meeting and its freeing are scenes,
+each once per saved game, in `src/boss/story/harbour.ts`. How that works: docs/BOSS.md.
