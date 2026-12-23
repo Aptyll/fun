@@ -35,8 +35,18 @@ const load = async () => {
 };
 const go = (...a) => page.evaluate((a) => window.go(...a), a);
 /** Walks through points and complains when one cannot be reached. */
-const walk = async (...pts) => { for (const [x, z, stop = 0.5] of pts) if (!(await go(14, x, z, { stop }))) ok(`can walk to ${x.toFixed(1)}, ${z.toFixed(1)}`, false, await at()); };
-const at = () => page.evaluate(() => { const { x, z } = window.fun.hero.pos; return [+x.toFixed(1), +z.toFixed(1)]; });
+const walk = async (...pts) => { for (const [x, z, stop = 0.5] of pts) if (!(await go(14, x, z, { stop }))) ok(`can walk to ${x.toFixed(1)}, ${z.toFixed(1)}`, false, await spot()); };
+/** Walks wherever the guiding light points, until a bubble offers `word`. */
+const follow = (word) => page.evaluate((word) => {
+  const { hero, quests } = window.fun, bubble = document.querySelector('#talk'), light = quests.sparks.guide;
+  for (let i = 0; i < 60 * 30; i++) {
+    if (bubble.classList.contains('on') && bubble.textContent.includes(word)) return true;
+    const { x, z } = light.position;
+    if (light.visible && Math.hypot(x - hero.pos.x, z - hero.pos.z) > 0.3) window.go(1 / 30, x, z, { stop: 0.3 }); else window.go(1 / 30);
+  }
+  return false;
+}, word);
+const spot = () => page.evaluate(() => { const { x, z } = window.fun.hero.pos; return [+x.toFixed(1), +z.toFixed(1)]; });
 const bubble = () => page.evaluate(() => { const b = document.querySelector('#talk'); return b.classList.contains('on') ? b.textContent : ''; });
 const quest = (id) => page.evaluate((id) => ({ ...window.fun.quests.log.of(id) }), id);
 const stats = () => page.evaluate(() => ({ ...window.fun.hero.stats.now, now: window.fun.hero.health.current }));
@@ -85,24 +95,19 @@ const PLAYS = {
     await press(); await go(0.3); await picture('1-asked', 0.75);
     const said = [await bubble(), ...await listen()];
     ok('the gardener asks', said.length === 3 && (await quest('water')).step === 1, [said, await quest('water')]);
-    await walk(at(-7.6, -0.9)); await go(0.2);
-    ok('the lily gate offers itself', (await bubble()).includes('Turn the wheel'), await bubble());
-    await press(); await go(1.0); await picture('2-wrong', 0.8); await go(1);
-    ok('the wrong gate shuts again', (await quest('water')).found.length === 0 && (await bubble()).includes('Lowest first'), [await quest('water'), await bubble()]);
-    await walk(at(-9, 1.5), at(-9, 5), at(-9, 10.8), at(-12, 13.6), at(-16.4, 13.9)); await go(0.2); await picture('3-lowest', 0.8);
-    await press(); await go(3.1); await picture('4-open', 0.9);
-    ok('the lowest gate opens', (await quest('water')).found.length === 1, await quest('water'));
-    await walk(at(-12, 13.6), at(-9, 10.8), at(-9, 5), at(-9, 1), at(-16.6, -1.2)); await go(0.2); await picture('5-canal', 0.8);
-    await press(); await go(3.1); await picture('6-canal-open', 0.9);
-    ok('the canal gate opens', (await quest('water')).found.length === 2, await quest('water'));
-    await walk(at(-7.6, -0.9)); await go(0.2); await press(); await go(3.1); await picture('7-lilies', 0.9);
-    ok('the last gate opens', (await quest('water')).step === 2, await quest('water'));
-    await walk([hx + 1.6, hz + 0.8]);
+    await go(1); await picture('2-light', 0.8);
+    for (const [n, name] of [[1, '3-first'], [2, '4-second'], [3, '5-third']]) {
+      ok(`the light leads to gate ${n}`, await follow('Turn the wheel'), await spot());
+      await go(0.2); await press(); await go(3.1); await picture(name, 0.9);
+      ok(`gate ${n} opens`, (await quest('water')).found.length === n, await quest('water'));
+    }
+    await go(6); // until she has finished calling
+    ok('the light leads back', await follow('Hester'), await spot());
     const before = (await stats()).healthOnKill ?? 0, told = await listen();
     ok('the thanks and the reward', (await quest('water')).step === 3 && (await stats()).healthOnKill === before + 3, [told, await quest('water'), await stats()]);
     await load(); await go(0.5);
     ok('it is all still there next time', (await quest('water')).step === 3 && (await stats()).healthOnKill === before + 3, await quest('water'));
-    await walk(at(0, 0), at(-9, 0.2)); await picture('8-later', 1.3);
+    await walk(at(0, 0), at(-9, 0.2)); await picture('6-later', 1.3);
   },
   async reach() {
     await go(0.5);
@@ -111,8 +116,8 @@ const PLAYS = {
     await press(); await go(0.3); await picture('1-asked', 0.9);
     const said = [await bubble(), ...await listen()];
     ok('the little captain asks', said.length === 3 && (await quest('ship')).step === 1, [said, await quest('ship')]);
-    await walk([-20, 3.8], [-27.4, 4.4], [-33, 1.2]); await go(1); await picture('2-footprints', 0.8);
-    await walk([-41.4, -3.6], [-44.6, -11.4], [-44, -13.2]); await go(0.2); await picture('3-fan', 0.8);
+    await walk([-20, 3.8]); await go(1); await picture('2-footprints', 0.8);
+    await walk([-27.4, 4.4], [-33, 1.2], [-41.4, -3.6], [-44.6, -11.4], [-44, -13.2]); await go(0.2); await picture('3-fan', 0.8);
     ok('the fan offers itself', (await bubble()).includes('Lift the fan'), await bubble());
     await press(); await go(0.5);
     const slow = (await stats()).moveSpeed;
@@ -121,7 +126,7 @@ const PLAYS = {
     await press();
     await walk([-44.6, -11.4], [-41.4, -3.6]); await picture('4-carried', 0.8);
     await walk([-33, 1.2], [-27.4, 4.8]); await go(0.4);
-    ok('it goes onto the launch', (await quest('ship')).found.length === 1, [await quest('ship'), await at()]);
+    ok('it goes onto the launch', (await quest('ship')).found.length === 1, [await quest('ship'), await spot()]);
     await walk([-29.6, 5.4], [-32.6, 8.6], [-33.8, 10]); await go(0.2); await picture('5-sail', 0.8);
     await press(); await walk([-32.6, 8.6]); await picture('6-sail-carried', 0.8); await walk([-28.6, 7.6]); await go(0.4);
     ok('the launch is whole', (await quest('ship')).step === 2, await quest('ship'));
