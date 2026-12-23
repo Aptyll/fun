@@ -77,7 +77,7 @@ export class Enemies {
     for (const e of this.all) e.dispose();
     this.all = []; this.standing = []; this.fights = [];
     this.hazards.clear();
-    this.heat = 0;
+    this.heat = 0; this.lastTurn = -1e9;
   }
 
   private fill(plan: Encounter, level: number): Fight {
