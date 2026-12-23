@@ -80,7 +80,7 @@ export class Yard {
     this.wide = show.wide ?? 1;
   }
 
-  private begin() { this.t = this.act = this.blow = this.resting = 0; for (const { move } of this.hero.forms.list) this.hero.renew(move); this.hero.health.heal(1e9); this.hero.energy.fill(); }
+  private begin() { this.t = this.act = this.blow = this.resting = 0; this.hero.douse(); for (const { move } of this.hero.forms.list) this.hero.renew(move); this.hero.health.heal(1e9); this.hero.energy.fill(); }
 
   private at(ahead: number, side: number) {
     const { x, z, heading: h } = this.mark;

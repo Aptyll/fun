@@ -240,6 +240,8 @@ export class Hero implements Fighter {
 
   /** Brings every ability back this much sooner, or every other one. */
   hasten(seconds: number, but?: Move) { for (const { move: m } of this.forms.list) if (m !== 'roll' && m !== but && this.again[m]) this.again[m] -= seconds; }
+  /** Puts out every watchfire he has set down. */
+  douse() { this.watch.clear(); }
   /** Makes a move usable again at once. */
   renew(m: Move) { this.again[m] = Math.min(this.again[m] ?? 0, this.clock + this.wait(m) * (this.forms.uses(m) - 1)); }
   /** 0 to 1 on the way to one more use, or 1 when it has them all. */
