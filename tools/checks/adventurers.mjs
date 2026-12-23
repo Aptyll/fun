@@ -40,9 +40,10 @@ export default {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     light(); wait(8);
     if (said.length !== 4 || !said[3].includes('still lit')) return `After the lamp: ${said.slice(3)}`;
-    social.actions(t); t.attend(false); wait(50);
+    let fights = false;
+    social.actions(t); t.attend(false); wait(50, () => { fights ||= fun.fight.fighters.has(t); }); // by the end he may have walked out of the map
     if (t.bound || t.holds) return 'He still sits there';
-    if (!fun.fight.fighters.has(t)) return 'On his feet he has no part in fights';
+    if (!fights) return 'On his feet he has no part in fights';
   }),
   'the others come one by one, ten quiet minutes after the lamp': folk(async ({ A, begin, wait }) => {
     await begin(true, 590, 3);
