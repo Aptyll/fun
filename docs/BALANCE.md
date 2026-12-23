@@ -43,6 +43,15 @@ A weak player, who answers one warning in three and never learns, falls about 19
 about once in the pillar plaza. That is the price of a difficult game; lower `harm`, `bossHarm` or the Gatewarden's `DAMAGE` if real beginners give up there.
 The Thirsty Heron is measured by its own test player, this tool's player does not climb out of its flood.
 
+### Weapons, level 1 to 30
+Damage a second against one enemy that stands still, a common weapon, no other gear. A weapon's own damage and speed are `times` in `src/loot/items.ts`, so they
+multiply everything else. As `more` they were added to the level bonus and slow weapons fell behind: the cleaver from 94% of the greatsword to 85%.
+
+| | Greatsword | Cleaver | Longblade | Longbow | Shortbow | Greatbow |
+| --- | --- | --- | --- | --- | --- | --- |
+| Level 1 | 54 | 51 | 56 | 74 | 73 | 74 |
+| Level 30 | 84 | 81 | 89 | 103 | 100 | 105 |
+
 ### With balance that breaks, 2026-12-23, 08:15 UTC
 Amber Cliffs again, after bosses and big enemies could be broken open (`docs/BALANCE-BREAK.md`), groups grew, wounds stayed after a fall, and the hero had the new abilities.
 Falls on the whole way, Gatewarden included:

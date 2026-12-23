@@ -99,15 +99,6 @@ const BRIDGE_COLOR = `{
   diffuseColor.rgb *= mix(vec3(0.70,0.66,0.70), vec3(1.10,1.02,0.94), smoothstep(0.32, 0.68, n1.r*0.7 + n2.g*0.3))*(0.84 + 0.32*n2.r);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30,0.20,0.13), 0.45*smoothstep(0.52, 0.72, n1.g*0.65 + n2.b*0.35));
 }`;
-/** Turns the hero's slanted eyes level and rounds them, as far as `uEyes.w` says. */
-const GENTLE = /* glsl */ `{
-  vec3 eye = vec3(sign(transformed.x)*uEyes.x, uEyes.yz); vec2 q = transformed.xy - eye.xy;
-  if (uEyes.w > 0.0 && dot(q, q) < 0.0121 && transformed.z > eye.z - 0.08) {
-    float a = -0.62*uEyes.w*sign(transformed.x), c = cos(a), s = sin(a);
-    q = vec2(c*q.x - s*q.y, s*q.x + c*q.y)*vec2(1.0 - 0.14*uEyes.w, 1.0 + 0.38*uEyes.w);
-    transformed.xy = eye.xy + q;
-  }
-}`;
 /** The middle of the teleporter burns lower than its rings: with all its lights on one spot it was a white hole, brighter than the hero stepping out of it. */
 const PAD = /* glsl */ `{
   float mid = 1.0 - smoothstep(0.5, 2.0, length(vWPos.xz - uPad.xz));
@@ -151,7 +142,7 @@ export async function loadAssets(skin: Skin = {}): Promise<Assets> {
   const own = Promise.all(Object.entries(skin.own ?? {}).map(async ([n, o]) => [n, await kit(n, o, 1.6)] as const));
   const [stone, paving, cliffs, canyon, bridge, trees, machines, props, heroKit, mine, pads, rig, ground, groundN, noise, leaves, , tex] = await Promise.all([
     worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), kit('canyon', { rim: 0.35, color: BRIDGE_COLOR, ...skin.dress?.stone, open: true }), worn('trees'), worn('machines', 1.25), worn('props', 1.6),
-    (hero ??= kit(CLASS.model, { abyss: true, hero: true, vertexHead: 'uniform vec4 uEyes;', vertexBody: GENTLE }, 4)), own,
+    (hero ??= kit(CLASS.model, { abyss: true, hero: true }, 4)), own,
     json('trees.json'), json(`${CLASS.model}.json`), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.webp', false), texture('leaves.webp', false),
     texture('fx.webp', false).then(usePaint),
     Promise.all((skin.textures ?? []).map(async (f) => [f, await texture(f, false)] as const)),

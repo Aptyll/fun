@@ -15,7 +15,7 @@ export async function openModel(name: string, quiet = false): Promise<GLTF> {
   const loader = new GLTFLoader(), address = url(`models/${name}.glb`), progress = quiet ? () => {} : track(`models/${name}.glb`);
   loader.setMeshoptDecoder(MeshoptDecoder);
   loader.register((p) => {
-    p.loadImageSource = (i: number) => picture(p, i);
+    p.loadImageSource = (i: number) => picture(p, i, address);
     return { name: 'decoded-textures' };
   });
   const g = await loader.loadAsync(address, (e) => progress(e.loaded)), mats = new Set<THREE.MeshStandardMaterial>(), waits: Promise<void>[] = [];
@@ -44,14 +44,23 @@ const PICTURES = new WeakMap<THREE.Texture, Picture>();
  * Decodes a texture inside a model away from the game's own thread, so that sending it to the card is quick. It is made from the bytes themselves,
  * because strict hosts forbid fetching blob: addresses. The <img> beside it costs little and stands in if the texture ever has to be sent again.
  */
-async function picture(p: GLTFParser, i: number): Promise<THREE.Texture> {
-  const { bufferView, mimeType } = (p.json as { images: { bufferView: number; mimeType: string }[] }).images[i];
-  const blob = new Blob([await p.getDependency('bufferView', bufferView) as ArrayBuffer], { type: mimeType }), plain = element(blob);
-  const [image, spare] = await Promise.all([decode(blob, plain), plain]);
+async function picture(p: GLTFParser, i: number, model: string): Promise<THREE.Texture> {
+  const { bufferView, mimeType, extras } = (p.json as { images: { bufferView: number; mimeType: string; extras?: { full?: string } }[] }).images[i];
+  const own = new Blob([await p.getDependency('bufferView', bufferView) as ArrayBuffer], { type: mimeType });
+  // small copies are AVIF. A browser that cannot read those waits for the full picture, which is WebP
+  const { image, spare, blob } = await both(own).catch(async (e) => {
+    if (!extras?.full) throw e;
+    return both(await (await fetch(new URL(extras.full, new URL(model, document.baseURI)))).blob());
+  });
   const t = new THREE.Texture(image);
   t.needsUpdate = true;
   PICTURES.set(t, { blob, spare });
   return t;
+}
+
+async function both(blob: Blob) {
+  const plain = element(blob), [image, spare] = await Promise.all([decode(blob, plain), plain]);
+  return { image, spare, blob };
 }
 
 /** Packed normals arrive as small integers. Turned back into floats, a published model is the same to the rest of the game as one from Blender. */

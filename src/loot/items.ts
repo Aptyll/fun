@@ -33,11 +33,11 @@ export interface Item {
 interface KindInfo { slot: Slot; noun: string; about: string; weight: number; main: Stat[]; fixed?: Bonus; /** The class that fights with it. Left out: everyone finds it. */ for?: ClassId }
 export const KINDS: Record<Kind, KindInfo> = {
   greatsword: { for: 'emberblade', slot: 'blade', noun: 'Greatsword', about: 'Two sweeps, then a leaping slam', weight: 3, main: ['damage'] },
-  cleaver: { for: 'emberblade', slot: 'blade', noun: 'Cleaver', about: 'Slow, wide and heavy. Blows do not stop your swing', weight: 2, main: ['damage'], fixed: { more: { damage: 0.35, attackSpeed: -0.2, reach: 0.12 } } },
-  longblade: { for: 'emberblade', slot: 'blade', noun: 'Longblade', about: 'Quick cuts on the move, then a long thrust', weight: 2, main: ['damage'], fixed: { more: { damage: -0.14, attackSpeed: 0.25 } } },
+  cleaver: { for: 'emberblade', slot: 'blade', noun: 'Cleaver', about: 'Slow, wide and heavy. Blows do not stop your swing', weight: 2, main: ['damage'], fixed: { times: { damage: 1.32, attackSpeed: 0.8, reach: 1.12 } } },
+  longblade: { for: 'emberblade', slot: 'blade', noun: 'Longblade', about: 'Quick cuts on the move, then a long thrust', weight: 2, main: ['damage'], fixed: { times: { damage: 0.87, attackSpeed: 1.25 } } },
   longbow: { for: 'wayfinder', slot: 'blade', noun: 'Longbow', about: 'Two quick arrows, then a strong one', weight: 3, main: ['damage'] },
-  shortbow: { for: 'wayfinder', slot: 'blade', noun: 'Shortbow', about: 'A stream of arrows at a full run', weight: 2, main: ['damage'], fixed: { more: { damage: -0.2, attackSpeed: 0.25 } } },
-  greatbow: { for: 'wayfinder', slot: 'blade', noun: 'Greatbow', about: 'Slow, heavy arrows that go through the first enemy', weight: 2, main: ['damage'], fixed: { more: { damage: 0.12, attackSpeed: -0.2, reach: 0.12 } } },
+  shortbow: { for: 'wayfinder', slot: 'blade', noun: 'Shortbow', about: 'A stream of arrows at a full run', weight: 2, main: ['damage'], fixed: { times: { damage: 0.82, attackSpeed: 1.25 } } },
+  greatbow: { for: 'wayfinder', slot: 'blade', noun: 'Greatbow', about: 'Slow, heavy arrows that go through the first enemy', weight: 2, main: ['damage'], fixed: { times: { damage: 1.11, attackSpeed: 0.8, reach: 1.12 } } },
   crook: { for: 'sage', slot: 'blade', noun: 'Crook', about: 'Two quick lights, then one that bursts', weight: 3, main: ['damage'] },
   hoopstaff: { for: 'sage', slot: 'blade', noun: 'Hoopstaff', about: 'A stream of small lights, kept up on the move', weight: 2, main: ['damage'], fixed: { times: { damage: 0.84, attackSpeed: 1.25 } } },
   lamppost: { for: 'sage', slot: 'blade', noun: 'Lamppost', about: 'Slow, heavy lights that burst among a crowd', weight: 2, main: ['damage'], fixed: { times: { damage: 1.36, attackSpeed: 0.8, reach: 1.1 } } },

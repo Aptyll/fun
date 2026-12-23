@@ -44,14 +44,19 @@ export default {
     }
     B.done();
     if (got.greatsword !== 'hit' || got.cleaver !== 'reap') return JSON.stringify(got);`),
-  'no blade is far stronger than the others against one enemy': check(`
-    const rate = {}, crit = hero.stats.base.critChance;
+  'no blade is far stronger than the others against one enemy, at level 1 and at level 30': check(`
+    const crit = hero.stats.base.critChance, wrong = [];
     hero.stats.base.critChance = 0;
-    for (const kind of ['greatsword', 'cleaver', 'longblade']) { B.take(kind); const d = B.dummy(0, 1.4); B.run(720, true); rate[kind] = Math.round((1e6 - d.health.current) / 12); fight.remove(d); }
-    hero.stats.base.critChance = crit;
+    for (const [level, damage] of [[1, 0], [30, 0.58]]) { // 2% more damage with each level
+      const rate = {};
+      hero.stats.set('check', { more: { damage } });
+      for (const kind of ['greatsword', 'cleaver', 'longblade']) { B.take(kind); const d = B.dummy(0, 1.4); B.run(1200, true); rate[kind] = Math.round((1e6 - d.health.current) / 20); fight.remove(d); }
+      const all = Object.values(rate);
+      if (Math.max(...all) > Math.min(...all) * 1.2) wrong.push('damage a second at level ' + level + ': ' + JSON.stringify(rate));
+    }
+    hero.stats.set('check'); hero.stats.base.critChance = crit;
     B.done();
-    const all = Object.values(rate);
-    if (Math.max(...all) > Math.min(...all) * 1.2) return 'damage a second: ' + JSON.stringify(rate);`),
+    if (wrong.length) return wrong.join('; ');`),
   'quick blows barely hold the action, heavy ones do': check(`
     const d = B.dummy(0, 1.4), held = (power) => { fight.pace(1); fight.strike(d, { from: null, damage: 1, kind: 'test', power }); return 1 - fight.pace(1); };
     const quick = held(0.8), heavy = held(1.7);
