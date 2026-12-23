@@ -1,3 +1,4 @@
+import { called } from '../classes/classes';
 import type { Kind, Slot } from './items';
 import { MAKEPOWERS, type Make, type MakePowerId } from './maketable';
 
@@ -34,9 +35,9 @@ export const LEGEND = {
 };
 export const POWERS: Record<PowerId, PowerInfo> = {
   ...MAKEPOWERS,
-  wave: { slot: 'blade', suffix: 'of Daybreak', legend: 'Dawnfurrow', lore: 'Morning always finds a way through.', text: (s) => `The last blow of each chain and your leap send a wave of fire ahead for ${pc(POWER.wave.damage * s)} damage.` },
+  wave: { slot: 'blade', suffix: 'of Daybreak', legend: 'Dawnfurrow', lore: 'Morning always finds a way through.', text: (s) => `The last blow of each chain and your ${called('arrive')} send a wave of fire ahead for ${pc(POWER.wave.damage * s)} damage.` },
   spark: { slot: 'blade', suffix: 'of Sparks', legend: 'Tinderwing', lore: 'One light is seldom alone for long.', text: (s) => `Every blow leaps to a second foe nearby for ${pc(POWER.spark.damage * s)} damage.` },
-  gather: { slot: 'blade', suffix: 'of the Gale', legend: 'Harvest Home', lore: 'Bring in the sheaves.', text: (s) => `Your spin pulls foes in from all around and burns them for ${pc(POWER.gather.damage * s)} damage.` },
+  gather: { slot: 'blade', suffix: 'of the Gale', legend: 'Harvest Home', lore: 'Bring in the sheaves.', text: (s) => `Your ${called('around')} pulls foes in from all around and burns them for ${pc(POWER.gather.damage * s)} damage.` },
   wake: { slot: 'cloak', suffix: 'of Cinders', legend: 'Emberwake', lore: 'Where it passed, the frost gave way.', text: (s) => `Dodging leaves a burning trail that deals ${pc(POWER.wake.damage * s)} damage twice a second.` },
   riposte: { slot: 'cloak', suffix: 'of the Turning Leaf', legend: 'The Turning Leaf', lore: 'Patience first, then the wind.', text: (s) => `Your first attack after a dodge deals ${pc(POWER.riposte.extra * s)} more damage.` },
   answer: { slot: 'mail', suffix: 'of the Answer', legend: 'Stand Fast', lore: 'Having done all, stand.', text: (s) => `When you are hurt, fire bursts out around you for ${pc(POWER.answer.damage * s)} damage. Ready every ${POWER.answer.wait} seconds.` },
@@ -44,12 +45,12 @@ export const POWERS: Record<PowerId, PowerInfo> = {
   lamp: { slot: 'keepsake', suffix: 'of Good Company', legend: 'The Faithful Lamp', lore: 'It has never once gone out.', text: (s) => `A small lamp circles you and burns foes it touches for ${pc(POWER.lamp.damage * s)} damage.` },
   kindling: { slot: 'keepsake', suffix: 'of Kindling', legend: 'Hearth and Home', lore: 'Tend it, and it will tend you.', text: (s) => `Each blow adds ${pc(POWER.kindling.each * s)} damage, up to ${POWER.kindling.most} times. Being hurt puts it out.` },
   measure: { slot: 'keepsake', suffix: 'of Good Measure', legend: 'Running Over', lore: 'Pressed down, shaken together.', text: (s) => `Beaten foes burst into embers, dealing ${pc(POWER.measure.damage * s)} damage around them.` },
-  suns: { slot: 'blade', kind: 'greatsword', legend: 'First Light', lore: 'It was small, and it was enough to see by.', text: (s) => `Your third blow and your leap leave a small sun behind, up to ${LEGEND.suns.most}. Each time you swing, your suns flare for ${pc(LEGEND.suns.damage * s)} damage.` },
+  suns: { slot: 'blade', kind: 'greatsword', legend: 'First Light', lore: 'It was small, and it was enough to see by.', text: (s) => `Your third blow and your ${called('arrive')} leave a small sun behind, up to ${LEGEND.suns.most}. Each time you swing, your suns flare for ${pc(LEGEND.suns.damage * s)} damage.` },
   bell: { slot: 'blade', kind: 'cleaver', legend: 'The Homeward Bell', lore: 'It called them in from the snow.', text: (s) => `Hold your blows for ${LEGEND.bell.hold} seconds and the blade glows. Your next one rings out, dealing ${pc(LEGEND.bell.damage * s)} damage all around and throwing foes back.` },
   swallows: { slot: 'blade', kind: 'longblade', legend: 'Swallowtail', lore: 'They come back every spring.', text: (s) => `Blows that land gather swallows of light, up to ${LEGEND.swallows.most}. Dodging sends them at your foes for ${pc(LEGEND.swallows.damage * s)} damage each.` },
   hush: { slot: 'cloak', kind: 'cloak', legend: 'The Long Autumn', lore: 'For a moment, not one leaf touched the ground.', text: (s) => `Dodge through a blow and the world slows for ${tenth(LEGEND.hush.seconds * s)} seconds, while you do not. Ready every ${LEGEND.hush.wait} seconds.` },
   glass: { slot: 'mail', kind: 'mail', legend: 'Lampglass', lore: 'Made to keep the wind off a small flame.', text: (s) => `Every ${LEGEND.glass.blows} blows you land build a shell of glass. It takes one hit for you, then bursts for ${pc(LEGEND.glass.damage * s)} damage.` },
-  road: { slot: 'keepsake', kind: 'lantern', legend: 'The Lamp Road', lore: 'Nobody should have to travel in the dark.', text: (s) => `Spin, leap and wave leave a lamp where you stand, up to ${LEGEND.road.most}. Light runs between them and burns what it touches for ${pc(LEGEND.road.damage * s)} damage twice a second.` },
+  road: { slot: 'keepsake', kind: 'lantern', legend: 'The Lamp Road', lore: 'Nobody should have to travel in the dark.', text: (s) => `Your ${called('around')}, ${called('arrive')} and ${called('ahead')} leave a lamp where you stand, up to ${LEGEND.road.most}. Light runs between them and burns what it touches for ${pc(LEGEND.road.damage * s)} damage twice a second.` },
   oak: { slot: 'keepsake', kind: 'acorn', legend: 'Grandfather Oak', lore: 'It once fit in a pocket.', text: (s) => `Fighting grows a golden oak beside you. In its shade you mend ${tenth(LEGEND.oak.mend * s * 100)}% health a second and take ${pc(LEGEND.oak.guard)} less damage.` },
   leaves: { slot: 'keepsake', kind: 'leaf', legend: 'The Restless Leaf', lore: 'It has never found a reason to land.', text: (s) => `Keep moving and leaves whirl around you, cutting nearby foes for ${pc(LEGEND.leaves.damage * s)} damage. Stand still and they settle.` },
 };
