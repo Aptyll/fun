@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch, type PatchOptions } from '../render/material';
+import type { RigData } from '../hero/rig';
 
 export type Pads = Record<string, [number, number, number, number, number][]>;
-export type Rig = Record<string, { parent: string | null; at: [number, number, number] }>;
 
 export interface Kit { geo: Record<string, THREE.BufferGeometry>; mat: THREE.MeshStandardMaterial }
 export interface Assets {
   stone: Kit; cliffs: Kit; trees: Kit; machines: Kit; hero: Kit;
-  pads: Pads; rig: Rig; ground: THREE.Texture; groundN: THREE.Texture; noise: THREE.Texture;
+  pads: Pads; rig: RigData; ground: THREE.Texture; groundN: THREE.Texture; noise: THREE.Texture;
 }
 
 const base = import.meta.env.BASE_URL;

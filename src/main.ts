@@ -8,7 +8,8 @@ import { buildTerrain } from './world/terrain';
 import { buildFoliage, thinGrass } from './world/foliage';
 import { buildProps, lampHead, LAMPS } from './world/props';
 import { buildFallingLeaves, buildFx } from './world/fx';
-import { Hero } from './game/hero';
+import { Hero } from './hero/hero';
+import type { Move } from './hero/moves';
 import { HealthBar } from './ui/healthbar';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -55,9 +56,10 @@ function environment() {
 const focus = new THREE.Vector3();
 let zoom = 1;
 const PITCH = THREE.MathUtils.degToRad(47), DIST = 33;
+let pitch = PITCH; // only the test viewpoints lower the camera
 function aim() {
   const d = DIST * zoom;
-  camera.position.set(focus.x, focus.y + Math.sin(PITCH) * d, focus.z + Math.cos(PITCH) * d);
+  camera.position.set(focus.x, focus.y + Math.sin(pitch) * d, focus.z + Math.cos(pitch) * d);
   camera.lookAt(focus);
   camera.updateMatrixWorld();
   // snap the shadow frustum to whole texels so edges do not crawl while walking
@@ -87,10 +89,11 @@ async function start() {
   scene.environment = environment();
   scene.environmentIntensity = 0.42;
   scene.add(buildTerrain(A), buildProps(A), buildFoliage(A), buildFallingLeaves());
-  const hero = new Hero(A);
+  const hero = new Hero(A, pipe);
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);
   const fx = buildFx(pipe);
+  fx.add(hero.effects);
 
   const tp = new THREE.Vector3(TELEPORTER[0], heightAt(...TELEPORTER) + 1.5, TELEPORTER[1]);
   const blue = new THREE.PointLight(new THREE.Color(0.30, 0.50, 1.0), 95, 15, 1.8);
@@ -118,10 +121,15 @@ async function start() {
   addEventListener('pointerup', () => { held = false; });
   addEventListener('blur', () => { keys.clear(); held = false; });
   const fps = document.querySelector<HTMLElement>('#fps')!;
-  addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'KeyF') fps.hidden = !fps.hidden;
-    // stand-ins until enemies and potions exist: H takes a hit, J heals
-    if (e.code === 'KeyH' && !e.repeat) hero.health.hit(8 + Math.random() * 14);
-    if (e.code === 'KeyJ' && !e.repeat) hero.health.heal(25);
+  // temporary keys until enemies, potions and combat controls exist: moves on 1 to 4 and Space, H loses health, J heals
+  const TRY: Record<string, Move | 'attack'> = { Digit1: 'attack', Digit2: 'whirl', Digit3: 'hit', Digit4: 'fall', Space: 'roll' };
+  addEventListener('keydown', (e) => {
+    keys.add(e.code);
+    if (e.repeat) return;
+    if (e.code === 'KeyF') fps.hidden = !fps.hidden;
+    if (e.code === 'KeyH') hero.health.hit(8 + Math.random() * 14);
+    if (e.code === 'KeyJ') hero.health.heal(25);
+    if (TRY[e.code]) { e.preventDefault(); hero.act(TRY[e.code]); }
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
@@ -162,14 +170,25 @@ async function start() {
     Object.assign(window, {
       fun: {
         THREE, renderer, scene, pipe, hero, healthBar, camera, sun, U,
-        /** Renders one deterministic frame: hero at (x,z) facing `h`, running for `run` seconds first. */
-        shot(o: { x: number; z: number; h?: number; run?: number; t?: number; zoom?: number; fx?: number; fz?: number }) {
-          const t = o.t ?? 12, dir = new THREE.Vector3(Math.sin(o.h ?? 2.2), 0, Math.cos(o.h ?? 2.2));
-          hero.pos.set(o.x, Hero.floor(o.x, o.z), o.z); hero.heading = o.h ?? 2.2; hero.vel.set(0, 0, 0);
-          const n = Math.round((o.run ?? 0) * 60);
-          for (let i = 0; i < n; i++) hero.update(1 / 60, t - (n - i) / 60, dir);
-          if (!n) hero.update(1 / 60, t, new THREE.Vector3());
+        /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
+        step(dt: number, t: number, want: [number, number], act?: Move | 'attack', z?: number) {
+          if (act) hero.act(act);
+          if (z) zoomTo = z;
+          hero.update(dt, t, new THREE.Vector3(want[0], 0, want[1]));
+          follow(dt);
+          tick(t);
+        },
+        /** Renders one deterministic frame: hero at (x,z) facing `h`, after running for `run` seconds and then playing `acts` ([time, move] pairs) for `after` seconds. */
+        shot(o: { x: number; z: number; h?: number; run?: number; go?: number; dir?: number; acts?: [number, Move | 'attack'][]; after?: number; t?: number; zoom?: number; fx?: number; fz?: number; low?: number }) {
+          const t = o.t ?? 12, d = o.dir ?? o.h ?? 2.2, run = o.run ?? 0, total = run + (o.after ?? 0), dir = new THREE.Vector3(Math.sin(d), 0, Math.cos(d)).multiplyScalar(o.go ?? 1), still = new THREE.Vector3();
+          hero.place(o.x, o.z, o.h ?? 2.2);
+          const n = Math.max(1, Math.round(total * 60)), acts = [...(o.acts ?? [])];
+          for (let i = 0; i < n; i++) {
+            while (acts.length && i / 60 >= acts[0][0]) hero.act(acts.shift()![1]);
+            hero.update(1 / 60, t - (n - 1 - i) / 60, i / 60 < run ? dir : still, o.dir === undefined ? undefined : o.h);
+          }
           zoom = o.zoom ?? 1;
+          pitch = o.low ? THREE.MathUtils.degToRad(o.low) : PITCH;
           focus.set(o.fx ?? hero.pos.x, 0.8, o.fz ?? hero.pos.z);
           const t0 = performance.now();
           renderer.info.autoReset = false; renderer.info.reset();
@@ -210,7 +229,7 @@ async function start() {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame((n) => { last = n; loop(n); veil.classList.add('gone'); });
-  setTimeout(() => { document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; }, 9000);
+  setTimeout(() => { document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; }, 20000);
 }
 
 start().catch((e) => {

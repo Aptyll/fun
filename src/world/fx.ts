@@ -14,7 +14,7 @@ float softDepth(float fade){
   return clamp((s-m)/fade, 0.0, 1.0);
 }`;
 
-function additive(pipe: Pipeline, vert: string, frag: string, extra: Record<string, THREE.IUniform> = {}) {
+export function additive(pipe: Pipeline, vert: string, frag: string, extra: Record<string, THREE.IUniform> = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, ...extra },
     vertexShader: vert, fragmentShader: HEAD + frag,
