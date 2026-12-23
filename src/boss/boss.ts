@@ -139,7 +139,8 @@ export abstract class Boss<C extends string = string> implements Fighter {
   }
 
   protected blow(kind: string, damage: number, push: number, power: number) {
-    return this.s.fight.strike(this.s.hero, { from: this, kind, damage: damage * DIFFICULTY.bossHarm * this.harm, push, power });
+    const { hero, fight } = this.s, most = (DIFFICULTY.most * hero.health.max * (100 + (hero.armour ?? 0))) / 100;
+    return fight.strike(hero, { from: this, kind, damage: Math.min(most, damage * DIFFICULTY.bossHarm * this.harm), push, power });
   }
 
   /** Colour of what it kicks up, where that is not stone dust. */
