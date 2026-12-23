@@ -160,11 +160,11 @@ export class Body {
     return (m ? out.copy(m.at) : out.set(x, y, z)).applyMatrix4(p.bone.matrixWorld);
   }
 
-  /** Lets every part go. They fly along `push`, bounce, lie still and shrink away. With `lasting`, all other parts vanish at once. */
+  /** Lets every part go. They fly along `push`, bounce, lie still and shrink away. With `lasting`, all other parts vanish at once. Parts posed at a scale near 0 stay hidden. */
   burst(push: THREE.Vector3, power: number, rnd: () => number, lasting?: readonly string[]) {
     this.glow = 0;
     this.root.updateMatrixWorld(true);
-    const s = this.root.scale.x, all = Object.values(this.parts), world = all.map((p) => p.bone.matrixWorld.clone()), base = this.root.position;
+    const s = this.root.scale.x, all = Object.values(this.parts).filter((p) => p.bone.scale.x > 0.01), world = all.map((p) => p.bone.matrixWorld.clone()), base = this.root.position;
     this.root.rotation.set(0, 0, 0);
     this.broken = 1e-4;
     this.chunks = all.map((part, i) => {

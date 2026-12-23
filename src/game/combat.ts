@@ -24,6 +24,11 @@ export interface Fighter {
   readonly armour?: number;
   /** True while blows pass through, such as in a dodge. */
   readonly safe?: boolean;
+  /**
+   * Asked before a blow takes health: the share of its damage that gets through. `way` is the direction it travels on the ground, `power` how heavy it is.
+   * Below a half the blow counts as turned aside: it clangs, and `hit.turned` is true.
+   */
+  guard?(blow: Blow, way: THREE.Vector3, power: number): number;
   /** Runs after a blow took health, also for the last one. React here: flinch, slide along `hit.push`, fall apart when `hit.fatal`. */
   hurt?(hit: Hit): void;
 }
@@ -55,6 +60,8 @@ export interface Hit extends Blow {
   at: THREE.Vector3;
   dir: THREE.Vector3;
   power: number;
+  /** A shield or shell took most of it. */
+  turned: boolean;
   /** Velocity to start sliding at, on the ground plane, weight already counted. */
   shove: THREE.Vector3;
 }
@@ -114,13 +121,14 @@ export class Combat {
     else if (blow.dir) away.copy(blow.dir).setY(0);
     if (away.lengthSq() < 1e-6) away.set(0, 0, 1);
     away.normalize();
-    const lost = target.health.hit((blow.damage * 100) / (100 + (target.armour ?? 0))), power = (blow.power ?? 1) * (blow.crit ? 1.35 : 1);
+    const power = (blow.power ?? 1) * (blow.crit ? 1.35 : 1), share = target.guard?.(blow, away, power) ?? 1, turned = share < 0.5;
+    const lost = target.health.hit((share * blow.damage * 100) / (100 + (target.armour ?? 0)));
     const at = target.pos.clone().addScaledVector(away, -target.radius * 0.8).setY(target.pos.y + Math.min(1.1, target.height * 0.6));
     const hit: Hit = {
-      ...blow, target, lost, power, at, fatal: target.health.dead, dir: (blow.dir ?? away).clone().normalize(),
+      ...blow, target, lost, power, turned, at, fatal: target.health.dead, dir: (blow.dir ?? away).clone().normalize(),
       shove: away.multiplyScalar((blow.push ?? 0) / target.weight),
     };
-    this.fx.impact(at, { dir: hit.dir, surface: target.surface, power, floor: target.pos.y });
+    this.fx.impact(at, { dir: hit.dir, surface: turned ? 'metal' : target.surface, power: turned ? 0.7 : power, floor: target.pos.y });
     if (target.side === 'prop') this.pause(0.015);
     else this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.045);
     target.hurt?.(hit);

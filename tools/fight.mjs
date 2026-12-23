@@ -1,5 +1,5 @@
 // Plays fights with a simple scripted hero and photographs moments of them, to check enemies without a graphics card.
-// Usage: node tools/fight.mjs [--at=x,z] [--hero=stand|fight|dodge] [--from=0] [--to=6] [--every=0.5] [--zoom=0.5] [--size=960x540] [--out=shots/fight] [--stats]
+// Usage: node tools/fight.mjs [--map=autumn] [--at=x,z] [--hero=stand|fight|dodge] [--from=0] [--to=6] [--every=0.5] [--zoom=0.5] [--size=960x540] [--out=shots/fight] [--stats]
 // --stats draws nothing and prints how the fight went instead.   (needs playwright and a running `npm run dev`)
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.stack));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`);
+await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${flags.map ?? 'autumn'}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
 await page.evaluate(({ x, z, mode }) => {
   const { fun } = window, { hero, enemies, fight, warnings, combat, U, THREE } = fun, log = { beaten: [], taken: {}, falls: 0, evades: 0 };
