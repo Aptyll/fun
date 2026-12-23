@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { patch } from '../../render/material';
 import type { Assets } from '../../world/assets';
-import { Builder, canopy, col, grassMaterial, leaf, leafMaterial, type Pad, type Palette, petalMaterial, shuffle, tagged, tuft, UP } from '../../world/foliage';
+import { Builder, canopy, col, crowns, grassMaterial, leaf, leafMaterial, type Pad, type Palette, petalMaterial, shuffle, tagged, tuft, UP } from '../../world/foliage';
 import { block, edgeDist, fbm2, heightAt, noise2, pathDist, type P2, rng, smooth } from '../../world/layout';
 import type { GlowPool } from '../../world/light';
 import { CRACKS } from '../../world/paving';
@@ -10,12 +10,12 @@ import { trodden } from './finds';
 import { at, type Bloom, built, CYAN, drained, GATE, inCourt, LOWER, MILLSTONE, MILLSTONES, ROSE, pool, POOLS, RUNS, TURN, UPPER, URNS, uv, VIOLET, waterLevel } from './plan';
 
 export const BLOSSOM: Palette = { gap: col('#1b1230'), deep: col('#54306e'), mid: col('#a765ad'), top: col('#e9aedb'), accent: col('#fff0fb') };
-export const WILLOW: Palette = { gap: col('#06141a'), deep: col('#12424a'), mid: col('#2c7a74'), top: col('#79c4ae'), accent: col('#c6f2dc') };
-export const HEDGE: Palette = { gap: col('#05120f'), deep: col('#123a33'), mid: col('#276a50'), top: col('#58a076'), accent: col('#a4d8a4') };
-export const WISTERIA: Palette = { gap: col('#140d2c'), deep: col('#3a2a80'), mid: col('#7258c8'), top: col('#b7a2f4'), accent: col('#ece4ff') };
+const WILLOW: Palette = { gap: col('#06141a'), deep: col('#12424a'), mid: col('#2c7a74'), top: col('#79c4ae'), accent: col('#c6f2dc') };
+const HEDGE: Palette = { gap: col('#05120f'), deep: col('#123a33'), mid: col('#276a50'), top: col('#58a076'), accent: col('#a4d8a4') };
+const WISTERIA: Palette = { gap: col('#140d2c'), deep: col('#3a2a80'), mid: col('#7258c8'), top: col('#b7a2f4'), accent: col('#ece4ff') };
 
 interface Tree { k: 'treeA' | 'treeB' | 'treeC'; u: number; v: number; s: number; ry: number; willow?: boolean }
-export const TREES: Tree[] = [
+const TREES: Tree[] = [
   { k: 'treeA', u: -15.4, v: -17.8, s: 0.92, ry: 0.4 }, { k: 'treeB', u: -4.4, v: -13.4, s: 0.95, ry: 2.2 }, { k: 'treeC', u: -3.6, v: -10.3, s: 0.9, ry: 1.0 },
   { k: 'treeB', u: -25.2, v: -12.2, s: 0.95, ry: 4.1 }, { k: 'treeA', u: -29.4, v: -17.6, s: 0.95, ry: 5.0 }, { k: 'treeA', u: -40.2, v: -16.6, s: 0.9, ry: 2.4, willow: true },
   { k: 'treeC', u: -15.8, v: -10.2, s: 0.8, ry: 0.6 }, { k: 'treeB', u: -48.6, v: -11.4, s: 0.9, ry: 1.1 },
@@ -250,9 +250,8 @@ export function buildPlants(A: Assets): THREE.Group {
     for (const willow of [false, true]) {
       const list = mine.filter((t) => !!t.willow === willow);
       if (!list.length) continue;
-      const pads: Pad[] = willow ? A.pads[k].map(([x, y, z, q, h]) => [x * 0.86, y + 0.15, z * 0.86, q * 0.74, h * 0.7]) : A.pads[k], pal = willow ? WILLOW : BLOSSOM, crown = canopy(pads, pal, 31, willow ? 46 : 40, willow ? 0.42 : 0.52), at2 = list.map(spot), group = instanced(crown, leafMat, at2, { cell: 24 });
-      for (const m of group.children) { m.onBeforeShadow = () => crown.setDrawRange(0, crown.userData.shadowCount); m.onAfterShadow = () => crown.setDrawRange(0, Infinity); }
-      root.add(group);
+      const pads: Pad[] = willow ? A.pads[k].map(([x, y, z, q, h]) => [x * 0.86, y + 0.15, z * 0.86, q * 0.74, h * 0.7]) : A.pads[k], pal = willow ? WILLOW : BLOSSOM, at2 = list.map(spot);
+      root.add(crowns(canopy(pads, pal, 31, willow ? 46 : 40, willow ? 0.42 : 0.52), leafMat, at2));
       if (willow) root.add(instanced(strands(pads, pal, 77, 27, [1.5, 3.3], 0.15, 0.75), leafMat, at2, { cell: 24 }));
       else for (const p of at2) for (const [x, y, z, pr, ph] of pads) for (let i = 0; i < pr * 9; i++) {
         const a = r() * 6.28, q = Math.sqrt(r()) * pr * 0.95, h = Math.sqrt(Math.max(0, 1 - (q / pr) ** 2)) * ph;

@@ -282,12 +282,14 @@ def look(f, path, poses=None, res=(1500, 434), spp=4):
     preview(f.name, f.meshes, path, cam=(0, -math.cos(el) * d, math.sin(el) * d + h * 0.45), look=(0, 0, h * 0.42), fov=30, res=res, spp=spp)
 
 
-def main(all_):
+def main(models, mats):
+    """Builds the models named on the command line, or all of them. `mats` mixes the paints they share."""
     draft, prev = args()
-    for n in [a for a in sys.argv[1:] if a in all_] or list(all_):
+    for n in [a for a in sys.argv[1:] if a in models] or list(models):
         reset()
         common()
-        f = all_[n]()
+        mats()
+        f = models[n]()
         f.build()
         t = f.tris()
         print(n, sum(t.values()), "tris", t, flush=True)

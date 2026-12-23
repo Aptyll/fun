@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { U } from '../../render/material';
 import type { Pipeline } from '../../render/pipeline';
+import { roaming, strewn } from '../../world/cards';
 import { additive } from '../../world/fx';
 import { rng } from '../../world/layout';
 import { POOL } from './plan';
@@ -47,13 +48,7 @@ function water(pipe: Pipeline): THREE.Mesh {
 
 /** Sand on the wind: grains that skim the dunes in gusts, and long soft veils that catch the light. */
 function blowing(pipe: Pipeline): THREE.Mesh[] {
-  const N = 520, r = rng(12), pl = new THREE.PlaneGeometry(1, 1), make = (n: number) => {
-    const g = new THREE.InstancedBufferGeometry();
-    g.index = pl.index; g.setAttribute('position', pl.getAttribute('position')); g.setAttribute('uv', pl.getAttribute('uv'));
-    g.setAttribute('aR', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: n * 4 }, () => r())), 4));
-    g.instanceCount = n;
-    return g;
-  };
+  const r = rng(12);
   const wind = `vec3 w = vec3(${WIND[0].toFixed(2)}, 0.0, ${WIND[1].toFixed(2)});`;
   const grain = additive(pipe, /* glsl */ `attribute vec4 aR; varying vec2 vUv; varying float vA; uniform float uTime; uniform vec3 uHero; uniform sampler2D uNoise;
     void main(){ vUv = uv; ${wind} vec3 B = vec3(36., 1., 30.); float t = uTime*(5.0 + 3.0*aR.w);
@@ -70,7 +65,7 @@ function blowing(pipe: Pipeline): THREE.Mesh[] {
   /* glsl */ `varying vec2 vUv; varying float vA; varying vec2 vQ; void main(){ vec2 c = vUv*2.0-1.0; float f = (1.0-c.x*c.x)*(1.0-c.y*c.y);
       float n = texture2D(uNoise, vec2(vUv.x*0.45 - uTime*0.10, vUv.y*0.30) + vQ).g*0.6 + texture2D(uNoise, vec2(vUv.x*1.3 - uTime*0.22, vUv.y*0.9) + vQ).r*0.4;
       gl_FragColor = vec4(vec3(1.0, 0.66, 0.36)*f*f*smoothstep(0.42, 0.78, n)*max(vA, 0.0)*0.20*softDepth(0.7), 1.0); }`, { uHero: U.uHero });
-  return [[make(N), grain], [make(16), veil]].map(([g, m]) => { const o = new THREE.Mesh(g as THREE.BufferGeometry, m as THREE.Material); o.frustumCulled = false; return o; });
+  return [roaming(strewn(520, r), grain), roaming(strewn(16, r), veil)];
 }
 
 export const buildAir = (pipe: Pipeline) => [water(pipe), ...blowing(pipe)];

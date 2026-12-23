@@ -71,7 +71,7 @@ export const MILLSTONES: { u: number; v: number; h: number }[] = [
 export const MILLSTONE = 1.3; // radius
 /** In the open part of the court, where flowers and fallen stone would be in the way. */
 export const inCourt = (u: number, v: number, spare = 0) => Math.hypot(u - COURT.u, v - COURT.v) < COURT.r + spare && v > -3.6;
-export const bridgeRise = (du: number) => 0.8 * (1 - Math.min(1, Math.abs(du) / 3.3) ** 2);
+const bridgeRise = (du: number) => 0.8 * (1 - Math.min(1, Math.abs(du) / 3.3) ** 2);
 
 /** True on stairs and the bridge, where nothing should grow. */
 export const built = (u: number, v: number) =>
