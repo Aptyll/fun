@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { onSetting, settings } from '../game/settings';
 
 /** Things a player can ask for. Skills are slots: whoever binds one decides what it does. */
-export type Action = 'attack' | 'dodge' | 'skill1' | 'skill2' | 'skill3' | 'skill4' | 'skill5' | 'interact' | 'inventory' | 'map' | 'forms' | 'pause';
+export type Action = 'attack' | 'dodge' | 'skill1' | 'skill2' | 'skill3' | 'skill4' | 'skill5' | 'interact' | 'inventory' | 'map' | 'forms' | 'chat' | 'emotes' | 'pause';
 export type Device = 'desktop' | 'gamepad';
 
 /** One way to play. Directions are on the ground: x to the right of the screen, z towards the player, length 0 to 1. */
@@ -37,6 +37,8 @@ export class Input {
   private down = new Map<Action, number>(); // and when each was pressed
   private watchers = new Set<(d: Device) => void>();
   private aimed = new Vector3(); private pointed = new Vector3();
+  /** One action that still gets through while the game is paused: talking goes on with the key that began it. */
+  open: Action | null = null;
   private stopped = false;
 
   private going = false; // attacks go on by themselves until the next press
@@ -67,7 +69,7 @@ export class Input {
   /** `held`: whoever presses also decides when it ends, so it never starts attacks that go on by themselves. */
   press(a: Action, from: Device, held = false) {
     this.use(from);
-    if (this.stopped && !MENU.has(a)) return;
+    if (this.stopped && !MENU.has(a) && a !== this.open) return;
     if (a === 'attack' && settings.pressToAttack && !held) {
       if (this.going) { this.release(a, true); return; }
       this.going = true;

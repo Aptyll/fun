@@ -33,8 +33,8 @@ export const LINES = {
   end: 'Two hundred and thirteen. Safely through.',
 };
 
-/** About two minutes for a hero without gear who lands half of what they could (35 damage a second). */
-export const HEALTH = 2200;
+/** A minute or more in the gear the road here gives, and close to three for a very careful hero without it. */
+export const HEALTH = 3400;
 /** Shares of health at which part 2 and part 3 begin. */
 export const PARTS = [0.66, 0.33];
 /** Damage it takes is multiplied by 100 / (100 + armour). `open` counts while its furnace doors stand open: half as much again. */
