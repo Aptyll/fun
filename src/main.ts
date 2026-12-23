@@ -237,7 +237,7 @@ async function start() {
   requestAnimationFrame((n) => { last = n; loop(n); veil.classList.add('gone'); });
   const hint = document.querySelector<HTMLElement>('#hint')!;
   if (preview) hint.textContent = 'Plays by itself. Take over any time: 1 attack, 2 spin, 5 drop one of each rarity, WASD or click to walk.';
-  setTimeout(() => { hint.style.opacity = '0'; }, preview ? 20000 : 9000);
+  setTimeout(() => { hint.style.opacity = '0'; }, 20000);
 }
 
 start().catch((e) => {
