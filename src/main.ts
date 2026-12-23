@@ -19,6 +19,7 @@ import { World } from './world/world';
 import { CombatFx } from './world/combatfx';
 import { Enemies } from './enemies/enemies';
 import { WorldEvents } from './events/events';
+import { quiet } from './events/quiet';
 import { Telegraphs } from './world/telegraph';
 import { showBench } from './dev/bench';
 import { FxPreview } from './dev/fxpreview';
@@ -230,7 +231,7 @@ async function start() {
   quests?.enter(world);
   social.begin({ hero, camera, view: canvas, input, talk: quests?.talk, keep });
   const together = setupParty({ hero, input, enemies, boss: () => boss.now, taken: () => !!quests?.talk.taken, keep, before: document.querySelector('#hint')! }), { party } = together;
-  const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), warm: () => pipe.warm(scene, fx, camera), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
+  const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), warm: () => pipe.warm(scene, fx, camera), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, quiet: () => !!quests && quiet(), asked: query.get('event') });
   // the map of this land: the land itself from above, under mist where the hero has not been
   const explored = new Explored(keep);
   explored.enter(world.map);
