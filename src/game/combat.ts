@@ -30,6 +30,8 @@ export interface Fighter {
    * Below a half the blow counts as turned aside: it clangs, and `hit.turned` is true.
    */
   lets?(blow: Blow, way: THREE.Vector3, power: number): number;
+  /** 0 to 1: how much slower it walks for now. Whoever sets it also takes it back. */
+  slowed?: number;
   /** Runs after a blow took health, also for the last one. React here: flinch, slide along `hit.push`, fall apart when `hit.fatal`. */
   hurt?(hit: Hit): void;
 }
