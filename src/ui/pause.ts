@@ -3,11 +3,12 @@ import { controlsScreen } from './controls';
 import { settingsScreen } from './options';
 import { panel } from './panel';
 
-export function pauseMenu(input: Input) {
+export function pauseMenu(input: Input, abilities: () => void) {
   const p = panel('pause', 'Paused', '');
   const list = p.root.querySelector('.ui-list')!, resume = list.querySelector('button')!;
   resume.textContent = 'Resume';
   const add = (text: string, run: () => void) => { const b = document.createElement('button'); b.className = 'ui-item'; b.textContent = text; b.onclick = run; list.append(b); };
+  add('Abilities', abilities);
   add('Settings', () => settingsScreen(input));
   add('Controls', () => controlsScreen(input));
   p.show();
