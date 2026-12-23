@@ -4,8 +4,6 @@ import type { Action, Input, Source } from './input';
 // Two thumbs: the left one steers wherever it lands, the right one has a big attack button with everything else fanned around it.
 const REACH = 52;       // CSS pixels from the middle of the stick to full speed
 const DEAD = 0.16;      // share of REACH that does nothing, so a resting thumb stands still
-const REPEAT = 260;     // milliseconds a finger rests on attack before it keeps swinging
-const YIELD = 700;      // milliseconds that swinging holds off after another button, so a dodge asked for mid-swing is not replaced
 const FAN = 104;        // CSS pixels from the middle of the attack button to the ones around it
 
 const line = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -65,7 +63,7 @@ export class Touch implements Source {
   private finger = -1;                  // pointer that holds the stick
   private base = { x: 0, y: 0 };
   private dir = { x: 0, y: 0 };         // -1 to 1 on screen
-  private buttons = new Map<Action, { el: HTMLButtonElement; finger: number; since: number; ready: number }>();
+  private buttons = new Map<Action, { el: HTMLButtonElement; finger: number; ready: number }>();
 
   /** `ready` says how far an action has recovered, from 0 to 1. */
   constructor(private input: Input, view: HTMLElement, private ready: (a: Action) => number = () => 1) {
@@ -105,7 +103,7 @@ export class Touch implements Source {
   }
 
   private button(a: Action, b: Button, kind: string) {
-    const el = document.createElement('button'), s = { el, finger: -1, since: 0, ready: 1 };
+    const el = document.createElement('button'), s = { el, finger: -1, ready: 1 };
     el.type = 'button';
     el.className = `${kind} ${a}`;
     el.hidden = true;
@@ -119,10 +117,8 @@ export class Touch implements Source {
       e.preventDefault();
       if (s.finger >= 0) return;
       s.finger = e.pointerId;
-      s.since = performance.now();
       el.setPointerCapture(e.pointerId);
       el.classList.add('on');
-      if (a !== 'attack') this.buttons.get('attack')!.since = s.since + YIELD - REPEAT;
       this.input.press(a, 'touch');
     });
     for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) el.addEventListener(end, (e) => {
@@ -168,8 +164,6 @@ export class Touch implements Source {
         s.el.classList.toggle('wait', ready < 1);
       }
     }
-    const hit = this.buttons.get('attack')!; // tapping on glass is tiring, so holding attack keeps swinging
-    if (hit.finger >= 0 && performance.now() - hit.since > REPEAT) input.press('attack', 'touch');
   }
 
   steer(out: Vector3) {
