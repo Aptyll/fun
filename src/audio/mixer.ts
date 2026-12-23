@@ -120,7 +120,7 @@ export class Mixer {
 
   private makeNote() {
     const n = document.createElement('div');
-    n.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);color:#f3dfc6;opacity:0;font:14px/1.4 Georgia,serif;text-shadow:0 1px 4px #000a;transition:opacity .4s;pointer-events:none';
+    n.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);color:#f3dfc6;opacity:0;font:500 16px/1.4 Alegreya,Georgia,serif;text-shadow:0 1px 4px #000a;transition:opacity .4s;pointer-events:none';
     n.setAttribute('role', 'status');
     document.body.append(n);
     return n;
