@@ -34,7 +34,7 @@ def body(v):
     def bodice(p, B=B.volume):
         pull = 0.0045 * np.sin(p[:, 2] * 62 + np.abs(p[:, 0]) * 26) * np.exp(-((p[:, 2] - 0.82) / 0.055) ** 2)  # gathered into the apron's band
         pit = 0.006 * np.sin((np.abs(p[:, 0]) * 0.7 - p[:, 2]) * 78) * np.exp(-((np.abs(p[:, 0]) - 0.20) / 0.05) ** 2 - ((p[:, 2] - 0.99) / 0.07) ** 2)
-        blouse = 0.040 * np.exp(-((p[:, 2] - 0.835) / 0.050) ** 2) * (1 - S2((0.22 - np.abs(p[:, 0])) / 0.07) * (p[:, 1] < 0))  # it bags over the band, except under the bib
+        blouse = 0.048 * np.exp(-((p[:, 2] - 0.835) / 0.050) ** 2) * (1 - S2((0.22 - np.abs(p[:, 0])) / 0.07) * (p[:, 1] < 0))  # it bags over the band, except under the bib
         return B(p) - 0.010 - pull - pit - blouse
     v.top(bodice, arms, "dress", 2300, z=(0.70, 1.22), x=0.50)
     for n, s in SIDES:
@@ -54,16 +54,16 @@ def body(v):
         def rgb(p, nr):
             t = np.clip(((p - En) @ (Hn - En)) / ((Hn - En) @ (Hn - En)), 0, 1)
             c = base + (light - base) * (0.35 * np.exp(-((t - 0.45) / 0.25) ** 2))[:, None]
-            return flour(p, c, 0.62 * S2((t - 0.58 + 0.10 * np.sin(p[:, 1] * 90 + p[:, 2] * 40)) / 0.16))
+            return flour(p, c, 0.46 * S2((t - 0.58 + 0.10 * np.sin(p[:, 1] * 90 + p[:, 2] * 40)) / 0.16))
         lo, hi = np.minimum(En, Hn) - 0.09, np.maximum(En, Hn) + 0.09
         v.on_arm(model(f, lo, hi, 0.0075, "skin", 520, rgb), n)
-    v.hands(rough=1.25, slim=1.12, paint=lambda q, c: flour(q, c, 0.50 + 0.25 * S2((q[:, 1] - 0.05) / 0.06)), claw=0.42)
+    v.hands(rough=1.25, slim=1.12, paint=lambda q, c: flour(q, c, 0.24 + 0.26 * S2((q[:, 1] - 0.05) / 0.06)), claw=0.42)
     # apron: skirt with three slow folds, bib, pocket, band and bow
     lap = lambda a: 0.55 * math.sin(a * 4.0 + 0.7) + 0.35 * math.sin(a * 7.3 + 2)
-    v.by(B.hang(0.215, 0.80, "apron", -80, 76, off=0.034, thick=0.016, fold=lambda a: fold(a) * 0.7 + 0.25 * lap(a), amp=0.050, flare=0.062, nu=42, nv=8, roll=0.006), v.skirt())
+    v.by(B.hang(0.215, 0.80, "apron", -80, 76, off=0.026, thick=0.016, fold=lambda a: fold(a) * 0.7 + 0.25 * lap(a), amp=0.050, flare=0.062, nu=42, nv=8, roll=0.006), v.skirt())
     v.by(B.hang(0.79, 1.02, "apron", -37, 35, off=0.026, thick=0.014, nu=14, nv=7), v.torso)
-    v.by(B.ring(0.795, 0.042, 0.017, "apron", 8, wave=lambda a: 0.004 * math.sin(3 * a)), v.torso)
-    v.by(B.ring(0.813, 0.040, 0.007, "linen", 6), v.torso)
+    v.by(B.ring(0.797, 0.029, 0.019, "apron", 8, wave=lambda a: 0.004 * math.sin(3 * a)), v.torso)
+    v.by(B.ring(0.815, 0.032, 0.008, "linen", 6), v.torso)
     for s in (-1, 1):
         a = [B.on(s * 33, 1.015, 0.036), B.on(s * 38, 1.075, 0.034), V((s * 0.135, 0.02, 1.150)), B.on(180 - s * 22, 1.06, 0.03), B.on(180 - s * 6, 0.82, 0.036)]
         v.by(tube(a, 0.014, "apron", 6, subdiv=5), v.torso)

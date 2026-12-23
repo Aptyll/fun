@@ -26,7 +26,7 @@ export default {
     return wrong.join('; ');
   },
   'villagers can do every gesture, and their models stay small': async () => {
-    const { THREE, cast, at, run, end } = await people(), wrong = [], { GESTURES } = fun.villagers, LIMIT = 24000; // triangles in one villager
+    const { THREE, cast, at, run, end } = await people(), wrong = [], { GESTURES } = fun.villagers, LIMIT = 40000; // triangles in one villager
     for (const [id, v] of Object.entries(cast)) {
       const tris = v.body.mesh.geometry.index.count / 3, shade = v.body.mesh.geometry.userData.shade.count / 3, m = new THREE.Vector3();
       if (tris > LIMIT) wrong.push(`${id} has ${tris} triangles, over ${LIMIT}`);

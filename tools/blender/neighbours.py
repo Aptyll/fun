@@ -11,6 +11,7 @@ from wardrobe import *
 
 def paints():
     straw()
+    stuff("shirt", "#41586a", "#627e90", "#8fa8b4", "#c4d6da", "#22303e")
     stuff("rust", "#7e4a34", "#a46a4c", "#c8967a", "#e8c4a4", "#40241e")
     stuff("olive", "#464a3e", "#626858", "#888e78", "#b8bca2", "#25282a")
     stuff("denim", "#3a4c62", "#566e86", "#8098ac", "#b8cad6", "#1e2a3c")
@@ -31,9 +32,9 @@ def hale():
     v.boots("boot", high=0.30, w=1.24, long=1.22, wrinkle=0.006)
     trousers(v, "olive", (0.114, 0.092, 0.092), low=0.25, seed=5, tris=1600, baggy=0.012)
     arms = sleeves(v, [0.098, 0.088, 0.080, 0.074], 0.0, 0.50, crease=0.010, seed=9)
-    garment(v, B, "rust", arms, 0.012, (1.00, 1.64), tris=2300, bag=(1.16, 0.010, 0.05), wrinkle=0.006, seed=4)
+    garment(v, B, "shirt", arms, 0.012, (1.00, 1.64), tris=2300, bag=(1.16, 0.010, 0.05), wrinkle=0.006, seed=4)
     for n in "LR":
-        rolled(v, n, 0.084, "rust", "rust", 0.018)
+        rolled(v, n, 0.084, "shirt", "shirt", 0.018)
         bare_arm(v, n, [0.064, 0.068, 0.060, 0.046, 0.042], 0.49, 1.02, 520)
     v.hands(slim=1.02, claw=0.40, rough=1.35, tris=700)
     # overalls with a bib; one knee has been mended
@@ -105,7 +106,7 @@ def nib():
     # scissors, larger than they need to be
     o = B.on(34, 0.505, 0.066)
     v.by([aim(arc(0.012, 0.018, -0.003, 0.003, 0, 360, "iron", 12, 0.001, 0.001), o + V((s * 0.015, 0, 0.020)), V((0.5, -1, 0))) for s in (-1, 1)] + [tube([o, o + V((0, 0.004, -0.05))], 0.0065, "iron", 5)], v.skirt(0.5))
-    collar(v, B, "linen", 0.845, 0.018, 0.024, gap=12, flare=0.014, thick=0.009)
+    collar(v, B, "linen", 0.850, 0.011, 0.024, gap=5, flare=0.012, thick=0.010)
     # the measure: a cord with a knot at every hand's breadth, round her neck
     for s in (-1, 1):
         way = [V((s * 0.050, 0.045, 0.895)), B.on(s * 52, 0.850, 0.026), B.on(s * 26, 0.76, 0.024), B.on(s * 22, 0.66, 0.026), B.on(s * 25, 0.60 + 0.03 * s, 0.032)]

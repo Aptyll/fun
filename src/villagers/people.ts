@@ -9,7 +9,7 @@ export const PEOPLE = {
   /** His daughter. On her toes, leaning into whatever comes next. */
   posy: { name: 'Posy', from: 'at the Two Foxes', model: 'posy', height: 1.06, manner: { walk: 1.3, run: 3.3, sway: 0.08, bounce: 2.0, lean: 0.16, toes: 0.26, hip: 0.1, awake: 1.22, stride: 0.9, hands: { armL: [0.42, -0.80, -0.12], armR: [0.42, -0.80, -0.12] } } },
   /** The postman. Narrow, pulled to one side by his bag. */
-  linden: { name: 'Linden', from: 'at the Boot', model: 'linden', height: 1.69, manner: { walk: 1.5, run: 5, sway: 0.03, bounce: 1.7, lean: 0.05, stoop: 0.08, hip: 0.8, tug: -0.12, awake: 1.1, stride: 1.12, hands: { armL: [0.42, -0.72, 0.20] } } },
+  linden: { name: 'Linden', from: 'at the Boot', model: 'linden', height: 1.69, manner: { walk: 1.5, run: 5, sway: 0.03, bounce: 1.7, lean: 0.05, stoop: 0.08, hip: 0.8, tug: -0.12, awake: 1.1, stride: 1.02, hands: { armL: [0.42, -0.72, 0.20] } } },
   /** The keeper who gave her hood away. Small, upright, brisk: nothing about her asks for pity. */
   maren: { name: 'Maren', model: 'maren', height: 1.28, manner: { walk: 1.1, run: 2.2, sway: 0.05, bounce: 0.8, lean: 0.04, hip: 0.1, skirt: true, stride: 0.9 } },
   /** The smith. The largest hands in the village, and the most careful. */

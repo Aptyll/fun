@@ -93,9 +93,21 @@ def tone(ob, rgb):
     a.data.foreach_set("color", np.concatenate([np.clip(rgb, 0, 1), np.ones((len(rgb), 1))], 1).ravel())
 
 
+def one_piece(v, t, least=0.02):
+    """Without crumbs: pieces smaller than `least` of the whole, such as a curl cut off at the hairline."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    v, t = np.asarray(v), np.asarray(t)
+    n, k = connected_components(coo_matrix((np.ones(len(t) * 2), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), (len(v), len(v))), False)
+    if n == 1:
+        return v, t
+    keep = (np.bincount(k) >= least * len(v))[k]
+    return v[keep], (np.cumsum(keep) - 1)[t[keep[t[:, 0]]]]
+
+
 def model(f, lo, hi, vox, mat, tris, rgb=None, keep=None):
     """A blended volume as an object: true to its shape in light even with few triangles. `rgb(points, normals)` paints it."""
-    v, t = surface(f, np.array(lo, float), np.array(hi, float), vox)
+    v, t = one_piece(*surface(f, np.array(lo, float), np.array(hi, float), vox))
     ob = thin(mesh_of(v, t, mat), tris, keep(v) if keep else None)
     p, n = settle_on(ob, f)
     if rgb:
@@ -199,7 +211,7 @@ class Human(Villager):
             bones["curl" + n] = ("hand" + n, V((wrist[0] * s, wrist[1], wrist[2])) + V((d.x * s, d.y, d.z)) * 0.088 * hand)
         super().__init__(name, bones, z, palm=0.078 * hand)
         self.up = face.up
-        self.notes.update(eye=face.eye_r * h, shut=round(math.radians(face.up + face.low - 3), 3), human=True)
+        self.notes.update(eye=face.eye_r * h, shut=round(math.radians(face.up + face.low - 3), 3))
 
     # ---- the head
 

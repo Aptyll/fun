@@ -24,11 +24,6 @@ heron
 millstone
 harbourmaster
 peaks
-barnaby
-ansel
-hester
-tamsin
-umber
 finds
 refuge
 traces
@@ -45,10 +40,12 @@ sage
 orchard
 holds
 nell
-foxes
+corin
 linden
 maren
 keepers
 neighbours
+roadfolk
+lights
 things
 caravan

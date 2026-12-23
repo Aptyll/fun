@@ -294,6 +294,7 @@ export class Villager {
     this.struck = false;
     if (!this.root.visible) return;
     this.t += dt;
+    if (this.body) this.body.plain = !!eye && !this.speaking;
     this.settled = min(1, this.settled + dt / 0.55); // here and not where they are drawn: far away people get up too
     this.comeClose();
     this.move(dt);
@@ -527,7 +528,7 @@ export class Villager {
     this.lastX = this.pos.x; this.lastZ = this.pos.z;
     if (w < 0.01 && stir < 0.01 && gone === 0 && !feet.footL.z && !feet.footR.z) return;
     // a foot stays down no longer than the leg can reach
-    const stride = L * (1.25 + 2.5 * min(pace, 1.6)) * m.stride, duty = min(mix(0.62, 0.36, run), (mix(2, 1.05, run) * L) / stride), half = (stride * duty) / 2 / L;
+    const stride = L * (1.0 + 1.75 * min(pace, 1.6)) * m.stride, duty = min(mix(0.62, 0.36, run), (mix(2, 1.05, run) * L) / stride), half = (stride * duty) / 2 / L;
     this.phase += gone > 0 || w > 0.01 ? gone / stride : dt * 1.7 * stir;
     const a = this.phase * TAU, roll = sin(a - 0.5), kid = 0.20 / max(L, 0.25);
     for (const [part, off] of [['footL', 0], ['footR', 0.5]] as const) {
