@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { builtGame, flags, openBrowser, openPage, size } from './lib/game.mjs';
 const { width, height } = size('1280x720'), out = flags.out ?? 'shots', game = await builtGame(), browser = await openBrowser(), page = await openPage(browser, { width, height });
 mkdirSync(out, { recursive: true });
-await page.goto(`${game.url}?still&hearthwick`);
+await page.goto(`${game.url}?still`);
 await page.waitForFunction(() => window.fun?.quests, null, { timeout: 60000 });
 await page.evaluate(async () => {
   const { hero, quests, input } = fun, { talk } = quests, draw = fun.pipe.render.bind(fun.pipe);

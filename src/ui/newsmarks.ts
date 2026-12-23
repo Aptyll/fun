@@ -16,7 +16,7 @@ const CSS = `
 .news .b { fill: #1b1320e0; stroke: #6b4a34; stroke-width: 1.6; }
 .news .r { fill: #1b1320; stroke: #c08a45; stroke-width: 4.6; }
 [data-calm] .news svg { animation: none; }
-:is([data-scene], [data-title], [data-talking]) .news { opacity: 0; }
+:is([data-title], [data-talking]) .news { opacity: 0; }
 @keyframes news { 50% { transform: translateY(-5px); } }
 @media (prefers-reduced-motion: reduce) { .news svg { animation: none; } }
 `;
