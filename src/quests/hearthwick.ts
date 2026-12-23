@@ -36,6 +36,7 @@ export const AT_GATE = 1, HEARD = 2;
 /** The Gatewarden kept the wick of the lamp. Freed, it gave it to the hero, also to one who never heard of the lamp. */
 export const hasWick = () => found.has('boss/gatewarden');
 
+const SOUP = 5; // seconds between what the hero tells Nell about Linden and his coming in
 const MOMENT = 4; // seconds that belong to the people who came home, before a reward or a task asks for attention
 const LOST = 40; // seconds without meeting Barnaby after which the guiding light shows the way to him
 const HAIL = 11, SIGHT = 24; // metres at which Barnaby calls out, and from which the gate can be seen
@@ -103,7 +104,7 @@ export function theRoadHome(here: Here): Errand {
       barnaby.hail = news();
       barnaby.speaking = talk.with === barnaby;
       barnaby.update(dt, t, hero.pos);
-      const goal = talk.with || hunted(fight, hero) ? null : hasWick() ? YARD.gate : past() ? YARD.arena : (alone += dt) > LOST ? barnaby.pos : null; // before that, the lamp and what lies on the lane lead to him, and the light only helps whoever stays away long
+      const goal = talk.with || wait.sits || hunted(fight, hero) ? null : hasWick() ? YARD.gate : past() ? YARD.arena : (alone += dt) > LOST ? barnaby.pos : null; // before that, the lamp and what lies on the lane lead to him, and the light only helps whoever stays away long
       sparks.lead(hero.pos, goal && way.set(goal.x, 0, goal.z), dt, t);
     },
     dispose() { barnaby.dispose(); glow.setRGB(0, 0, 0); world.rest = 0; },
@@ -122,6 +123,7 @@ export function theGreatLamp(here: Here): Errand {
   let gone = false, leaves = false, flare = false, answer = 0, home = lit(), seen = 0; // `home`: everyone has arrived, and the player had a moment with them (`seen`, in seconds). `answer`: seconds left of Nell's words about the wick
   /** What Linden did is between him, the hero and Nell. It is no task: no guide points to it, and nothing is gained by it. */
   const answered = () => memory.has('linden.told') || memory.has('linden.kept'), asks = () => memory.has('nell.oswin') && memory.has('linden.why') && !answered();
+  let waits = !answered(), soup = 0; // Linden, outside
   if (home) {
     village.settle();
     if (answered()) memory.add('linden.later'); // he has sat at that table for a while now
@@ -136,7 +138,7 @@ export function theGreatLamp(here: Here): Errand {
   }
   for (const f of folk) world.solid.add(f.root);
 
-  const story = nellSays(hasWick), dark = somebodyInTheDark(here, nell);
+  const story = nellSays(hasWick), dark = somebodyInTheDark(here);
   const news = () => (lit() ? home && (!memory.has('nell.oswin') || asks()) : !memory.has('nell.met') || hasWick());
   talk.task(lampTask(log));
   talk.offer({
@@ -168,6 +170,7 @@ export function theGreatLamp(here: Here): Errand {
       nell.hail = news();
       for (const f of folk) { f.speaking = talk.with === f; f.update(dt, t, hero.pos); }
       away = away.filter(([who, says]) => { if (!home || !who.visible) return true; talk.add({ who, news: () => false, begin: says }); return false; });
+      if (waits && answered() && !talk.with && (soup += dt) > SOUP) { waits = false; folkOf(world).letLindenIn(); }
       const goal = talk.with ? null : lit() ? (!home ? null : !memory.has('nell.oswin') ? nell.pos : leaves ? north : null) : hasWick() ? foot : memory.has('nell.met') || dark.quiet ? null : nell.pos;
       if (!goal && !talk.with) sparks.target.set(0, 0, 0); // nothing left to mark on a map
       sparks.lead(hero.pos, goal, dt, t);

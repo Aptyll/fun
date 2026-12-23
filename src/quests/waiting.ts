@@ -28,6 +28,8 @@ export function waitAtTheGate({ hero, talk }: Here, danger: () => boolean) {
   });
 
   return {
+    /** The hero sits there now, and nothing should ask them to go on. */
+    get sits() { return waits(); },
     update(dt: number) {
       if (hasWick()) { // freed: it tells what it noticed, once, to a hero who walks up to it
         if (memory.has('gate.waited') && !memory.has('gate.thanked') && !talk.with && !danger() && Math.hypot(hero.pos.x - PLACE.rested.x, hero.pos.z - PLACE.rested.z) < 7) {
