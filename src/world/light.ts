@@ -5,6 +5,9 @@ import type { Rect } from './terrain';
 /** Where sun breaks through: x, z, radius, strength. */
 export type SunPool = readonly [number, number, number, number];
 
+/** Coloured light lying on the ground, from blossoms, crystals and the like: x, z, radius, colour. Strength is in the colour, which may go above 1. */
+export type GlowPool = readonly [number, number, number, THREE.Color];
+
 const PER_M = 2;
 
 /** Bakes the pools into one small map, so any number of them costs a single texture read. */
@@ -19,6 +22,25 @@ export function sunMap(pools: readonly SunPool[], [MIN_X, MIN_Z, W, D]: Rect): T
     px[j * w + i] = Math.round((1 - dark) * 255);
   }
   const t = new THREE.DataTexture(px, w, h, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** Bakes coloured pools into one map over the same rectangle, so hundreds of them cost no real lights. */
+export function glowMap(pools: readonly GlowPool[], [MIN_X, MIN_Z, W, D]: Rect): THREE.DataTexture {
+  const w = W * PER_M, h = D * PER_M, sum = new Float32Array(w * h * 4);
+  for (const [cx, cz, r, c] of pools) {
+    const i0 = Math.max(0, Math.floor((cx - r - MIN_X) * PER_M)), i1 = Math.min(w - 1, Math.ceil((cx + r - MIN_X) * PER_M));
+    const j0 = Math.max(0, Math.floor((cz - r - MIN_Z) * PER_M)), j1 = Math.min(h - 1, Math.ceil((cz + r - MIN_Z) * PER_M));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const q = 1 - Math.hypot(MIN_X + (i + 0.5) / PER_M - cx, MIN_Z + (j + 0.5) / PER_M - cz) / r;
+      if (q <= 0) continue;
+      const k = q * q * (0.4 + 0.6 * q), o = (j * w + i) * 4;
+      sum[o] += c.r * k; sum[o + 1] += c.g * k; sum[o + 2] += c.b * k;
+    }
+  }
+  const t = new THREE.DataTexture(Uint16Array.from(sum, THREE.DataUtils.toHalfFloat), w, h, THREE.RGBAFormat, THREE.HalfFloatType);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;

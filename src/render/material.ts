@@ -9,6 +9,7 @@ export const U = {
   uGroundRect: { value: new THREE.Vector4() }, // minX, minZ, 1/width, 1/depth
   uSunMap: { value: null as THREE.Texture | null },
   uSunRect: { value: new THREE.Vector4() }, // minX, minZ, 1/width, 1/depth
+  uGlowMap: { value: null as THREE.Texture | null }, // coloured light pools, same rectangle as uSunMap; null on maps without any
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uPathMap: { value: null as THREE.Texture | null }, // distance to paving in metres, same rectangle as uGroundMap
   uGroundTex: { value: null as THREE.Texture | null },
@@ -55,6 +56,7 @@ vec3 windOffset(vec3 wp, float amt, float phase){
 export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOptions = {}): T {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
+    const lit = U.uGlowMap.value !== null;
     const wind = o.wind === 'leaf'
       ? `vec3 wo = windOffset(wp.xyz, aSway*0.16, aPhase); wp.xyz += wo; vKeep = aPhase/6.2832;`
       : o.wind === 'grass'
@@ -84,6 +86,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos; uniform float uTime; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
         uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint; float sunlit = 1.0;
+        ${lit ? 'uniform sampler2D uGlowMap;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${o.fragHead ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -118,7 +121,14 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         // canopy that hides the sun hides part of the sky too
         reflectedLight.indirectDiffuse *= mix(0.52, 1.0, sunlit);
-        reflectedLight.indirectSpecular *= mix(0.45, 1.0, sunlit);`)
+        reflectedLight.indirectSpecular *= mix(0.45, 1.0, sunlit);
+        ${lit ? `{
+          // light pools: read a step along the normal, so the side facing a pool is the bright one
+          vec3 gn = inverseTransformDirection(normal, viewMatrix);
+          vec3 pool = texture2D(uGlowMap, (vWPos.xz + gn.xz*0.9 - uSunRect.xy)*uSunRect.zw).rgb;
+          float over = vWPos.y - (texture2D(uGroundMap, (vWPos.xz - uGroundRect.xy)*uGroundRect.zw).a*4.0 - 2.0);
+          reflectedLight.indirectDiffuse += material.diffuseColor * pool * (1.0 - smoothstep(0.4, 4.5, over)) * smoothstep(-6.0, -0.5, over);
+        }` : ''}`)
       .replace('#include <opaque_fragment>', `
         ${o.translucent ? `{
           vec3 V = normalize(cameraPosition - vWPos);
@@ -140,6 +150,6 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         ${o.abyss ? 'outgoingLight = mix(totalEmissiveRadiance, outgoingLight, smoothstep(0.002, 0.012, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));' : ''}
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => JSON.stringify(o);
+  mat.customProgramCacheKey = () => JSON.stringify(o) + (U.uGlowMap.value ? '+pools' : '');
   return mat;
 }

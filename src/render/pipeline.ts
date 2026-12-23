@@ -184,7 +184,8 @@ export class Pipeline {
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private qs = new THREE.Scene();
   private qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  readonly soft = { tDepth: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2() } };
+  /** What the glow layer may read: depth and colour of the solid world, before mist. */
+  readonly soft = { tDepth: { value: null as THREE.Texture | null }, tWorld: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2() } };
   private mAO; private mAir; private mDown; private mUp; private mGrade;
 
   constructor(private renderer: THREE.WebGLRenderer, private samples = 4) {
@@ -267,6 +268,7 @@ export class Pipeline {
     this.draw(this.mAir, this.air);
 
     this.soft.tDepth.value = depth;
+    this.soft.tWorld.value = this.world.texture;
     this.soft.uRes.value.set(w, h);
     this.soft.uNF.value.set(cam.near, cam.far);
     r.setRenderTarget(this.air);

@@ -1,9 +1,10 @@
 import type * as THREE from 'three';
+import type { Pipeline } from '../render/pipeline';
 import type { Assets, Skin } from '../world/assets';
 import type { Lamp } from '../world/dress';
 import type { Glimmer } from '../world/fx';
 import type { Layout } from '../world/layout';
-import type { SunPool } from '../world/light';
+import type { GlowPool, SunPool } from '../world/light';
 import type { GroundPaint, Rect } from '../world/terrain';
 
 /** Every colour and light level that gives a map its weather and time of day. */
@@ -39,10 +40,14 @@ export interface MapDef {
   /** The first three lamps also glow in the mist. */
   lamps: Lamp[];
   pools: SunPool[];
+  /** Coloured light on the ground without real lights: blossoms, crystals, embers. */
+  glowPools?: GlowPool[];
   ground: GroundPaint;
   mood: Mood;
   /** Changes to the shared materials, such as settled snow, and any models only this map uses. */
   skin?: Skin;
   /** Everything specific to the map. Runs after the ground and paving exist. */
   build(A: Assets): THREE.Object3D[];
+  /** Extra objects for the glow layer, drawn after the mist: water, falls, light. `pipe.soft` holds the finished world's depth and colour. */
+  air?(A: Assets, pipe: Pipeline): THREE.Object3D[];
 }
