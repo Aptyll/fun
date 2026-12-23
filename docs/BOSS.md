@@ -9,7 +9,7 @@ It stands in the yard at the far west of the autumn map and wakes when the hero 
 | Part | Health | Looks | New |
 | --- | --- | --- | --- |
 | 1 | 100 to 66% | Stone armour, which softens blows | Hammer slam, claw sweep, thrown stones |
-| 2 | 66 to 33% | Armour gone, bare machine | Charge. If it runs into a thrown stone that stayed, or a piece of its own armour, it is dazed and its furnace doors open: it takes half as much again |
+| 2 | 66 to 33% | Armour gone, bare machine | Charge, which always opens this part, and from sword range it backs off 2.4 m first. If it runs into a thrown stone that stayed, or a piece of its own armour, it is dazed and its furnace doors open: it takes half as much again |
 | 3 | below 33% | Faster | A stomp that sends out three rings, and a ring after each slam |
 
 - Every blow is marked on the ground first (`src/world/telegraph.ts`). Staying close for long earns a stomp.

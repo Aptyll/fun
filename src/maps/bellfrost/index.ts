@@ -5,6 +5,7 @@ import { dusty } from '../../world/paving';
 import { Tracks } from '../../world/tracks';
 import { GROUND_COLOR, type GroundPaint, type Rect } from '../../world/terrain';
 import type { MapDef, Mood } from '../map';
+import { buildBell } from './bell';
 import { FIND_POOLS, FINDS } from './finds';
 import { CLIFF_LOOK, SNOW_LOOK } from './cliffs';
 import { AURORA, buildLake, ICE_LOOK } from './ice';
@@ -34,6 +35,9 @@ const TRACKED = 'uniform sampler2D uTracks; uniform vec4 uTrackRect; float trod 
 /** Warm stone looks out of place under a blue sky; this cools it without greying it out. */
 const cool = (keep: number) => `diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3,0.5,0.2))), diffuseColor.rgb, ${keep.toFixed(2)})*vec3(0.80,0.88,1.05);`;
 let tracks: Tracks | undefined;
+
+/** Leaves a footprint, for anyone but the hero, whose steps are followed below. */
+export const print = (x: number, z: number, heading: number) => tracks?.stamp(x, z, heading, 0.17, 0.10, 0.8);
 
 const DAWN: Mood = {
   sunDir: [-0.66, 0.80, -0.36], sun: rgb(1.0, 0.63, 0.33), sunPower: 6.2,
@@ -90,7 +94,7 @@ export const bellfrost: MapDef = {
   build(A) {
     tracks?.dispose();
     tracks = new Tracks(BOUNDS);
-    return [buildLake(A), ...buildProps(A), buildCanyon(A, { rock: A.own.peaks, crags: CRAGS, roads: ROADS, trees: [farPine(3, 0.6), farPine(8, 0.4), farPine(14, 0.75)] })];
+    return [buildLake(A), ...buildProps(A), buildBell(A), buildCanyon(A, { rock: A.own.peaks, crags: CRAGS, roads: ROADS, trees: [farPine(3, 0.6), farPine(8, 0.4), farPine(14, 0.75)] })];
   },
   air: (_, pipe) => [buildFarLights(pipe), ...buildWeather(pipe)],
   live(_, hero, sky) { tracks?.walk(hero); AURORA.value = sky.share('night'); },

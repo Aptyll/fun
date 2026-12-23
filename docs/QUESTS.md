@@ -11,13 +11,29 @@ something in the world that stays changed.
 
 ## Light the road (Amber Cliffs)
 
-Barnaby, a pedlar tortoise, has just found his way out of the mist. The four road lamps burn low, so the people behind him cannot
+Barnaby, a pedlar tortoise, has just found his way out of the mist. The four road lamps have no flame, though the ground around them stays warm, so the people behind him cannot
 follow. The hero stands beside each lamp for a second and it catches, unless an enemy is within 7 metres. Once all four burn, the smaller
 lanterns off the road wake too. Back at Barnaby, his own
 lantern takes the flame and the hero gains 20 health for good. Clear `fun.quests` in the browser's local storage to start again.
 
 In a new game the teleporter here sleeps until the first lamp burns, so a new player meets the road before the way out. `woken()` in
 `src/main.ts` decides it. Anyone who has already been to another map finds it awake.
+
+## The later maps
+
+One quest each, and each is a different kind of thing to do. All four end with the giver's lantern lit and a lasting gain.
+
+| Quest | What the hero does | What changes | Gain |
+| --- | --- | --- | --- |
+| **The silent bell** (Bellfrost, Ansel) | Strikes the great bell free of its ice, then keeps it ringing. Four lost travellers walk only while they hear it, or while the hero's own light is close | They cross the ice to the cabin and stay | 10 armour |
+| **The drowned garden** (Moonwater Gardens, Hester) | Opens three water gates, lowest first. A wrong one surges and slams shut | The lawn drains and the great wheel turns | 3 health for every foe beaten |
+| **One more flight** (Golden Reach, Tamsin) | Follows footprints that show only in the hero's light, carries a fan and a sail back (swinging or rolling drops them), then gives most of the hero's health to light the launch | It flies off and brings three people home | 6% faster |
+| **The last daylight** (Glasswood, Umber) | Turns three glasses until daylight from the old tree runs from one to the next and on to Tallow | The light stays | 15% more damage |
+
+- The ember guides only on the way back, or after a while without progress. Finding the way out is the quest.
+- `node tools/quests.mjs [map]` plays them on foot and takes pictures. `tools/checks/later-quests.mjs` finishes each one in the automatic check.
+- `quests.log.restored(map)` answers whether a map's main quest is finished, from any map.
+- Quest models are in `errands.glb` (`tools/blender/errands.py`). `Parts` hangs them in the world, and `talk.offer` gives something to do by hand.
 
 ## Adding a character
 
@@ -44,4 +60,4 @@ The later four share paint, eyes, clothes and lanterns from `tools/blender/folkp
 
 Write a function `(here: Here) => Errand` like `lightTheRoad` in `src/quests/road.ts` and list it under its map in `src/quests/quests.ts`.
 It runs again each time the hero arrives on the map, so set the world up from `log.of(id)` first. `talk.add` gives a character
-something to say, `sparks.lead` shows the way, `world.lit` turns road lamps up and down, and `fight` tells who was beaten.
+something to say, `sparks.lead` shows the way, `world.lit` turns road lamps up and down, `world.flame` only what burns in their glass, and `fight` tells who was beaten.

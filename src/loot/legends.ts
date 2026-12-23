@@ -174,11 +174,10 @@ export class Legends {
     this.art.begin(); this.art.end();
   }
 
-  /** `dt` is game time: 0 while the fight is held. */
+  /** Draws between `begin` and `end` of the shared picture, which index.ts calls. `dt` is game time: 0 while the fight is held. */
   update(dt: number) {
-    const { has, art } = this;
+    const { has } = this;
     this.time += dt;
-    art.begin();
     if (has.suns) this.drawSuns();
     if (has.bell) this.toll(dt);
     if (has.swallows) this.fly(dt);
@@ -187,7 +186,6 @@ export class Legends {
     if (has.road) this.shine();
     if (has.oak) this.shade(dt);
     if (has.leaves) this.leaves(dt);
-    art.end();
   }
 
   private drawSuns() {

@@ -1,6 +1,7 @@
 import type { Bonus, Stat, StatTable } from '../game/stats';
 import type { Rarity } from '../world/combatfx';
 import { POWERS, type PowerId } from './powertable';
+import { SETS, type SetId } from './sets';
 
 // What an item is, how one is made, and what it gives. No graphics and no storage here.
 
@@ -17,10 +18,12 @@ export interface Item {
   /** How good the main property turned out, then the extra ones. */
   roll: number; extra: [Stat, number][];
   power?: PowerId;
-  /** Times it was strengthened with embers. */
+  /** The set it belongs to, in place of a power. See sets.ts. */
+  set?: SetId;
+  /** Times its place was strengthened with embers. Gear keeps this in step, so an item in the bag already counts what wearing it would give. */
   temper: number;
   /** Properties this version of the game does not know. They do nothing, but stay with the item for a version that does. */
-  unknown?: { power?: string; extra?: [string, number][] };
+  unknown?: { power?: string; set?: string; extra?: [string, number][] };
 }
 
 interface KindInfo { slot: Slot; noun: string; about: string; weight: number; main: Stat[]; fixed?: Bonus }
@@ -66,8 +69,13 @@ const TIER: Record<Rarity, { extra: number; main: number; power: boolean; melt: 
   legendary: { extra: 2, main: 1.5, power: true, melt: 20 },
 };
 
+/** Properties an item could have in place of one of its extra ones. */
+export const bonusesFor = (i: Item) => EXTRA[slotOf(i)].filter((s) => !KINDS[i.kind].main.includes(s) && !i.extra.some(([own]) => own === s));
+/** Whether a higher level would make it any better. */
+export const liftWorks = (i: Item) => lines(i).some((l) => STATS[l.stat].grows);
+
 export const slotOf = (i: Item) => KINDS[i.kind].slot;
-export const meltValue = (i: Item) => TIER[i.rarity].melt + Math.round((i.temper * (i.temper + 1)) / 2 * 4 * 0.75); // most of what was put in comes back
+export const meltValue = (i: Item) => TIER[i.rarity].melt;
 export const temperCost = (i: Item) => (i.temper + 1) * 4;
 /** How strongly an item's power works. A shared power on a legendary item is half again as strong; a signature power is already written at full strength. */
 export const powerScale = (i: Item) => (i.rarity === 'legendary' && !(i.power && POWERS[i.power].kind) ? 1.5 : 1) * (1 + i.temper * 0.05);
@@ -90,7 +98,9 @@ export function bonus(i: Item): Bonus {
 }
 
 export function nameOf(i: Item) {
-  const { noun } = KINDS[i.kind], P = i.power && POWERS[i.power];
+  const { noun } = KINDS[i.kind];
+  if (i.set) return `${SETS[i.set].piece} ${noun}`;
+  const P = i.power && POWERS[i.power];
   if (P && i.rarity === 'legendary') return P.legend;
   const word = i.extra.length ? STATS[i.extra[0][0]].word : 'Plain';
   return `${word} ${noun}${P ? ` ${P.suffix}` : ''}`;
@@ -123,6 +133,13 @@ export function makeItem(level: number, rarity: Rarity, slot?: Slot, r: () => nu
   return { id: newId(), kind, rarity, level: Math.max(1, Math.round(level)), roll: r(), extra, power: T.power ? fits[Math.floor(r() * fits.length)] : undefined, temper: 0 };
 }
 
+/** Makes a piece of a set: a rare item with two extra properties instead of one and a power. */
+export function makePiece(set: SetId, slot: Slot, level: number, r: () => number = Math.random): Item {
+  const i = makeItem(level, 'rare', slot, r), pool = bonusesFor(i);
+  delete i.power;
+  return { ...i, set, extra: [...i.extra, [pool[Math.floor(r() * pool.length)], r()]] };
+}
+
 /** Rebuilds an item from saved data, or gives null when it makes no sense (a kind this version does not know, or a damaged save). */
 export function revive(o: unknown): Item | null {
   if (typeof o !== 'object' || !o) return null;
@@ -133,7 +150,8 @@ export function revive(o: unknown): Item | null {
   const extra = all.filter((e): e is [Stat, number] => known(e[0])), strange = all.filter((e) => !known(e[0]));
   const wish = i.power ?? i.unknown?.power, P = typeof wish === 'string' && Object.hasOwn(POWERS, wish) ? POWERS[wish as PowerId] : undefined;
   const works = P?.slot === KINDS[i.kind].slot && (!P.kind || (P.kind === i.kind && i.rarity === 'legendary'));
-  const unknown = { ...(wish && !works && { power: wish }), ...(strange.length && { extra: strange }) };
+  const kit = i.set ?? i.unknown?.set, S = typeof kit === 'string' && Object.hasOwn(SETS, kit) ? kit as SetId : undefined, fits = !!S && SETS[S].slots.includes(KINDS[i.kind].slot);
+  const unknown = { ...(typeof kit === 'string' && !fits && { set: kit }), ...(wish && !works && { power: wish }), ...(strange.length && { extra: strange }) };
   const whole = (n: unknown, low: number, high: number) => Math.min(high, Math.max(low, Math.round(Number(n)) || low));
-  return { id: i.id, kind: i.kind, rarity: i.rarity, level: whole(i.level, 1, 99), roll: i.roll, extra: extra.map(([s, v]) => [s, v]), power: works ? wish as PowerId : undefined, temper: whole(i.temper, 0, MAX_TEMPER), ...(Object.keys(unknown).length && { unknown }) };
+  return { id: i.id, kind: i.kind, rarity: i.rarity, level: whole(i.level, 1, 99), roll: i.roll, extra: extra.map(([s, v]) => [s, v]), power: works ? wish as PowerId : undefined, temper: whole(i.temper, 0, MAX_TEMPER), ...(fits && { set: S }), ...(Object.keys(unknown).length && { unknown }) };
 }

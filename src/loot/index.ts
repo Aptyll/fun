@@ -13,6 +13,7 @@ import { Legends } from './legends';
 import { Look } from './look';
 import { Loot } from './loot';
 import { Powers } from './powers';
+import { SetPlay } from './setplay';
 
 interface Parts { A: Assets; pipe: Pipeline; scene: THREE.Scene; /** The layer for light, drawn after the mist. */ glow: THREE.Scene; camera: THREE.Camera; fight: Combat; combat: CombatFx; hero: Hero; input: Input; help: HelpLine; /** False for practice, so it never touches real progress. */ keep: boolean }
 
@@ -20,7 +21,7 @@ interface Parts { A: Assets; pipe: Pipeline; scene: THREE.Scene; /** The layer f
 export function setupLoot({ A, pipe, scene, glow, camera, fight, combat, hero, input, help, keep }: Parts) {
   const gear = new Gear(hero.stats, keep), look = new Look(A, hero.outfit), lamp = look.companion();
   const loot = new Loot(fight, combat, hero, gear, look, (html) => help.say(html));
-  const art = new LegendFx(pipe), legends = new Legends(fight, combat, hero, gear, art);
+  const art = new LegendFx(pipe), legends = new Legends(fight, combat, hero, gear, art), sets = new SetPlay(fight, combat, hero, gear, art);
   const powers = new Powers(fight, combat, hero, gear, lamp), screen = new GearScreen(gear, hero.stats, look);
   const dress = () => { look.wear(gear.worn); hero.wield(gear.worn.blade?.kind); };
   gear.watch(dress);
@@ -31,10 +32,10 @@ export function setupLoot({ A, pipe, scene, glow, camera, fight, combat, hero, i
   input.on('inventory', () => screen.toggle());
   screen.onOpen = () => { help.hush(); };
   return {
-    gear, look, loot, powers, legends, screen,
+    gear, look, loot, powers, legends, sets, screen,
     /** `dt` is game time and is 0 while the screen is open. */
-    update(dt: number, t: number) { powers.update(dt, t); legends.update(dt); loot.update(dt, t, camera); },
+    update(dt: number, t: number) { powers.update(dt, t); art.begin(); legends.update(dt); sets.update(dt); art.end(); loot.update(dt, t, camera); },
     /** Before the map changes. */
-    leave() { powers.clear(); legends.clear(); loot.pack(); },
+    leave() { powers.clear(); legends.clear(); sets.clear(); loot.pack(); },
   };
 }
