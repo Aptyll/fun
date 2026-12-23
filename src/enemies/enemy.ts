@@ -81,6 +81,7 @@ export abstract class Enemy implements Fighter {
   /** Bursts of its own material when it falls apart. */
   protected puffs = 1;
   private shove = new THREE.Vector3();
+  private nook = { last: new THREE.Vector3(), idle: 0, detour: 0, side: 1, tries: 0 }; // see `unstick`
   private slant = new THREE.Vector3(); private slanting = new THREE.Vector3(); // tilt away from blows, and how fast it changes
   private delay = 0; // before it reacts to being roused, so a pack does not move as one
   /** Its body has fallen apart and faded. */
@@ -189,6 +190,7 @@ export abstract class Enemy implements Fighter {
     }
     this.shove.multiplyScalar(Math.exp(-8 * dt));
     if (Math.abs(x) + Math.abs(z) > 1e-3) glide(this.pos, x * dt, z * dt, this.radius * 0.8, this.arena.hero.down ? [] : [{ x: this.arena.hero.pos.x, z: this.arena.hero.pos.z, r: this.arena.hero.radius }]);
+    this.unstick(dt);
     this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 14, dt);
     if (this.face !== null) this.heading += wrap(this.face - this.heading) * (1 - Math.exp(-turning * dt));
     root.position.copy(this.pos);
@@ -205,6 +207,23 @@ export abstract class Enemy implements Fighter {
     if (a > 1e-3) this.body.root.quaternion.premultiply(TILT.setFromAxisAngle(T.set(this.slant.z / a, 0, -this.slant.x / a), a));
   }
 
+  /** Walls and props close together can hold a body that walks straight at the hero. One that gets nowhere follows the obstacle to one side for a while, then to the other, a little further each time. */
+  private unstick(dt: number) {
+    const n = this.nook;
+    if (n.detour > 0) n.detour -= dt;
+    if (this.want.length() * this.pace < 1) { n.idle = 0; n.last.copy(this.pos); return; }
+    n.idle += dt;
+    if (Math.hypot(this.pos.x - n.last.x, this.pos.z - n.last.z) > 0.35) {
+      n.last.copy(this.pos); n.idle = 0;
+      if (n.detour <= 0) n.tries = Math.max(0, n.tries - 0.4);
+    } else if (n.idle > 0.5) {
+      n.side = -n.side;
+      n.tries = Math.min(4, n.tries + 1);
+      n.detour = 0.6 + n.tries * 0.5;
+      n.last.copy(this.pos); n.idle = 0;
+    }
+  }
+
   /** Heads along `dir`, bending around props that stand in the way. */
   protected travel(dir: THREE.Vector3, pace: number) {
     const l = dir.length();
@@ -212,6 +231,8 @@ export abstract class Enemy implements Fighter {
     if (l < 1e-4) return;
     this.want.copy(dir).divideScalar(Math.max(1, l));
     const ux = dir.x / l, uz = dir.z / l;
+    const { detour, side: round } = this.nook;
+    if (detour > 0) { this.want.set(uz * round - ux * 0.25, 0, -ux * round - uz * 0.25).normalize(); return; }
     let near = 2.2 + this.radius, turn = 0;
     for (const b of BLOCKERS) {
       const ex = b.x - this.pos.x, ez = b.z - this.pos.z, ahead = ex * ux + ez * uz, side = ex * uz - ez * ux, room = b.r + this.radius + 0.15;

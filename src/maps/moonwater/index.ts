@@ -3,10 +3,13 @@ import { CANYON_COLOR } from '../../world/assets';
 import { buildCanyon, tinyTree } from '../../world/canyon';
 import { edgeDist, fbm2, heightAt, pathDist, smooth } from '../../world/layout';
 import { dusty } from '../../world/paving';
+import { bedded } from '../../world/rock';
 import type { GroundPaint } from '../../world/terrain';
+import type { PatchOptions } from '../../render/material';
 import type { MapDef } from '../map';
 import { buildFireflies, buildHalos } from './air';
 import { ENCOUNTERS } from './encounters';
+import { buildCragPlants } from './crags';
 import { FIND_POOLS, FINDS } from './finds';
 import { at, CRAGS, LAMPS, LAYOUT, level, ROADS, turning, uv } from './plan';
 import { buildPlants, garden } from './plants';
@@ -32,16 +35,22 @@ const COOL = (keep: number, r: number, g: number, b: number) =>
 /** Paving dusted with this garden's soil instead of fallen leaves. */
 const SILTED = dusty('vec3(1.05,1.0,0.95)');
 SILTED.color = COOL(0.35, 0.92, 1.03, 1.08) + SILTED.color!.replace(/float leaf = [^;]+;/, 'float leaf = 0.0;');
-/** Far rock: beds of darker stone, wet streaks down the faces, and moss that catches the moon on every shelf. */
-const OVERGROWN = /* glsl */ `{
+/** Rock in beds, cooled to moonlit slate, with wet streaks down the faces and moss on every shelf, along the ledges and hanging a little way over them. */
+const slate = (pale: number, cool: string, moss: number, before = ''): PatchOptions => {
+  const o = bedded(pale, before);
+  o.color += /* glsl */ `
+${cool}
+{
   float up = (vec4(normalize(vNormal), 0.0)*viewMatrix).y, side = vWPos.x*0.8 + vWPos.z*0.6;
-  float n1 = texture2D(uNoise, vWPos.xz*0.09).r, n2 = texture2D(uNoise, vWPos.xz*0.41 + vWPos.y*0.2).g;
-  float bed = texture2D(uNoise, vec2(side*0.012, vWPos.y*0.16)).r, streak = texture2D(uNoise, vec2(side*0.34, vWPos.y*0.022)).g;
-  float wall = 1.0 - smoothstep(0.25, 0.6, up);
-  diffuseColor.rgb *= mix(1.0, 0.55 + 0.85*smoothstep(0.35, 0.65, bed), wall)*mix(1.0, 0.62 + 0.62*smoothstep(0.3, 0.62, streak), wall)*1.18;
-  float moss = smoothstep(0.42, 0.72, up + (n2 - 0.5)*0.7 + (n1 - 0.5)*0.5);
-  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.030,0.105,0.095), vec3(0.115,0.235,0.175), n2)*(0.7 + 0.8*n1), moss*0.85);
+  float wall = 1.0 - smoothstep(0.25, 0.6, up), n1 = texture2D(uNoise, vWPos.xz*0.09).r;
+  float n2 = mix(texture2D(uNoise, vWPos.xz*0.31).g, texture2D(uNoise, vec2(side*0.41, vWPos.y*0.19)).g, wall), streak = texture2D(uNoise, vec2(side*0.30, vWPos.y*0.020)).g;
+  diffuseColor.rgb *= mix(1.0, 0.66 + 0.56*smoothstep(0.30, 0.66, streak), wall);
+  float grown = smoothstep(0.42, 0.72, up + (n2 - 0.5)*0.7 + (n1 - 0.5)*0.5);
+  grown = max(grown, smoothstep(0.50, 0.68, n2*0.55 + n1*0.45 + rockLip*0.16)*wall*(0.35 + 0.65*rockLip))*(1.0 - 0.7*rockGap);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.022,0.080,0.074), vec3(0.120,0.240,0.170), n2*n2*1.7)*(0.6 + 0.9*n1), grown*${moss.toFixed(2)});
 }`;
+  return o;
+};
 const LAWN = /* glsl */ `{
   // the shared ground picture is an autumn floor: keep its brushwork, drop its leaves
   vec3 t = diffuseColor.rgb, t2 = texture2D(map, vMapUv*0.37 + 0.31).rgb;
@@ -72,7 +81,7 @@ export const moonwater: MapDef = {
   skin: {
     dress: {
       ground: { color: LAWN }, paving: SILTED, stone: { color: COOL(0.28, 0.84, 1.0, 1.06) },
-      cliffs: { color: COOL(0.25, 0.80, 1.0, 1.18) }, canyon: { color: `${COOL(0.22, 0.74, 0.98, 1.20)}\n${CANYON_COLOR}\n${OVERGROWN}` }, trees: { color: COOL(0.5, 0.9, 0.95, 1.2) }, props: { color: COOL(0.75, 0.92, 1.0, 1.08) },
+      cliffs: slate(1.35, COOL(0.22, 0.80, 1.0, 1.18), 0.7), canyon: slate(1.75, COOL(0.20, 0.76, 0.98, 1.18), 0.85, CANYON_COLOR), trees: { color: COOL(0.5, 0.9, 0.95, 1.2) }, props: { color: COOL(0.75, 0.92, 1.0, 1.08) },
     },
     own: { garden: { ground: 0.4, rim: 0.4, branch: true }, waterworks: { rim: 0.45, branch: true } },
   },
@@ -80,6 +89,7 @@ export const moonwater: MapDef = {
   build: (A) => [
     (solid = new THREE.Group().add(buildProps(A), buildPlants(A), (wheel = buildWheel(A)))),
     buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#12363c', '#1f5c58', '#4a9484'), tinyTree(8, 7, '#432a5c', '#80508c', '#c088bc'), tinyTree(14, 5, '#123040', '#24606a', '#5ea6a0')] }),
+    buildCragPlants(A),
   ],
   live: (dt) => { wheel.rotation.x -= dt * 0.55 * turning.value; },
   air: (A, pipe) => [buildWater(A, pipe, solid), ...buildFalls(A, pipe), buildHalos(pipe), buildFireflies(pipe)],

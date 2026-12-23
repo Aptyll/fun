@@ -17,6 +17,7 @@ const SCENES = {
   gatewarden: { from: 27, seconds: 184, script: [[0.5, 'near'], [3, 'start'], [53, 2], [100, 3], [147, 'calm']] },
   ending: { from: 27, seconds: 80, script: [[1, 'prepare'], [5, 'ending']] },
   skipped: { from: 27, seconds: 50, script: [[1, 'prepare'], [5, 'ending'], [21, null]] },
+  bellfrost: { from: 27, seconds: 60, script: [[8, 'to bellfrost'], [34, 0.5], [40, 0], [40.1, 'won']] }, // the map's own theme takes over, a fight interrupts it, and it returns
   bossfall: { from: 27, seconds: 50, script: [[0.5, 'near'], [4, 0.5], [12, 'start'], [31, 0], [32, 'reset']] },
 };
 const name = args[0] ?? 'fight', scene = SCENES[name], out = args[1] ?? `shots/${name}.wav`;
@@ -58,6 +59,7 @@ const [log, data] = await page.evaluate(async ({ from, seconds, script }) => {
       log.push(`${ctx.currentTime.toFixed(2)}: -- ${what}`);
       if (what === 'prepare') { music.prepare('ending'); await music.tapes.one_flame; }
       else if (what === 'ending' || what === null) { void music.scene(what); await new Promise((r) => setTimeout(r, 20)); }
+      else if (String(what).startsWith('to ')) { music.visit(what.slice(3)); await until(() => music.walk?.voice); }
       else if (what === 'won') music.won();
       else if (what === 'fall') { heat = 0; heard.death({ target: { side: 'hero' } }); }
       else if (typeof what === 'number' && what <= 1) heat = what;
