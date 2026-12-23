@@ -9,6 +9,8 @@ export interface Settings {
   calm: boolean;
   /** Shapes that say what colour alone says otherwise: over enemies, over loot and in danger areas. */
   marks: boolean;
+  /** The next step of the main quest, at the upper right. */
+  tracker: boolean;
   /** One press starts attacking and another stops, instead of holding the button. */
   pressToAttack: boolean;
   /** Keyboard: the hero faces the mouse and the left button attacks. Mouse: the left button walks, and attacks what it points at. */
@@ -22,7 +24,7 @@ export interface Settings {
 
 const KEY = 'fun.settings';
 const DEFAULTS: Settings = {
-  quality: 'auto', vibration: true, textSize: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, marks: false, pressToAttack: false, moveWith: 'keyboard', swapSticks: false, keys: {}, buttons: {},
+  quality: 'auto', vibration: true, textSize: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, marks: false, tracker: true, pressToAttack: false, moveWith: 'keyboard', swapSticks: false, keys: {}, buttons: {},
 };
 
 const saved = (() => {

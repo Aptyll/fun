@@ -11,11 +11,15 @@ import type { CombatFx } from '../world/combatfx';
 import { ringTheBell } from './bell';
 import { oneMoreFlight } from './flight';
 import { sendTheLight } from './glass';
+import { giveGains } from './gains';
+import { type Goal, goalOf } from './goals';
+import { hasHearthwick, theGreatLamp, theRoadHome } from './hearthwick';
 import { QuestLog } from './log';
 import type { Parts } from './parts';
 import { lightTheRoad } from './road';
 import { keepShop } from './shops';
 import { Sparks } from './sparks';
+import { keepVillages } from './villages';
 
 /** The screens and embers a shopkeeper deals in. */
 export interface Shop { forge(): void; market(name: string): void; store(): void; gain(embers: number): void }
@@ -32,10 +36,12 @@ export interface Errand {
   folk: Folk[];
   /** Models still on their way. */
   parts?: Parts;
+  /** True during a moment that nothing on screen should talk over. */
+  readonly quiet?: boolean;
   update(dt: number, t: number): void; dispose(): void }
 
 /** Quests by map id. Each one sets itself up from saved progress every time the hero arrives. */
-const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [lightTheRoad], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight], hearthwick: [keepShop] };
+const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [(here) => (hasHearthwick() ? theRoadHome : lightTheRoad)(here)], hearthwick: [theGreatLamp, keepShop], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight] };
 
 /** The friendly side of a map: who is there, what they say and what they ask for. */
 export class Quests {
@@ -43,14 +49,18 @@ export class Quests {
   readonly talk: Talk;
   private errands: Errand[] = [];
   private sparks?: Sparks;
+  private map = '';
 
   constructor(private pipe: Pipeline, private fx: THREE.Scene, private hero: Hero, private fight: Combat, private combat: CombatFx, input: Input, view: HTMLCanvasElement, camera: THREE.Camera, private shop: Shop) {
+    keepVillages(this.log);
+    giveGains(hero.stats, this.log);
     this.talk = new Talk(input, view, camera, hero);
   }
 
   /** Call once a new map stands. */
   enter(world: World) {
     this.leave();
+    this.map = world.map.id;
     const make = ERRANDS[world.map.id];
     if (!make) return;
     const { hero, fight, log, talk, pipe, fx, combat, shop } = this, sparks = (this.sparks = new Sparks(this.pipe));
@@ -75,6 +85,9 @@ export class Quests {
 
   /** Scenes hide everyone for a while. */
   show(on: boolean) { for (const e of this.errands) for (const f of e.folk) f.root.visible = on; }
+
+  /** What to do next here, for the line on screen. */
+  get goal(): Goal | null { return this.errands.some((e) => e.quiet) ? null : goalOf(this.map, this.log); }
 
   update(dt: number, t: number) { for (const e of this.errands) e.update(dt, t); }
 }
