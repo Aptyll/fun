@@ -100,7 +100,7 @@ export const CLIPS = { ...MOVES, ...BLOWS };
 /** What each of these blows does, as in attacks.ts. Written for the speed and strength their blades add in src/loot/items.ts. */
 export const STYLE_ATTACKS: Record<StyleMove, Attack> = {
   reap: { damage: 1.6, reach: 2.6, ahead: 0, arc: 2.1, push: 6, power: 1.5, across: 1, step: 1.2, pace: 0.5, firm: true },
-  fell: { damage: 2.65, reach: 2, ahead: 1.7, arc: Math.PI, push: 8, power: 2.1, step: 1, pace: 0.5, firm: true, closes: true, crack: 1.3 },
+  fell: { damage: 2.65, reach: 2, ahead: 1.7, arc: Math.PI, push: 8, power: 2.1, step: 1, pace: 0.3, firm: true, closes: true, crack: 1.3 },
   nick: { damage: 0.85, reach: 2.3, ahead: 0, arc: 0.85, push: 1.5, power: 0.8, across: 1, step: 1.3, pace: 0.92 },
   flick: { damage: 0.85, reach: 2.3, ahead: 0, arc: 0.85, push: 1.5, power: 0.8, across: -1, step: 1.3, pace: 0.92 },
   flurry: { damage: 0.75, reach: 2.3, ahead: 0, arc: 0.95, push: 1.5, power: 0.8, across: 1, step: 1.3, pace: 0.92 },
