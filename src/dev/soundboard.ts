@@ -102,6 +102,35 @@ const group = (title: string, about: string, list: [SoundName, string][]) => {
 for (const [title, about, list] of GROUPS) group(title, about, Object.entries(list) as [SoundName, string][]);
 if (left.size) group('New', 'Not described yet.', [...left].map((n) => [n, n]));
 
+// a guessing game: can the warnings be told apart by ear alone?
+const warnings = [...takes.keys()].filter((n) => /^warn\.\w+\.\w+$/.test(n)) as SoundName[], who = (n: string) => n.split('.')[1];
+const mixed = new Set<string>(), names = [...new Set(warnings.map(who))];
+let secret: SoundName | null = null, last: SoundName | null = null, right = 0, asked = 0;
+const named = (n: string) => n[0].toUpperCase() + n.slice(1);
+const answers = names.map((n) => {
+  const b = el('button', named(n));
+  b.disabled = true;
+  b.onclick = () => {
+    if (!secret) return;
+    asked++;
+    if (n === who(secret)) right++; else mixed.add(`${secret} heard as ${n}`);
+    byId('told').textContent = `${n === who(secret) ? 'Yes' : 'No'}, it was the ${named(who(secret))}. ${right} of ${asked} right.`;
+    secret = null;
+    for (const a of answers) a.disabled = true;
+  };
+  return b;
+});
+byId('names').append(...answers);
+byId('ask').onclick = () => when(() => {
+  const pool = warnings.filter((n) => n !== last);
+  secret = last = pool[Math.floor(Math.random() * pool.length)];
+  byId('told').textContent = 'Who was that?';
+  byId('again').hidden = false;
+  for (const a of answers) a.disabled = false;
+  sounds.play(secret);
+});
+byId('again').onclick = () => when(() => { if (last) sounds.play(last); });
+
 let music: Music | null = null;
 byId<HTMLInputElement>('music').onchange = (e) => {
   const on = (e.target as HTMLInputElement).checked;
@@ -114,7 +143,7 @@ for (const g of ['music', 'effects'] as const) {
 }
 byId('copy').onclick = async (e) => {
   const b = e.target as HTMLButtonElement, pc = (g: 'music' | 'effects') => `${Math.round(mixer.volume(g) * 100)}%`;
-  const text = `Sounds to change: ${[...marked].join(', ') || 'none'}. My volumes: music ${pc('music')}, effects ${pc('effects')}.`;
+  const text = `Sounds to change: ${[...marked].join(', ') || 'none'}.${asked ? ` Guessed ${right} of ${asked} warnings.` : ''}${mixed.size ? ` Mixed up: ${[...mixed].join(', ')}.` : ''} My volumes: music ${pc('music')}, effects ${pc('effects')}.`;
   try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = text; }
   setTimeout(() => { b.textContent = 'Copy my notes'; }, 4000);
 };
