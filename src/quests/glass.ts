@@ -28,7 +28,7 @@ const LINES = {
   lit: 'Oh. There it goes.',
   done: [
     'There. Do you feel that? It’s gone right through, all the way down.',
-    'A woman named Maren sat with me a while. She asked what Tallow was like as a child. Nobody had asked me that.',
+    'A woman named Maren sat with me a while. She told me what Tallow was like as a child. Now, how would she know that?',
     'When you meet Tallow, be strong. Then be kind. In that order, if you must have an order.',
   ],
   thanks: ['Hold still. There. I’ve put a little of that daylight in your blade.'],
