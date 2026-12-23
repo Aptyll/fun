@@ -3,7 +3,7 @@ import { kit, type Kit } from '../world/assets';
 
 // Item art by look id, which is kind and rarity: 'greatsword-rare'. Made by tools/blender/weapons.py.
 
-const KINDS = ['greatsword'], RARITIES = ['common', 'magic', 'rare', 'legendary'];
+const KINDS = ['greatsword', 'cleaver', 'longblade'], RARITIES = ['common', 'magic', 'rare', 'legendary'];
 const MADE = new Set(KINDS.flatMap((k) => RARITIES.map((r) => `${k}-${r}`)));
 
 /** Address of an item's picture, square and clear behind, or undefined if that look is not drawn yet. */

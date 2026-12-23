@@ -23,6 +23,10 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run build
+      - run: npm install --no-save --ignore-scripts playwright-core@1.63.0
+      - run: npm run check # a broken game is never published; the last good one stays up
+        env:
+          CHECK_BROWSER: chrome
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
