@@ -3,8 +3,10 @@ import { Combat } from '../game/combat';
 import { floorAt } from '../game/ground';
 import type { SavedForms } from '../hero/forms';
 import { Hero } from '../hero/hero';
+import type { Move } from '../hero/moves';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
+import type { Place } from '../hero/paths';
 import type { Assets } from '../world/assets';
 import { BLOCKERS, edgeDist } from '../world/layout';
 import { CombatFx } from '../world/combatfx';
@@ -26,7 +28,7 @@ export class Yard {
   private group = new THREE.Group(); private glow = new THREE.Group();
   private men: Strawman[] = [];
   private mark = { x: 0, z: 0, heading: 0 };
-  private now: Show | null = null;
+  private now: Show | null = null; private move: Move | 'attack' = 'attack';
   private t = 0; private act = 0; private blow = 0;
   private resting = 0;
   private want = new THREE.Vector3(); private middle = new THREE.Vector3(); private wide = 1;
@@ -54,11 +56,12 @@ export class Yard {
   }
 
   /** Starts over at the mark with another ability, or another way of using it. */
-  play(show: Show, forms: SavedForms) {
+  play(show: Show, move: Move | 'attack', forms: SavedForms, choice?: { place: Place; id: string }) {
     const { hero, mark } = this;
-    this.now = show;
+    this.now = show; this.move = move;
     this.fx.clear();
     hero.forms.fill(forms);
+    if (choice) hero.forms.preview(choice.place, choice.id);
     hero.place(mark.x, mark.z, mark.heading);
     while (this.men.length < show.targets.length) this.men.push(new Strawman(floorAt, 0.35 - this.men.length * 0.3));
     this.men.forEach((m, i) => {
@@ -90,7 +93,7 @@ export class Yard {
     const { t } = this, done = t > now.length;
     want.set(0, 0, 0);
     let face: number | undefined;
-    for (let a; (a = now.acts[this.act]) && t >= a.at; this.act++) hero.act(a.move, mark.heading, a.far);
+    for (let a; (a = now.acts[this.act]) && t >= a.at; this.act++) hero.act(a.move ?? this.move, mark.heading, a.far);
     for (; now.struck && t >= (now.struck[this.blow] ?? Infinity); this.blow++) {
       const near = this.men.filter((m) => m.mesh.parent).sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0];
       near.lunge(hero.pos);

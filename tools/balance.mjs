@@ -194,11 +194,15 @@ function install() {
     if (P.tempers) for (let more = true; more;) more = ['blade', 'mail', 'cloak', 'keepsake'].some((s) => loot.gear.worn[s] && loot.gear.temper(loot.gear.worn[s]));
   }
 
-  const FORMS = ['sweep', 'unbroken', 'hearth', 'twice', 'fan', 'homing', 'charge', 'escape', 'mend', 'carry', 'shower', 'draw'];
+  /** Places every spark, wherever takes their fancy. */
   const grow = () => {
-    const { forms } = hero;
-    for (let n = 0; n < 500 && forms.spare; n++) { const id = FORMS[Math.floor(Math.random() * FORMS.length)]; if (!forms.has(id)) forms.pick(id); }
-  }; // a new form for an ability, whichever takes their fancy
+    const { forms } = hero, any = (list) => list[Math.floor(Math.random() * list.length)];
+    for (let n = 0; n < 200; n++) {
+      const open = [...forms.list.map((a) => a.role), 'heart'].flatMap((place) => forms.path(place).filter((s) => s.state === 'open').map((s) => [place, any(s.options).id]));
+      if (!open.length) break;
+      forms.take(...any(open));
+    }
+  };
   /** What the maps before this one gave: nine finds from each, a level higher for the later ones, and the first boss's rewards. */
   const AT = [1, 10, 11, 12, 14, 15, 17, 18, 20, 21, 22, 24, 25, 26, 28, 29, 30, 30, 30, 30, 30]; // the hero's level as each walk begins, from docs/LEVELS.md
   function pack(P) {

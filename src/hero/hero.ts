@@ -77,7 +77,8 @@ export class Hero implements Fighter {
   private coast = new THREE.Vector3();
   private steer = new THREE.Vector3(); // direction asked for this frame, known even while an attack roots him
   private lunge = 0; // metres an attack still closes before it lands, or a leap still flies
-  private again: Partial<Record<Move, number>> = {}; // moment on `clock` when each move may start again
+  private again: Partial<Record<Move, number>> = {}; // moment on `clock` when each move is fully rested
+  private held = new Set<Move>(); // the abilities on the keys
   private clock = 0;
   private hurtAt = -99; private flinchAt = -99;
   private waves: EmberWave;
@@ -170,8 +171,11 @@ export class Hero implements Fighter {
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
     this.craft = CLASS.craft?.(pipe, this, combat);
     if (this.craft) this.effects.add(this.craft.group);
+    this.held = new Set(this.forms.list.map((a) => a.move));
     this.forms.watch((opened) => {
       this.grow();
+      for (const { move: m } of this.forms.list) if (!this.held.has(m)) this.again[m] = Math.max(this.again[m] ?? 0, this.clock + this.wait(m) * this.forms.uses(m)); // new on its key: swapping in a fight gains nothing
+      this.held = new Set(this.forms.list.map((a) => a.move));
       if (opened && !this.down) { this.play.flare(); this.health.heal(this.health.max); } // a new level makes whole again
     });
   }
@@ -224,10 +228,14 @@ export class Hero implements Fighter {
   /** Brings every ability back this much sooner. */
   hasten(seconds: number) { for (const { move: m } of this.forms.list) if (m !== 'roll' && this.again[m]) this.again[m] -= seconds; }
   /** Makes a move usable again at once. */
-  renew(m: Move) { this.again[m] = this.clock; }
+  renew(m: Move) { this.again[m] = Math.min(this.again[m] ?? 0, this.clock + this.wait(m) * (this.forms.uses(m) - 1)); }
+  /** 0 to 1 on the way to one more use, or 1 when it has them all. */
+  regrows(m: Move) { const wait = this.wait(m), left = (this.again[m] ?? 0) - this.clock; return wait && left > 0 ? 1 - ((left / wait) % 1 || 1) : 1; }
+  /** How often a move can be used right now, one after the other. */
+  stock(m: Move) { const n = this.forms.uses(m), wait = this.wait(m); return wait ? Math.max(0, Math.min(n, n + Math.floor((this.clock - (this.again[m] ?? 0)) / wait + 1e-6))) : n; }
 
   /** Seconds until a move may start again; zero or less when it may. */
-  private left(m: Move) { return m === 'leap' && this.play.encore ? 0 : (this.again[m] ?? 0) - this.clock; }
+  private left(m: Move) { return m === 'leap' && this.play.encore ? 0 : (this.again[m] ?? 0) - this.clock - this.wait(m) * (this.forms.uses(m) - 1); }
 
   private wait(m: Move) { return m === 'roll' ? this.stats.now.dodgeWait : (WAIT[m] ?? 0) / Math.max(0.1, this.stats.now.haste); }
 
@@ -319,8 +327,9 @@ export class Hero implements Fighter {
     }
     this.slipped = false;
     this.move = m; this.moveT = 0; this.traveled = 0; this.queued = null;
-    this.energy.spend(m, m === 'leap' && !!this.play.encore);
-    this.again[m] = this.clock + this.wait(m);
+    const second = m === 'leap' && this.play.encore, rested = this.again[m] ?? 0; // the second of two leaps is part of the first
+    this.energy.spend(m, second);
+    this.again[m] = second ? Math.max(rested, this.clock + this.wait(m)) : Math.max(rested, this.clock) + this.wait(m);
     this.play.begin(m);
     this.craft?.begin?.(m, aim, far);
     if (m === 'guard') this.guard.begin();
