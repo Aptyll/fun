@@ -1,5 +1,5 @@
 // Contact sheets of the hero's animations: one row of frames per move, saved to shots/moves-<name>.jpg.
-// Usage: node tools/moves.mjs [--cell=360] [--zoom=0.2] [--low=25] [--h=1.2] [--studio] [--wear=cloak-rare,mail-rare] [name ...]   (needs playwright and a running `npm run dev`)
+// Usage: node tools/moves.mjs [--cell=360] [--zoom=0.2] [--low=25] [--h=1.2] [--studio] [--wear=cloak-rare,mail-rare] [--blade=cleaver-rare] [name ...]   (needs playwright and a running `npm run dev`)
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -23,6 +23,14 @@ const SETS = {
   roll: still([[0, 'roll']], [0.06, 0.12, 0.18, 0.24, 0.3, 0.36, 0.42, 0.5, 0.6, 0.8]),
   hit: still([[0, 'hit']], [0.04, 0.08, 0.16, 0.26, 0.4]),
   fall: still([[0, 'fall'], [1.7, 'rise']], [0.12, 0.4, 0.65, 0.95, 1.15, 1.4, 2.0, 2.35, 2.7, 3.2]),
+  // with --blade=cleaver-...: reap, fell. With --blade=longblade-...: nick, flick, flurry, pierce. guard and chain suit every blade
+  guard: still([[0, 'attack']], [1.5, 1.8]),
+  reap: still([[0, 'attack']], [0.12, 0.24, 0.35, 0.42, 0.46, 0.52, 0.6, 0.7, 0.9, 1.15]),
+  fell: still([[0, 'attack'], [0.3, 'attack']], [0.85, 0.95, 1.1, 1.22, 1.3, 1.36, 1.42, 1.6, 1.8, 2.2]),
+  nick: still([[0, 'attack']], [0.04, 0.08, 0.11, 0.14, 0.18]),
+  flick: still([[0, 'attack'], [0.1, 'attack']], [0.24, 0.28, 0.31, 0.34, 0.39]),
+  flurry: still([[0, 'attack'], [0.1, 'attack'], [0.25, 'attack']], [0.46, 0.51, 0.55, 0.6, 0.64, 0.68, 0.72, 0.76]),
+  pierce: still([[0, 'attack'], [0.1, 'attack'], [0.25, 'attack'], [0.5, 'attack']], [0.8, 0.88, 0.94, 0.97, 1.0, 1.04, 1.1, 1.2, 1.35, 1.6]),
   runslash: [0.18, 0.26, 0.3, 0.34, 0.42, 0.5].map((x) => ({ run: 1 + x, acts: [[1, 'attack']] })),
 };
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
@@ -41,8 +49,14 @@ if ('studio' in flags) await page.evaluate(() => { // bare floor, for judging po
   const f = new THREE.Mesh(new THREE.CircleGeometry(30, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6b5f66, roughness: 0.95 }));
   f.position.y = 0.08; f.receiveShadow = true; scene.add(f);
 });
-const tag = flags.wear ? `-${flags.wear.replaceAll(',', '+')}` : '';
+const tag = [flags.wear?.replaceAll(',', '+'), flags.blade].filter(Boolean).map((s) => `-${s}`).join('');
 for (const look of flags.wear?.split(',') ?? []) await page.evaluate((l) => window.fun.hero.worn.wear({ cloak: 'cloak', mail: 'mail' }[l.split('-')[0]] ?? 'charm', l), look);
+if (flags.blade) await page.evaluate(async (id) => { // held and fought with, at the speed its kind has
+  const { hero } = window.fun, kind = id.split('-')[0], { loadBlades } = await import('/src/items/art.ts'), { KINDS } = await import('/src/loot/items.ts'), kit = await loadBlades();
+  hero.outfit.blade(kit.geo[id], kit.mat);
+  hero.wield(kind);
+  hero.stats.set('gear.blade', KINDS[kind].fixed);
+}, flags.blade);
 for (const n of names.length ? names : Object.keys(SETS)) {
   const t0 = Date.now();
   const data = await page.evaluate(({ set, base, cell }) => {

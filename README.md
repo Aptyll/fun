@@ -51,6 +51,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/world/*` | Terrain, foliage and effects shared by all maps |
 | `src/hero/hero.ts` | Movement, collision and which animation plays; `act()` starts a move, `attacks.ts` says what each attack does |
 | `src/hero/moves.ts` | Every stance and move as keyframes of goals: hips, feet, head, sword |
+| `src/hero/styles.ts` | How each kind of blade is fought with: its stance, its chain of blows and what they do |
 | `src/hero/body.ts` | Weight and footing: leaning into every change of speed, feet that hold the ground, and smooth joins between moves |
 | `src/hero/gait.ts` | Walk, run, sidestep and backpedal, driven by real speed so planted feet stay put |
 | `src/hero/rig.ts` | Turns those goals into joints (reaching arms and legs), plus the swinging tail of the hood |
@@ -200,6 +201,8 @@ pip install numpy scipy                # and ffmpeg
 tools/sounds/fetch_samples.sh          # recordings, kept outside the repository
 python3 tools/sounds/build.py          # writes src/audio/bank/effects.mp3 and effects.json
 ```
+
+Keep them warm: `build.py` rounds off any sound with more than 16% of what the ear hears above 3 kHz, and showers of tiny clicks or raw noise read as static.
 
 They are layered from earshot by Leon Lin (MIT, partly from public domain recordings) and sounds by Kenney (CC0), plus synthesised weight and air.
 The licence and full credits ship in `public/sounds/CREDITS.txt`: keep them.
