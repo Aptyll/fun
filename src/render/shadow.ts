@@ -160,20 +160,23 @@ export class SunShadow {
     const { r, size, front, live, dirty } = this, gl = r.getContext() as WebGL2RenderingContext;
     const box = new THREE.Box2(), texel = (2 * HALF) / size;
     this.axes(front.dir);
-    const add = (o: THREE.Object3D, pad: number) => {
-      this.v.setFromMatrixPosition(o.matrixWorld).sub(front.at);
+    const add = (at: THREE.Matrix4, pad: number) => {
+      this.v.setFromMatrixPosition(at).sub(front.at);
       const x = this.v.dot(this.right), y = this.v.dot(this.up);
       if (Math.abs(x) > HALF + pad || Math.abs(y) > HALF + pad) return;
       box.expandByPoint(p.set(x - pad, y - pad)); box.expandByPoint(p.set(x + pad, y + pad));
     };
-    const p = new THREE.Vector2();
+    const p = new THREE.Vector2(), one = new THREE.Matrix4();
     for (const m of moving) {
+      if ((m as unknown as THREE.BatchedMesh).isBatchedMesh) { box.min.set(-HALF, -HALF); box.max.set(HALF, HALF); continue; } // its parts can be anywhere
       if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
       // generous, because limbs and cloth swing outside the shape they were modelled in
       const pad = 3 + 1.5 * (m.geometry.boundingSphere!.radius || 0) * this.s.setFromMatrixScale(m.matrixWorld).length();
-      for (let o: THREE.Object3D | null = m; o && !(o as THREE.Scene).isScene; o = o.parent) add(o, pad);
+      for (let o: THREE.Object3D | null = m; o && !(o as THREE.Scene).isScene; o = o.parent) add(o.matrixWorld, pad);
       const bone = (m as THREE.SkinnedMesh).skeleton?.bones[0];
-      if (bone) add(bone, pad);
+      if (bone) add(bone.matrixWorld, pad);
+      const many = m as THREE.InstancedMesh;
+      if (many.isInstancedMesh) for (let i = 0; i < many.count; i++) { many.getMatrixAt(i, one); add(one.premultiply(m.matrixWorld), pad); }
     }
     const area = this.copied ? box.clone().union(dirty) : new THREE.Box2(new THREE.Vector2(-HALF, -HALF), new THREE.Vector2(HALF, HALF));
     dirty.copy(box);

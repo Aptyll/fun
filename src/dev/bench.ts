@@ -26,7 +26,7 @@ export async function bench({ renderer, quality, map, spots, draw }: BenchRig): 
     draw(spot, n); settle(); draw(spot, ++n); settle(); // first frames build shadows and sizes
     const runs: number[] = [], until = performance.now() + ms;
     let batch = 1;
-    while (performance.now() < until || runs.length < 2) {
+    while (performance.now() < until || runs.length < 3) {
       const t0 = performance.now();
       for (let i = 0; i < batch; i++) draw(spot, ++n);
       settle();

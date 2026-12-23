@@ -202,12 +202,14 @@ export const keepGrass = (keep: number, plain: boolean) => {
 export const forgetGrass = () => { grassTiles.length = 0; };
 
 // normals are authored for soft shading over whole clumps, so back faces must not flip them
-const softNormals = (m: THREE.MeshStandardMaterial, map = '') => {
+/** `map` replaces how the texture is read; `tint` runs once the vertex paint has been applied. */
+export const softNormals = (m: THREE.MeshStandardMaterial, map = '', tint = '') => {
   const base = m.onBeforeCompile;
   m.onBeforeCompile = (s, q) => {
     base.call(m, s, q);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     if (map) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', map);
+    if (tint) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${tint}`);
   };
   return m;
 };

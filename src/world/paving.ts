@@ -1,29 +1,32 @@
 import * as THREE from 'three';
 import type { PatchOptions } from '../render/material';
 import type { Kit } from './assets';
-import { edgeDist, hash, heightAt, noise2, pathDist, rng, smooth } from './layout';
+import { edgeDist, hash, heightAt, noise2, OUTLINE, pathDist, rng, smooth } from './layout';
 import { instanced, place, type Placement } from './scatter';
 
-/** Soil and leaf dust settle into the low parts of each stone and swallow the path edges. */
-export const DUSTY: PatchOptions = {
-  fragHead: 'uniform sampler2D uPathMap; uniform sampler2D uGroundTex;',
+/** What settles into the low parts of each stone and swallows the path edges. `extra` is GLSL that may still change `dust`. */
+export const dusty = (tint: string, level = 0.5, extra = '', more: PatchOptions = {}): PatchOptions => ({
+  ...more,
+  fragHead: 'uniform sampler2D uPathMap; uniform sampler2D uGroundTex;' + (more.fragHead ?? ''),
   color: /* glsl */ `{
     vec2 guv = (vWPos.xz - uGroundRect.xy) * uGroundRect.zw;
     float edge = texture2D(uPathMap, guv).r;
     vec3 n1 = texture2D(uNoise, vWPos.xz*0.11).rgb, n2 = texture2D(uNoise, vWPos.zx*0.47).rgb;
     float relief = texture2D(roughnessMap, vRoughnessMapUv).r;
-    float level = 0.50 + smoothstep(0.42, 0.78, n1.r*0.6 + n2.g*0.4)*0.62 + smoothstep(-1.5, 0.1, edge + (n1.g-0.5)*1.6)*0.60;
+    float level = ${level.toFixed(2)} + smoothstep(0.42, 0.78, n1.r*0.6 + n2.g*0.4)*0.62 + smoothstep(-1.5, 0.1, edge + (n1.g-0.5)*1.6)*0.60;
     float dust = smoothstep(-0.07, 0.13, level - relief - (n2.b-0.5)*0.22);
+    ${extra}
     vec3 soil = texture2D(uGroundTex, vec2(vWPos.x, -vWPos.z)/7.0).rgb;
     float mx = max(soil.r,max(soil.g,soil.b)), mn = min(soil.r,min(soil.g,soil.b));
     float leaf = smoothstep(0.35, 0.6, (mx-mn)/max(mx,0.01));
-    vec3 g = texture2D(uGroundMap, guv).rgb * vec3(1.22,0.90,0.68);
-    soil = mix(g*dot(soil, vec3(0.333))/0.19, soil*0.95, leaf);
+    vec3 g = texture2D(uGroundMap, guv).rgb * ${tint};
+    soil = mix(g*dot(soil, vec3(0.333))/uSoilMean, soil*0.95, leaf);
     // broad damp and sun-bleached areas keep the road from reading as one tone
     diffuseColor.rgb *= mix(vec3(0.84,0.80,0.80), vec3(1.08,1.03,0.96), smoothstep(0.3, 0.7, n1.b));
     diffuseColor.rgb = mix(diffuseColor.rgb, soil, dust*0.88);
   }`,
-};
+});
+export const DUSTY = dusty('vec3(1.22,0.90,0.68)');
 
 /** Joints where grass has taken root: x, z, size. Read by the foliage builder. */
 export const CRACKS: [number, number, number][] = [];
@@ -38,11 +41,12 @@ export function buildPaving(K: Kit): THREE.Group {
   const root = new THREE.Group(), r = rng(77), cell = 0.8 * SLAB, ang = 0.3, ca = Math.cos(ang), sa = Math.sin(ang);
   const lists: Record<string, Placement[]> = {}, used = new Set<string>();
   const put = (n: string, p: Placement) => (lists[n] ??= []).push(p);
+  const xs = OUTLINE.map((p) => p[0]), zs = OUTLINE.map((p) => p[1]), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
   const toW = (u: number, v: number): [number, number] => [u * ca + v * sa, -u * sa + v * ca];
   const ok = (i: number, j: number) => {
     if (used.has(`${i},${j}`)) return false;
     const [x, z] = toW((i + 0.5) * cell, (j + 0.5) * cell);
-    if (x < -66 || z < -30 || x > 18 || z > 28) return false;
+    if (x < x0 || x > x1 || z < z0 || z > z1) return false;
     return edgeDist(x, z) > 0.4 && pathDist(x, z) + (noise2(x * 0.55, z * 0.55, 3) - 0.5) * 2.8 < 0.1;
   };
   const tone = () => { const v = 0.56 + r() * 0.34; return new THREE.Color(v * (0.98 + r() * 0.06), v * 0.97, v * (0.94 + r() * 0.08)); };
