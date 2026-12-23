@@ -15,4 +15,5 @@ All models and textures are original.
 - [ ] Tune for real graphics cards (built and checked with software rendering only)
 - [x] Colour separation between ground, stone and foliage
 - [x] Canyon walls and misty trees across the drop
+- [x] Canyon scale: full-size crags near the rim, half-size ruins, causeways and trees 35 to 60 m down, mist that thickens with depth
 - [ ] Enemies and hit effects in the same style, then loot with light beams by rarity

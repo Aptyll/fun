@@ -18,6 +18,7 @@ Click or hold to walk, or use WASD. Scroll zooms. F shows frame rate and resolut
 | `src/render/pipeline.ts` | HDR frame: world, contact shading, layered mist, glow effects, bloom, colour grade |
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
 | `src/world/layout.ts` | The map as data: cliff outline, paths, heights |
+| `src/world/canyon.ts` | The drop: crags, sunken ruins and causeways, tiny trees. Scenery only, no collision or shadows |
 | `src/world/*` | Terrain, foliage, props and effects built from that layout |
 | `src/game/hero.ts` | Movement, collision and code-driven animation |
 | `tools/blender/` | Python scripts that model, paint and bake every model into `public/models` |
