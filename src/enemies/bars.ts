@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Marks } from '../world/marks';
 import type { Enemy } from './enemy';
 
 const MAX = 32;
@@ -11,7 +12,10 @@ export class Bars {
   private mesh: THREE.Mesh;
   private late = new WeakMap<Enemy, number>();
 
+  private marks: Marks;
+
   constructor(scene: THREE.Object3D) {
+    this.marks = new Marks(scene);
     const q = new THREE.PlaneGeometry(1, 1);
     this.geo.index = q.index;
     this.geo.setAttribute('position', q.getAttribute('position'));
@@ -34,9 +38,11 @@ export class Bars {
 
   update(dt: number, crowd: readonly Enemy[]) {
     let n = 0;
+    this.marks.clear();
     for (const e of crowd) {
       const r = e.health.ratio, late = Math.max(r, (this.late.get(e) ?? r) - dt * 0.7);
       this.late.set(e, late);
+      if (e.hunting) this.marks.add('arrow', e.pos.x, e.pos.y + e.height + (r < 1 ? 0.68 : 0.5), e.pos.z, e.elite ? 2 : 1);
       if (r >= 1 || r <= 0 || n === MAX) continue;
       this.at.setXYZW(n, e.pos.x, e.pos.y + e.height + 0.5, e.pos.z, e.elite ? 1.7 : 0.75 + e.radius * 0.45);
       this.fill.setXY(n++, r, late);
@@ -44,5 +50,6 @@ export class Bars {
     this.at.needsUpdate = this.fill.needsUpdate = n > 0;
     this.geo.instanceCount = n;
     this.mesh.visible = n > 0;
+    this.marks.show();
   }
 }
