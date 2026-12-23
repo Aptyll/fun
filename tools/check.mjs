@@ -88,10 +88,19 @@ async function playLive() {
       must(charge === 0, 'It gathers for a jump although no lamp is lit');
       await page.evaluate(() => { fun.quests.log.of('road').found.push(0); });
     });
+    const early = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('music/first_light')).length);
     if (maps > 1) await check('standing on the teleporter travels', async () => {
       const from = await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); places.world.charge = 0.9; return places.world.map.id; });
       await until('The hero stayed on the same map', (id) => places.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
       return `${from} to ${await page.evaluate(() => places.world.map.id)}`;
+    });
+    await check('music: each map greets the hero with its own theme, and only then downloads it', async () => {
+      const tapes = () => page.evaluate(() => performance.getEntriesByType('resource').map((r) => [/music\/(\w+)\.mp3/.exec(r.name)?.[1], r.startTime]).filter(([n]) => n === 'first_light'));
+      must(await page.evaluate(() => places.world.map.id) === 'bellfrost', 'This check expects the first jump to lead to Bellfrost');
+      await page.mouse.click(5, 5); // sound needs a click or key first
+      await until('Bellfrost did not play First Light', () => fun.music.walk?.piece === 'first_light' && fun.music.walk.voice, null, 40000);
+      must(early === 0, "Bellfrost's theme was downloaded before the hero went there");
+      must((await tapes()).length === 1, 'The theme was downloaded more than once');
     });
   }
   await check('no errors while playing', clean(errors));
