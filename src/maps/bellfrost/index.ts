@@ -33,7 +33,7 @@ let tracks: Tracks | undefined;
 
 /** A mountain pass at first light: rose gold on cobalt snow, a frozen lake, and the great bell that guides travellers in. */
 export const bellfrost: MapDef = {
-  id: 'bellfrost', name: 'Bellfrost', loading: 'Following the bell through the snow',
+  id: 'bellfrost', name: 'Bellfrost', loading: 'Looking for the bell in the snow',
   layout: LAYOUT, bounds: BOUNDS, sunRect: [-50, -32, 100, 64],
   spawn: { x: -27.4, z: -1.4, heading: 1.4 }, arrive: { x: -27.6, z: -1.5, heading: 1.4 },
   lamps: LAMPS, lampReach: [0.76, 1.95],
