@@ -16,8 +16,10 @@ export function glide(pos: { x: number; z: number }, dx: number, dz: number, rad
   };
   for (const b of bodies) clear(b);
   for (const b of BLOCKERS) clear(b);
-  const edge = radius + 0.6;
-  if (edgeDist(x, z) < edge) {
+  let edge = radius + 0.6;
+  const next = edgeDist(x, z);
+  if (next < edge) edge = Math.min(edge, edgeDist(pos.x, pos.z)); // a leap or a blow can end too far out: from there every step inland counts
+  if (next < edge) {
     if (edgeDist(x, pos.z) >= edge) z = pos.z;
     else if (edgeDist(pos.x, z) >= edge) x = pos.x;
     else { x = pos.x; z = pos.z; }
