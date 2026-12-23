@@ -94,8 +94,9 @@ function land() {
     return again({});
   }
   else {
+    // curl, because gh refuses text with colours in it
     const failed = api(`actions/runs/${RUN}/jobs?per_page=50`).jobs.filter((j) => j.conclusion === 'failure').flatMap((j) => {
-      const log = run('gh', ['api', `repos/${REPO}/actions/jobs/${j.id}/logs`]).split('\n').map((l) => l.replace(/^\S+Z /, ''));
+      const log = run('curl', ['-sSfL', '-H', `Authorization: Bearer ${process.env.GH_TOKEN}`, `https://api.github.com/repos/${REPO}/actions/jobs/${j.id}/logs`]).split('\n').map((l) => l.replace(/^\S+Z /, ''));
       return log.flatMap((l, i) => (/ FAIL /.test(l) ? [l, log[i + 1]] : /error TS\d+/.test(l) ? [l] : []));
     });
     sendBack(prs[0], `Together with the newest \`main\` it fails the check:\n\n\`\`\`\n${failed.slice(0, 20).join('\n').slice(0, 3000) || 'see the run'}\n\`\`\`\nhttps://github.com/${REPO}/actions/runs/${RUN}`);
