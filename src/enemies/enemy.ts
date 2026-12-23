@@ -44,11 +44,12 @@ export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const ease = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
 const T = new THREE.Vector3(), TILT = new THREE.Quaternion();
 
-/** True when a body of `radius` can go straight from a to b: no props in the way and solid ground at the end. */
-export function clearWay(a: { x: number; z: number }, b: { x: number; z: number }, radius: number) {
+/** True when a body of `radius` can go straight from a to b: no props in the way and solid ground at the end. `over` ignores what is low enough to reach across. */
+export function clearWay(a: { x: number; z: number }, b: { x: number; z: number }, radius: number, over = false) {
   const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
   if (edgeDist(b.x, b.z) < radius + 0.6) return false;
   return BLOCKERS.every((o) => {
+    if (over && o.low) return true;
     const k = THREE.MathUtils.clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / l2, 0, 1);
     return Math.hypot(a.x + dx * k - o.x, a.z + dz * k - o.z) > o.r + radius;
   });

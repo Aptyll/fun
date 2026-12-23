@@ -26,8 +26,9 @@ The Lampwright is a lamp-keeping machine that has lost its way. The Rustling and
 - **Floeguard:** its shield turns blows from the front aside. Go around it, wait until its fist is stuck after the slam (1.7 s), knock the shield away with two heavy
   blows, or let a Drumlin roll into it. Whoever keeps hitting the shield is pushed off.
 - **Padcroak:** hides in water as a lily pad and hops. Its tongue follows the hero for 0.55 s, shoots 0.4 s later and drags the hero in for a belly flop. A miss leaves the tongue out for 1.4 s.
-- **Nightbloom:** shut, it takes an eighth of the damage. It opens to send out two rings (three when hurt or elite). A dodge goes through a ring, and right beside the
-  flower they do not reach; but it snaps shut on whoever is still there 0.85 s after the next warning. One heavy blow per opening stuns it.
+  It reaches over `low` blockers such as the bridge's parapet, and hops to a better place when it has not seen the hero for 1.5 s.
+- **Nightbloom:** shut, it takes an eighth of the damage. It opens to send out two rings (three when hurt or elite). A dodge goes through a ring, and they rise
+  outside the sword's reach, so whoever stands close enough to strike is safe; but it snaps shut on whoever is still there 0.85 s after the next warning. One heavy blow per opening stuns it.
 - **Turns:** one attacks at a time, two once three are awake, three with six, and blows land at least 0.42 s apart, shells in the air included, so every warning can be read (`turn` in `src/enemies/enemies.ts`; pass it the seconds until each blow lands).
 - **Readable:** an awake enemy has a thin light outline; a sleeping one has none, so its disguise holds. Every blow rocks the body, also one too light to interrupt it. The first of a group attacks as soon as it is awake.
 - **Leaving or falling:** those still standing walk home, mend and hide again. Beaten ones stay beaten. A cleared fight refills one level higher after four minutes with the hero far away, up to four levels above where it began.

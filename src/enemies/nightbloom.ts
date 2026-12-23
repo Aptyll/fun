@@ -11,9 +11,9 @@ export const NIGHTBLOOM: Nature = {
 };
 
 const OPEN = 0.85, GAP = 1.05; // seconds to unfold, and between rings
-const RING = { time: 1.6, radius: 7.6, from: 1.9, width: 0.85 }; // inside `from` metres its rings pass over the hero's head
+const RING = { time: 1.35, radius: 7.6, from: 2.9, width: 0.85 }; // they rise outside the sword's reach (about 2.3 m), so whoever is close enough to strike is safe from them
 const BREW = 0.6; // seconds in which the next ring gathers
-const LINGER = 0.75, SNAP = 0.85, SNAPS = 2.1; // stays open after the last ring, then warns before it snaps shut on whoever is near
+const LINGER = 0.75, SNAP = 0.85, SNAPS = 2.9; // stays open after the last ring, then warns before it snaps shut on whoever is near
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), POLLEN = new THREE.Color(1.0, 0.72, 0.34);
 
 /**
@@ -93,7 +93,7 @@ export class Nightbloom extends Enemy {
           sounds.play('hit.arcane', { at: this.pos, pitch: 5 });
         } else if (!this.left && this.next <= GAP - LINGER) {
           this.go('snap');
-          this.warning = warnings.start({ shape: 'circle', radius: SNAPS * this.body.root.scale.x * 0.8 }, this.pos, 0, SNAP);
+          this.warning = warnings.start({ shape: 'circle', radius: SNAPS }, this.pos, 0, SNAP);
           sounds.play('hit.leaf', { at: this.pos, pitch: -6, gain: 3 });
         }
         break;

@@ -11,6 +11,7 @@ export const PADCROAK: Nature = {
 
 const AIM = 0.55, SWELL = 0.95, SHOOT = 0.12, LONG = 7.6; // tongue: follows the hero, whole warning, time in flight, metres
 const CLIMB = 1.5; // metres up or down its tongue still reaches, so nobody is safe on the bridge
+const PATIENCE = 1.5; // seconds without a clear line to the hero before it looks for a better place
 const REEL = 0.3, STUCK = 1.4; // seconds to pull in, and to get an empty tongue back
 const SQUAT = 0.72, FOLLOW = 0.3, FLIGHT = 0.36, SPLAT = 1.05; // belly flop
 const HOP = 0.36;
@@ -21,15 +22,15 @@ export class Padcroak extends Enemy {
   protected lasting = ['pad']; // it slips away into a splash and leaves its lily pad
   protected puffs = 3;
   private feet: Feet;
-  private spin: number; private wait: number; private flopWait = 0.5; private pause = 0.3; private hop = 0; private dir = new THREE.Vector3();
-  private from = new THREE.Vector3(); private to = new THREE.Vector3(); private air = 0; private caught = false; private slope = 0;
+  private spin: number; private wait: number; private flopWait = 0; private pause = 0.3; private hop = 0; private dir = new THREE.Vector3();
+  private from = new THREE.Vector3(); private to = new THREE.Vector3(); private air = 0; private caught = false; private slope = 0; private blind = 0; private perch: THREE.Vector3 | null = null;
   // eased pose values
   private hide = 1; private swell = 0; private gape = 0; private squash = 0; private tilt = 0; private long = 0; private bright = 0;
 
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
     super(PADCROAK, model, arena, x, z, heading, rank);
     this.spin = arena.rnd() < 0.5 ? -1 : 1;
-    this.wait = 0.8 + arena.rnd() * 1.4;
+    this.wait = arena.rnd() * 0.5; // the first tongue comes early, before a quick player ends it
     this.feet = new Feet(this.body, [['arm_l', 'leg_r'], ['arm_r', 'leg_l']], floorAt);
     this.settle();
     this.feet.plant();
@@ -63,9 +64,11 @@ export class Padcroak extends Enemy {
         }
         this.pause -= dt;
         if (hero.down) { this.wait = 1; break; }
-        if (d < 2.6 && this.flopWait < 0 && this.arena.turn(this, [SQUAT + FLIGHT])) { this.squat(); break; }
-        if (d > 3 && d < LONG - 0.6 && this.wait < 0) {
-          if (Math.abs(hero.pos.y - this.pos.y) < CLIMB && clearWay(this.pos, hero.pos, 0.2) && this.arena.turn(this, [SWELL])) {
+        const sees = this.sees(this.pos);
+        this.blind = sees ? 0 : this.blind + dt;
+        if (d < 2.6 && this.flopWait < 0 && clearWay(this.pos, hero.pos, this.radius * 0.5) && this.arena.turn(this, [SQUAT + FLIGHT])) { this.squat(); break; }
+        if (d > 2.4 && d < LONG - 0.6 && this.wait < 0) {
+          if (sees && this.arena.turn(this, [SWELL])) {
             this.go('swell');
             this.warning = warnings.start({ shape: 'lane', length: LONG, width: 1.05 }, this.pos, facing, SWELL);
             sounds.play('chest.creak', { at: this.pos, pitch: -9 });
@@ -75,8 +78,11 @@ export class Padcroak extends Enemy {
         }
         if (this.pause < 0) {
           if (rnd() < 0.3) this.spin *= -1;
+          if (sees || (this.perch && Math.hypot(this.perch.x - this.pos.x, this.perch.z - this.pos.z) < 0.8)) this.perch = null;
+          else if (this.blind > PATIENCE) { this.perch = this.lookout(); this.blind = 0; }
           const far = THREE.MathUtils.clamp((d - 5.4) * 0.5, -1, 1);
-          this.travel(Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * (1 - Math.abs(far) * 0.7)).addScaledVector(to, far).normalize(), 0); // bends the way around props
+          if (this.perch) this.travel(Q.subVectors(this.perch, this.pos).setY(0).normalize(), 0);
+          else this.travel(Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * (1 - Math.abs(far) * 0.7)).addScaledVector(to, far).normalize(), 0); // bends the way around props
           this.dir.copy(this.want);
           this.hop = HOP;
         }
@@ -130,6 +136,23 @@ export class Padcroak extends Enemy {
         if (this.age > 0.5) { this.wait = Math.max(this.wait, 0.5); this.flopWait = Math.max(this.flopWait, 0.4); this.pause = 0; this.go('stalk'); }
         break;
     }
+  }
+
+  /** Its tongue can reach the hero from here: nothing tall in between, and not too far up or down. */
+  private sees(from: THREE.Vector3) { const { pos } = this.arena.hero; return Math.abs(pos.y - from.y) < CLIMB && clearWay(from, pos, 0.2, true); }
+
+  /** The nearest place it can hop straight to and see the hero from. Without one, the reachable place closest to the hero, to look again from there. */
+  private lookout() {
+    const { pos } = this.arena.hero;
+    let best: THREE.Vector3 | null = null, least = Infinity;
+    for (let i = 0; i < 48; i++) {
+      const a = (i % 16) * (Math.PI / 8), r = 1.6 * (1 + Math.floor(i / 16)), p = new THREE.Vector3(this.pos.x + Math.cos(a) * r, 0, this.pos.z + Math.sin(a) * r);
+      if (!clearWay(this.pos, p, this.radius * 0.8)) continue;
+      p.y = floorAt(p.x, p.z);
+      const cost = (this.sees(p) ? 0 : 100 + p.distanceTo(pos)) + r;
+      if (cost < least) { least = cost; best = p; }
+    }
+    return best;
   }
 
   private squat() {
