@@ -1,6 +1,6 @@
 """The Warden: an ember spirit in a deep crimson hood, ivory coat and layered steel, with an ember greatsword.
 
-One skinned body plus cloth sheets and the sword. Bones have no rest rotation, so
+One skinned body, the plates over it, cloth sheets and the sword. The plates are apart because mail takes their place (worn.py). Bones have no rest rotation, so
 the game poses them directly; joints and cloth rest shapes live in hero.json.
 Usage: hero.py [--draft] [--preview=out.png]
 """
@@ -249,7 +249,7 @@ def hand(s):
     g = plate(sleeve(E, H, [(0.10, 0.092), (0.32, 0.080), (0.80, 0.060), (1.0, 0.063)], -176, 176, out3, 0.006), 18, 7, 0.009, "steel", "gold", 0.008, sides="TB")
     g += plate(sleeve(E, H, [(-0.10, 0.108), (0.22, 0.098), (0.52, 0.078)], -72, 72, out3, 0.012), 12, 6, 0.010, "ivory", "gold", 0.007)
     skin(g, "fore" + n, ORDER)
-    return fist + g
+    return fist, g
 
 
 def pauldron(s):
@@ -316,7 +316,7 @@ def armour():
     p = body_at(0.96, -62, 0.050)
     belt += [cyl(0.026, 0.075, "vial", 10, 0.010, loc=(p[0], p[1], 0.872)), cyl(0.013, 0.035, "steel", 8, 0.003, loc=(p[0], p[1], 0.945)), cyl(0.030, 0.014, "gold", 10, 0.003, loc=(p[0], p[1], 0.905))]
     skin(belt, "hips", ORDER)
-    return chest + waist + belt
+    return chest + waist, belt
 
 
 def collar():
@@ -432,24 +432,28 @@ def head():
     return out
 
 
-def cape():
+def cape_shape(length=1.13, spread=0.30, waves=0.06):
+    """Rest surface of a cape hung from the shoulders."""
     def F(u, v):
         x = u * 2 - 1
         a = x * 1.25
         top = Vector((0.235 * math.sin(a), 0.035 + 0.125 * math.cos(a), 1.525 - 0.035 * x * x))
-        L = 1.13 * (1 - 0.06 * abs(math.sin(x * 7.0)) * v) * (1 - 0.10 * x * x)
-        w = 0.235 + 0.30 * v ** 0.8
+        L = length * (1 - waves * abs(math.sin(x * 7.0)) * v) * (1 - 0.10 * x * x)
+        w = 0.235 + spread * v ** 0.8
         y = 0.16 + 0.05 * v + 0.16 * v ** 2 - 0.085 * x * x * (1 - v * 0.6) + 0.035 * min(1, v * 1.6) * math.cos(x * 10.5)
         low = Vector((w * math.sin(a) / 0.949 * 0.95, y, 1.525 - 0.035 * x * x - L * v))
         k = min(1, v * 5)
         return top.lerp(low, k * k * (3 - 2 * k)) if v < 0.2 else low
-    ob, rest = cloth_panel(F, 9, 10, 0.016, "crimson", "gold", 26, 24, hem=0.945, side=0.035, lining="plum")
+    return F
+
+
+def cape():
+    ob, rest = cloth_panel(cape_shape(), 9, 10, 0.016, "crimson", "gold", 26, 24, hem=0.945, side=0.035, lining="plum")
     CLOTH["cape"] = dict(bone="chest", cols=9, rows=10, rest=rest)
-    # emblem: a gold sun blade stitched on the back, following the sheet
     return ob
 
 
-def tails(s):
+def tails(s, cloth="ivory", trim="crimson"):
     def F(u, v):
         th = math.radians(180 - 4 - 126 * u)
         a, b = 0.166 + 0.13 * v ** 1.1, 0.128 + 0.15 * v ** 1.1
@@ -457,16 +461,20 @@ def tails(s):
         k = 1 + 0.05 * v * math.cos(u * 19)
         return (a * k * math.sin(th), 0.005 - b * k * math.cos(th), 0.985 - L * v)
     n = "tailL" if s > 0 else "tailR"
-    ob, rest = cloth_panel(mir(F, s), 7, 7, 0.016, "ivory", "crimson", 16, 12, hem=0.90, side=0.05, lining="plum")
+    ob, rest = cloth_panel(mir(F, s), 7, 7, 0.016, cloth, trim, 16, 12, hem=0.90, side=0.05, lining="plum")
     CLOTH[n] = dict(bone="hips", cols=7, rows=7, rest=rest)
     return ob
 
 
-def tabard():
+def tabard_shape():
     def F(u, v):
         x = 1 - 2 * u
         return (x * (0.075 + 0.030 * v), -0.150 - 0.035 * math.sin(v * 1.8) + 0.018 * x * x, 0.955 - 0.50 * v * (1 - 0.10 * abs(x)))
-    ob, rest = cloth_panel(F, 4, 6, 0.014, "crimson", "gold", 6, 10, hem=0.93, side=0.11, lining="plum")
+    return F
+
+
+def tabard():
+    ob, rest = cloth_panel(tabard_shape(), 4, 6, 0.014, "crimson", "gold", 6, 10, hem=0.93, side=0.11, lining="plum")
     CLOTH["tabard"] = dict(bone="hips", cols=4, rows=6, rest=rest)
     return ob
 
@@ -510,8 +518,10 @@ def sword():
 def build():
     reset()
     mats()
-    body = [coat(), trousers()] + boot(1) + boot(-1) + cuisse(1) + cuisse(-1) + hand(1) + hand(-1) + pauldron(1) + pauldron(-1) + armour() + collar() + head()
-    out = [group("body", body), group("cape", [cape()], (3, 0, 0)), group("tailL", [tails(1)], (-3, 0, 0)), group("tailR", [tails(-1)], (-5, 0, 0)),
+    (fistL, guardL), (fistR, guardR), (chest, belt) = hand(1), hand(-1), armour()
+    body = [coat(), trousers()] + boot(1) + boot(-1) + fistL + fistR + belt + collar() + head()
+    plates = cuisse(1) + cuisse(-1) + guardL + guardR + pauldron(1) + pauldron(-1) + chest
+    out = [group("body", body), group("plates", plates, (0, 3, 0)), group("cape", [cape()], (3, 0, 0)), group("tailL", [tails(1)], (-3, 0, 0)), group("tailR", [tails(-1)], (-5, 0, 0)),
            group("tabard", [tabard()], (5, 0, 0)), group("sword", sword(), (7, 0, 0))]
     for o in out:
         o.data.validate()
