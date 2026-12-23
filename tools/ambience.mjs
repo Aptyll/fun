@@ -16,6 +16,10 @@ const SCENES = {
   'autumn-walk': { map: 'autumn', path: [[0, -20, 5], [8, -12, 0], [20, -11, -2], [28, -9.6, 5], [36, -9.6, 5], [46, 3, -2], [54, 8.4, -3.9], [60, 8.4, -3.9]], charge: [55, 56.5] },
   bellfrost: { map: 'bellfrost', path: [[0, -18, 12]] },
   'bellfrost-bell': { map: 'bellfrost', visit: 'bellfrost', path: [[0, 25, 1]] },
+  flock: { map: 'autumn', path: [[0, -18, 12]], flocks: [[4, -16, 10, 7], [10, -23, 9, 5], [16, -14, 4, 7]] }, // second, x, z, birds
+  rain: { map: 'autumn', path: [[0, -18, 12]], air: { rain: 1, gust: 0, night: 0 } },
+  storm: { map: 'autumn', path: [[0, -18, 12]], air: { rain: 1, gust: 1, night: 0 } },
+  night: { map: 'autumn', path: [[0, -18, 12]], air: { rain: 0, gust: 0, night: 1 } },
   moonwater: { map: 'moonwater', path: [[0, -18, 12]] },
   goldenreach: { map: 'goldenreach', path: [[0, -18, 12]] },
   glasswood: { map: 'glasswood', path: [[0, -18, 12]] },
@@ -40,7 +44,8 @@ for (const [name, scene] of Object.entries(SCENES)) {
     const step = (s) => {
       const p = scene.path, i = Math.max(0, p.findLastIndex((q) => q[0] <= s)), [t0, x0, z0] = p[i], [t1, x1, z1] = p[i + 1] ?? p[i], k = t1 > t0 ? (s - t0) / (t1 - t0) : 0;
       const [c0, c1] = scene.charge ?? [1e9, 1e9 + 1], from = performance.now();
-      a.update(s + 5, scene.map, { x: x0 + (x1 - x0) * k, z: z0 + (z1 - z0) * k }, Math.min(1, Math.max(0, (s - c0) / (c1 - c0))));
+      a.update(s + 5, scene.map, { x: x0 + (x1 - x0) * k, z: z0 + (z1 - z0) * k }, Math.min(1, Math.max(0, (s - c0) / (c1 - c0))), false, scene.air);
+      for (const [when, x, z, n] of scene.flocks ?? []) if (Math.round(s * 10) === when * 10) a.scene.takeoff(x, z, n);
       worst = Math.max(worst, performance.now() - from);
     };
     for (let s = 0; s < seconds; s += 0.1) void ctx.suspend(s).then(async () => {

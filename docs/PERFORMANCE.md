@@ -1,6 +1,6 @@
 # Keeping the game smooth
 
-Friends play in their own browsers, on machines we have never seen. Frame rate on real graphics cards has **not been measured by us**: development
+This is a desktop game: levels and limits are set for desktop and laptop computers, not phones. Friends play in their own browsers, on machines we have never seen. Frame rate on real graphics cards has **not been measured by us**: development
 happens on machines without one. The counts below are exact. The limits are judgement, set a little above today's heaviest view, until people send speed test results.
 
 ## Budget
