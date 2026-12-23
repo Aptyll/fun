@@ -62,6 +62,9 @@ export default {
       const { people, lives } = folkOf(world);
       if (names().length !== 12) return `Home are: ${names()}`;
       if (!['Orla', 'Pim'].every((n) => quests.talk.people.filter((s) => s.who.def.name === n).length === 1)) return 'The shops are not open';
+      const { memory } = quests.talk, asks = () => quests.talk.people.filter((s) => ['Orla', 'Pim'].includes(s.who.def.name) && s.news()).map((s) => s.who.def.name).join();
+      if (!memory.has('nell.oswin')) { if (asks()) return `${asks()} asks for attention before Nell has spoken`; memory.add('nell.oswin'); }
+      if (asks() !== 'Orla,Pim') return `Once Nell has spoken, these ask for attention: ${asks()}`;
       await Promise.all([people.orla.arrive(), people.pim.arrive()]);
       world.solid.updateMatrixWorld(true);
       // from a head up along the camera's line of sight nothing solid may be in the way
