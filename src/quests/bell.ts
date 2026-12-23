@@ -8,6 +8,7 @@ import { Health } from '../game/health';
 import { GREAT_BELL } from '../maps/bellfrost/bell';
 import { print } from '../maps/bellfrost';
 import { BELL } from '../maps/bellfrost/plan';
+import { found } from '../props/found';
 import { PropGlow, Shine } from '../props/glow';
 import { heightAt, type P2 } from '../world/layout';
 import { Echo } from './echo';
@@ -42,6 +43,9 @@ const LINES = {
     ['I rang it. Myself. Just once. Then once more.'],
     ['I made soup. Four bowls. I never needed four bowls before.'],
   ],
+  // the boss on the lake (docs/BELLWETHER.md): nobody has to meet it
+  sheep: ['There was a sheep. A big one. It walked ahead of everyone. It followed my bell.', 'It’s out on the lake now, by the falls. Its own bell froze. I think it’s waiting to hear it again.'],
+  freed: ['Two bells last night. Mine and the sheep’s. Sorry. We’re both very happy.'],
 };
 
 /** Where each of the lost comes from, the way they take to the bell, and where they end up by the cabin. */
@@ -117,7 +121,7 @@ export function ringTheBell({ world, hero, fight, log, sparks, talk, pipe, fx, c
         talk.say(ansel, LINES.thanks, 'Blows hurt you less: armour grows by 10');
       } };
       if (p.step === Step.Unasked) return { lines: LINES.ask, then: () => step(Step.Asked) };
-      return { lines: p.step === Step.Asked ? LINES.asked : p.step === Step.Calling ? LINES.calling : ansel.next(LINES.after) };
+      return { lines: p.step === Step.Asked ? LINES.asked : p.step === Step.Calling ? LINES.calling : ansel.next([found.has('boss/bellwether') ? LINES.freed : LINES.sheep, ...LINES.after]) };
     },
   });
 

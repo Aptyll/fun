@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { iconUrl, loadLook, loadWear, lying } from '../items/art';
 import type { Worn } from '../hero/worn';
+import { prepare } from '../render/usher';
 import type { Assets } from '../world/assets';
 import { lookOf as id, type Item, type Slot } from './items';
 
@@ -27,7 +28,7 @@ export class Look {
   /** A model to lie on the ground. It appears once its file is here; until then the light marks the spot. */
   lying(item: Item): THREE.Object3D {
     const g = new THREE.Group();
-    loadLook(id(item)).then(() => { const o = lying(id(item)); if (o) g.add(o); }, () => {});
+    loadLook(id(item)).then(async () => { const o = lying(id(item)); if (!o) return; await prepare([o]); g.add(o); }).catch(() => {});
     return g;
   }
 

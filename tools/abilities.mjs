@@ -66,7 +66,7 @@ for (const n of names.length ? names : Object.keys(SHOWN)) {
   const data = await page.evaluate(({ id, S, cell, zoom, t0, steps, quiet }) => {
     const { hero, enemies, fight, combat, warnings, U, THREE } = fun, still = new THREE.Vector3(), H = -1.9, x = -9, z = 3;
     enemies.clear(); combat.clear();
-    hero.forms.fill({ earned: 1e9 }); if (hero.forms.list.some((a) => a.forms.some((f) => f.id === id))) hero.forms.pick(id);
+    hero.forms.fill({ earned: 1e9 }); { const a = hero.forms.list.find((o) => o.forms.some((f) => f.id === id)); if (a) hero.forms.take(a.role, id); }
     if (steps) hero.forms.lit = () => steps; else delete hero.forms.lit;
     hero.place(x, z, H);
     const foes = [[-2.6, 0.5], [-3.6, -1.2], [-1.2, 3.2], [2.6, -1.6], [-4.4, 1.6]].map(([dx, dz]) => S.far ? [dx - 3, dz + (dx > 0 ? 6 : -1)] : [dx, dz]).map(([dx, dz]) => enemies.spawn('rustling', x + dx, z + dz));

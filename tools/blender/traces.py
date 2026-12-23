@@ -78,7 +78,8 @@ def house():
                 if w > 0.08:
                     y = D / 2 + s * (D / 2 + 0.34) * (1 - t)
                     z = EAVE - 0.38 + (RIDGE - EAVE + 0.42) * t + sag
-                    out.append(box((w - 0.015, run / n * 1.65, 0.05), "shingle", 0.012, 1, loc=(x + w / 2, y, z + r.uniform(-0.01, 0.015)), rot=(-s * slope, r.uniform(-1.5, 1.5), r.uniform(-2, 2))))
+                    out.append(box((w - 0.015, run / n * 1.65, 0.05), "shingle", 0.012 if s < 0 else 0, 1,  # the far slope only shows at the edge of the view
+                                    loc=(x + w / 2, y, z + r.uniform(-0.01, 0.015)), rot=(-s * slope, r.uniform(-1.5, 1.5), r.uniform(-2, 2))))
                 x += w
         out.append(prism([(-W / 2 - 0.3, 0), (W / 2 + 0.3, 0), (W / 2 + 0.3, 0.05), (-W / 2 - 0.3, 0.05)], run * 0.98, "dark", 0,
                          loc=(0, D / 2 + s * (D / 4 + 0.2), (EAVE + RIDGE) / 2 - 0.40), rot=(-s * slope, 0, 0)))
@@ -260,7 +261,7 @@ def fallen():
 
 
 def cart():
-    """A handcart with the day's picking on it."""
+    """A handcart. The baskets on it are placed in the game, as copies of the one below."""
     out = [plank((0.24, 1.5, 0.05), (-0.36 + 0.245 * k, 0, 0.5)) for k in range(4)]
     for s in (-1, 1):
         out.append(plank((0.06, 1.55, 0.26), (s * 0.5, 0, 0.5)))
@@ -274,8 +275,6 @@ def cart():
         out.append(plank((0.06, 0.06, 0.48), (s * 0.4, -0.7, 0.02), (4, 0, 0)))
     out.append(plank((1.0, 0.06, 0.26), (0, 0.74, 0.5)))
     out.append(cyl(0.03, 1.3, "iron", 8, 0, loc=(-0.65, 0.12, 0.42), rot=(0, 90, 0)))
-    for x, y, turn in ((-0.23, 0.44, 20), (0.24, 0.42, 130), (-0.22, -0.08, 250), (0.23, -0.1, 70)):
-        out += [xf(o, (x, y, 0.55), (0, 0, turn), 0.84) for o in apples()]
     out.append(box((0.7, 0.3, 0.09), "cloth", 0.035, 2, loc=(0.02, -0.52, 0.55), rot=(0, 1, 5)))
     out.append(box((0.71, 0.05, 0.095), "cloth2", 0.012, 1, loc=(0.02, -0.56, 0.55), rot=(0, 1, 5)))
     return out

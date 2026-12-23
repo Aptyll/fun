@@ -17,7 +17,9 @@ frost
 ice
 glasswood
 gatewarden
+hill
 snuffer
+bellwether
 heron
 millstone
 harbourmaster

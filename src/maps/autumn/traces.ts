@@ -25,6 +25,8 @@ const QUEUE: [model: string, x: number, z: number, ry: number, s?: number][] = [
 /** Where somebody put down a basket on the way home and never came back for it. */
 const DROPPED: typeof QUEUE = [['apples', -6.3, -1.5, 0.6, 1.2], ['fallen', -6.0, -0.8, 0.4, 1.2], ['apples', -17.6, 2.0, 2.1, 1.2], ['apples', -27.4, 2.4, 1.2, 1.2], ['basket', -26.7, 2.0, 0.2, 1.2], ['fallen', -27.2, 3.1, 2.6, 1.2]];
 const LEFT = [...QUEUE, ...DROPPED];
+/** Baskets on the cart, from its middle. */
+const LOAD: [x: number, z: number, ry: number][] = [[-0.23, -0.44, 0.3], [0.24, -0.42, 2.3], [-0.22, 0.08, 4.4], [0.23, 0.1, 1.2]];
 
 /** Trodden ground, from 0 to 1: the yard, the way to it from the road, and small clearings round the rest. */
 const WAY: P2[] = [[-38.4, 9.0], [-39.6, 12.4], [-39.6, 16.4], [-38.4, 18.8], TABLE];
@@ -80,10 +82,11 @@ export const TRACES: TracePlan = {
       solid: group([['cleared', place(tx, y, tz, ry)], ['candle_lit', place(wx, foot + SILL, wz, 0.4)], ['candle_lit', niche], sit(0, -0.78, ry, 'bench'), sit(0.05, 0.78, ry, 'bench'), sit(1.65, 0.1, 0.3)]),
       candles: [[tx, TOP + 0.3, tz], [wx, foot - on(wx, wz) + SILL + 0.33, wz], [STONE[0], 1.25, STONE[1] - 0.02]],
     };
-    const queue = LEFT.map(([n, a, b, turn, s = 1]): [string, THREE.Matrix4] => [n, place(a, on(a, b, -0.01), b, turn, s)]);
+    const queue = LEFT.map(([n, a, b, turn, s = 1]): [string, THREE.Matrix4] => [n, place(a, on(a, b, -0.01), b, turn, s)]), [, cart] = queue.find(([n]) => n === 'cart')!;
+    const loaded = LOAD.map(([a, b, turn]): [string, THREE.Matrix4] => ['apples', cart.clone().multiply(place(a, 0.55, b, turn, 0.84))]);
     return {
       // nobody sat down: one bench pushed back, a stool knocked over in the hurry
-      solid: group([['supper', place(tx, y, tz, ry)], ['candle', place(wx, foot + SILL, wz, 0.4)], ['candle', niche], sit(0.1, -0.78, ry, 'bench'), sit(-0.25, 1.25, ry + 0.35, 'bench'), sit(1.75, 0.55, 0.9, 'stool', 1.5), ...queue]),
+      solid: group([['supper', place(tx, y, tz, ry)], ['candle', place(wx, foot + SILL, wz, 0.4)], ['candle', niche], sit(0.1, -0.78, ry, 'bench'), sit(-0.25, 1.25, ry + 0.35, 'bench'), sit(1.75, 0.55, 0.9, 'stool', 1.5), ...queue, ...loaded]),
       stops: LEFT.filter(([n]) => !['duck', 'letter', 'fallen'].includes(n)).map(([n, a, b]) => ({ x: a, z: b, r: n === 'cart' ? 0.85 : 0.34 })),
     };
   },

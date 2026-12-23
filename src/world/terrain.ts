@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { U, patch, type PatchOptions } from '../render/material';
+import { asFirst, firstOf } from '../render/first';
 import type { Assets } from './assets';
 import { edgeDist, heightAt, pathDist, smooth, soilDepth } from './layout';
 import { buildPaving } from './paving';
@@ -71,6 +72,8 @@ export function buildTerrain(A: Assets, bounds: Rect, paint: GroundPaint, dress?
   mesh.receiveShadow = true;
   mesh.renderOrder = 3; // mostly hidden under everything else
   root.add(mesh);
+  const depth = firstOf(mat, true);
+  if (depth) root.add(asFirst(new THREE.Mesh(g, depth)));
   root.add(buildPaving(A.paving));
   return root;
 }

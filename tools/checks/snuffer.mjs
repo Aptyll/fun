@@ -21,6 +21,14 @@ export default {
     if (!snufferRun(8, () => boss.now.state === 'ready')) return `It never finished waking (${boss.now.state})`;
     hero.stats.set('check', { add: { health: 1000 } }); // its heaviest blow fells a hero without gear at once
   },
+  'no single blow of a boss fells a healthy hero': () => {
+    const { boss, hero } = fun;
+    hero.health.heal(1e4);
+    boss.now.blow('test', 1e6, 0, 0);
+    const left = hero.health.current / hero.health.max;
+    hero.health.heal(1e4);
+    if (left < 0.29) return `The heaviest blow left ${Math.round(left * 100)}% of its health`;
+  },
   'it puts the lamps out and shuts, and lighting all three again throws it open': () => {
     const { boss, hero, fight } = fun, b = boss.now;
     const safe = () => { hero.health.heal(1000); };
