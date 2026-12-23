@@ -48,6 +48,7 @@ import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { AbilityScreen } from './ui/abilities';
+import { clearing, Yard } from './practice/yard';
 import { Quests } from './quests/quests';
 import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
@@ -281,6 +282,31 @@ async function start() {
     quality.clock.stop();
   };
 
+  // --- the ability screen's yard: the same map, seen at another spot while the game waits
+  let yard: Yard | null = null;
+  const practise = (real: number) => {
+    if (!yard) return;
+    const now = U.uTime.value, dt = Math.min(0.05, real);
+    U.uTime.value = now + dt;
+    yard.update(dt);
+    const { at, wide, kick: push } = yard.view, near = 0.4 * wide, half = DIST * near * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    U.uHero.value.copy(yard.hero.pos);
+    world.update(dt, U.uTime.value, yard.hero.pos);
+    shine(world.sky.live);
+    kick.copy(push);
+    intro = { view: { x: at.x + half * camera.aspect * 0.36, y: at.y + 0.6, z: at.z + half * 0.22, zoom: near, pitch: THREE.MathUtils.degToRad(38) }, share: 1 };
+    aim();
+    intro = null;
+    pipe.render(scene, fx, camera, look);
+  };
+  const enterYard = () => {
+    yard ??= new Yard(A, pipe, scene, fx);
+    yard.enter(clearing(world.map.arrive), world.map.id);
+    hero.root.visible = hero.effects.visible = false;
+    enemies.show(false); quests?.show(false);
+    return yard;
+  };
+
   // --- travel: stand on the teleporter until it fires, then step off it somewhere else
   const sign = document.querySelector<HTMLElement>('#sign')!;
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -394,6 +420,8 @@ async function start() {
         tick,
         U,
         warnings,
+        enterYard,
+        practise,
         get props() { return props; },
         get ways() { return ways; },
         get world() { return world; },

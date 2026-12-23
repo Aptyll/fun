@@ -479,7 +479,7 @@ export class CombatFx {
   private drops: Drop[] = [];
   private crowd = { at: -9, n: 0 }; // blows of this instant
 
-  constructor(private pipe: Pipeline, private fx: THREE.Scene) {
+  constructor(private pipe: Pipeline, private fx: THREE.Object3D) {
     this.marks = new Marks(fx);
     this.scars = new Scars(pipe, fx);
     this.lights = new Quads(this.li, splash(pipe, /* glsl */ `attribute vec4 aPos, aVel; varying vec3 vC, vCol, vRay; varying float vR; // position+birth, colour+life
