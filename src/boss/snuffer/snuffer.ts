@@ -181,7 +181,7 @@ export class Snuffer extends Boss<ClipName> {
       cues: [[BLOW.snuff, () => {
         this.thud(w.at, 2.2, 1.9); this.tell('blow', 'snuff', w.at);
         if (w.covers(this.s.hero.pos, 0.2)) this.strike('snuff', 9, 1.8);
-        if (this.part === 2) this.after(0.6, () => { if (this.fighting) this.ripple(w.at, 7, 1.3); });
+        if (this.part === 2) this.ripple(0.6, w.at, 7, 1.3);
       }]],
     });
   }
@@ -240,7 +240,7 @@ export class Snuffer extends Boss<ClipName> {
       cues: [[BLOW.draw, () => {
         this.thud(this.at(0, 0.6), 4, 1.7); this.tell('blow', 'draw', this.pos);
         if (w.covers(this.s.hero.pos, 0.2)) this.strike('draw', 13, 1.7);
-        if (this.part === 2) for (const wait of [0.35, 1.65]) this.after(wait, () => { if (this.fighting) this.ripple(this.pos, 11.5, 1.9); });
+        if (this.part === 2) for (const wait of [0.6, 1.9]) this.ripple(wait, this.pos, 11.5, 1.9);
       }]],
     });
   }

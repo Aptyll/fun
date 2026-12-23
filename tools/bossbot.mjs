@@ -1,5 +1,5 @@
 // Plays the boss fight many times with a simple test player and reports how it went. Nothing is drawn, so a fight takes seconds.
-// Usage: node tools/bossbot.mjs [--fights=4] [--skill=0.7] [--map=glasswood] [--gear=6] [--rarity=rare]   skill is the chance to dodge a warned blow, gear the level of a full set of items. Needs playwright and a running `npm run dev`.
+// Usage: node tools/bossbot.mjs [--fights=4] [--skill=0.7] [--react=0.3] [--map=glasswood] [--gear=6] [--rarity=rare]   skill is the chance to dodge a warned blow, gear the level of a full set of items. Needs playwright and a running `npm run dev`.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
@@ -11,7 +11,7 @@ await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${flags.map 
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
 let first = true;
 for (let n = 0; n < +(flags.fights ?? 4); n++) {
-  const r = await page.evaluate(async ({ skill, first, far, near, gear, rarity }) => {
+  const r = await page.evaluate(async ({ skill, react, first, far, near, gear, rarity }) => {
     const f = window.fun, { boss, hero, fight, warnings, combat, U } = f, V = f.THREE.Vector3, dt = 1 / 60;
     if (!boss.now) await boss.load();
     const b = boss.now;
@@ -30,7 +30,10 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
     hero.place(...near, -1.6);
     const from = clock, parts = [];
     let openTime = 0, part = -1, low = 100, stuck = 0;
-    const live = () => warnings.live.filter((w) => w.gone > clock);
+    // It needs `react` seconds to act on what it sees, as people do. A small glow says a ring is coming, so it is a cue and not a blow to flee from.
+    const glows = (w) => w.size.shape === 'circle' && w.size.radius === 1.7;
+    const cue = (w) => (w.size.shape === 'wave' ? Math.min(w.start, ...warnings.live.filter((g) => glows(g) && Math.hypot(g.at.x - w.at.x, g.at.z - w.at.z) < 0.1 && g.start < w.start && g.end > w.start - 0.1).map((g) => g.start)) : w.start);
+    const live = () => warnings.live.filter((w) => { if (w.gone <= clock || glows(w)) return false; w.cue ??= cue(w); return clock - w.cue >= react; });
     while (clock - from < 420) {
       clock += dt; U.uTime.value = clock;
       const dark = (b.lamps ?? []).filter((l) => !l.lit).sort((p, q) => p.at.distanceTo(hero.pos) - q.at.distanceTo(hero.pos))[0]; // the last boss's lamps come first
@@ -67,7 +70,7 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
     const left = Math.round(b.health.ratio * 100);
     hero.health.heal(1000); hero.act('rise');
     return { won, seconds, parts, bossLeft: `${left}%`, openTime: Math.round(openTime), hits: log.hits, moves: log.moves };
-  }, { skill: +(flags.skill ?? 0.7), gear: +(flags.gear ?? 0), rarity: flags.rarity ?? 'rare', ...(flags.map === 'glasswood' ? { far: [-30, 4], near: [-45, 1] } : { far: [-34, 6], near: [-44.5, 8] }), first });
+  }, { skill: +(flags.skill ?? 0.7), react: +(flags.react ?? 0.3), gear: +(flags.gear ?? 0), rarity: flags.rarity ?? 'rare', ...(flags.map === 'glasswood' ? { far: [-30, 4], near: [-45, 1] } : { far: [-34, 6], near: [-44.5, 8] }), first });
   first = r.won; // a win reloads the page, so the next fight sets everything up again
   console.log(JSON.stringify(r));
   if (r.won) { await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 }); }

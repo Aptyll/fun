@@ -104,7 +104,7 @@ export class Gatewarden extends Boss<ClipName> {
       cues: [[BLOW.slam, () => {
         this.thud(w.at, 2.4, 1.9); this.tell('blow', 'slam', w.at);
         if (w.covers(this.s.hero.pos, 0.2)) this.strike('slam', 9, 1.8);
-        if (this.part === 2) this.after(0.6, () => { if (this.fighting) this.ripple(w.at, 6.5, 1.15); });
+        if (this.part === 2) this.ripple(0.6, w.at, 6.5, 1.15);
       }]],
     });
   }
@@ -158,7 +158,7 @@ export class Gatewarden extends Boss<ClipName> {
       cues: [[BLOW.stomp, () => {
         this.thud(this.at(-1.2, 1.9), 2, 1.6); this.thud(this.at(1.2, 1.9), 2, 1.6); this.tell('blow', 'stomp', this.pos);
         if (w.covers(this.s.hero.pos, 0.2)) this.strike('stomp', 10, 1.6);
-        if (rings) for (const wait of [0.65, 1.95, 3.25]) this.after(wait, () => { if (this.fighting) this.ripple(this.pos, 11.5, 1.9); });
+        if (rings) for (const wait of [0.65, 1.95, 3.25]) this.ripple(wait, this.pos, 11.5, 1.9);
       }]],
     });
   }

@@ -28,6 +28,9 @@ export interface Ring { x: number; z: number; r: number }
 export interface Act<C extends string> { name: C; t: number; speed: number; end: number; cues: [number, () => void][];
   /** Keeps turning towards the hero until this moment of the clip. */ aim: number; follow?: () => void; then?: () => void }
 
+/** Seconds the ground glows before a ring leaves it. */
+const GLOW = 0.5;
+
 /**
  * What every boss shares: standing, turning and walking on its own ground, playing moves with timed cues, warning before a blow and dealing it,
  * and a fight in parts that no single blow can skip. What it does and when is up to each boss.
@@ -137,10 +140,18 @@ export abstract class Boss<C extends string = string> implements Fighter {
     fx.jolt(V(0, -2.4 * power, 0.8 * power));
   }
 
-  /** A band of light that runs along the ground. Roll through it. */
-  protected ripple(at: THREE.Vector3, radius: number, seconds: number) {
-    this.waves.push({ warn: this.warn({ shape: 'wave', radius, width: 0.85 }, at, seconds), done: false });
-    this.tell('blow', 'wave', at);
+  /** A band of light that runs along the ground, `wait` seconds from now. Roll through it. The ground glows where it will start, or it would surprise a hero in sword range. */
+  protected ripple(wait: number, from: THREE.Vector3, radius: number, seconds: number) {
+    this.after(wait - GLOW, () => {
+      if (!this.fighting) return;
+      const at = from.clone(); // the ring keeps to the place that glowed, even if the machine walks on
+      this.warn({ shape: 'circle', radius: 1.7 }, at, GLOW);
+      this.after(GLOW, () => {
+        if (!this.fighting) return;
+        this.waves.push({ warn: this.warn({ shape: 'wave', radius, width: 0.85 }, at, seconds), done: false });
+        this.tell('blow', 'wave', at);
+      });
+    });
   }
 
   /** Lets running rings hit, and forgets warnings that are over. */

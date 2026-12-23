@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { patch } from '../render/material';
-import type { Assets } from './assets';
+import type { Assets, Kit } from './assets';
 import { edgeDist, noise2, OUTLINE, rng } from './layout';
 import { instanced, place, type Placement } from './scatter';
 
@@ -13,8 +13,8 @@ export interface Crag { k: 'crag0' | 'crag1' | 'crag2' | 'needle'; x: number; y:
 
 /** Causeway runs: from, to, and how far along each end the road has fallen away (0 to 1). */
 export interface Road { a: [number, number, number]; b: [number, number, number]; gap?: [number, number] }
-/** What stands in the drop. `trees` are three small tree shapes, shared out at random. */
-export interface CanyonPlan { crags: Crag[]; roads: Road[]; trees: THREE.BufferGeometry[] }
+/** What stands in the drop. `trees` are three small tree shapes, shared out at random. `rock` is a map's own kit of crags with the same names; ruins still come from the shared one. */
+export interface CanyonPlan { crags: Crag[]; roads: Road[]; trees: THREE.BufferGeometry[]; rock?: Kit }
 
 const ROAD_SCALE = 0.5, MODULE = 12 * ROAD_SCALE;
 
@@ -54,7 +54,7 @@ export function tinyTree(seed: number, lobes: number, deep: string, mid: string,
 }
 
 export function buildCanyon(A: Assets, plan: CanyonPlan): THREE.Group {
-  const root = new THREE.Group(), r = rng(4242), K = A.canyon, bag: Record<string, Placement[]> = {};
+  const root = new THREE.Group(), r = rng(4242), K = A.canyon, R = plan.rock ?? K, bag: Record<string, Placement[]> = {};
   const put = (n: string, m: THREE.Matrix4, tint = 1) => { (bag[n] ??= []).push({ m, c: new THREE.Color(tint, tint, tint) }); };
   const trees: Placement[][] = [[], [], []];
 
@@ -62,7 +62,7 @@ export function buildCanyon(A: Assets, plan: CanyonPlan): THREE.Group {
   const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), probes = new Map<string, THREE.Mesh>();
   const shelf = (k: string, x: number, z: number) => {
     let m = probes.get(k);
-    if (!m) probes.set(k, (m = new THREE.Mesh(K.geo[k], new THREE.MeshBasicMaterial())));
+    if (!m) probes.set(k, (m = new THREE.Mesh(R.geo[k], new THREE.MeshBasicMaterial())));
     ray.set(new THREE.Vector3(x, 20, z), down);
     const h = ray.intersectObject(m)[0];
     return h?.face && h.face.normal.y > 0.8 ? h.point : null;
@@ -70,7 +70,7 @@ export function buildCanyon(A: Assets, plan: CanyonPlan): THREE.Group {
   for (const c of plan.crags) {
     const s = c.s ?? 1, m = place(c.x, c.y, c.z, c.ry, s);
     put(c.k, m, 0.9 + r() * 0.15);
-    const box = K.geo[c.k].boundingBox ?? (K.geo[c.k].computeBoundingBox(), K.geo[c.k].boundingBox!);
+    const box = R.geo[c.k].boundingBox ?? (R.geo[c.k].computeBoundingBox(), R.geo[c.k].boundingBox!);
     if (c.top) put(c.top, place(c.x, c.y - 0.6, c.z, c.ry + (c.tr ?? 0), c.ts ?? 0.5));
     for (let i = 0, got = 0; i < 90 && got < (c.trees ?? 0) * 2; i++) {
       const lx = box.min.x + r() * (box.max.x - box.min.x), lz = box.min.z + r() * (box.max.z - box.min.z);
@@ -107,7 +107,7 @@ export function buildCanyon(A: Assets, plan: CanyonPlan): THREE.Group {
     put(i % 2 ? 'crag0' : 'crag2', place(a[0] - nx * 4.4, -8.5 - r() * 2.5, a[1] - nz * 4.4, Math.atan2(nx, nz) + (r() - 0.5) * 0.3, 0.9), 0.95);
   }
 
-  for (const [n, list] of Object.entries(bag)) root.add(instanced(K.geo[n], K.mat, list, { cell: 45, cast: false, order: 4 }));
+  for (const [n, list] of Object.entries(bag)) { const k = R.geo[n] ? R : K; root.add(instanced(k.geo[n], k.mat, list, { cell: 45, cast: false, order: 4 })); }
   const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), { open: true });
   plan.trees.forEach((g, i) => root.add(instanced(g, mat, trees[i], { cell: 60, cast: false, order: 4 })));
   return root;
