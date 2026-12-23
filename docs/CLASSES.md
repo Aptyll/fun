@@ -8,10 +8,10 @@ teleporter, pink to enemies.
 | --- | --- | --- | --- |
 | Emberblade | crimson hood, ivory and steel | great blades | up close, in the middle of them |
 | Wayfinder | fox-eared cowl, leaf mantle | longbow | from afar, always moving |
-| Lantern Sage | road lantern, night-blue coat | shepherd's crook with a lamp | controls crowds with light |
+| Lantern Sage | road lantern, night-blue coat, misty hat and mantle | staves with a lamp: crook, hoop staff, lamp post | controls crowds with light |
 | Forgeheart | iron stove, chimney and grate | hammer and shield | slow, sturdy, close |
 
-Only classes with `ready: true` are offered to players. Until then: `?class=wayfinder` plays one, `?classes` shows them all on the choice screen. What a class does
+Only classes with `ready: true` are offered to players. Until then: `?class=forgeheart` plays one, `?classes` shows them all on the choice screen. What a class does
 not have yet it borrows from the Emberblade, so it can be built and merged in small pieces.
 
 ## Rules that hold for every class
@@ -35,6 +35,8 @@ numbers are in `LIGHT`), `lamp.ts` (the lamp that swings on the crook), `light.t
   Elites recover twice as fast. Bosses are not slowed, but take the extra damage.
 - **Lured** (`Enemy.lure`): an enemy goes for a place instead of the hero. New enemies should ask `toHero()` and `prey` where the hero is, not `arena.hero`.
 - No outlines on the ground: they read as ritual circles, and as an enemy's warning. Slanted eyes over a bright line looked like a carved pumpkin, so the eyes are round.
+- **Staves** come from `tools/blender/crooks.py`. The lamp is a mesh of its own (`<kind>-<rarity>-lamp`) and hangs from the hook listed in `src/items/art.ts`; move it in both files.
+  A legendary sun is a plain disc with rays: with a ring and a dot it looked like an eye.
 - Look: `node tools/abilities.mjs --class=sage` (abilities among enemies) and `node tools/moves.mjs --class=sage mote beam walk` (poses). Simulated fights: `node tools/balance.mjs --class=sage`.
 
 ## Building one

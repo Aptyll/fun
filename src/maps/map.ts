@@ -4,13 +4,16 @@ import type { Pipeline } from '../render/pipeline';
 import type { Sky, SkyPlan } from '../sky/sky';
 import type { Assets, Skin } from '../world/assets';
 import type { PropPlan } from '../props/plan';
+import type { Causeway } from '../world/causeway';
 import type { Lamp } from '../world/dress';
 import type { Glimmer } from '../world/fx';
 import type { Layout } from '../world/layout';
 import type { GlowPool, SunPool } from '../world/light';
 import type { GroundPaint, Rect } from '../world/terrain';
 import type { TracePlan } from '../lore/traces';
+import type { Haunt } from '../social/haunts';
 import type { VillageDef } from '../village/plan';
+import type { Village } from '../village/village';
 import type { WildlifePlan } from '../wildlife';
 
 /** Every colour and light level that gives a map its weather and time of day. */
@@ -70,6 +73,8 @@ export interface MapDef {
   spawn: { x: number; z: number; heading: number }; arrive: { x: number; z: number; heading: number };
   /** A second portal at the far end, always open, so nobody has to walk back. Put it where the road leads and no boss wakes. Only the last map has none. */
   way?: { x: number; z: number };
+  /** Bridges to other lands, to cross on foot, by the id of the land each leads to. That land needs one back. Each also needs its `deck` in the layout's `ledges`, and a path to it. */
+  roads?: Record<string, Causeway>;
   /** A doorway the map's boss leaves standing (src/boss/index.ts), and its heading. Once the boss is freed it leads on too. */
   gate?: { x: number; z: number; heading: number };
   /** Lamp posts. The first three lights also glow in the mist. */
@@ -115,10 +120,12 @@ export interface MapDef {
   veil?: number;
   /** A village that sleeps until its great lamp burns. */
   village?: VillageDef;
+  /** Places to sit, warm up or stop for a talk, for adventurers and villagers. See src/social/haunts.ts. */
+  haunts?: Haunt[];
   /** Everything specific to the map. Runs after the ground and paving exist. */
   build(A: Assets): THREE.Object3D[];
   /** Extra objects for the glow layer, drawn after the mist: water, falls, light. `pipe.soft` holds the finished world's depth and colour. */
   air?(A: Assets, pipe: Pipeline): THREE.Object3D[];
-  /** Called every frame with the hero's position and the current light and weather. */
-  live?(dt: number, hero: THREE.Vector3, sky: Sky): void;
+  /** Called every frame with the hero's position, the current light and weather, and the village if there is one. */
+  live?(dt: number, hero: THREE.Vector3, sky: Sky, village: Village | null): void;
 }

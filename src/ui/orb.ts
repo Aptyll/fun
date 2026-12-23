@@ -10,7 +10,7 @@ function clouds() {
   if (mist) return mist;
   mist = document.createElement('canvas');
   mist.width = mist.height = TILE;
-  const g = mist.getContext('2d')!;
+  const g = mist.getContext('2d', { willReadFrequently: true })!; // kept in ordinary memory: Safari can refuse to make a pattern of a canvas on the graphics card
   g.fillStyle = '#0008'; // dark between the clouds, so the liquid has depth
   g.fillRect(0, 0, TILE, TILE);
   let seed = 7;
@@ -49,7 +49,7 @@ export class Orb {
   private last = NaN;
   private slosh = 0;       // how much the surface rocks after a change
   private flash = 0;
-  private fog: CanvasPattern | null = null;
+  private fog: CanvasPattern | null | undefined;
   private empty = document.createElement('canvas'); private glass = document.createElement('canvas'); // what never changes behind and in front of the liquid, drawn once per size
   private due = 0;         // seconds until the next drawing
 
@@ -140,11 +140,12 @@ export class Orb {
       g.fillStyle = f; g.fillRect(0, 0, S, S);
       // two layers of cloud slide past each other, so it never seems to repeat
       g.globalCompositeOperation = 'overlay';
-      this.fog ??= g.createPattern(clouds(), 'repeat')!;
+      if (this.fog === undefined) try { this.fog = g.createPattern(clouds(), 'repeat'); } catch (e) { this.fog = null; console.warn('The orbs do without clouds', e); } // never worth stopping the game for
       const layer = (dx: number, dy: number, k: number, a: number) => {
+        if (!this.fog) return;
         const s = (S * k) / TILE;
         g.save();
-        g.globalAlpha = a; g.fillStyle = this.fog!;
+        g.globalAlpha = a; g.fillStyle = this.fog;
         g.translate(-(dx % (S * k)), -(dy % (S * k))); g.scale(s, s);
         g.fillRect(-TILE * 2, -TILE * 2, TILE * 6, TILE * 6);
         g.restore();

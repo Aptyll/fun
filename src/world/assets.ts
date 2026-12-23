@@ -13,7 +13,7 @@ export type Pads = Record<string, [number, number, number, number, number][]>;
 
 export interface Kit { geo: Record<string, THREE.BufferGeometry>; mat: THREE.MeshStandardMaterial }
 export interface Assets {
-  stone: Kit; paving: Kit; cliffs: Kit; canyon: Kit; trees: Kit; machines: Kit; props: Kit; hero: Kit;
+  stone: Kit; paving: Kit; cliffs: Kit; canyon: Kit; /** The canyon's causeways, dressed as masonry to walk on. */ bridge: Kit; trees: Kit; machines: Kit; props: Kit; hero: Kit;
   /** Kits only the current map uses, by name. */
   own: Record<string, Kit>;
   /** Data textures only the current map uses, by file name. */
@@ -92,6 +92,12 @@ export const CANYON_COLOR = `{
   diffuseColor.rgb *= 1.0 - 0.45*smoothstep(0.06, 0.0, abs(d2 - 0.5))*smoothstep(0.45, 0.7, d1); // hairline cracks
   diffuseColor.rgb *= mix(vec3(0.62,0.58,0.70), vec3(1.0), smoothstep(-48.0, -8.0, vWPos.y));
 }`;
+/** Large flags seen close: each a little different, dusty in broad patches. */
+const BRIDGE_COLOR = `{
+  vec3 n1 = texture2D(uNoise, vWPos.xz*0.13).rgb, n2 = texture2D(uNoise, vWPos.zx*0.61 + vWPos.y*0.3).rgb;
+  diffuseColor.rgb *= mix(vec3(0.70,0.66,0.70), vec3(1.10,1.02,0.94), smoothstep(0.32, 0.68, n1.r*0.7 + n2.g*0.3))*(0.84 + 0.32*n2.r);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30,0.20,0.13), 0.45*smoothstep(0.52, 0.72, n1.g*0.65 + n2.b*0.35));
+}`;
 const DRESS = {
   stone: { ground: 0.55, rim: 0.35, tall: true }, paving: DUSTY, cliffs: { ground: 0.3, rim: 0.4, sunk: true }, canyon: { rim: 0.22, open: true, color: CANYON_COLOR },
   trees: { ground: 0.8, rim: 0.4, branch: true }, machines: { ground: 0.25, rim: 0.5 }, props: { ground: 0.16, rim: 0.5 },
@@ -128,12 +134,12 @@ let hero: Promise<Kit> | undefined; // the hero walks through every map, so thei
 export async function loadAssets(skin: Skin = {}): Promise<Assets> {
   const worn = (n: Shared, glow = 1) => kit(n, { ...DRESS[n], ...skin.dress?.[n] }, glow);
   const own = Promise.all(Object.entries(skin.own ?? {}).map(async ([n, o]) => [n, await kit(n, o, 1.6)] as const));
-  const [stone, paving, cliffs, canyon, trees, machines, props, heroKit, mine, pads, rig, ground, groundN, noise, leaves, , tex] = await Promise.all([
-    worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), worn('trees'), worn('machines', 1.25), worn('props', 1.6),
+  const [stone, paving, cliffs, canyon, bridge, trees, machines, props, heroKit, mine, pads, rig, ground, groundN, noise, leaves, , tex] = await Promise.all([
+    worn('stone'), worn('paving'), worn('cliffs'), worn('canyon'), kit('canyon', { rim: 0.35, color: BRIDGE_COLOR, ...skin.dress?.stone, open: true }), worn('trees'), worn('machines', 1.25), worn('props', 1.6),
     (hero ??= kit(CLASS.model, { abyss: true, hero: true }, 4)), own,
     json('trees.json'), json(`${CLASS.model}.json`), texture(skin.groundFiles?.[0] ?? 'ground.webp', true), texture(skin.groundFiles?.[1] ?? 'ground_n.webp', false), texture('noise.png', false), texture('leaves.webp', false),
     texture('fx.webp', false).then(usePaint),
     Promise.all((skin.textures ?? []).map(async (f) => [f, await texture(f, false)] as const)),
   ]);
-  return { stone, paving, cliffs, canyon, trees, machines, props, hero: heroKit, own: Object.fromEntries(mine), pads, rig, ground, groundN, noise, leaves, tex: Object.fromEntries(tex) };
+  return { stone, paving, cliffs, canyon, bridge, trees, machines, props, hero: heroKit, own: Object.fromEntries(mine), pads, rig, ground, groundN, noise, leaves, tex: Object.fromEntries(tex) };
 }

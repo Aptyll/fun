@@ -15,7 +15,7 @@ import { BLOCKERS, edgeDist, pathDist } from '../../world/layout';
 import type { Telegraph } from '../../world/telegraph';
 import type { Ctx, Goal, Outcome, WorldEvent } from '../event';
 import { footing, HillBody, type Limb, type LimbName, LIMBS } from './body';
-import { ANGER, DAMAGE, HEALTH, LINES, MERCY, NAME, REST, STAY, STUMBLE, type Stop, TURN, WALK, WARN, WAYS } from './tuning';
+import { ANGER, DAMAGE, HEALTH, LINES, MERCY, NAME, PAIN, REST, STAY, STUMBLE, type Stop, TURN, WALK, WARN, WAYS } from './tuning';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, ease = (k: number) => k * k * (3 - 2 * k);
 const PALE = new THREE.Color(1.0, 0.62, 0.30);
@@ -85,7 +85,7 @@ class Hill implements WorldEvent {
     const b = this.body!, level = Math.max(0, ROUTE.indexOf(this.ctx.map)) * DIFFICULTY.climb, more = 1 + DIFFICULTY.bulk * level;
     this.outcome = null; this.mood = 'walk'; this.next = 1; this.stay = 0; this.rest = 1.5; this.anger = 0; this.gone = false; this.move = null; this.flying = []; this.last = '';
     this.to.copy(at); this.vel.set(0, 0, 0);
-    b.whole(); Object.assign(b.stance, { low: 0, bow: 0, twist: 0, shake: 0, look: null }); b.glow.power = 1; b.glow.flash = 0;
+    b.whole(); Object.assign(b.stance, { low: 0, bow: 0, twist: 0, shake: 0, look: null }); b.glow.power = PAIN; b.glow.flash = 0;
     b.stand(at.x, at.z, Math.atan2(this.way[1].x - at.x, this.way[1].z - at.z));
     b.solve(0, this.t);
     b.group.visible = true; this.stones!.visible = false;
@@ -287,7 +287,7 @@ class Hill implements WorldEvent {
   private wake(S: HillBody['stance']) {
     const b = this.body!, k = this.since;
     b.bloom.value = clamp((k - 1.1) / 3.2, 0, 1);
-    b.glow.power = 1 + 1.6 * ease(clamp((k - 0.8) / 2, 0, 1));
+    b.glow.power = THREE.MathUtils.lerp(PAIN, 2.2, ease(clamp((k - 0.8) / 2, 0, 1)));
     S.low = k < 4.6 ? 1 : 0; S.bow = k < 1 ? 0.12 : k < 4.6 ? 0.04 : -0.06; S.twist = 0;
     if (k > 1.2 && k < 4.6 && Math.random() < 0.3) this.ctx.fight.fx.embers(b.point('chest', (Math.random() - 0.5) * 3, 2, (Math.random() - 0.5) * 2.6), 1, { color: PALE, spread: 0.8, speed: 0.9 });
     if (k > 6.6) {
