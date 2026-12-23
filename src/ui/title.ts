@@ -1,4 +1,5 @@
 import { NAME } from '../game/name';
+import type { Input } from '../input/input';
 import { credits } from './credits';
 import { settingsScreen } from './options';
 import { close, open } from './screens';
@@ -18,7 +19,7 @@ export class Title {
   private going = false;
   private view: View = { ...SCENE };
 
-  constructor(private begin: () => void) {
+  constructor(private begin: () => void, input: Input) {
     this.root.dataset.screen = 'title';
     this.root.innerHTML = `
       <h1>${NAME}</h1>
@@ -29,7 +30,7 @@ export class Title {
       </div>`;
     const [go, options, thanks] = this.root.querySelectorAll('button');
     go.onclick = () => this.leave();
-    options.onclick = () => settingsScreen();
+    options.onclick = () => settingsScreen(input);
     thanks.onclick = () => credits();
     this.root.style.setProperty('--longest', `${Math.max(3, ...NAME.split(' ').map((w) => w.length))}`); // so any name fits
     document.documentElement.dataset.title = '';
