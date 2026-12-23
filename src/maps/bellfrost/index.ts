@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildCanyon } from '../../world/canyon';
 import { edgeDist, fbm2, pathDist, smooth, TELEPORTER } from '../../world/layout';
+import { HEARTHWICK } from '../soon';
 import { dusty } from '../../world/paving';
 import { Tracks } from '../../world/tracks';
 import { GROUND_COLOR, type GroundPaint, type Rect } from '../../world/terrain';
@@ -10,7 +11,7 @@ import { ENCOUNTERS } from './encounters';
 import { FIND_POOLS, FINDS } from './finds';
 import { CLIFF_LOOK, SNOW_LOOK } from './cliffs';
 import { AURORA, buildLake, ICE_LOOK } from './ice';
-import { BELL, CABIN, CRAGS, LAMPS, LANTERNS, LAYOUT, ROADS, SOUTH_ROAD, SUN_POOLS } from './plan';
+import { BELL, CABIN, CRAGS, LAMPS, LANTERNS, LAYOUT, ROADS, SOUTH_ROAD, SUN_POOLS, TOWN_ROAD } from './plan';
 import { buildProps, farPine } from './props';
 import { buildWeather } from './weather';
 import { buildFarLights } from './gulf';
@@ -61,7 +62,7 @@ export const bellfrost: MapDef = {
   layout: LAYOUT, bounds: BOUNDS, sunRect: [-50, -32, 100, 84],
   footing: { open: 'snow' },
   spawn: { x: -26.8, z: -1.3, heading: 1.4 }, arrive: { x: -26.9, z: -1.4, heading: 1.4 },
-  way: { x: 34.3, z: -4.4 }, roads: { autumn: SOUTH_ROAD },
+  way: { x: 34.3, z: -4.4 }, roads: { autumn: SOUTH_ROAD, ...(HEARTHWICK && { hearthwick: TOWN_ROAD }) },
   lamps: LAMPS, lanterns: LANTERNS, lampReach: [0.76, 1.95],
   fires: [[BELL[0] - 0.3, 2.5, BELL[1] + 2.5], [CABIN.x + 0.4, 1.5, CABIN.z + 3.5]],
   pools: [...SUN_POOLS, ...FIND_POOLS, ...SPRING_SUN], hidden: [SPRING_FOUND], balm: springBalm, ground, props: FINDS, encounters: ENCOUNTERS, wildlife: WILDLIFE, edgeFrom: [-0.66, 0.42, -0.62],

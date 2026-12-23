@@ -1,4 +1,6 @@
 // Bridges between lands: each can be walked to from where the hero arrives, leads into the mist, and brings the walker ashore on the bridge of the land it leads to.
+export const query = 'hearthwick'; // the village and the ways to it, before it opens to everybody
+
 export default {
   'every bridge can be reached and leads to a land with a bridge back': async () => {
     const { MAPS, layout: L } = places, { hero, walker, enemies, THREE } = fun, ids = Object.keys(MAPS), home = places.world.map.id, wrong = [];
@@ -6,7 +8,9 @@ export default {
     let t = 12000;
     for (const id of ids) {
       const roads = Object.entries(MAPS[id].roads ?? {});
-      for (const [to] of roads) if (!MAPS[to]?.roads?.[id]) wrong.push(`${id} has a bridge to ${to}, but none leads back`);
+      for (const [to] of roads) if (!MAPS[to]?.roads?.[id] && MAPS[to]?.gate?.to !== id) wrong.push(`${id} has a bridge to ${to}, but nothing leads back`);
+      const { to: behind } = MAPS[id].gate ?? {};
+      if (behind && !MAPS[behind]?.roads?.[id]) wrong.push(`${id} has a gate to ${behind}, but no bridge leads back`);
       if (!roads.length) continue;
       await fun.travel(id);
       enemies.clear();

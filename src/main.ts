@@ -185,6 +185,7 @@ async function start() {
     get quests() { return quests; },
     get input() { return input; },
     travel: (next, spot) => travel(next, spot),
+    leaving: () => events.leave(),
     ashore: (from) => walker.ashore(from),
     lifted: () => void send([scene, fx]), // what stands further on, before the hero gets there
   });

@@ -5,6 +5,7 @@ import { edgeDist, fbm2, pathDist, smooth } from '../../world/layout';
 import { bedded } from '../../world/rock';
 import type { GroundPaint } from '../../world/terrain';
 import { PLACE as YARD } from '../../boss/tuning';
+import { HEARTHWICK } from '../soon';
 import type { MapDef, Mood } from '../map';
 import { ENCOUNTERS } from './encounters';
 import { FIND_POOLS, FINDS } from './finds';
@@ -56,7 +57,7 @@ export const autumn: MapDef = {
   id: 'autumn', name: 'Amber Cliffs', loading: 'Gathering leaves',
   layout: LAYOUT, bounds: [-66, -30, 84, 70], sunRect: [-72, -58, 112, 100],
   spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 3.7, z: -2.2, heading: 4.9 },
-  way: { x: -46, z: 3.5 }, roads: { bellfrost: NORTH_ROAD }, gate: YARD.gate,
+  way: { x: -46, z: 3.5 }, roads: { bellfrost: NORTH_ROAD }, gate: { ...YARD.gate, ...(HEARTHWICK && { to: 'hearthwick' }) },
   lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS, ...LEDGE_POOLS, ...TRACE_POOLS], fires: [LEDGE_FIRE], ground, props: FINDS, traces: TRACES, encounters: [...ENCOUNTERS, LEDGE_FIGHT],
   wildlife: WILDLIFE,
   skin: { own: { refuge: { ground: 0.25, rim: 0.35, tall: true }, traces: { ground: 0.2, rim: 0.4, tall: true, lit: 0.55, color: FACED }, paving: { rim: 0.2 } }, dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR), machines: { ground: 0.25, rim: 0.6, lit: 0.3, color: BLEACHED } } },

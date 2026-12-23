@@ -17,10 +17,13 @@ const PLACES = {
     keep: { x: -22.6, z: 12.4, h: 3.3, fx: -23.6, fz: 9, zoom: 1.1 },
     chapel: { x: -24, z: -2.8, h: 3.5, fx: -25, fz: -6, zoom: 1.15 },
     gate: { x: 9, z: -17.6, h: 3.1, fz: -20, zoom: 1.15 },
+    bridge: { x: 0, z: 44, h: 3.14, fz: 38, zoom: 1.15 },
+    north: { x: 9, z: -24, h: 3.14, fz: -29, zoom: 1.2 },
     fire: { x: 0.9, z: 7.9, h: 2.4, fx: 3.6, fz: 5.6, zoom: 0.55 },
     all: { x: 0, z: 3, h: 3.1, zoom: 2.6 },
   },
   bellfrost: {
+    townbridge: { x: 25.6, z: 15, h: 3.5, zoom: 1.2 },
     spring: { x: -0.4, z: 28.4, h: 2.6, fx: 1.6, fz: 27, zoom: 1.2 },
     pools: { x: 3.4, z: 25.4, h: 0.6, zoom: 0.75 },
     frozen: { x: 10.2, z: 27.4, h: 2.9, fx: 10, fz: 26, zoom: 0.7 },
