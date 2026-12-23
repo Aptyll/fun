@@ -430,7 +430,8 @@ export class Villager {
   private walk(p: Pose, dt: number) {
     const b = this.body!, { m, v } = this, L = b.leg, pace = v / sqrt(9.8 * L), run = soft((pace - 0.75) / 0.5), w = soft(v / 0.45), stir = this.stir;
     if (w < 0.01 && stir < 0.01) return;
-    const stride = L * (1.25 + 2.5 * min(pace, 1.6)) * m.stride, duty = mix(0.62, 0.36, run), half = (stride * duty) / 2 / L;
+    // a foot stays down no longer than the leg can reach
+    const stride = L * (1.25 + 2.5 * min(pace, 1.6)) * m.stride, duty = min(mix(0.62, 0.36, run), (mix(2, 1.05, run) * L) / stride), half = (stride * duty) / 2 / L;
     this.phase += w > 0.01 ? (v * dt) / stride : dt * 1.7 * stir;
     const a = this.phase * TAU, roll = sin(a - 0.5), kid = 0.20 / max(L, 0.25);
     for (const [part, off] of [['footL', 0], ['footR', 0.5]] as const) {

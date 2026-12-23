@@ -1,10 +1,10 @@
 // The people of the villages: every one loads, walks without sliding, gets where they are sent, can do every gesture, and can hold another in their arms.
-const people = async () => {
+/** Runs in every page before its checks: `await people()` stands them all where the hero is. */
+export const setup = () => { window.people = async () => {
   const { THREE, scene, hero, villagers: { Villager, PEOPLE } } = fun, cast = {};
   await Promise.all(Object.entries(PEOPLE).map(async ([id, look]) => { const v = (cast[id] = new Villager(look, hero.pos.x, hero.pos.z, 0)); scene.add(v.root); await v.arrive(); }));
   return { THREE, Villager, cast, at: (v, joint) => v.at(joint, new THREE.Vector3()), run: (v, s, each) => { for (let i = 0; i < s * 60; i++) { v.update(1 / 60); each?.(); } }, end: () => Object.values(cast).forEach((v) => v.dispose()) };
-};
-const LIMIT = 24000; // triangles in one villager
+}; };
 
 export default {
   'villagers walk where they are sent without sliding': async () => {
@@ -26,7 +26,7 @@ export default {
     return wrong.join('; ');
   },
   'villagers can do every gesture, and their models stay small': async () => {
-    const { THREE, cast, at, run, end } = await people(), wrong = [], { GESTURES } = fun.villagers;
+    const { THREE, cast, at, run, end } = await people(), wrong = [], { GESTURES } = fun.villagers, LIMIT = 24000; // triangles in one villager
     for (const [id, v] of Object.entries(cast)) {
       const tris = v.body.mesh.geometry.index.count / 3, m = new THREE.Vector3();
       if (tris > LIMIT) wrong.push(`${id} has ${tris} triangles, over ${LIMIT}`);
