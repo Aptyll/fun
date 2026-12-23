@@ -198,6 +198,8 @@ export default {
       if (talk.shout?.who !== nell) return 'Nell does not call';
       if (!quests.goal) return 'The guide stays silent after her call';
       if (!speak('Nell')) return 'Nell has nothing to say';
+      const { lamp } = places.world.village, dx = nell.pos.x - lamp.x, dz = nell.pos.z - lamp.z, d = Math.hypot(dx, dz);
+      for (const k of [2.9, d - 0.9, d + 0.9]) { hero.place(lamp.x + dx / d * k, lamp.z + dz / d * k, 0); wait(0.1); if (Math.hypot(hero.pos.x - lamp.x, hero.pos.z - lamp.z) < places.world.map.village.near && !/^Light/.test(talk.chore()?.label() ?? '')) return `Nell has said "You do it", but ${k.toFixed(1)} m from the lamp the button does not light it`; }
       wait(0.1);
       hero.place(h.x, h.z, h.heading);
       return talk.taken ? 'One can still knock after meeting her' : thumps(12) ? 'The thumping goes on after they have met' : '';
