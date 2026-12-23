@@ -152,7 +152,7 @@ export default {
     choose({ whirl: ['alight'], wave: [undefined, 'burst'], heart: ['shared'] });
     hero.health.current = 40;
     fight.tell('act', { hero, move: 'wave' }); strike(f, 'whirl'); strike(f, 'wave');
-    if (Math.abs(hero.health.current - 45) > 0.5) return `The hero has ${hero.health.current} health`;
+    if (Math.abs(hero.health.current - 40 - hero.health.max * 0.05) > 0.5) return `The hero has ${hero.health.current} health`;
     if (friend.health.current <= 1e4) return 'A friend was left out';
   }),
   'on the brink: only at low health do plain attacks set off touches': rule(({ hero, dummy, choose, run, count, strike }) => {
