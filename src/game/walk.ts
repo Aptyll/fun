@@ -25,7 +25,7 @@ export const walk = {
   times(place: number) {
     const a = levels(1, place), b = levels(now, place);
     if (now < 2) return { health: 1, harm: 1, levels: 0 };
-    const met = 3.5 + a * 0.65; // a boss's own numbers are for a hero with what its map gave, about as strong as enemies of this level
+    const met = 3 + a * 0.5; // a boss's own numbers are for a hero with what its map gave, about as strong as enemies of this level
     return { health: toughness(1 + b) / toughness(met), harm: fierceness(1 + b) / fierceness(met), levels: b - a };
   },
 };
