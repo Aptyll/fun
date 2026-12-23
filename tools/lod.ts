@@ -5,7 +5,7 @@ import { MeshoptEncoder as M } from 'meshoptimizer/encoder';
 import { MeshoptSimplifier as S } from 'meshoptimizer/simplifier';
 
 /** Largest distance, in metres, each version may stray from the original. */
-const STRAY = [0.004, 0.008, 0.02];
+const STRAY = [0.008, 0.02];
 /** A version has to save this share of the one before it to be worth its download. */
 const WORTH = 0.15;
 /** What moves is drawn one at a time and seen up close, so it stays whole. */

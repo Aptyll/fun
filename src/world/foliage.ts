@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { patch } from '../render/material';
 import type { Assets } from './assets';
-import { type Herd, lighten, rejoin } from './herd';
+import { type Herd, lighten, rejoin, simplify } from './herd';
 import { rng, smooth } from './layout';
 
 export const col = (h: string) => new THREE.Color(h);
@@ -200,6 +200,7 @@ export function tagged(g: THREE.Group) {
 /** Sets the share of grass that is drawn, 0 to 1, and whether its blades are always the simple ones. */
 export const keepGrass = (keep: number, plain: boolean) => {
   grassKept = keep; plainBlades = plain;
+  simplify(plain); // the levels that simplify grass simplify distant models too
   for (const h of grass) h.thin(keep, plain);
 };
 export const forgetGrass = () => { grass.length = 0; };

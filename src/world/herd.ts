@@ -28,8 +28,18 @@ const CELL = 2;
 const LEAN = 0.8;
 /** Cells this far outside the picture are drawn too, so that walking does not refill the buffer every step. */
 const SPARE = 1.2;
-/** A lighter version is used once its error is smaller than this many pixels. */
-const FINE = 0.6;
+/**
+ * A lighter version is used once its error is smaller than this many pixels. At 0, the high level, every model is drawn whole:
+ * even half a pixel can move the edge of settled snow, and that would show as a flicker when walking swaps versions.
+ */
+let fine = 0;
+/** Lets models further away be simpler, for the lower quality levels. */
+export function simplify(on: boolean) {
+  const to = on ? 0.6 : 0;
+  if (to === fine) return;
+  fine = to;
+  for (const h of herds) h.refill();
+}
 
 interface Cell { x: number; y: number; z: number; r: number; from: number; n: number; scale: number; way: number }
 
@@ -104,6 +114,8 @@ export class Herd {
   /** Draws only the first `part` of each cell, 0 to 1, and with `plain` only the lightest version. */
   thin(part: number, plain: boolean) { this.part = part; this.plain = plain; this.stale = true; }
 
+  refill() { this.stale = true; }
+
   look(eye: THREE.Vector3, sharp: number) {
     const { cells, shown } = this;
     // the last two let go of what has been left behind, and of detail that zooming out made too fine
@@ -127,7 +139,7 @@ export class Herd {
     for (const m of meshes) m.count = 0;
     for (const c of list) {
       let level = offs.length;
-      if (!this.plain) while (level > 0 && (offs[level - 1] * c.scale * sharp) / c.way > FINE) level--;
+      if (!this.plain) while (level > 0 && (offs[level - 1] * c.scale * sharp) / c.way > fine) level--;
       const m = meshes[level], n = Math.ceil(c.n * part);
       (m.instanceMatrix.array as Float32Array).set(mats.subarray(c.from * 16, (c.from + n) * 16), m.count * 16);
       if (tints) (m.instanceColor!.array as Float32Array).set(tints.subarray(c.from * 3, (c.from + n) * 3), m.count * 3);
