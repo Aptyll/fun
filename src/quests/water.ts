@@ -40,7 +40,7 @@ const LINES = {
 /** The three gates, lowest first, in garden axes, with how far each is turned from the terraces and what Hester calls when it opens. */
 const GATES: { u: number; v: number; turn: number; call: string }[] = [
   { u: -16.4, v: 12.6, turn: 0, call: 'That’s one! Oh, hark at it!' },
-  { u: -16.8, v: -2.5, turn: 0, call: 'Two! Now the lilies!' },
+  { u: -16.3, v: -2.4, turn: 0, call: 'Two! Now the lilies!' },
   { u: -7.6, v: -2.2, turn: 0, call: 'Three! That’s all three! I counted!' },
 ];
 
