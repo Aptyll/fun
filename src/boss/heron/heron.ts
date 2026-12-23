@@ -357,7 +357,7 @@ export class Heron extends Boss<ClipName> {
     this.body.plant(this.pos, this.heading);
     this.play('settle', {
       cues: [[2.0, () => { this.pouring = 1; this.blossom.open(this.time, BASIN); this.tell('blow', 'fount', BASIN); this.s.fx.burst(BASIN.clone(), MOON, 0.8, BASIN.y); }]],
-      then: () => { this.finish(); this.bar.say(LINES.end, this.time, 4.4); this.after(1.2, () => this.tell('end')); },
+      then: () => { this.finish(); this.bar.say(LINES.end, this.time, 4.4); this.tell('end'); },
     }, 0.6);
   }
 
