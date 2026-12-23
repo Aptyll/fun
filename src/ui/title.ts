@@ -3,6 +3,7 @@ import { NAME } from '../game/name';
 import type { Input } from '../input/input';
 import { credits } from './credits';
 import { heroes, several } from './heroes';
+import { newGame } from './newgame';
 import { settingsScreen } from './options';
 import { close, open } from './screens';
 
@@ -26,16 +27,18 @@ export class Title {
     this.root.innerHTML = `
       <h1>${NAME}</h1>
       <div class="ui-list">
-        <button class="ui-item" autofocus>Begin</button>
+        <button class="ui-item" autofocus>${any() ? 'Continue' : 'Begin'}</button>
         <button class="ui-item" data-heroes>Heroes</button>
+        <button class="ui-item">New game</button>
         <button class="ui-item">Settings</button>
         <button class="ui-item">Credits</button>
       </div>`;
-    const [go, who, options, thanks] = this.root.querySelectorAll('button');
+    const [go, who, over, options, thanks] = this.root.querySelectorAll('button');
     const fresh = several() && !any(); // a first game starts with the choice
     go.onclick = () => { if (fresh) heroes(() => this.leave()); else this.leave(); };
     who.onclick = () => heroes(() => this.leave());
     if (fresh || !several()) who.remove();
+    if (any()) over.onclick = newGame; else over.remove();
     options.onclick = () => settingsScreen(input);
     thanks.onclick = () => credits();
     this.root.style.setProperty('--longest', `${Math.max(3, ...NAME.split(' ').map((w) => w.length))}`); // so any name fits
