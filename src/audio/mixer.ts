@@ -40,6 +40,9 @@ export class Mixer {
   /** Runs `use` once sound is possible: right away if it already is, else on the first key, click or tap. */
   onReady(use: (ctx: AudioContext) => void) { if (this.ctx) use(this.ctx); else this.waiting.push(use); }
 
+  /** Call from a click or key press: starts sound now and resolves once it runs, unless muted. */
+  async start() { this.wake(); if (!this.muted) await this.ctx?.resume(); }
+
   /** Where a group's sounds connect. Only exists once `onReady` has run. */
   out(group: Group): GainNode { return this.outs[group].dip; }
 
