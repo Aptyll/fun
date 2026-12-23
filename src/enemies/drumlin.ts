@@ -147,17 +147,20 @@ export class Drumlin extends Enemy {
     super.hurt(hit);
   }
 
+  /** One that was busy when it was roused is seen to draw itself in first; for the fight it is a ball at once, like any other. */
+  protected override get rolled() { return this.ball && !(this.life && (this.asleep || this.tuck < 0.8)); }
+
   protected animate(dt: number) {
-    const { body, state, age, ball } = this, t = this.arena.time, seed = this.home.x * 1.3 + this.home.z, v = Math.hypot(this.vel.x, this.vel.z), asleep = state === 'asleep';
+    const { body, state, age, ball } = this, t = this.arena.time, seed = this.home.x * 1.3 + this.home.z, v = Math.hypot(this.vel.x, this.vel.z), asleep = this.hiding;
     const curl = state === 'curl' ? ease(0, 0.2, age) : 0, daze = state === 'daze' ? 1 - ease(this.daze - 0.35, this.daze, age) : 0, hit = state === 'stagger' ? 1 - ease(0.1, 0.45, age) : 0, wake = state === 'wake' ? 1 - ease(0.3, 0.6, age) : 0;
-    this.tuck = damp(this.tuck, ball ? 1 : curl + wake * 0.6, 24, dt);
+    this.tuck = damp(this.tuck, ball && !(this.asleep && this.life) ? 1 : curl + wake * 0.6, 24, dt);
     this.bristle = damp(this.bristle, curl + hit * 0.8 + wake, 18, dt);
     this.sag = damp(this.sag, daze + hit * 0.4, daze ? 20 : 8, dt);
     this.step = damp(this.step, 0, 14, dt);
     this.bright = damp(this.bright, asleep ? 0.05 : 0.9 + curl * 1.8 - daze * 0.5, 16, dt);
     body.glow = this.bright;
 
-    if (ball) {
+    if (this.rolled) {
       const rev = state === 'curl' ? ease(0.2, CURL, age) : 0; // spins on the spot, faster and faster
       this.turn += rev * 26 * dt;
       const peek = asleep ? Math.max(0, Math.sin(t * 0.8 + seed) - 0.9) * Math.sin(t * 21) * 0.4 : 0;

@@ -7,7 +7,7 @@ import { BELL } from './plan';
  */
 export const ENCOUNTERS: Encounter[] = [
   { at: [-17.4, 2.2], wake: 4.5, waves: [[{ kind: 'drumlin', x: -15, z: 1.2 }]] },
-  { at: [-8.6, 0.8], wake: 4.2, level: 2, waves: [[{ kind: 'drumlin', x: -6.2, z: -1.8 }, { kind: 'drumlin', x: -5.6, z: 3 }], [{ kind: 'drumlin', x: -4.8, z: 0.8 }]] },
+  { at: [-8.6, 0.8], wake: 4.2, level: 2, waves: [[{ kind: 'drumlin', x: -6.2, z: -1.8, life: { does: 'bask', way: 1.2 } }, { kind: 'drumlin', x: -5.6, z: 3, life: { does: 'dig', way: -1.3 } }], [{ kind: 'drumlin', x: -4.8, z: 0.8 }]] },
   { at: [14, -0.8], wake: 5.4, level: 2, waves: [[{ kind: 'floeguard', x: 16.2, z: -1.4 }], [{ kind: 'drumlin', x: 12.4, z: -3.2 }, { kind: 'drumlin', x: 15.6, z: 1.6 }]] },
   // the southern loop, past two of the sealed chests
   { at: [-17.4, 10], wake: 5.4, level: 2, waves: [[{ kind: 'drumlin', x: -14.8, z: 9.2 }, { kind: 'drumlin', x: -15.6, z: 12.6 }]] },
