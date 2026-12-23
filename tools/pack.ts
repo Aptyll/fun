@@ -13,8 +13,8 @@ import { type LighterRef, withLighter } from './lod.ts';
 
 /** Width of the small copies. Colour carries the look, so it keeps more. */
 const SMALL = { color: 1024, other: 512 };
-/** Smaller still for what the opening alone shows: it comes with the first download, and the large copies follow while the title is up. */
-const FIRST = /^hearth$/, SMALLER = { color: 768, other: 256 };
+/** Smaller still for what the opening alone shows and for small things met later on the first map: they come with the first download, and the large copies follow while the title is up. */
+const FIRST = /^(hearth|traces)$/, SMALLER = { color: 768, other: 256 };
 const WORTH = 50_000; // splitting a texture costs a request, so it has to save at least this many bytes up front
 
 const PARTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 } as Record<string, number>;

@@ -304,7 +304,9 @@ export class AbilityScreen {
 
   /** The line during play that says something new has come: large for a moment, then a line that stays until it is dealt with. */
   private say() {
-    const { forms, note } = this, fresh = forms.list.find((o) => o.move === forms.fresh), a = fresh ?? forms.offered, { sparks } = forms, line = a ? a.move : this.places.some((p) => forms.waits(p)) ? `spark${sparks}` : ''; // one thing at a time, and the ability first
+    const { forms, note } = this, { sparks } = forms, waits = this.places.some((p) => forms.waits(p));
+    // One thing at a time: a new ability first, until a later level brings a spark. Someone who never uses it must still hear of those.
+    const fresh = forms.list.find((o) => o.move === forms.fresh && !(waits && forms.level > forms.levelOf(o.move))), a = fresh ?? (waits && forms.fresh ? undefined : forms.offered), line = a ? a.move : waits ? `spark${sparks}` : '';
     if (line && line !== this.line) {
       note.innerHTML = `${a ? `<img alt="" src="${art(this.icon(a))}">` : '<i class="spark"></i>'}<span>${a ? `New ability: ${a.name}` : sparks > 1 ? `${sparks} sparks to place` : 'A spark to place'}</span> <span class="ui-key"><button-hint for="${fresh ? this.slot(fresh).use : 'forms'}"></button-hint></span>`;
       note.classList.remove('fresh');

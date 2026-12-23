@@ -87,6 +87,9 @@ export class Enemies {
   /** Told when the last wave of a fight is beaten. */
   onBeaten: (plan: Encounter) => void = () => {};
 
+  /** While a scene plays nobody notices the hero, and whoever was fighting goes home. */
+  blind = false;
+
   constructor(pipe: Pipeline, private scene: THREE.Object3D, glow: THREE.Object3D, private hero: Hero, fight: Combat, fx: CombatFx, warnings: Telegraphs, camera: THREE.Camera) {
     const own = this;
     this.hazards = new Hazards(pipe, glow, fight, fx, warnings, hero);
@@ -176,6 +179,20 @@ export class Enemies {
     return e;
   }
 
+  /** Brings in an enemy that belongs to no fight, such as one a world event wakes. It rises at once and is as strong as those nearby. Null where the map has none. Send it away with `dismiss`. */
+  visit(x: number, z: number, o: { elite?: boolean } = {}): Enemy | null {
+    const far = (f: Fight) => Math.hypot(f.plan.at[0] - x, f.plan.at[1] - z), near = [...this.fights].sort((a, b) => far(a) - far(b))[0], many = new Map<Kind, number>();
+    if (!near) return null;
+    for (const s of near.plan.waves.flat()) many.set(s.kind, (many.get(s.kind) ?? 0) + 1);
+    const kind = [...many].sort((a, b) => b[1] - a[1])[0][0]; // the common sort here, never the big one
+    const e = this.spawn(kind, x, z, o.elite ? { level: near.level, elite: true, power: pickPower(kind, true, this.luck) } : { level: near.level, elite: false });
+    e.rouse(0.35);
+    return e;
+  }
+
+  /** Takes an enemy out of the world. Nobody counts it as beaten. */
+  dismiss(e: Enemy) { if (!e.health.dead) e.leave(); }
+
   private add(e: Enemy) {
     this.all.push(e); this.standing.push(e);
     this.scene.add(e.body.root);
@@ -219,6 +236,7 @@ export class Enemies {
       }
       return;
     }
+    if (this.blind) { if (f.on || f.waves.flat().some((e) => e.hunting)) this.rest(f); return; }
     const now = f.waves[f.wave];
     if (!f.on) {
       if (!hero.down && (d < wake || now.some((e) => !e.asleep && e.hunting))) this.stir(f); // coming close, or striking one, wakes them all
