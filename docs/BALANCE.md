@@ -25,16 +25,17 @@ single number, and change `PLAYERS` once real people have played.
 Bosses: `src/boss/tuning.ts` and `src/boss/snuffer/tuning.ts`. Who stands where: `encounters.ts` of each map.
 
 ## Measured on 2026-12-23, falls per map
-Eight to twelve runs each, with gear, elites and the learned abilities. A few unlucky runs fall very often and pull the average up, so the middle run is given too.
+Eight runs each (16 for Golden Reach), with the hero who runs 7 m/s, with gear, elites and the learned abilities. A few unlucky runs fall very often and pull the average up, so the middle run is given too.
 
 | Map | Average player (middle run) | Careful player |
 | --- | --- | --- |
-| Amber Cliffs with the Gatewarden | 1.4 (1) | 0.1 |
-| Golden Reach | 2.5 (2) | 0.9 |
-| Glasswood with the Great Snuffer | 4.2 (2) | 0.9 |
+| Amber Cliffs with the Gatewarden | 0.9 (1) | 0.4 |
+| Golden Reach, before its boss | 2.0 (2) | 0.2 |
+| Glasswood with the Great Snuffer | 9.8 (2) | 0.0 |
 
-The careful Golden Reach row and both Glasswood rows are from a step earlier, with enemy damage there within about 4% of now.
-A weak player, who answers one warning in three and never learns, falls about 22 times in the Amber Cliffs (5 runs). That is the price of a difficult
+One of the eight average runs in Glasswood fell 41 times, nearly all to the boss; without it the average is about 5.
+The Gatewarden takes a little over a minute, the Great Snuffer about two and a half for a careful player.
+A weak player, who answers one warning in three and never learns, fell about 22 times in the Amber Cliffs (5 runs, before the hero got faster). That is the price of a difficult
 game; lower `harm`, `bossHarm` or the Gatewarden's `DAMAGE` if real beginners give up there.
 Bellfrost and Moonwater Gardens are not measured yet.
 
