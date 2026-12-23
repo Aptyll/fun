@@ -109,6 +109,13 @@ export function cluster(seed: number, n: number, tint: Tint, spread = 0.75): THR
   return f.geo();
 }
 
+/** One tall crystal standing upright, for something to be seen in. Its root is at the origin. */
+export function shard(seed: number, height: number, width: number, tint: Tint): THREE.BufferGeometry {
+  const f = new Facets(rng(seed));
+  prism(f, V(0, -0.4, 0), V(0, 1, 0.02), height + 0.4, width / 2, tint, { sides: 6, waist: 0.86 });
+  return f.geo();
+}
+
 /** One great crystal: foot, direction, length, radius, colour. */
 export interface Shaft { at: THREE.Vector3; dir: THREE.Vector3; L: number; rad: number; tint: Tint }
 /** Many crystals in one shape, placed where they stand. */
@@ -183,7 +190,7 @@ export function tree(s: TreeShape): THREE.BufferGeometry {
  * Glass without transparency, because the mist and contact shading need depth: each crystal face bends the view inward, bounces it off
  * an imagined far face and asks what it would see there. Looking down finds the light rising from below, looking up the dark of the cave.
  */
-export function crystalMaterial(o: { open?: boolean; glow?: number } = {}) {
+export function crystalMaterial(o: { open?: boolean; glow?: number; still?: boolean } = {}) {
   return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 1.5 }), {
     wind: 'leaf', open: o.open,
     vertexHead: 'attribute vec2 aGem; attribute vec3 aEdge; varying vec2 vGem; varying vec3 vEdge;', vertexBody: 'vGem = aGem; vEdge = aEdge;',
@@ -197,9 +204,12 @@ export function crystalMaterial(o: { open?: boolean; glow?: number } = {}) {
       float breath = 0.90 + 0.10*sin(uTime*0.8 + vWPos.x*0.5 + vWPos.z*0.4);
       vec3 tint = diffuseColor.rgb, rich = tint*sqrt(tint);
       float facing = 0.55 + 0.45*dot(flatN, normalize(vec3(0.35, 0.85, 0.40)));
+      float from = distance(vWPos.xz, uKindle.xy) + (id - 0.5)*2.5, lit = min(1.0, smoothstep(uKindle.z, uKindle.z - 5.0, from)*uKindle.w), front = exp(-pow((from - uKindle.z + 1.5)*0.55, 2.0))*uKindle.w;
+      tint = mix(tint, vec3(1.0, 0.50, 0.12)*(0.55 + 0.45*id), lit*0.8); rich = tint*sqrt(tint);
+      breath *= uHush*(1.0 + 0.35*lit); totalEmissiveRadiance += vec3(1.0, 0.42, 0.09)*front*(0.4 + 0.9*id);
       totalEmissiveRadiance += breath*rich*(0.16 + 0.62*t)*(0.62 + 0.55*thin + 0.35*id)*facing*1.15;
       float glint = pow(max(0.0, dot(reflect(look, flatN), normalize(vec3(0.42, 0.80, 0.42) + 0.10*vec3(sin(uTime*0.6 + id*30.0), 0.0, cos(uTime*0.5 + id*50.0))))), 60.0);
-      totalEmissiveRadiance += (tint*0.6 + 0.4)*glint*t*1.6;
+      totalEmissiveRadiance += (tint*0.6 + 0.4)*glint*t*1.6*uHush;
       diffuseColor.rgb = tint*(0.55 + 0.35*id)*(1.0 + 0.35*rib)*(0.75 + 0.35*facing);
     } else {
       // --- crystal: a deep saturated body with light pooled in its root and core, dark where it is thin, clean bevels
@@ -218,11 +228,16 @@ export function crystalMaterial(o: { open?: boolean; glow?: number } = {}) {
       float well = ${o.open ? 'mix(0.55, 1.5, smoothstep(0.0, -26.0, vWPos.y))' : 'mix(1.3, 0.85, smoothstep(0.0, 7.0, vWPos.y))'};
       float shine = 0.10 + below*(0.30 + 0.85*h.y) + 0.75*rise*rise*rise + 0.35*frost;
       vec3 glow = body*shine*(0.62 + 0.9*smoothstep(0.0, 0.33, inside)) + mix(body, tint, 0.7)*(bevel*(${o.open ? '0.06 + 0.22*h.z' : '0.14 + 0.45*h.z'}) + 0.16*vGem.x*vGem.x);
-      totalEmissiveRadiance += ${(o.glow ?? 1).toFixed(2)}*breath*well*glow*1.15;
+      // light from far away, spreading from glass to glass: first a bright front, then a warm glow that stays
+      float from = distance(vWPos.xz, uKindle.xy) + (h.y - 0.5)*2.5, lit = min(1.0, smoothstep(uKindle.z, uKindle.z - 5.0, from)*uKindle.w), front = exp(-pow((from - uKindle.z + 1.5)*0.55, 2.0))*uKindle.w;
+      ${o.still ? 'lit = front = 0.0;' : ''}
+      vec3 amber = mix(vec3(1.0, 0.34, 0.05), vec3(1.0, 0.58, 0.17), vGem.x);
+      totalEmissiveRadiance += amber*(lit*(0.10 + 0.5*below*(0.4 + h.y) + 0.12*(1.0 - smoothstep(0.0, 0.22, inside)) + 0.5*bevel) + front*(0.5 + 1.2*h.x + bevel));
+      totalEmissiveRadiance += (1.0 - 0.75*lit)*uHush*${(o.still ? 0.25 : o.glow ?? 1).toFixed(2)}*breath*well*glow*1.15;
       // some faces mirror the cold daylight whole, most stay dark: that contrast is what reads as glass
       float sky = pow(max(0.0, dot(reflect(look, face), normalize(vec3(0.35, 0.85, 0.35)))), 7.0);
-      totalEmissiveRadiance += mix(tint, vec3(0.75, 0.95, 1.0), 0.5)*sky*0.55;
-      diffuseColor.rgb = tint*mix(0.10, 0.42, vGem.x)*(0.5 + 0.8*h.x);
+      totalEmissiveRadiance += mix(tint, vec3(0.75, 0.95, 1.0), 0.5)*sky*0.55*uHush*(1.0 - 0.6*lit);
+      diffuseColor.rgb = tint*mix(0.10, 0.42, vGem.x)*(0.5 + 0.8*h.x)*${o.still ? '0.3' : 'mix(vec3(1.0), vec3(1.0, 0.62, 0.30), lit*0.85)'};
     }`,
     surface: 'if (vGem.x > 1.5) { normal = normalize(vNormal); roughnessFactor = 0.42; }',
   });
