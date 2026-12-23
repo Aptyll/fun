@@ -173,8 +173,10 @@ async function visitMaps() {
       };
       if (ids.length > 1) await page.evaluate(async (id) => { await fun.travel(id); fun.tick(12); }, first);
       await lap(); // shared models that only this way round brings into view are on the card now, so what still grows is a leak
-      const a = await page.evaluate(() => ({ ...fun.renderer.info.memory })), b = await lap();
-      for (const k of ['geometries', 'textures']) must(b[k] <= a[k], `Each round trip leaves ${b[k] - a[k]} ${k} on the graphics card. Dispose them when the world is disposed`);
+      let a = await page.evaluate(() => ({ ...fun.renderer.info.memory })), b = await lap();
+      const more = () => ['geometries', 'textures'].filter((k) => b[k] > a[k]);
+      if (more().length) { a = b; b = await lap(); } // a picture may arrive late, once; a leak grows on every trip
+      for (const k of more()) must(false, `Each round trip leaves ${b[k] - a[k]} ${k} on the graphics card. Dispose them when the world is disposed`);
       return `${b.geometries} geometries, ${b.textures} textures`;
     });
   }

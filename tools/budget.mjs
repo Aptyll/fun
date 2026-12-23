@@ -11,13 +11,13 @@ const LIMIT = { tris: 2.4e6, calls: 300, first: 0.6e6, moving: 300e3, lamps: 7 }
 async function count() {
   window.fun.world.village?.settle(); // lit and full of people, which is when it costs most
   await window.fun.quests.everyone(); window.fun.quests.update(0.03, 1); await window.fun.quests.everyone(); // characters and quest models come a moment after play starts, and they count too
-  const { world, scene, quality, shot } = window.fun, { map } = world, out = [];
+  const { THREE, camera, world, scene, quality, shot } = window.fun, { map } = world, out = [];
   let lamps = 0;
   scene.traverseVisible((o) => { if (o.isPointLight || o.isSpotLight) lamps++; });
   const size = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
   const movers = () => quality.sun.casting.reduce((n, o) => n + (o.isInstancedMesh ? 0 : o.geometry.userData.shade ? o.geometry.userData.shade.count / 3 : size(o.geometry)), 0);
   // shapes laid down as depth only, before painting: far cheaper than painted ones, so they have a limit of their own
-  const first = () => { const f = { calls: 0, tris: 0 }; scene.traverseVisible((o) => { if (o.isMesh && o.material.name === 'first') { f.calls++; f.tris += size(o.geometry) * (o.count ?? 1); } }); return f; };
+  const first = () => { const f = { calls: 0, tris: 0 }, view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); scene.traverseVisible((o) => { if (o.isMesh && o.material.name === 'first' && (!o.frustumCulled || view.intersectsObject(o))) { f.calls++; f.tris += size(o.geometry) * (o.count ?? 1); } }); return f; };
   const roads = map.layout.paths.flatMap((p) => p.pts), spots = [[map.spawn.x, map.spawn.z], ...roads.filter((_, i) => i % 2 === 0)];
   for (const [x, z] of spots) {
     shot({ x, z, zoom: 1.2 });
