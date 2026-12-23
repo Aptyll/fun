@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import type { Assets } from '../../world/assets';
 import { Dresser } from '../../world/dress';
+import { type Pieces } from '../../world/land';
 import { block, edgeDist, heightAt, OUTLINE, pathDist } from '../../world/layout';
 import { place } from '../../world/scatter';
 import { ARENA, ELDER, FIGHT_LAMPS, GEMS, LAMPS } from './plan';
 
 /** Everything hard: the rim over the deep, the cave walls behind, dripstone, geodes and loose rock. */
-export function buildProps(A: Assets): { root: THREE.Group; holds: Hold[] } {
+export function* buildProps(A: Assets): Pieces<{ root: THREE.Group; holds: Hold[] }> {
   const D = new Dresser(A, 4321), { r } = D, G = A.own.glasswood;
   D.skirt();
   D.terrace();
@@ -37,7 +38,7 @@ export function buildProps(A: Assets): { root: THREE.Group; holds: Hold[] } {
   for (const g of GEMS) block(g.x, g.z, 0.75 * g.s);
   for (const l of LAMPS) D.machine('lamp', l[0], l[1], l[2], 1.05, -0.05, 0.45);
   for (const [x, z] of FIGHT_LAMPS) { D.put(A.props, 'signal', place(x, heightAt(x, z) - 0.03, z, x, 1.5)); block(x, z, 0.45); }
-  const wall = buildWalls(A), root = D.build();
+  const wall = yield* buildWalls(A), root = D.build();
   return { root: root.add(wall.root), holds: wall.holds };
 }
 
@@ -63,7 +64,7 @@ function wallLine(): Anchor[] {
 }
 
 /** The rock itself, then everything that grows on it, set exactly on the surface. */
-function buildWalls(A: Assets): { root: THREE.Group; holds: Hold[] } {
+function* buildWalls(A: Assets): Pieces<{ root: THREE.Group; holds: Hold[] }> {
   const line = wallLine(), rock = new Dresser(A, 99), grown = new Dresser(A, 98), { r } = rock, G = A.own.glasswood, holds: Hold[] = [];
   for (const { x, z, nx, nz } of line) {
     const ry = Math.atan2(-nx, -nz) + (r() - 0.5) * 0.4, out = 1.7 + r() * 1.0, s = 1.05 + r() * 0.3;
@@ -80,18 +81,20 @@ function buildWalls(A: Assets): { root: THREE.Group; holds: Hold[] } {
     ray.set(from.set(x - nx * 3 - nz * along, y, z - nz * 3 + nx * along), dir.set(nx, 0, nz));
     return ray.intersectObject(root, true)[0]?.point ?? null;
   };
-  line.forEach((a, n) => {
+  for (const [n, a] of line.entries()) {
+    yield;
     const ry = Math.atan2(-a.nx, -a.nz);
     if (n % 3 === 1) {
       const p = touch(a, 0, 2.4);
       if (p) grown.put(G, 'curtain', place(p.x + a.nx * 0.25, heightAt(a.x, a.z) + 0.1, p.z + a.nz * 0.25, ry, [0.8 + r() * 0.3, 0.9 + r() * 0.35, 0.9]));
     }
     for (let k = 0; k < 4; k++) {
+      yield;
       const p = touch(a, (r() - 0.5) * 2.8, 0.9 + r() * 6.2), q = r();
       if (!p) continue;
       if (q < 0.2) grown.put(G, grown.pick('shelf', 2), place(p.x + a.nx * 0.1, p.y, p.z + a.nz * 0.1, ry + (r() - 0.5) * 0.4, 0.55 + r() * 0.5));
       else holds.push({ p, ry, k: r() });
     }
-  });
+  }
   return { root: root.add(grown.build()), holds };
 }

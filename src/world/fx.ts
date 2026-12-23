@@ -4,6 +4,7 @@ import { U } from '../render/material';
 import { strewn } from './cards';
 import { PAINT, PAINT_GLSL } from './paint';
 import type { Pipeline } from '../render/pipeline';
+import type { Pieces } from './land';
 import { heightAt, rng, TELEPORTER } from './layout';
 import type { SunPool } from './light';
 
@@ -38,7 +39,7 @@ const UVV = /* glsl */ `varying vec2 vUv; varying vec3 vP; void main(){ vUv=uv; 
 export interface Glimmer { mote: THREE.Color; shaft: THREE.Color; lamp: THREE.Color }
 
 /** Glow and particle layer, drawn after the mist so light shines through it. */
-export function buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly SunPool[], tone: Glimmer, lit: { value: number }[] = [], flame: { value: number }[] = []): THREE.Group {
+export function* buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly SunPool[], tone: Glimmer, lit: { value: number }[] = [], flame: { value: number }[] = []): Pieces<THREE.Group> {
   const fx = new THREE.Group(), r = rng(42);
   const [tx, tz] = TELEPORTER, ty = heightAt(tx, tz) + 0.12;
   // Each stands in one place, so those off screen are skipped. Where a shader moves its cards about, `within` says how far they can get.
@@ -98,6 +99,7 @@ export function buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly 
   // lamp halos
   const halo = new THREE.PlaneGeometry(1, 1);
   for (const [i, p] of fires.entries()) {
+    yield;
     add(halo, additive(pipe, /* glsl */ `varying vec2 vUv; void main(){ vUv=uv; vec4 v=modelViewMatrix*vec4(0.,0.,0.,1.); v.xyz+=normalize(-v.xyz)*0.5; v.xy+=position.xy*2.8; gl_Position=projectionMatrix*v; }`,
       /* glsl */ `varying vec2 vUv; uniform vec3 uTone; uniform float uLit, uFlame; void main(){ float r=length(vUv-0.5)*2.0; float f=0.92+0.08*sin(uTime*9.0+sin(uTime*5.3)*2.0);
         gl_FragColor=vec4(uTone*(exp(-r*r*18.0)*0.9+pow(max(0.,1.-r),2.5)*0.20)*f*uLit*uFlame*softDepth(0.3),1.0); }`, { uTone: { value: tone.lamp }, uLit: lit[i] ?? { value: 1 }, uFlame: flame[i] ?? { value: 1 } }), p.x, p.y, p.z, new THREE.Sphere(new THREE.Vector3(), 2.6));

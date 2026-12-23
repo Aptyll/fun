@@ -51,7 +51,7 @@ export function buildLamplight(renderer: THREE.WebGLRenderer, solid: THREE.Objec
       for (let i = 0; i < SIZE * SIZE; i++) px[i * 4 + 1] = drawn[i * 4];
       map.needsUpdate = true;
     },
-    dispose() { map.dispose(); U.uLampMap.value = null; },
+    dispose() { map.dispose(); },
   };
 }
 
