@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { onSetting, settings } from '../game/settings';
 
 /** Things a player can ask for. Skills are slots: whoever binds one decides what it does. */
 export type Action = 'attack' | 'dodge' | 'skill1' | 'skill2' | 'skill3' | 'interact' | 'inventory' | 'pause';
@@ -36,7 +37,12 @@ export class Input {
   private aimed = new Vector3(); private pointed = new Vector3();
   private stopped = false;
 
-  constructor() { addEventListener('blur', () => this.reset()); }
+  private going = false; // attacks go on by themselves until the next press
+
+  constructor() {
+    addEventListener('blur', () => this.reset());
+    onSetting('pressToAttack', () => this.release('attack', true));
+  }
 
   /** The first source that steers wins, so add the most deliberate one first. */
   add(s: Source) { this.sources.push(s); }
@@ -59,11 +65,19 @@ export class Input {
   press(a: Action, from: Device) {
     this.use(from);
     if (this.stopped && !MENU.has(a)) return;
+    if (a === 'attack' && settings.pressToAttack) {
+      if (this.going) { this.release(a, true); return; }
+      this.going = true;
+    }
     this.down.set(a, performance.now());
     for (const fn of [...this.bound.get(a) ?? []]) fn();
   }
 
-  release(a: Action) { this.down.delete(a); }
+  /** `stop` also ends attacks that go on by themselves. */
+  release(a: Action, stop = false) {
+    if (a === 'attack') { if (this.going && !stop) return; this.going = false; }
+    this.down.delete(a);
+  }
 
   /** Tells the game which device is in use. Sources call this for steering too, not only for buttons. */
   use(d: Device) {
@@ -81,6 +95,7 @@ export class Input {
 
   reset() {
     this.down.clear();
+    this.going = false;
     this.move.set(0, 0, 0);
     this.aim = null;
     for (const s of this.sources) s.reset();

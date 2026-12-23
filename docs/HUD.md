@@ -15,4 +15,7 @@
 **Left out:** health numbers, icons and labels, ornate frames, shaking, damage numbers, minimap, quest list, experience bar.
 Exact figures belong on the character screen, which opens on demand.
 
+**When a player asks for more:** Settings, Comfort can enlarge text and bars, and can mark enemies, danger and loot with plain white shapes (`src/world/marks.ts`).
+Off by default. Anything new that only a colour explains needs a shape there too.
+
 Before adding anything, ask what it lets the player decide. If the answer is unclear, leave it out.

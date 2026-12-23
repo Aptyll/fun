@@ -1,6 +1,8 @@
 import type * as THREE from 'three';
+import { settings } from '../game/settings';
+import { answer, buttons } from './bindings';
 import type { Action, Device, Input, Source } from './input';
-import { LAYOUT, showButtons } from './hints';
+import { showButtons } from './hints';
 import { Pad } from './pad';
 import { PadMenu } from './padmenu';
 import { Rumble } from './rumble';
@@ -53,29 +55,30 @@ export class GamepadSource implements Source {
     if (pad.active) { this.nudge = 0; input.use('gamepad'); showButtons(pad.family); }
     if (pad.any) this.onPress?.();
     if (input.device !== 'gamepad') { this.letGo(); return; }
+    if (answer(pad.first)) { this.letGo(); return; } // the controls screen waits for a button
     const menu = this.menu.update(pad, performance.now()), title = PadMenu.open();
     // the title has nothing to go back to, and there Start means begin
-    if (title?.dataset.screen === 'title' && LAYOUT.pause.some((b) => pad.pressed(b))) title.querySelector<HTMLElement>('[autofocus]')?.click();
+    if (title?.dataset.screen === 'title' && buttons.of('pause').some((b) => pad.pressed(b))) title.querySelector<HTMLElement>('[autofocus]')?.click();
     else for (const a of MENU) this.report(a);
     if (menu || input.paused) this.letGo(); else for (const a of PLAY) this.report(a);
   }
 
   /** Only a fresh press starts an action, so the press that closed a menu does nothing in the game. */
   private report(a: Action) {
-    const on = LAYOUT[a];
+    const on = buttons.of(a);
     if (on.some((b) => this.pad.pressed(b))) { this.holding.add(a); this.input.press(a, 'gamepad'); }
     else if (this.holding.has(a) && !on.some((b) => this.pad.held(b))) { this.holding.delete(a); this.input.release(a); }
   }
 
   steer(out: THREE.Vector3) {
-    const { move } = this.pad, [x, y] = this.pad.cross();
+    const move = settings.swapSticks ? this.pad.aim : this.pad.move, [x, y] = this.pad.cross();
     if (x || y) { out.set(x, 0, y).normalize(); return true; }
     out.set(move.x, 0, move.y); // screen up is north
     return move.push > 0;
   }
 
   aim(out: THREE.Vector3) {
-    const { aim } = this.pad;
+    const aim = settings.swapSticks ? this.pad.move : this.pad.aim;
     if (aim.push < 0.25) return false; // the angle is unsteady near the centre
     out.set(aim.x, 0, aim.y).normalize();
     return true;
