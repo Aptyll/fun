@@ -5,9 +5,10 @@ import { bellfrost } from './bellfrost';
 import { moonwater } from './moonwater';
 import { reach } from './reach';
 import { glasswood } from './glasswood';
+import { HEARTHWICK } from './soon';
 
-/** Hearthwick is not finished. Until it is, only addresses with `?hearthwick` have it on the road; `?map=hearthwick` opens it anywhere. */
-const soon = new URLSearchParams(location.search).has('hearthwick') ? [town] : [];
+/** `?map=hearthwick` opens it anywhere. */
+const soon = HEARTHWICK ? [town] : [];
 
 /** Every map, in the order of the Lamp Road. A new one also needs an island on the travel map: see src/ui/atlas.ts. */
 export const ROUTE: MapDef[] = [

@@ -16,6 +16,7 @@ export const U = {
   uPathMap: { value: null as THREE.Texture | null }, // distance to paving in metres, same rectangle as uGroundMap
   uGroundTex: { value: null as THREE.Texture | null },
   uCharge: { value: 0 }, // teleporter gathering for a jump, 0 to 1
+  uRest: { value: 0 }, // how far the teleporter has dimmed itself, 0 to 1: it still works
   uThrough: { value: new THREE.Color() }, // set per map, see Mood in src/maps/map.ts
   uRimTint: { value: new THREE.Color() },
   uEdgeDir: { value: new THREE.Vector3() },
@@ -63,7 +64,7 @@ export const WITH = { village: false };
 /** What belongs to the land being shown, and is swapped as a whole when the hero crosses into another. The rest goes with the hero, the clock or the picture. */
 const LOCAL = [
   'uGroundMap', 'uGroundRect', 'uSunMap', 'uSunRect', 'uGlowMap', 'uSunDir', 'uPathMap', 'uGroundTex', 'uThrough', 'uRimTint', 'uEdgeDir', 'uSoilMean', 'uPad', 'uTracks', 'uTrackRect', 'uEnvTint',
-  'uEdge', 'uEdgeBack', 'uAirlit', 'uEmber', 'uLantern', 'uLit', 'uFlame', 'uFlameCol', 'uHush', 'uKindle', 'uWind', 'uRain', 'uWet', 'uGleam', 'uFog', 'uFront', 'uAsleepSun', 'uAsleepSky', 'uFade', 'uMurk', 'uLull', 'uVeil', 'uFirst', 'uShut', 'uLamp', 'uLampMap', 'uLampRect',
+  'uEdge', 'uEdgeBack', 'uAirlit', 'uEmber', 'uLantern', 'uLit', 'uFlame', 'uFlameCol', 'uHush', 'uRest', 'uKindle', 'uWind', 'uRain', 'uWet', 'uGleam', 'uFog', 'uFront', 'uAsleepSun', 'uAsleepSky', 'uFade', 'uMurk', 'uLull', 'uVeil', 'uFirst', 'uShut', 'uLamp', 'uLampMap', 'uLampRect',
 ] as const satisfies (keyof typeof U)[];
 const START = LOCAL.map((k) => copy(U[k].value));
 function copy(v: unknown): unknown { return Array.isArray(v) ? v.map(copy) : v instanceof THREE.Vector2 || v instanceof THREE.Vector3 || v instanceof THREE.Vector4 || v instanceof THREE.Color ? v.clone() : v; }
@@ -83,6 +84,8 @@ export interface PatchOptions {
   lit?: number;
   /** Scenery out in the canyon, beyond the placed sun pools: lit by broad drifting cloud shade, dimmer the deeper it lies. */
   open?: boolean;
+  /** Close enough to a village to sleep and wake with it, although it is `open`. */
+  joined?: boolean;
   /** GLSL value in 0..1 that decides which leaves go first when a crown thins in front of the hero. */
   keep?: string;
   /** What glows are windows and lanterns of a village, so they are dark until its light reaches them. */
@@ -172,7 +175,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
   mat.userData.hides = crown ? 'crown' : o.wind || o.vertexBody || cut || o.sunk || mat.alphaTest > 0 || mat.transparent ? undefined : o.branch || o.tall ? 'far' : 'all';
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    const lit = U.uGlowMap.value !== null, village = WITH.village && !o.open, solid = o.branch || o.tall, thins = o.wind === 'leaf' || solid;
+    const lit = U.uGlowMap.value !== null, village = WITH.village && (!o.open || o.joined), solid = o.branch || o.tall, thins = o.wind === 'leaf' || solid;
     const wind = o.wind === 'leaf'
       ? `vec3 wo = windOffset(wp.xyz, aSway*0.16, aPhase); wp.xyz += wo; vKeep = aPhase/6.2832;`
       : o.wind === 'grass'

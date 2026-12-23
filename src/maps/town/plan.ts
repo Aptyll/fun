@@ -1,4 +1,5 @@
 import type { CanyonPlan } from '../../world/canyon';
+import { type Causeway, deck } from '../../world/causeway';
 import type { Lamp } from '../../world/dress';
 import { type Layout, type P2, smooth } from '../../world/layout';
 import { along, type SunPool } from '../../world/light';
@@ -16,8 +17,8 @@ export const SQUARE = { x: 0, z: 0, r: 7.5 };
 export const FIRE = { x: 4.7, z: 4.3 };
 /** Room for a caravan's wagon, 7 by 5 m, kept free of everything else. */
 export const WAGON = { x: -14.2, z: 3.4, heading: Math.PI / 2 };
-/** Where the road meets the cliff. `heading` points out of the town. */
-export const CROSSINGS = [{ to: 'autumn', x: 0, z: 31, heading: 0 }, { to: 'bellfrost', x: 9, z: -26.4, heading: Math.PI }];
+/** Bridges, where a road meets the cliff. `heading` points out of the town. The south one leads to the Gatewarden's gate, the north one to Bellfrost. */
+export const CROSSINGS = { autumn: { x: 0, z: 31, heading: 0 }, bellfrost: { x: 9, z: -26.4, heading: Math.PI } } satisfies Record<string, Causeway>;
 
 type V3 = [number, number, number];
 /** A house, standing on the middle of its floor. Everything but x and z is in its own metres: +z is its front. */
@@ -120,7 +121,7 @@ export const LAYOUT: Layout = {
     { w: 1.7, pts: [[13, 2.2], [15.6, 7], [19.4, 11.4], [25, 11]] },
     ...HOLDS.map((h) => ({ w: 1.7, pts: [at(h, 0, -h.d / 2), at(h, 0, h.d / 2), at(h, 0, Math.hypot(h.x, h.z) - 6)] })),
   ],
-  relief,
+  relief, ledges: Object.values(CROSSINGS).map(deck),
 };
 
 /** Real lights: by the inn's porch, over the anvil and at the storehouse. */
@@ -173,7 +174,7 @@ const homes: Home[] = [
 ];
 /** Height of the flame in the great lamp. */
 export const FLAME = 5.55;
-export const VILLAGE: VillageDef = { lamp: [0, FLAME, 0], near: 3.4, first: 'loaf', homes, cues: { ...CUES, signs: [['loaf', 10.5], ['kettle', 12], ['foxes', 13.5], ['hare', 22], ['unfinished', 24]] } };
+export const VILLAGE: VillageDef = { lamp: [0, FLAME, 0], near: 3.4, first: 'loaf', homes, stands: { barnaby: [-2.9, 3.6, 0.4] }, cues: { ...CUES, signs: [['loaf', 10.5], ['kettle', 12], ['foxes', 13.5], ['hare', 22], ['unfinished', 24]] } };
 
 export const CRAGS: CanyonPlan['crags'] = [
   { k: 'crag1', x: -9, y: -16, z: -54, ry: 0.15 }, { k: 'crag2', x: 58, y: -8, z: -22, ry: 0.5 }, { k: 'crag1', x: -46, y: -12, z: -46, ry: 2.7 }, { k: 'crag0', x: -58, y: -9, z: -6, ry: 0.5 },

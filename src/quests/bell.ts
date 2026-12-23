@@ -13,6 +13,7 @@ import { PropGlow, Shine } from '../props/glow';
 import { heightAt, type P2 } from '../world/layout';
 import { Echo } from './echo';
 import { Parts } from './parts';
+import { giveGains } from './gains';
 import type { Errand, Here } from './quests';
 import { Walker } from './walker';
 
@@ -60,7 +61,7 @@ const LOST: { shape: 0 | 1 | 2; tint: string; from: P2; way: P2[]; bell: P2; hom
 export function ringTheBell({ world, hero, fight, log, sparks, talk, pipe, fx, combat }: Here): Errand {
   const p = log.of(ID), parts = new Parts(), glow = new PropGlow(pipe), echo = new Echo(pipe), swing = world.solid.getObjectByName(GREAT_BELL)!;
   const ansel = new Folk(ANSEL, ...STAND), foot = new THREE.Vector3(BELL[0], heightAt(...BELL), BELL[1]), lip = foot.clone().setY(foot.y + 3.0);
-  const step = (s: Step) => { p.step = s; log.save(); }, reward = () => hero.stats.set('quest:bell', { add: { armour: 10 } });
+  const step = (s: Step) => { p.step = s; log.save(); giveGains(hero.stats, log); };
   fx.add(glow.mesh, echo.group);
   world.solid.add(ansel.root);
   // the cabin's window already lights this spot and the map has no lamp to spare, so his lantern shines without one
@@ -80,7 +81,7 @@ export function ringTheBell({ world, hero, fight, log, sparks, talk, pipe, fx, c
   let since = 99, power = 0, phase = 0, voice = 0, called = 0, silent = 0; // seconds since the last ring, how far it swings, how clearly it is heard
 
   if (p.step >= Step.Home) rest();
-  if (p.step === Step.Done) { ansel.flame = 1; reward(); }
+  if (p.step === Step.Done) ansel.flame = 1;
   if (p.step === Step.Calling) lost.forEach((w, i) => { if (p.found.includes(i)) { const [x, z] = LOST[i].bell; w.stand(x, z, 0, true); } }); // the others set out again at the next ring
 
   const ring = () => {
@@ -116,7 +117,7 @@ export function ringTheBell({ world, hero, fight, log, sparks, talk, pipe, fx, c
     news: () => p.step === Step.Unasked || p.step === Step.Home,
     begin() {
       if (p.step === Step.Home) return { lines: LINES.home, then: () => {
-        step(Step.Done); reward(); ansel.cheer();
+        step(Step.Done); ansel.cheer();
         hero.health.heal(hero.health.max);
         talk.say(ansel, LINES.thanks, 'Blows hurt you less: armour grows by 10');
       } };

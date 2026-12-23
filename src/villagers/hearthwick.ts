@@ -246,7 +246,8 @@ export class HearthwickFolk {
 
   update(dt: number, hero: THREE.Vector3) {
     this.step = dt;
-    const now = this.village?.now ?? 1e4;
+    const v = this.village, bare = !!v?.awake && !v.led && v.now < LATER[0][1] - 1; // lit without a scene: the light stops there, and people still have to come home
+    const now = bare ? 1e4 : v?.now ?? 1e4;
     if (!this.home && this.t < 0 && now >= LATER[0][1] - 1) this.evening(now > 1000 ? SCENE_ENDS : now); // a scene that was skipped ends at once
     if (this.t >= 0 && !this.home) {
       this.t = now > this.t && now < 1000 ? now : this.t + dt;
