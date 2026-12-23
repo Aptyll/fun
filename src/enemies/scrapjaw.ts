@@ -13,7 +13,7 @@ export const SCRAPJAW: Nature = {
 
 const LOAD = 0.95, RECOIL = 0.7, AIR = 1.15; // mortar: glow builds, body settles, shell in the air
 const GAP = 0.36, SHOTS = [0, 1, 2].map((i) => LOAD + AIR + i * GAP); // between the shells of a salvo, and when each lands
-const OPEN = 0.62, REACH = 2.9, ARC = 0.8, AFTER = 1.05; // bite
+const OPEN = 0.62, REACH = 2.9, ARC = 0.8, AFTER = 1.05, DROP = 0.07; // bite: rears up and holds, reaches this far, half the opening, stands open afterwards; the fall itself, at the end of OPEN
 const P = new THREE.Vector3(), Q = new THREE.Vector3();
 
 /** Its legs fly off and the shell, all that was on it still in place, skids away spinning. */
@@ -32,7 +32,7 @@ export class Scrapjaw extends Enemy {
   private feet: Feet;
   private spin: number; private reload: number; private hunger = 0.6;
   private salvo = 0;
-  private sink = 1; private jaw = 0; private barrel = 0; private bright = 0; private pitch = 0; private lunge = 0; private clank = 0;
+  private sink = 1; private jaw = 0; private barrel = 0; private bright = 0; private pitch = 0; private lunge = 0; private clank = 0; private rear = 0; private slam = 0; private squat = 0; // eased: up on its hind legs, both claws down ahead, squatting to fire
 
   constructor(model: Model, arena: Arena, x: number, z: number, heading: number, rank: Rank) {
     super(SCRAPJAW, model, arena, x, z, heading, rank);
@@ -115,26 +115,42 @@ export class Scrapjaw extends Enemy {
     if (P.distanceTo(this.skid) > 0.55) { this.skid.copy(P); fx.scorch(Q.copy(P).setY(this.pos.y), 0.42, 0.25, 2.2); }
   }
 
+  /** Its legs where a pose needs them instead of under the body: the front pair raised to strike or down ahead, all four spread to fire. */
+  private claws() {
+    const { body, rear, slam, squat } = this;
+    if (rear < 0.02 && slam < 0.02 && squat < 0.02) return;
+    const s = body.root.scale.x, c = Math.cos(this.heading), n = Math.sin(this.heading), put = (x: number, y: number, z: number) => Q.set(this.pos.x + (c * x + n * z) * s, this.pos.y + y * s, this.pos.z + (-n * x + c * z) * s);
+    for (const f of this.feet.feet) {
+      P.copy(f.at);
+      P.x += (f.at.x - this.pos.x) * squat * 0.3; P.z += (f.at.z - this.pos.z) * squat * 0.3;
+      if (f.limb === 'leg_fl') { P.lerp(put(1.35, 2.3, -0.75), rear); P.lerp(put(0.55, 0.05, 1.5), slam); }
+      else if (f.limb === 'leg_fr') { P.lerp(put(-1.15, 1.75, 1.05), rear); P.lerp(put(-0.55, 0.05, 1.35), slam); }
+      body.reach(f.limb, P);
+    }
+  }
+
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x + this.home.z * 1.3, hidden = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
-    const load = state === 'load' ? ease(0, LOAD, age) : 0, recoil = state === 'recoil' ? Math.exp(-age * 6) : 0;
-    const open = state === 'bite' ? ease(0, OPEN * 0.7, age) : 0, snap = state === 'chewed' ? 1 - ease(AFTER * 0.6, AFTER, age) : 0, hit = state === 'stagger' ? 1 - ease(0.2, 0.75, age) : 0;
-    this.sink = damp(this.sink, hidden ? 1 : load * 0.3 + recoil * 0.5 + snap * 0.45 + hit * 0.35, hidden ? 3 : state === 'wake' ? 6 : 18, dt);
-    this.jaw = damp(this.jaw, open * 0.75 + load * 0.3 + (hidden ? -0.1 : 0.08 + 0.05 * Math.sin(t * 2.4 + seed)) + hit * 0.4, snap && age < 0.15 ? 60 : 16, dt);
+    const load = state === 'load' ? ease(0, LOAD, age) : 0, brace = state === 'load' ? ease(0, 0.26, age) : 0, recoil = state === 'recoil' ? Math.exp(-age * 6) : 0;
+    const drop = state === 'bite' ? ease(OPEN - DROP, OPEN, age) : 0, open = state === 'bite' ? ease(0, 0.2, age) * (0.92 + 0.08 * ease(0.2, OPEN, age)) * (1 - drop) : 0, snap = state === 'chewed' ? 1 - ease(AFTER * 0.6, AFTER, age) : 0, hit = state === 'stagger' ? 1 - ease(0.2, 0.75, age) : 0;
+    this.sink = damp(this.sink, hidden ? 1 : brace * 1.05 + recoil * 0.5 + snap * 0.45 + hit * 0.35, hidden ? 3 : state === 'wake' ? 6 : 18, dt);
+    this.jaw = damp(this.jaw, open * 1.05 + brace * 0.3 + (hidden ? -0.1 : 0.08 + 0.05 * Math.sin(t * 2.4 + seed)) + hit * 0.4, drop || (snap && age < 0.15) ? 60 : 22, dt);
     this.barrel = damp(this.barrel, load * -0.22 + recoil * 0.3 + (hidden ? 0.5 : 0), 20, dt);
-    this.pitch = damp(this.pitch, open * -0.24 + snap * 0.3 - hit * 0.3 - recoil * 0.1 + (hidden ? 0.12 : 0), 16, dt);
-    this.lunge = damp(this.lunge, open * -0.3 + snap * 0.55, state === 'chewed' ? 34 : 10, dt);
+    this.pitch = damp(this.pitch, open * -0.72 + Math.max(drop, snap) * 0.32 - hit * 0.3 - brace * 0.2 - recoil * 0.1 + (hidden ? 0.12 : 0), drop || snap ? 40 : 22, dt);
+    this.lunge = damp(this.lunge, open * -0.28 + Math.max(drop, snap) * 0.55, drop || snap ? 40 : 18, dt);
+    this.rear = damp(this.rear, open, drop ? 60 : 22, dt); this.slam = damp(this.slam, Math.max(drop, snap), drop ? 60 : 12, dt); this.squat = damp(this.squat, brace, 20, dt);
     this.clank = damp(this.clank, 0, 14, dt);
     const flicker = state === 'wake' && !settings.calm ? (Math.sin(t * 47) > 0 ? 1 : 0.15) : 1;
     this.bright = damp(this.bright, hidden ? 0.03 : (0.8 + load * 2.6 + open * 1.4 - snap * 0.45 - hit * 0.5) * flicker, 20, dt);
     body.glow = this.bright;
     const hum = hidden ? 0 : Math.sin(t * 31 + seed) * 0.004 + load * Math.sin(t * 70) * 0.012, sway = Math.sin(t * 1.4 + seed) * 0.02 * (hidden ? 0 : 1);
-    body.pose('body', this.pitch, sway, sway + hit * Math.sin(age * 20) * 0.12, 0, -this.sink * 0.5 + hum - this.clank * 0.035, this.lunge);
+    body.pose('body', this.pitch, sway, sway + hit * Math.sin(age * 20) * 0.12, 0, -this.sink * 0.5 + hum - this.clank * 0.035 + this.rear * 0.34, this.lunge);
     body.pose('jaw', this.jaw, 0, 0, 0, -Math.max(0, this.jaw) * 0.06, 0);
-    body.pose('mortar', this.barrel, 0, 0, 0, -recoil * 0.22 - (hidden ? 0.1 : 0), 0);
+    body.pose('mortar', this.barrel, 0, 0, 0, -recoil * 0.22 - this.squat * 0.12 - (hidden ? 0.1 : 0), 0, 1 + this.squat * 0.08 + load * 0.1);
     body.pose('stack', Math.sin(t * 40) * 0.02 * (v + load), 0, 0);
-    for (const [n, x] of [['shell_l', 1], ['shell_r', -1]] as const) body.pose(n, 0, 0, -x * (load * 0.1 + hit * 0.12), x * load * 0.05, 0, 0);
-    body.pose('shell_b', load * 0.12, 0, 0, 0, load * 0.03, -load * 0.04);
+    for (const [n, x] of [['shell_l', 1], ['shell_r', -1]] as const) body.pose(n, 0, 0, x * (this.squat * 1.0 - hit * 0.12), x * this.squat * 0.08, this.squat * 0.05, 0);
+    body.pose('shell_b', this.squat * 0.9, 0, 0, 0, this.squat * 0.05, -this.squat * 0.06);
     this.feet.update(dt, this.vel, { time: 0.2, slack: 0.12 + v * 0.13, lift: 0.26 }, 1 + this.sink * (hidden ? -0.08 : 0.06));
+    this.claws();
   }
 }
