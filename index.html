@@ -8,15 +8,28 @@
 <style>
   html, body { margin: 0; height: 100%; background: #2b2433; overflow: hidden; overscroll-behavior: none; }
   canvas { display: block; width: 100vw; height: 100vh; touch-action: none; -webkit-user-select: none; user-select: none; cursor: default; }
-  #veil { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; text-align: center; padding: 0 24px; background: #2b2433; color: #e8c9a4;
-          font: 500 15px/1.4 Georgia, serif; letter-spacing: .06em; transition: opacity 1.4s; pointer-events: none; }
-  #veil:not(.gone) { transition-duration: .4s; }
-  #veil.gone { opacity: 0; visibility: hidden; transition: opacity 1.4s, visibility 0s 1.4s; } /* hidden, so Tab cannot reach its link */
-  #veil p { margin: 0; }
-  #veil a { position: fixed; left: 0; right: 0; bottom: 20px; color: inherit; opacity: .55; font-size: 12px; text-decoration: none; pointer-events: auto; }
+  /* between two places: src/ui/loading.ts and between.ts. Until they run, dusk and a point of fire */
+  #veil { position: fixed; inset: 0; overflow: hidden; color: #f6e6d0; text-align: center; pointer-events: none; background: linear-gradient(#2c2140, #6b4560 62%, #251730 82%); }
+  #veil.the-way { background: none; }
+  #veil:not(.gone) { z-index: 9; }
+  #veil.gone { background: none; visibility: hidden; transition: visibility 0s 1.5s; } /* hidden, so Tab cannot reach its link */
+  #veil.gone > :not(.light) { opacity: 0; transition: opacity .5s; }
+  #veil h2 { position: absolute; left: 0; right: 0; top: 13%; margin: 0; font: 400 34px/1.25 Fondamento, Georgia, serif; text-shadow: 0 2px 10px #000c; } /* where #sign puts the name once the hero is there */
+  #veil p { position: absolute; left: 0; right: 0; top: 88.5%; margin: 0; padding: 0 24px; font: 500 21px/1.4 Alegreya, Georgia, serif; text-shadow: 0 1px 8px #1b1025; }
+  #veil a { position: absolute; left: 0; right: 0; bottom: 14px; color: inherit; opacity: .5; font: 500 12px/1.4 Georgia, serif; letter-spacing: .06em; text-decoration: none; pointer-events: auto; }
   #veil.gone a { pointer-events: none; }
-  #veil div { width: 180px; height: 2px; background: #e8c9a426; }
-  #veil i { display: block; height: 100%; background: #e8a25c; transform: scaleX(0); transform-origin: left; transition: transform .2s; }
+  #veil.the-way a { display: none; }
+  .who { position: absolute; left: -1.1vh; top: -3.9vh; width: 12.6vh; height: 17.6vh; }
+  .fire { position: absolute; left: 50%; top: 74%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: radial-gradient(#ffcf6e, #f0702a00 70%); }
+  .fire:has(.ember) { background: none; }
+  .ember { position: absolute; left: 3px; top: 3px; transition: transform .6s ease-out; }
+  .ember canvas { position: absolute; left: -3.7vh; top: -9.7vh; width: 7.4vh; height: 11.1vh; transform-origin: 50% 88%; }
+  .ember .halo { left: -31vh; top: -34vh; width: 62vh; height: 62vh; }
+  .light { position: absolute; will-change: transform, opacity; }
+  .vista, .vista > canvas:first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 85%; }
+  .vista { overflow: hidden; }
+  .drift { position: absolute; left: -12%; top: 52%; width: 124%; height: 34%; opacity: .13; }
+  .flake { position: absolute; left: 0; top: 0; }
   #hint { position: fixed; left: 50%; bottom: 62px; transform: translateX(-50%); color: #fbeedb; opacity: 0;
           font: 500 21px/1.4 Alegreya, Georgia, serif; text-shadow: 0 1px 2px #000, 0 0 10px #000c; transition: opacity .5s; pointer-events: none; white-space: nowrap; }
   [data-device=gamepad] * { cursor: none !important; }
@@ -30,7 +43,7 @@
 <div id="fps" hidden></div>
 <div id="sign" role="status"></div>
 <div id="hint" role="status"></div>
-<div id="veil"><p>Gathering leaves</p><div><i></i></div><a href="credits.html" target="_blank">Piano: Salamander Grand Piano by Alexander Holm, CC BY 3.0. All credits</a></div>
+<div id="veil"><div class="tell"><h2></h2><div class="fire"></div><p></p></div><a href="credits.html" target="_blank">Piano: Salamander Grand Piano by Alexander Holm, CC BY 3.0. All credits</a></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

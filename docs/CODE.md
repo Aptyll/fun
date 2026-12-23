@@ -81,7 +81,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/boss/` | The bosses: the Gatewarden, who was first, and one folder for each of the others. Each has a `tuning.ts` with its numbers, lines and place; `events.ts` is what others can listen to. `docs/BOSS.md` and the document named after each boss describe the fights |
 | `src/ui/bossbar.ts` | The boss's name, health and spoken lines, on screen only during its fight |
 | `src/game/health.ts` | Hit points, for the hero and enemies |
-| `src/game/fall.ts` | Zero health: the fall, and rising again at the way in |
+| `src/game/fall.ts` | Zero health: the fall, dusk closing round the last ember, and rising again at the way in |
 
 ## Gear
 
@@ -136,7 +136,8 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/ui/atlas.ts`, `src/game/journey.ts` | The travel map a teleporter opens, and which places have been reached |
 | `src/ui/title.ts`, `pause.ts`, `options.ts`, `credits.ts` | The title over the living world, the pause menu, settings and credits. The name is in `src/game/name.ts`; `?play` skips the title |
 | `src/game/settings.ts` | What the player chose, such as picture quality, remembered in the browser |
-| `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
+| `src/ui/loading.ts` | What covers the world at the start and on a journey by portal: progress by bytes, and what it says when something fails |
+| `src/ui/between.ts`, `vista.ts` | What every change of place is made of: light that closes and opens round a point, the traveller with a fire that grows, and each land painted from afar in the browser (`VISTAS`) |
 | `src/ui/hud.ts`, `orb.ts` | Health, energy, abilities and experience along the bottom; `docs/HUD.md` says what belongs on screen |
 
 ## Sound
