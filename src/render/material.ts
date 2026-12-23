@@ -36,7 +36,6 @@ export const U = {
   uHush: { value: 1 }, // everything on a map that glows by itself: 1 as usual, 0 out
   uKindle: { value: new THREE.Vector4(0, 0, 0, 0) }, // crystals catching light from a point: x, z, how far it has spread, strength
   uLife: { value: 1 }, // the hero's own fire
-  uEyes: { value: new THREE.Vector4(0, -9, 0, 0) }, // the hero's left eye on the unposed body, and how gentle both look: 0 slanted for a fight, 1 level and round
   uWind: { value: new THREE.Vector2() }, // extra wind from the weather: strength 0 to 1, and how far it has blown
   uRain: { value: 0 },
   uWet: { value: 0 },

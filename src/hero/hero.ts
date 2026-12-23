@@ -10,6 +10,7 @@ import { EACH } from '../game/levels';
 import { settings } from '../game/settings';
 import { HERO_BASE, Stats } from '../game/stats';
 import { AIRBORNE, type Attack, ATTACKS, LEAP, TEMPO, WAIT } from './attacks';
+import { Eyes, blink } from './eyes';
 import { Feet, Join, Momentum } from './body';
 import { Cloth, type Capsule } from './cloth';
 import { EmberWave, SpiritFire, struckFlash } from './effects';
@@ -57,6 +58,11 @@ export class Hero implements Fighter {
   staged: ((pose: Pose) => void) | null = null;
   /** The hero's own fire: 1 as always, 0 dark. */
   life = 1;
+  /** For scenes: how far the eyes are open, 0 shut to 1, and where they look, -1 to 1: `x` towards his left, `y` up.
+   *  `gentle` turns slanted eyes level and round, 1 all the way. A scene puts all of them back when it ends. */
+  lids = 1;
+  gentle = 0;
+  readonly gaze = new THREE.Vector2();
   private shove = new THREE.Vector3(); // sliding from a blow
   readonly rig: Rig;
   /** 0 to 1 while the edge is cutting; 0 through wind-up and recovery. */
@@ -73,7 +79,7 @@ export class Hero implements Fighter {
   private lap: Capsule | null = null; // the robe between the knees, for classes that wear one
   private trail: SwordTrail;
   private fire: SpiritFire;
-  private eyes: THREE.Vector3[];
+  private eyes: Eyes;
 
   private phase = 0;
   private turn = 0;
@@ -190,10 +196,10 @@ export class Hero implements Fighter {
     this.trail = new SwordTrail(pipe);
     this.fire = new SpiritFire(pipe);
     this.waves = new EmberWave(pipe, this.combat.fx);
-    this.eyes = A.rig.eyes.map((e) => new THREE.Vector3(...e));
-    const at = this.eyes[0].clone();
-    for (let b = A.rig.bones.find((k) => k.name === 'head'); b; b = A.rig.bones.find((k) => k.name === b!.parent)) at.add(new THREE.Vector3(...b.at));
-    U.uEyes.value.set(at.x, at.y, at.z, 0);
+    const own = (A.hero.geo.body.getAttribute('position') as THREE.BufferAttribute), corners = new Float32Array(own.count * 3), at = new THREE.Vector3();
+    for (let i = 0; i < own.count; i++) at.fromBufferAttribute(own, i).toArray(corners, i * 3);
+    body.geometry.setAttribute('position', new THREE.BufferAttribute(corners, 3)); // the lids move some of them
+    this.eyes = new Eyes(body.geometry, this.rig.joints.head.rest, A.rig.eyes.map((e) => new THREE.Vector3(...e)));
     this.effects.add(this.trail.mesh, this.fire.group, this.waves.mesh, this.worn.halo);
     this.play = new FormPlay(pipe, this, combat, this.forms, {
       cut: (move, target, how) => this.cut(move, target, how),
@@ -651,8 +657,10 @@ export class Hero implements Fighter {
   private burn(dt: number, t: number) {
     const heat = Math.min(1, this.alert * 0.65 + this.swing * 0.6), p = new THREE.Vector3(), drift = this.vel.clone().multiplyScalar(0.25), hot = this.alert;
     const { fire, rig } = this;
-    this.eyes.forEach((e, i) => fire.setEye(i, rig.point('head', p, e.x, e.y, e.z)));
-    fire.update(heat, this.life);
+    const lids = this.lids * (this.staged ? 1 : Math.max(blink(t), hot)); // no blinking in a fight, and in a scene only when it says so
+    this.eyes.set(lids, this.gaze.x, this.gaze.y, this.gentle);
+    for (const i of [0, 1]) { const e = this.eyes.at(i, p); fire.setEye(i, rig.point('head', p, e.x, e.y, e.z)); }
+    fire.update(heat, this.life, lids);
     U.uLife.value = this.life;
     fire.shed(0, (4 + 44 * hot) * this.life, dt, t, rig.point('head', p, 0, 0.2, 0.05), 0.17, drift);
     fire.shed(1, 24 * hot, dt, t, rig.point('padL', p, 0.05, 0.12, 0), 0.13, drift);
