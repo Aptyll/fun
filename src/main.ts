@@ -14,6 +14,7 @@ import { FxPreview } from './dev/fxpreview';
 import { mixer } from './audio/mixer';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
+import { BossFights } from './boss';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
@@ -119,6 +120,8 @@ async function start() {
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!);
   fx.add(hero.effects);
+  const boss = new BossFights({ A, scene, hero, fight, fx: combat, warnings, reward: (from, at, rarity) => combat.loot(from, at, rarity) });
+  if (!previewFx) boss.enter(world.map.id);
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero) : null;
 
   resize();
@@ -148,9 +151,9 @@ async function start() {
   let zoomTo = 1;
 
   const follow = (dt: number) => {
-    const k = 1 - Math.exp(-5.5 * dt);
-    focus.x += (hero.pos.x + hero.vel.x * 0.18 - focus.x) * k;
-    focus.z += (hero.pos.z + hero.vel.z * 0.18 - focus.z) * k;
+    const k = 1 - Math.exp(-5.5 * dt), lean = boss.lean();
+    focus.x += (hero.pos.x + hero.vel.x * 0.18 + lean.x - focus.x) * k;
+    focus.z += (hero.pos.z + hero.vel.z * 0.18 + lean.z - focus.z) * k;
     focus.y = 0.8;
     zoom += (zoomTo - zoom) * k;
   };
@@ -159,6 +162,7 @@ async function start() {
     const dt = THREE.MathUtils.clamp(t - ticked, 0, 0.05);
     ticked = t;
     preview?.update(dt, t);
+    boss.update(dt, t);
     combat.update(dt, t);
     warnings.update(t);
     kick.copy(combat.kick);
@@ -180,6 +184,7 @@ async function start() {
     world.dispose();
     world = await World.load(next, pipe);
     enter();
+    boss.enter(next.id);
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     input.reset(); armed = false;
     focus.set(hero.pos.x, 0.8, hero.pos.z);
@@ -218,7 +223,7 @@ async function start() {
   if (still) {
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, combat, warnings, fight, preview, camera, sun, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]), get world() { return world; }, hero, healthBar, combat, warnings, fight, boss, preview, camera, sun, U, tick,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */

@@ -21,7 +21,7 @@ export function buildProps(A: Assets, lamps: Lamp[]): THREE.Group {
   D.wall('wall1', -6.4, -11.2, -0.35, 1.25);
   D.wall('wall0', -15.5, -10.4, 0.15, 1.1);
   D.wall('wall1', -12.4, 13.4, 0.2, 1);
-  D.wall('wall1', -43, 9.8, 0.5, 1.1);
+  D.wall('wall1', -42.4, 15.4, 0.35, 1.1);
   D.wall('wall0', -27.6, 17.8, 0.05, 1.1);
   D.wall('wall0', -46, -14, -0.2, 1.2);
   for (let i = 0; i < 9; i++) {
@@ -31,7 +31,7 @@ export function buildProps(A: Assets, lamps: Lamp[]): THREE.Group {
   }
   D.ruin('pillar_broken', -15.2, 1.4, 0.4, 1, -0.1); D.ruin('pillar', -21.5, 9.2, 0.2, 1, -0.1); D.ruin('pillar_broken', -3.8, 4.4, 1.2, 0.95, -0.1);
   D.ruin('steps', -14.6, -13.4, -1.4, 1, -0.1, 0);
-  for (const [x, z, s] of [[-2.6, 3.4, 1], [-1.6, 4.0, 0.7], [0.6, 6.2, 1.1], [7.2, 4.4, 1.1], [-8.4, -1.2, 1.1], [-17, 8.2, 1.1], [-24, 1.4, 1.1], [-28, -9.4, 1.2], [-46, 5, 1.2]] as const) {
+  for (const [x, z, s] of [[-2.6, 3.4, 1], [-1.6, 4.0, 0.7], [0.6, 6.2, 1.1], [7.2, 4.4, 1.1], [-8.4, -1.2, 1.1], [-17, 8.2, 1.1], [-24, 1.4, 1.1], [-28, -9.4, 1.2], [-47, -1.4, 1.2]] as const) {
     D.ruin('rockpile', x, z, x * 3.1, s * 0.8, -0.1, 0.9 * s);
   }
   for (let i = 0; i < 260; i++) {
