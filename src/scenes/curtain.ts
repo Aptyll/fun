@@ -15,7 +15,6 @@ const CSS = `
 #stage button { position: absolute; right: 26px; bottom: 0; height: 9.5vh; min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--ink-soft); font: 500 17px/1 var(--text); opacity: 0; transition: opacity .3s; cursor: pointer; }
 #stage button.on { opacity: 1; pointer-events: auto; }
 #stage button:hover { color: var(--gold); }
-#stage kbd { display: inline-block; margin-right: 8px; padding: 3px 9px 2px; background: #f6e6d01f; color: var(--ink); font: 700 14px/1.2 var(--text); }
 [data-scene] :is(#health, #skills, #hint, #danger, #talk, #caption, #sign, #boss, #says) { opacity: 0 !important; pointer-events: none !important; transition: opacity .5s; }
 `;
 const ASK = 4000; // ms the way to skip stays on screen
@@ -34,7 +33,7 @@ export class Curtain {
     document.head.append(style);
     this.root.id = 'stage';
     this.root.hidden = true;
-    this.root.innerHTML = '<div class="bar"></div><div class="bar"></div><div class="dark"></div><p role="status"></p><button tabindex="-1"><kbd><button-hint for="yes">Enter</button-hint></kbd>Skip</button>';
+    this.root.innerHTML = '<div class="bar"></div><div class="bar"></div><div class="dark"></div><p role="status"></p><button tabindex="-1">Press again to skip</button>';
     this.night = this.root.querySelector('.dark')!; this.words = this.root.querySelector('p')!; this.skip = this.root.querySelector('button')!;
     this.skip.onclick = skip;
     document.body.append(this.root);

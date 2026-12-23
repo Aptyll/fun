@@ -25,6 +25,7 @@ import { sounds } from './audio/sounds';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { BossFights } from './boss';
+import { bossEvents, type BossEvent } from './boss/events';
 import { scoreBoss } from './boss/score';
 import { type Find, Props } from './props/props';
 import { Fall } from './game/fall';
@@ -33,9 +34,8 @@ import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
-import { type Action, Input } from './input/input';
+import { Input } from './input/input';
 import { Quests } from './quests/quests';
-import { Touch } from './input/touch';
 import { Caption } from './ui/caption';
 import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
@@ -43,8 +43,8 @@ import * as loading from './ui/loading';
 import { pauseMenu } from './ui/pause';
 import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
 import { type Script, Stage, type View } from './scenes/stage';
-import { ENDING_SEEN, ending } from './scenes/ending';
-import { opening, OPENING_SEEN, openingEnd } from './scenes/opening';
+import { afterwards, ending, type GreatLamp } from './scenes/ending';
+import { opening } from './scenes/opening';
 import { seen } from './scenes/seen';
 import { Title } from './ui/title';
 
@@ -130,7 +130,7 @@ function aim() {
 async function start() {
   const fx = new THREE.Scene();
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
-  const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
+  const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); if (world.map.id === 'glasswood' && seen.has('ending')) afterwards(); };
   enter();
   canvas.addEventListener('webglcontextrestored', () => reflect(world.map)); // baked on the graphics card, so it goes when the card is taken away
   void Enemies.fetch(world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
@@ -167,10 +167,8 @@ async function start() {
   const gamepad = new GamepadSource(input);
   gamepad.rumble.listen(fight);
   input.add(gamepad);
-  const slots: Partial<Record<Action, Move>> = { dodge: 'roll', skill1: 'whirl', skill2: 'leap', skill3: 'wave' };
-  input.add(new Touch(input, canvas, (a) => (slots[a] ? hero.ready(slots[a]) : 1)));
   input.add(new Desktop(input, canvas, camera));
-  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx }));
+  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); } }));
   onScreens(() => { input.paused = busy() || stage.on; });
   stage.changed = () => { input.paused = busy() || stage.on; };
   stage.jumped = () => { intro = null; focus.set(hero.pos.x, 0.8, hero.pos.z); };
@@ -200,10 +198,7 @@ async function start() {
     if (e.code === 'KeyY') world.sky.nextWeather();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
-  const comfortable = () => (input.device === 'touch' && innerHeight < 500 ? 0.75 : 1); // closer on a phone held sideways, where everything is small
-  let zoomTo = comfortable();
-  addEventListener('resize', () => { if (input.device === 'touch') zoomTo = comfortable(); });
-  zoom = zoomTo;
+  let zoomTo = 1;
 
   const follow = (dt: number) => {
     const k = 1 - Math.exp(-5.5 * dt), lean = boss.lean();
@@ -354,19 +349,32 @@ async function start() {
   music.follow(fight);
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
-  gamepad.onPress = () => mixer.wake();
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, combat, get props() { return props; }, mixer, music, sounds, action, input, quests, get world() { return world; }, get map() { return world.map.id; } } });
+  gamepad.onPress = () => { mixer.wake(); stage.nudge(); };
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, hero, fight, combat, get props() { return props; }, mixer, music, sounds, action, input, quests, stage, get world() { return world; }, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   const hint = document.querySelector<HTMLElement>('#hint')!;
   if (preview) hint.textContent = 'Plays by itself. Take over any time: right click attacks, 5 drops one of each rarity, WASD or click to walk.';
+  // --- story scenes
+  let title: Title | null = null;
+  /** The open great lamp, once Glasswood has its last fight. */
+  const greatLamp = () => (boss as { finale?(): GreatLamp | null }).finale?.() ?? null;
+  const playEnding = async () => {
+    await music.scene('ending'); // so the first step falls on the first beat
+    await stage.play(ending(greatLamp));
+    seen.add('ending');
+    void music.scene(null);
+  };
+  bossEvents.addEventListener('calm', (e) => { if ((e as BossEvent).detail.boss === 'snuffer') music.prepare('ending'); });
+  bossEvents.addEventListener('end', (e) => { if ((e as BossEvent).detail.boss === 'snuffer') void playEnding(); });
   /** Runs once the player has control. Anything that greets a new game belongs here, not at load time. */
   const begin = () => {
-    onMenuKey(() => { if (!travelling) pauseMenu(input); });
+    onMenuKey(() => { if (stage.on) stage.nudge(); else if (!travelling) pauseMenu(input); });
+    if (query.get('scene') === 'ending') void playEnding(); // with ?map=glasswood, to see it without the fight
+    else if (title && !seen.has('opening')) { seen.add('opening'); void stage.play(opening); }
     setTimeout(() => { hint.style.opacity = '0'; }, 20000);
   };
   // `?map=`, `?play` and the effects preview go straight in
-  let title: Title | null = null;
   if (preview || query.has('map') || query.has('play')) begin();
   else {
     title = new Title(begin);
@@ -387,17 +395,17 @@ async function start() {
     if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));
     t += dt;
-    portal(dt);
+    if (!stage.on) portal(dt);
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
-    enemies.update(dt, t);
+    if (!busy() && !stage.on) enemies.update(dt, t); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);
     music.update(dt);
     healthBar.update(dt, t);
     action.update(dt, world.map);
     skills.update(dt);
-    caption.update(dt);
+    if (!stage.on) caption.update(dt);
     follow(dt);
     if (title) {
       const view = title.update(Math.min(0.1, raw), t);

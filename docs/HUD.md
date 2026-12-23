@@ -12,7 +12,6 @@
 | At the start, and on first reaching a place | One short story line, low on the screen, once ever | Says why the journey matters without stopping play |
 | Near someone friendly | A speech bubble over their head, with their name | Talk happens in the world; nothing stops, and walking away ends it |
 | Always | Three small abilities beside the health bar, filling as they become ready | When to use one is a choice made every few seconds |
-| Only while playing by touch | A thumb stick where the thumb lands, attack, dodge and one button per bound skill; menus top right | Glass has no keys. Health moves to the top, because thumbs cover the bottom |
 
 **Left out:** health numbers, icons and labels, ornate frames, shaking, damage numbers, minimap, quest list, experience bar.
 A quest shows the way with one small ember that flies ahead of the hero, and shows progress by changing the world, such as lamps that burn.

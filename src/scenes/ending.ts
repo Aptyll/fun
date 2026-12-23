@@ -11,7 +11,6 @@ import { GAZE, giveUp, hold, lay, wake } from './poses';
 import type { Script, Set } from './stage';
 import { ramp, swell } from './track';
 
-export const ENDING_SEEN = 'ending';
 /** The great lamp of Glasswood once the fight is over: where its wick is, and how brightly it burns, 0 to 1. */
 export interface GreatLamp { wick: THREE.Vector3; setLight(k: number): void; dispose?(): void }
 
@@ -37,13 +36,13 @@ function standIn({ A, scene }: Set): GreatLamp {
 }
 
 /** Leaves Glasswood as the ending does: the glass stays warm. Also for later visits. */
-export function afterwards(lamp: GreatLamp) {
-  lamp.setLight(1);
+export function afterwards(lamp?: GreatLamp | null) {
+  lamp?.setLight(1);
   U.uKindle.value.set(HERE.x, HERE.z, 90, KEPT);
 }
 
 /** The hero gives its flame to the great lamp and goes dark; the lamps it lit along the road shine back through the glass and wake it. */
-export const ending = (great?: () => GreatLamp | null): Script => (set) => {
+export const ending = (great?: () => GreatLamp | null | undefined): Script => (set) => {
   const { world, hero, pipe, scene, fx } = set, { sky } = world, found = great?.(), lamp = found ?? standIn(set), { wick } = lamp;
   const flame = new Flame(pipe), streams = new Streams(pipe), folk = [0, 1, 2, 3, 4].map(() => new Flame(pipe));
   const glass = ROAD.map((r, i) => new Memory(pipe, r.id, 11 + i * 7, new THREE.Vector3(r.x, heightAt(r.x, r.z), r.z), r.h, r.w, r.tint, r.tone));
@@ -62,7 +61,7 @@ export const ending = (great?: () => GreatLamp | null): Script => (set) => {
   let arrived = false, flash = 0;
 
   return {
-    length: 62.5, home: [57.5, 62.5], steer,
+    quiet: 5, length: 62.5, home: [57.5, 62.5], steer,
     lines: [{ t: 1.6, for: 5.0, text: ENDING.given[0] }, { t: 8.8, for: 5.2, text: ENDING.given[1] }, { t: 29.4, for: 6.2, text: ENDING.returned[0] }, { t: 50.2, for: 6.4, text: ENDING.returned[1] }],
     shots: [
       { t: 0, v: { x: -52.6, y: 2.3, z: -5.0, zoom: 0.86, pitch: 13, yaw: -14 } },

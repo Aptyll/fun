@@ -16,6 +16,8 @@ export interface Set {
   world: World; hero: Hero; A: Assets; pipe: Pipeline;
   /** Everything solid, and the layer of light over it. What a scene adds here it also takes away. */
   scene: THREE.Scene; fx: THREE.Scene;
+  /** Shows or hides enemies, and friendly characters. */
+  company(enemies: boolean, folk: boolean): void;
 }
 
 /** A short piece of story played with the game's own world. docs/SCENES.md shows how to make one. */
@@ -35,13 +37,15 @@ export interface Scene {
   frame(t: number, dt: number, clock: number): void;
   /** Which way the hero walks, length up to 1. Left out, they stay. */
   steer?: THREE.Vector3;
-  /** Leaves everything as play goes on from here. Always runs, also when the scene is skipped at its first second. */
-  end(): void;
+  /** Leaves everything as play goes on from here. Always runs, also when the scene is `skipped` at its first second. */
+  end(skipped: boolean): void;
+  /** Seconds at the start in which nothing skips, so a button meant for the fight before does not. */
+  quiet?: number;
 }
 export type Script = (set: Set) => Scene;
 
 const STAY = new Vector3();
-const QUIET = 1.2; // seconds at the start in which keys do nothing, so one meant for the game does not skip the scene
+const QUIET = 0.8, AGAIN = 350; // seconds at the start in which nothing skips, and ms between the press that asks and the one that skips
 
 /** Plays scenes: moves the camera, shows the lines, keeps the controls away from the hero, and lets the player skip. */
 export class Stage {
@@ -61,9 +65,9 @@ export class Stage {
   constructor(private set: () => Set) {
     addEventListener('keydown', (e) => {
       if (!this.on || e.repeat || e.code === 'Escape' || e.metaKey || e.ctrlKey || e.altKey) return; // Escape arrives through nudge
-      this.nudge(e.code === 'Enter' || e.code === 'Space');
+      this.nudge();
     });
-    addEventListener('pointerdown', () => this.nudge(false));
+    addEventListener('pointerdown', () => this.nudge());
   }
 
   /** Where the scene sends the hero, or null while the player decides. */
@@ -72,7 +76,7 @@ export class Stage {
 
   /** Plays a scene and resolves once the player is back in the game. */
   play(script: Script): Promise<void> {
-    this.now?.end();
+    this.now?.end(true);
     this.done?.();
     this.t = this.cue = 0;
     this.leaving = false;
@@ -82,25 +86,25 @@ export class Stage {
     return new Promise((r) => { this.done = r; });
   }
 
-  /** A key or button while a scene plays: the first one shows how to skip, the next one skips if it is `sure`. */
-  nudge(sure = true) {
+  /** Any key, click or button while a scene plays: the first one shows how to skip, the next one skips. */
+  nudge() {
     const now = performance.now();
-    if (!this.on || this.leaving || this.t < QUIET || now - this.last < 200) return;
+    if (!this.now || this.leaving || this.t < (this.now.quiet ?? QUIET) || now - this.last < AGAIN) return;
     this.last = now;
-    if (this.curtain.asking && sure) this.leave(); else this.curtain.ask();
+    if (this.curtain.asking) this.leave(); else this.curtain.ask();
   }
 
   private leave() {
     if (!this.now || this.leaving) return;
     this.leaving = true;
-    void this.curtain.blackout().then(() => { this.finish(); this.jumped(); });
+    void this.curtain.blackout().then(() => { this.finish(true); this.jumped(); });
   }
 
-  private finish() {
+  private finish(skipped = false) {
     const s = this.now, d = this.done;
     if (!s) return;
     this.now = this.done = null;
-    s.end();
+    s.end(skipped);
     this.curtain.drop();
     this.changed();
     d?.();
