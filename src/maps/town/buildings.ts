@@ -96,7 +96,8 @@ export function buildTown(A: Assets): THREE.Group {
   for (const h of HOLDS) {
     if (!isMade(h)) { standIn(h, plainHomes); continue; }
     const { still, door } = raise(A, h);
-    root.add(...still, door.m); waking.doors.push(door);
+    root.add(...still);
+    if (door) { root.add(door.m); waking.doors.push(door); }
   }
   for (const [mat, parts] of plainHomes) root.add(welded(parts, mat));
   const smithy = house('smithy');

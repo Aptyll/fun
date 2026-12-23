@@ -13,12 +13,12 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else tempfile.gettempdir()
 r = np.random.default_rng(7)
 col = np.zeros((H, W, 3), np.float32) + (58, 34, 26)
 hgt = np.zeros((H, W), np.float32)
-SEAMS = 2  # stitches in one repeat
+SEAMS = 1  # stitches in one repeat
 LAY = H / W * 1.0  # stalks climb once around in one repeat, so the twist closes
 
 
 def swell(x):  # the rope is pulled in at every stitch
-    return 0.5 - 0.5 * np.cos(2 * np.pi * SEAMS * x / W)
+    return 1 - np.exp(-((np.minimum(x % W, W - x % W) / 95) ** 2))
 
 
 def lay(x0, y0, length, wide, colour, lift):
@@ -57,7 +57,7 @@ for s in range(SEAMS):
     e = np.abs(d) / wide
     band = e < 1
     grain = 0.5 + 0.5 * np.sin(d * 1.1 + 1.5 * np.sin(yy / H * 4 * np.pi + s))
-    tone = np.array((150, 108, 76), np.float32) * (0.82 + 0.26 * grain[..., None]) * (1.12 - 0.35 * e[..., None] ** 3)
+    tone = np.array((176, 134, 94), np.float32) * (0.82 + 0.26 * grain[..., None]) * (1.12 - 0.35 * e[..., None] ** 3)
     col[band] = tone[band]
     hgt[band] = (0.98 + 0.14 * np.sqrt(np.clip(1 - e ** 2, 0, 1)) + 0.02 * grain)[band]
     edge = (e >= 1) & (e < 1.5)  # the straw sinks into shade beside it

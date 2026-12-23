@@ -3,7 +3,9 @@ like two hands cupped around a flame. At the end of the way stands the homemark:
 sign cut through it and filled with amber. How people live and why it is built this way: docs/HOLDS.md.
 
 Front (-Y here, +Z in the game) faces the great lamp. The origin is on the ground in the middle of the way.
-Two kits come out: `rope`, straw with one repeating texture and shade painted per corner, and `holds`, everything else, baked.
+Every home is a kit of its own, `hold_loaf` and so on: a baked mesh, its door, and its straw, which wears the one repeating
+texture in the kit `rope`, with shade painted per corner.
+Usage: python3 tools/blender/holds.py [loaf|site ...] [--draft] [--preview=game,far,side,in,back,south,yard]   (add :lamp to a view for the great lamp's light)
 """
 import json
 import math
@@ -88,6 +90,7 @@ class Hand:
 SPAN = 1.3  # metres of rope in one repeat of the texture
 ROPES = []
 STRAW = []  # its one material
+BLOCKS = []  # places besides the hands where nobody can walk
 
 
 def rope(path, out, rad, tint, phase=0.0, sides=6, spread=112, tips=(False, False), free=0):
@@ -146,11 +149,11 @@ def rope(path, out, rad, tint, phase=0.0, sides=6, spread=112, tips=(False, Fals
 SILVER, HONEY, DAMP = Vector((1.0, 0.98, 0.95)), Vector((0.58, 0.36, 0.20)), Vector((0.46, 0.40, 0.38))
 
 
-def hood(h, upto=1.0, bare=False, share=None):
+def hood(h, upto=1.0, whole=False, fresh=False):
     """The ropes of one hand, gathered into fingers. `upto` stops part of the way up, for a home still being built."""
     rnd = random.Random(h.seed)
     n, seg = h.n, 30
-    for k in range(int(n * upto)):
+    for k in range(round(n * upto)):
         finger, place = divmod(k, h.each)
         g = 1 - ((place - (h.each - 1) / 2) / (h.each / 2)) ** 2  # 0 at the groove between fingers, 1 on its back
         reach = [0.55, 1.05, 0.35, 0.85, 0.62, 0.95][(finger + h.seed) % 6] * (0.62 + 0.38 * g) * h.b / 3  # fingertips end at different places
@@ -171,7 +174,7 @@ def hood(h, upto=1.0, bare=False, share=None):
             nn = h.norm(th, t)
             fade = 1 - 0.75 * ease(0.7, HALF, th)
             r = clamp(wide * 0.60, 0.045, 0.27)
-            path.append(h.surf(th, t) + nn * ((0.40 * g - 0.16) * fade + 0.015 * math.sin(i * 1.7 + k * 2.1)))
+            path.append(h.surf(th, t) + nn * ((0.52 * g - 0.24) * fade + 0.015 * math.sin(i * 1.7 + k * 2.1)))
             out.append(nn)
             rad.append(r)
             high.append(path[-1].z)
@@ -184,12 +187,14 @@ def hood(h, upto=1.0, bare=False, share=None):
             high.insert(0, high[0])
 
         def tint(u, i, g=g, own=own, high=tuple(high)):
-            c = HONEY.lerp(SILVER, clamp(0.1 + 1.0 * g))
+            if fresh:  # new straw is gold; rain and years make it silver
+                return tuple(clamp(x * own) for x in Vector((0.80, 0.60, 0.36)).lerp(Vector((1.0, 0.90, 0.68)), clamp(1.2 * g)))
+            c = HONEY.lerp(SILVER, clamp(1.15 * g - 0.05))
             z = high[min(i, len(high) - 1)]
             c = c.lerp(DAMP, 0.62 * (1 - ease(0.35, 1.5, z + 0.25 * math.sin(i * 0.9 + k))))
             c = c * own * (0.88 + 0.16 * ease(1.5, h.r1 + 1.2, z))
             return tuple(clamp(x) for x in c)
-        rope([h.m @ p for p in path], [h.m.to_3x3() @ o for o in out], rad, tint, rnd.random(), sides=7, tips=(True, False), free=5)
+        rope([h.m @ p for p in path], [h.m.to_3x3() @ o for o in out], rad, tint, rnd.random(), sides=9 if whole else 7, tips=(True, False), free=0 if whole else 5, spread=180 if whole else 112)
 
 
 def braid(points, outs, r=0.1, tint=(0.98, 0.93, 0.86), turns=1.5):
@@ -280,7 +285,7 @@ def mats():
       streak=(3.0, 0.35, 3.0), island=0.36, scratches=0.25, rough=0.85)
     P("slab", dark="#8a5636", mid="#b87c4c", light="#dba86c", edge="#f6d6a0", cavity="#3a1c1a", wear=1.0, wear_r=0.04, bump=0.25, ao_dist=0.25, scale=1.0, calm=0.4, scratches=0.15, rough=0.7)
     P("bark", dark="#3a2624", mid="#5a3c34", light="#7e5a4a", edge="#b08a6c", cavity="#1c1016", wear=0.6, wear_r=0.03, bump=0.7, ao_dist=0.3, scale=2.4, rough=0.95)
-    P("lime", dark="#b39a84", mid="#d6c0a4", light="#efe0c6", edge="#fff2d8", cavity="#5e4038", wear=0.3, wear_r=0.03, bump=0.18, ao_dist=0.6, scale=0.8, calm=0.45, runs=0.25, run_col="#9a7a5c", rough=0.92)
+    P("lime", dark="#94704e", mid="#bd9468", light="#dcb98a", edge="#f2dcb4", cavity="#5e4038", wear=0.3, wear_r=0.03, bump=0.18, ao_dist=0.6, scale=0.8, calm=0.45, runs=0.25, run_col="#9a7a5c", rough=0.92)
     P("stone", dark="#6c6070", mid="#968a90", light="#beb2aa", edge="#e6dac6", cavity="#2a2030", top="#8f8f5c", crisp_top=True, wear=0.9, wear_r=0.035, bump=0.5, ao_dist=0.4, scale=1.4,
       cracks=0.6, strokes=0.5, pits=0.4, island=0.24, lichen=0.35, rough=0.9)
     P("clay", dark="#8c4c38", mid="#b8724e", light="#dda27a", edge="#f6d4ac", cavity="#3a1a1c", wear=0.6, wear_r=0.03, bump=0.25, ao_dist=0.35, scale=1.3, calm=0.3, pits=0.25, rough=0.88)
@@ -341,7 +346,7 @@ def warmed(mat):
     r = t.nodes["R_emit"]
     was = r.inputs[0].links[0].from_socket
     glow = g.n("ShaderNodeAttribute", attribute_name="glow").outputs["Color"]
-    lit = g.mix(1.0, glow, t.nodes["R_color"].outputs[0], "MULTIPLY")
+    lit = g.mix(1.0, g.mix(1.0, glow, t.nodes["R_color"].outputs[0], "MULTIPLY"), (1.0, 0.50, 0.20, 1), "MULTIPLY")  # firelight on a pale wall stays the colour of fire
     g.put(r.inputs[0], g.mix(1.0, was, lit, "ADD"))
 
 
@@ -582,7 +587,7 @@ def grown(ring, d):
     return out
 
 
-def slab(name, sign, y, z, r=1.42, lean=24, seed=0, squash=0.88, fill=0.80, cut=True):
+def slab(name, sign, y, z, r=1.42, lean=24, seed=0, squash=0.88, fill=0.80, glass=True):
     """The homemark: a slice of a great maple, thick, hand-cut, its sign filled with amber. Returns board parts, amber, and where the board stands."""
     rnd = random.Random(seed)
     ph = [rnd.uniform(0, 6) for _ in range(3)]
@@ -626,12 +631,12 @@ def slab(name, sign, y, z, r=1.42, lean=24, seed=0, squash=0.88, fill=0.80, cut=
             p.use_smooth = abs(p.normal.z) < 0.98
         me.transform(m)
         return o
-    parts = [curve([out] + (loops if cut else []), 0.24, 0.03, "slab")]
+    parts = [curve([out] + loops, 0.24, 0.03, "slab")]
     parts.append(tube([m @ Vector((px * 1.012, q * 1.012, 0)) for px, q in out + out[:1]], 0.105, "bark", sides=7, subdiv=1, wobble=0.5, seed=seed, cap=False))
     for q in outer:  # a carved line follows the sign
         big = grown(q, 0.085)
-        parts.append(tube([m @ Vector((*p, 0.112)) for p in big + big[:1]], 0.022 if cut else 0.012, "maple" if cut else "soot", sides=5, subdiv=1, cap=False))
-    return parts, [curve(loops, 0.10, 0.01, "amber")] if cut else [], m
+        parts.append(tube([m @ Vector((*p, 0.112)) for p in big + big[:1]], 0.022 if glass else 0.012, "maple" if glass else "soot", sides=5, subdiv=1, cap=False))
+    return parts, [curve(loops, 0.10, 0.01, "amber")] if glass else [], m
 
 
 def grip(h, m, r, sgn, squash=0.88):
@@ -917,6 +922,237 @@ def loaf_home():
         (W.at(0.75, 0.55, 1.35), 260, 0.25), (W.at(0.75, -1.25, 1.95), 230, 0.15), (W.at(1.5, -1.6, 1.9), 150, 0.3), (Q.at(1.1, -0.75, 1.25), 140, 0.12), (Q.at(1.2, 0.7, 1.7), 90, 0.3)], (warm, quiet)
 
 
+# ------------------------------------------------------------------ a home being built
+
+STRAWY = lambda u, i: (1.0, 0.90, 0.68)
+
+
+def ladder(a, c, wide=0.5, rung=0.32):
+    """Two maple poles and rungs, from a on the ground to c."""
+    a, c = Vector(a), Vector(c)
+    d = (c - a).normalized()
+    s = d.cross(Vector((0, 0, 1))).normalized() * wide / 2
+    p = [log([a - d * 0.05 + s * k, (a + c) / 2 + s * k * 0.95, c + d * 0.35 + s * k * 0.9], [0.05, 0.045, 0.036], seed=k + 3) for k in (-1, 1)]
+    for i in range(1, int((c - a).length / rung) + 1):
+        q = a + d * rung * i
+        p.append(cyl(0.026, wide + 0.10, "plank", 6, 0.005, 1))
+        p[-1].data.transform(Matrix.Translation(q - s * 1.1) @ s.to_track_quat("Z", "Y").to_matrix().to_4x4())
+        if i % 2:
+            p += [lashing(q + s * k, d, 0.05, "linen", 2, 0.014) for k in (-1, 1)]
+    return p
+
+
+def drum(r=0.62, wide=0.7):
+    """The village's evenings: every length of rope its people have twisted, wound on one drum and waiting."""
+    p = []
+    for y in (-wide / 2 - 0.05, wide / 2 + 0.05):
+        for k in range(3):
+            w = r * 0.66
+            p.append(b((w - 0.015, 0.06, 2 * r * (1.0 if k == 1 else 0.80)), "plank", ((k - 1) * w, y, r + 0.18 - r * (1.0 if k == 1 else 0.80)), bevel=0.02))
+        p.append(tube([(r * 0.98 * math.cos(a), y, r + 0.18 + r * 0.98 * math.sin(a)) for a in (TAU * i / 20 for i in range(21))], 0.05, "maple", sides=6, subdiv=1, cap=False))
+        for x in (-1, 1):
+            p.append(log([(x * r * 0.95, y * 1.22, 0), (x * 0.05, y * 1.22, r + 0.26)], 0.055, seed=x + 2))
+    p.append(cyl(0.055, wide * 1.5, "maple", 8, 0.01, 1, loc=(0, wide * 0.75, r + 0.18), rot=(90, 0, 0)))
+    p.append(tube([(0, -wide * 0.75, r + 0.18), (0.02, -wide * 0.92, r + 0.18), (0.36, -wide * 0.92, r + 0.10), (0.38, -wide * 1.15, r + 0.10)], 0.028, "iron", sides=6, subdiv=1))
+    return p
+
+
+def coiled(at, turn, r=0.44, wide=0.62, thick=0.082, rounds=7):
+    """The rope on that drum."""
+    m = Matrix.Translation(at) @ Matrix.Rotation(math.radians(turn), 4, "Z")
+    P, O = [], []
+    for i in range(rounds * 14 + 1):
+        a, y = TAU * i / 14, (i / (rounds * 14) - 0.5) * (wide - thick)
+        q = Vector((math.cos(a), 0, math.sin(a)))
+        P.append(m @ (q * r + Vector((0, y, 0.80))))
+        O.append(m.to_3x3() @ q)
+    rope(P, O, [thick] * len(P), STRAWY, sides=6, spread=120, tips=(True, True))
+
+
+def stook(at, n=5, seed=0):
+    """Bundles of golden grass set up to dry, leaning on each other, each tied about its waist."""
+    p, rnd = [], random.Random(seed)
+    for k in range(n):
+        a = TAU * k / n + rnd.uniform(-0.2, 0.2)
+        d, s = Vector((math.cos(a), math.sin(a), 0)), rnd.uniform(0.92, 1.1)
+        P = [Vector(at) + d * (0.46 - 0.36 * z) * s + Vector((0, 0, z * s)) for z in (0, 0.3, 0.72, 0.95, 1.18, 1.34)]
+        rope(P, [d] * 6, [0.20 * s, 0.16 * s, 0.095 * s, 0.14 * s, 0.17 * s, 0.10 * s], lambda u, i, w=rnd.uniform(0.88, 1.05): (w, 0.90 * w, 0.72 * w), rnd.random(), sides=9, spread=180, tips=(False, True))
+        p.append(lashing(P[2], P[3] - P[1], 0.098 * s, "wool", 3, 0.018))
+    return p
+
+
+def trough():
+    """Maple is steamed here until it bends: a long box over a fire, the boiler a tank from an old machine. Lies along Y."""
+    p = []
+    for y in (-1.25, 0, 1.25):
+        p += [chisel((0.36, 0.30, 0.44), "stone", 640 + int(y * 4) + k, cuts=5, depth=(0.86, 0.97), bevel=0.05, loc=(k * 0.27, y, -0.03)) for k in (-1, 1)]
+        p.append(b((0.86, 0.12, 0.09), "maple", (0, y, 0.41), bevel=0.02))
+    for x in (-0.25, 0.25):
+        p.append(b((0.06, 3.5, 0.40), "plank", (x, 0, 0.50), bevel=0.015))
+    p.append(b((0.46, 3.44, 0.05), "plank", (0, 0, 0.50), bevel=0.01))
+    for i in range(5):  # lids; one stands open, and the ribs' ends look out
+        if i == 1:
+            p.append(b((0.60, 0.66, 0.045), "plank", (0.42, -1.38 + i * 0.69, 0.62), (0, 68, 4), bevel=0.012))
+            continue
+        p.append(b((0.62, 0.67, 0.05), "plank", (0, -1.38 + i * 0.69, 0.90), (0, 0, (-1) ** i * 1.2), bevel=0.012))
+        p.append(b((0.10, 0.30, 0.05), "maple", (0, -1.38 + i * 0.69, 0.95), bevel=0.012))
+    for k, x in enumerate((-0.12, 0.02, 0.14)):
+        p.append(log([(x, -1.1, 0.64 + k * 0.05), (x, -2.35 - k * 0.12, 0.66 + k * 0.05)], 0.05, seed=k))
+    # boiler
+    p += [cyl(0.34, 0.75, "red", 16, 0.05, 2, loc=(0, 2.35, 0.36)), cyl(0.37, 0.07, "red", 16, 0.015, 1, loc=(0, 2.35, 0.55)), cyl(0.37, 0.07, "red", 16, 0.015, 1, loc=(0, 2.35, 0.92)), lathe([(0.34, 0), (0.28, 0.12), (0.10, 0.18), (0.09, 0.26), (0.02, 0.28)], "copper", sides=14, loc=(0, 2.35, 1.11))]
+    p.append(tube([(0, 2.05, 0.95), (0, 1.9, 1.0), (0, 1.78, 0.9), (0, 1.70, 0.72)], 0.055, "copper", sides=8))
+    p += [chisel((0.32, 0.24, 0.38), "stone", 660 + k, cuts=5, depth=(0.86, 0.97), bevel=0.04, loc=(0.42 * math.cos(a), 2.35 + 0.42 * math.sin(a), -0.03), rot=(0, 0, math.degrees(a) + 90)) for k, a in enumerate((0.3, 1.5, 2.6, 3.7, 5.2))]
+    p += [ball(0.10, "fire", (0.10 * math.cos(k * 2.1), 2.35 + 0.10 * math.sin(k * 2.1), 0.14), (1, 1, 1.5), 7, 5) for k in range(3)]
+    return p
+
+
+def needle(at, d, up=(0, 0, 1)):
+    """An arm long, of maple, its eye and tip dark from years of hands."""
+    d = Vector(d).normalized()
+    at = Vector(at)
+    return [tube([at, at + d * 0.12, at + d * 0.45, at + d * 0.62, at + d * 0.75], [0.028, 0.045, 0.036, 0.026, 0.006], "slab", sides=6, subdiv=2)]
+
+
+def paddle(at, turn, lean=70):
+    p = [b((0.24, 0.06, 0.36), "plank", (0, 0, 0), bevel=0.025, seg=2), cyl(0.03, 0.36, "maple", 7, 0.008, 1, loc=(0, 0, -0.34))]
+    for o in p:
+        xf(o, (0, 0, 0.36))
+        xf(o, (0, 0, 0), (90 - lean, 0, 0))
+        xf(o, at, (0, 0, turn))
+    return p
+
+
+def turned_over(obs, hands):
+    """The same home with its hands the other way round."""
+    m = Matrix.Diagonal((-1, 1, 1, 1))
+    for o in obs:
+        o.data.transform(m)
+        o.data.flip_normals()
+    for h in hands:
+        h.m, h.side = m @ h.m, -h.side
+    BLOCKS[:] = [(-x, y) for x, y in BLOCKS]
+
+
+def site_home():
+    """The house nobody will say who it is for. Its board has a plain hole where the sign belongs; the quiet hand is half roped, the warm one
+    is still bare ribs. Here everything people do to raise a home can be seen at once."""
+    warm = Hand(1, 2.5, 2.9, 36, 2.9, 2.6, 3.0, 1.05, 1.8, 84, skew=0.25, fingers=4, each=3, seed=5)
+    quiet = Hand(-1, 2.5, 2.7, 27, 2.4, 2.1, 2.4, 0.95, 1.3, 78, skew=0.2, foot=0.40, fingers=3, each=3, seed=12)
+    p = []
+    hood(warm, 2 / 12, whole=True, fresh=True)
+    hood(quiet, 5 / 9, whole=True, fresh=True)
+    for h in (warm, quiet):
+        p += plinth(h, h.seed)
+    p += [o for i, o in enumerate(boards(quiet, 0.02)) if i % 7 != 3]
+    p += boards(warm, 0.02)[:7]
+    bearers = [warm.at(x, y, 0.22) for x in (0.4, 1.4, 2.3) for y in (-2.4 + x * 0.3, 2.3 - x * 0.35)]
+    p += [log(bearers[i:i + 2], 0.10, seed=i) for i in (0, 2, 4)]
+    p += ribs(warm, (-1.08, -0.70, -0.30, 0.10, 0.50, 0.90, 1.22), tips=0.35, r=0.085)
+    p += ribs(quiet, (-0.95, -0.42, 0.12, 0.66, 1.1), tips=0.35, r=0.075)
+    for h, ts in ((warm, (0.36, 0.62, 0.90)), (quiet, (0.72, 0.93))):  # withies hold the ribs apart until the ropes do
+        for t in ts:
+            ends = (-1.2, 1.3)
+            P = [h.on(ends[0] + (ends[1] - ends[0]) * i / 12, t, -0.15) for i in range(13)]
+            p.append(tube(P, 0.034, "bark", sides=5, subdiv=2, wobble=0.1, seed=3))
+            for th in ((-1.08, -0.70, -0.30, 0.10, 0.50, 0.90) if h is warm else (-0.95, -0.42, 0.12, 0.66, 1.1)):
+                p.append(lashing(h.on(th, t, -0.19), h.on(th, t + 0.04) - h.on(th, t - 0.04), 0.095, "linen", 2, 0.02))
+    bp, _, m = slab("board", "unfinished", 3.15, 1.98, seed=6, fill=0.62, glass=False)
+    p += bp + grip(warm, m, 1.42, 1) + grip(quiet, m, 1.42, -1)
+    # both rib-hands are propped while the ropes are still missing
+    for y in (-1.7, 0.6):
+        top = warm.on(-0.62 if y < 0 else 0.22, 0.97, -0.3)
+        p.append(log([(top.x - 0.2, top.y, 0), top], [0.085, 0.07], seed=int(y * 3)))
+        p.append(lashing(top - Vector((0, 0, 0.1)), (0, 0, 1), 0.075, "wool", 4))
+    # platform on trestles inside the warm hand
+    P0 = warm.at(1.05, -0.2)
+    t0 = warm.turn() + 90
+    plat = []
+    for x in (-1.05, 1.05):
+        for y in (-1, 1):
+            plat.append(log([(x, y * 0.48, 0), (x, y * 0.20, 1.62)], 0.055, seed=y + 4))
+        plat += [log([(x, -0.42, 1.52), (x, 0.42, 1.52)], 0.055, seed=2), log([(x, -0.38, 0.55), (x, 0.38, 0.55)], 0.035, seed=5)]
+        plat += [lashing((x, y * 0.22, 1.52), (0, 0, 1), 0.07, "linen", 3) for y in (-1, 1)]
+    plat += [b((3.1, 0.27, 0.06), "plank", (0.06 * k, (k - 1) * 0.29, 1.58), (0, 0, k - 1), bevel=0.015) for k in range(3)]
+    plat += [xf(o, (0.95, 0.05, 1.64)) for o in basket("leafy", 4, 0.8)[:3]]
+    for o in plat:
+        o.data.transform(Matrix.Translation((P0.x, P0.y, warm.foot - 0.06)) @ Matrix.Rotation(math.radians(t0 + 90), 4, "Z"))
+    p += plat
+    foot = warm.at(-0.75, 1.35, 0)
+    p += ladder(foot, warm.at(0.35, 0.75, warm.foot + 1.62))
+    # the seat a roper hangs in, let down on two cords from the rib tips
+    hung = -0.42
+    c = quiet.on(hung, 0.44, 0.62)
+    along = (quiet.on(hung + 0.2, 0.44) - quiet.on(hung - 0.2, 0.44)).normalized()
+    outw = quiet.m.to_3x3() @ quiet.norm(hung, 0.44)
+    outw.z = 0
+    outw.normalize()
+    seat = b((0.78, 0.32, 0.055), "plank", (0, 0, 0), bevel=0.02)
+    seat.data.transform(Matrix((along, -outw, (0, 0, 1))).transposed().to_4x4())
+    seat.data.transform(Matrix.Translation(c))
+    p.append(seat)
+    for k, q in ((-1, hung - 0.12), (1, hung + 0.12)):
+        a = c + along * 0.34 * k
+        over = quiet.on(q, 0.80, 0.05)
+        p.append(tube([a - Vector((0, 0, 0.04)), a + Vector((0, 0, 0.7)), over + outw * 0.12, over, quiet.on(q, 0.96, -0.2)], 0.021, "linen", sides=5, subdiv=3))
+    # the course being sewn: it leaves the wall, runs through the ring and back to the drum
+    t = 5.5 / 9
+    run = [quiet.on(-1.25 + (0.62 + 1.25) * i / 14, t, 0.02) for i in range(15)]
+    outs = [quiet.m.to_3x3() @ quiet.norm(-1.25 + (0.62 + 1.25) * i / 14, t) for i in range(15)]
+    ring, dr = Vector((-6.05, 2.05, 1.72)), Vector((-6.9, -0.35, 0))
+    off = run[-1]
+    hangs = [off.lerp(ring, k / 7) - Vector((0, 0, 1.1 * math.sin(math.pi * k / 7) ** 1.0 * 0.45)) for k in range(1, 7)]
+    end = dr + Vector((0.0, 0.40, 1.22))
+    hangs += [ring] + [ring.lerp(end, k / 6) - Vector((0, 0, 0.42 * math.sin(math.pi * k / 6))) for k in range(1, 7)]
+    path = run + hangs
+    rope(path, outs + [Vector((0, 0, 1))] * len(hangs), [0.19] * 13 + [0.15, 0.12] + [0.088] * len(hangs), STRAWY, sides=8, spread=180, tips=(True, True))
+    p += needle(quiet.on(-0.30, t - 0.01, 0.20), quiet.m.to_3x3() @ Vector((0.45, 0.35, 0.75)))
+    # three poles carry a ring from an old machine; rope pulled through it is always the same girth
+    for k in range(3):
+        a = TAU * k / 3 + 0.5
+        p.append(log([(ring.x + 0.72 * math.cos(a), ring.y + 0.72 * math.sin(a), 0), (ring.x - 0.10 * math.cos(a), ring.y - 0.10 * math.sin(a), 2.42)], [0.055, 0.042], seed=k + 20))
+    p.append(lashing((ring.x, ring.y, 2.15), (0, 0, 1), 0.12, "wool", 5))
+    way = (end - hangs[5])
+    way.z = 0
+    q = way.to_track_quat("Z", "Y").to_matrix().to_4x4()
+    band = tube([(0.17 * math.cos(a), 0.17 * math.sin(a), 0) for a in (TAU * i / 18 for i in range(19))], 0.055, "red", sides=8, subdiv=1, cap=False)
+    bolts = [ball(0.032, "iron", (0.225 * math.cos(a), 0.225 * math.sin(a), 0), u=6, v=4) for a in (TAU * i / 6 for i in range(6))]
+    for o in [band] + bolts:
+        o.data.transform(Matrix.Translation(ring) @ q)
+        p.append(o)
+    p.append(tube([ring + Vector((0, 0, 0.20)), (ring.x, ring.y, 2.12)], 0.018, "iron", sides=5, subdiv=1))
+    turn = math.degrees(math.atan2(way.y, way.x))
+    p += [xf(o, dr, (0, 0, turn)) for o in drum()]
+    coiled(dr, turn)
+    # steam box with the boiler, in front of the quiet hand
+    p += [xf(o, (-5.35, -3.7, 0), (0, 0, 62)) for o in trough()]
+    # a rib just out of the steam, clamped to a row of pegs until it keeps its curve
+    A = Vector((3.4, -5.0, 0))
+    bend = [A + Vector((1.9 * math.cos(a) - 1.2, 1.35 * math.sin(a), 0.16)) for a in (math.radians(8 + 150 * i / 10) for i in range(11))]
+    p.append(tube([bend[0] - Vector((-0.05, 0.6, 0))] + bend, 0.07, "maple", sides=7, subdiv=2))
+    for i in (0, 2, 4, 6, 8, 10):
+        c = bend[i] + (A + Vector((-1.2, 0, 0.16)) - bend[i]).normalized() * 0.13
+        p.append(log([(c.x, c.y, -0.1), (c.x, c.y, 0.42)], 0.045, "bark", sides=6, seed=i))
+    # stone waiting for the warm hand's foot, straw, a length of knotted cord pegged out along the way
+    for i, (x, y, z, s) in enumerate(((4.9, -3.6, 0, 1), (5.35, -3.15, 0, 0.9), (4.75, -3.0, 0, 0.8), (5.05, -3.3, 0.34, 0.8), (1.0, -4.3, 0, 0.7))):
+        p.append(chisel((0.66 * s, 0.5 * s, 0.38 * s), "stone", 700 + i, cuts=6, depth=(0.82, 0.96), bevel=0.05, loc=(x, y, z - 0.04), rot=(0, 0, i * 47)))
+    p += stook((-4.75, 3.35, 0), 5, 1) + stook((-5.75, 4.05, 0), 4, 2)
+    knots = [Vector((-0.95, 1.9 - 0.62 * i, 0.30)) for i in range(9)]
+    p.append(tube(knots, 0.014, "linen", sides=4, subdiv=1))
+    p += [ball(0.042, "wool", k, u=6, v=4) for k in knots]
+    p += [log([(k.x, k.y, -0.05), (k.x, k.y, 0.42)], 0.035, "bark", sides=5, seed=2) for k in (knots[0], knots[-1])]
+    p += paddle(quiet.on(-0.15, 0.02, 0.62) * 1.0 * Vector((1, 1, 0)), 150, 72)
+    # chocks and shavings where the board was trimmed
+    rnd = random.Random(4)
+    for k in range(12):
+        p.append(tube([(1.3 + rnd.uniform(-0.9, 1.0), -3.3 + rnd.uniform(-0.6, 0.6), 0.03) for _ in range(1)] * 1 + [(1.3 + rnd.uniform(-0.9, 1.0), -3.3 + rnd.uniform(-0.6, 0.6), 0.05)], 0.018, "slab", sides=4, subdiv=1) if k < 5 else ball(0.05, "slab", (1.3 + rnd.uniform(-1, 1), -3.3 + rnd.uniform(-0.7, 0.7), 0.02), (1.4, 0.7, 0.3), 6, 4))
+    p += [cyl(0.24, 0.5, "bark", 12, 0.03, 1, loc=(1.6, -3.5, 0)), cyl(0.215, 0.012, "slab", 12, 0, 0, loc=(1.6, -3.5, 0.5))]
+    adze = [cyl(0.022, 0.62, "maple", 6, 0.005, 1, loc=(0, 0, 0)), b((0.20, 0.05, 0.07), "iron", (0.05, 0, 0.55), bevel=0.01)]
+    p += [xf(o, (1.62, -3.45, 0.50), (0, 14, 40)) for o in adze]
+    BLOCKS.extend([(-6.9, -0.35), (-6.05, 2.05), (-4.75, 3.35), (-5.75, 4.05), (-7.2, -2.7), (-6.6, -3.0), (-6.0, -3.35), (-5.35, -3.7), (-4.7, -4.05), (-4.1, -4.4), (-7.5, -2.55), (3.4, -4.4), (2.2, -3.7), (1.1, -4.4), (4.95, -3.3), (1.6, -3.5)])
+    turned_over(p + ROPES, (warm, quiet))
+    return {"site": p}, {}, [], (warm, quiet)
+
+
 # ------------------------------------------------------------------ light and shade worked out per corner
 
 def hearths(spots):
@@ -977,7 +1213,7 @@ def shade_ropes(objs):
         t[:, :3] *= deep + (1 - deep) * k ** 0.9
         s = me.color_attributes.new("shade", "FLOAT_COLOR", "POINT")
         s.data.foreach_set("color", t.ravel())
-        for x in [x for x in ("ao", "tint", "inner") if x in me.color_attributes]:
+        for x in [x for x in ("ao", "tint") if x in me.color_attributes]:
             me.color_attributes.remove(me.color_attributes[x])
         me.color_attributes.active_color = me.color_attributes["shade"]
         me.color_attributes.render_color_index = 0
@@ -1052,8 +1288,17 @@ def game_view(at=(0, 0, 0.8), zoom=1.0):
     return (at[0], at[1] - math.cos(p) * d, at[2] + math.sin(p) * d), at
 
 
+HOMES = {"loaf": loaf_home, "site": site_home}
+
+
 def main():
     draft, prev = args()
+    named = [a for a in sys.argv[1:] if a in HOMES]
+    if len(named) != 1:  # one after another, each in a fresh Blender
+        for n in named or HOMES:
+            subprocess.run([sys.executable, __file__, n] + [a for a in sys.argv[1:] if a.startswith("-")], check=True)
+        return
+    name = named[0]
     reset()
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run([sys.executable, os.path.join(ROOT, "tools", "textures", "make_rope.py"), tmp], check=True)
@@ -1061,7 +1306,7 @@ def main():
         for im in bpy.data.images:
             im.pack()
     mats()
-    parts, spots, fires, hands = loaf_home()
+    parts, spots, fires, hands = HOMES[name]()
     tally = {}
     for ps in parts.values():
         for o in ps:
@@ -1074,14 +1319,14 @@ def main():
         objs[n].location = at
         objs[n].rotation_euler = (0, 0, math.radians(turn))
     bpy.context.view_layer.update()
-    straw = group("loaf_rope", ROPES)
+    straw = group(f"{name}_rope", ROPES)
     if prev:
         shade_ropes([straw])
-        views = {"game": game_view((0, 0.6, 1.2), 0.62), "far": game_view((0, 0, 0.8), 1), "side": ((-9, -10, 3.2), (0.2, 0.6, 1.9)), "in": ((-2.6, -5.8, 3.4), (2.6, 0.4, 1.5)), "back": ((5, 13, 6), (0, 0.5, 1.6))}
+        views = {"game": game_view((0, 0.6, 1.2), 0.62), "far": game_view((0, 0, 0.8), 1), "side": ((-9, -10, 3.2), (0.2, 0.6, 1.9)), "in": ((-2.6, -5.8, 3.4), (2.6, 0.4, 1.5)), "back": ((5, 13, 6), (0, 0.5, 1.6)), "east": ((19, -10.5, 24.5), (0, 0, 0.8)), "south": ((-14.5, 17.5, 24), (-1.6, -0.2, 0.8)), "yard": ((-10.5, 9.5, 6.5), (-3.4, 0, 1.1))}
         for v in prev.split(","):
             n, _, light = v.partition(":")
             cam, at = views[n]
-            look(f"/tmp/w/hold_{n}{light}.jpg", cam, at, fov=27 if n in ("game", "far") else 38, lamp=light == "lamp", spp=10)
+            look(f"/tmp/w/{name}_{n}{light}.jpg", cam, at, fov=27 if n in ("game", "far") else 38, lamp=light == "lamp", spp=10)
 
         return
 
@@ -1093,25 +1338,46 @@ def main():
         mat.node_tree.nodes["BAKE_DIFF"].inputs["Color"].default_value = (0.8, 0.8, 0.8, 1)
     lights = hearths(fires)
     bpy.context.scene.cycles.max_bounces = 4
+    if not lights:  # nobody lives here yet
+        lights = hearths([((0, 0, -50), 0.001, 0.1)])
     corners(everything, "glow", "DIFFUSE", 8 if draft else 64, pass_filter={"DIRECT", "INDIRECT"})
-    corners([straw], "inner", "DIFFUSE", 4 if draft else 32, pass_filter={"DIRECT", "INDIRECT"})
     for l in lights:
         bpy.data.objects.remove(l)
     shade_ropes([straw])
-    bake("holds", everything, res=2048, spp=10, emissive=True, margin=0.002, draft=draft)
+    plain = bpy.data.materials.new("straw")  # goes out without its picture, which is the same for every home
+    plain.use_nodes = True
+    plain.node_tree.links.new(plain.node_tree.nodes["Principled BSDF"].inputs["Base Color"], plain.node_tree.nodes.new("ShaderNodeVertexColor").outputs[0])
+
+    def with_straw(objs):
+        straw.data.materials.clear()
+        straw.data.materials.append(plain)
+        straw.select_set(True)
+    bake(f"hold_{name}", everything, res=2048, spp=10, emissive=True, margin=0.002, draft=draft, settle=with_straw)
+    print("of rope:", sum(len(q.vertices) - 2 for q in straw.data.polygons), "tris")
+    # the picture itself, on one short piece
+    ROPES.clear()
+    bit = rope([Vector((0, 0, 0)), Vector((0, 0, 1))], [Vector((0, -1, 0))] * 2, [0.1] * 2, STRAWY, sides=3)
+    bit.data.color_attributes[0].name = "shade"
+    bit.name = bit.data.name = "bit"
     bpy.ops.object.select_all(action="DESELECT")
-    straw.select_set(True)
-    out = os.path.join(OUT, "rope.glb")
-    bpy.ops.export_scene.gltf(filepath=out, use_selection=True, export_image_format="WEBP", export_image_quality=86, export_yup=True, export_apply=False, export_animations=False)
-    print("exported rope:", sum(len(p.vertices) - 2 for p in straw.data.polygons), "tris,", os.path.getsize(out) // 1024, "KB")
-    c, d = hands[0].at(0.06, -1.42, 0.885), hands[0].m.to_3x3() @ Vector((0, 1, 0))
-    print("sill at", [round(c.x, 3), round(c.z, 3), round(-c.y, 3)], "turned", round(math.atan2(d.y, d.x), 4))
-    for h in hands:  # circles that keep people out, in the game's axes
+    bit.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "rope.glb"), use_selection=True, export_image_format="WEBP", export_image_quality=86, export_yup=True, export_apply=False, export_animations=False)
+    # what the game must know of it, in the game's axes
+    path = os.path.join(ROOT, "src", "maps", "town", "holds.json")
+    known = json.load(open(path)) if os.path.exists(path) else {}
+    solid = [(x, -y) for x, y in BLOCKS]
+    for h in hands:  # circles that keep people out
         ring = resample([h.m @ Vector((*(h.surf(-HALF * 0.93 + 2 * HALF * 0.93 * i / 40, 0.02) - Vector((0.12, 0, 0))).xy, 0)) for i in range(41)], 0.62)
         front = [h.at(0.42, y) for y in [-h.b * 0.8 + h.b * 1.6 * i / 7 for i in range(8)]]
-        print("solid", [[round(p.x, 2), round(-p.y, 2)] for p in ring + front])
+        solid += [(q.x, -q.y) for q in ring + front]
+    known[name] = {"solid": [[round(x, 2), round(z, 2)] for x, z in solid]}
     for n, (at, turn) in spots.items():
-        print(n, "hangs at", [round(at.x, 3), round(at.z, 3), round(-at.y, 3)], "turned", round(math.radians(turn), 4))
+        known[name][n.split("_")[1]] = {"at": [round(at.x, 3), round(at.z, 3), round(-at.y, 3)], "ry": round(math.radians(turn), 4)}
+    if name == "loaf":
+        c, d = hands[0].at(0.06, -1.42, 0.885), hands[0].m.to_3x3() @ Vector((0, 1, 0))
+        known[name]["sill"] = {"at": [round(c.x, 3), round(c.z, 3), round(-c.y, 3)], "ry": round(math.atan2(d.y, d.x), 4)}
+    with open(path, "w") as f:
+        f.write("{\n" + ",\n".join(f' "{k}": {json.dumps(v)}' for k, v in known.items()) + "\n}\n")
 
 
 if __name__ == "__main__":

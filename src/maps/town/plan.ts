@@ -46,7 +46,7 @@ export const WAY = 2.5, PICTURE = 7;
 /** `a`: degrees from east over north, seen from the lamp. `r`: metres from it. */
 const hold = (id: string, a: number, r: number, w: number, d: number, warm: 1 | -1): Hold => { const q = (a * Math.PI) / 180, x = r * Math.cos(q), z = -r * Math.sin(q); return { id, x, z, ry: Math.atan2(-x, -z), w, d, warm }; };
 export const HOLDS: Hold[] = [
-  hold('loaf', 97, 13, 9, 7, 1), hold('kettle', 147, 16, 12, 8, 1), hold('foxes', 28, 13.5, 9, 7, -1), hold('unfinished', 230, 14.5, 9, 7, -1), hold('hare', 305, 15.5, 8, 7, 1),
+  hold('loaf', 97, 13, 9, 7, 1), hold('kettle', 147, 16, 12, 8, 1), hold('foxes', 230, 14.5, 9, 7, 1), hold('unfinished', 28, 14.5, 9, 7, -1), hold('hare', 305, 15.5, 8, 7, -1),
 ];
 export const home = (id: string) => HOLDS.find((h) => h.id === id)!;
 
@@ -56,9 +56,13 @@ export function at(h: { x: number; z: number; ry: number }, x: number, z: number
   return [h.x + x * c + z * s, h.z - x * s + z * c];
 }
 
+/** Where the unfinished house is made: the steam box, the ring for the rope and its drum. */
+export const YARD = (() => { const h = home('unfinished'), [x, z] = at(h, 5.7, 0.4); return { x, z, ry: h.ry, w: 5, d: 9 }; })();
+
 /** How bare people have trodden the ground, 0 to 1: about their homes, on the way to the door, and behind, where everybody comes to see whose sign lies there. */
 export function trodden(x: number, z: number): number {
-  let k = 0;
+  const inYard = (() => { const c = Math.cos(YARD.ry), s = Math.sin(YARD.ry), dx = x - YARD.x, dz = z - YARD.z; return Math.hypot((dx * c - dz * s) / 3.6, (dx * s + dz * c) / 5.6); })();
+  let k = smooth(1.2, 0.75, inYard);
   for (const h of HOLDS) {
     const c = Math.cos(h.ry), s = Math.sin(h.ry), dx = x - h.x, dz = z - h.z, across = dx * c - dz * s, along = dx * s + dz * c;
     if (Math.hypot(across, along) > 15) continue;
@@ -115,7 +119,7 @@ export const LAYOUT: Layout = {
 
 /** Real lights: by the inn's porch, over the anvil and at the storehouse. */
 export const LAMPS: Lamp[] = [[4.6, -9.6, 2.6], [19.8, 11.6, 0.4], [-20.2, 10.8, 2.7]];
-export const LANTERNS: Lamp[] = [[3.5, 14.6, 2.7], [-3.5, 24, 0.3], [3.5, 25.6, 2.8], [-3.6, 28.6, 0.4], [5.6, -18.6, 0.2], [12.2, -21.6, 2.9], [-17.8, 1.4, 2.5], [-21.4, -6.4, 3.4], [16.4, -0.9, 0.4], [25.4, -3.6, 0.3], [27.8, 9.4, 2.6]];
+export const LANTERNS: Lamp[] = [[3.5, 14.6, 2.7], [-3.5, 24, 0.3], [3.5, 25.6, 2.8], [-3.6, 28.6, 0.4], [5.6, -18.6, 0.2], [12.2, -21.6, 2.9], [-17.8, 1.4, 2.5], [-21.4, -6.4, 3.4], [18.9, -0.5, 0.4], [25.4, -3.6, 0.3], [27.8, 9.4, 2.6]];
 /** How far the light hangs from the foot of a street lamp, sideways and up. */
 export const LAMP_REACH: [number, number] = [0.62, 2.18];
 

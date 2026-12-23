@@ -39,6 +39,8 @@ const sky = (() => {
   return { ...plan, day: plan.day?.map((d) => ({ ...d, mood: d.mood === mood ? mood : { ...d.mood, sunDir: [d.mood.sunDir[0], d.mood.sunDir[1], Math.abs(d.mood.sunDir[2]) + 0.24] as Mood['sunDir'] } })) };
 })();
 
+const HOLD = { ground: 0.12, rim: 0.3, tall: true, hearth: true };
+
 let clock = 0;
 /** Hearthwick: the first village, dark until its great lamp burns, and from then on the place everybody comes back to. */
 export const town: MapDef = {
@@ -48,7 +50,7 @@ export const town: MapDef = {
   lamps: LAMPS, lanterns: LANTERNS, lampReach: LAMP_REACH, fires: [[FIRE.x, 0.7, FIRE.z]], pools: SUN_POOLS, ground,
   mood, sky, edgeFrom: [0.66, 0.42, -0.62], village: VILLAGE, haunts: HAUNTS,
   skin: {
-    own: { holds: { ground: 0.12, rim: 0.3, tall: true, hearth: true }, rope: { ground: 0.1, rim: 0.35, tall: true }, town: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, homes: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, market: { ground: 0.12, rim: 0.4, hearth: true }, supper: { ground: 0.1, rim: 0.4, hearth: true } },
+    own: { hold_loaf: HOLD, hold_site: HOLD, rope: { ground: 0.1, rim: 0.35, tall: true }, town: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, homes: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, market: { ground: 0.12, rim: 0.4, hearth: true }, supper: { ground: 0.1, rim: 0.4, hearth: true } },
     dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR) },
   },
   build: (A) => [
