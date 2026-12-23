@@ -65,7 +65,8 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/loot/gear.ts` | What the hero wears and carries, melting and strengthening, saved between visits |
 | `src/loot/loot.ts` | Drops: chances by foe, luck that builds up, names on approach, pickup. Anything can call `loot.drop(at, { best: 'rare' })` |
 | `src/loot/look.ts` | How gear looks on the ground, on the hero (blade, cape dye, plate tint) and as a picture |
-| `src/ui/gearscreen.ts` | The gear screen: compare, wear, melt, strengthen |
+| `src/loot/compare.ts`, `tidy.ts` | Whether an item is better for the hero, and the bag's order and what in it can go |
+| `src/ui/gearscreen.ts` | The gear screen: compare, try on, wear, melt one or several, sort, strengthen |
 | `src/game/save.ts` | Saved progress, one named section per part of the game |
 | `src/game/stats.ts` | The hero's numbers: base values plus named bonuses from gear and upgrades |
 | `src/game/ground.ts` | Walking: standing height, and moving around props, bodies and the cliff edge |
@@ -104,6 +105,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/fight.mjs` | Plays and photographs fights with a scripted hero, or prints how they went |
 | `tools/boss.mjs`, `bossbot.mjs` | Contact sheets of each boss move, and a test player that fights it many times and prints how it went |
 | `tools/gamepad.mjs` | Checks controller support with a simulated controller |
+| `tools/gear.mjs` | The gear screen with a full bag, in several states and sizes |
 | `tools/arms.mjs` | Each item held, shouldered and lying under its loot beam |
 | `tools/film.mjs` | Films a short scripted run, combo, spin and dodge to an mp4 |
 
