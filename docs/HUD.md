@@ -8,7 +8,7 @@
 | Below 30% health | Red screen edges | The player watches the hero, not the bar |
 | After an enemy is hurt | A thin bar over that enemy, gone when it dies or recovers | Shows whether to press on or back off |
 | During a boss fight | Its name and one slim bar at the top, with a notch where the fight changes; its few spoken lines | Shows how far the fight has come and when to expect something new |
-| Until the player has done it once | One control: to walk, to attack when hunted, to dodge at the first warning (`src/ui/helpline.ts`) | Teaches at the moment it helps, and never again |
+| Until the player has done it once | One control: to walk, to attack when hunted, to dodge at a warning once attacking was taught (`src/ui/helpline.ts`) | Teaches at the moment it helps, and never again |
 | When loot drops | A light beam in the rarity colour, and its name on approach | Loot is the reward, so the world announces it |
 | At the start, and on first reaching a place | One short story line, low on the screen, once ever | Says why the journey matters without stopping play |
 | Near someone friendly | A speech bubble over their head, with their name | Talk happens in the world; nothing stops, and walking away ends it |
