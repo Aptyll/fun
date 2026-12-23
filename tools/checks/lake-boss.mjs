@@ -64,7 +64,7 @@ export default {
     hero.health.heal(1000);
     if (!sheepRun(40, () => b.lying)) return `It never lay down (${b.state})`;
     delete b.tell;
-    if (told !== 1) return `The end was told ${told} times, and the way on waits for it`;
+    if (told !== 1) return `The end was told ${told} times`;
     if (hero.health.ratio < 1) return 'It hurt the hero after being freed';
     const got = fun.loot.loot.lying.map((l) => l.item.rarity);
     fun.loot.leave(); fun.loot.gear.reset(); // the checks after this one start without gear

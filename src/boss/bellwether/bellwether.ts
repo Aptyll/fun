@@ -509,7 +509,7 @@ export class Bellwether extends Boss<ClipName> {
     else if (this.state === 'run') this.race(dt);
     else if (this.state === 'leave' || this.settling) {
       this.roam += dt;
-      if (this.settling && this.roam > 9) { this.pos.x = damp(this.pos.x, home.x, 3, dt); this.pos.z = damp(this.pos.z, home.z, 3, dt); } // whatever kept it: the way on opens only once it lies down
+      if (this.settling && this.roam > 9) { this.pos.x = damp(this.pos.x, home.x, 3, dt); this.pos.z = damp(this.pos.z, home.z, 3, dt); } // whatever kept it, it gets there
       if (Math.hypot(this.pos.x - home.x, this.pos.z - home.z) > 0.25) { this.walk(dt, home, 2.8); this.turn(dt, home, 2.8); if (this.settling) this.nudge(dt); }
       else {
         this.vel.set(0, 0, 0);

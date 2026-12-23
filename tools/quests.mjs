@@ -79,7 +79,7 @@ const PLAYS = {
     await walk([-20, 1.0], [ax - 0.6, az + 2.2]);
     await press(); await go(0.3);
     const first = await bubble(), hint = [first, ...await listen()];
-    ok('the bell-ringer tells of the sheep', hint.length === 2 && /sheep/.test(hint[0]) && /way on/.test(hint[1]), hint);
+    ok('the bell-ringer tells of the sheep', hint.length === 2 && /sheep/.test(hint[0]) && /waiting/.test(hint[1]), hint);
     await press(); await press(); await go(0.3); await picture('10-sheep', 0.7);
   },
   async moonwater() {

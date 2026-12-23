@@ -39,8 +39,8 @@ const LINES = {
   ],
   thanks: ['I’m going to ring it every night now. Sorry. No. I’m not sorry.'],
   after: ['They’re warm now. Listen to them. So noisy. It’s nice.', 'Go on, little ember. If you get lost, I’ll ring.'],
-  // the boss on the lake (docs/BELLWETHER.md) holds the way on until it hears its own bell
-  sheep: ['There was a sheep. A big one. It walked ahead of everyone. It followed my bell.', 'It’s out on the lake now, by the falls. Its own bell froze. If it could hear that again, I think the way on would open.'],
+  // the boss on the lake (docs/BELLWETHER.md): nobody has to meet it
+  sheep: ['There was a sheep. A big one. It walked ahead of everyone. It followed my bell.', 'It’s out on the lake now, by the falls. Its own bell froze. I think it’s waiting to hear it again.'],
   freed: ['Two bells last night. Mine and the sheep’s. Sorry. We’re both very happy.'],
 };
 
