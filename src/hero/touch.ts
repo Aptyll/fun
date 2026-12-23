@@ -3,9 +3,9 @@ import { sounds } from '../audio/sounds';
 import { roleOf } from '../classes/classes';
 import type { Combat, Fighter } from '../game/combat';
 import { hold, letGo } from '../game/slow';
-import type { TouchKind } from '../world/touchfx';
 import { closes } from './attacks';
 import { ANSWERS, FOLLOWS, trial, type Chosen, type FollowId, type TouchId } from './choices';
+import type { TouchKind } from '../world/touchfx';
 import type { Hero } from './hero';
 import type { Move } from './moves';
 

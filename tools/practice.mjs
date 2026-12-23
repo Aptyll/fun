@@ -1,6 +1,6 @@
 // Pictures of the ability screen, saved to shots/screen-<name>.jpg, and contact sheets of what the hero shows there, saved to shots/shows.jpg.
 // Usage: node tools/practice.mjs [--map=reach] [--size=1280x720] [--text=1.5] [new | choose | taken | later | many | far]   (needs playwright and a running `npm run dev`)
-//        node tools/practice.mjs --shows [sweep | twice | guard ...]   one row for each choice, or for an ability by its role
+//        node tools/practice.mjs --shows [sweep | twice | guard ...]   one row for each choice, or for an ability by its role; shared choices are shown on the spin
 import { flags, names, openBrowser, openGame, savePicture, size } from './lib/game.mjs';
 const out = flags.out ?? 'shots', { width, height } = 'shows' in flags ? { width: 800, height: 450 } : size('1600x900');
 
@@ -14,7 +14,7 @@ const VIEWS = {
   far: [430000, async (page) => { await page.click('.card >> nth=0'); await page.click('.card >> nth=0'); await page.hover('.card, .chip >> nth=1'); }],
 };
 const browser = await openBrowser();
-const page = await openGame(browser, `still&map=${flags.map ?? 'autumn'}`, { width, height, before: (page) => flags.text && page.addInitScript((s) => localStorage.setItem('fun.settings', s), JSON.stringify({ textSize: +flags.text })) });
+const page = await openGame(browser, `still&touches&map=${flags.map ?? 'autumn'}`, { width, height, before: (page) => flags.text && page.addInitScript((s) => localStorage.setItem('fun.settings', s), JSON.stringify({ textSize: +flags.text })) });
 page.setDefaultTimeout(8000);
 await page.evaluate(() => {
   fun.tick(10);
@@ -29,8 +29,8 @@ if ('shows' in flags) {
     g.font = '16px sans-serif'; g.fillStyle = '#fff';
     practice.enter();
     ids.forEach((id, row) => {
-      const a = list.find((o) => o.role === id || o.forms.some((f) => f.id === id)), form = a.role === id ? undefined : id, show = showOf(a.role, a, undefined, form), start = show.acts[0].at;
-      practice.show(a.role, a, fun.hero.forms.save(), form);
+      const heart = id.startsWith('heart.'), a = heart ? undefined : list.find((o) => o.role === id || o.forms.some((f) => f.id === id)) ?? list[0], place = a?.role ?? 'heart', form = place === id ? undefined : id, show = showOf(place, a, undefined, form), start = show.acts[0].at;
+      practice.show(place, a, fun.hero.forms.save(), form);
       let t = 0;
       for (const [i, at] of [start + 0.3, start + 0.55, start + 1, start + Math.min(1.9, show.length - 0.3), show.length + 0.35].entries()) {
         practise(at - t);

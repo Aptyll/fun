@@ -95,7 +95,7 @@ export class Yard {
     const { t } = this, done = t > now.length;
     want.set(0, 0, 0);
     let face: number | undefined;
-    for (let a; (a = now.acts[this.act]) && t >= a.at; this.act++) hero.act(a.move ?? this.move, mark.heading, a.far);
+    for (let a; (a = now.acts[this.act]) && t >= a.at; this.act++) hero.act(a.move ?? (a.role ? hero.forms.list.find((o) => o.role === a.role)!.move : this.move), mark.heading, a.far);
     for (; now.struck && t >= (now.struck[this.blow] ?? Infinity); this.blow++) {
       const near = this.men.filter((m) => m.mesh.parent).sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0];
       near.lunge(hero.pos);
