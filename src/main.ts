@@ -22,6 +22,10 @@ import { WorldEvents } from './events/events';
 import { Telegraphs } from './world/telegraph';
 import { showBench } from './dev/bench';
 import { FxPreview } from './dev/fxpreview';
+import { Life } from './villagers/life';
+import { PEOPLE } from './villagers/people';
+import { GESTURES } from './villagers/poses';
+import { Villager } from './villagers/villager';
 import { stills } from './dev/stills';
 import { ActionSounds, propSounds } from './audio/action';
 import { menuSounds } from './audio/menu';
@@ -415,6 +419,7 @@ async function start() {
         tier,
         tracker,
         U,
+        villagers: { Villager, PEOPLE, Life, GESTURES },
         villages,
         walk,
         warnings,
