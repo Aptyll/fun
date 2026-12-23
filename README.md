@@ -148,7 +148,8 @@ Each map's own items come from `tools/blender/finds.py [map ...]`, one kit for e
 ## Download size
 
 Commit plain `.glb` files from Blender. `npm run build` packs everything in `public/models` by itself (`tools/pack.ts`): shapes are compressed, and
-each large texture is split into a small copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play.
+each large texture is split into a small copy that loads first and the untouched original, which `src/world/refine.ts` swaps in during play, compressed on the
+graphics card to save memory (see docs/PERFORMANCE.md).
 The build prints the totals. `npm run dev` skips all of this and loads the plain files.
 
 - Load models with `kit()` from `src/world/assets.ts`, or `openModel()` from `src/world/model.ts` for anything with its own structure. Published models are packed,

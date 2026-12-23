@@ -8,6 +8,7 @@ import { SunShadow } from './render/shadow';
 import { after, FIRST, MAPS, ROUTE } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets, prefetch, spare } from './world/assets';
+import { Press } from './world/squeeze';
 import { hurry, letGo, refine, survive } from './world/refine';
 import * as layout from './world/layout';
 import { TELEPORTER } from './world/layout';
@@ -381,6 +382,7 @@ async function start() {
         mixer,
         openLamp,
         pipe,
+        Press,
         preview,
         quality,
         quests,
