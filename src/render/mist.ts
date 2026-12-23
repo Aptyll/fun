@@ -45,6 +45,7 @@ void main(){
     through = met.g*met.g*burn*(1.0 - smoothstep(2.0, 9.0, -in_));
   }
   float thick = max(uMurk*(1.0 - gone), uVeil)*texture2D(uSunMap, (p - uSunRect.xy)*uSunRect.zw).b;
+  float even = ground;
   if (uChart > 0.5) { // on the map of a land it covers what the hero has not reached, trees and all
     // looked at from so far away it needs broader swells, and gentle slopes where it ends
     vec2 q = (p - uSeen.xy)*uSeen.zw, e = 2.6*uSeen.zw;
@@ -53,8 +54,9 @@ void main(){
     seen = smoothstep(0.16, 0.92, seen + (big - 0.5)*0.4);
     high = max((1.0 - seen)*(8.0 + 6.0*(1.0 - seen)*smoothstep(0.25, 0.72, big)), high*step(0.001, thick));
     thick = max(thick, 1.0 - seen);
+    even = mix(0.0, ground, seen); // terraces that nobody has seen don't show through as steps
   }
-  gl_FragColor = vec4(ground + high, thick, max(max(max(crest, lane*0.55), smoothstep(-3.5, 1.0, in_)*burn)*mix(0.12, 1.0, reach), through), ground - 0.4 + (uMurk > uVeil ? gone*3.4 : 0.0));
+  gl_FragColor = vec4(even + high, thick, max(max(max(crest, lane*0.55), smoothstep(-3.5, 1.0, in_)*burn)*mix(0.12, 1.0, reach), through), ground - 0.4 + (uMurk > uVeil ? gone*3.4 : 0.0));
 }`;
 
 /** Walks through the mist along the line of sight: its light, and how much of what lies behind still shows. */

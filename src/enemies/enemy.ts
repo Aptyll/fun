@@ -16,6 +16,7 @@ import type { Gusts } from './gusts';
 import type { Hazards } from './hazards';
 import type { Shelter } from './shelter';
 import { Body, type Model } from './body';
+import { type Ending, ENDING } from './remains';
 import { type Power, type PowerName, TINT, TOUGH } from './powers';
 
 /** What an enemy can see and use. One per game, handed to every enemy. */
@@ -54,7 +55,7 @@ const SHELTERED = 100; // armour: half of every blow gets through
 export const ease = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
 const FEET = 0.45; // seconds of finding its feet again, which still count as open
 const DAZED = 0.4; // how fast one with light in its eyes still lives
-const STILL = new THREE.Vector3(), T = new THREE.Vector3(), TILT = new THREE.Quaternion();
+const STILL = new THREE.Vector3(), T = new THREE.Vector3(), WAY = new THREE.Vector3(), TILT = new THREE.Quaternion();
 
 /** True when a body of `radius` can go straight from a to b: no props in the way and solid ground at the end. `over` ignores what is low enough to reach across. */
 export function clearWay(a: { x: number; z: number }, b: { x: number; z: number }, radius: number, over = false) {
@@ -102,6 +103,8 @@ export abstract class Enemy implements Fighter {
   protected warning: Telegraph | null = null;
   /** Parts that lie around for a moment after it falls apart. Left out: all of them. */
   protected lasting?: readonly string[];
+  /** How it falls apart, where that differs from the rest. */
+  protected ending: Ending = ENDING;
   private shove = new THREE.Vector3();
   private nook = { last: new THREE.Vector3(), idle: 0, detour: 0, side: 1, tries: 0 }; // see `unstick`
   private slant = new THREE.Vector3(); private slanting = new THREE.Vector3(); // tilt away from blows, and how fast it changes
@@ -236,11 +239,20 @@ export abstract class Enemy implements Fighter {
     else if (!hit.lingering && !this.power && this.stun <= 0 && this.stagger(hit)) { this.drop(); this.go('stagger'); } // an elite keeps its feet until its balance breaks
   }
 
-  /** What the last blow leaves behind: by default all of its parts, scattered. */
+  /** What the last blow leaves behind: its parts, thrown the way it was struck. */
   protected crumble(hit: Hit) {
-    this.body.burst(hit.shove, hit.power > 1.4 ? 1.35 : 1, this.arena.rnd, this.lasting);
-    this.arena.fx.shatter(T.copy(this.pos).setY(this.pos.y + this.height * 0.5), this.surface, hit.dir, this.height, this.pos.y);
+    const { fx, rnd } = this.arena, way = WAY.copy(hit.dir).setY(0);
+    if (way.lengthSq() < 0.01) way.copy(hit.shove).setY(0);
+    if (way.lengthSq() < 1e-6) way.set(Math.sin(this.heading), 0, Math.cos(this.heading)).negate();
+    way.normalize();
+    const force = hit.lingering ? 0.5 : THREE.MathUtils.clamp(0.75 + 0.25 * hit.power, 0.8, 1.25); // burnt down, it only falls over
+    const left = this.body.burst(way, force, this.lasting ? { ...this.ending, lasting: this.lasting } : this.ending, rnd);
+    left.onLand = (at, speed, size) => { if (speed > 1.5 && size > 0.45) fx.dust(at, this.surface, Math.min(3, Math.round(size * 1.6))); };
+    fx.shatter(T.copy(this.pos).setY(this.pos.y + this.height * 0.5), this.surface, way, this.height, this.pos.y, force);
   }
+
+  /** Runs every frame while its remains lie about. */
+  protected mourn(_dt: number) {}
 
   /** Leaves at once and without a trace, because something else takes its place or nobody is looking. Nobody counts it as beaten. */
   vanish() { this.drop(); this.voice.hush(); this.health.current = 0; this.body.root.visible = false; this.gone = true; }
@@ -258,7 +270,7 @@ export abstract class Enemy implements Fighter {
     const { body } = this, { root } = body;
     body.flash.value = Math.max(0, body.flash.value - dt * 6);
     body.outlined = damp(body.outlined, this.hunting ? 1 + this.sheltered * 1.3 : 0, 6, dt); // a sleeper keeps its disguise
-    if (this.health.dead) { this.gone ||= body.scatter(dt, floorAt); return; }
+    if (this.health.dead) { if (!this.gone) { this.gone = body.remains!.update(dt); body.spent.value = Math.min(1, body.remains!.age * 4); this.mourn(dt); } return; }
     const real = dt;
     this.dazed = Math.max(0, this.dazed - dt);
     if (this.bait && (this.bait.left -= dt) <= 0 && !this.attacking && !this.warning) this.bait = null;

@@ -62,6 +62,7 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | `social.mjs` | Emotes, names, speech and the chat |
 | `fx.mjs`, `abilities.mjs`, `legends.mjs` | Combat effects, ability forms (*built*) and the powers of gear (*built*), moment by moment |
 | `brawl.mjs` | *Built*. One staged fight on every map, with a number for how clearly enemy warnings stand out |
+| `kill.mjs` | How each enemy ends: later moments side by side, eight at once, or a film |
 | `fight.mjs`, `elites.mjs`, `boss.mjs` | A fight, an elite with a chosen power, each move of a boss |
 | `storm.mjs` | A storm of falling stars with a simple player in it, and how it went |
 | `foes.mjs` | Any enemy standing in a map beside the hero |

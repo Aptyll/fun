@@ -31,4 +31,18 @@ export default {
     chart.toggle();
     if (chart.on || document.querySelector('#chart:not([hidden])')?.isConnected) return 'It did not close';
   },
+  'the map marks the next step of the quest, and forgets the place when the step is done': async () => {
+    const { chart, quests, hero } = fun;
+    await quests.everyone();
+    const p = quests.log.of('road'), { step, found } = p, { x, y, z } = hero.pos, marks = () => { chart.open(); chart.draw(1000); const n = document.querySelectorAll('.chart-goal').length, aim = document.querySelector('.chart-aim').textContent; chart.close(); return [n, aim]; };
+    try {
+      hero.place(places.world.map.spawn.x, places.world.map.spawn.z, 0);
+      p.step = 1; p.found = [0, 1, 2, 3]; quests.update(0.03, 1);
+      const [on, aim] = marks();
+      if (on !== 1 || !aim.includes('Barnaby')) return `Expected one mark for Barnaby, got ${on} for "${aim}"`;
+      p.step = 2; quests.update(0.03, 1.1);
+      if (quests.mark) return 'A finished step still has its place';
+      if (marks()[0]) return 'A finished step is still marked';
+    } finally { p.step = step; p.found = found; hero.pos.set(x, y, z); quests.update(0.03, 1.2); }
+  },
 };

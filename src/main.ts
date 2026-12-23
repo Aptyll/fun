@@ -251,7 +251,7 @@ async function start() {
   // the map of this land: the land itself from above, under mist where the hero has not been
   const explored = new Explored(keep);
   explored.enter(world.map);
-  const chart = new Chart({ pipe, scene, fx, hero, explored, world: () => world, hush: (on) => enemies.show(!on), people: () => (quests?.folk ?? []).filter((f) => f.root.visible).map((f) => ({ name: f.def.name, x: f.pos.x, z: f.pos.z })) });
+  const chart = new Chart({ pipe, scene, fx, hero, explored, world: () => world, hush: (on) => enemies.show(!on), people: () => (quests?.folk ?? []).filter((f) => f.root.visible).map((f) => ({ name: f.def.name, x: f.pos.x, z: f.pos.z })), goal: () => ({ aim: quests?.goal?.aim ?? '', at: quests?.mark ?? null }) });
   input.on('map', () => { if (!portals.travelling && !stage.on) chart.toggle(); });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
