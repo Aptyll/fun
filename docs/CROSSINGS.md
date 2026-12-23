@@ -2,12 +2,10 @@
 
 Two lands can be joined by a stone bridge that runs into mist. The hero walks in on one side and comes out on the other, without a loading screen. Only one land is ever drawn and simulated; the next one is made ready on the way there, and the mist covers the change. Portals stay as they are, and nothing is locked.
 
-Joined so far: Amber Cliffs and Bellfrost. Hearthwick lies between them, and until it is finished only addresses with `?hearthwick` have the ways there:
+Joined so far: Amber Cliffs, Hearthwick and Bellfrost.
 
 - The Gatewarden's freed gate leads into the village. The hero comes out of the mist on its south bridge, and that bridge leads back to the gate. While the gate is still shut it leads to the Amber Cliffs' teleporter.
 - The village's north bridge leads to Bellfrost and arrives on a second bridge there. The Amber Cliffs' own bridge passes the village by: the story says forty people stood before the gate and couldn't get home, so there must be no other way in from the cliffs.
-
-`HEARTHWICK` in `src/maps/soon.ts` holds these back. Opening the village means removing that file and keeping what it guards; Bellfrost's kept pictures then change, because the new path moves plants near it.
 
 ## Adding a bridge
 

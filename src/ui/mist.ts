@@ -40,6 +40,7 @@ function gather() {
   document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
   root = Object.assign(document.createElement('div'), { id: 'mist', ariaHidden: 'true' });
   for (const c of clouds) { const i = document.createElement('i'); i.style.backgroundImage = c; root.append(i); }
+  root.append(document.createElement('h2'));
   document.querySelector('#view')!.after(root); // over the world, under the health and everything else to read
   return root;
 }
@@ -48,9 +49,19 @@ export function close(m: Mood) {
   const el = gather();
   el.style.backgroundColor = tone(m);
   void el.offsetWidth; // so that it fades in, also the first time
+  el.querySelector('h2')!.textContent = '';
   el.classList.add('on');
+  document.documentElement.dataset.mist = 'closed';
   return new Promise((r) => setTimeout(r, 750));
 }
-/** Turns to the colour of the land ahead. */
-export const turn = (m: Mood) => { gather().style.backgroundColor = tone(m); };
-export const open = () => root?.classList.remove('on');
+/** Turns to the colour of the land ahead, and its name rises in the mist. */
+export function turn(m: Mood, name: string) {
+  const el = gather(), h = el.querySelector('h2')!;
+  el.style.backgroundColor = tone(m);
+  h.textContent = name;
+  h.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 700, easing: 'ease-out', fill: 'backwards' });
+}
+export function open() {
+  root?.classList.remove('on');
+  document.documentElement.dataset.mist = 'open';
+}

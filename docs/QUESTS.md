@@ -9,20 +9,13 @@ something in the world that stays changed.
 - **Forgiving.** Things done before being asked count. Progress is saved at each step.
 - **Colours.** Friendly light is warm amber. Hot pink belongs to enemies, blue to the teleporter.
 
-## Light the road (Amber Cliffs)
-
-Barnaby, a pedlar tortoise, has just found his way out of the mist. The four road lamps have no flame, though the ground around them stays warm, so the people behind him cannot
-follow. The hero stands beside each lamp for a second and it catches, unless an enemy is within 7 metres. Once all four burn, the smaller
-lanterns off the road wake too. Back at Barnaby, his own
-lantern takes the flame and the hero gains 20 health for good. Clear `fun.quests` in the browser's local storage to start again.
-
 No quest is ever needed to travel: every portal works from the start.
 
-## Hearthwick, the first village (ready, but not in the game yet)
+## Hearthwick, the first village
 
-`src/quests/hearthwick.ts` takes the place of "Light the road" as soon as `hearthwick` stands in `ROUTE` (src/maps/index.ts). Until it opens for everybody, `?hearthwick` in the address puts it there.
+`src/quests/hearthwick.ts` runs through two maps: the Amber Cliffs, which are the road there, and the village itself. Clear `fun.save.quests` in the browser's local storage to start again.
 
-The hero wakes in the orchard east of the clearing (`src/maps/autumn/orchard.ts`, also only with `?hearthwick`). Nobody speaks there and nothing is written on screen:
+The hero wakes in the orchard east of the clearing (`src/maps/autumn/orchard.ts`). Nobody speaks there and nothing is written on screen:
 apples rolled down the lane and the last burning lamp lead on, and the teleporter dims itself until Barnaby has been met. The guiding light helps only after 40 seconds.
 Walk the whole path by script with `node tools/firsthour.mjs`. `quests.mark` says where the next goal lies, for a map of the land.
 
@@ -32,7 +25,7 @@ Walk the whole path by script with `node tools/firsthour.mjs`. `quests.mark` say
 4. The hero lights the lamp. That is saved before anything is seen; the village's own light and scenes follow from it.
 5. Nell asks about her husband in Bellfrost, which is the reason to go on. Barnaby stands in the square from the next visit.
 
-The gain is the same 20 health as before, never twice. Road lamps are scenery: they burn once Hearthwick does, and those an old save had lit stay lit.
+The gain is the same 20 health as before, never twice. Road lamps are scenery: they burn once Hearthwick does, and those an old save had lit stay lit: until Hearthwick came, the first quest asked for them.
 Its people live in `src/villagers/hearthwick.ts`; the quest only talks to them (`folkOf(world).people`). `village.stands` says where Barnaby stands.
 
 Three quiet moments belong to it. None is a task, none is rewarded, and no guide points to them:
@@ -96,7 +89,7 @@ The later four share paint, eyes, clothes and lanterns from `tools/blender/folkp
 
 ## Adding a quest
 
-Write a function `(here: Here) => Errand` like `lightTheRoad` in `src/quests/road.ts` and list it under its map in `src/quests/quests.ts`.
+Write a function `(here: Here) => Errand` like `ringTheBell` in `src/quests/bell.ts` and list it under its map in `src/quests/quests.ts`.
 It runs again each time the hero arrives on the map, so set the world up from `log.of(id)` first. `talk.add` gives a character
 something to say, `sparks.lead` shows the way on foot to any place someone can stand beside, `world.lit` turns road lamps up and down, `world.flame` only what burns in their glass, and `fight` tells who was beaten.
 

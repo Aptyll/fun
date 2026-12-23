@@ -7,6 +7,7 @@ import { along, type GlowPool, type SunPool } from '../../world/light';
 import type { Haunt } from '../../social/haunts';
 import type { Cues } from '../../village/cues';
 import type { Home, VillageDef } from '../../village/plan';
+import made from './holds.json';
 import marks from './marks.json';
 
 // Hearthwick from above. Homes stand in a ring round the great lamp. Each is two hoods with an open way between them that points at the lamp, so
@@ -143,8 +144,9 @@ export const SUN_POOLS: SunPool[] = [
   ...along([[[8, 1.4], [28, 0]], [[-6, 0], [-22, -2.6]]], 3, 0.6),
 ];
 
-/** What the open rooms throw out onto the ground before them: the fire's colour, brightest at the sill. */
+/** What the open rooms and the windows throw out onto the ground before them: the fire's colour, brightest at the sill. */
 export const ROOM_LIGHT: GlowPool[] = HOLDS.filter((h) => h.id !== 'unfinished').flatMap((h): GlowPool[] => [
+  ...((made[h.id as keyof typeof made] as { panes?: number[][] }).panes ?? []).map(([x, z]): GlowPool => [...at(h, x, z), 2.1, new THREE.Color(1.0, 0.42, 0.13).multiplyScalar(3.2)]), // the one window at the back of each hand
   [...at(h, h.warm * 2.5, 0.5), 4.4, new THREE.Color(1.0, 0.41, 0.12).multiplyScalar(6.5)], [...at(h, h.warm * -1.8, 0), 2.6, new THREE.Color(1.0, 0.42, 0.13).multiplyScalar(3)],
 ]);
 

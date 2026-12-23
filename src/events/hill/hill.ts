@@ -6,7 +6,7 @@ import { DIFFICULTY } from '../../game/difficulty';
 import { wrap } from '../../game/ease';
 import { floorAt } from '../../game/ground';
 import { Health } from '../../game/health';
-import { ROUTE } from '../../maps';
+import { depth } from '../../maps';
 import { twin } from '../../render/material';
 import { kit, loadAssets } from '../../world/assets';
 import type { Pad } from '../../world/foliage';
@@ -82,7 +82,7 @@ class Hill implements WorldEvent {
   }
 
   begin(at: THREE.Vector3) {
-    const b = this.body!, level = Math.max(0, ROUTE.indexOf(this.ctx.map)) * DIFFICULTY.climb, more = 1 + DIFFICULTY.bulk * level;
+    const b = this.body!, level = depth(this.ctx.map) * DIFFICULTY.climb, more = 1 + DIFFICULTY.bulk * level;
     this.outcome = null; this.mood = 'walk'; this.next = 1; this.stay = 0; this.rest = 1.5; this.anger = 0; this.gone = false; this.move = null; this.flying = []; this.last = '';
     this.to.copy(at); this.vel.set(0, 0, 0);
     b.whole(); Object.assign(b.stance, { low: 0, bow: 0, twist: 0, shake: 0, look: null }); b.glow.power = PAIN; b.glow.flash = 0;
@@ -306,7 +306,7 @@ class Hill implements WorldEvent {
 
   /** Strikes everyone inside `w`, once each. */
   private land(w: Telegraph, damage: number, blow: Partial<Blow>, struck = new Set<Fighter>()) {
-    const { fight, map } = this.ctx, level = Math.max(0, ROUTE.indexOf(map)) * DIFFICULTY.climb;
+    const { fight, map } = this.ctx, level = depth(map) * DIFFICULTY.climb;
     for (const f of [...fight.fighters]) if (friend(f) && !f.health.dead && !struck.has(f) && w.covers(f.pos, f.radius * 0.6)) {
       struck.add(f);
       fight.strike(f, { from: this.crystals[0], damage: damage * DIFFICULTY.bossHarm * (1 + DIFFICULTY.sting * 0.5 * level), kind: 'hill', origin: w.at, push: 5, ...blow });

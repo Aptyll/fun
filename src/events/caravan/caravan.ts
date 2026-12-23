@@ -8,7 +8,7 @@ import { fierceness } from '../../game/difficulty';
 import { floorAt } from '../../game/ground';
 import { Health } from '../../game/health';
 import { levels, walk } from '../../game/walk';
-import { ROUTE } from '../../maps';
+import { depth } from '../../maps';
 import { twin } from '../../render/material';
 import { kit } from '../../world/assets';
 import { url } from '../../world/files';
@@ -148,7 +148,7 @@ class Caravan implements WorldEvent {
   get burning() { return this.mood === 'dark' ? 0 : Math.min(4, Math.ceil((this.health.ratio - 1e-6) * 4)); }
   /** The ambush going on. */
   get trap() { return this.traps.find((o) => o.sprung && !o.done) ?? null; }
-  private get level() { return 1 + levels(walk.now, Math.max(0, ROUTE.indexOf(this.ctx.map))); }
+  private get level() { return 1 + levels(walk.now, depth(this.ctx.map)); }
 
   // ---------------------------------------------------------------- everyone around it
 

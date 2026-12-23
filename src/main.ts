@@ -8,7 +8,7 @@ import { Limelight, type Drama } from './sky/limelight';
 import { Quality } from './render/quality';
 import { SunShadow } from './render/shadow';
 import { openHouse, send } from './render/usher';
-import { after, FIRST, MAPS, ROUTE } from './maps';
+import { after, depth, FIRST, MAPS, ROUTE } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets, prefetch, spare } from './world/assets';
 import { Press } from './world/squeeze';
@@ -58,6 +58,8 @@ import { Explored } from './game/explored';
 import { Fall } from './game/fall';
 import { Portals } from './game/portals';
 import { atlas, loadAtlas, mapOpen } from './ui/atlas';
+import * as between from './ui/between';
+import { VISTAS } from './ui/vista';
 import { Chart } from './ui/chart';
 import { onSetting, set, settings } from './game/settings';
 import { Hero } from './hero/hero';
@@ -132,13 +134,15 @@ async function start() {
   if (keep) takeTurn(elsewhere); // before anything reads its progress
   else pagesFound.forget();
   const fx = new THREE.Scene();
-  let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
+  const first = MAPS[query.get('map') ?? ''] ?? FIRST;
+  if (!still) loading.begin(first);
+  let world = await World.load(first, pipe);
   const enter = () => { light.reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
   canvas.addEventListener('webglcontextrestored', () => light.reflect(world.map)); // baked on the graphics card, so it goes when the card is taken away
   const beginning = still ? undefined : world.map.spawn; // pictures and tests want every enemy at once
   void Enemies.fetch(beginning ? Enemies.close(world.map.encounters, beginning) : world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
-  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, ROUTE, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
+  if (still || query.has('debug')) Object.assign(window, { places: { MAPS, ROUTE, depth, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
@@ -154,12 +158,12 @@ async function start() {
     const chief = target === boss.now;
     if (target.side === 'enemy' && (chief || !(target as { noLoot?: boolean }).noLoot)) hero.forms.learn(worth(target.health.worth, chief, walk.times(place()).health)); // helpers someone called bring nothing
   });
-  const fall = new Fall(fight, hero, () => portals.carry());
+  const fall = new Fall(fight, hero, eye, () => portals.carry());
   fx.add(hero.effects);
 
   quality.hold(CHOICES.high); // the test viewpoints always show the best
   if (keep) walk.keep(); else walk.reset();
-  const place = () => ROUTE.indexOf(world.map), tier = () => levels(walk.now, place()); // levels this map adds
+  const place = () => depth(world.map), tier = () => levels(walk.now, place()); // levels this map adds
   /** The fights of a map: those planned for it, and on later walks packs that are somewhere else each time. */
   const fights = (m: MapDef): Encounter[] => {
     const plans = m.encounters ?? [], at = freedAt(m.id);
@@ -245,14 +249,14 @@ async function start() {
   quests?.enter(world);
   social.begin({ hero, camera, view: canvas, input, talk: quests?.talk, keep });
   const together = setupParty({ hero, input, enemies, boss: () => boss.now, taken: () => !!quests?.talk.taken, keep, before: document.querySelector('#hint')! }), { party } = together;
-  const adventurers = new Adventurers({ pipe, scene, glow: fx, hero, fight, fx: combat, warnings, enemies, boss: () => boss.now, social, together, lit: (id) => query.has('folk') || (ROUTE.some((m) => m.id === 'hearthwick') ? villages.villageLit('hearthwick') : !!quests?.log.restored(id)), low: () => quality.level.name === 'low', keep });
+  const adventurers = new Adventurers({ pipe, scene, glow: fx, hero, fight, fx: combat, warnings, enemies, boss: () => boss.now, social, together, lit: () => query.has('folk') || villages.villageLit('hearthwick'), low: () => quality.level.name === 'low', keep });
   if (!preview) await adventurers.enter(world.map);
   together.gather((id) => adventurers.rejoin(id));
   const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), warm: () => pipe.warm(scene, fx, camera), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, quiet: () => !!quests && quiet(), asked: query.get('event') });
   // the map of this land: the land itself from above, under mist where the hero has not been
   const explored = new Explored(keep);
   explored.enter(world.map);
-  const chart = new Chart({ pipe, scene, fx, hero, explored, world: () => world, hush: (on) => enemies.show(!on), people: () => (quests?.folk ?? []).filter((f) => f.root.visible).map((f) => ({ name: f.def.name, x: f.pos.x, z: f.pos.z })) });
+  const chart = new Chart({ pipe, scene, fx, hero, explored, world: () => world, hush: (on) => enemies.show(!on), people: () => (quests?.folk ?? []).filter((f) => f.root.visible).map((f) => ({ name: f.def.name, x: f.pos.x, z: f.pos.z })), goal: () => ({ aim: quests?.goal?.aim ?? '', at: quests?.mark ?? null }) });
   input.on('map', () => { if (!portals.travelling && !stage.on) chart.toggle(); });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
@@ -295,7 +299,7 @@ async function start() {
     pipe.mist.update(dt, hero.pos, enemies.all, !!boss.now?.fighting);
     light.shine(world.sky.live);
     limelight.update(dt, drama());
-    hero.silhouette.update(dt, hero, camera.position, stage.on ? [] : enemies.all, stage.on ? null : boss.now);
+    hero.silhouette.update(dt, hero, camera.position, stage.on ? [] : enemies.all, stage.on ? null : boss.now, !stage.on && (enemies.heat > 0 || !!boss.now?.fighting));
     eye.aim();
     pipe.lens.soft = eye.soft; pipe.lens.sharp = eye.sharp;
     quests?.talk.update(dt);
@@ -434,6 +438,7 @@ async function start() {
         travel: (id: string) => travel(MAPS[id]).then(refine),
         walker,
         atlas,
+        between: { ...between, VISTAS },
         ...stills({
           renderer, eye, hero, tick,
           advance(dt, t, want) {

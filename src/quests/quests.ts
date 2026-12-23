@@ -15,10 +15,9 @@ import { oneMoreFlight } from './flight';
 import { sendTheLight } from './glass';
 import { giveGains } from './gains';
 import { type Goal, goalOf } from './goals';
-import { hasHearthwick, theGreatLamp, theRoadHome } from './hearthwick';
+import { theGreatLamp, theRoadHome } from './hearthwick';
 import { QuestLog } from './log';
 import type { Parts } from './parts';
-import { lightTheRoad } from './road';
 import { keepShop } from './shops';
 import { peopleLive } from './people';
 import { Sparks } from './sparks';
@@ -49,10 +48,10 @@ export interface Errand {
   update(dt: number, t: number): void; dispose(): void }
 
 /** Quests by map id. Each one sets itself up from saved progress every time the hero arrives. */
-const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [(here) => (hasHearthwick() ? theRoadHome : lightTheRoad)(here), leaveTraces], hearthwick: [peopleLive, theGreatLamp, keepShop], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight] };
+const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [theRoadHome, leaveTraces], hearthwick: [peopleLive, theGreatLamp, keepShop], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight] };
 
 /** How many lamps the people of each map carry, now. Shaders are built for a number of lamps, so a map that is made ready ahead has to know. tools/checks/crossing.mjs counts them. */
-const CARRIED: Record<string, () => number> = { autumn: () => +!(hasHearthwick() && villageLit('hearthwick')), hearthwick: () => +villageLit('hearthwick'), moonwater: () => 1, reach: () => 1, glasswood: () => 1 };
+const CARRIED: Record<string, () => number> = { autumn: () => +!villageLit('hearthwick'), hearthwick: () => +villageLit('hearthwick'), moonwater: () => 1, reach: () => 1, glasswood: () => 1 };
 export const lampsCarried = (map: string) => CARRIED[map]?.() ?? 0;
 
 /** The friendly side of a map: who is there, what they say and what they ask for. */
@@ -62,6 +61,7 @@ export class Quests {
   private errands: Errand[] = [];
   private sparks?: Sparks;
   private map = '';
+  private led = ''; // the step the guiding light last had a place for
   /** How a village wakes: with a scene, where the game has one for it. */
   wake = (world: World) => { world.village?.relight(); };
 
@@ -89,6 +89,7 @@ export class Quests {
     this.errands = [];
     this.sparks?.dispose();
     this.sparks = undefined;
+    this.led = '';
   }
 
   /** Everyone who stands on this map. */
@@ -107,7 +108,10 @@ export class Quests {
   get goal(): Goal | null { return this.errands.some((e) => e.quiet) ? null : goalOf(this.map, this.log); }
 
   /** Where that is on this map, for a mark on a map of the land. Null while the guide is silent. */
-  get mark(): { x: number; z: number } | null { const t = this.sparks?.target; return this.goal && t && (t.x || t.z) ? { x: t.x, z: t.z } : null; }
+  get mark(): { x: number; z: number } | null { const t = this.sparks?.target, goal = this.goal; return goal && t && goal.aim === this.led ? { x: t.x, z: t.z } : null; }
 
-  update(dt: number, t: number) { for (const e of this.errands) e.update(dt, t); }
+  update(dt: number, t: number) {
+    for (const e of this.errands) e.update(dt, t);
+    if (this.sparks?.leads) this.led = this.goal?.aim ?? ''; // it pauses in talks and fights, but a place never outlives its step
+  }
 }

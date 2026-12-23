@@ -6,7 +6,7 @@ import { type Pieces } from '../../world/land';
 import { block, rimDist as edgeDist, fbm2, hash, heightAt, noise2, pathDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { trodden } from './finds';
-import { EAST, mown, ORCHARD } from './orchard';
+import { EAST, mown } from './orchard';
 import { kept } from './traces';
 import { instanced, place, type Placement } from '../../world/scatter';
 
@@ -15,7 +15,6 @@ const TREES: TreeSpot[] = [
   // framing trees around the teleporter clearing
   { k: 'treeA', x: -5.8, z: -5.6, s: 1.0, ry: 0.4 },
   // the lane from the orchard comes in under the first two
-  ...(ORCHARD ? [] : [{ k: 'treeB', x: -0.6, z: 9.6, s: 0.9, ry: 2.2 }, { k: 'treeA', x: 5.2, z: 12.2, s: 0.86, ry: 1.2 }] as TreeSpot[]),
   { k: 'treeB', x: -7.5, z: 12.4, s: 0.95, ry: 4.4 },
   { k: 'treeB', x: -11.8, z: -11.2, s: 1.05, ry: 5.2, yellow: true }, { k: 'treeC', x: -1.6, z: -10.6, s: 1.1, ry: 0.2, yellow: true },
   // along the road west
@@ -33,7 +32,7 @@ function* litter(): Pieces<THREE.Group> {
   leaf(b, new THREE.Vector3(-0.5, 0, 0), new THREE.Vector3(1, 0, 0), UP, 1, 0.6, UP, new THREE.Color(1, 1, 1), 0, 0);
   const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
   const r = rng(333), out: Placement[] = [];
-  for (let i = 0; i < (ORCHARD ? 25000 : 15000); i++) {
+  for (let i = 0; i < 25000; i++) {
     if (i % 250 === 0) yield;
     const near = r() < 0.6, t = TREES[Math.floor(r() * TREES.length)], a = r() * 6.28, q = Math.pow(r(), 0.7) * 5.5;
     const x = near ? t.x + Math.cos(a) * q : -61 + r() * (EAST + 59), z = near ? t.z + Math.sin(a) * q : -24 + r() * 46, p = pathDist(x, z);
@@ -76,19 +75,19 @@ export function* buildFoliage(A: Assets): Pieces<THREE.Group> {
     yield* crown([[0, 0.2, 0, 0.6, 0.42], [0.45, 0.1, -0.3, 0.42, 0.28]], YELLOW, 22, 42, 0.5),
     yield* crown([[0, 0.25, 0, 0.62, 0.5], [-0.5, 0.15, 0.1, 0.45, 0.34], [0.4, 0.15, 0.35, 0.4, 0.3]], EMBER, 23, 42, 0.54),
   ];
-  for (let i = 0; i < (ORCHARD ? 10800 : 6000); i++) {
+  for (let i = 0; i < 10800; i++) {
     if (i % 250 === 0) yield;
     const x = -62 + r() * (EAST + 61), z = -25 + r() * 49, e = edgeDist(x, z), p = pathDist(x, z);
     if (e < 0.7 || p < 0.45 || trodden(x, z) > 0.1 || mown(x, z) > 0.1) continue;
     const want = smooth(0.56, 0.74, fbm2(x * 0.3, z * 0.3, 55)) * 0.55 + smooth(2.4, 0.6, e) * 0.12 + smooth(2.0, 0.5, p) * 0.10;
     if (r() > want * 0.62) continue;
     const k = r() < 0.45 ? 0 : r() < 0.72 ? 1 : 2;
-    if (ORCHARD && k === 2 && x > 14) continue; // nothing orange beside the olive rows, least of all where the hero wakes
+    if (k === 2 && x > 14) continue; // nothing orange beside the olive rows, least of all where the hero wakes
     const m = place(x, heightAt(x, z) - 0.05, z, r() * 6.28, 0.75 + r() * 0.6);
     if (Math.hypot(x + 60.4, z - 6.2) > 3.2 && Math.max(kept(x, z), kept(x - 0.7, z), kept(x + 0.7, z), kept(x, z - 0.8)) < 0.1) shrubs[k].push({ m }); // decided last, so that the rest of the map stays as it was; the opening looks out over the cliffs from the first spot
   }
   for (const [x, z, s, k] of [[4.6, 2.6, 1.25, 0], [5.8, 1.7, 1.1, 1], [3.2, 3.8, 1.3, 0], [2.0, 4.6, 1.1, 1], [6.6, 3.0, 1.0, 0], [0.4, -4.4, 0.9, 0], [-1.0, -3.4, 0.9, 1]] as const)
-    if (!ORCHARD || z < 0) shrubs[k].push({ m: place(x, heightAt(x, z) - 0.05, z, x * 7, s) });
+    if (z < 0) shrubs[k].push({ m: place(x, heightAt(x, z) - 0.05, z, x * 7, s) });
   for (const [i, g] of shrubGeo.entries()) { yield; root.add(instanced(g, leafMat, shrubs[i])); }
 
   // grass

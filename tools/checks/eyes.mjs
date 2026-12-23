@@ -28,6 +28,15 @@ export default {
       if (again.at.distanceTo(open.at) > 1e-5 || again.size.distanceTo(open.size) > 1e-5) return 'The eyes did not come back to where they were';
     } finally { hero.staged = null; hero.lids = 1; hero.gentle = 0; hero.gaze.set(0, 0); }
   },
+  'gentle eyes do not look cross on a bowed head': () => {
+    const { hero, THREE } = fun, { eyes } = hero, pos = eyes.body.getAttribute('position'), bow = 0.9, p = new THREE.Vector3();
+    try {
+      eyes.set(0.4, 0, 0, 1, bow);
+      const seen = eyes.eyes[0].ids.map((i) => { p.fromBufferAttribute(pos, i); return [p.x, p.y * Math.cos(bow) - p.z * Math.sin(bow)]; }).sort((a, b) => a[0] - b[0]); // from in front, inner end first
+      const end = Math.ceil(seen.length / 6), mean = (part) => part.reduce((sum, [, y]) => sum + y, 0) / part.length, rise = mean(seen.slice(-end)) - mean(seen.slice(0, end));
+      if (rise > 0.004) return `The outer end of a tired eye is ${rise.toFixed(3)} m higher than the inner one`;
+    } finally { eyes.set(1, 0, 0); }
+  },
   'he blinks now and then, and not in a fight': () => {
     const { hero, THREE } = fun, still = new THREE.Vector3(), count = (alert) => {
       let blinks = 0, was = 1;

@@ -204,7 +204,7 @@ export class Hero implements Fighter {
     const sheets = Object.fromEntries(Object.keys(tune).map((name) => [name, sheet(name, A.hero.geo[name], steel, A.rig.cloth[name])]));
     for (const { cloth } of Object.values(sheets)) this.root.add(cloth.mesh);
     this.worn = new Worn(pipe, this.root, this.rig, { plates, sheets }, { body: skinned, sheet, treat: (m) => { struckFlash(m, this.struck); } });
-    this.silhouette = new Silhouette([body, this.sword, sheets.cape.cloth.mesh]);
+    this.silhouette = new Silhouette(this.root, [body, this.sword, sheets.cape.cloth.mesh]);
     this.root.add(this.silhouette.group);
     this.trail = new SwordTrail(pipe);
     this.fire = new SpiritFire(pipe);
@@ -683,7 +683,7 @@ export class Hero implements Fighter {
     const heat = Math.min(1, this.alert * 0.65 + this.swing * 0.6), p = new THREE.Vector3(), drift = this.vel.clone().multiplyScalar(0.25), hot = this.alert;
     const { fire, rig } = this;
     const lids = this.lids * (this.staged ? 1 : Math.max(blink(t), hot)); // no blinking in a fight, and in a scene only when it says so
-    this.eyes.set(lids, this.gaze.x, this.gaze.y, this.gentle);
+    this.eyes.set(lids, this.gaze.x, this.gaze.y, this.gentle, this.gentle && Math.asin(THREE.MathUtils.clamp(-p.setFromMatrixColumn(rig.joints.head.bone.matrixWorld, 2).normalize().y, 0, 1)));
     for (const i of [0, 1]) { const e = this.eyes.at(i, p); fire.setEye(i, rig.point('head', p, e.x, e.y, e.z)); }
     fire.update(heat, this.life, lids);
     U.uLife.value = this.life;
