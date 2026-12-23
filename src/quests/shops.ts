@@ -1,12 +1,12 @@
-import { ANSEL } from '../folk/ansel';
-import { Folk } from '../folk/folk';
-import { TAMSIN } from '../folk/tamsin';
-import { KEEPERS } from '../maps/town/plan';
+import * as THREE from 'three';
+import { hammer } from '../maps/town/buildings';
+import { ANVIL, KEEPERS } from '../maps/town/plan';
 import type { Conversation, Memory } from '../talk/conversation';
+import { PEOPLE } from '../villagers/people';
+import { Villager } from '../villagers/villager';
 import type { Errand, Here, Shop } from './quests';
 
 // Orla the smith and Pim the trader. They come home with everyone else, so nobody stands at the anvil while the great lamp is dark.
-// Their bodies are borrowed from two friends of later lands until the villagers' own models are ready.
 
 const GIFT = 4; // embers: enough to strengthen a first find once
 
@@ -46,26 +46,33 @@ const pim = (shop: Shop, name: string): Conversation => {
 };
 
 export function keepShop({ world, hero, talk, shop }: Here): Errand {
-  const smith = new Folk({ ...ANSEL, name: 'Orla' }, KEEPERS.smith.x, KEEPERS.smith.z, KEEPERS.smith.heading);
-  const trader = new Folk({ ...TAMSIN, name: 'Pim' }, KEEPERS.trader.x, KEEPERS.trader.z, KEEPERS.trader.heading);
-  const folk = [smith, trader], { village } = world, told: Memory = talk.memory;
-  for (const f of folk) { f.lamp.visible = false; f.root.visible = false; world.solid.add(f.root); } // a light that is hidden costs nothing
+  const keeper = (look: (typeof PEOPLE)['orla' | 'pim'], at: { x: number; z: number; heading: number }) => new Villager(look, at.x, at.z, at.heading);
+  const smith = keeper(PEOPLE.orla, KEEPERS.smith), trader = keeper(PEOPLE.pim, KEEPERS.trader), both = [smith, trader];
+  const { village } = world, told: Memory = talk.memory, anvil = new THREE.Vector3(ANVIL.x, smith.pos.y, ANVIL.z);
+  smith.hold(hammer(), 'handR', new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -0.13, 0.02)); // across the fist, head forwards
 
   let home = false;
   const settle = () => {
     home = true;
-    for (const f of folk) f.root.visible = true;
+    for (const f of both) { world.solid.add(f.root); void f.arrive(); }
     const work = orla(shop), wares = pim(shop, trader.def.name);
     talk.add({ who: smith, news: () => !told.has('orla.gift'), begin: () => work });
     talk.add({ who: trader, news: () => !told.has('pim.met'), begin: () => wares });
   };
 
   return {
-    folk,
-    update(dt, t) {
+    get folk() { return home ? both : []; },
+    update(dt) {
       if (!home) { if (!village || village.awake) settle(); else return; }
-      for (const f of folk) { f.speaking = talk.with === f; f.hail = !told.has(f === smith ? 'orla.gift' : 'pim.met'); f.update(dt, t, hero.pos); }
+      for (const f of both) f.speaking = talk.with === f;
+      trader.hail = !told.has('pim.met'); // Orla has her hands full, and works on
+      // she lays the hammer to rest for whoever comes close, and he turns to them beside his wares
+      const near = Math.hypot(hero.pos.x - smith.pos.x, hero.pos.z - smith.pos.z) < 3.2;
+      smith.work(near ? undefined : 'hammer');
+      smith.turnTowards(near ? hero.pos : anvil);
+      if (trader.speaking) trader.turnTowards(hero.pos); else trader.turnTo(KEEPERS.trader.heading);
+      for (const f of both) f.update(dt, hero.pos);
     },
-    dispose() { folk.forEach((f) => f.dispose()); },
+    dispose() { both.forEach((f) => f.dispose()); },
   };
 }

@@ -5,7 +5,7 @@ import { Builder, canopy, col, crowns, EMBER, flower, grassMaterial, leaf, leafM
 import { block, fbm2, heightAt, noise2, OUTLINE, pathDist, rimDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { instanced, place, type Placement } from '../../world/scatter';
-import { at, BENCHES, FORGE, HOLDS, HOUSES, OVEN, PICTURE, STALLS, TABLES, WAGON, WELL } from './plan';
+import { ANVIL, at, BENCHES, FORGE, HOLDS, HOUSES, KEEPERS, OVEN, PICTURE, STALLS, TABLES, WAGON, WELL } from './plan';
 
 interface Tree { k: 'treeA' | 'treeB' | 'treeC'; x: number; z: number; s: number; ry: number; yellow?: boolean }
 /** Behind and between the houses, never in front of a door or a shop sign. */
@@ -25,8 +25,8 @@ const BOXES = [...HOUSES, ...HOLDS, { ...FORGE, w: 3.4, d: 2.6 }, { ...OVEN, w: 
 const PICTURES = HOLDS.map((h) => { const [x, z] = at(h, 0, -h.d / 2 - PICTURE / 2); return { x, z }; });
 const pictured = (x: number, z: number) => PICTURES.some((p) => Math.hypot(x - p.x, z - p.z) < PICTURE / 2 + 0.4);
 /** Beside the road and where people stand and talk, tall grass would hide their feet. */
-const CLEAR = [[0.9, 7.9], [4.7, 8.3]];
-const mown = (x: number, z: number) => (z > 6 && z < 24 && Math.abs(x) < 4.2) || CLEAR.some(([a, b]) => Math.hypot(x - a, z - b) < 2);
+const CLEAR = [[0.9, 7.9, 2], [4.7, 8.3, 2], [ANVIL.x, ANVIL.z + 0.8, 2.6], [KEEPERS.trader.x, KEEPERS.trader.z + 0.8, 2]];
+const mown = (x: number, z: number) => (z > 6 && z < 24 && Math.abs(x) < 4.2) || CLEAR.some(([a, b, r]) => Math.hypot(x - a, z - b) < r);
 /** Metres to the nearest thing people built, below zero inside it. */
 function built(x: number, z: number) {
   let d = 99;
