@@ -116,7 +116,7 @@ export class Rustling extends Enemy {
 
   /** Where the hero will be in `seconds` if they carry on like this, along a curve as well as a straight line. A change of direction or a dodge makes it wrong. */
   private ahead(seconds: number, out: THREE.Vector3) {
-    const { pos, vel } = this.arena.hero, a = this.bend * seconds, s = Math.abs(a) < 1e-3 ? 1 : Math.sin(a) / a, c = Math.abs(a) < 1e-3 ? 0 : (1 - Math.cos(a)) / a;
+    const { pos, vel } = this.prey, a = this.bend * seconds, s = Math.abs(a) < 1e-3 ? 1 : Math.sin(a) / a, c = Math.abs(a) < 1e-3 ? 0 : (1 - Math.cos(a)) / a;
     return out.set(pos.x + (vel.x * s + vel.z * c) * seconds, pos.y, pos.z + (vel.z * s - vel.x * c) * seconds);
   }
 

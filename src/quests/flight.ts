@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
 import { TAMSIN, STAND } from '../folk/tamsin';
 import { Folk } from '../folk/folk';
+import { found } from '../props/found';
 import { type Light, PropGlow, Shine } from '../props/glow';
 import { block, heightAt, type P2 } from '../world/layout';
 import { Parts } from './parts';
@@ -22,7 +23,7 @@ const LINES = {
   ask: [
     'Ahoy! A flame, a real one! Log it: one flame, very small, hood too big. I know the feeling.',
     'Captain says nobody gets left behind. So we turned back for the last family, and the wind put us down here, and that was that.',
-    'The launch still flies! She only wants her fan and her sail. The crew carried them off to mend, and then the sand came. Their footprints are still out there if you bring a light close.',
+    'The launch still flies! She only wants her fan and her sail.', 'The crew carried them off to mend, and then the sand came. Their footprints are still out there if you bring a light close.',
   ],
   going: ['Two trails: one toward the tall stones, one toward the palms. Bring your light close and the sand will own up.'],
   half: ['One aboard, one to go! There’s still a trail out there. Bring your light close.'],
@@ -43,6 +44,9 @@ const LINES = {
     ['They’ve asked to see the launch again, all three, and I said mind the fan, and they minded the fan! Log it!'],
     ['Captain says a lookout never sits down. But I sat down, just for a minute, because everybody’s back. Don’t log that.'],
   ],
+  // the boss at the moorings (docs/HARBOURMASTER.md): nobody has to meet it
+  moored: ['The Harbourmaster’s still out at the moorings, far west, all six legs of it. It lost a ship to the wind once, so now it won’t let anything leave.', 'Captain says it isn’t wicked. Captain says keep a post between you and that anchor.'],
+  freed: ['It put the anchor down! By itself! Captain saluted! I saluted! Log it twice!'],
 };
 
 const BOAT = { x: -25.4, z: 7.6, turn: 0.22 };
@@ -143,7 +147,7 @@ export function oneMoreFlight({ world, hero, fight, log, sparks, talk, pipe, fx,
         talk.say(tamsin, LINES.thanks, 'You move a little faster');
       } };
       if (p.step === Step.Unasked) return { lines: LINES.ask, then: () => { if (p.step === Step.Unasked) step(Step.Asked); } };
-      return { lines: p.step === Step.Asked ? (p.found.length ? LINES.half : LINES.going) : p.step === Step.Ready ? LINES.light : tamsin.next(LINES.after) };
+      return { lines: p.step === Step.Asked ? (p.found.length ? LINES.half : LINES.going) : p.step === Step.Ready ? LINES.light : tamsin.next([found.has('boss/harbour') ? LINES.freed : LINES.moored, ...LINES.after]) };
     },
   });
 

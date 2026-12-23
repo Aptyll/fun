@@ -15,6 +15,8 @@ export interface FolkLook {
   scale: number;
   /** Top of the head, where speech bubbles point. */
   height: number;
+  /** Where their face is in the talk window: see src/talk/portrait.ts. */
+  portrait?: { up?: number; show?: number; turn?: number };
   /** Room kept clear around it. */
   radius: number;
   /** Parts only this character has, such as ears or a tail: where they turn, and whether they ride on the head. */
