@@ -17,7 +17,7 @@ export const ENCOUNTERS: Encounter[] = [
     at: [-32.4, 3.6], wake: 5.5, level: 2, waves: [
       [{ kind: 'geodling', x: -33.2, z: 2.2 }, { kind: 'geodling', x: -33.6, z: 5 }],
       [{ kind: 'prismsnail', x: -35, z: 3.4 }, { kind: 'geodling', x: -30.6, z: 5 }],
-      [{ kind: 'prismsnail', x: -35.4, z: 4.8, elite: true }],
+      [{ kind: 'prismsnail', x: -35.4, z: 4.8, elite: true, power: 'brimming' }],
     ],
   },
 ];

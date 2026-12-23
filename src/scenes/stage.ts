@@ -45,6 +45,7 @@ export interface Scene {
 export type Script = (set: Set) => Scene;
 
 const STAY = new Vector3();
+const SLIP = 0.1, STEP = 1 / 30; // seconds a scene may lag behind its music, and how finely it catches up
 const QUIET = 0.8, AGAIN = 350; // seconds at the start in which nothing skips, and ms between the press that asks and the one that skips
 
 /** Plays scenes: moves the camera, shows the lines, keeps the controls away from the hero, and lets the player skip. */
@@ -131,6 +132,18 @@ export class Stage {
     glide(s.shots, t, this.seen as Shot['v']);
     this.curtain.show(s.lines.find((l) => t >= l.t && t < l.t + l.for)?.text ?? '', s.dark?.(t) ?? 0, t > s.home[0]);
     if (t >= s.length && !this.leaving) this.finish();
+  }
+
+  /**
+   * Brings a scene that fell behind its music up to `time`, in small steps, so that the hero still walks every metre. Game time runs slower
+   * than real time below 20 frames a second and stops when the computer stalls; music does neither. `walk` moves the hero by one step.
+   */
+  catchUp(time: number | null, clock: number, walk: (dt: number) => void) {
+    if (time === null) return;
+    for (let n = 0; this.now && !this.leaving && time - this.t > SLIP && n < 90; n++) { // at most three seconds a frame
+      walk(STEP);
+      this.update(STEP, clock);
+    }
   }
 
   /** The camera for this moment and how much of it to use; null outside scenes. */

@@ -48,6 +48,7 @@ export class ActionSounds {
     fight.on('act', ({ move }) => {
       this.rolled = -1;
       if (move === 'roll') { sounds.play('dodge'); this.rolled = 0; this.slipped = false; }
+      if (move === 'guard') { sounds.play('swing.heavy', { pitch: -3 }); sounds.play('puzzle.lantern', { pitch: -7, gain: -4 }); }
       if (move === 'fall') { sounds.play('fall'); mixer.duck('music', 3, 2); }
       if (move === 'rise') sounds.play('rise');
     });
