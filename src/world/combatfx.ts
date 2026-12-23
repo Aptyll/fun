@@ -34,9 +34,9 @@ const SURFACE: Record<Surface, SurfaceLook> = {
   wood: { hot: C(1.0, 0.34, 0.07), sparks: 3, embers: 2, chips: 20, leaves: 0, shards: 0, fire: 0, dust: 4, chip: C(0.42, 0.22, 0.10), smoke: C(0.46, 0.33, 0.22) },
   clay: { hot: C(1.0, 0.45, 0.16), sparks: 3, embers: 1, chips: 18, leaves: 0, shards: 0, fire: 0, dust: 4, chip: C(0.12, 0.34, 0.35), smoke: C(0.48, 0.36, 0.30) },
   ember: { hot: C(1.0, 0.24, 0.03), sparks: 12, embers: 14, chips: 0, leaves: 0, shards: 0, fire: 2, dust: 1, chip: C(0.1, 0.1, 0.1), smoke: C(0.20, 0.12, 0.12) },
-  ice: { hot: C(0.42, 0.74, 1.0), sparks: 6, embers: 2, chips: 14, leaves: 0, shards: 5, fire: 0, dust: 5, chip: C(0.42, 0.66, 0.80), smoke: C(0.62, 0.70, 0.84) },
-  lily: { hot: C(0.62, 1.0, 0.52), sparks: 4, embers: 3, chips: 0, leaves: 11, shards: 0, fire: 0, dust: 2, chip: C(0.20, 0.46, 0.20), smoke: C(0.34, 0.50, 0.52) },
-  petal: { hot: C(1.0, 0.80, 0.42), sparks: 5, embers: 5, chips: 0, leaves: 12, shards: 0, fire: 0, dust: 1, chip: C(0.52, 0.52, 0.86), smoke: C(0.44, 0.44, 0.66) },
+  ice: { hot: C(0.20, 0.52, 1.0), sparks: 8, embers: 2, chips: 6, leaves: 0, shards: 9, fire: 0, dust: 4, chip: C(0.46, 0.70, 0.86), smoke: C(0.60, 0.70, 0.86) },
+  lily: { hot: C(0.40, 1.0, 0.26), sparks: 5, embers: 3, chips: 0, leaves: 13, shards: 0, fire: 0, dust: 2, chip: C(0.17, 0.44, 0.16), smoke: C(0.32, 0.48, 0.48) },
+  petal: { hot: C(1.0, 0.58, 0.18), sparks: 5, embers: 6, chips: 0, leaves: 15, shards: 0, fire: 0, dust: 1, chip: C(0.50, 0.48, 0.88), smoke: C(0.42, 0.42, 0.64) },
   arcane: { hot: C(0.40, 0.13, 1.0), sparks: 9, embers: 10, chips: 0, leaves: 0, shards: 9, fire: 1, dust: 1, chip: C(0.1, 0.1, 0.1), smoke: C(0.20, 0.13, 0.32) },
 };
 

@@ -19,7 +19,6 @@ const P = new THREE.Vector3(), Q = new THREE.Vector3(), SPRAY = new THREE.Color(
 /** Grabber. Floats as a lily pad, then hops about at a distance. Its tongue drags the hero close, and a belly flop follows. */
 export class Padcroak extends Enemy {
   protected lasting = ['pad']; // it slips away into a splash and leaves its lily pad
-  protected puffs = 3;
   private feet: Feet;
   private spin: number; private wait: number; private flopWait = 0; private pause = 0.3; private hop = 0; private dir = new THREE.Vector3();
   private from = new THREE.Vector3(); private to = new THREE.Vector3(); private air = 0; private caught = false; private slope = 0; private blind = 0; private perch: THREE.Vector3 | null = null;
