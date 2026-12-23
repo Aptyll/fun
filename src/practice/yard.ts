@@ -24,6 +24,8 @@ export class Yard {
   readonly hero: Hero;
   /** Seconds since the screen was opened; effects need a clock that runs while the game stands still. */
   time = 0;
+  /** Runs when he has shown it once and is about to start over. It may call `play` with something else. */
+  round = () => {};
   private fight: Combat; private fx: CombatFx;
   private group = new THREE.Group(); private glow = new THREE.Group();
   private men: Strawman[] = [];
@@ -105,7 +107,7 @@ export class Yard {
       if (d > 0.3 && !this.resting) want.set(dx / d, 0, dz / d).multiplyScalar(Math.min(1, 0.25 + d * 0.5));
       else {
         this.resting += dt; face = mark.heading;
-        if (this.resting > REST && Math.abs(wrap(hero.heading - mark.heading)) < 0.05) this.begin();
+        if (this.resting > REST && Math.abs(wrap(hero.heading - mark.heading)) < 0.05) { this.begin(); this.round(); }
       }
     }
     const clock = U.uTime.value;

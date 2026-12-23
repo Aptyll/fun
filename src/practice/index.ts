@@ -17,6 +17,8 @@ export interface Demonstration {
   /** The hero shows the ability on this key, or his passives, with everything the player has chosen. `choice` is the one being looked at. */
   show(place: Place, ability: AbilityInfo | undefined, own: SavedForms, choice?: string): void;
   leave(): void;
+  /** Runs each time he has shown it once and is about to start over. */
+  round: () => void;
   /** What using it costs and how long it takes to come back, in seconds. */
   facts(move: Move): { cost: number; wait: number };
 }
@@ -38,6 +40,7 @@ const TILT = THREE.MathUtils.degToRad(38), NEAR = 0.4;
 export class Practice implements Demonstration {
   on = false;
   yard: Yard | null = null;
+  round = () => {};
   private before = 0;
   private spots = new Map<string, ReturnType<typeof clearing>>(); // the search takes a moment, and a map does not change
 
@@ -50,6 +53,7 @@ export class Practice implements Demonstration {
     this.before = U.uTime.value;
     this.yard ??= new Yard(A, pipe, scene, fx); // made when first needed, so nobody waits for it at the start
     if (!this.spots.has(map.id)) this.spots.set(map.id, clearing(map.arrive));
+    this.yard.round = () => this.round();
     this.yard.enter(this.spots.get(map.id)!, map.id);
     dress(this.yard.hero);
     hero.root.visible = hero.effects.visible = false;

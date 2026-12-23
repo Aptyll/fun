@@ -28,7 +28,7 @@
 /* something to choose here */
 .spark { display: inline-block; width: 15px; height: 15px; background: radial-gradient(#fffbe6, #ffc95e 45%, #f08a2a); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
 [data-screen='abilities'] .tile .spark { position: absolute; right: -11px; top: -11px; width: 30px; height: 30px; filter: drop-shadow(0 0 5px #ff9a3c); }
-[data-screen='abilities'].few .tile .spark { animation: spark 1.8s ease-in-out infinite; } /* many of them at once would only flicker */
+[data-screen='abilities'].few .tile .spark, [data-screen='abilities'] .tile[aria-selected='true'] .spark { animation: spark 1.8s ease-in-out infinite; } /* many of them at once would only flicker */
 .spark[hidden] { display: none !important; }
 @keyframes spark { 50% { transform: scale(.72) rotate(45deg); } }
 
@@ -48,6 +48,7 @@
 [data-screen='abilities'] .step.open::after { box-shadow: 0 0 0 2px var(--gold), 0 0 14px #ff9a3c; }
 [data-screen='abilities'] .step h4 { margin: 0 0 8px; font: 500 18px/1.4 var(--text); color: var(--ink-soft); }
 [data-screen='abilities'] .step.open h4 { color: var(--gold); }
+[data-screen='abilities'] .step.open h4 span { margin-left: 10px; color: var(--ink-soft); }
 [data-screen='abilities'] .card { position: relative; display: block; width: 100%; margin: 0 0 8px; padding: 10px 46px 11px 16px; border: 0; border-radius: 6px; background: #3a2733b0; box-shadow: inset 0 0 0 1px #7a573f; color: var(--ink); font: 500 17px/1.3 var(--text); text-align: left; cursor: pointer; outline: none; transition: background .12s, translate .12s; }
 [data-screen='abilities'] .card b { display: block; font: 500 22px/1.2 var(--text); }
 [data-screen='abilities'] .card span { color: var(--ink-soft); }

@@ -27,6 +27,7 @@ export class AbilityScreen {
   private tiles = new Map<Place, HTMLButtonElement>();
   private path: HTMLElement; private head: HTMLElement; private undo: HTMLButtonElement; private leave: HTMLButtonElement;
   private looked: string | undefined; // the choice being pointed at
+  private own: string | undefined; // the choice he shows of his own accord, while nothing is pointed at
   private ready: string[] = []; // the steps that could be chosen at the last drawing, to see which have just opened
   private undoing: { place: Place; was: SavedForms }[] = [];
   private family: Family | null = null;
@@ -62,6 +63,7 @@ export class AbilityScreen {
     onButtons((f) => { this.family = f; this.label(); }); // also runs after a change of keys
     note.id = 'newability';
     document.body.append(note);
+    stage.round = () => this.offer();
     forms.watch(() => { this.say(); if (isOpen(root)) this.draw(); });
     this.say();
   }
@@ -158,14 +160,25 @@ export class AbilityScreen {
     if (id === this.looked) return;
     const was = this.looked;
     this.looked = id;
-    for (const b of this.buttons) b.classList.toggle('shown', !!id && b.dataset.choice === id);
+    this.mark();
     this.tell();
-    if (![id, was].every((o) => !o || this.mine(o))) this.play(); // from one that is his to another nothing changes
+    if (this.own || ![id, was].every((o) => !o || this.mine(o))) this.play(); // from one that is his to another nothing changes
   }
+  private mark() { const id = this.looked ?? this.own; for (const b of this.buttons) b.classList.toggle('shown', !!id && b.dataset.choice === id); }
   private mine(id: string) { return id.startsWith(PUT) ? this.on(this.at)?.move === id.slice(PUT.length) : this.forms.path(this.at).some((s) => s.taken === id); }
 
-  private play() {
-    const { at, looked, forms } = this, put = looked?.startsWith(PUT) ? forms.all.find((a) => a.move === looked.slice(PUT.length)) : undefined;
+  /** While the player only watches, he goes through what could be chosen: the ability as it is, then each choice. */
+  private offer() {
+    if (this.looked) return;
+    const ids = this.forms.path(this.at).find((s) => s.state === 'open')?.options.map((o) => o.id) ?? [], was = this.own, next = was ? ids[ids.indexOf(was) + 1] : ids[0];
+    if (next === was) return;
+    this.play(next);
+  }
+
+  private play(own?: string) {
+    this.own = own;
+    this.mark();
+    const { at, forms } = this, looked = this.looked ?? own, put = looked?.startsWith(PUT) ? forms.all.find((a) => a.move === looked.slice(PUT.length)) : undefined;
     this.stage.show(at, put ?? this.on(at), forms.save(), put ? undefined : looked);
   }
 
@@ -237,13 +250,13 @@ export class AbilityScreen {
         path.append(box);
       } else if (s === next) {
         const open = s.state === 'open';
-        path.append(this.box(`step ${open ? 'open' : 'next'}${open && opened.includes(s.id) ? ' opens' : ''}`, open ? s.ask : this.when(s) || s.ask, s.options.map((o) => this.choice(o.id, o.name, false, o.does))));
+        path.append(this.box(`step ${open ? 'open' : 'next'}${open && opened.includes(s.id) ? ' opens' : ''}`, open ? `${s.ask}<span>Choose one</span>` : this.when(s) || s.ask, s.options.map((o) => this.choice(o.id, o.name, false, o.does))));
       } else path.append(this.box('step later', `${this.when(s) && `<b>${this.when(s)}</b>`}${s.ask}`, []));
     }
     this.ready = this.choosable();
     this.tell();
     path.querySelector('.opens')?.scrollIntoView({ block: 'nearest' });
-    for (const b of this.buttons) b.classList.toggle('shown', !!this.looked && b.dataset.choice === this.looked);
+    this.mark();
     if (held) (path.querySelector<HTMLElement>(`[data-choice="${held}"]`) ?? this.tiles.get(at)!).focus({ preventScroll: true });
     this.undo.hidden = !this.undoing.length;
   }
