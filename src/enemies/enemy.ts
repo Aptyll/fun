@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FoeVoice } from '../audio/foes';
-import { DIFFICULTY } from '../game/difficulty';
+import { DIFFICULTY, fierceness, toughness } from '../game/difficulty';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
@@ -98,12 +98,12 @@ export abstract class Enemy implements Fighter {
   gone = false;
 
   constructor(readonly nature: Nature, model: Model, protected arena: Arena, x: number, z: number, heading: number, rank: Rank) {
-    const s = nature.scale * (rank.power ? TOUGH.size : rank.elite ? 1.25 : 1), grow = rank.level - 1;
+    const s = nature.scale * (rank.power ? TOUGH.size : rank.elite ? 1.25 : 1);
     this.kind = nature.kind; this.surface = nature.surface;
     this.level = rank.level; this.elite = rank.elite;
     this.radius = nature.radius * s; this.height = nature.height * s; this.weight = nature.weight * (rank.elite ? 2 : 1);
-    this.health = new Health(Math.round(nature.health * (1 + DIFFICULTY.bulk * grow) * (rank.elite ? 2.4 : 1) + (rank.power ? TOUGH.health * (1 + DIFFICULTY.bulk * grow) : 0)));
-    this.damage = nature.damage * DIFFICULTY.harm * (1 + DIFFICULTY.sting * grow) * (rank.power ? TOUGH.damage : rank.elite ? 1.15 : 1);
+    this.health = new Health(Math.round(nature.health * toughness(rank.level) * (rank.elite ? 2.4 : 1) + (rank.power ? TOUGH.health * toughness(rank.level) : 0)));
+    this.damage = nature.damage * DIFFICULTY.harm * fierceness(rank.level) * (rank.power ? TOUGH.damage : rank.elite ? 1.15 : 1);
     this.body = new Body(model);
     this.body.root.scale.setScalar(s);
     this.voice = new FoeVoice(this);

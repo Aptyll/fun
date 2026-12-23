@@ -72,7 +72,7 @@ function build() {
 }
 
 export class Strawman implements Fighter {
-  readonly side = 'enemy'; readonly kind = 'strawman'; readonly surface = 'wood';
+  readonly side = 'enemy'; readonly kind = 'strawman'; readonly surface = 'leaf';
   readonly radius = 0.38; readonly height = 1.8; readonly weight = 1;
   readonly pos = new THREE.Vector3();
   readonly health = new Health(1e6);

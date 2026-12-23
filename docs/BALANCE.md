@@ -38,6 +38,20 @@ A weak player, who answers one warning in three and never learns, falls about 22
 game; lower `harm`, `bossHarm` or the Gatewarden's `DAMAGE` if real beginners give up there.
 Bellfrost and Moonwater Gardens are not measured yet.
 
+### With levels and later walks, same day
+Average player, falls per map. Two or three runs each unless noted, so these only show that no walk is hopeless or trivial.
+
+| Walk (enemy level) | Amber Cliffs | Golden Reach | Glasswood |
+| --- | --- | --- | --- |
+| 1 | 1.1 (8 runs) | 1.0 | 0.7 |
+| 6 (16) | 3.0 | not noted | not measured |
+| 11 (23) | 3.5 | not measured | 3.5 |
+| 15 (29) | not measured | 1.7 | 2.7 |
+| 20 (37) | not measured | 3.0 (1 run) | 2.7 |
+
+Hero level assumed on arrival: walk 1: 1, 7 in Golden Reach, 8 in Glasswood. Later walks: `AT` in `tools/balance.mjs`. Golden Reach and Glasswood came out easier
+on walk 1 than in the table above, so the rise from map to map is not clear yet.
+
 ## Measuring
 `npm run build`, then `node tools/balance.mjs --map=autumn --mode=journey --runs=12` (a few minutes). It plays the built game's own code without drawing it.
 On later maps the hero arrives with what the maps before would have given.

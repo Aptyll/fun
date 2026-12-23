@@ -75,7 +75,7 @@ export class Yard {
     this.wide = show.wide ?? 1;
   }
 
-  private begin() { this.t = this.act = this.blow = this.resting = 0; for (const { move } of this.hero.forms.list) this.hero.renew(move); this.hero.health.heal(1e9); }
+  private begin() { this.t = this.act = this.blow = this.resting = 0; for (const { move } of this.hero.forms.list) this.hero.renew(move); this.hero.health.heal(1e9); this.hero.energy.fill(); }
 
   private at(ahead: number, side: number) {
     const { x, z, heading: h } = this.mark;
@@ -126,7 +126,7 @@ export function clearing(from: { x: number; z: number }) {
       const px = x + sx * d, pz = z + sz * d;
       if (!free(px, pz, 1.6)) bad += 4; else if (!free(px, pz, 2.6)) bad += 0.5;
       bad += Math.abs(floorAt(px, pz) - y) * 4;
-      for (const side of [3, 4.5, 6, 7.5]) if (!clear(px, pz + side, 0.6)) bad += 0.7; // whatever stands there would be in front of the camera
+      for (const side of [2.5, 4, 5.5, 7]) if (!clear(px, pz + side, 1)) bad += 1.2; // whatever stands there would be in front of the camera
     }
     if (bad < least) { least = bad; best = { x, z, heading }; }
   }

@@ -15,6 +15,8 @@ export interface Demonstration {
   /** The hero shows this ability with everything in `picked`. `choice` is the one being looked at. */
   show(ability: { move: Ability; role: Role }, picked: Partial<Record<Ability, FormId>>, choice?: string): void;
   leave(): void;
+  /** What using it costs and how long it takes to come back, in seconds. */
+  facts(move: Ability): { cost: number; wait: number };
 }
 
 interface Parts {
@@ -53,6 +55,8 @@ export class Practice implements Demonstration {
   show(a: { move: Ability; role: Role }, picked: Partial<Record<Ability, FormId>>, choice?: string) {
     this.yard?.play(showOf(a.role, choice ?? picked[a.move]), { version: 1, earned: 1e12, picked: picked as Record<string, string> });
   }
+
+  facts(move: Ability) { const { hero } = this.p; return { cost: hero.energy.cost(move), wait: hero.lasts(move) }; }
 
   leave() {
     const { hero, company } = this.p;

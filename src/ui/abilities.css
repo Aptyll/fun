@@ -65,7 +65,14 @@
 /* these would only repeat what the screen says */
 body:has([data-screen='abilities']:not([hidden])) :is(#hud, #health, #skills, #hint, #newability, #caption, #sign, #boss, #says, #hudtip) { opacity: 0 !important; transition: none; }
 
-#newability { position: fixed; left: 50%; bottom: 62px; transform: translateX(-50%); color: var(--gold); font: 500 18px/1.2 var(--text); text-shadow: 0 1px 5px #1b1320, 0 0 2px #1b1320; pointer-events: none; opacity: 0; transition: opacity .5s; }
+#newability { position: fixed; left: 50%; bottom: 62px; display: flex; align-items: center; gap: 10px; transform: translateX(-50%); transform-origin: 50% 100%; zoom: var(--text-size, 1); white-space: nowrap; color: var(--gold); font: 500 18px/1.2 var(--text); text-shadow: 0 1px 5px #1b1320, 0 0 2px #1b1320; pointer-events: none; opacity: 0; transition: opacity .5s; }
+#newability img { width: 30px; height: 30px; border-radius: 5px; box-shadow: 0 0 0 1px var(--gold); }
+#newability .ui-key { text-shadow: none; background: linear-gradient(#f8ead2, #d3b691); color: #2a171c; border-radius: 4px; }
+#newability .ui-key:has(svg) { background: none; color: var(--ink); padding: 0; }
 #newability.on { opacity: 1; }
+#newability.news { animation: news 4.5s ease-in-out; }
+@keyframes news { 0% { transform: translateX(-50%) translateY(-60px) scale(1.2); opacity: 0; filter: brightness(2.4); } 9% { transform: translateX(-50%) translateY(-60px) scale(1.75); opacity: 1; } 18% { filter: none; } 84% { transform: translateX(-50%) translateY(-60px) scale(1.7); } 100% { transform: translateX(-50%); } }
 body:has(#newability.on) #hint { opacity: 0 !important; } /* both use the same line */
-[data-title] #newability { opacity: 0; }
+[data-title] #newability { opacity: 0; animation: none; }
+[data-calm] #newability.news { animation: none; }
+@media (prefers-reduced-motion: reduce) { #newability.news { animation: none; } }

@@ -29,7 +29,7 @@ import { Music } from './audio/music';
 import { eager } from './classes/who';
 import { Combat } from './game/combat';
 import { setupLoot } from './loot';
-import { BossFights, freedOf } from './boss';
+import { BossFights, freedAt, freedOf } from './boss';
 import { bossEvents, type BossEvent } from './boss/events';
 import { scoreBoss } from './boss/score';
 import { soundBoss } from './boss/sounds';
@@ -37,6 +37,11 @@ import { type Find, Props } from './props/props';
 import { read, takeTurn, write } from './game/save';
 import { found } from './props/found';
 import { Eye } from './game/eye';
+import { type Encounter } from './enemies/enemies';
+import { roam } from './enemies/roam';
+import { TOTAL, worth } from './game/levels';
+import { levels, walk, WALKS } from './game/walk';
+import { clock, reached, rememberClock } from './game/clock';
 import { Fall } from './game/fall';
 import * as journey from './game/journey';
 import { atlas, loadAtlas, mapOpen } from './ui/atlas';
@@ -55,8 +60,7 @@ import { Look } from './loot/look';
 import { Quests } from './quests/quests';
 import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
-import { HealthBar } from './ui/healthbar';
-import { SkillRow } from './ui/skillrow';
+import { Hud, slots } from './ui/hud';
 import * as loading from './ui/loading';
 import { pauseMenu } from './ui/pause';
 import { elsewhere } from './ui/elsewhere';
@@ -110,13 +114,15 @@ async function start() {
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
-  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
-  const skills = new SkillRow(hero, hero.forms.list.filter((a) => a.role !== 'dodge'), document.querySelector('#health')!);
-  if (!still && !previewFx) remember(hero.forms);
+  const hud = new Hud(hero, slots(hero.forms.list), document.querySelector('#hint')!), caption = new Caption();
+  if (!still && !previewFx) { remember(hero.forms); rememberClock(); hero.forms.watch((up) => { if (up) reached(hero.forms.level); }); }
   const practice = new Practice({ A, pipe, scene, fx, camera, eye, hero, world: () => world, shine: () => light.shine(world.sky.live), company: (on) => { enemies.show(on); quests?.show(on); },
     dress: (h) => { new Look(A, h.outfit).wear(loot.gear.worn); h.wield(loot.gear.worn.blade?.kind); } });
   const abilities = new AbilityScreen(hero.forms, practice);
-  fight.on('death', ({ target }) => { if (target.side === 'enemy' && !(target as { noLoot?: boolean }).noLoot) hero.forms.learn(target.health.max); });
+  fight.on('death', ({ target }) => {
+    const chief = target === boss.now;
+    if (target.side === 'enemy' && (chief || !(target as { noLoot?: boolean }).noLoot)) hero.forms.learn(worth(target.health.max, chief, walk.times(place()).health)); // helpers someone called bring nothing
+  });
   let home = spawn; // where the hero comes back after falling
   const fall = new Fall(fight, hero, () => {
     hero.place(home.x, home.z, home.heading);
@@ -127,7 +133,13 @@ async function start() {
   fx.add(hero.effects);
 
   quality.hold(CHOICES.high); // the test viewpoints always show the best
-  const tier = () => Object.keys(MAPS).indexOf(world.map.id) * DIFFICULTY.climb; // levels this map adds
+  if (keep) walk.keep(); else walk.reset();
+  const place = () => ROUTE.indexOf(world.map), tier = () => levels(walk.now, place()); // levels this map adds
+  /** The fights of a map: those planned for it, and on later walks packs that are somewhere else each time. */
+  const fights = (m: MapDef): Encounter[] => {
+    const plans = m.encounters ?? [], at = freedAt(m.id);
+    return [...plans, ...roam(plans, walk.now, m.arrive, [m.way, m.gate, at].filter((p) => !!p))];
+  };
   const find = (f: Find) => { loot.loot.drop(f.to, { level: 1 + tier(), chance: f.chance, best: f.best, from: f.from, exact: true }); }; // what breakables and chests let go
   if (keep) { const ids = read('found'); if (Array.isArray(ids)) found.fill(ids.filter((id) => typeof id === 'string')); found.keep = (all) => write('found', all); }
   const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, (best) => loot.loot.owe(best.map((b) => ({ best: b, level: 1 + tier() }))), propSounds) : null);
@@ -136,8 +148,8 @@ async function start() {
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings, camera);
   if (still) enemies.luck = () => 1;
   enemies.onBeaten = ({ opens }) => { if (opens) props?.unseal(opens); };
-  if (!previewFx) await enemies.enter(world.map.encounters, tier());
-  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level, piece: i === rarities.indexOf('rare') /* the first rare one belongs to the map's set */ }))), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
+  if (!previewFx) await enemies.enter(fights(world.map), tier());
+  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, times: () => walk.times(place()), owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level: level + walk.times(place()).levels, piece: i === rarities.indexOf('rare') /* the first rare one belongs to the map's set */ }))), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
   let lamp: GreatLamp | null = null, owed = false;
   const openLamp = async () => { lamp = await boss.finale(); };
@@ -149,7 +161,7 @@ async function start() {
     if (found.has(freedOf(world.map.id))) openGate();
     const here = world, last = world.map.id === 'glasswood';
     owed = last && found.has(FREED) && !seen.has('ending');
-    if (last && seen.has('ending')) void openLamp().then(() => { if (here === world) afterwards({ A, world, pipe }, lamp); });
+    if (last && found.has(FREED) && seen.has('ending')) void openLamp().then(() => { if (here === world) afterwards({ A, world, pipe }, lamp); });
   };
   if (!previewFx) meet();
 
@@ -182,7 +194,7 @@ async function start() {
   fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
   const SKILLS = hero.forms.list.filter((a) => a.role !== 'dodge').map((a, i) => [`skill${i + 1}` as Action, a.move] as const);
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move));
-  skills.follow(input);
+  hud.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
   quests?.enter(world);
   const fps = document.querySelector<HTMLElement>('#fps')!;
@@ -238,7 +250,7 @@ async function start() {
     combat.visit(next.id);
     loot.loot.here = next.id;
     props = await furnish();
-    await enemies.enter(next.encounters, tier());
+    await enemies.enter(fights(next), tier());
     quests?.enter(world);
     meet();
     await pipe.warm(scene, fx, camera);
@@ -260,7 +272,7 @@ async function start() {
       await wait(450); // the veil closes first
       await travel(next);
       journey.arrive(next.id, true);
-      sign.textContent = next.name;
+      sign.textContent = walk.now > 1 ? `${next.name}, walk ${walk.now}` : next.name;
       caption.arrive(next.name);
       sign.style.opacity = '1';
       setTimeout(() => { sign.style.opacity = '0'; }, 3200);
@@ -274,10 +286,19 @@ async function start() {
     travelling = false;
     loading.lift();
   };
+  /** The furthest walk open: one more than the last boss was freed on. */
+  const furthest = () => { let n = 1; while (n < WALKS && found.has(FREED, n)) n++; return n; };
   /** Opens the travel map with the next place already picked. Every portal does the same, and none is ever locked. */
-  const consult = () => atlas({
-    route: ROUTE, here: world.map.id, been: journey.been, ahead: journey.ahead(ROUTE), next: after(world.map) === FIRST ? undefined : after(world.map).id,
-    restored: (id) => !!quests && journey.restored(quests.log, id), go: (id) => void jump(MAPS[id]),
+  const consult = () => {
+    const last = after(world.map) === FIRST, open = furthest();
+    atlas({
+      route: ROUTE, here: world.map.id, been: journey.been, ahead: journey.ahead(ROUTE), next: last ? undefined : after(world.map).id,
+      restored: (id) => !!quests && journey.restored(quests.log, id), go: (id, n) => { if (n) walk.start(n); void jump(MAPS[id]); },
+      walks: open > 1 ? { now: walk.now, open, all: WALKS, level: (n) => 1 + levels(n, 0), offer: last && found.has(FREED) && walk.now < open ? walk.now + 1 : walk.now } : undefined,
+    });
+  };
+  bossEvents.addEventListener('end', (e) => {
+    if ((e as BossEvent).detail.boss === 'snuffer' && walk.now < WALKS) caption.say(walk.now === 1 ? 'The road can be walked again now. It will be harder, and it will give more. Any portal leads there.' : `Walk ${walk.now + 1} of ${WALKS} lies open. Any portal leads there.`);
   });
   bossEvents.addEventListener('end', (e) => { if (freedOf(world.map.id) === `boss/${(e as BossEvent).detail.boss}`) openGate(); });
   const portal = (dt: number) => {
@@ -299,6 +320,9 @@ async function start() {
       fun: {
         // For the tools. One name to a line, in order: a shared line clashes in every merge
         abilities,
+        clock,
+        climb: { levels, TOTAL },
+        fights: () => fights(world.map),
         boss,
         difficulty: DIFFICULTY,
         buttons,
@@ -307,9 +331,10 @@ async function start() {
         enemies,
         fall,
         fight,
-        healthBar,
+        found,
         help,
         hero,
+        hud,
         input,
         keys,
         loot,
@@ -325,13 +350,14 @@ async function start() {
         scenes: { opening, ending: ending(() => lamp) } as Record<string, Script>,
         set,
         settings,
-        skills,
         sounds,
         stage,
         sun,
         THREE,
         tick,
+        tier,
         U,
+        walk,
         warnings,
         practice,
         get props() { return props; },
@@ -379,9 +405,11 @@ async function start() {
     action,
     boss,
     bossEvents,
+    clock,
     combat,
     fall,
     fight,
+    fights: () => fights(world.map),
     hero,
     input,
     loot,
@@ -391,6 +419,7 @@ async function start() {
     sounds,
     stage,
     THREE,
+    walk,
     warnings,
     get props() { return props; },
     get ways() { return ways; },
@@ -447,21 +476,21 @@ async function start() {
     if (paused()) { quality.pause(); input.update(hero.pos); if (now - drawn > 250 && !mapOpen()) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     fall.update(Math.min(0.05, raw));
     t += dt;
+    if (!title) clock.seconds += Math.min(0.25, raw); // time in the world, for the pace of levels
     const held = screen.open ? 0 : dt; // the fight and the day wait while the gear screen is open
     portal(held);
     if (owed && !stage.on && !busy() && Math.hypot(hero.pos.x + 50, hero.pos.z + 3) < 7) void playEnding();
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
-    for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move)) strike(move);
+    for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move) && hero.affords(move)) strike(move);
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));
     if (!busy() && !stage.on) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);
     music.update(dt);
     loot.update(held, t);
-    healthBar.update(dt, t);
+    hud.update(dt, t);
     action.update(dt, world.map);
-    skills.update(held);
     if (!stage.on) {
       caption.find(world.map.hidden, hero.pos.x, hero.pos.z);
       caption.update(dt);

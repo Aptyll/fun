@@ -39,7 +39,7 @@ export const SPECIAL: Record<string, Partial<Show>> = {
   fan: { targets: [[4.6, 0.1], [4.4, 1.9], [4.4, -1.9], [2.6, 0]] },
   homing: { length: 3.2 },
   mend: { struck: [0.85, 1.05] },
-  carry: { length: 3.6, walk: [0.7, 2.2, 1], struck: [1.5], targets: [[2.6, 1.2], [3.2, -1.1], [0.3, 1.8]], wide: 1.1 },
+  carry: { length: 3.6, walk: [0.7, 1.7, 0.9], struck: [1.5], targets: [[2.6, 1.2], [3.2, -1.1], [0.3, 1.8]], wide: 1.1 },
   shower: { length: 4, targets: [[4.2, 0.2], [6.2, -1.4], [3.0, -1.9], [5.0, 2.2], [2.6, 1.6]], wide: 1.35 },
   draw: { targets: [[4.2, 2.6], [6.4, -1.0], [2.6, -1.8], [6.0, 1.6]], wide: 1.3 },
   charge: { targets: [[1.4, 0.15], [2.3, -0.2]] },

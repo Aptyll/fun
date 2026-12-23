@@ -16,7 +16,7 @@ await cdp.send('Performance.enable');
 
 /** In the page: `seconds` of play on this map. Drawing is off except for the last frame, which puts everything new on the graphics card. */
 const play = (seconds) => page.evaluate(async (seconds) => {
-  const { fun, places } = window, { hero, enemies, fight, fall, healthBar, skills, loot, pipe } = fun, map = places.world.map;
+  const { fun, places } = window, { hero, enemies, fight, fall, hud, loot, pipe } = fun, map = places.world.map;
   const S = (window.soak ??= { clock: 12, foes: 0, falls: 0, finds: 0, draw: pipe.render.bind(pipe), heard: false });
   if (!S.heard) { S.heard = true; fight.on('death', ({ target }) => { if (target === hero) S.falls++; else if (target.side === 'enemy') S.foes++; }); }
   pipe.render = () => {};
@@ -34,7 +34,7 @@ const play = (seconds) => page.evaluate(async (seconds) => {
     fall.update(dt);
     S.clock += dt;
     fun.step(dt, S.clock, to && !close ? [dx / d, dz / d] : [0, 0], close && i % 6 === 0 ? (['attack', 'attack', 'attack', 'whirl', 'attack', 'leap', 'wave', 'roll'])[act++ % 8] : undefined);
-    healthBar.update(dt, S.clock); skills.update(dt);
+    hud.update(dt, S.clock);
     if (i % 300 === 0) await new Promise((r) => setTimeout(r)); // models and timers get their turn
     if (loot.gear.bag.length > 12) while (loot.gear.bag.length > 3) loot.gear.melt(loot.gear.bag[0]);
   }
