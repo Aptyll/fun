@@ -121,12 +121,12 @@ export function clearing(from: { x: number; z: number }) {
   let best = { ...from, heading: 1.2 }, least = Infinity;
   for (let r = 0; r < 26; r += 1) for (let i = 0; i < Math.max(1, r * 5); i++) for (const heading of [1.25, 0.95, 1.55]) {
     const a = (i / Math.max(1, r * 5)) * Math.PI * 2, x = from.x + Math.sin(a) * r, z = from.z + Math.cos(a) * r, sx = Math.sin(heading), sz = Math.cos(heading), y = floorAt(x, z);
-    let bad = r * 0.12 + Math.abs(heading - 1.25);
+    let bad = r * 0.08 + Math.abs(heading - 1.25);
     for (let d = -2; d <= 7 && bad < least; d += 1) {
       const px = x + sx * d, pz = z + sz * d;
       if (!free(px, pz, 1.6)) bad += 4; else if (!free(px, pz, 2.6)) bad += 0.5;
       bad += Math.abs(floorAt(px, pz) - y) * 4;
-      for (const side of [3, 4.5, 6]) if (!clear(px, pz + side, 0.6)) bad += 0.35; // whatever stands there would be in front of the camera
+      for (const side of [3, 4.5, 6, 7.5]) if (!clear(px, pz + side, 0.6)) bad += 0.7; // whatever stands there would be in front of the camera
     }
     if (bad < least) { least = bad; best = { x, z, heading }; }
   }
