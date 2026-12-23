@@ -90,6 +90,53 @@ export default {
     if (!make().done || gains !== 2) return 'The next visit forgets it';
   }),
 
+  'before the gate: a voice counts once, and whoever sits down by the duck is remembered': withVillage(async ({ go, press, wait, free, quests, hero, boss, social }) => {
+    await go('autumn');
+    const { talk } = quests, { memory } = talk, heard = [], call = talk.call, step = (s) => { for (let i = 0; i < s * 30; i++) { social.move(1 / 30); hero.update(1 / 30, i / 30, hero.vel.clone().set(0, 0, 0)); boss.update?.(1 / 30, i / 30); wait(1 / 30); } };
+    memory.add('barnaby.met');
+    talk.call = function (who, line, s) { heard.push(line); return call.call(this, who, line, s); };
+    try {
+      hero.place(-39, 6.5, 0); wait(25);
+      if (heard.length !== 3 || !heard[0].includes('eight') || !heard[2].includes('ten')) return `The voice counts: ${heard.join(' ')}`;
+      hero.place(-44.1, 7.7, 0); talk.shout = null; wait(0.1);
+      if (!talk.taken) return 'There is no place to sit down';
+      press(); step(1);
+      if (social.showing !== 'sit') return 'The hero does not sit';
+      heard.length = 0; step(31);
+      if (heard.length !== 2) return `While sitting: ${heard.join(' / ')}`;
+      if (boss.now && boss.now.state !== 'asleep') return 'The Gatewarden woke beside somebody who sits';
+      if (Math.sin(hero.heading) > -0.9) return 'The hero looks away from the gate';
+      social.body.stop(); step(0.5);
+      free(); heard.length = 0;
+      hero.place(-50, 6, 0); wait(1); wait(8);
+      if (heard.length !== 1) return `Freed, the Gatewarden says: ${heard.join(' / ')}`;
+      heard.length = 0; await go('autumn'); hero.place(-50, 6, 0); wait(1); hero.place(-41, 7, 0); wait(9);
+      return heard.length ? `Said again: ${heard.join(' / ')}` : '';
+    } finally { delete talk.call; }
+  }),
+
+  'what Linden did: Nell asks once, both answers are remembered, and no guide points to it': withVillage(async ({ go, speak, wait, quests, villages }) => {
+    for (const answer of ['He saw the gate shut. He ran.', 'Ask him.']) {
+      quests.talk.memory.all = new Set(['nell.met']); villages.lightVillage('hearthwick'); await go('hearthwick'); wait(1);
+      const { talk } = quests, asks = () => talk.people.filter((s) => s.news?.()).map((s) => s.who.def.name).join();
+      speak('Nell', 'I’ll look for him.');
+      if (asks().includes('Nell')) return 'Nell asks before the hero knows anything';
+      if (!speak('Linden', 'Why don’t you go in?', 'They’d want to know.').includes('first')) return 'Linden does not tell';
+      if (!asks().includes('Nell')) return 'Nell does not ask';
+      wait(0.1);
+      const nell = quests.folk.find((f) => f.def.name === 'Nell').pos;
+      if (quests.mark && Math.hypot(quests.mark.x - nell.x, quests.mark.z - nell.z) < 3) return 'The guide points to it';
+      if (!speak('Nell', answer).includes('Did he say why')) return 'Nell asks something else';
+      if (asks().includes('Nell') || speak('Nell').includes('Did he say why')) return 'Nell asks twice';
+      const first = speak('Linden');
+      await go('hearthwick'); wait(1);
+      if (speak('Linden') === first) return 'Linden says the same on a later visit';
+      const one = speak('Barnaby'), two = speak('Barnaby');
+      if (one === two || !two.includes('soup')) return `Barnaby: ${one} / ${two}`;
+    }
+    return '';
+  }),
+
   'the dark village: thumps that stop at a knock, then silence, then Nell': withVillage(async ({ go, press, wait, speak, quests, hero, sounds, social }) => {
     await go('hearthwick');
     const { talk } = quests, nell = quests.folk.find((f) => f.def.name === 'Nell'), heard = [], play = sounds.play, h = places.world.village.def.homes.find((h) => h.id === 'foxes').door;

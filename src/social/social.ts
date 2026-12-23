@@ -220,6 +220,8 @@ export class Social {
   move(dt: number) { this.body.update(dt); }
   /** Sits the player on a bench or the ground. */
   sit(on: 'ground' | 'bench') { return this.body.play('sit', on); }
+  /** What the player's body is showing now, if anything. */
+  get showing() { return this.body.now; }
   /** The player knocks at whatever they stand before. Says whether they could. */
   knock() { return this.body.play('knock'); }
 }

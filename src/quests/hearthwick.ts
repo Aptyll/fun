@@ -20,6 +20,7 @@ import { somebodyInTheDark } from './knocking';
 import type { QuestLog } from './log';
 import type { Speaker } from '../ui/talk';
 import type { Errand, Here } from './quests';
+import { waitAtTheGate } from './waiting';
 import { lightVillage, villageLit } from './villages';
 
 /** The first village: its people are lost in the mist until its one great lamp burns again. The road to it is the Amber Cliffs. */
@@ -78,6 +79,7 @@ export function theRoadHome(here: Here): Errand {
     begin: () => (p.step === Tale.New ? story : hasWick() ? open() : road()),
   });
   world.solid.add(barnaby.root);
+  const wait = waitAtTheGate(here, () => hunted(fight, hero));
 
   const past = () => memory.has('barnaby.met') || (hero.pos.x < barnaby.pos.x && Math.hypot(hero.pos.x - barnaby.pos.x, hero.pos.z - barnaby.pos.z) > 1.5 * HAIL); // met, or walked past him on the way west
   // the last burning lamp is what a lost hero walks towards, so it outshines the teleporter until they have met Barnaby beside it
@@ -97,6 +99,7 @@ export function theRoadHome(here: Here): Errand {
         glow.setRGB(1, 0.42, 0.13).multiplyScalar(warm > 0.01 ? 4.5 * warm * (0.94 + 0.06 * Math.sin(t * 7)) : 0);
       }
       if (!p.found.includes(AT_GATE) && Math.hypot(hero.pos.x - YARD.arena.x, hero.pos.z - YARD.arena.z) < SIGHT) { p.found.push(AT_GATE); log.save(); }
+      wait.update(dt);
       barnaby.hail = news();
       barnaby.speaking = talk.with === barnaby;
       barnaby.update(dt, t, hero.pos);
@@ -111,18 +114,22 @@ export function theRoadHome(here: Here): Errand {
 export function theGreatLamp(here: Here): Errand {
   const { world, hero, log, sparks, talk } = here, { memory } = talk;
   const village = world.village!, stands = village.def.stands ?? {}, p = log.of(HEARTHWICK), glass = village.lamp, foot = new THREE.Vector3(glass.x, floorAt(glass.x, glass.z), glass.z), chest = new THREE.Vector3();
+  const { way } = world.map, north = way ? new THREE.Vector3(way.x, 0, way.z) : null; // `leaves`: she has just told of Oswin, and the light shows the way to him
   const lit = () => villageLit(HEARTHWICK), to = (s: Tale) => { if (p.step < s) { p.step = s; log.save(); } };
   const { nell, posy, corin, linden } = folkOf(world).people, folk: Folk[] = []; // the village's people live in people.ts, and the quest only talks to them
   /** Those who come home with the light and have something to say, from the moment they are there. */
   let away: [who: Villager, says: () => ReturnType<Speaker['begin']>][] = [[posy, inTurn(PASSING.posy)], [corin, () => CORIN], [linden, () => LINDEN]];
-  let gone = false, flare = false, answer = 0, home = lit(), seen = 0; // `home`: everyone has arrived, and the player had a moment with them (`seen`, in seconds). `answer`: seconds left of Nell's words about the wick
+  let gone = false, leaves = false, flare = false, answer = 0, home = lit(), seen = 0; // `home`: everyone has arrived, and the player had a moment with them (`seen`, in seconds). `answer`: seconds left of Nell's words about the wick
+  /** What Linden did is between him, the hero and Nell. It is no task: no guide points to it, and nothing is gained by it. */
+  const answered = () => memory.has('linden.told') || memory.has('linden.kept'), asks = () => memory.has('nell.oswin') && memory.has('linden.why') && !answered();
   if (home) {
     village.settle();
+    if (answered()) memory.add('linden.later'); // he has sat at that table for a while now
     if (stands.barnaby) {
       const barnaby = new Folk(BARNABY, ...stands.barnaby);
       barnaby.flame = 1;
       folk.push(barnaby);
-      talk.add({ who: barnaby, news: () => false, begin: () => ({ lines: PASSING.barnaby.home }) });
+      talk.add({ who: barnaby, news: () => false, begin: () => { if (!answered() || memory.has('barnaby.linden')) return { lines: PASSING.barnaby.home }; memory.add('barnaby.linden'); return { lines: memory.has('linden.told') ? PASSING.barnaby.told : PASSING.barnaby.kept }; } });
     }
   } else {
     village.on('lit', () => { if (gone) return; flare = true; giveGains(hero.stats, log); hero.health.heal(hero.health.max); });
@@ -130,7 +137,7 @@ export function theGreatLamp(here: Here): Errand {
   for (const f of folk) world.solid.add(f.root);
 
   const story = nellSays(hasWick), dark = somebodyInTheDark(here, nell);
-  const news = () => (lit() ? home && !memory.has('nell.oswin') : !memory.has('nell.met') || hasWick());
+  const news = () => (lit() ? home && (!memory.has('nell.oswin') || asks()) : !memory.has('nell.met') || hasWick());
   talk.task(lampTask(log));
   talk.offer({
     at: foot, height: 2.3, reach: village.def.near,
@@ -155,13 +162,14 @@ export function theGreatLamp(here: Here): Errand {
       if (!home && village.awake && !village.led && corin.visible && (seen += dt) > MOMENT) { home = true; talk.call({ pos: foot, def: { name: 'Their light stays with you', height: 2.3 } }, 'Your health grows by 20.', 6); } // people first, thanks after, and never over a scene
       dark.update(dt);
       if (!p.found.includes(HEARD) && memory.has('nell.met')) { p.found.push(HEARD); log.save(); }
-      if (home && memory.has('nell.oswin')) to(Tale.Onward);
+      if (home && memory.has('nell.oswin') && p.step < Tale.Onward) { to(Tale.Onward); leaves = true; }
       if (lit() && !village.lit) sparks.pour(chest.copy(hero.pos).setY(hero.pos.y + 1.1), glass, dt, t, 90); // until it catches
       if (flare) { flare = false; sparks.burst(glass, t, 40, 2.4); }
       nell.hail = news();
       for (const f of folk) { f.speaking = talk.with === f; f.update(dt, t, hero.pos); }
       away = away.filter(([who, says]) => { if (!home || !who.visible) return true; talk.add({ who, news: () => false, begin: says }); return false; });
-      const goal = talk.with ? null : lit() ? (home && !memory.has('nell.oswin') ? nell.pos : null) : hasWick() ? foot : memory.has('nell.met') || dark.quiet ? null : nell.pos;
+      const goal = talk.with ? null : lit() ? (!home ? null : !memory.has('nell.oswin') ? nell.pos : leaves ? north : null) : hasWick() ? foot : memory.has('nell.met') || dark.quiet ? null : nell.pos;
+      if (!goal && !talk.with) sparks.target.set(0, 0, 0); // nothing left to mark on a map
       sparks.lead(hero.pos, goal, dt, t);
     },
     dispose() { gone = true; dark.dispose(); for (const f of folk) f.dispose(); },
