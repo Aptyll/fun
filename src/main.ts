@@ -51,6 +51,7 @@ import { buttons, keys } from './input/bindings';
 import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
+import { Adventurers } from './adventurers';
 import { AbilityScreen } from './ui/abilities';
 import { setupParty } from './party';
 import { Quests } from './quests/quests';
@@ -157,7 +158,7 @@ async function start() {
   gamepad.rumble.listen(fight);
   input.add(gamepad);
   input.add(new Desktop(input, canvas, camera, fight.fighters));
-  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); } }));
+  const stage = new Stage(() => ({ world, hero, A, pipe, scene, fx, company: (e, f) => { enemies.show(e); quests?.show(f); adventurers.show(f); } }));
   onScreens(() => { input.paused = busy() || stage.on; });
   stage.changed = () => { input.paused = busy() || stage.on; };
   stage.jumped = () => { eye.intro = null; eye.focus.set(hero.pos.x, 0.8, hero.pos.z); };
@@ -185,6 +186,9 @@ async function start() {
   quests?.enter(world);
   social.begin({ hero, camera, view: canvas, input, talk: quests?.talk, keep });
   const together = setupParty({ hero, input, enemies, boss: () => boss.now, taken: () => !!quests?.talk.taken, keep, before: document.querySelector('#hint')! }), { party } = together;
+  const adventurers = new Adventurers({ pipe, scene, glow: fx, hero, fight, fx: combat, enemies, social, together, lit: (id) => query.has('folk') || (!!quests && journey.restored(quests.log, id)), low: () => quality.level.name === 'low', keep });
+  if (!preview) await adventurers.enter(world.map);
+  together.gather((id) => adventurers.here.find((a) => a.id === id)?.member);
   const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
@@ -231,6 +235,7 @@ async function start() {
     await Promise.all([loadAssets(next.skin), Enemies.fetch(next.encounters)]); // download before letting go of the old map, so a lost connection leaves it standing
     loot.leave();
     events.leave();
+    adventurers.leave();
     props?.dispose();
     combat.clear();
     warnings.clear();
@@ -244,6 +249,7 @@ async function start() {
     props = await furnish();
     await enemies.enter(next.encounters, tier());
     quests?.enter(world);
+    await adventurers.enter(next, next.arrive);
     meet();
     letGo([scene, fx], (kit) => ['weapons', 'wear'].includes(kit) || kit.startsWith('worn/')); // what the hero may put on at any moment stays
     spare(next.skin);
@@ -306,6 +312,7 @@ async function start() {
       fun: {
         // For the tools. One name to a line, in order: a shared line clashes in every merge
         abilities,
+        adventurers,
         boss,
         difficulty: DIFFICULTY,
         buttons,
@@ -355,6 +362,7 @@ async function start() {
           advance(dt, t, want) {
             social.move(dt);
             hero.update(dt, t, stage.steer ?? preview?.steer(want) ?? want);
+            adventurers.update(dt, t);
             enemies.update(dt, t);
             loot.update(dt, t);
             together.update(dt);
@@ -391,6 +399,7 @@ async function start() {
   gamepad.onPress = () => { mixer.wake(); stage.nudge(); };
   if (query.has('debug')) Object.assign(window, { fun: { // one name to a line here too
     action,
+    adventurers,
     boss,
     bossEvents,
     combat,
@@ -472,6 +481,7 @@ async function start() {
     social.move(dt);
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));
+    if (!stage.on) adventurers.update(held, t);
     if (!busy() && !stage.on) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);
     music.update(dt);

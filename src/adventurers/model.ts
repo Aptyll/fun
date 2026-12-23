@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadBlades } from '../items/art';
 import type { RigData } from '../hero/rig';
 import { kit, type Kit } from '../world/assets';
 import { url } from '../world/files';
@@ -7,7 +8,7 @@ import { CAPE } from './figure';
 
 export const EMBERBLADE_MODEL = 'hero';
 /** What every figure shares. `steel` is for the plain blade: a material must not serve skinned and unskinned meshes at once. */
-export interface Parts { geo: THREE.BufferGeometry; sword: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; steel: THREE.MeshStandardMaterial; rig: RigData }
+export interface Parts { geo: THREE.BufferGeometry; sword: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; steel: THREE.MeshStandardMaterial; rig: RigData; /** Every blade by look. */ blades: Kit }
 
 /** Red cloth takes the wearer's colour with its folds and wear kept; pale plates take a tint. Gold trim, leather and the dark under the hood stay as painted. */
 const DYE = `{
@@ -21,11 +22,11 @@ let parts: Promise<Parts> | undefined;
 export function loadParts(): Promise<Parts> {
   parts ??= (async () => {
     const dressed = { abyss: true, hero: true };
-    const [k, plain, rig] = await Promise.all([
+    const [k, plain, rig, blades] = await Promise.all([
       kit(EMBERBLADE_MODEL, { ...dressed, color: DYE, fragHead: 'uniform vec3 uCloth, uPlate;' }, 4, true), kit(EMBERBLADE_MODEL, dressed, 4, true),
-      fetch(url(`models/${EMBERBLADE_MODEL}.json`)).then((r) => r.json() as Promise<RigData>),
+      fetch(url(`models/${EMBERBLADE_MODEL}.json`)).then((r) => r.json() as Promise<RigData>), loadBlades(),
     ]);
-    return { geo: together(k, rig), sword: k.geo.sword, mat: k.mat, steel: plain.mat, rig };
+    return { geo: together(k, rig), sword: k.geo.sword, mat: k.mat, steel: plain.mat, rig, blades };
   })();
   parts.catch(() => { parts = undefined; });
   return parts;

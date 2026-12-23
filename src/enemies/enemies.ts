@@ -113,6 +113,9 @@ export class Enemies {
   }
 
   /** Scenes hide everyone for a while. */
+  /** Those who are up and after somebody. */
+  get awake() { return this.standing.filter((e) => e.hunting); }
+
   show(on: boolean) { for (const e of this.all) e.body.root.visible = on; }
 
   clear() {

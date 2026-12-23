@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import type { CombatFx } from '../world/combatfx';
-import { type SwordTrail, TRAILS } from '../world/combatfx';
+import { type CombatFx, TRAILS } from '../world/combatfx';
 import { damp, wrap } from '../game/ease';
 import { floorAt, glide } from '../game/ground';
 import { ATTACKS, TEMPO } from '../hero/attacks';
@@ -15,6 +14,15 @@ const buffer = (): Pose => new Float64Array(SIZE);
 const GAIN = 9, BRAKE = 12; // softer than the hero, who answers to a key
 const none = new THREE.Vector3(), base3 = new THREE.Vector3(), tip3 = new THREE.Vector3();
 
+/** The same pose with both hands together in front of the chest and the face bent over them. */
+function CUPPED(from: Pose, out: Pose) {
+  out.set(from);
+  out.set([-0.065, 1.09, 0.33], AT.grip); out.set([0.35, 0.75, 0.55], AT.blade); out.set([0.9, -0.3, 0.1], AT.flat);
+  out.set([0.065, 1.09, 0.33], AT.free); out[AT.two] = 0; out.set([0.05, 0.05], AT.elbow);
+  out[AT.head] += 0.2;
+  return out;
+}
+
 /**
  * Moves one adventurer over the ground and gives their figure its pose. It uses the hero's clips, steps and blends, but none of the hero's play:
  * no energy, no queue of presses, no forms. Without a figure only the place on the ground is kept.
@@ -26,12 +34,14 @@ export class Walker {
   staged: ((p: Pose) => void) | null = null;
   move: Move | null = null;
   figure: Figure | null = null;
-  trail: SwordTrail | null = null;
   /** The blow of the current swing lands now. */
   onLand: ((m: Move) => void) | null = null;
   style = styleFor();
   /** Seconds the blade stays ready after the last blow. */
   alertFor = 0;
+  /** Holds something small in both hands, close to the chest. The blade lies beside them meanwhile. */
+  cups = false;
+  private cupped = 0;
   private shove = new THREE.Vector3();
   private aim: number | null = null; private lunge = 0;
   private moveT = 0; private travelled = 0; private combo = 0;
@@ -54,15 +64,15 @@ export class Walker {
   }
 
   /** Gets a body, or gives it back. */
-  wear(f: Figure | null, trail: SwordTrail | null) {
-    this.figure = f; this.trail = trail;
-    trail?.clear(); trail?.restyle(TRAILS[this.style.trail]);
+  wear(f: Figure | null) {
+    this.figure = f;
+    f?.trail.clear(); f?.trail.restyle(TRAILS[this.style.trail]);
     if (f) this.feet = new Feet([f.rig.joints.footL.rest, f.rig.joints.footR.rest], f.rig.scale);
     this.renew();
   }
   private renew() { this.fresh = true; this.join.stop(); this.sway.clear(this.vel); this.rate.fill(0); if (this.feet) this.feet.mode = null; }
 
-  wield(kind: string) { this.style = styleFor(kind); this.trail?.restyle(TRAILS[this.style.trail]); }
+  wield(kind: string) { this.style = styleFor(kind); this.figure?.trail.restyle(TRAILS[this.style.trail]); }
 
   push(v: THREE.Vector3) { this.shove.copy(v); }
 
@@ -160,23 +170,26 @@ export class Walker {
     this.join.apply(out, dt);
     if (dt > 0 && !this.fresh) for (let i = 0; i < SIZE; i++) this.rate[i] = (out[i] - this.last[i]) / dt;
     this.staged?.(out);
+    this.cupped = damp(this.cupped, this.cups ? 1 : 0, 4, dt);
+    if (this.cupped > 0.01) mix(out, out, CUPPED(out, this.b), this.cupped);
     this.draw(dt, t, cut);
     this.last.set(out); this.lastAt.copy(this.pos); this.lastTurn = this.heading; this.lastTrail = cut;
     this.fresh = false;
   }
 
   private draw(dt: number, t: number, cut: number) {
-    const f = this.figure!, { trail } = this;
-    const mark = (at: number, power: number) => trail?.add(at, f.blade(0.33, base3), f.blade(1.66, tip3), power);
+    const f = this.figure!, { trail } = f;
+    const mark = (at: number, power: number) => trail.add(at, f.blade(0.33, base3), f.blade(1.66, tip3), power);
     // the ribbon follows an arc, so a swing gets poses in between, as the hero's does
-    if (trail && (cut > 0.02 || this.lastTrail > 0.02) && !this.fresh && dt > 0) for (let k = 1; k < 3; k++) {
+    if ((cut > 0.02 || this.lastTrail > 0.02) && !this.fresh && dt > 0) for (let k = 1; k < 3; k++) {
       const u = k / 3;
       f.trace(mix(this.b, this.last, this.out, u), this.lastAt.lerp(this.pos, 1 / (4 - k)), this.lastTurn + wrap(this.heading - this.lastTurn) * u);
       mark(t - dt * (1 - u), (this.lastTrail + (cut - this.lastTrail) * u) * 0.7);
     }
+    f.laid = this.cups;
     f.pose(this.out, this.pos, this.heading, dt, t, this.fresh);
     mark(t, cut * 0.7);
-    trail?.update(t);
+    trail.update(t);
   }
 
   private breathe(p: Pose, t: number, w: number) {

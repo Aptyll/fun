@@ -3,8 +3,9 @@ import type { Parts } from './model';
 import { struckFlash } from '../hero/effects';
 import { Rig } from '../hero/rig';
 import type { Pose } from '../hero/pose';
+import type { Pipeline } from '../render/pipeline';
 import { twin } from '../render/material';
-import { loadBlades } from '../items/art';
+import { SwordTrail } from '../world/combatfx';
 import type { Role } from './cast';
 
 
@@ -12,7 +13,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const SCALE = 1.06, ONE = V(1, 1, 1), LINKS = 3;
 /** Rows of the cape's bones in the shape it was modelled in, hero axes: where it leaves the shoulders, then each joint down to the hem. */
 export const CAPE = [V(0, 1.43, -0.15), V(0, 1.12, -0.24), V(0, 0.8, -0.31), V(0, 0.42, -0.37)];
-const a = V(), b = V(), c = V(), side = V(), q = new THREE.Quaternion(), m = new THREE.Matrix4();
+const a = V(), b = V(), c = V(), side = V(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), e = new THREE.Euler();
 
 /**
  * One adventurer as drawn: the hero's body and rig, everything they wear in a single mesh. Their cape hangs on three bones that swing, instead of
@@ -21,15 +22,20 @@ const a = V(), b = V(), c = V(), side = V(), q = new THREE.Quaternion(), m = new
 export class Figure {
   readonly root = new THREE.Group();
   readonly rig: Rig;
+  /** The light their blade leaves in the air. */ readonly trail: SwordTrail;
+  /** Somebody has it. */
+  busy = false;
   readonly flash: { value: number };
   private body: THREE.SkinnedMesh;
   private sword: THREE.Mesh;
   private bones: THREE.Bone[] = [];
   private cape = CAPE.map(() => ({ p: V(), was: V() }));
   private look: { uCloth: { value: THREE.Color }; uPlate: { value: THREE.Color } };
-  private shown = '';
+  /** The blade lies on the ground beside them. */
+  laid = false;
 
-  constructor(parts: Parts) {
+  constructor(private parts: Parts, pipe: Pipeline) {
+    this.trail = new SwordTrail(pipe);
     this.rig = new Rig(parts.rig, SCALE);
     const { bones, boneInverses } = this.rig.skeleton;
     for (let i = 0; i < LINKS; i++) {
@@ -53,8 +59,8 @@ export class Figure {
   dress(role: Role) {
     this.look.uCloth.value.set(role.cloth); this.look.uPlate.value.set(role.plate);
     this.rig.scale = SCALE * role.tall;
-    this.shown = role.id;
-    void loadBlades().then((kit) => { if (this.shown === role.id && kit.geo[role.blade]) { this.sword.geometry = kit.geo[role.blade]; this.sword.material = kit.mat; } }, () => {}); // without it they keep the plain one
+    const { blades, sword, steel } = this.parts, own = blades.geo[role.blade];
+    this.sword.geometry = own ?? sword; this.sword.material = own ? blades.mat : steel;
   }
 
   /** World place of a point on the blade, `up` metres from the grip. */
@@ -64,8 +70,12 @@ export class Figure {
   trace(pose: Pose, pos: THREE.Vector3, heading: number) {
     this.rig.solve(pose, pos, heading);
     this.sword.matrix.compose(this.rig.swordPos, this.rig.swordQ, ONE).premultiply(this.rig.world);
+    if (this.laid) this.sword.matrix.makeRotationFromEuler(e.set(Math.PI / 2, heading + 0.2, 0, 'YXZ')).setPosition(pos.x - Math.cos(heading) * 0.62 - Math.sin(heading) * 0.5, pos.y + 0.05, pos.z + Math.sin(heading) * 0.62 - Math.cos(heading) * 0.5);
     this.sword.matrixWorldNeedsUpdate = true;
   }
+
+  /** Between the two hands. */
+  palms(out: THREE.Vector3) { return this.rig.point('handL', out, 0, -0.06, 0.02).add(this.rig.point('handR', b, 0, -0.06, 0.02)).multiplyScalar(0.5); }
 
   /** `reset`: they were not seen until now, so nothing may still be swinging. */
   pose(pose: Pose, pos: THREE.Vector3, heading: number, dt: number, t: number, reset: boolean) {
