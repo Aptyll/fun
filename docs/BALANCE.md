@@ -30,7 +30,7 @@ First walk, with levels, gear, elites, abilities and the hero who runs 7 m/s. Ei
 
 | Map | Average player (middle run) | Careful player |
 | --- | --- | --- |
-| Amber Cliffs with the Gatewarden | 1.1 (1) | 0.1 |
+| Amber Cliffs with the Gatewarden | 1.0 (0 to 1), 16 runs | 0.2 |
 | Bellfrost, before its boss | 1.4 (1) | 0.0 |
 | Moonwater Gardens, before its boss | 0.3 (0) | 0.1 |
 | Golden Reach with the Harbourmaster | 2.4 (1), 16 runs | 0.3 |
@@ -38,8 +38,8 @@ First walk, with levels, gear, elites, abilities and the hero who runs 7 m/s. Ei
 
 Moonwater is still mild for the average player: its fights are short, and more enemies there would go over the drawing limit.
 The Gatewarden and the Harbourmaster take about a minute and a half, the Great Snuffer about two.
-A weak player, who answers one warning in three and never learns, falls about 22 times in the Amber Cliffs (4 runs). That is the price of a difficult
-game; lower `harm`, `bossHarm` or the Gatewarden's `DAMAGE` if real beginners give up there.
+A weak player, who answers one warning in three and never learns, falls about 19 times in the Amber Cliffs (6 runs), most often at the Gatewarden and only
+about once in the pillar plaza. That is the price of a difficult game; lower `harm`, `bossHarm` or the Gatewarden's `DAMAGE` if real beginners give up there.
 The Thirsty Heron is measured by its own test player, this tool's player does not climb out of its flood.
 
 ### With levels and later walks, same day
