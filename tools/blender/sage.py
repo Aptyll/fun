@@ -9,6 +9,7 @@ import json
 import hero as H
 from hero import *
 
+ROBE = 0.23  # how far the robe stands out from the middle of the legs; what hangs over it rests on this
 HOOK = (0.335, 0.0, 1.150)  # where the lamp's ring hangs, from the middle of the grip; src/classes/sage/craft.ts has the same numbers
 
 
@@ -257,6 +258,6 @@ if __name__ == "__main__":
     else:
         bake("sage", o, 2048, spp=10, emissive=True, margin=0.002, draft=draft, attributes=True)
         g = lambda p: [round(p[0], 4), round(p[2], 4), round(-p[1], 4)]
-        js = dict(grip=GRIP, eyes=[g(e) for e in EYES], bones=[dict(name=k, parent=p, at=g(AT[k] - (AT[p] if p else Vector()))) for k, (p, _) in RIG.items()],
+        js = dict(grip=GRIP, robe=ROBE, eyes=[g(e) for e in EYES], bones=[dict(name=k, parent=p, at=g(AT[k] - (AT[p] if p else Vector()))) for k, (p, _) in RIG.items()],
                   cloth={k: dict(c, rest=[x for p in c["rest"] for x in g(p)]) for k, c in CLOTH.items()})
         json.dump(js, open(os.path.join(OUT, "sage.json"), "w"))

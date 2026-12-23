@@ -1,5 +1,5 @@
 // Plays the fights of the first map hundreds of times with three kinds of imagined player, to see how hard they are and how long they last.
-// Usage: npm run build, then node tools/balance.mjs [--runs=60] [--mode=fights|journey|road] [--skill=weak,average,strong] [--only=0,4] [--damage=0.2] [--health=0.2] [--pages=4] [--try=file.mjs] [--json=out.json]
+// Usage: npm run build, then node tools/balance.mjs [--runs=60] [--mode=fights|journey|road] [--skill=weak,average,strong] [--only=0,4] [--damage=0.2] [--health=0.2] [--pages=4] [--class=sage] [--try=file.mjs] [--json=out.json]
 //   fights:  each fight alone, starting at full health, one try.
 //   journey: all fights in order from the entrance, falling and walking back included. road: the same without the side paths.
 //   --try: a module whose default export (plans, enemy?) changes the plans, and every enemy as it is placed, to test numbers before writing them into the game.
@@ -36,7 +36,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const open = async () => {
   const page = await (await browser.newContext({ viewport: { width: 64, height: 36 } })).newPage();
   page.on('pageerror', (e) => console.error('[pageerror]', e.stack));
-  await page.goto(`http://127.0.0.1:${server.address().port}/?still&soft`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/?still&soft${flags.class ? `&class=${flags.class}` : ''}`);
   await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 180000 });
   if (change) await page.evaluate((c) => { window.change = (0, eval)(`(${c})`); window.change(places.world.map.encounters); }, change);
   await page.evaluate(install);
@@ -67,6 +67,10 @@ function install() {
     }
     return [to];
   }
+
+  // what the class being played can do, and from how far away. One that fights from afar keeps its step for getting away, so nobody uses it here
+  const AFAR = !!hero.craft, move = (role) => hero.forms.list.find((a) => a.role === role).move, GUARDS = move('guard');
+  const SKILLS = [[move('around'), AFAR ? 3.4 : 2.4], ...(AFAR ? [] : [[move('arrive'), 6]]), [move('ahead'), 7], [move('call'), 9]];
 
   // the boss stands apart from the ordinary fights; here it is simply the sixth
   const { boss } = fun, BOSS = 5, GUARD = { at: [-50, 9], wake: 0 }; // in front of its post, close enough to wake it
@@ -102,7 +106,7 @@ function install() {
           if (threat.w.size.shape === 'lane') aside.set(Math.cos(threat.w.heading), 0, -Math.sin(threat.w.heading)).multiplyScalar(Math.sign(aside.x * Math.cos(threat.w.heading) - aside.z * Math.sin(threat.w.heading)) || 1);
           if (threat.ring) { if (t < threat.plan.roll) return want; aside.negate(); }
           want.copy(aside.normalize());
-          if (t >= threat.plan.roll) hero.act(hero.ready('guard') === 1 && Math.random() < P.skills ? 'guard' : 'roll');
+          if (t >= threat.plan.roll) hero.act(hero.ready(GUARDS) === 1 && Math.random() < P.skills ? GUARDS : 'roll');
           return want;
         }
         // mist underfoot
@@ -117,8 +121,9 @@ function install() {
         if (foe !== mark) { mark = foe; noticed = t + Math.max(0.1, normal(P.react)) * (foes.length > 1 ? 0.7 : 1.3); } // it takes a moment to turn to someone new
         if (t < noticed) return want;
         const aim = angle + normal([0, P.aim]);
-        for (const [m, close] of [['whirl', 2.4], ['leap', 6], ['wave', 7], ['star', 9]]) if (d < close && hero.ready(m) === 1 && Math.random() < P.skills * dt) { hero.act(m, aim, d); return want; }
-        if (d > 2.0) want.copy(to); else if (!hero.queued) hero.act('attack', aim);
+        for (const [m, close] of SKILLS) if (d < close && hero.ready(m) === 1 && Math.random() < P.skills * dt) { hero.act(m, aim, d); return want; }
+        if (AFAR && d < 3 && Math.random() < P.skills) want.copy(to).negate(); // gives ground while shooting
+        if (d > (AFAR ? 8 : 2.0)) want.copy(to); else if (!hero.queued) hero.act('attack', aim);
         return want;
       },
       /** One frame of walking to a place. */
@@ -151,7 +156,7 @@ function install() {
     for (const item of [...loot.gear.bag]) loot.gear.melt(item);
   }
 
-  const FORMS = ['sweep', 'unbroken', 'hearth', 'twice', 'fan', 'homing', 'charge', 'escape', 'mend', 'carry', 'shower', 'draw'];
+  const FORMS = hero.forms.list.flatMap((a) => a.forms.map((f) => f.id));
   const still = new THREE.Vector3(), fresh = () => ({ seconds: 0, lost: 0, low: 1, falls: 0, dodged: 0, beaten: 0, by: {} });
   function step(want) {
     const dt = fight.pace(1 / 60);

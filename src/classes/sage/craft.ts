@@ -37,7 +37,7 @@ export const LIGHT = {
   beacon: { seconds: 4, height: 2.5, every: 0.5, dazzle: 0.8, tug: 2.6, burst: 2.2, far: 11, ahead: 5 },
   string: { lamps: 3, apart: 3.2, reach: 0.72, damage: 0.55 },
   longwatch: { seconds: 2, burst: 1.6 },
-  lamptrail: { seconds: 2.4, radius: 1.1, apart: 0.8, dazzle: 1.1, damage: 0.12 },
+  lamptrail: { seconds: 2.6, radius: 1.3, apart: 0.8, dazzle: 1.1, damage: 0.12 },
 };
 
 const GOLD = new THREE.Color(1.0, 0.47, 0.13), AMBER = new THREE.Color(1.0, 0.24, 0.035), SPARK = new THREE.Color(1.0, 0.50, 0.15);
@@ -148,7 +148,7 @@ class SageCraft implements Craft {
   private send(move: 'mote' | 'glint' | 'gleam', A: Attack, look: RibbonLook, speed: number, homing: number) {
     const { hero, prey } = this, live = prey && !prey.health.dead ? prey : null, { pos, heading } = hero, from = this.lamp.at.clone();
     const near = live ? flat(live.pos, pos) - live.radius : 99, ahead = (from.x - pos.x) * Math.sin(heading) + (from.z - pos.z) * Math.cos(heading);
-    if (near < ahead + 0.5) { from.x = pos.x; from.z = pos.z; } // too close to pass the lamp: it starts from himself
+    if (near < ahead + 0.5 || flat(from, pos) > 2.5) from.set(pos.x, pos.y + 1.3, pos.z); // too close to pass the lamp: it starts from himself
     const way = live ? Math.atan2(live.pos.x - from.x, live.pos.z - from.z) : this.aim ?? heading, burst = move === 'gleam';
     this.lamp.flash(burst ? 1.5 : 0.8);
     this.sparks(from, burst ? 10 : 4, 0.12, burst ? 1.6 : 0.8);
@@ -386,7 +386,7 @@ class SageCraft implements Craft {
     if (this.trailing && flat(hero.pos, this.trailed) > LIGHT.lamptrail.apart) {
       const L = LIGHT.lamptrail;
       this.trailed.copy(hero.pos);
-      this.places.push({ at: hero.pos.clone(), radius: L.radius, born: clock, until: clock + L.seconds, every: 0.4, next: clock + 0.2, seed: this.seed(), strength: 0.7,
+      this.places.push({ at: hero.pos.clone(), radius: L.radius, born: clock, until: clock + L.seconds, every: 0.4, next: clock + 0.2, seed: this.seed(), strength: 1.7,
         beat: (p) => { for (const f of combat.within('enemy', p.at, p.radius)) { this.dazzle(f, L.dazzle); this.burn('roll', f, L.damage, p.at); } } });
     }
 
@@ -394,7 +394,7 @@ class SageCraft implements Craft {
       if (p.follows) { p.at.copy(hero.pos); if (hero.down) return false; }
       const k = rise(p.born, p.born + 0.3, clock) * rise(p.until, p.until - 0.5, clock);
       light.pool(p.at, p.radius * 1.12, k * p.strength, { seed: p.seed });
-      if (p.radius > 1.5) this.combat.fx.embers(T.copy(p.at).setY(p.at.y + 0.15), dt * 20 * k, { spread: p.radius * 0.7, speed: 0.55, size: 0.7, color: SPARK });
+      this.combat.fx.embers(T.copy(p.at).setY(p.at.y + 0.15), dt * 7 * p.radius * k, { spread: p.radius * 0.7, speed: 0.55, size: 0.7, color: SPARK });
       if (clock >= p.next) { p.next += p.every; p.beat(p); }
       return clock < p.until;
     });

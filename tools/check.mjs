@@ -1,6 +1,6 @@
 // Plays the built game in a browser and fails when something a player would notice is broken.
 // Usage: npm run build && npm run check        Pictures of every map land in shots/check/.
-//        npm run check -- rules   runs only some parts: live, maps, rules, visits.
+//        npm run check -- rules   runs only some parts: live, maps, rules, visits. rules:sage,gear runs the rules in those files only.
 //        On GitHub it runs on every pull request, and once more in the merge line (tools/merge-line.mjs) with everyone who waits.
 // To cover a new feature, add a file to tools/checks/ (combat.mjs is an example). It needs no change here.
 import { createRequire } from 'node:module';
@@ -201,16 +201,24 @@ function drawMap() {
 
 const ready = (page, errors) => page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 }).then(() => {}, () => { throw new Error(`It never became ready. ${errors[0] ?? 'No error was printed.'}`); });
 
-/** The rules of the game, one file per area in tools/checks/. Nothing is drawn, so these are quick. */
-async function rules() {
-  const { page, errors, close } = await open('still', { width: 64, height: 36 });
-  if (await check('the rules page starts', () => ready(page, errors))) {
-    for (const f of readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).sort()) {
-      for (const [name, run] of Object.entries((await import(`./checks/${f}`)).default)) await check(`${f.slice(0, -4)}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
-    }
+/**
+ * The rules of the game, one file per area in tools/checks/. Nothing is drawn, so these are quick.
+ * They share one page. A file that needs the game started differently, for example as another class, exports `query` and gets a page with that in its address.
+ */
+async function rules(only) {
+  const pages = new Map();
+  for (const f of readdirSync(new URL('./checks/', import.meta.url)).filter((f) => f.endsWith('.mjs') && (!only || only.includes(f.slice(0, -4)))).sort()) {
+    const { default: checks, query = '' } = await import(`./checks/${f}`);
+    pages.set(query, [...(pages.get(query) ?? []), [f.slice(0, -4), checks]]);
   }
-  await check('no errors in the rules', clean(errors));
-  await close();
+  for (const [query, files] of pages) {
+    const also = query && ` with ${query}`, { page, errors, close } = await open(`still${query && `&${query}`}`, { width: 64, height: 36 });
+    if (await check(`the rules page starts${also}`, () => ready(page, errors))) {
+      for (const [area, checks] of files) for (const [name, run] of Object.entries(checks)) await check(`${area}: ${name}`, async () => { const why = await page.evaluate(run); must(!why, why); });
+    }
+    await check(`no errors in the rules${also}`, clean(errors));
+    await close();
+  }
 }
 
 await check('size of the whole game', () => {
@@ -218,13 +226,13 @@ await check('size of the whole game', () => {
   must(total <= LIMITS.wholeGame, `${total.toFixed(0)} MB, over the ${LIMITS.wholeGame} MB limit`);
   return `${total.toFixed(1)} of ${LIMITS.wholeGame} MB`;
 });
-const parts = { live: playLive, maps: visitMaps, rules, visits: () => visits({ browser, serve, check, must }) }, asked = process.argv.slice(2), unknown = asked.filter((a) => !parts[a]);
+const parts = { live: playLive, maps: visitMaps, rules, visits: () => visits({ browser, serve, check, must }) }, words = process.argv.slice(2).map((a) => a.split(':')), asked = words.map(([a]) => a), unknown = asked.filter((a) => !parts[a]);
 if (unknown.length) { console.error(`No part called ${unknown.join(', ')}. Choose from ${Object.keys(parts).join(', ')}.`); process.exit(2); }
 // A crash in one part is a failure of its own and does not hide what the others found.
 // Two lanes: the rules only calculate, the others draw. Two parts drawing at once starve each other on a small machine until waits run out.
 const lanes = [['rules'], ['live', 'visits', 'maps']];
 await Promise.all(lanes.map(async (lane) => {
-  for (const n of lane) if (!asked.length || asked.includes(n)) await parts[n]().catch((e) => report(`${n} ran to the end`, `${e.message ?? e}`));
+  for (const n of lane) if (!asked.length || asked.includes(n)) await parts[n](words.find(([a]) => a === n)?.[1]?.split(',')).catch((e) => report(`${n} ran to the end`, `${e.message ?? e}`));
 }));
 await browser.close();
 const failed = results.filter((r) => r.problem);

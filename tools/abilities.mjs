@@ -28,7 +28,7 @@ const SAGE = {
   farlight: { acts: [[0, 'flare']], times: [0.28, 0.36, 0.5, 0.9], zoom: 0.6 },
   afterglow: { acts: [[0, 'flare']], times: [0.36, 0.8, 1.6, 3.0] },
   lightstep: { acts: [[0, 'lightstep', 5]], times: [0.1, 0.16, 0.24, 0.32, 0.4, 0.6], ahead: 2.5, zoom: 0.6 },
-  decoy: { acts: [[0, 'lightstep', 5]], times: [0.24, 0.8, 2.6, 2.86], ahead: 2, zoom: 0.65 },
+  decoy: { acts: [[0, 'lightstep', 5]], times: [0.24, 0.8, 2.6, 2.86], ahead: -2, zoom: 0.65 },
   daybreak: { acts: [[0, 'lightstep', 4]], times: [0.18, 0.26, 0.34, 0.5], ahead: 2, zoom: 0.6 },
   beam: { acts: [[0, 'beam']], times: [0.16, 0.28, 0.5, 0.72], ahead: 3.5, zoom: 0.62 },
   sweeping: { acts: [[0, 'beam']], times: [0.16, 0.28, 0.5, 0.72], ahead: 3.5, zoom: 0.62 },
@@ -39,7 +39,7 @@ const SAGE = {
   beacon: { acts: [[0, 'beacon', 4]], times: [0.36, 0.7, 1.4, 3.6, 4.32, 4.44], ahead: 3, zoom: 0.62 },
   string: { acts: [[0, 'beacon', 4]], times: [0.7, 1.4, 3.6, 4.4], ahead: 3, zoom: 0.75 },
   longwatch: { acts: [[0, 'beacon', 4]], times: [0.7, 4, 7.9, 8.42], ahead: 3, zoom: 0.62 },
-  lamptrail: { acts: [[0, 'roll']], times: [0.15, 0.3, 0.6, 1.5] },
+  lamptrail: { acts: [[0, 'roll']], times: [0.15, 0.3, 0.6, 1.5], ahead: -0.5 },
 };
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--')), cell = +(flags.cell ?? 480), out = flags.out ?? 'shots';
