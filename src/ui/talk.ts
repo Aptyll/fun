@@ -103,6 +103,9 @@ export class Talk {
     });
   }
 
+  /** Whether the talk button has something to do here. */
+  get taken() { return !!(this.with || this.near() || this.task()); }
+
   add(s: Speaker) { this.people.push(s); }
 
   /** Makes a task known, so that conversations on this map can offer it and give thanks for it. */

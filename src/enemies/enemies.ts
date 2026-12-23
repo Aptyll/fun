@@ -56,7 +56,7 @@ const PACK = 4; // from so many enemies on, a fight may bring forth an elite tha
 const CHANCE = { first: 0.3, again: 0.65 }; // of that, on the first visit and when the place has filled again
 const CLIMB = 2; // levels it can gain that way, so a long stay on one map does not run away
 
-interface Fight { plan: Encounter; level: number; /** Its level on the first visit. */ first: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number }
+interface Fight { plan: Encounter; level: number; /** Its level on the first visit. */ first: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number; /** `company` when it woke. */ company: number }
 
 /** All enemies of the current map: places them, wakes them in waves and shares out turns to attack. */
 export class Enemies {
@@ -73,6 +73,8 @@ export class Enemies {
   private due: { by: Enemy; at: number; flies: boolean }[] = []; // blows on their way
   /** 0 when nobody hunts the hero, towards 1 for a pack or a big enemy up close. */
   heat = 0;
+  /** How many are with the player. A fight goes by this from the moment it wakes. */
+  company = 0;
   /** Told when the last wave of a fight is beaten. */
   onBeaten: (plan: Encounter) => void = () => {};
 
@@ -88,7 +90,7 @@ export class Enemies {
       hero, fight, fx, warnings, hazards: this.hazards, beams: this.beams, gusts: this.gusts, rnd: rng(4711), time: 0,
       get crowd() { return own.standing; },
       turn: (e, lands, flies) => this.turn(e, lands, flies),
-      join: (e, beside) => { this.add(e); this.fights.flatMap((f) => f.waves).find((w) => w.includes(beside))?.push(e); },
+      join: (e, beside) => { this.add(e); const f = this.fights.find((f) => f.waves.some((w) => w.includes(beside))); if (f) { e.brace(f.company); f.waves.find((w) => w.includes(beside))!.push(e); } },
     };
     fight.on('revive', () => { this.hazards.clear(); this.light.clear(); for (const f of this.fights) this.rest(f); });
   }
@@ -125,7 +127,7 @@ export class Enemies {
     const risen = !all.some((s) => s.elite) && all.length >= PACK && level > 1 && this.luck() < (again ? CHANCE.again : CHANCE.first) ? late[Math.floor(this.luck() * late.length)] : null;
     const rank = (s: Spot, w: Spot[]) => (s.elite || s === risen ? { level, elite: true, power: (!again && s.power) || pickPower(s.kind, w.length < 2, this.luck) } : { level, elite: false });
     const waves = plan.waves.map((w) => w.map((s) => this.spawn(s.kind, s.x, s.z, rank(s, w), s.noLoot)));
-    return { plan, level, first, wave: 0, waves, on: false, since: 0, done: 0 };
+    return { plan, level, first, wave: 0, waves, on: false, since: 0, done: 0, company: 0 };
   }
 
   /** Puts one enemy into the world, asleep. */
@@ -156,6 +158,7 @@ export class Enemies {
   }
 
   private stir(f: Fight) {
+    if (!f.on) { f.company = this.company; for (const e of f.waves.flat()) if (!e.health.dead) e.brace(f.company); }
     f.on = true;
     f.since = this.arena.time;
     f.waves.forEach((w, i) => { for (const e of w) this.stands(e, i <= f.wave); }); // a wide swing at this wave must not fell the next one in its sleep
