@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { buildCanyon, tinyTree } from '../../world/canyon';
+import { CANYON_COLOR } from '../../world/assets';
 import { edgeDist, fbm2, pathDist, smooth } from '../../world/layout';
+import { bedded } from '../../world/rock';
 import type { GroundPaint } from '../../world/terrain';
 import type { MapDef, Mood } from '../map';
 import { ENCOUNTERS } from './encounters';
@@ -23,12 +25,20 @@ const ground: GroundPaint = (x, z, out) => {
   return out;
 };
 
+/** Red paint that has stood in the sun for years: paler and pinker, most of all on top. Iron, brass and lights keep their colour. */
+const BLEACHED = `{
+  float red = smoothstep(0.35, 0.65, 1.0 - max(diffuseColor.g, diffuseColor.b)/max(diffuseColor.r, 1e-3)) * smoothstep(0.03, 0.10, diffuseColor.r);
+  float top = smoothstep(0.2, 0.9, (vec4(normalize(vNormal), 0.0)*viewMatrix).y), worn = texture2D(uNoise, vWPos.xz*0.31 + vWPos.y*0.23).g;
+  float l = dot(diffuseColor.rgb, vec3(0.45, 0.45, 0.10));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.225, 0.185)*(0.35 + 4.2*l), red*(0.50 + 0.30*top*smoothstep(0.35, 0.65, worn)));
+}`;
+
 const mood: Mood = {
   sunDir: [0.62, 0.95, -0.12], sun: rgb(1.0, 0.72, 0.46), sunPower: 5.8,
   sky: rgb(0.44, 0.42, 0.80), bounce: rgb(0.50, 0.23, 0.16), skyPower: 0.72,
   envLow: rgb(0.30, 0.13, 0.09), envHigh: rgb(0.42, 0.36, 0.62), envSun: rgb(3.2, 1.9, 1.0), envPower: 0.42,
-  backdrop: rgb(0.42, 0.34, 0.42), deep: rgb(0.155, 0.120, 0.165), pale: rgb(0.58, 0.48, 0.585), warm: rgb(0.60, 0.42, 0.42), haze: rgb(0.33, 0.23, 0.24),
-  shadowTint: rgb(0.0035, 0.0012, 0.0065), lightTint: rgb(1.045, 1.0, 0.93), exposure: 0.60,
+  backdrop: rgb(0.54, 0.45, 0.56), deep: rgb(0.250, 0.205, 0.270), pale: rgb(0.80, 0.69, 0.84), warm: rgb(0.60, 0.42, 0.42), haze: rgb(0.33, 0.23, 0.24),
+  shadowTint: rgb(0.0035, 0.0012, 0.0065), lightTint: rgb(1.045, 1.0, 0.93), exposure: 0.57,
   through: rgb(1.25, 0.72, 0.36), rim: rgb(1.0, 0.80, 0.66),
   lamp: rgb(1.0, 0.45, 0.15), lampPower: 26,
   glimmer: { mote: rgb(1.0, 0.66, 0.34), shaft: rgb(1.0, 0.55, 0.26), lamp: rgb(1.0, 0.46, 0.14) },
@@ -41,6 +51,7 @@ export const autumn: MapDef = {
   spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 4.4, z: -2.6, heading: 4.9 },
   lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, encounters: ENCOUNTERS,
   wildlife: WILDLIFE,
+  skin: { dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR), machines: { ground: 0.25, rim: 0.6, lit: 0.3, color: BLEACHED } } },
   mood, sky: autumnSky(mood), lanterns: LANTERNS,
   build: (A) => [
     buildProps(A, [...LAMPS, ...LANTERNS]),
