@@ -2,7 +2,7 @@
 
 Tones are in D major, the key both pieces of music share. Loot uses the rising call of the score: A, D, E.
 """
-from kit import (air, band, bell, bend, crackle, cut, high, late, low, mix, motor, room, skip, src, swell, thump, tilt)
+from kit import (air, band, bell, bend, cut, high, late, low, mix, motor, room, skip, src, swell, thump, tilt)
 
 A4, D5, E5, FS5, A5, B5, D6, E6, FS6, A6, D7 = 69, 74, 76, 78, 81, 83, 86, 88, 90, 93, 98
 
@@ -21,7 +21,7 @@ def sound(name, takes=1, level=-20, **play):
 @sound('swing.light', 4, -25, spread=.06, most=3)
 def _(k):
     a = src(['sword-swing', 'whoosh-blade', 'swish-blade', 'swing-blade'][k])
-    return mix(bend(a, [-3, -2, -4, -3][k]), late(.01, .35 * air(.20, 900, 300, k)), .10 * high(src('shine-blade'), 5000))
+    return mix(low(bend(a, [-4, -3, -5, -4][k]), 3500), late(.01, .2 * air(.20, 700, 260, k)))
 
 
 @sound('swing.heavy', 3, -22, spread=.05, most=2)
@@ -51,14 +51,13 @@ def _(k):
 
 @sound('hit.stone', 4, -17, spread=.06, most=4, gap=.045)
 def _(k):
-    chip = [src('land-concrete'), src('step-stone'), bend(src('land-concrete'), 3), cut(bend(src('step-tile'), -2), .12)][k]
-    return room(mix(.9 * chip, .8 * cut(low(high(src('break-rock'), 250), 7000), .3), .38 * crackle(.22, 26, 1700, 5200, k), .8 * body(k)), .10)
+    chip = [src('land-concrete'), src('step-stone'), bend(src('land-concrete'), 3), cut(bend(src('step-tile'), -5), .12)][k]
+    return room(mix(.8 * low(chip, 3000), .8 * cut(low(high(src('break-rock'), 180), 2600), .3), .9 * body(k)), .10)
 
 
 @sound('hit.leaf', 4, -18, spread=.07, most=4, gap=.045)
-def _(k):  # leaf and root creatures: a woody knock in dry leaves
-    return mix(.8 * bend(src('hit-wood'), [0, -3, 2, -1][k]), .55 * cut(skip(src('step-leaves'), .03 + .1 * k), .22), .3 * cut(skip(src('step-twigs'), .42 + .015 * k), .12),
-               .7 * body(k))
+def _(k):  # leaf and root creatures: a woody knock, with only a breath of leaves
+    return mix(.9 * bend(src('hit-wood'), [-2, -5, 0, -3][k]), .16 * low(cut(skip(src('step-leaves'), .03 + .1 * k), .2), 2600), .9 * body(k))
 
 
 @sound('hit.wood', 3, -19, spread=.06, most=3, gap=.045)
@@ -73,7 +72,7 @@ def _(k):
 
 @sound('hit.ember', 4, -18, spread=.06, most=3, gap=.045)
 def _(k):  # the hero's own kind: a padded blow with a puff of flame
-    return mix(.8 * bend(src('punch-body'), [0, -2, 1, 2][k]), .45 * air(.26, 500, 1500, k + 40), .22 * crackle(.25, 18, 2500, 7000, k + 5), .6 * body(k))
+    return mix(.8 * bend(src('punch-body'), [0, -2, 1, 2][k]), .5 * low(cut(skip(src('fire-whoosh'), .3 + .05 * k), .28), 1800), .7 * body(k))
 
 
 @sound('hit.arcane', 4, -18, spread=.03, most=3, gap=.045)
@@ -88,14 +87,14 @@ def _(k):  # added under a strong or last blow, whatever the material
 
 
 @sound('hit.crit', 3, -20, spread=.03, most=2, gap=.06)
-def _(k):  # a bright edge on top of a critical blow
-    return room(mix(.5 * skip(src('clash-sword'), .035), .4 * bell('crotales', [A6, D7, FS6][k], .45), .3 * cut(src('shine-glint'), .33)), .18)
+def _(k):  # a clear note on top of a critical blow
+    return room(mix(.25 * low(skip(src('clash-sword'), .035), 3500), .5 * bell('hand_bell', [A5, D6, FS5][k], .5), .25 * bell('celesta', [A5, D6, FS5][k] + 12, .4)), .14)
 
 
 # ---------------------------------------------------------------- things coming apart
 @sound('break.stone', 2, -17, spread=.06, most=3, gap=.08)
 def _(k):
-    return room(mix(.35 * low(src('break-rock'), 140), 2 * high(bend(src('break-rock'), -2 * k), 160), .7 * crackle(.6, 40, 900, 4200, k + 60), .5 * body(k)), .12)
+    return room(mix(.35 * low(src('break-rock'), 140), 2 * low(high(bend(src('break-rock'), -3 - 2 * k), 130), 2400), late(.13, .4 * low(src('land-concrete'), 2200)), late(.24, .3 * low(bend(src('land-concrete'), 4), 2200)), .5 * body(k)), .12)
 
 
 @sound('break.metal', 2, -17, spread=.05, most=3, gap=.08)
@@ -109,8 +108,8 @@ def _(k):
 
 
 @sound('break.leaf', 2, -18, spread=.07, most=3, gap=.08)
-def _(k):
-    return mix(.6 * bend(src('break-crate'), 2 - 3 * k), .9 * cut(src('step-leaves'), .6), late(.12, .4 * src('step-twigs')), .5 * body(k))
+def _(k):  # roots give way, then it settles
+    return mix(.8 * low(bend(src('break-crate'), -2 - 3 * k), 3000), .28 * low(cut(src('step-leaves'), .5), 2200), late(.12, .4 * bend(src('hit-wood'), -6)), .7 * body(k))
 
 
 @sound('break.arcane', 2, -18, spread=.03, most=2, gap=.08)
@@ -121,18 +120,18 @@ def _(k):
 
 @sound('break.pot', 2, -18, spread=.08, most=3, gap=.08)
 def _(k):
-    return room(mix(cut(low(bend(src('plate-break'), -7 - 3 * k), 6500), 1.1), .6 * thump(260, 140, .06)), .08)
+    return room(mix(.8 * cut(low(bend(src('plate-break'), -10 - 3 * k), 3200), .9), .5 * bend(src('tock-wood'), -5), .8 * thump(220, 110, .08)), .08)
 
 
 # ---------------------------------------------------------------- the hero's body
 @sound('slam', 2, -15, spread=.04, most=1)
 def _(k):
-    return room(mix(.6 * thump(130, 44, .28), 2.2 * cut(high(low(src('break-rock'), 5000), 140), .6), .8 * cut(skip(high(low(src('impact-slam'), 3000), 120), .1), .3), .45 * crackle(.5, 34, 700, 3500, k + 80)), .16)
+    return room(mix(.6 * thump(130, 44, .28), 2.2 * cut(high(low(src('break-rock'), 5000), 140), .6), .8 * cut(skip(high(low(src('impact-slam'), 3000), 120), .1), .3)), .16)
 
 
 @sound('wave', 2, -19, spread=.04, most=2)
 def _(k):  # a sheet of embers rolling away from the blade
-    return room(mix(bend(skip(src('fire-whoosh'), .16), 3 + 2 * k), .6 * air(.5, 900, 260, k + 90), .3 * late(.05, crackle(.6, 40, 1800, 6500, k + 91)), .3 * thump(140, 60, .16)), .14)
+    return room(mix(low(bend(skip(src('fire-whoosh'), .16), 1 + 2 * k), 2600), .5 * thump(140, 60, .2), .18 * bell('harp', D5, .9)), .14)
 
 
 @sound('dodge', 3, -25, spread=.06, most=2)
@@ -174,9 +173,9 @@ def _(k):
     return mix(cut(low(a, 4200), .18), .25 * cut(skip(src('step-gravel'), .004 * k), .1), .3 * thump(140, 80, .04))
 
 
-@sound('step.grass', 5, -34, spread=.08, most=3)
-def _(k):  # grass with fallen leaves in it: a different stretch of leaves each time
-    return mix(.8 * bend(low(src('step-grass'), 6500), [0, -2, 1, -3, 2][k]), .4 * cut(low(skip(src('step-leaves'), .05 + .11 * k), 8000), .15), .35 * low(src('step-lawn'), 700))
+@sound('step.grass', 5, -36, spread=.08, most=3)
+def _(k):  # a soft footfall on turf. Leaves are only hinted at: it is heard four times a second, all game long
+    return mix(.8 * low(bend(src('step-lawn'), [0, -2, 1, -3, 2][k]), 1100), .5 * low(bend(src('land-soft'), -2 + k), 900), .16 * low(cut(bend(src('step-grass'), -4 + k), .14), 2200), .3 * thump(120, 70, .05))
 
 
 @sound('step.metal', 4, -34, spread=.05, most=3)
@@ -184,14 +183,12 @@ def _(k):
     return mix(cut(bend(src('step-metal'), [0, -2, 2, -4][k]), .22), .3 * low(src('step-stone'), 3000))
 
 
-@sound('step.snow', 5, -33, spread=.07, most=3)
-def _(k):
-    return mix(bend(src('step-snow'), [0, -2, 1, 2, -3][k]), .5 * cut(low(skip(src('step-powder'), .08 + .09 * k), 5000), .2))
+@sound('step.snow', 5, -35, spread=.07, most=3)
+def _(k): return mix(.8 * low(bend(src('step-snow'), [-3, -5, -2, -1, -6][k]), 1900), .4 * low(bend(src('land-soft'), -3 + k), 800), .25 * thump(110, 65, .05))
 
 
-@sound('step.sand', 5, -34, spread=.08, most=3)
-def _(k):
-    return mix(.7 * cut(band(skip(src('step-powder'), .19 + .07 * k), 300, 3800), .2), .5 * cut(low(bend(src('step-lawn'), -2 + k), 900), .15), .25 * cut(low(skip(src('step-mud'), .06 + .02 * k), 2500), .12))
+@sound('step.sand', 5, -36, spread=.08, most=3)
+def _(k): return mix(.6 * low(bend(src('step-lawn'), -4 + k), 900), .35 * cut(band(skip(src('step-powder'), .19 + .07 * k), 200, 1500), .18), .3 * thump(105, 62, .05))
 
 
 @sound('step.wood', 4, -33, spread=.05, most=3)
@@ -232,7 +229,7 @@ def _(k):  # a low bloom, the score's call on bells and harp, then a held shine
 
 @sound('loot.take.common', 3, -26, spread=.05, most=2, gap=.05)
 def _(k):
-    return mix(.7 * skip(src('leather-grab'), .05), .5 * bend(skip(src('belt-buckle'), .06), -3 + 2 * k), .5 * bend(src('drip-drop'), 5 + k))
+    return mix(.5 * low(skip(src('leather-grab'), .05), 1800), .6 * bend(src('tock-wood'), -2 + 2 * k), .4 * bell('kalimba', D5, .35))
 
 
 def taken(notes, ring, wet):
@@ -252,8 +249,8 @@ def _(k): return taken((A4, D5, E5, A5, D6), 1.8, .36)
 
 
 @sound('loot.gold', 3, -25, spread=.05, most=3, gap=.05)
-def _(k):
-    return low(cut(mix(src(['coin-103', 'coin-104', 'coins-handful'][k]), .12 * bend(src('coin-soft'), k)), .7), 9000)
+def _(k):  # two or three heavy coins, not a shower of thin ones
+    return mix(*[late(.055 * i, g * low(cut(bend(src('coin-soft'), -5 - 2 * ((i + k) % 3)), .3), 4000)) for i, g in enumerate((.8, .6, .45)[:2 + k % 2])], .22 * bell('kalimba', [A5, B5, D6][k], .4))
 
 
 @sound('chest.open', 1, -21, most=1)
@@ -309,7 +306,7 @@ def _(k): return room(mix(.3 * thump(95, 50, .16), .9 * low(high(cut(iron(k), .5
 
 @sound('boss.slam', 2, -13, spread=.03, most=2, gap=.1, **BIG)
 def _(k):
-    return room(mix(.7 * thump(110, 36, .4), cut(iron(k), .9), 2 * high(src('break-rock'), 150), .5 * cut(high(src('impact-metal'), 90), 1.1), .5 * crackle(.8, 44, 600, 3200, k + 120)), .2)
+    return room(mix(.7 * thump(110, 36, .4), cut(iron(k), .9), 2 * high(src('break-rock'), 150), .5 * cut(high(src('impact-metal'), 90), 1.1)), .2)
 
 
 @sound('boss.sweep', 2, -17, spread=.04, most=1, **BIG)
@@ -330,11 +327,11 @@ def _(k): return mix(.7 * cut(low(bend(skip(src('hose-spray'), .3), -4), 7000), 
 
 @sound('boss.crash', 1, -12, most=1, **BIG)
 def _(k):
-    return room(mix(.7 * thump(105, 34, .45), iron(0), late(.09, .6 * iron(3)), 2 * high(src('break-rock'), 150), .6 * high(src('impact-metal'), 90), late(.25, .5 * bend(src('metal-drop'), -8)), .5 * crackle(1.0, 50, 600, 3600, 133)), .22)
+    return room(mix(.7 * thump(105, 34, .45), iron(0), late(.09, .6 * iron(3)), 2 * high(src('break-rock'), 150), .6 * high(src('impact-metal'), 90), late(.25, .5 * bend(src('metal-drop'), -8))), .22)
 
 
 @sound('boss.stone', 3, -21, spread=.07, most=3, gap=.06, **BIG)
-def _(k): return room(mix(.3 * thump(140, 70, .12), 2.4 * cut(high(bend(src('break-rock'), 1 + 2 * k), 260), .45), .7 * high(bend(src('land-concrete'), -3), 160)), .12)
+def _(k): return room(mix(.5 * thump(140, 60, .16), 1.6 * cut(low(high(bend(src('break-rock'), -3 + 2 * k), 150), 1800), .45), .7 * low(high(bend(src('land-concrete'), -5), 120), 2200)), .12)
 
 
 @sound('boss.burst', 1, -13, most=1, **BIG)
@@ -372,7 +369,8 @@ def _(k): return mix(.8 * swell(cut(bend(skip(src('door-creak'), .25), -7), .9),
 
 
 @sound('warn.toss', 1, -21, most=1, **BIG)
-def _(k): return mix(.25 * swell(motor(.9, 60, 80, 142), .5), 1.6 * swell(crackle(.9, 90, 400, 2400, 143), .55), late(.45, 1.6 * cut(high(src('break-rock'), 260), .4)))
+def _(k):  # a block is worked loose: stone knocks on stone, harder each time
+    return mix(.4 * swell(motor(.9, 60, 80, 142), .5), *[late(.15 * i, (.35 + .12 * i) * low(bend(src('land-concrete'), -7 + i), 1800)) for i in range(4)], late(.56, 1.2 * cut(low(high(src('break-rock'), 200), 1800), .34)))
 
 
 @sound('warn.charge', 1, -19, most=1, **BIG)
@@ -403,7 +401,7 @@ def _(k): return mix(bend(src('tock-wood'), -8), .35 * bell('kalimba', A4, .3))
 
 
 @sound('ui.open', 1, -28, most=1, group='interface')
-def _(k): return mix(.7 * cut(low(skip(src('page-turn'), .19), 6000), .4), .5 * low(src('book-close'), 1500), .2 * bell('kalimba', A4, .5))
+def _(k): return mix(.8 * low(src('book-close'), 1500), .25 * low(cut(skip(src('page-turn'), .19), .35), 1800), .35 * bell('kalimba', A4, .5))
 
 
 @sound('ui.close', 1, -28, most=1, group='interface')
@@ -415,7 +413,7 @@ def _(k): return mix(low(bend(src('hit-wood'), -5), 1800), late(.09, .8 * low(be
 
 
 @sound('ui.equip', 2, -25, spread=.03, most=2, gap=.05, group='interface')
-def _(k): return mix(skip(src('leather-grab'), .05), late(.05, .7 * src('lock-latch')), late(.06, .35 * cut(bend(src('hit-metal'), 4 + k), .17)))
+def _(k): return mix(.6 * low(skip(src('leather-grab'), .05), 1600), late(.05, .5 * low(bend(src('lock-latch'), -5), 2600)), late(.05, .7 * low(bend(src('hit-wood'), -3 + k), 2200)), late(.06, .25 * bell('kalimba', D5, .4)))
 
 
 @sound('ui.upgrade', 1, -21, most=1, group='interface')

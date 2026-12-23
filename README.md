@@ -123,7 +123,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `tools/folk.mjs` | Photographs a friendly character on its map: talking, waving, celebrating, at rest |
 | `tools/motion.mjs` | Films the hero starting, stopping, turning and chaining blows; `--numbers` measures slipping feet and jolts |
 | `tools/fight.mjs` | Plays and photographs fights with a scripted hero, or prints how they went |
-| `tools/balance.mjs` | Three imagined players, from weak to strong, play the first map many times and it prints how hard each fight was. Targets are in `docs/BALANCE.md` |
+| `tools/balance.mjs` | Imagined players, from weak to careful to strong, play a map many times and it prints how hard each fight was. Targets are in `docs/BALANCE.md` |
 | `tools/boss.mjs`, `bossbot.mjs` | Contact sheets of each boss move, and a test player that fights it many times and prints how it went |
 | `tools/gamepad.mjs` | Checks controller support with a simulated controller |
 | `tools/gear.mjs` | The gear screen with a full bag, in several states and sizes |
@@ -207,6 +207,8 @@ pip install numpy scipy                # and ffmpeg
 tools/sounds/fetch_samples.sh          # recordings, kept outside the repository
 python3 tools/sounds/build.py          # writes src/audio/bank/effects.mp3 and effects.json
 ```
+
+Keep them warm: `build.py` rounds off any sound with more than 16% of what the ear hears above 3 kHz, and showers of tiny clicks or raw noise read as static.
 
 They are layered from earshot by Leon Lin (MIT, partly from public domain recordings) and sounds by Kenney (CC0), plus synthesised weight and air.
 The licence and full credits ship in `public/sounds/CREDITS.txt`: keep them.

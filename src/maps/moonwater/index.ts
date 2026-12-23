@@ -9,8 +9,9 @@ import type { PatchOptions } from '../../render/material';
 import type { MapDef } from '../map';
 import { buildFireflies, buildHalos } from './air';
 import { buildCragPlants } from './crags';
+import { along } from '../../world/light';
 import { FIND_POOLS, FINDS } from './finds';
-import { at, CRAGS, LAMPS, LAYOUT, level, ROADS, turning, uv } from './plan';
+import { at, CRAGS, LAMPS, LAYOUT, level, ROADS, turning, uv, pool } from './plan';
 import { buildPlants, garden } from './plants';
 import { buildProps, buildWheel } from './props';
 import { WILDLIFE } from './wildlife';
@@ -57,6 +58,9 @@ const LAWN = /* glsl */ `{
   diffuseColor.rgb = texture2D(uGroundMap, (vWPos.xz - uGroundRect.xy)*uGroundRect.zw).rgb * mix(l1, l2, 0.4);
 }`;
 
+/** The crowns along the upper walk keep the moon off its paving, so the way is lit by a pale blue of its own. */
+const SKYLIGHT = along([LAYOUT.paths[2].pts], 3.2, 1).map(([x, z, r]) => pool(x, z, r, new THREE.Color(0.46, 0.66, 1.0), 3.0));
+
 let solid: THREE.Object3D, wheel: THREE.Mesh;
 const [sx, sz] = at(-3.4, 0.3), [ax, az] = at(4.6, -0.4), [wx, wz] = at(-41.2, 0.3);
 /** Flooded garden terraces under a full moon: silver and teal, lit from below by pearl lotus and blue moonbells. */
@@ -65,8 +69,8 @@ export const moonwater: MapDef = {
   layout: LAYOUT, bounds: [-66, -32, 86, 72], sunRect: [-70, -38, 94, 84],
   spawn: { x: sx, z: sz, heading: 2.2 }, arrive: { x: ax, z: az, heading: 4.9 },
   way: { x: wx, z: wz },
-  lamps: LAMPS, pools: FIND_POOLS, ground, props: FINDS, edgeFrom: [-0.62, 0.42, -0.66],
-  get glowPools() { return garden().lights; },
+  lamps: LAMPS, pools: [...FIND_POOLS, ...along(LAYOUT.paths.map((p) => p.pts), 2.8, 0.34)], ground, props: FINDS, edgeFrom: [-0.62, 0.42, -0.66],
+  get glowPools() { return [...garden().lights, ...SKYLIGHT]; },
   mood: {
     sunDir: [-0.60, 0.95, -0.22], sun: rgb(0.56, 0.76, 1.0), sunPower: 5.6,
     sky: rgb(0.20, 0.33, 0.66), bounce: rgb(0.10, 0.17, 0.24), skyPower: 1.0,
