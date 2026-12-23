@@ -358,7 +358,6 @@ export class Hero implements Fighter {
   private slide(dx: number, dz: number) {
     const bodies = [];
     if (this.move !== 'roll' && !this.airborne) for (const f of this.combat.fighters) if (f.side === 'enemy' && !f.health.dead) bodies.push({ x: f.pos.x, z: f.pos.z, r: f.radius });
-    if (this.move !== 'roll' && !this.airborne) bodies.push(...this.watch.bodies);
     glide(this.pos, dx, dz, this.radius, bodies);
   }
 

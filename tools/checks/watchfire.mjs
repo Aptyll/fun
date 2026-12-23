@@ -3,7 +3,7 @@ const field = (id) => `(${(id) => {
   const { hero, fight, THREE } = fun, still = new THREE.Vector3(), { spawn } = places.world.map, all = [], dummies = [];
   hero.forms.fill({ earned: 1e9 });
   hero.forms.put('watchfire');
-  if (id) hero.forms.pick(id);
+  if (id) hero.forms.take('around', id);
   hero.place(spawn.x, spawn.z, 0);
   const dummy = (x, z) => {
     const d = { side: 'enemy', kind: 'dummy', pos: new THREE.Vector3(spawn.x + x, hero.pos.y, spawn.z + z), radius: 0.4, height: 1.6, health: Object.assign(Object.create(Object.getPrototypeOf(hero.health)), { max: 1e5, current: 1e5 }), surface: 'metal', weight: Infinity };

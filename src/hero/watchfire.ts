@@ -45,8 +45,6 @@ export class Watchfire {
     });
   }
 
-  /** What stands in the hero's way. */
-  get bodies() { return this.fires.map((f) => ({ x: f.at.x, z: f.at.z, r: 0.24 })); }
   /** Pressing again would call the fire back. */
   get waiting() { return this.forms.has('recall') && this.fires.some((f) => this.clock - f.born > WATCH.recall.after); }
 
