@@ -19,10 +19,13 @@ export default {
     if (!run(12, () => foe.state === 'open')) return 'It stood beside the hero for 12 seconds without a slam';
     const open = cost(foe);
     if (open < shut * 2) return 'A blow on its open chest took ' + open.toFixed(1) + ', against ' + shut.toFixed(1) + ' when closed';`),
-  'three heavy blows knock a Ruinbound off balance': scene(`
+  'four heavy blows break a Ruinbound\'s balance, and one does not': scene(`
     hero.place(X, Z, 0);
     const foe = put('ruinbound', X + 5, Z);
     run(6, () => foe.state === 'stalk');
+    run(0.1);
+    cost(foe, 1.7);
+    if (foe.state === 'stagger') return 'One heavy blow was enough';
     for (let i = 0; i < 3; i++) cost(foe, 1.7);
     if (foe.state !== 'stagger') return 'It was still in ' + foe.state;`),
   'a Lampwright shelters the others until it is struck or beaten': scene(`

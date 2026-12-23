@@ -22,6 +22,7 @@ export class Rustling extends Enemy {
   private cuts = false; private bend = 0; private way = 0; private running = 0; // see `watch`
   private lead = 0.16; // seconds of the hero's running it reckons with: some land where the hero is, some where they are going
   private from = new THREE.Vector3(); private to = new THREE.Vector3();
+  private gap = new THREE.Vector3(); private seeks = 0; // an open side to leap from, and for how many more seconds it heads there
   private air = 0;
   // eased pose values
   private hide = 1; private sink = 1; private bristle = 0; private nod = 0; private tilt = 0; private bright = 0; private step = 0;
@@ -62,14 +63,16 @@ export class Rustling extends Enemy {
           this.cuts = rnd() < 0.5;
         }
         const far = d - this.range, dir = Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * (1 - ease(0.5, 3, Math.abs(far))) * 0.75).addScaledVector(to, THREE.MathUtils.clamp(far * 0.9, -1, 1));
-        if (this.cuts && this.running > 0.5) this.travel(this.ahead(1.0, Q).sub(this.pos).setY(0), 5.6); // cuts off a hero who keeps running
+        if ((this.seeks -= dt) > 0 && this.gap.distanceTo(this.pos) > 0.3) this.travel(Q.subVectors(this.gap, this.pos).setY(0).normalize(), 5.4);
+        else if (this.cuts && this.running > 0.5) this.travel(this.ahead(1.0, Q).sub(this.pos).setY(0), 5.6); // cuts off a hero who keeps running
         else this.travel(dir, d > 7 ? 5.4 : 4.2);
         if (hero.down) { this.wait = 0.8; break; }
         if (this.wait > 0 || d < NEAR || d > FAR) break;
         if (this.aim() && this.arena.turn(this, [COIL + FLIGHT])) {
+          this.seeks = 0;
           this.go('coil');
           this.warning = warnings.start({ shape: 'circle', radius: 1.15 * this.body.root.scale.x }, this.to, 0, COIL + FLIGHT);
-        } else this.wait = 0.15;
+        } else { this.wait = 0.15; if (this.seeks <= 0 && !this.aim()) this.seek(); }
         break;
       }
       case 'coil':
@@ -128,6 +131,19 @@ export class Rustling extends Enemy {
     if (!clearWay(this.pos, LAND, this.radius * 0.8)) return false;
     this.to.copy(LAND).setY(floorAt(LAND.x, LAND.z));
     return true;
+  }
+
+  /** The hero stands in a nook: finds the nearest side from which a leap gets through, so that no corner is safe. */
+  private seek() {
+    const { hero } = this.arena, now = Math.atan2(this.pos.x - hero.pos.x, this.pos.z - hero.pos.z);
+    for (let i = 1; i <= 24; i++) {
+      const a = now + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 12) * this.spin, x = Math.sin(a), z = Math.cos(a);
+      this.gap.set(hero.pos.x + x * 3.2, this.pos.y, hero.pos.z + z * 3.2);
+      LAND.set(hero.pos.x + x * 0.6, 0, hero.pos.z + z * 0.6);
+      if (!clearWay(LAND, this.gap, this.radius * 0.9)) continue;
+      this.seeks = 2.5;
+      return;
+    }
   }
 
   protected animate(dt: number) {

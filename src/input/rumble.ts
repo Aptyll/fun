@@ -27,6 +27,8 @@ export class Rumble {
       if (h.target.side === 'hero') this.play(h.fatal ? 0.8 : h.power > 1.4 ? 0.6 : 0.4, 0.35, h.fatal ? 380 : 170);
       else if (h.from?.side === 'hero') this.play(h.power > 1.4 ? 0.4 : h.fatal ? 0.25 : 0.08, h.power > 1.4 ? 0.35 : 0.28, h.power > 1.4 ? 120 : 65);
     });
+    fight.on('narrow', () => this.play(0.15, 0.5, 90));
+    fight.on('break', (h) => { if (h.target.side !== 'hero') this.play(0.7, 0.4, h.target.weight === Infinity ? 320 : 200); });
     fight.on('swing', (s) => { if (s.move === 'slam' || s.move === 'fell' || s.move === 'leap') this.play(0.3, 0.2, 110); }); // the blade meets the ground even when it meets nobody
   }
 }
