@@ -71,6 +71,17 @@ def main(stems, wavs, piece):
         e = np.array([10 * np.log10(p[(f >= lo) & (f < hi)].sum() + 1e-15) for lo, hi in zip(ed, ed[1:])])
         print(f'{k:8}' + ''.join(f'{v:8.1f}' for v in e - e[3]))
 
+    # sharpness: how much of what the ear hears (A-weighted) lies above 3 kHz, in short windows, because one bare bell can hide in a long average
+    f, t, p = signal.stft(x.mean(1), SR, nperseg=4096)
+    aw = (12194 ** 2 * f ** 4 / ((f ** 2 + 20.6 ** 2) * np.sqrt((f ** 2 + 107.7 ** 2) * (f ** 2 + 737.9 ** 2)) * (f ** 2 + 12194 ** 2))) ** 2
+    e = np.abs(p) ** 2 * aw[:, None]
+    n = max(1, int(3 / (t[1] - t[0])))
+    whole_, top = e.sum(0), e[f > 3000].sum(0)
+    a, b = (np.convolve(v, np.ones(n), 'valid') for v in (whole_, top))
+    loud = a > a.max() * 1e-3
+    share = np.where(loud, b / np.maximum(a, 1e-20), 0)
+    print(f'\nSHARPNESS: {100 * top.sum() / whole_.sum():.1f}% above 3 kHz, sharpest 3 s {100 * share.max():.1f}% at {t[int(share.argmax())]:.0f} s (keep under 16%)')
+
     hp = signal.sosfilt(signal.butter(4, 9000, 'high', fs=SR, output='sos'), x.mean(1))
     e = np.abs(hp)
     med = signal.medfilt(e[:len(e) // 64 * 64].reshape(-1, 64).max(1), 101) + 1e-5

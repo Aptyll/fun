@@ -18,7 +18,7 @@ interface Job {
   use: Use; rank: number; small: { image: HTMLImageElement; blob: Blob; format: THREE.AnyPixelFormat }; tries: number; state: 'small' | 'queued' | 'full';
 }
 
-const KITS = [CLASS.model, 'paving', 'stone', 'trees', 'cliffs', 'machines'], LAST = ['canyon'];
+const KITS = [CLASS.model, 'paving', 'stone', 'trees', 'cliffs', 'machines', 'hearth'], LAST = ['canyon'];
 const RELIEF = 'paving'; // the one kit whose shine picture hides the height of the stone in its red channel, for paving.ts and sand.ts
 const AT_ONCE = 2, PAUSE = 90; // the pause spreads uploads out, so no single frame has to take two
 const TINY = 256; // no point in compressing less

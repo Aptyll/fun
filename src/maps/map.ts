@@ -109,6 +109,8 @@ export interface MapDef {
   balm?(x: number, z: number): number;
   /** Side places worth finding. */
   hidden?: Hidden[];
+  /** Low mist that always lies here, 0 to 1, for caves: one sees eyes and glowing things before the creature. Elsewhere fog brings it. */
+  veil?: number;
   /** A village that sleeps until its great lamp burns. */
   village?: VillageDef;
   /** Everything specific to the map. Runs after the ground and paving exist. It may be built while the hero is still in another land, so it has to `yield` every few milliseconds. */

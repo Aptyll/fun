@@ -84,8 +84,8 @@ export class World {
     if (map.air) this.glow.add(...yield* map.air(A, pipe));
     yield;
     if (map.village) {
-      this.village = new Village(map.id, map.village, pipe, this.sky);
-      this.solid.add(this.village.light); this.glow.add(this.village.glow);
+      this.village = new Village(map.id, map.village, pipe, this.sky, this.solid);
+      this.glow.add(this.village.glow);
       yield;
     }
     this.wildlife = new Wildlife(map.wildlife, pipe);
@@ -173,6 +173,7 @@ export class World {
     if (!this.sweep) U.uLit.value.set(lastLight, first, lastLight > -999 ? this.lit[lamps.length + lanterns.length - 1].value : first);
     U.uWind.value.set(w.gust, w.run);
     U.uRain.value = w.rain; U.uWet.value = w.wet; U.uGleam.value.copy(m.pale); U.uFog.value = w.fog;
+    U.uVeil.value = Math.max(this.map.veil ?? 0, w.fog * (0.55 + 0.35 * this.sky.share('night')));
   }
 
   update(dt: number, t: number, hero: THREE.Vector3) {
@@ -210,5 +211,6 @@ export class World {
   private forget() {
     for (const t of this.maps) t?.dispose();
     this.maps = [];
+    this.village?.dispose();
   }
 }

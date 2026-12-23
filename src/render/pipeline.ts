@@ -2,19 +2,8 @@ import * as THREE from 'three';
 import type { MistPlan, Mood } from '../maps/map';
 import { gather } from '../world/herd';
 import { U } from './material';
-
-const FS_VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-
-function pass(frag: string, uniforms: Record<string, THREE.IUniform>) {
-  return new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
-}
-
-const RECON = /* glsl */ `
-uniform sampler2D tDepth; uniform mat4 uInvProj; uniform mat4 uInvView; uniform vec2 uTexel;
-// the camera is a plain perspective, so only these few terms of the inverse are ever in play
-float linZ(vec2 uv){ return uInvProj[3][2]/(uInvProj[2][3]*(texture2D(tDepth, uv).r*2.0-1.0) + uInvProj[3][3]); }
-vec3 viewPos(vec2 uv){ float z = linZ(uv); return vec3((uv*2.0-1.0)*vec2(uInvProj[0][0], uInvProj[1][1])*z/uInvProj[3][2], z); }
-float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056,0.00583715)))); }`;
+import { Mist } from './mist';
+import { pass, RECON } from './pass';
 
 /** Ground-truth-style ambient occlusion at half size: two horizon slices with a wide and a tight radius. */
 const AO = /* glsl */ `
@@ -49,9 +38,9 @@ void main(){
 /** Joins colour, occlusion and layered chasm mist. */
 const AIR = /* glsl */ `
 varying vec2 vUv; ${RECON}
-uniform sampler2D tColor, tAO, uNoise; uniform float uTime; uniform vec3 uCam; uniform vec2 uAOTexel; uniform vec3 uFocus;
-uniform vec4 uGlow[4]; uniform vec3 uGlowCol[4]; uniform float uAOOn;
-uniform vec3 uDeep, uPale, uWarm, uHaze, uFogCol; uniform float uRelief; uniform vec2 uSunSide; uniform vec4 uBanks[3]; uniform float uFog, uMurk; uniform vec4 uFront; uniform vec2 uWind; uniform sampler2D uSunMap; uniform vec4 uSunRect;
+uniform sampler2D tColor, tAO, uNoise; uniform float uTime; uniform vec3 uCam; uniform vec2 uAOTexel;
+uniform vec4 uGlow[4]; uniform vec3 uGlowCol[4]; uniform float uAOOn, uMistOn; uniform sampler2D tMist;
+uniform vec3 uDeep, uPale, uWarm, uHaze; uniform float uRelief; uniform vec2 uSunSide; uniform vec4 uBanks[3]; uniform float uFog;
 float inscatter(vec3 ro, vec3 rd, vec3 c, float t){ // light scattered along the view ray from a point
   vec3 q = ro - c; float b = dot(rd,q), h = 1.0/sqrt(max(dot(q,q)-b*b, 0.25));
   return h*(atan((t+b)*h) - atan(b*h));
@@ -106,14 +95,16 @@ void main(){
     float far = blur(wx, wy);
     float big = textureLod(uNoise, sea*0.0042 + vec2(uTime*0.0007, 0.0), far + log2(0.0042) + 2.0).b;
     float mid = textureLod(uNoise, sea*0.0095 + vec2(-uTime*0.0022, uTime*0.0012), far + log2(0.0095) + 3.0).r;
+    // toward the horizon every line of sight ends at the same far spot, which would draw the noise out into upright streaks
+    float steep = smoothstep(0.03, 0.16, -rd.y); big = mix(0.5, big, steep); mid = mix(0.5, mid, steep);
     vec3 air = mix(deep, pale, smoothstep(0.22, 0.85, big*0.85 + mid*0.25));
     air = mix(air, warm, 0.35*smoothstep(0.55, 0.95, mid)*smoothstep(0.3,0.8,big));
     if (uRelief > 0.0) {
       // broad banks of light and dark the map has placed, and on open mist soft crests lit from the sun's side
       float h0 = billow(sea, far), toSun = h0 - billow(sea + uSunSide*9.0, far), bank = 0.0, open = f*f*f;
       for (int i=0;i<3;i++) { vec2 q = (sea - uBanks[i].xy)/max(uBanks[i].z, 1.0); bank += uBanks[i].w*exp(-dot(q,q)); }
-      float tone = clamp(0.31 + bank + ((h0 - 0.5)*1.5 + toSun*1.6)*mix(0.35, 1.0, open), 0.0, 1.2);
-      vec3 cloud = mix(deep, pale, tone) + warm*max(0.0, bank)*0.22 + warm*smoothstep(0.0, 0.16, toSun)*0.16*open;
+      float tone = clamp(0.31 + bank + steep*((h0 - 0.5)*1.5 + toSun*1.6)*mix(0.35, 1.0, open), 0.0, 1.2);
+      vec3 cloud = mix(deep, pale, tone) + warm*max(0.0, bank)*0.22 + warm*smoothstep(0.0, 0.16, toSun)*0.16*open*steep;
       air = mix(air, cloud, uRelief);
     }
     col = mix(col, air, f);
@@ -126,7 +117,7 @@ void main(){
         float wide = blur(drop*sx - jx*slant, drop*sy - jy*slant), sp = 0.006 + float(i)*0.002, k1 = 0.0105-0.0010*float(i), k2 = 0.030-0.003*float(i);
         float n = textureLod(uNoise, p*k1 + vec2(uTime*sp, uTime*sp*0.4) + float(i)*0.37, wide + log2(k1) + 2.5).r;
         float n2 = textureLod(uNoise, p*k2 - vec2(uTime*sp*1.7, 0.0) + float(i)*0.71, wide + log2(k2) + 2.0).g;
-        float a = smoothstep(0.38, 1.0, n*0.82+n2*0.22) * 0.22 * (d >= 1.0 ? 1.0 : clamp((t-ts)*0.10, 0.0, 1.0));
+        float a = smoothstep(0.38, 1.0, n*0.82+n2*0.22) * 0.22 * steep * (d >= 1.0 ? 1.0 : clamp((t-ts)*0.10, 0.0, 1.0));
         col = mix(col, air*1.12 + pale*0.06, a);
       }
     }
@@ -134,23 +125,26 @@ void main(){
   // thin ground haze lifts the far side of the plateau
   float haze = (1.0-exp(-max(0.0,t-30.0)*0.014))*0.22;
   col = mix(col, uHaze, haze*step(d,0.99999)*(1.0-f));
-  if (uFog + uMurk > 0.0) {
-    // ground fog: two drifting sheets that pool on the plateau, spill over the rim and open up around the hero
-    for (int i=0;i<2;i++){
-      float h = 0.5 + float(i)*1.1;
-      vec2 p = uCam.xz + rd.xz*((h-uCam.y)/min(rd.y,-0.02));
-      vec2 go = vec2(-0.9, 0.35)*(uTime*(0.35+0.2*float(i)) + uWind.y);
-      float n = texture2D(uNoise, (p+go)*0.021 + float(i)*0.43, 1.0).r*0.7 + texture2D(uNoise, (p+go*1.7)*0.055 + float(i)*0.19, 1.0).g*0.3;
-      float a = smoothstep(0.34, 0.72, n) * smoothstep(-0.1, 1.5, h-wp.y) * texture2D(uSunMap, (p - uSunRect.xy)*uSunRect.zw).b;
-      a *= mix(0.25, 1.0, smoothstep(1.5, 7.0, distance(p, uFocus.xz)));
-      // where a village sleeps the mist lies thick, and draws back from its light
-      float murk = uMurk > 0.0 ? uMurk*smoothstep(3.5, 0.0, uFront.z - distance(p, uFront.xy)) : 0.0;
-      col = mix(col, uFogCol, a*0.55*max(uFog, murk));
+  if (uMistOn > 0.5) {
+    // the mist one walks through, see mist.ts. Worked out at half size, so each pixel takes the share of neighbours at its own distance
+    vec4 s = vec4(0.0); float w = 0.0;
+    for (int y=-2;y<=1;y++) for (int x=-2;x<=1;x++){
+      vec2 u = vUv + (vec2(x,y)+0.5)*uAOTexel;
+      float k = 1.0/(0.15+abs(linZ(u)-vp.z)); s += texture2D(tMist,u)*k; w += k;
     }
+    s /= w;
+    // what burns shows through: windows, crystals, eyes. So one sees the eyes before the creature
+    float burns = smoothstep(0.9, 2.6, max(col.r, max(col.g, col.b)))*0.75*(1.0 - s.a);
+    col = col*(s.a + burns) + s.rgb*(1.0 - burns);
   }
   for (int i=0;i<4;i++) if (uGlow[i].w > 0.0) col += uGlowCol[i]*uGlow[i].w*(1.0+uFog*1.5)*inscatter(uCam, rd, uGlow[i].xyz, min(t, 90.0));
   gl_FragColor = vec4(col, 1.0);
 }`;
+
+/** Lays mist over everything, glowing things included. For the map of a land, where nothing may show through. */
+const COVER = /* glsl */ `
+varying vec2 vUv; uniform sampler2D tMist; uniform vec2 uTexel;
+void main(){ vec4 s = vec4(0.0); for (int y=0;y<2;y++) for (int x=0;x<2;x++) s += texture2D(tMist, vUv + (vec2(x,y)*2.0-1.0)*uTexel); gl_FragColor = s*0.25; }`;
 
 const DOWN = /* glsl */ `
 varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uFirst;
@@ -205,9 +199,12 @@ const LEVELS = 6;
 /** Opaque world in HDR with MSAA, then AO + mist, additive effects, bloom, and the grade. */
 export class Pipeline {
   private mood?: Mood;
+  private fog = new THREE.Color();
   aoEnabled = true;
   /** Set on the low level: scenery may leave out what a slow machine can do without, such as reflections. */
   lean = false;
+  /** The mist that lies on the ground, where there is any. */
+  readonly mist = new Mist();
   glows: { pos: THREE.Vector3; color: THREE.Color; power: number }[] = [];
   private world!: THREE.WebGLRenderTarget;
   private ao!: THREE.WebGLRenderTarget;
@@ -219,19 +216,21 @@ export class Pipeline {
   private qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   /** What the glow layer may read: depth and colour of the solid world, before mist. */
   readonly soft = { tDepth: { value: null as THREE.Texture | null }, tWorld: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2() } };
-  private mAO; private mAir; private mDown; private mUp; private mGrade;
+  private mAO; private mAir; private mDown; private mUp; private mGrade; private mCover;
 
-  constructor(private renderer: THREE.WebGLRenderer, private samples = 4) {
+  constructor(readonly renderer: THREE.WebGLRenderer, private samples = 4) {
     const recon = () => ({ tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() } });
     this.mAO = pass(AO, { ...recon(), uScale: { value: 1 } });
     this.mAir = pass(AIR, {
       ...recon(), tColor: { value: null }, tAO: { value: null }, uNoise: U.uNoise, uTime: U.uTime, uCam: { value: new THREE.Vector3() }, uAOOn: { value: 1 },
-      uAOTexel: { value: new THREE.Vector2() }, uFocus: { value: new THREE.Vector3() },
+      uAOTexel: { value: new THREE.Vector2() },
       uDeep: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uWarm: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() },
-      uFogCol: { value: new THREE.Color() }, uRelief: { value: 0 }, uSunSide: { value: new THREE.Vector2() }, uBanks: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uFog: U.uFog, uMurk: U.uMurk, uFront: U.uFront, uWind: U.uWind, uSunMap: U.uSunMap, uSunRect: U.uSunRect,
+      uRelief: { value: 0 }, uSunSide: { value: new THREE.Vector2() }, uBanks: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uFog: U.uFog, uMistOn: { value: 0 }, tMist: { value: null },
       uGlow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uGlowCol: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
     });
     this.mDown = pass(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
+    this.mCover = pass(COVER, { tMist: { value: null }, uTexel: { value: new THREE.Vector2() } });
+    Object.assign(this.mCover, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     this.mUp = pass(UP, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uGain: { value: 1 } });
     this.mUp.blending = THREE.AdditiveBlending;
     this.mUp.transparent = true;
@@ -251,7 +250,7 @@ export class Pipeline {
   /** Keeps `m`'s colours by reference, so a mood that changes in place shows at once. */
   setMood(m: Mood) {
     const a = this.mAir.uniforms, g = this.mGrade.uniforms;
-    a.uDeep.value = m.deep; a.uPale.value = m.pale; a.uWarm.value = m.warm; a.uHaze.value = m.haze; a.uFogCol.value = m.fog ?? m.pale;
+    a.uDeep.value = m.deep; a.uPale.value = m.pale; a.uWarm.value = m.warm; a.uHaze.value = m.haze; this.fog = m.fog ?? m.pale;
     g.uShadowTint.value = m.shadowTint; g.uLightTint.value = m.lightTint;
     this.mood = m;
   }
@@ -267,6 +266,7 @@ export class Pipeline {
     this.world.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     this.ao = new THREE.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2), { depthBuffer: false });
     this.air = new THREE.WebGLRenderTarget(w, h, hdr);
+    this.mist.setSize(w, h);
     this.down = [];
     this.up = [];
     for (let i = 0; i < LEVELS; i++) {
@@ -299,12 +299,18 @@ export class Pipeline {
     await Promise.all([solid, glow]);
   }
 
-  render(scene: THREE.Scene, fx: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) {
+  /** The picture's size in pixels. */
+  size(out: THREE.Vector2) { return out.set(this.world.width, this.world.height); }
+
+  /** One frame. `again` keeps the solid world as it was drawn last, for a picture in which only the air moves. */
+  render(scene: THREE.Scene, fx: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3, again = false) {
     const r = this.renderer, { width: w, height: h } = this.world;
-    gather(cam, h);
     r.autoClear = true;
-    r.setRenderTarget(this.world);
-    r.render(scene, cam);
+    if (!again) {
+      gather(cam, h);
+      r.setRenderTarget(this.world);
+      r.render(scene, cam);
+    }
     r.autoClear = false;
     const depth = this.world.depthTexture;
     for (const m of [this.mAO, this.mAir]) {
@@ -323,8 +329,12 @@ export class Pipeline {
     a.tAO.value = this.ao.texture;
     a.uAOTexel.value.set(1 / this.ao.width, 1 / this.ao.height);
     a.uCam.value.copy(cam.position);
-    a.uFocus.value.copy(focus);
     if (this.mood) a.uSunSide.value.set(this.mood.sunDir[0], this.mood.sunDir[2]).normalize();
+    a.uMistOn.value = this.mist.on && !this.mist.chart ? 1 : 0;
+    if (this.mist.on) {
+      this.mist.render((m, to) => this.draw(m, to), cam, focus, depth, this.world, this.fog, a.uSunSide.value, this.lean);
+      a.tMist.value = this.mist.out.texture;
+    }
     for (let i = 0; i < 4; i++) {
       const g = this.glows[i];
       a.uGlow.value[i].set(g?.pos.x ?? 0, g?.pos.y ?? 0, g?.pos.z ?? 0, g?.power ?? 0);
@@ -338,6 +348,11 @@ export class Pipeline {
     this.soft.uNF.value.set(cam.near, cam.far);
     r.setRenderTarget(this.air);
     r.render(fx, cam);
+    if (this.mist.chart) {
+      const m = this.mCover.uniforms, t = this.mist.out;
+      m.tMist.value = t.texture; m.uTexel.value.set(1 / t.width, 1 / t.height);
+      this.draw(this.mCover, this.air);
+    }
 
     let src = this.air;
     this.down.forEach((t, i) => {
