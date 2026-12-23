@@ -90,8 +90,8 @@ export class Adventurer implements Prey, Person {
 
   grow(level: number) { this.level = level; this.health.resize(RULES.health * fierceness(level)); }
 
-  /** Stands there from now on. */
-  appear(x: number, z: number, heading: number) { this.walker.place(x, z, heading); this.goal = null; this.gone = false; this.health.heal(this.health.max); this.s.fight.add(this); }
+  /** Stands there from now on. Whoever is bound to a place has no part in fights, or enemies would leave the player for someone who only sits there. */
+  appear(x: number, z: number, heading: number) { this.walker.place(x, z, heading); this.goal = null; this.gone = false; this.health.heal(this.health.max); if (!this.bound) this.s.fight.add(this); }
   vanish() { this.gone = true; this.goal = null; this.gestures.stop(); this.s.fight.remove(this); }
 
   perform(e: Emote) { if (!this.fighting && this.walker.free) this.gestures.play(e); }
@@ -242,7 +242,7 @@ export class Adventurer implements Prey, Person {
   /** Sits down. Whoever is bound to a place has put the blade aside and holds their small flame in both hands. */
   private rest() { this.gestures.play('sit'); this.holds = !!this.bound; }
   /** Gets up and goes on with their life. */
-  stir() { this.holds = false; this.gestures.stop(); this.goal = null; }
+  stir() { this.s.fight.add(this); this.holds = false; this.gestures.stop(); this.goal = null; }
   /** Both hands are around a flame. */
   holds = false;
 

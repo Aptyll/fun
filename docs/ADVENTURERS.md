@@ -6,7 +6,7 @@ Try them with `?folk`, which treats the great lamp as lit.
 
 ## Who comes when
 
-- **Before the lamp of Hearthwick is lit** there is exactly one, Tobin. He sits where he can just see the gate and holds his flame. He has no name above him until you speak to him. The road is meant to feel lonely.
+- **Before the lamp of Hearthwick is lit** there is exactly one, Tobin. He sits where he can just see the gate and holds his flame. Fights pass him by. He has no name above him until you speak to him. The road is meant to feel lonely.
 - **After it** Tobin gets up, and Wren, Bram and Pip walk in 10, 11.5 and 13 minutes later. The villagers get those first minutes for themselves. The times are `COMING` in `index.ts`.
 
 Twelve people are described in `cast.ts`. Four are used. More of them is not better: each should be someone you recognise.

@@ -32,6 +32,7 @@ export default {
     hero.place(t.pos.x + 1.6, t.pos.z + 1, 0);
     wait(2);
     if (said.length) return `He called out: ${said}`;
+    if (fun.fight.fighters.has(t)) return 'Enemies can go for him while he sits';
     social.greet(t); wait(8);
     if (said.length !== 2 || t.nameless) return `Spoken to, he said ${said.length} lines: ${said}`;
     social.greet(t); wait(5);
@@ -41,6 +42,7 @@ export default {
     if (said.length !== 4 || !said[3].includes('still lit')) return `After the lamp: ${said.slice(3)}`;
     social.actions(t); t.attend(false); wait(50);
     if (t.bound || t.holds) return 'He still sits there';
+    if (!fun.fight.fighters.has(t)) return 'On his feet he has no part in fights';
   }),
   'the others come one by one, ten quiet minutes after the lamp': folk(async ({ A, begin, wait }) => {
     await begin(true, 590, 3);

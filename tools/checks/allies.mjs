@@ -20,7 +20,7 @@ export default {
   'enemies turn on an ally who is closer, and never on one who fell': beside(({ ally, join, run, lost, plan, hero, enemies }) => {
     run(2);
     const f = join(ally(plan.at[0] + 1, plan.at[1]));
-    hero.pos.x -= 7;
+    hero.pos.x -= 12; // the hero draws them more than an ally does, so well away
     run(14);
     if (!lost(f)) return 'Nobody struck the ally in the middle of them';
     f.down = true; f.health.current = f.health.max;
