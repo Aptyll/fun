@@ -19,7 +19,7 @@ def mats():
     paint("night", dark="#152a4a", mid="#28486e", light="#4a769a", edge="#a9cbd8", cavity="#080f20", rise=(0.25, 1.35, 0.5), calm=0.4, **cloth)
     paint("mist", dark="#446672", mid="#648792", light="#8aa9ad", edge="#dbe8e0", cavity="#1c3040", calm=0.5, **cloth)  # what the high camera sees first
     paint("dusk", dark="#38285a", mid="#5d467e", light="#8a72a8", edge="#cdbbdc", cavity="#160e26", **cloth)
-    paint("linen", dark="#9a8790", mid="#d6c6b8", light="#f4e8d4", edge="#fffaf0", cavity="#4a3444", wear=0.4, wear_r=0.012, bump=0.10, ao_dist=0.10, scale=3.5, streak=(1.3, 1.3, 0.2), rough=0.82)
+    paint("linen", dark="#b9a9ac", mid="#eadfd2", light="#fff6e6", edge="#fffcf4", cavity="#66505e", wear=0.4, wear_r=0.012, bump=0.10, ao_dist=0.10, scale=3.5, streak=(1.3, 1.3, 0.2), rough=0.82)
     paint("cap", dark="#2a4f66", mid="#4a7a90", light="#7aa8b6", edge="#b8dbe0", cavity="#0a1424", wear=1.0, wear_r=0.014, bump=0.08, ao_dist=0.08, scale=3.5, rough=0.45, metal=0.25, chips=0.3)
     paint("cover", dark="#5c1a1c", mid="#8e2c28", light="#bd5038", edge="#efb07c", cavity="#200a0c", wear=0.8, wear_r=0.01, bump=0.1, ao_dist=0.06, scale=4, rough=0.6)
     paint("wood", dark="#3c2419", mid="#704628", light="#a27042", edge="#dcae7c", cavity="#180c0a", wear=0.8, wear_r=0.01, bump=0.25, ao_dist=0.06, scale=5, streak=(2, 2, 0.2), rough=0.7)

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PatchOptions } from '../render/material';
 import type { Kit } from './assets';
 import { perLand, type Pieces } from './land';
-import { edgeDist, hash, heightAt, noise2, OUTLINE, pathDist, rng, smooth } from './layout';
+import { hash, heightAt, noise2, OUTLINE, pathDist, rng, smooth, soilDist } from './layout';
 import { lighten, rejoin, type Lighter } from './herd';
 import { instanced, place, type Placement } from './scatter';
 
@@ -50,13 +50,13 @@ export function* buildPaving(K: Kit): Pieces<THREE.Group> {
     if (used.has(`${i},${j}`)) return false;
     const [x, z] = toW((i + 0.5) * cell, (j + 0.5) * cell);
     if (x < x0 || x > x1 || z < z0 || z > z1) return false;
-    return edgeDist(x, z) > 0.4 && pathDist(x, z) + (noise2(x * 0.55, z * 0.55, 3) - 0.5) * 2.8 < 0.1;
+    return soilDist(x, z) > 0.4 && pathDist(x, z) + (noise2(x * 0.55, z * 0.55, 3) - 0.5) * 2.8 < 0.1;
   };
   const tone = () => { const v = 0.56 + r() * 0.34; return new THREE.Color(v * (0.98 + r() * 0.06), v * 0.97, v * (0.94 + r() * 0.08)); };
   const rubble = (x: number, z: number, n: number, spread: number) => {
     for (let q = 0; q < n; q++) {
       const px = x + (r() - 0.5) * spread, pz = z + (r() - 0.5) * spread;
-      if (edgeDist(px, pz) < 0.3) continue;
+      if (soilDist(px, pz) < 0.3) continue;
       const s = 0.35 + Math.pow(r(), 2) * 0.95;
       put(`chip${Math.floor(r() * 4)}`, { m: place(px, heightAt(px, pz) - 0.05 * s, pz, r() * 6.28, s, (r() - 0.5) * 0.7, (r() - 0.5) * 0.7), c: tone() });
     }

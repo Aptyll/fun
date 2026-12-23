@@ -8,6 +8,7 @@ import { buildRain } from '../sky/rain';
 import { Sky } from '../sky/sky';
 import { arrived } from '../ui/loading';
 import { loadAssets, ownedByKits } from './assets';
+import { buildCauseway, causewayMist, deckPools } from './causeway';
 import { lampHead } from './dress';
 import { settleGrass } from './foliage';
 import { buildFx } from './fx';
@@ -62,7 +63,8 @@ export class World {
     U.uSoilMean.value = map.soilMean ?? 0.19;
     U.uPad.value.set(TELEPORTER[0], 0, TELEPORTER[1]);
     U.uNoise.value = A.noise;
-    U.uSunMap.value = yield* sunMap(map.pools, map.sunRect, map.lanterns, map.lampReach);
+    const roads = Object.values(map.roads ?? {});
+    U.uSunMap.value = yield* sunMap([...map.pools, ...roads.flatMap(deckPools)], map.sunRect, map.lanterns, map.lampReach);
     const pools = typeof map.glowPools === 'function' ? yield* map.glowPools() : map.glowPools;
     U.uGlowMap.value = pools?.length ? yield* glowMap(pools, map.sunRect) : null;
     WITH.village = !!map.village;
@@ -74,12 +76,14 @@ export class World {
     yield;
     this.solid.add(...yield* map.build(A));
     yield;
+    for (const c of roads) { this.solid.add(buildCauseway(A, c)); yield; }
     for (const [x, , z] of map.fires ?? []) sounds('lamp', x, z);
     this.solid.traverse((o) => { if (o.userData.lamp !== undefined) this.glass[o.userData.lamp] = o as (typeof this.glass)[number]; });
     const reach = map.lampReach, lanterns = map.lanterns ?? [], fires = (map.fires ?? []).map(([x, y, z]) => new THREE.Vector3(x, heightAt(x, z) + y, z));
     const heads = map.lamps.map((l) => lampHead(l, reach)), at = [...heads, ...fires];
     this.glow = yield* buildFx(pipe, [...heads, ...lanterns.map((l) => lampHead(l, reach)), ...fires], map.pools, mood.glimmer, this.lit, this.burn);
     this.glow.add((this.rain = buildRain(pipe)));
+    for (const c of roads) this.glow.add(causewayMist(pipe, c, mood.pale));
     yield;
     if (map.air) this.glow.add(...yield* map.air(A, pipe));
     yield;
