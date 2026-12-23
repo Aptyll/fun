@@ -9,6 +9,7 @@ import { buildFallingLeaves } from '../autumn/leaves';
 import { autumnSky } from '../autumn/sky';
 import { buildTown, wake } from './buildings';
 import { buildFoliage } from './foliage';
+import { WILDLIFE } from './wildlife';
 import { CRAGS, FIRE, HAUNTS, LAMP_REACH, LAMPS, LANTERNS, LAYOUT, ROADS, SUN_POOLS, VILLAGE } from './plan';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
@@ -45,7 +46,7 @@ export const town: MapDef = {
   layout: LAYOUT, bounds: [-40, -34, 84, 72], sunRect: [-46, -40, 96, 84],
   spawn: { x: 0, z: 27, heading: Math.PI }, arrive: { x: 26, z: -1.2, heading: 4.7 }, way: { x: 4.6, z: -23 },
   lamps: LAMPS, lanterns: LANTERNS, lampReach: LAMP_REACH, fires: [[FIRE.x, 0.7, FIRE.z]], pools: SUN_POOLS, ground,
-  mood, sky, edgeFrom: [0.66, 0.42, -0.62], village: VILLAGE, haunts: HAUNTS,
+  mood, sky, edgeFrom: [0.66, 0.42, -0.62], village: VILLAGE, haunts: HAUNTS, wildlife: WILDLIFE,
   skin: {
     own: { town: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, homes: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, market: { ground: 0.12, rim: 0.4, hearth: true }, supper: { ground: 0.1, rim: 0.4, hearth: true } },
     dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR) },

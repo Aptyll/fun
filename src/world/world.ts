@@ -131,6 +131,7 @@ export class World {
     this.shine(this.sky);
     this.rain.visible = this.sky.weather.rain > 0;
     U.uCharge.value = this.charge;
+    if (this.village) this.wildlife.asleep = !this.village.awake;
     this.wildlife.update(t);
     const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2), power = this.sky.live.lampPower;
     const lamps = this.map.lamps.length, lit = (i: number) => (i < lamps ? this.lit[i].value * (this.village?.wokenAt(...this.post(i)) ?? 1) : 1); // open fires never go out
