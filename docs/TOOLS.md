@@ -65,6 +65,8 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | `storm.mjs` | A storm of falling stars with a simple player in it, and how it went |
 | `foes.mjs` | Any enemy standing in a map beside the hero |
 | `villagers.mjs` | The people of the villages up close: standing, walking, their faces and gestures |
+| `hearthwick.mjs` | The people of Hearthwick at their day, and who gets stuck on the way |
+| `pet.mjs` | The lantern owlet in every shape and stage |
 | `folk.mjs` | A friendly character talking, waving, celebrating and at rest |
 | `adventurers.mjs` | The adventurers: side by side, walking, fighting, falling and sitting |
 | `scene.mjs` | Pictures or a film of a story scene |
