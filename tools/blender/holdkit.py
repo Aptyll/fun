@@ -138,7 +138,7 @@ def rope(path, out, rad, tint, phase=0.0, sides=6, spread=112, tips=(False, Fals
     return ob
 
 
-SILVER, HONEY, DAMP = Vector((1.0, 0.94, 0.80)), Vector((0.62, 0.37, 0.18)), Vector((0.56, 0.42, 0.29))
+SILVER, HONEY, DAMP = Vector((1.0, 0.89, 0.71)), Vector((0.62, 0.36, 0.17)), Vector((0.56, 0.40, 0.26))
 
 
 def hood(h, upto=1.0, whole=False, fresh=False):

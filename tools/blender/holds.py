@@ -574,8 +574,8 @@ def smithy():
 
 def storehouse():
     """A closed hand: what it holds, it keeps for everyone. It stands on stone mushrooms, which mice can't climb."""
-    big = Hand(1, -0.35, 2.75, 3, 2.85, 2.35, 2.75, 0.95, 2.6, 90, skew=0.15, foot=0.95, fingers=4, each=3, seed=51)
-    low = Hand(-1, -0.15, 2.65, 3, 2.7, 2.25, 2.35, 0.95, 2.3, 88, skew=0.15, foot=0.95, fingers=4, each=3, seed=52)
+    big = Hand(1, -0.5, 2.75, 9, 2.85, 2.35, 2.6, 0.95, 1.7, 112, skew=0.15, foot=0.95, fingers=4, each=3, seed=51)
+    low = Hand(-1, 0.1, 2.65, 17, 2.7, 2.1, 2.2, 0.95, 1.6, 92, skew=0.15, foot=0.95, fingers=4, each=3, seed=52)
     p = []
     for h in (big, low):
         hood(h)

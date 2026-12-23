@@ -19,7 +19,7 @@ const PLACES = {
     building: { x: 14.6, z: 0.4, h: 3, fx: 14.6, fz: -4, zoom: 0.5 },
     hare: { x: 6, z: 8.4, h: 0.7, fx: 9.4, fz: 13.4, zoom: 1.1 },
     smith: { x: 19, z: 11.6, h: 2.8, fx: 21, fz: 9, zoom: 1.1 },
-    keep: { x: -22.6, z: 12.4, h: 3.3, fx: -23.6, fz: 9, zoom: 1.1 },
+    keep: { x: -21.6, z: 12.4, h: 3.3, fx: -23.2, fz: 8.6, zoom: 0.7 },
     chapel: { x: -24, z: -2.8, h: 3.5, fx: -25, fz: -6, zoom: 1.15 },
     gate: { x: 9, z: -17.6, h: 3.1, fz: -20, zoom: 1.15 },
     all: { x: 0, z: 3, h: 3.1, zoom: 2.6 },

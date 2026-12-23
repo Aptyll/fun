@@ -11,7 +11,7 @@ interface Tree { k: 'treeA' | 'treeB' | 'treeC'; x: number; z: number; s: number
 /** Behind and between the houses, never in front of a door or a shop sign. */
 const TREES: Tree[] = [
   { k: 'treeB', x: -9.6, z: -19.4, s: 1, ry: 0.4 }, { k: 'treeC', x: 3.8, z: -20.6, s: 1, ry: 2, yellow: true }, { k: 'treeC', x: 13.4, z: -13.8, s: 1, ry: 1, yellow: true }, { k: 'treeA', x: 15.4, z: -19.4, s: 0.95, ry: 3 },
-  { k: 'treeB', x: 27, z: -10.6, s: 1, ry: 5.2, yellow: true }, { k: 'treeB', x: -30.2, z: -13.6, s: 0.95, ry: 1.3 }, { k: 'treeA', x: -29.4, z: 9.6, s: 0.95, ry: 0.2 }, { k: 'treeC', x: -26.4, z: 15.6, s: 1.1, ry: 4, yellow: true },
+  { k: 'treeB', x: 27, z: -10.6, s: 1, ry: 5.2, yellow: true }, { k: 'treeB', x: -30.2, z: -13.6, s: 0.95, ry: 1.3 }, { k: 'treeA', x: -30.6, z: 12.2, s: 0.95, ry: 0.2 }, { k: 'treeC', x: -27.4, z: 17.6, s: 1.1, ry: 4, yellow: true },
   { k: 'treeA', x: -21.4, z: 19.6, s: 0.95, ry: 2.4 }, { k: 'treeC', x: -18, z: 10.4, s: 1, ry: 1.8 }, { k: 'treeB', x: 20.6, z: 20, s: 1, ry: 3.3, yellow: true }, { k: 'treeA', x: 28.6, z: 14.6, s: 0.95, ry: 0.9 },
   { k: 'treeC', x: 17.4, z: 15, s: 1, ry: 2.8, yellow: true }, { k: 'treeC', x: 32.6, z: 7.4, s: 1.1, ry: 5 }, { k: 'treeC', x: 22, z: -17.8, s: 1, ry: 1.5 }, { k: 'treeC', x: -20.6, z: -18.8, s: 1.1, ry: 5.6, yellow: true },
   { k: 'treeC', x: -30.8, z: 1.6, s: 1, ry: 0.9, yellow: true }, { k: 'treeC', x: -9.4, z: 24.4, s: 1, ry: 0.6 }, { k: 'treeC', x: 8.8, z: 25.2, s: 0.9, ry: 3.6 },
