@@ -53,8 +53,7 @@ import { AbilityScreen } from './ui/abilities';
 import { Quests } from './quests/quests';
 import { Caption } from './ui/caption';
 import { HelpLine } from './ui/helpline';
-import { HealthBar } from './ui/healthbar';
-import { SkillRow } from './ui/skillrow';
+import { Hud, slots } from './ui/hud';
 import * as loading from './ui/loading';
 import { pauseMenu } from './ui/pause';
 import { elsewhere } from './ui/elsewhere';
@@ -108,8 +107,7 @@ async function start() {
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
-  const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
-  const skills = new SkillRow(hero, hero.forms.list.filter((a) => a.role !== 'dodge'), document.querySelector('#health')!);
+  const hud = new Hud(hero, slots(hero.forms.list), document.querySelector('#hint')!), caption = new Caption();
   if (!still && !previewFx) remember(hero.forms);
   const abilities = new AbilityScreen(hero.forms);
   fight.on('death', ({ target }) => { if (target.side === 'enemy' && !(target as { noLoot?: boolean }).noLoot) hero.forms.learn(target.health.max); });
@@ -178,7 +176,7 @@ async function start() {
   fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
   const SKILLS = hero.forms.list.filter((a) => a.role !== 'dodge').map((a, i) => [`skill${i + 1}` as Action, a.move] as const);
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move));
-  skills.follow(input);
+  hud.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
   quests?.enter(world);
   const fps = document.querySelector<HTMLElement>('#fps')!;
@@ -303,9 +301,9 @@ async function start() {
         enemies,
         fall,
         fight,
-        healthBar,
         help,
         hero,
+        hud,
         input,
         keys,
         loot,
@@ -319,9 +317,9 @@ async function start() {
         renderer,
         scene,
         scenes: { opening, ending: ending(() => lamp) } as Record<string, Script>,
+        scoreBoss,
         set,
         settings,
-        skills,
         sounds,
         stage,
         sun,
@@ -446,7 +444,7 @@ async function start() {
     if (owed && !stage.on && !busy() && Math.hypot(hero.pos.x + 50, hero.pos.z + 3) < 7) void playEnding();
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
-    for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move)) strike(move);
+    for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move) && hero.affords(move)) strike(move);
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     const balm = world.map.balm?.(hero.pos.x, hero.pos.z);
     if (balm && !hero.down) hero.health.heal(hero.health.max * balm * held);
@@ -455,9 +453,8 @@ async function start() {
     music.fight(enemies.heat);
     music.update(dt);
     loot.update(held, t);
-    healthBar.update(dt, t);
+    hud.update(dt, t);
     action.update(dt, world.map);
-    skills.update(held);
     if (!stage.on) {
       caption.find(world.map.hidden, hero.pos.x, hero.pos.z);
       caption.update(dt);

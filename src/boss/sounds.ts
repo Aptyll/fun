@@ -6,13 +6,24 @@ import { BLOW } from './poses';
 type Mood = 'wake' | 'phase' | 'calm' | 'end' | 'rest';
 interface Voice { moods: Partial<Record<Mood, SoundName>>; warnings: Record<string, SoundName>; blows: Record<string, SoundName> }
 
-/** What each boss sounds like: iron and motors for the Gatewarden, copper, shutters and breath for the Snuffer, a concertina, ropes and timber for the Harbourmaster. */
+/** What each boss sounds like: iron and motors for the Gatewarden, brass and water for the Heron, copper, shutters and breath for the Snuffer, a concertina, ropes and timber for the Harbourmaster. */
 const VOICES: Record<string, Voice> = {
   gatewarden: {
     moods: { wake: 'boss.wake', phase: 'boss.burst', calm: 'boss.calm', end: 'boss.gate', rest: 'boss.rest' },
     warnings: { slam: 'warn.slam', sweep: 'warn.sweep', toss: 'warn.toss', charge: 'warn.charge', stomp: 'warn.stomp', waves: 'warn.waves' },
     blows: {
       step: 'boss.step', slam: 'boss.slam', pound: 'boss.slam', sweep: 'boss.sweep', stomp: 'boss.stomp', wave: 'boss.wave', charge: 'boss.charge', crash: 'boss.crash', stone: 'boss.stone',
+    },
+  },
+  heron: {
+    moods: { wake: 'boss.heron.wake', phase: 'boss.heron.phase', calm: 'boss.heron.calm', rest: 'boss.heron.rest' },
+    warnings: {
+      stab: 'warn.heron.stab', beat: 'warn.heron.beat', jet: 'warn.heron.jet', fly: 'warn.heron.fly', dive: 'warn.heron.dive', pour: 'warn.heron.pour', surge: 'warn.heron.surge', drink: 'warn.heron.drink',
+    },
+    blows: {
+      step: 'boss.step.heron', land: 'boss.heron.land', burst: 'boss.heron.land', stab: 'boss.heron.stab', beat: 'boss.heron.beat', jet: 'boss.heron.jet', fly: 'boss.heron.fly', dive: 'boss.heron.dive',
+      stuck: 'boss.heron.stuck', free: 'boss.heron.free', pour: 'boss.heron.pour', surge: 'boss.heron.surge', drink: 'boss.heron.drink', choke: 'boss.heron.choke', cough: 'boss.heron.cough', wave: 'boss.heron.wave',
+      fount: 'boss.heron.fount',
     },
   },
   snuffer: { // nothing at its end: the ending scene begins there
