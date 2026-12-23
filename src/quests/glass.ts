@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
 import { UMBER, STAND } from '../folk/umber';
 import { Folk } from '../folk/folk';
+import { wrap } from '../game/ease';
 import { ELDER } from '../maps/glasswood/plan';
 import { PropGlow, Shine } from '../props/glow';
 import { block, BLOCKERS, heightAt, type P2 } from '../world/layout';
@@ -114,7 +115,7 @@ export function sendTheLight({ world, hero, fight, log, sparks, talk, pipe, fx }
       let fed = true; // light reaches the first glass from the tree
       glasses.forEach((g, i) => {
         const want = g.aim + g.off * TURN;
-        g.at += Math.atan2(Math.sin(want - g.at), Math.cos(want - g.at)) * ease(9);
+        g.at += wrap(want - g.at) * ease(9);
         g.head.rotation.y = g.at;
         g.fed = fed;
         const still = Math.abs(Math.sin(want - g.at)) < 0.02;
