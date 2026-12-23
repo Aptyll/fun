@@ -1,13 +1,15 @@
 // Shrinks models for the web. Runs by itself inside `npm run build` (see vite.config.ts): commit plain .glb files from Blender and nothing else.
 //   shapes    meshopt compression, about a quarter of the size. The game unpacks them to the same plain float attributes.
+//   detail    lighter versions of still scenery are added, for when it is far away (see tools/lod.ts).
 //   textures  each large one is split in two: a small copy inside the model, enough to start playing, and the untouched original
 //             beside it, which src/world/refine.ts swaps in during play.
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { MeshoptEncoder as M } from 'meshoptimizer/encoder';
 import sharp from 'sharp';
 import type { Plugin } from 'vite';
+import { type LighterRef, withLighter } from './lod.ts';
 
 /** Width of the small copies. Colour carries the look, so it keeps more. */
 const SMALL = { color: 1024, other: 512 };
@@ -23,7 +25,7 @@ interface Primitive { attributes: Record<string, number>; indices?: number; mode
 interface Material { pbrMetallicRoughness?: { baseColorTexture?: { index: number } }; emissiveTexture?: { index: number } }
 interface Image { name?: string; mimeType?: string; bufferView?: number; extras?: object }
 interface Gltf {
-  accessors: Accessor[]; bufferViews: View[]; buffers: { byteLength: number; extensions?: object }[]; meshes?: { primitives: Primitive[] }[];
+  accessors: Accessor[]; bufferViews: View[]; buffers: { byteLength: number; extensions?: object }[]; meshes?: { primitives: Primitive[]; extras?: { lighter?: LighterRef[] } }[];
   images?: Image[]; materials?: Material[]; textures?: { source?: number; extensions?: { EXT_texture_webp?: { source: number } } }[];
   extensionsUsed?: string[]; extensionsRequired?: string[];
 }
@@ -32,7 +34,8 @@ export type Packed = Map<string, Uint8Array>;
 
 const hash = (b: Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 10);
 
-export async function packModel(name: string, file: Buffer): Promise<Packed> {
+export async function packModel(name: string, plain: Buffer): Promise<Packed> {
+  const file = await withLighter(name, plain);
   await M.ready;
   const length = file.readUInt32LE(12), j = JSON.parse(file.toString('utf8', 20, 20 + length)) as Gltf, bin = file.subarray(28 + length), out: Packed = new Map();
   if (j.accessors.some((a) => a.sparse || a.bufferView === undefined)) throw new Error(`${name}.glb: sparse accessors are not supported by tools/pack.ts`);
@@ -52,10 +55,13 @@ export async function packModel(name: string, file: Buffer): Promise<Packed> {
     uses.set(i, (uses.get(i) ?? 0) + 1);
     kind.set(i, k);
   }
+  const lighter = new Map((j.meshes ?? []).map((m) => [m.primitives[0], m.extras?.lighter ?? []]));
+  for (const l of [...lighter.values()].flat()) kind.set(l.index, 'INDEX');
   for (const p of prims) {
     if (p.indices === undefined || p.targets || (p.mode ?? 4) !== 4 || [p.indices, ...Object.values(p.attributes)].some((i) => uses.get(i)! > 1)) continue;
     const index = Uint32Array.from(data[p.indices]), [remap, count] = M.reorderMesh(index, true, true);
     data[p.indices] = j.accessors[p.indices].componentType === 5125 ? index : Uint16Array.from(index);
+    for (const l of lighter.get(p) ?? []) data[l.index] = data[l.index].map((v) => remap[v]) as typeof data[number];
     for (const i of Object.values(p.attributes)) {
       const from = data[i], n = PARTS[j.accessors[i].type], to = new (from.constructor as typeof Float32Array)(count * n);
       for (let v = 0; v < remap.length; v++) if (remap[v] !== UNUSED) for (let c = 0; c < n; c++) to[remap[v] * n + c] = from[v * n + c];
@@ -160,6 +166,17 @@ export function packModels(): Plugin {
       const mb = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
       if (command === 'build') console.log(`models: ${mb(before)} packed to ${mb(after)}, plus ${mb(later)} of full textures fetched during play`);
       return { define: { __FILES__: JSON.stringify(files) } };
+    },
+    /** While developing, models are served plain, with only their lighter versions added. */
+    configureServer(server) {
+      const made = new Map<string, { at: number; file: Promise<Buffer> }>();
+      server.middlewares.use((req, res, next) => {
+        const f = /^\/models\/(.+)\.glb(\?|$)/.exec(req.url ?? '')?.[1], path = f && join('public/models', `${f}.glb`);
+        if (!f || !path || f.includes('..') || !existsSync(path)) { next(); return; }
+        const at = statSync(path).mtimeMs, had = made.get(f), m = had?.at === at ? had : { at, file: withLighter(f, readFileSync(path)) };
+        made.set(f, m);
+        m.file.then((b) => { res.setHeader('Content-Type', 'model/gltf-binary'); res.setHeader('Content-Length', b.length); res.end(b); }, next);
+      });
     },
     /** A second loader would work in `npm run dev` and then fail for every player, so stop it here. */
     resolveId: { order: 'pre', handler(id, from) {

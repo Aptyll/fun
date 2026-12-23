@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { underRay } from '../game/ground';
 import type { Fighter } from '../game/combat';
 import { onSetting, settings } from '../game/settings';
 
@@ -71,7 +72,7 @@ export class LeftClick {
     if (this.plan === 'walk') this.aimWalk();
   }
 
-  private aimWalk() { this.nearest = Infinity; this.stuck = 0; if (!this.ray().intersectPlane(GROUND, this.goal)) this.plan = null; }
+  private aimWalk() { this.nearest = Infinity; this.stuck = 0; if (!underRay(this.ray(), this.goal)) this.plan = null; }
 
   private swing(on: boolean) { if (on !== this.swinging) { this.swinging = on; this.attack(on); } }
 
@@ -120,4 +121,3 @@ export class LeftClick {
     return true;
   }
 }
-const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);

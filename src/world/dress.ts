@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { sounds } from '../audio/ambience/sources';
 import type { Assets, Kit } from './assets';
-import { block, BLOCKERS, edgeDist, heightAt, OUTLINE, pathDist, rng, TELEPORTER } from './layout';
+import { block, BLOCKERS, edgeDist, heightAt, ledgeAt, OUTLINE, type P2, pathDist, rimDist, rng, TELEPORTER } from './layout';
 import { twin } from '../render/material';
 import { instanced, place, type Placement } from './scatter';
 
@@ -32,23 +32,26 @@ export class Dresser {
   pick(p: string, n: number) { return p + Math.floor(this.r() * n); }
 
   /** Cliff faces all the way round the outline, each facing outward, with boulders and tumbled blocks on the lip.
-   *  `clear` keeps the lip free of loose stone, for example where water runs over it. */
-  skirt(clear?: (x: number, z: number) => boolean) {
+   *  `clear` keeps the lip free of loose stone, for example where water runs over it; `bare` leaves out the cliff face too. `ring` is another outline than the map's own, such as a ledge's. */
+  skirt(clear?: (x: number, z: number) => boolean, bare?: (x: number, z: number) => boolean, ring: P2[] = OUTLINE) {
     const { A } = this;
+    const inside = (x: number, z: number) => ring === OUTLINE ? rimDist(x, z) > 0 : (ledgeAt(x, z)?.d ?? -1) > 0;
     let carry = 0;
-    for (let i = 0; i < OUTLINE.length; i++) {
-      const a = OUTLINE[i], b = OUTLINE[(i + 1) % OUTLINE.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
       let t = carry;
       for (; t < L; t += 3.5) {
         const x = a[0] + (dx * t) / L, z = a[1] + (dz * t) / L;
         let nx = dz / L, nz = -dx / L;
-        if (edgeDist(x + nx, z + nz) > 0) { nx = -nx; nz = -nz; }
+        if (inside(x + nx, z + nz)) { nx = -nx; nz = -nz; }
         const ry = Math.atan2(nx, nz) + (this.r() - 0.5) * 0.3, s = 0.95 + this.r() * 0.25;
-        this.put(A.cliffs, this.pick('cliff', 3), place(x - nx * 1.35, heightAt(x, z) - 0.05 - this.r() * 0.35, z - nz * 1.35, ry, [s, 1, s]), 0.86 + this.r() * 0.2);
+        const face = this.pick('cliff', 3), sink = this.r() * 0.35, tint = 0.86 + this.r() * 0.2, open = bare?.(x, z) || (ring === OUTLINE && (ledgeAt(x, z)?.d ?? -9) > -0.8);
+        if (!open) this.put(A.cliffs, face, place(x - nx * 1.35, heightAt(x, z) - 0.05 - sink, z - nz * 1.35, ry, [s, 1, s]), tint);
+        const put: Dresser['put'] = (...a) => { if (!open) this.put(...a); };
         // rim dressing: boulders and tumbled blocks right on the lip
-        if (Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]) > 5.6 && !clear?.(x, z)) {
-          if (this.r() < 0.55) this.put(A.stone, this.pick('rock', 5), place(x - nx * (0.4 + this.r()), heightAt(x, z) - 0.25, z - nz * (0.4 + this.r()), this.r() * 6.28, 0.8 + this.r() * 0.6), 0.95);
-          if (this.r() < 0.3) this.put(A.stone, this.pick('block', 5), place(x - nx * (0.7 + this.r()), heightAt(x, z) - 0.2, z - nz * (0.7 + this.r()), this.r() * 6.28, 0.8 + this.r() * 0.3, (this.r() - 0.5) * 0.4, (this.r() - 0.5) * 0.4), 0.95);
+        if (Math.hypot(x - TELEPORTER[0], z - TELEPORTER[1]) > 5.6 && !clear?.(x, z)) { // `open` still draws its random numbers, so the rest of the rim stays as it was
+          if (this.r() < 0.55) put(A.stone, this.pick('rock', 5), place(x - nx * (0.4 + this.r()), heightAt(x, z) - 0.25, z - nz * (0.4 + this.r()), this.r() * 6.28, 0.8 + this.r() * 0.6), 0.95);
+          if (this.r() < 0.3) put(A.stone, this.pick('block', 5), place(x - nx * (0.7 + this.r()), heightAt(x, z) - 0.2, z - nz * (0.7 + this.r()), this.r() * 6.28, 0.8 + this.r() * 0.3, (this.r() - 0.5) * 0.4, (this.r() - 0.5) * 0.4), 0.95);
         }
       }
       carry = t - L;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { keys, type KeyUse } from './bindings';
 import type { Fighter } from '../game/combat';
+import { underRay } from '../game/ground';
 import type { Action, Input, Source } from './input';
 import { LeftClick, pointedAt } from './leftclick';
 
@@ -14,7 +15,6 @@ export class Desktop implements Source {
   readonly device = 'desktop';
   private down = new Set<string>(); // keys and mouse buttons
   private ray = new THREE.Raycaster();
-  private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private mouse = new THREE.Vector2();
   private seen = false; // the mouse has been somewhere, so it can aim
   private left: LeftClick;
@@ -81,7 +81,7 @@ export class Desktop implements Source {
     const prey = a === 'attack' && this.left.target;
     if (prey) { out.copy(prey.pos); return true; }
     if (!this.seen) return false;
-    return this.point().intersectPlane(this.ground, out) !== null;
+    return underRay(this.point(), out);
   }
 
   steer(out: THREE.Vector3, hero: THREE.Vector3) {
