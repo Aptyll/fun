@@ -209,6 +209,9 @@ export class Body {
     return this.broken > 2;
   }
 
+  /** Runs when one of its feet comes down. */
+  onStep?: () => void;
+
   dispose() {
     this.root.removeFromParent();
     this.mesh.skeleton.dispose();
@@ -261,7 +264,7 @@ export class Feet {
       f.k = Math.min(1, f.k + dt / s.time);
       const e = f.k * f.k * (3 - 2 * f.k);
       f.at.lerpVectors(f.from, f.to, e).y += Math.sin(Math.PI * f.k) * s.lift;
-      if (f.k === 1) this.onStep?.(f.at);
+      if (f.k === 1) { this.onStep?.(f.at); this.body.onStep?.(); }
     }
     for (const f of this.feet) this.body.reach(f.limb, f.at);
   }

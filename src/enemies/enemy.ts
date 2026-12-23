@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FoeVoice } from '../audio/foes';
 import type { Combat, Fighter, Hit } from '../game/combat';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
@@ -63,6 +64,8 @@ export abstract class Enemy implements Fighter {
   /** Set for summoned helpers, which drop nothing. */
   noLoot = false;
   readonly body: Body;
+  /** Its sounds: src/audio/foes.ts says which state makes which. */
+  protected readonly voice: FoeVoice;
   heading = 0;
   protected state = 'asleep';
   /** Seconds in the current state. */
@@ -89,6 +92,7 @@ export abstract class Enemy implements Fighter {
     this.damage = nature.damage * (1 + 0.1 * grow) * (rank.elite ? 1.15 : 1);
     this.body = new Body(model);
     this.body.root.scale.setScalar(s);
+    this.voice = new FoeVoice(this);
     this.pos.set(x, floorAt(x, z), z);
     this.home.copy(this.pos);
     this.heading = heading;
@@ -110,7 +114,7 @@ export abstract class Enemy implements Fighter {
   /** Loses interest: walks home, mends and hides again. */
   calm() { if (this.hunting) { this.drop(); this.go('return'); } this.delay = 0; }
 
-  protected go(state: string) { this.state = state; this.age = 0; }
+  protected go(state: string) { this.state = state; this.age = 0; this.voice.turn(state); }
   /** Takes back a warning whose blow will not come. */
   protected drop() { this.warning?.cancel(); this.warning = null; }
 
@@ -125,6 +129,7 @@ export abstract class Enemy implements Fighter {
 
   hurt(hit: Hit) {
     this.body.flash.value = 0.6;
+    this.voice.hurt(hit);
     this.shove.add(hit.shove);
     if (hit.fatal) {
       this.drop();
@@ -145,7 +150,7 @@ export abstract class Enemy implements Fighter {
   }
 
   /** Leaves at once and without a trace, because something else takes its place. Nobody counts it as beaten. */
-  protected vanish() { this.drop(); this.health.current = 0; this.body.root.visible = false; this.gone = true; }
+  protected vanish() { this.drop(); this.voice.hush(); this.health.current = 0; this.body.root.visible = false; this.gone = true; }
 
   /** Strikes the hero if they still stand in the warned area. */
   protected blow(kind: string, push: number, power: number, share = 1) {
@@ -159,6 +164,7 @@ export abstract class Enemy implements Fighter {
     body.flash.value = Math.max(0, body.flash.value - dt * 6);
     if (this.health.dead) { this.gone ||= body.scatter(dt, floorAt); return; }
     this.age += dt;
+    this.voice.update(dt);
     if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) this.go('wake'); }
     this.want.set(0, 0, 0); this.pace = 0; this.face = null;
     if (this.state === 'return') this.walkHome(dt);
@@ -209,5 +215,5 @@ export abstract class Enemy implements Fighter {
     this.travel(to.multiplyScalar(1 / d), 3.2);
   }
 
-  dispose() { this.drop(); this.arena.fight.remove(this); this.body.dispose(); }
+  dispose() { this.drop(); this.voice.hush(); this.arena.fight.remove(this); this.body.dispose(); }
 }
