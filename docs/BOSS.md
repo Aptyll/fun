@@ -17,7 +17,7 @@ It stands in the yard at the far west of the autumn map and wakes when the hero 
 - The ground glows for half a second where a ring will start. In sword range the ring itself arrives only 0.4 s after it leaves.
 - Rings leave 1.3 s apart because the dodge needs about 1.1 s to recharge. Keep that gap if either changes.
 - One blow can't carry it past the end of a part. Each part that ends gives the hero 30 health.
-- If the hero falls or walks away it returns to its post and mends. It never gets weaker: better gear and better dodging are the way through.
+- If the hero falls it returns to its post and mends, but armour that burst off stays off: a part once beaten stays beaten, and the next try begins there. Each part still has to be beaten in one go. If the hero runs away it starts over. It never gets weaker: better gear and better dodging are the way through.
 - Freed, it stays freed. It drops six items and unseals the chest behind the gate.
 
 ## What it says

@@ -9,7 +9,7 @@ import { heightAt, rng, TELEPORTER } from './layout';
 import type { SunPool } from './light';
 
 const HEAD = /* glsl */ `
-uniform sampler2D tDepth; uniform vec2 uRes, uNF; uniform float uTime, uCharge; uniform sampler2D uNoise;
+uniform sampler2D tDepth; uniform vec2 uRes, uNF; uniform float uTime, uCharge, uRest; uniform sampler2D uNoise;
 float viewZ(float d){ float n=uNF.x,f=uNF.y; return n*f/(f-d*(f-n)); }
 /** 0 when hidden by the world, easing to 1 so sprites never cut hard into geometry. */
 float softDepth(float fade){
@@ -19,7 +19,7 @@ float softDepth(float fade){
 
 export function additive(pipe: Pipeline, vert: string, frag: string, extra: Record<string, THREE.IUniform> = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, uCharge: U.uCharge, ...extra },
+    uniforms: { ...pipe.soft, uTime: U.uTime, uNoise: U.uNoise, uCharge: U.uCharge, uRest: U.uRest, ...extra },
     vertexShader: vert, fragmentShader: HEAD + frag,
     transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
@@ -65,7 +65,7 @@ export function* buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly
         float fall = pow(1.0-vUv.y, 2.2) * smoothstep(0.0,0.02,vUv.y);
         float base = exp(-vUv.y*16.0)*0.5;
         vec3 c = mix(vec3(0.30,0.34,1.0), vec3(0.36,0.75,1.0), pow(1.0-vUv.y,3.0));
-        gl_FragColor = vec4(c*(streak*fall*(0.7+0.3*fine) + base)*uK*0.62*(1.0+uCharge*uCharge*7.0)*softDepth(0.25), 1.0);
+        gl_FragColor = vec4(c*(streak*fall*(0.7+0.3*fine) + base)*uK*0.62*(1.0-0.85*uRest)*(1.0+uCharge*uCharge*7.0)*softDepth(0.25), 1.0);
       }`, { uK: { value: k }, uSp: { value: sp } }), tx, ty + 0.3, tz);
   }
 
@@ -81,7 +81,7 @@ export function* buildFx(pipe: Pipeline, fires: THREE.Vector3[], pools: readonly
       float wave = fract(uTime*0.42 + uCharge*2.0); v += ring(r, 0.4+wave*1.7, 0.10)*(1.0-wave)*0.9;
       float core = exp(-r*r*9.0)*0.42 + exp(-r*r*1.2)*0.18;
       vec3 c = vec3(0.30,0.55,1.0)*v*1.15 + mix(vec3(0.22,0.42,1.0), vec3(0.62,0.92,1.0), exp(-r*2.0))*core*0.8;
-      gl_FragColor = vec4(c*(0.92+0.08*sin(uTime*3.1))*(1.0+uCharge*uCharge*4.0)*softDepth(0.12)*smoothstep(3.2,2.4,r), 1.0);
+      gl_FragColor = vec4(c*(0.92+0.08*sin(uTime*3.1))*(1.0-0.75*uRest)*(1.0+uCharge*uCharge*4.0)*softDepth(0.12)*smoothstep(3.2,2.4,r), 1.0);
     }`);
   add(disc, sigil, tx, ty + 0.58, tz);
   add(disc, additive(pipe, UVV, /* glsl */ `varying vec2 vUv; varying vec3 vP;

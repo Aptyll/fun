@@ -75,12 +75,17 @@ What works:
 
 - Gestures: nod, shake, bow, wave, point, give, take, knock, raise, kneel, heart. They use the hero's left hand, so weapons never matter.
   `hold` keeps one at its height; the next gesture, or `gesture(null)`, ends it. `gesture` returns its length in seconds.
-- Moods: calm, glad, worried, sad, surprised. On the hero they show in the glow of the eyes and the way it stands.
+- Moods: calm, glad, worried, sad, surprised. On the hero they show in the shape and glow of the eyes and the way it stands.
+- The hero's eyes blink by themselves and reach what it looks at before the head does. `me.glance(someone or point)` moves the eyes alone, and
+  `me.shut = true` closes them. A glance away before an answer says a lot in a close shot.
 - Whoever speaks a line moves as somebody talking.
 - A hero who gets stuck walks through what is in the way after 0.7 s, so a scene never hangs. Plan a clear way all the same.
 - Barnaby, Ansel, Hester, Tamsin and Umber turn, look, talk, nod, shake and wave, but cannot walk: `walkTo` throws.
 - Anything else that moves goes into `frame(t)`: `hero.staged` for a pose of your own (`poses.ts`), `steer`, and `lights.ts` for flames and streams of light.
   Don't mix `hero.staged`, `hero.life` or `steer` with calls to `me` in one scene.
+- In a scene that sets `hero.staged` itself, the eyes are yours too: `hero.lids` (0 shut to 1 open), `hero.gaze` (-1 to 1, `x` towards the hero's
+  left, `y` up) and `hero.gentle` (0 to 1, level and round instead of slanted), apart from the glow in `hero.life`. The hero blinks only when the
+  scene says so. Put them back in `end`.
 
 ### Beginning, ending, skipping
 - `away` leaves the game's own view slowly, `home` returns to it, so play goes on without a cut. Without `away` the scene begins with a cut.

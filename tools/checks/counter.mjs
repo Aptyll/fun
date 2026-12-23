@@ -61,7 +61,7 @@ export default {
       quests.leave(); quests.enter(world); step(); // as on a later visit, when everybody is at work
       const { people, lives } = folkOf(world);
       if (names().length !== 12) return `Home are: ${names()}`;
-      if (quests.talk.people.map((s) => s.who.def.name).join() !== 'Orla,Pim') return 'The shops are not open';
+      if (!['Orla', 'Pim'].every((n) => quests.talk.people.filter((s) => s.who.def.name === n).length === 1)) return 'The shops are not open';
       await Promise.all([people.orla.arrive(), people.pim.arrive()]);
       world.solid.updateMatrixWorld(true);
       // from a head up along the camera's line of sight nothing solid may be in the way

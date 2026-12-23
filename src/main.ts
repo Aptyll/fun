@@ -192,6 +192,7 @@ async function start() {
     get quests() { return quests; },
     get input() { return input; },
     travel: (next, spot) => travel(next, spot),
+    leaving: () => events.leave(),
     ashore: (from) => walker.ashore(from),
     lifted: () => void send([scene, fx]), // what stands further on, before the hero gets there
   });
@@ -242,7 +243,7 @@ async function start() {
   quests?.enter(world);
   social.begin({ hero, camera, view: canvas, input, talk: quests?.talk, keep });
   const together = setupParty({ hero, input, enemies, boss: () => boss.now, taken: () => !!quests?.talk.taken, keep, before: document.querySelector('#hint')! }), { party } = together;
-  const adventurers = new Adventurers({ pipe, scene, glow: fx, hero, fight, fx: combat, enemies, social, together, lit: (id) => query.has('folk') || (ROUTE.some((m) => m.id === 'hearthwick') ? villages.villageLit('hearthwick') : !!quests?.log.restored(id)), low: () => quality.level.name === 'low', keep });
+  const adventurers = new Adventurers({ pipe, scene, glow: fx, hero, fight, fx: combat, warnings, enemies, boss: () => boss.now, social, together, lit: (id) => query.has('folk') || (ROUTE.some((m) => m.id === 'hearthwick') ? villages.villageLit('hearthwick') : !!quests?.log.restored(id)), low: () => quality.level.name === 'low', keep });
   if (!preview) await adventurers.enter(world.map);
   together.gather((id) => adventurers.rejoin(id));
   const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), warm: () => pipe.warm(scene, fx, camera), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, quiet: () => !!quests && quiet(), asked: query.get('event') });
@@ -409,6 +410,7 @@ async function start() {
         warnings,
         practice,
         get props() { return props; },
+        portals,
         get ways() { return portals.ways; },
         get world() { return world; },
         travel: (id: string) => travel(MAPS[id]).then(refine),

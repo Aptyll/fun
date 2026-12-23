@@ -187,6 +187,11 @@ export class Telegraphs {
   /** Whether a blow is announced within `reach` metres of a point. */
   near(p: THREE.Vector3, reach: number) { return this.live.some((w) => this.time < w.end && w.gone > this.time && w.at.distanceTo(p) < reach); }
 
+  /** Marks a body of `radius` stands in now, once they have been there for `seen` seconds, for those who step out of them. Rings that run and marks too wide to leave are not among them. */
+  over(p: { x: number; z: number }, radius: number, seen: number): readonly { at: THREE.Vector3; heading: number; size: Warning }[] {
+    return this.live.filter((w) => this.time < w.end && w.gone > this.time && this.time - w.start > seen && w.size.shape !== 'wave' && !('radius' in w.size && w.size.radius > 9) && w.covers(p, radius));
+  }
+
   /** Removes all of them at once, for example on travel. */
   clear() { this.live.length = 0; }
 

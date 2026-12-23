@@ -34,6 +34,8 @@ export function setupParty({ hero, input, enemies, boss, taken, keep, before }: 
   bossEvents.addEventListener('start', () => boss()?.health.raise(1 + DIFFICULTY.party * party.members.length));
   return {
     party,
+    /** Whether this one was with the player last time and has not come back yet. */
+    expects: (id: string) => waiting.includes(id),
     /** Call once the adventurers are there: whoever was with the player last time takes their place again. */
     gather(find: (id: string) => Member | undefined) {
       const all = waiting.map(find).filter((m) => m !== undefined);

@@ -8,6 +8,7 @@ import { PropGlow, Shine } from '../props/glow';
 import { block, BLOCKERS, heightAt, type P2 } from '../world/layout';
 import { Beam } from './beam';
 import { Parts } from './parts';
+import { giveGains } from './gains';
 import type { Errand, Here } from './quests';
 
 const ID = 'glass';
@@ -47,7 +48,7 @@ const OFF = [1, 2, 3];
 /** The dark cave: bend the last daylight from glass to glass, down to the one who took all the others. */
 export function sendTheLight({ world, hero, fight, log, sparks, talk, pipe, fx }: Here): Errand {
   const p = log.of(ID), parts = new Parts(), glow = new PropGlow(pipe);
-  const step = (s: Step) => { p.step = s; log.save(); }, reward = () => hero.stats.set('quest:glass', { more: { damage: 0.15 } });
+  const step = (s: Step) => { p.step = s; log.save(); giveGains(hero.stats, log); };
   const umber = new Folk(UMBER, ...STAND);
   world.solid.add(umber.root);
   fx.add(glow.mesh);
@@ -94,14 +95,14 @@ export function sendTheLight({ world, hero, fight, log, sparks, talk, pipe, fx }
     }
     return far;
   };
-  if (p.step === Step.Done) { umber.flame = 1; reward(); }
+  if (p.step === Step.Done) umber.flame = 1;
 
   talk.add({
     who: umber,
     news: () => p.step === Step.Unasked || p.step === Step.Lit,
     begin() {
       if (p.step === Step.Lit) return { lines: LINES.done, then: () => {
-        step(Step.Done); reward(); umber.cheer();
+        step(Step.Done); umber.cheer();
         hero.health.heal(hero.health.max);
         talk.say(umber, LINES.thanks, 'You strike 15% harder');
       } };

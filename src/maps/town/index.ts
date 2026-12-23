@@ -12,14 +12,15 @@ import { autumnSky } from '../autumn/sky';
 import { buildTown, wake } from './buildings';
 import { buildFoliage } from './foliage';
 import { WILDLIFE } from './wildlife';
-import { CRAGS, FIRE, HAUNTS, LAMP_REACH, LAMPS, LANTERNS, LAYOUT, ROADS, SUN_POOLS, VILLAGE } from './plan';
+import { CRAGS, CROSSINGS, FIRE, HAUNTS, LAMP_REACH, LAMPS, LANTERNS, LAYOUT, ROADS, ROOM_LIGHT, SUN_POOLS, trodden, VILLAGE } from './plan';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
-const STRAW = C('#93793f'), MOSS = C('#7a6b3c'), SOIL = C('#5e4a40'), PATH = C('#7a685c'), GOLD = C('#ac8f55');
+const STRAW = C('#93793f'), MOSS = C('#7a6b3c'), SOIL = C('#5e4a40'), PATH = C('#7a685c'), EARTH = C('#4d382f'), GOLD = C('#ac8f55');
 
 const ground: GroundPaint = (x, z, out) => {
   const a = fbm2(x * 0.16, z * 0.16, 21), b = fbm2(x * 0.42, z * 0.42, 31), p = pathDist(x, z), e = edgeDist(x, z);
   out.copy(STRAW).lerp(MOSS, smooth(0.42, 0.66, a)).lerp(GOLD, smooth(0.55, 0.75, b) * 0.55).lerp(SOIL, smooth(0.5, 0.28, b) * 0.5);
+  out.lerp(EARTH, smooth(0.25, 0.7, trodden(x, z) + (b - 0.5) * 0.7) * 0.85);
   out.lerp(PATH, smooth(0.9, -0.5, p + (b - 0.5) * 1.6) * 0.9);
   return out.lerp(SOIL, smooth(1.6, 0, e) * 0.5);
 };
@@ -43,15 +44,18 @@ const sky = (() => {
   return { ...plan, day: plan.day?.map((d) => ({ ...d, mood: d.mood === mood ? mood : { ...d.mood, sunDir: [d.mood.sunDir[0], d.mood.sunDir[1], Math.abs(d.mood.sunDir[2]) + 0.24] as Mood['sunDir'] } })) };
 })();
 
+/** The middle colour of the rope's picture, tools/textures/make_rope.py. */
+const STRAW_ROPE = C('#e2cc99');
+const HOLD = { ground: 0.12, rim: 0.3, tall: true, hearth: true };
 /** Hearthwick: the first village, dark until its great lamp burns, and from then on the place everybody comes back to. */
 export const town: MapDef = {
   id: 'hearthwick', name: 'Hearthwick', loading: 'Following the road home',
-  layout: LAYOUT, bounds: [-40, -34, 84, 72], sunRect: [-46, -40, 96, 84],
-  spawn: { x: 0, z: 27, heading: Math.PI }, arrive: { x: 26, z: -1.2, heading: 4.7 }, way: { x: 4.6, z: -23 },
-  lamps: LAMPS, lanterns: LANTERNS, lampReach: LAMP_REACH, fires: [[FIRE.x, 0.7, FIRE.z]], pools: SUN_POOLS, ground,
+  layout: LAYOUT, bounds: [-40, -34, 84, 72], sunRect: [-46, -54, 96, 112],
+  spawn: { x: 0, z: 27, heading: Math.PI }, arrive: { x: 26, z: -1.2, heading: 4.7 }, way: { x: 2.8, z: -23.6 }, roads: CROSSINGS,
+  lamps: LAMPS, lanterns: LANTERNS, lampReach: LAMP_REACH, fires: [[FIRE.x, 0.7, FIRE.z]], pools: SUN_POOLS, glowPools: ROOM_LIGHT, ground,
   mood, sky, edgeFrom: [0.66, 0.42, -0.62], village: VILLAGE, haunts: HAUNTS, wildlife: WILDLIFE,
   skin: {
-    own: { town: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, homes: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, market: { ground: 0.12, rim: 0.4, hearth: true }, supper: { ground: 0.1, rim: 0.4, hearth: true } },
+    own: { hold_loaf: HOLD, hold_kettle: HOLD, hold_foxes: HOLD, hold_hare: HOLD, hold_chapel: HOLD, hold_smithy: HOLD, hold_keep: HOLD, hold_site: HOLD, rope: { ground: 0.1, rim: 0.35, tall: true, keeps: 0.4, calm: STRAW_ROPE }, town: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, market: { ground: 0.12, rim: 0.4, hearth: true }, supper: { ground: 0.1, rim: 0.4, hearth: true } },
     dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR) },
   },
   *build(A) { return [

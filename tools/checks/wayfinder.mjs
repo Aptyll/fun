@@ -99,22 +99,26 @@ export default {
     if (hits.length) return `${hits.length} blows landed after he had left`;
     if (hero.stats.now.moveSpeed > hero.stats.base.moveSpeed + 1e-6) return 'He kept the speed of the leaves';
   }),
-  'he finds bows and no blades, and no bow is far stronger than the others': shoot(({ hero, foe, run, hits }) => {
-    const { loot } = fun, seen = new Set(), rate = {};
+  'he finds bows and no blades, and no bow is far stronger than the others, at level 1 and at level 30': shoot(({ hero, foe, run, hits }) => {
+    const { loot } = fun, seen = new Set(), wrong = [];
     for (let i = 0; i < 120; i++) { const item = loot.loot.drop(hero.pos, { rarity: 'common', slot: 'blade' }); seen.add(item.kind); }
     loot.leave();
     if ([...seen].sort().join() !== 'greatbow,longbow,shortbow') return `Found: ${[...seen]}`;
     foe(0, 6);
-    for (const kind of seen) {
-      let item; do { item = loot.loot.drop(hero.pos, { rarity: 'common', slot: 'blade' }); } while (item.kind !== kind);
-      loot.leave(); loot.gear.reset(); loot.gear.take({ ...item, roll: 0.5, level: 1 }); hero.stats.set('steady', { add: { critChance: -1 } });
-      run(1); hits.length = 0;
-      run(12, undefined, () => hero.act('attack', 0, 6));
-      rate[kind] = Math.round(hits.reduce((n, h) => n + h.lost, 0) / 12);
+    for (const [level, damage] of [[1, 0], [30, 0.58]]) { // 2% more damage with each level
+      const rate = {};
+      for (const kind of seen) {
+        let item; do { item = loot.loot.drop(hero.pos, { rarity: 'common', slot: 'blade' }); } while (item.kind !== kind);
+        loot.leave(); loot.gear.reset(); loot.gear.take({ ...item, roll: 0.5, level: 1 }); hero.stats.set('steady', { add: { critChance: -1 }, more: { damage } });
+        run(1); hits.length = 0;
+        run(12, undefined, () => hero.act('attack', 0, 6));
+        rate[kind] = Math.round(hits.reduce((n, h) => n + h.lost, 0) / 12);
+      }
+      const all = Object.values(rate), [lo, hi] = [Math.min(...all), Math.max(...all)];
+      if (hi > lo * 1.2) wrong.push(`Damage a second at level ${level}: ${JSON.stringify(rate)}`);
     }
     loot.gear.reset(); hero.stats.set('steady');
-    const all = Object.values(rate), [lo, hi] = [Math.min(...all), Math.max(...all)];
-    if (hi > lo * 1.2) return `Damage a second: ${JSON.stringify(rate)}`;
+    if (wrong.length) return wrong.join('; ');
   }),
   'each legendary bow does what its card says': shoot(({ hero, foe, foes, run, hits, of, spot }) => {
     const { loot } = fun, wrong = [], ahead = hero.pos.clone().set(1, 0, 0);

@@ -35,7 +35,7 @@ const BENCH = 0.46, LOG = 0.38;
 const site = (x: number, z: number, tx: number, tz: number): Spot => { const h = home('unfinished'), [px, pz] = at(h, x, z), [lx, lz] = at(h, tx, tz); return facing(px, pz, { x: lx, z: lz }); };
 const DRUM = site(7.76, 1.18, 6.84, 0.36), BOX = site(6.3, 4.26, 5.28, 3.72), RING = site(6.38, -0.91, 6.1, -2.08), WALL = site(0.95, 3.34, 0.28, -0.08), PERCH = site(5.03, -0.72, 4.23, -0.92);
 /** How high Nib's rope seat hangs above the ground, and the sling under her. While the house has no such seat (0) she sews standing at its wall. */
-const SEAT: number = 0, SLING = 0.3, HIGH = SEAT ? SEAT - SLING : 0, UP_THERE: Partial<Chore> = SEAT ? { be: 'sit', seat: SLING } : {};
+const SEAT: number = 2.3, SLING = 0.3, HIGH = SEAT ? SEAT - SLING : 0, UP_THERE: Partial<Chore> = SEAT ? { be: 'sit', seat: SLING } : {};
 const loaf = home('loaf'), kettle = home('kettle'), foxes = home('foxes'), hare = home('hare'), keep = house('keep');
 
 /** Those who come home when the lamp burns, and what they do from then on. */
@@ -246,7 +246,8 @@ export class HearthwickFolk {
 
   update(dt: number, hero: THREE.Vector3) {
     this.step = dt;
-    const now = this.village?.now ?? 1e4;
+    const v = this.village, bare = !!v?.awake && !v.led && v.now < LATER[0][1] - 1; // lit without a scene: the light stops there, and people still have to come home
+    const now = bare ? 1e4 : v?.now ?? 1e4;
     if (!this.home && this.t < 0 && now >= LATER[0][1] - 1) this.evening(now > 1000 ? SCENE_ENDS : now); // a scene that was skipped ends at once
     if (this.t >= 0 && !this.home) {
       this.t = now > this.t && now < 1000 ? now : this.t + dt;

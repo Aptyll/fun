@@ -1,5 +1,6 @@
 // Guards the look: renders fixed views of every map and compares them with the accepted pictures in docs/look/.
 // Usage: node tools/look.mjs [map ...] [--accept] [--url=http://127.0.0.1:4180/]   (needs playwright and a running `npm run dev`; restart it if it does not watch files)
+// Nobody walks through these views: they would stand elsewhere each time. How creatures look is for pictures of their own.
 // Writes shots/look/<map>.jpg with accepted on the left and new on the right, and fails if a view got darker, greyer, softer or lost a light.
 // Changed the look on purpose and it is better, next to the accepted picture and the reference? Run again with --accept and commit docs/look/.
 import { createRequire } from 'node:module';
@@ -28,7 +29,7 @@ mkdirSync(KEPT, { recursive: true });
 const run = promisify(execFile), queue = [...maps];
 const worker = async () => {
   for (let m; (m = queue.shift());) {
-    const { stdout } = await run('node', ['tools/shots.mjs', `--map=${m}`, '--size=960x540', `--out=${OUT}/${m}`, ...url, ...VIEWS[m]]);
+    const { stdout } = await run('node', ['tools/shots.mjs', `--map=${m}`, '--size=960x540', '--alone=1', `--out=${OUT}/${m}`, ...url, ...VIEWS[m]]);
     const bad = stdout.split('\n').filter((l) => /^\[(error|pageerror)\]/.test(l));
     if (bad.length) throw new Error(`${m}: ${bad[0]}`);
   }

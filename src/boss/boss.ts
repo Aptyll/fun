@@ -107,8 +107,11 @@ export abstract class Boss<C extends string = string> implements Fighter {
   /** Metres from someone to a point, from the hero if nobody is named. */
   protected near(p: { x: number; z: number }, who: Prey = this.s.hero) { return Math.hypot(p.x - who.pos.x, p.z - who.pos.z); }
 
+  /** Awake, and striking: read by those who fight beside the hero. */
+  get hunting() { return this.fighting; }
+  get attacking() { return !!this.act; }
   /** Whom it is after. */
-  protected get foe(): Prey { return this.aimed && !this.aimed.down && !this.aimed.health.dead ? this.aimed : this.s.hero; }
+  get foe(): Prey { return this.aimed && !this.aimed.down && !this.aimed.health.dead ? this.aimed : this.s.hero; }
 
   /** Everyone who can be hurt now, the hero first. */
   protected get prey(): readonly Prey[] { return gather(this.s.hero, this.s.fight, this.around); }

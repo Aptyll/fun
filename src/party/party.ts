@@ -10,6 +10,7 @@ export interface Answer { yes: boolean; reason: Reason }
 
 export interface Member {
   readonly id: string; readonly name: string; readonly level: number; readonly classId: ClassId;
+  /** Name of their own picture, public/hud/face-<this>.webp. Left out: that of their class. */ readonly face?: string;
   readonly pos: THREE.Vector3;
   readonly health: number; readonly maxHealth: number;
   /** Fallen, and waiting for a hand. */

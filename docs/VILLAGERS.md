@@ -57,7 +57,7 @@ them another day, `pause()` lends them to a scene, `settle()` puts them in the m
 - `folkOf(world).people.nell` is the villager for a quest or shop: `talk.add({ who, ... })`, and `hail` to wave the hero over. `src/quests/people.ts` moves them.
 - A scene of actors asks `cast('Nell')` as for anyone else and gets her walking (`src/villagers/actor.ts`). One that moves villagers itself uses `folkOf(world).cast('nell')` and `back('nell')`.
 - Their days are in `AWAKE` and `ASLEEP`. On the evening the lamp is lit they get up from the long table one after another (`SUPPER_ENDS`), and the last come up the road (`LATER`).
-- `node tools/hearthwick.mjs [--asleep | --evening]` photographs it and says who gets stuck. The unfinished house has no rope seat yet: once it hangs, set `SEAT` to its height and Nib climbs up to sew.
+- `node tools/hearthwick.mjs [--asleep | --evening]` photographs it and says who gets stuck. `SEAT` is the height of Nib's rope seat at the unfinished house.
 
 **What they cost.** One draw each and no lights. They cast the shadow of a plainer shape at most 6 mm off, 3,000 to 10,000 triangles (`src/render/shade.ts`). Beyond 14 metres from the hero they are posed every other frame, beyond 30 not at all.
 
