@@ -54,6 +54,33 @@ export default {
     const two = gain(); dummy(0, -3, Infinity); const three = gain();
     if (three - two < 10) return `Two enemies: ${two.toFixed(1)}, three: ${three.toFixed(1)}`;
   }),
+  'signs: each shows for as long as its state lasts, and none without the choice': rule(({ hero, dummy, choose, run, strike }) => {
+    const on = () => { const { thick, ...s } = hero.heart.signs; return [...Object.keys(s).filter((k) => s[k]), ...(thick.length ? ['thick'] : [])].join(' '); }, lit = () => hero.effects.getObjectByName('heart signs').visible;
+    const f = dummy(1.2, 0, Infinity);
+    choose({});
+    strike(f, 'slam'); hero.energy.fill(); run(1);
+    if (on() || lit()) return `Without a choice it showed ${on() || 'something'}`;
+    choose({ heart: ['rhythm'] });
+    strike(f, 'slam'); run(3);
+    if (on() !== 'rhythm' || !lit()) return `Three seconds after a chain it showed "${on()}"`;
+    hero.act('whirl'); run(1.5);
+    if (on() || lit()) return 'Rhythm still showed after the free ability';
+    choose({ heart: ['overflow'] });
+    strike(f, 'slam'); hero.energy.fill(); run(0.5);
+    if (on() !== 'overflow' || !lit()) return `At full energy it showed "${on()}"`;
+    hero.energy.current = 50; run(0.5);
+    if (on() || lit()) return 'Overflow still showed at half energy';
+    choose({ heart: ['rooted'] });
+    strike(f, 'slam'); run(1);
+    if (on() !== 'rooted' || !lit()) return `Standing still it showed "${on()}"`;
+    run(8);
+    if (on() || lit()) return 'Rooted still showed long after the fight';
+    choose({ heart: ['thick'] });
+    dummy(0, 1.5, Infinity); dummy(-1.5, 0, Infinity); run(0.5);
+    if (on() !== 'thick' || !lit()) return `Among three it showed "${on()}"`;
+    hero.place(hero.pos.x, hero.pos.z, 0);
+    if (lit()) return 'It stayed when the hero was put somewhere else';
+  }),
   'burning need: health pays for what is missing, but never the last of it': rule(({ hero, choose, run }) => {
     choose({}); hero.energy.current = 0;
     if (hero.affords('wave')) return 'It could be used without the choice';
