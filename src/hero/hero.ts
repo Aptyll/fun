@@ -7,12 +7,13 @@ import { Health } from '../game/health';
 import { settings } from '../game/settings';
 import { HERO_BASE, Stats } from '../game/stats';
 import { AIRBORNE, type Attack, ATTACKS, LEAP, TEMPO, WAIT } from './attacks';
+import { Feet, Join, Momentum } from './body';
 import { Cloth, type Capsule } from './cloth';
 import { EmberWave, Impact, SpiritFire, struckFlash } from './effects';
 import { SwordTrail } from '../world/combatfx';
 import { FormPlay } from './formplay';
 import { Forms } from './forms';
-import { ease, stepLegs, strideLength, swingArms } from './gait';
+import { ease, standing, stepLegs, strideLength, swingArms } from './gait';
 import { COMBO, GUARD, MOVES, REST, TRAIL, type Move } from './moves';
 import { AT, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
@@ -60,6 +61,7 @@ export class Hero implements Fighter {
   private traveled = 0;
   private queued: { move: Move | 'attack'; aim?: number; far?: number } | null = null;
   private aim: number | null = null; // where the current attack points
+  private coast = new THREE.Vector3();
   private steer = new THREE.Vector3(); // direction asked for this frame, known even while an attack roots him
   private lunge = 0; // metres an attack still closes before it lands, or a leap still flies
   private again: Partial<Record<Move, number>> = {}; // moment on `clock` when each move may start again
@@ -72,9 +74,16 @@ export class Hero implements Fighter {
   private combo = 0;
   private comboUntil = 0;
   private out = REST.slice();
-  private from = REST.slice();
-  private fade = 1;
-  private fadeFor = 0.2;
+  private rate = buffer(); // how fast each part of the pose shown last was changing
+  private join = new Join();
+  private sway = new Momentum();
+  private feet: Feet;
+  private pivot = false; // turning back on his heel while running
+  private spinning = 0; // how fast the heading turns
+  private stepping = 1; // speed his steps are made for: from standing, short quick ones first
+  private onward = 1; // 1 travelling the way he faces, -1 backwards
+  private free = 1; // share of his speed that nothing blocks
+  private carry = 0; // how much the arms and blade are in their running pose; it follows the legs a little late
   private fresh = true;
   private a = buffer(); private b = buffer(); private last = buffer(); private lastAt = new THREE.Vector3(); private lastTurn = 0; private lastTrail = 0;
 
@@ -86,6 +95,7 @@ export class Hero implements Fighter {
     this.struck = struckFlash(A.hero.mat);
     this.stats.watch(() => this.health.resize(this.stats.now.health));
     this.rig = new Rig(A.rig, SCALE);
+    this.feet = new Feet([this.rig.joints.footL.rest, this.rig.joints.footR.rest], SCALE);
     const skinned = (src: THREE.BufferGeometry, mat: THREE.Material) => {
       const g = new THREE.BufferGeometry();
       g.setIndex(src.index);
@@ -207,7 +217,11 @@ export class Hero implements Fighter {
     this.struck.value = 0;
     this.hurtAt = this.flinchAt = -99;
     this.combo = this.phase = this.turn = this.alert = this.alertFor = 0;
-    this.fade = 1;
+    this.join.stop();
+    this.sway.clear(this.vel);
+    this.feet.mode = null; this.pivot = false;
+    this.carry = this.spinning = 0;
+    this.rate.fill(0);
     this.legs = 1;
     this.fresh = true;
     this.impact.clear();
@@ -217,16 +231,25 @@ export class Hero implements Fighter {
   /** Lies on the ground at once, waiting for `rise`. */
   lie() { this.move = 'fall'; this.moveT = MOVES.fall.length; this.alert = 0; }
 
-  private snapshot(seconds: number) {
-    this.from.set(this.out);
-    for (const k of ['spin', 'flip'] as const) this.from[AT[k]] = wrap(this.from[AT[k]]);
-    this.fade = 0;
-    this.fadeFor = seconds;
+  /** The next pose grows out of the one shown last. */
+  private blend(seconds: number, legs = false) { if (!this.fresh) this.join.start(this.out, this.rate, seconds, legs); }
+
+  /** Turns toward `d` radians from here: quick, but gathering and losing speed instead of snapping. */
+  private turnBy(d: number, quick: number, dt: number) {
+    for (let left = dt; left > 1e-6; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120), a = Math.exp(-quick * h), pull = -d, w = this.spinning + quick * pull; // exact step of a critically damped spring
+      const next = (pull + w * h) * a;
+      this.spinning = (this.spinning - quick * w * h) * a;
+      this.heading += next - pull;
+      d = -next;
+    }
   }
 
   private begin(asked: Move | 'attack', aim?: number, far?: number) {
     const m = asked === 'attack' ? COMBO[this.combo++ % COMBO.length] : asked, chained = this.move !== null, v = Math.hypot(this.vel.x, this.vel.z);
-    this.snapshot(m === 'hit' ? 0.04 : chained ? 0.07 : 0.1);
+    this.legs = MOVES[m].layered && v > 0.7 ? this.move ? this.legs : 0 : 1;
+    this.blend(m === 'hit' ? 0.06 : chained ? 0.09 : 0.12, this.legs > 0.5);
+    this.pivot = false;
     const { steer } = this, going = steer.lengthSq() > 0.01 ? Math.atan2(steer.x, steer.z) : v > 0.5 ? Math.atan2(this.vel.x, this.vel.z) : this.heading;
     this.aim = null; this.lunge = 0;
     if (m === 'roll') this.heading = aim ?? going;
@@ -304,7 +327,7 @@ export class Hero implements Fighter {
 const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborne && this.move !== 'roll' && this.move !== 'rise'; // a dodge breaks off anything but a leap
     const open = !M || cut || this.moveT >= M.free;
     if (Q && open && (Q.move === 'attack' || this.left(Q.move) <= 0)) { this.begin(Q.move, Q.aim, Q.far); M = MOVES[this.move!]; was = 0; }
-    else if (M && !M.hold && (this.moveT >= M.length || (this.moveT > M.free && want.lengthSq() > 0.1))) { this.comboUntil = t + 0.45; this.snapshot(M.layered ? 0.22 : 0.26); this.move = this.aim = M = null; }
+    else if (M && !M.hold && (this.moveT >= M.length || (this.moveT > M.free && want.lengthSq() > 0.1))) { this.comboUntil = t + 0.45; this.blend(M.layered ? 0.3 : 0.32); this.move = this.aim = M = null; this.feet.mode = null; }
     if (!M && !this.queued && t > this.comboUntil) this.combo = 0;
 
     // --- travel
@@ -312,36 +335,55 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     const pace = SPEED * (this.move === 'whirl' ? this.play.pace : rooted) * this.stats.now.moveSpeed;
     this.vel.x = damp(this.vel.x, want.x * pace, rooted ? 11 : 16, dt);
     this.vel.z = damp(this.vel.z, want.z * pace, rooted ? 11 : 16, dt);
+    const { x: x0, z: z0 } = this.pos;
     this.slide((this.vel.x + this.shove.x) * dt, (this.vel.z + this.shove.z) * dt);
+    const pushing = Math.hypot(this.vel.x + this.shove.x, this.vel.z + this.shove.z), v = Math.hypot(this.vel.x, this.vel.z);
+    if (dt > 0) this.free = damp(this.free, pushing > 0.3 ? Math.min(1, Math.hypot(this.pos.x - x0, this.pos.z - z0) / (pushing * dt)) : 1, 18, dt); // against a wall his legs slow down too
     this.shove.multiplyScalar(Math.exp(-9 * dt));
-    const v = Math.hypot(this.vel.x, this.vel.z);
     if (this.aim !== null) { // an attack turns the hero at once
       const d = wrap(this.aim - this.heading);
-      this.heading += d * (1 - Math.exp(-28 * dt));
+      this.turnBy(d, 46, dt);
       this.turn = damp(this.turn, 0, 8, dt);
     } else if (v > 0.4 && rooted) {
       const d = wrap((face ?? Math.atan2(this.vel.x, this.vel.z)) - this.heading);
-      this.heading += d * (1 - Math.exp(-13 * dt));
+      this.turnBy(d, 22, dt);
       this.turn = damp(this.turn, d, 8, dt);
-    } else this.turn = damp(this.turn, 0, 8, dt);
+    } else { this.turn = damp(this.turn, 0, 8, dt); this.spinning = 0; }
 
     // --- base pose: stance blended with the gait
+    const gait = v * this.free;
+    this.stepping = this.feet.mode === 'stand' ? 1.2 : damp(this.stepping, gait, gait > this.stepping ? 9 : 16, dt);
     const base = this.a, dir = wrap(Math.atan2(this.vel.x, this.vel.z) - this.heading), mx = v > 0.05 ? Math.sin(dir) : 0, mz = v > 0.05 ? Math.cos(dir) : 1;
-    this.phase = (this.phase + (v * dt) / strideLength(v, Math.abs(mx))) % 1;
+    this.phase = (this.phase + (gait * dt) / SCALE / strideLength(this.stepping, Math.abs(mx))) % 1;
     this.alertFor = Math.max(0, this.alertFor - dt);
     this.alert = damp(this.alert, this.alertFor > 0 ? 1 : 0, this.alertFor > 0 ? 14 : 4, dt);
-    const go = ease(0.15, 1.3, v), jog = ease(1.2, 3.6, v);
+    const asked = want.lengthSq() > 0.01, onward = asked ? (this.vel.x * want.x + this.vel.z * want.z) / want.length() : v, { feet } = this;
+    if (!M && feet.mode !== 'stand' && (!asked || (v > 2.2 && onward < -0.3 * v))) { if (feet.mode) this.blend(0.3); feet.take(this.fresh ? mix(this.b, REST, GUARD, this.alert) : this.out, this.pos, this.heading); this.pivot = asked; }
+    const off = !M && asked && feet.mode !== 'walk' && !(this.pivot && onward < 1.6);
+    if (off) {
+      if (feet.mode === 'stand') { this.phase = feet.behind(want.x, want.z) ? 0.12 : 0.62; this.blend(0.17); } // the foot behind swings first
+      this.pivot = false;
+    }
+    this.onward = damp(this.onward, mz, 14, dt);
+    const planted = feet.mode === 'stand' && !off && !M, go = ease(0.15, 1.3, gait), jog = ease(1.2, 3.6, gait);
+    this.carry = damp(this.carry, go * (planted && !this.pivot ? 0 : 1), v > 1 && !planted ? 13 : 6.5, dt);
     mix(base, REST, GUARD, this.alert);
     this.breathe(base, t, 1 - go);
-    if (go > 0) {
-      const legs = base.slice();
-      mix(base, base, TRAIL, jog);
-      for (let i = 0; i < AT.spine; i++) base[i] = legs[i];
-      stepLegs(base, this.phase, v, mx, mz, go);
-      swingArms(base, this.phase, v, mz, go);
+    if (go > 0 || this.carry > 0.01) {
+      const stance = base.slice(), { carry } = this;
+      mix(base, base, TRAIL, planted ? carry : Math.min(carry, 0.2 + jog));
+      for (let i = 0; i < AT.spine; i++) base[i] = stance[i];
+      if (!planted) stepLegs(base, this.phase, this.stepping, mx, mz, go);
+      swingArms(base, this.phase, planted ? 4 : gait, this.onward, carry);
       base[AT.hipR + 2] += this.turn * 0.24 * jog;
       base[AT.spine + 1] += this.turn * 0.3 * go;
-      base[AT.head + 1] += this.turn * 0.35 * go;
+      base[AT.head + 1] += this.turn * 0.5 * go;
+    }
+    this.sway.update(base, dt, this.vel, this.heading, M ? (M.layered ? 0.5 : 0) : 1);
+    if (planted) feet.update(base, dt, this.pos, this.heading, this.coast.copy(this.vel).multiplyScalar(this.pivot ? 0 : 1 / 16));
+    else {
+      if (off) feet.go(this.out, base, this.heading);
+      if (feet.mode === 'walk') feet.walk(base, dt, this.phase, standing(this.stepping), this.pos, this.heading);
     }
 
     // --- layer the move over it
@@ -372,15 +414,9 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
       }
     } else { this.legs = 1; out.set(base); }
 
-    if (this.fade < 1) {
-      this.fade = Math.min(1, this.fade + dt / this.fadeFor);
-      const w = ease(0, 1, this.fade), arc = Math.sin(Math.PI * w);
-      for (const o of [AT.footL, AT.footR]) { // step to the new stance instead of sliding there
-        const far = Math.hypot(out[o] - this.from[o], out[o + 2] - this.from[o + 2]);
-        out[o + 1] += arc * Math.min(0.12, far * 0.3) * (v < 1 ? 1 : 0);
-      }
-      mix(out, this.from, out, w);
-    }
+    if (this.fresh) this.join.stop();
+    this.join.apply(out, dt);
+    if (dt > 0 && !this.fresh) for (let i = 0; i < SIZE; i++) this.rate[i] = (out[i] - this.last[i]) / dt;
 
     this.pos.y = damp(this.pos.y, Hero.floor(this.pos.x, this.pos.z), 16, dt);
     this.swing = Math.min(1, Math.max(0, trail));
