@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import type { SoundName } from '../audio/sounds';
 import type { CombatFx, Surface } from '../world/combatfx';
 import type { Health } from './health';
 
 // Who can be hit, what a blow does, and who hears about it. The hero, enemies and loot only meet here.
 
-export type Side = 'hero' | 'enemy';
+/** Props are breakable scenery: the hero's blows break them, but nothing aims at them and they count as nobody beaten. */
+export type Side = 'hero' | 'enemy' | 'prop';
 
 /** Anything that can be hurt. Add it to the fight with `combat.add`. */
 export interface Fighter {
@@ -18,6 +20,8 @@ export interface Fighter {
   readonly health: Health;
   /** Decides sparks, leaves or chips when struck. */
   readonly surface: Surface;
+  /** Sound of its end, if the usual one for its surface does not fit, such as 'break.pot'. */
+  readonly breaks?: SoundName;
   /** 1 is a person; pushes are divided by it. Infinity never moves. */
   readonly weight: number;
   readonly armour?: number;
@@ -79,6 +83,7 @@ export class Combat {
   readonly fighters = new Set<Fighter>();
   private heard: { [K in keyof Events]?: ((e: Events[K]) => void)[] } = {};
   private hold = 0;
+  private slow = 0;
 
   constructor(private fx: CombatFx) {}
 
@@ -119,7 +124,8 @@ export class Combat {
       shove: away.multiplyScalar((blow.push ?? 0) / target.weight),
     };
     this.fx.impact(at, { dir: hit.dir, surface: target.surface, power, floor: target.pos.y });
-    this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.045);
+    if (target.side === 'prop') this.pause(0.015);
+    else this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.045);
     target.hurt?.(hit);
     this.tell('hit', hit);
     if (hit.fatal) this.tell('death', hit);
@@ -129,11 +135,15 @@ export class Combat {
   /** Holds the action almost still for a moment, so a blow has weight. Several at once do not add up. */
   pause(seconds: number) { this.hold = Math.max(this.hold, seconds); }
 
+  /** Slow motion that eases back to normal speed over its last moments. */
+  linger(seconds: number) { this.slow = Math.max(this.slow, seconds); }
+
   /** Turns real time into game time. Call once a frame and give the result to everything that moves. */
   pace(dt: number) {
-    const held = Math.min(this.hold, dt);
+    const held = Math.min(this.hold, dt), drag = 1 - 0.7 * Math.min(1, this.slow / 0.4);
     this.hold -= held;
-    return dt - held * 0.94;
+    this.slow = Math.max(0, this.slow - dt);
+    return (dt - held * 0.94) * drag;
   }
 }
 

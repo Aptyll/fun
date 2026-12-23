@@ -6,9 +6,9 @@ import { pathDist, TELEPORTER } from '../world/layout';
 import { mixer } from './mixer';
 import { sounds, type SoundName } from './sounds';
 
-const SWINGS: Record<string, SoundName> = { slash: 'swing.light', backslash: 'swing.light', slam: 'swing.heavy', whirl: 'swing.spin' };
+const SWINGS: Record<string, SoundName> = { slash: 'swing.light', backslash: 'swing.light', slam: 'swing.heavy', whirl: 'swing.spin', leap: 'swing.heavy', wave: 'swing.heavy' };
 const BREAKS: Record<Surface, SoundName> = { metal: 'break.metal', stone: 'break.stone', leaf: 'break.leaf', ember: 'break.wood', arcane: 'break.arcane' };
-const LANDING = 0.42; // seconds into a dodge when the feet are down again
+const LANDING = 0.38; // seconds into a dodge when the feet are down again
 
 /** Gives the hero and every fight their sounds, by listening in on them. Loot makes its own, in world/combatfx.ts. */
 export class ActionSounds {
@@ -28,7 +28,10 @@ export class ActionSounds {
       if (move === 'fall') { sounds.play('fall'); mixer.duck('music', 3, 2); }
       if (move === 'rise') sounds.play('rise');
     });
-    fight.on('swing', ({ move, at }) => { if (move === 'slam') sounds.play('slam', { at }); });
+    fight.on('swing', ({ move, at }) => { 
+      if (move === 'slam' || move === 'leap') sounds.play('slam', { at });
+      if (move === 'wave') sounds.play('wave');
+    });
     fight.on('hit', (h) => this.blow(h));
   }
 
@@ -40,8 +43,8 @@ export class ActionSounds {
     const gain = (echo ? -6 : 0) - Math.min(9, this.together * 3);
     sounds.play(`hit.${target.surface}`, { at, gain });
     if (crit) sounds.play('hit.crit', { at, gain });
-    if (fatal) sounds.play(BREAKS[target.surface], { at, gain, delay: 0.03 });
-    if (fatal || power > 1.4) sounds.play('hit.heavy', { at, gain: gain + Math.min(3, (power - 1.4) * 3) });
+    if (fatal) sounds.play(target.breaks ?? BREAKS[target.surface], { at, gain, delay: 0.03 });
+    if ((fatal && target.side !== 'prop') || power > 1.4) sounds.play('hit.heavy', { at, gain: gain + Math.min(3, (power - 1.4) * 3) });
   }
 
   update(dt: number, map: MapDef) {

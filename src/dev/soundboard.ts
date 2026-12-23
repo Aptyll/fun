@@ -6,7 +6,7 @@ import { sounds, type SoundName } from '../audio/sounds';
 // A page for listening: sounds.html. Every sound in the bank is here by itself, and short scenes play them as the game does.
 
 const GROUPS: [string, string, Partial<Record<SoundName, string>>][] = [
-  ['Sword', 'The rush of air follows the moving blade, hit or miss.', { 'swing.light': 'First and second attack', 'swing.heavy': 'Leaping third attack', 'swing.spin': 'Spin, two passes', slam: 'Third attack meets the ground' }],
+  ['Sword', 'The rush of air follows the moving blade, hit or miss.', { 'swing.light': 'First and second attack', 'swing.heavy': 'Leaping third attack', 'swing.spin': 'Spin, two passes', slam: 'Third attack or leap meets the ground', wave: 'Wave of embers' }],
   ['Hits', 'Chosen by what is struck. Heavy and critical play on top.', { 'hit.metal': 'Machines and armour', 'hit.stone': 'Stone creatures', 'hit.leaf': 'Leaf and root creatures', 'hit.ember': 'Ember spirits', 'hit.arcane': 'Magic things', 'hit.heavy': 'Extra weight for strong and last blows', 'hit.crit': 'Bright edge on a critical hit' }],
   ['Breaking', 'When something is beaten, or a crate gives way.', { 'break.stone': 'Stone crumbles', 'break.metal': 'Machine falls apart', 'break.wood': 'Crate or barrel', 'break.leaf': 'Leaf creature scatters', 'break.arcane': 'Magic shatters', 'break.pot': 'Clay pot' }],
   ['Hero', 'Felt rather than voiced: there are no cries.', { dodge: 'Dodge begins', land: 'Dodge ends', hurt: 'Hero is hit', fall: 'Hero falls', rise: 'Hero gets up', heal: 'Healing' }],

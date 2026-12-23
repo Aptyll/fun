@@ -120,6 +120,11 @@ def _(k):
     return room(mix(.6 * thump(130, 44, .28), 2.2 * cut(high(low(src('break-rock'), 5000), 140), .6), .8 * cut(skip(high(low(src('impact-slam'), 3000), 120), .1), .3), .45 * crackle(.5, 34, 700, 3500, k + 80)), .16)
 
 
+@sound('wave', 2, -19, spread=.04, most=2)
+def _(k):  # a sheet of embers rolling away from the blade
+    return room(mix(bend(skip(src('fire-whoosh'), .16), 3 + 2 * k), .6 * air(.5, 900, 260, k + 90), .3 * late(.05, crackle(.6, 40, 1800, 6500, k + 91)), .3 * thump(140, 60, .16)), .14)
+
+
 @sound('dodge', 3, -25, spread=.06, most=2)
 def _(k):
     return mix(bend(skip(src(['whoosh-cloth', 'swipe-cloth', 'whoosh-cloth'][k]), [.13, .06, .13][k]), [-1, 0, -4][k]), .5 * low(skip(src('dash-air'), .07), 5000), .35 * cut(high(skip(src('cloth-rustle'), .1), 900), .35))

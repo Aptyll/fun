@@ -5,9 +5,9 @@ import type { Combat, Fighter, Hit } from '../game/combat';
 import { floorAt, glide } from '../game/ground';
 import { Health } from '../game/health';
 import { HERO_BASE, Stats } from '../game/stats';
-import { ATTACKS } from './attacks';
+import { AIRBORNE, ATTACKS, LEAP, TEMPO, WAIT } from './attacks';
 import { Cloth, type Capsule } from './cloth';
-import { Impact, SpiritFire } from './effects';
+import { EmberWave, Impact, SpiritFire } from './effects';
 import { SwordTrail } from '../world/combatfx';
 import { ease, stepLegs, strideLength, swingArms } from './gait';
 import { COMBO, GUARD, MOVES, REST, TRAIL, type Move } from './moves';
@@ -51,7 +51,14 @@ export class Hero implements Fighter {
   private move: Move | null = null;
   private moveT = 0;
   private traveled = 0;
-  private queued: Move | null = null;
+  private queued: { move: Move | 'attack'; aim?: number; far?: number } | null = null;
+  private aim: number | null = null; // where the current attack points
+  private steer = new THREE.Vector3(); // direction asked for this frame, known even while an attack roots him
+  private lunge = 0; // metres an attack still closes before it lands, or a leap still flies
+  private again: Partial<Record<Move, number>> = {}; // moment on `clock` when each move may start again
+  private clock = 0;
+  private hurtAt = -99; private flinchAt = -99;
+  private waves: EmberWave;
   private combo = 0;
   private comboUntil = 0;
   private out = REST.slice();
@@ -63,8 +70,8 @@ export class Hero implements Fighter {
 
   constructor(A: Assets, pipe: Pipeline, private combat: Combat) {
     combat.add(this);
-    combat.on('hit', (h) => { if (h.from === this && !h.echo) this.health.heal(this.stats.now.healthOnHit); });
-    combat.on('death', (h) => { if (h.target.side === 'enemy') this.health.heal(this.stats.now.healthOnKill); });
+    combat.on('hit', (h) => { if (h.from === this && h.target.side === 'enemy' && !h.echo && !this.down) this.health.heal(this.stats.now.healthOnHit); });
+    combat.on('death', (h) => { if (h.target.side === 'enemy' && !this.down) this.health.heal(this.stats.now.healthOnKill); });
     this.stats.watch(() => this.health.resize(this.stats.now.health));
     this.rig = new Rig(A.rig, SCALE);
     const src = A.hero.geo.body, g = new THREE.BufferGeometry();
@@ -104,8 +111,9 @@ export class Hero implements Fighter {
     this.trail = new SwordTrail(pipe);
     this.impact = new Impact(pipe);
     this.fire = new SpiritFire(pipe);
+    this.waves = new EmberWave(pipe);
     this.eyes = A.rig.eyes.map((e) => new THREE.Vector3(...e));
-    this.effects.add(this.trail.mesh, this.impact.group, this.fire.group);
+    this.effects.add(this.trail.mesh, this.impact.group, this.fire.group, this.waves.mesh);
   }
 
   static floor(x: number, z: number) { return floorAt(x, z); }
@@ -119,13 +127,36 @@ export class Hero implements Fighter {
   get stride() { return this.phase; }
   get safe() { return (this.move === 'roll' && this.moveT < 0.42) || this.move === 'rise'; }
 
-  /** Ask for a move. It starts now, or as soon as the current one can be cut short. */
-  act(m: Move | 'attack') {
-    if (this.move === 'fall') { if (m === 'rise' || m === 'fall') this.queued = 'rise'; return; }
+  /** 0 just after use, up to 1 when the move can be used again. */
+  ready(m: Move) {
+    const wait = this.wait(m);
+    return wait ? Math.min(1, Math.max(0, 1 - ((this.again[m] ?? 0) - this.clock) / wait)) : 1;
+  }
+
+  private wait(m: Move) { return m === 'roll' ? this.stats.now.dodgeWait : (WAIT[m] ?? 0) / Math.max(0.1, this.stats.now.haste); }
+
+  /**
+   * Ask for a move. It starts now, or as soon as the current one can be cut short.
+   * `aim` is a heading, and `far` how many metres away the target point is; without them the hero picks what is in front.
+   */
+  act(m: Move | 'attack', aim?: number, far?: number) {
+    if (this.down) { if (m === 'rise') this.begin('rise'); return; }
     if (m === 'rise') return;
     if (m === 'hit' || m === 'fall') { this.begin(m); return; } // being struck interrupts anything
-    if (m === 'attack') m = COMBO[this.queued && COMBO.includes(this.queued) ? this.combo - 1 : this.combo++ % COMBO.length] ?? COMBO[0];
-    this.queued = m;
+    if (m !== 'attack' && (this.again[m] ?? 0) - this.clock > 0.25) return; // pressed far too early
+    if (m === 'attack' && this.queued && this.queued.move !== 'attack') return; // holding attack must not push out an ability
+    this.queued = { move: m, aim, far };
+  }
+
+  /** The enemy an attack should go for: close, and near the way it points. A given aim is only nudged; otherwise anything in front counts. */
+  private pick(aim: number | undefined, toward: number, range: number) {
+    let best: Fighter | null = null, score = Infinity;
+    for (const f of this.combat.within('enemy', this.pos, range)) {
+      const x = f.pos.x - this.pos.x, z = f.pos.z - this.pos.z, d = Math.hypot(x, z), off = Math.abs(wrap(Math.atan2(x, z) - (aim ?? toward)));
+      if (off > (aim === undefined ? (d < 2.6 ? Math.PI : 1.3) : 0.4)) continue;
+      if (d + off * 1.6 < score) { score = d + off * 1.6; best = f; }
+    }
+    return best;
   }
 
   /** Puts the hero somewhere new without cloth and hood tail streaking across the map. */
@@ -133,7 +164,12 @@ export class Hero implements Fighter {
     this.pos.set(x, Hero.floor(x, z), z);
     this.heading = heading;
     this.vel.set(0, 0, 0);
-    this.move = this.queued = null;
+    this.shove.set(0, 0, 0);
+    this.move = this.queued = this.aim = null;
+    this.lunge = 0;
+    this.waves.clear();
+    this.again = {};
+    this.hurtAt = this.flinchAt = -99;
     this.combo = this.phase = this.turn = this.alert = this.alertFor = 0;
     this.fade = 1;
     this.legs = 1;
@@ -142,6 +178,9 @@ export class Hero implements Fighter {
     this.fire.clear();
   }
 
+  /** Lies on the ground at once, waiting for `rise`. */
+  lie() { this.move = 'fall'; this.moveT = MOVES.fall.length; this.alert = 0; }
+
   private snapshot(seconds: number) {
     this.from.set(this.out);
     for (const k of ['spin', 'flip'] as const) this.from[AT[k]] = wrap(this.from[AT[k]]);
@@ -149,29 +188,44 @@ export class Hero implements Fighter {
     this.fadeFor = seconds;
   }
 
-  private begin(m: Move) {
-    const chained = this.move !== null;
+  private begin(asked: Move | 'attack', aim?: number, far?: number) {
+    const m = asked === 'attack' ? COMBO[this.combo++ % COMBO.length] : asked, chained = this.move !== null, v = Math.hypot(this.vel.x, this.vel.z);
     this.snapshot(m === 'hit' ? 0.04 : chained ? 0.07 : 0.1);
-    if (m === 'roll') {
-      const v = Math.hypot(this.vel.x, this.vel.z);
-      if (v > 0.5) this.heading = Math.atan2(this.vel.x, this.vel.z);
+    const { steer } = this, going = steer.lengthSq() > 0.01 ? Math.atan2(steer.x, steer.z) : v > 0.5 ? Math.atan2(this.vel.x, this.vel.z) : this.heading;
+    this.aim = null; this.lunge = 0;
+    if (m === 'roll') this.heading = aim ?? going;
+    else if (ATTACKS[m]) {
+      const A = ATTACKS[m], target = A.turns === false ? null : this.pick(aim, going, A.range ?? 4);
+      const x = target ? target.pos.x - this.pos.x : 0, z = target ? target.pos.z - this.pos.z : 0, d = Math.hypot(x, z);
+      if (A.turns !== false) this.aim = target ? Math.atan2(x, z) : aim ?? going;
+      if (m === 'leap') this.lunge = Math.min(LEAP.max, Math.max(LEAP.min, target ? d - 0.6 : far ?? 4)) - LEAP.own;
+      else if (target && A.step) this.lunge = Math.min(A.step, Math.max(0, d - target.radius - A.reach * 0.6));
     }
     this.move = m; this.moveT = 0; this.traveled = 0; this.queued = null;
+    this.again[m] = this.clock + this.wait(m);
     this.alertFor = m === 'roll' ? this.alertFor : 4.5;
     this.combat.tell('act', { hero: this, move: m });
-    if (m === 'rise' && this.health.dead) { this.health.heal(this.health.max); this.combat.tell('revive', this); }
+    if (m === 'rise' && this.health.dead) { this.health.heal(this.health.max); this.again = {}; this.combat.tell('revive', this); }
   }
 
   private slide(dx: number, dz: number) {
     const bodies = [];
-    if (this.move !== 'roll') for (const f of this.combat.fighters) if (f.side === 'enemy' && !f.health.dead) bodies.push({ x: f.pos.x, z: f.pos.z, r: f.radius });
+    if (this.move !== 'roll' && !this.airborne) for (const f of this.combat.fighters) if (f.side === 'enemy' && !f.health.dead) bodies.push({ x: f.pos.x, z: f.pos.z, r: f.radius });
     glide(this.pos, dx, dz, this.radius, bodies);
   }
 
+  private get airborne() { return this.move === 'leap' && this.moveT > AIRBORNE[0] && this.moveT < AIRBORNE[1]; }
+
   hurt(hit: Hit) {
+    this.hurtAt = this.clock;
+    if (hit.fatal) { this.shove.copy(hit.shove); this.begin('fall'); return; }
+    if (this.airborne) return;
+    // light blows do not break an attack, and a crowd cannot keep him reeling
+    const heavy = hit.power > 1.4;
+    if (this.clock - this.flinchAt < (heavy ? 0.6 : 1.2) || (!heavy && this.move)) return;
+    this.flinchAt = this.clock;
     this.shove.copy(hit.shove);
-    if (hit.fatal) this.begin('fall');
-    else if (hit.power > 1.4 || !this.move) this.begin('hit'); // light blows do not break an attack
+    this.begin('hit');
   }
 
   /** Lands the blow of the current attack on everything it covers. */
@@ -180,33 +234,44 @@ export class Hero implements Fighter {
     if (!A) return;
     const at = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(A.ahead).add(this.pos);
     this.combat.tell('swing', { hero: this, move, at, heading: this.heading });
-    for (const target of this.combat.within('enemy', at, A.reach * now.reach, this.heading, A.arc)) {
-      const crit = Math.random() < now.critChance, to = target.pos.clone().sub(this.pos).setY(0).normalize();
-      const dir = A.across ? new THREE.Vector3(to.z, 0, -to.x).multiplyScalar(A.across).addScaledVector(to, 0.55).setY(0.12) : to.setY(-0.5); // the way the edge travels
-      this.combat.strike(target, { from: this, kind: move, crit, dir, damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power });
-    }
+    if (move === 'wave') { this.waves.send(this.pos, this.heading, now.reach); return; }
+    for (const side of ['enemy', 'prop'] as const) for (const target of this.combat.within(side, at, A.reach * now.reach, this.heading, A.arc)) this.cut(move, target);
+  }
+
+  private cut(move: Move, target: Fighter) {
+    const A = ATTACKS[move]!, { now } = this.stats, crit = Math.random() < now.critChance, to = target.pos.clone().sub(this.pos).setY(0).normalize();
+    const dir = A.across ? new THREE.Vector3(to.z, 0, -to.x).multiplyScalar(A.across).addScaledVector(to, 0.55).setY(0.12) : to.setY(-0.5); // the way the edge travels
+    this.combat.strike(target, { from: this, kind: move, crit, dir, damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power });
   }
 
   /** `want` is the desired direction of travel (length up to 1). `face` optionally points the hero elsewhere, for aiming while moving. */
   update(dt: number, t: number, want: THREE.Vector3, face?: number) {
     // --- moves
     let M = this.move ? MOVES[this.move] : null;
+    this.clock += dt;
+    this.steer.copy(want);
+    if (this.clock - this.hurtAt > 6 && !this.down) this.health.heal(this.health.max * 0.04 * dt); // out of danger, he slowly mends
     let was = this.moveT; // strikes fall between this and the new time
-    if (M) this.moveT += dt * (ATTACKS[this.move!] ? this.stats.now.attackSpeed : 1);
-    if (this.move === 'fall' && this.moveT > (want.lengthSq() > 0.1 ? 1.7 : 3)) this.queued = 'rise'; // zero health is handled in the next step; for now he always gets back up
-    if (this.queued && (!M || this.moveT >= M.free)) { this.begin(this.queued); M = MOVES[this.move!]; was = 0; }
-    else if (M && !M.hold && (this.moveT >= M.length || (this.moveT > M.free && want.lengthSq() > 0.1))) { this.comboUntil = t + 0.45; this.snapshot(M.layered ? 0.22 : 0.26); this.move = M = null; }
+    if (M) this.moveT += dt * (TEMPO[this.move!] ?? 1) * (ATTACKS[this.move!] ? this.stats.now.attackSpeed : 1);
+const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborne && this.move !== 'roll' && this.move !== 'rise'; // a dodge breaks off anything but a leap
+    const open = !M || cut || this.moveT >= M.free;
+    if (Q && open && (Q.move === 'attack' || (this.again[Q.move] ?? 0) <= this.clock)) { this.begin(Q.move, Q.aim, Q.far); M = MOVES[this.move!]; was = 0; }
+    else if (M && !M.hold && (this.moveT >= M.length || (this.moveT > M.free && want.lengthSq() > 0.1))) { this.comboUntil = t + 0.45; this.snapshot(M.layered ? 0.22 : 0.26); this.move = this.aim = M = null; }
     if (!M && !this.queued && t > this.comboUntil) this.combo = 0;
 
     // --- travel
     const rooted = M && !M.layered ? 0 : M ? 0.72 : 1;
-    const pace = SPEED * rooted * this.stats.now.moveSpeed;
+    const pace = SPEED * (this.move === 'whirl' ? 0.6 : rooted) * this.stats.now.moveSpeed;
     this.vel.x = damp(this.vel.x, want.x * pace, rooted ? 11 : 16, dt);
     this.vel.z = damp(this.vel.z, want.z * pace, rooted ? 11 : 16, dt);
     this.slide((this.vel.x + this.shove.x) * dt, (this.vel.z + this.shove.z) * dt);
     this.shove.multiplyScalar(Math.exp(-9 * dt));
     const v = Math.hypot(this.vel.x, this.vel.z);
-    if (v > 0.4 && rooted) {
+    if (this.aim !== null) { // an attack turns the hero at once
+      const d = wrap(this.aim - this.heading);
+      this.heading += d * (1 - Math.exp(-28 * dt));
+      this.turn = damp(this.turn, 0, 8, dt);
+    } else if (v > 0.4 && rooted) {
       const d = wrap((face ?? Math.atan2(this.vel.x, this.vel.z)) - this.heading);
       this.heading += d * (1 - Math.exp(-13 * dt));
       this.turn = damp(this.turn, d, 8, dt);
@@ -241,7 +306,12 @@ export class Hero implements Fighter {
       this.traveled = p[AT.travel];
       p[AT.footL + 2] -= this.traveled; p[AT.footR + 2] -= this.traveled;
       p[AT.travel] = 0;
-      const speed = this.move === 'roll' ? this.rollSpeed() * dt : step;
+      let extra = 0;
+      if (this.lunge > 0) {
+        const [a, b] = this.move === 'leap' ? AIRBORNE : [0, M.strikes?.[0] ?? 0.2], left = b - was;
+        if (this.moveT > a && left > 0) { extra = Math.min(1, (this.moveT - Math.max(a, was)) / Math.max(1e-3, b - Math.max(a, was))) * this.lunge; this.lunge -= extra; }
+      }
+      const speed = this.move === 'roll' ? this.rollSpeed() * dt : step + extra;
       this.slide(Math.sin(this.heading) * speed, Math.cos(this.heading) * speed);
       // when the legs keep running, the hip turn of the swing moves into the waist
       p[AT.spine + 1] += (p[AT.hipR + 1] - base[AT.hipR + 1]) * (1 - this.legs) * 0.8;
@@ -267,6 +337,7 @@ export class Hero implements Fighter {
     this.pos.y = damp(this.pos.y, Hero.floor(this.pos.x, this.pos.z), 16, dt);
     this.swing = Math.min(1, Math.max(0, trail));
     this.settle(dt, t, trail);
+    this.sweep(dt, t);
     for (const s of M?.strikes ?? []) if (this.moveT >= s && was < s) {
       this.land(this.move!);
     }
@@ -282,6 +353,14 @@ export class Hero implements Fighter {
     p[AT.head] += w * (0.012 * br + 0.05 * Math.abs(glance)); p[AT.head + 1] += w * glance * 0.6 * (1 - this.alert * 0.6);
     p[AT.grip + 1] += w * (0.010 * br + 0.075 * heft); p[AT.blade + 1] += w * 0.12 * heft;
     p[AT.free + 1] += w * 0.008 * br; p[AT.free] += w * 0.012 * br; p[AT.free + 2] += w * 0.03 * sway;
+  }
+
+  /** Moves the waves of embers and burns what they cross. */
+  private sweep(dt: number, t: number) {
+    for (const w of this.waves.update(dt)) {
+      this.fire.shed(4, 260, dt, t, w.at, 0.7, w.drift);
+      for (const side of ['enemy', 'prop'] as const) for (const f of this.combat.within(side, w.at, 1.15)) if (!w.met.has(f)) { w.met.add(f); this.cut('wave', f); }
+    }
   }
 
   /** Solves the skeleton and lets cloth, hood tail and trail catch up. */
