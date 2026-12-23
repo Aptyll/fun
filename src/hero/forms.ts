@@ -1,12 +1,13 @@
+import { read, write } from '../game/save';
 import type { Move } from './moves';
 
 /** An ability that can grow. Each has two forms, and the player settles on one. */
 export type Ability = Extract<Move, 'whirl' | 'leap' | 'wave' | 'roll'>;
-export type FormId = 'gather' | 'unbroken' | 'hearth' | 'twice' | 'fan' | 'homing' | 'wake' | 'escape';
+export type FormId = 'sweep' | 'unbroken' | 'hearth' | 'twice' | 'fan' | 'homing' | 'charge' | 'escape';
 
 export const ABILITIES: { move: Ability; name: string; forms: { id: FormId; name: string; does: string }[] }[] = [
   { move: 'whirl', name: 'Spin', forms: [
-    { id: 'gather', name: 'Gathering spin', does: 'Pulls enemies in, then strikes them all.' },
+    { id: 'sweep', name: 'Sweeping spin', does: 'Reaches much further and throws enemies back.' },
     { id: 'unbroken', name: 'Unbroken spin', does: 'Keeps turning, for three times as many blows.' },
   ] },
   { move: 'leap', name: 'Leap', forms: [
@@ -18,7 +19,7 @@ export const ABILITIES: { move: Ability; name: string; forms: { id: FormId; name
     { id: 'homing', name: 'Returning wave', does: 'Turns around and strikes again on its way back to you.' },
   ] },
   { move: 'roll', name: 'Dodge', forms: [
-    { id: 'wake', name: 'Fiery dodge', does: 'Burns whatever you roll through.' },
+    { id: 'charge', name: 'Rolling charge', does: 'Knocks enemies out of your way and breaks off their attacks.' },
     { id: 'escape', name: 'Narrow escape', does: 'Dodge a blow, and your abilities return three seconds sooner.' },
   ] },
 ];
@@ -86,9 +87,8 @@ export class Forms {
   }
 }
 
-const KEY = 'fun.abilities';
-/** Remembers the forms in this browser. */
+/** Takes up where the last visit ended, and saves from now on. */
 export function remember(forms: Forms) {
-  try { forms.fill(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { /* damaged or blocked: start fresh */ }
-  forms.keep = (all) => { try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* private window: lasts for this visit */ } };
+  forms.fill(read('abilities'));
+  forms.keep = (all) => write('abilities', all);
 }

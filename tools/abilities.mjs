@@ -6,13 +6,13 @@ import { serve } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 // `acts`: [second, move, metres away]. Everything points along the road, away from the camera's left.
 const SETS = {
-  gather: { acts: [[0, 'whirl']], times: [0.08, 0.2, 0.32, 0.46] },
+  sweep: { acts: [[0, 'whirl']], times: [0.08, 0.2, 0.32, 0.46] },
   unbroken: { acts: [[0, 'whirl']], times: [0.3, 0.6, 0.95, 1.3] },
   hearth: { acts: [[0, 'leap', 3]], times: [0.4, 0.55, 1.4, 3.2] },
   twice: { acts: [[0, 'leap', 3], [0.7, 'leap', 3]], times: [0.4, 0.55, 1.1, 1.28] },
   fan: { acts: [[0, 'wave']], times: [0.28, 0.4, 0.55, 0.72], ahead: 3.5, zoom: 0.6 },
   homing: { acts: [[0, 'wave']], times: [0.45, 0.8, 1.0, 1.2], ahead: 3.5, zoom: 0.6 },
-  wake: { acts: [[0, 'roll']], times: [0.15, 0.3, 0.5, 0.9] },
+  charge: { acts: [[0, 'roll']], times: [0.12, 0.22, 0.34, 0.5] },
   escape: { acts: [[0, 'roll']], times: [0.15, 0.22, 0.32, 0.45], dodged: 0.1 },
 };
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
@@ -39,6 +39,7 @@ for (const n of names.length ? names : Object.keys(SETS)) {
     while (shot < S.times.length) {
       const dt = 1 / 60; now += dt;
       const t = t0 + now;
+      if (id === 'charge' && Math.abs(now) < dt / 2) foes.slice(0, 3).forEach((f, i) => { const d = 1.5 + i * 0.7, side = [0.3, -0.4, 0.1][i]; f.pos.set(x + Math.sin(H) * d + Math.cos(H) * side, f.pos.y, z + Math.cos(H) * d - Math.sin(H) * side); }); // in the way
       if (acts.length && now >= acts[0][0]) { const [, move, far] = acts.shift(); hero.act(move, H, far); }
       if (S.dodged && !dodged && now > S.dodged) { dodged = true; fight.strike(hero, { from: foes[0], damage: 5, kind: 'test' }); }
       U.uTime.value = t;

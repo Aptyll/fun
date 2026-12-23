@@ -20,13 +20,14 @@ const form = (id) => `(${(id) => {
 const rule = (id, body) => new Function(`const T = ${form(id)}; try { return (${body})(T); } finally { T.end(); }`);
 
 export default {
-  'a gathering spin pulls enemies in, but nothing immovable': rule('gather', ({ hero, dummy, run }) => {
-    const far = dummy(0, 4.5), boss = dummy(4.5, 0, Infinity), x = boss.pos.x;
+  'a sweeping spin reaches further than a plain one': rule('sweep', ({ hero, dummy, run, blows }) => {
+    const { x, z } = hero.pos; // a spin carries the hero forward, so the target stands to the side
+    dummy(4.4, 0, Infinity);
     hero.act('whirl'); run(1.2);
-    const d = far.pos.distanceTo(hero.pos);
-    if (d > 2.2) return `An enemy 4.5 m away was still ${d.toFixed(1)} m away`;
-    if (far.health.current === far.health.max) return 'It was pulled in but not struck';
-    if (boss.pos.x !== x) return 'Something immovable was moved';
+    const wide = blows.length;
+    hero.forms.pick('sweep'); hero.place(x, z, 0); blows.length = 0;
+    hero.act('whirl'); run(1.2);
+    if (!wide || blows.length) return `At 4.4 m it struck ${wide} times, and a plain spin ${blows.length}`;
   }),
   'an unbroken spin strikes more often than a plain one, and ends': rule('unbroken', ({ hero, dummy, run, blows }) => {
     dummy(0, 1.5, Infinity);
@@ -67,7 +68,7 @@ export default {
     hero.act('wave', 0, 5); run(3);
     if (blows.length !== 2) return `It struck ${blows.length} times`;
   }),
-  'a fiery dodge burns what it passes, once': rule('wake', ({ hero, dummy, run, blows }) => {
+  'a rolling charge strikes what it passes, once': rule('charge', ({ hero, dummy, run, blows }) => {
     dummy(0, 1.5);
     hero.act('roll', 0); run(1);
     if (blows.length !== 1) return `It struck ${blows.length} times`;
@@ -86,7 +87,7 @@ export default {
       forms.fill(null);
       if (forms.pick('fan')) return 'A form could be picked before any was earned';
       forms.learn(100);
-      if (forms.spare !== 1 || !forms.pick('fan') || forms.pick('wake')) return 'One choice did not give exactly one form';
+      if (forms.spare !== 1 || !forms.pick('fan') || forms.pick('charge')) return 'One choice did not give exactly one form';
       if (!forms.pick('homing') || !forms.has('homing') || forms.has('fan')) return 'Changing between the two forms of one ability failed';
       let saved;
       forms.keep = (all) => { saved = JSON.stringify(all); };

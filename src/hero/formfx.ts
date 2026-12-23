@@ -3,9 +3,9 @@ import { floorAt } from '../game/ground';
 import type { Pipeline } from '../render/pipeline';
 import { additive } from '../world/fx';
 
-/** What the ring around the hero does: air drawn inward, a wheel of fire, or a quick flare outward. */
-export type Swirl = 'in' | 'wheel' | 'flare';
-const KIND: Record<Swirl, number> = { in: 0, wheel: 1, flare: 2 };
+/** What the ring around the hero does: a gust thrown outward, a wheel of fire, or a quick flare outward. */
+export type Swirl = 'gust' | 'wheel' | 'flare';
+const KIND: Record<Swirl, number> = { gust: 0, wheel: 1, flare: 2 };
 
 /** A disc of streaks on the ground around the hero, for abilities that reach all the way round. */
 export class SwirlRing {
@@ -18,10 +18,10 @@ export class SwirlRing {
       /* glsl */ `varying vec2 vP; uniform float uAge, uLife, uKind; void main(){
         float r=length(vP), a=atan(vP.y,vP.x)/6.28318, k=uAge/uLife; if(r>1.0||k>1.0) discard;
         float show=smoothstep(0.0,0.12,k)*smoothstep(1.0,0.7,k); vec3 c;
-        if(uKind<0.5){ // long arms winding inward
-          float w=a+log(r+0.05)*0.42, n=texture2D(uNoise, vec2(w*3.0, r*0.22+uAge*0.85)).r, m=texture2D(uNoise, vec2(w*7.0, r*0.35+uAge*1.3)).g;
+        if(uKind<0.5){ // long arms thrown outward
+          float w=a-log(r+0.05)*0.42, n=texture2D(uNoise, vec2(w*3.0, r*0.22-uAge*1.1)).r, m=texture2D(uNoise, vec2(w*7.0, r*0.35-uAge*1.6)).g;
           float arm=pow(0.5+0.5*cos(6.28318*(w*5.0)+uAge*3.0),3.0), s=arm*smoothstep(0.35,0.8,n)*1.5+smoothstep(0.62,0.95,m)*0.6;
-          float rim=exp(-pow((r-(0.96-0.9*k))/0.05,2.0));
+          float rim=exp(-pow((r-0.96*(1.0-pow(1.0-k,2.0)))/0.05,2.0));
           c=mix(vec3(1.0,0.13,0.015),vec3(1.0,0.36,0.08),1.0-r)*(s*smoothstep(1.0,0.75,r)*smoothstep(0.06,0.3,r)*1.35+rim*0.6)*show;
         } else if(uKind<1.5){ // fire dragged round by the blade
           float w=a+uAge*3.6, n=texture2D(uNoise, vec2(w*2.0, r*0.9)).r, m=texture2D(uNoise, vec2(w*5.0+r*0.6, r*1.6-uAge*0.6)).g;

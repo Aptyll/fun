@@ -37,14 +37,14 @@ export interface Blow {
   kind: string;
   /** True when another blow caused this one, such as a spark jumping on. Effects that answer to blows must ignore echoes, or they never end. */
   echo?: boolean;
-  /** Fire and the like that keeps burning: it hurts, but the action does not pause for it and nobody flinches. */
+  /** Fire and the like that keeps burning: it hurts, but nobody flinches or loses their footing. */
   lingering?: boolean;
   crit?: boolean;
   /** Way the blow travels. Left out: from attacker to target. */
   dir?: THREE.Vector3;
   /** Speed in m/s given to a target of weight 1. */
   push?: number;
-  /** 1 is a light hit, 1.5 and up a heavy one. Sets the size of the effect and the pause. */
+  /** 1 is a light hit, 1.5 and up a heavy one, below 0.5 a burn or spark that does not pause the action. Sets the size of the effect and the pause. */
   power?: number;
 }
 
@@ -123,7 +123,8 @@ export class Combat {
       shove: away.multiplyScalar((blow.push ?? 0) / target.weight),
     };
     this.fx.impact(at, { dir: hit.dir, surface: target.surface, power, floor: target.pos.y });
-    if (!blow.lingering) this.pause(target.side === 'prop' ? 0.015 : hit.fatal || power > 1.4 ? 0.085 : 0.045);
+    if (target.side === 'prop') this.pause(0.015);
+    else if (hit.fatal || power >= 0.5) this.pause(hit.fatal || power > 1.4 ? 0.085 : 0.045); // small burns must not make the game stutter
     target.hurt?.(hit);
     this.tell('hit', hit);
     if (hit.fatal) this.tell('death', hit);

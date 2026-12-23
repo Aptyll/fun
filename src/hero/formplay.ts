@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { Combat, Fighter } from '../game/combat';
-import { glide } from '../game/ground';
 import type { Pipeline } from '../render/pipeline';
 import { ATTACKS, type Attack } from './attacks';
 import { GroundFire, SwirlRing } from './formfx';
@@ -12,16 +11,16 @@ import { AT, sample, SIZE } from './pose';
 
 /** Every number the forms use. Damage is a share of the plain ability's own unless noted. */
 export const FORM = {
-  gather: { reach: 5.5, speed: 11 },
+  sweep: { reach: 1.7, damage: 0.9, push: 10 },
   unbroken: { turns: 4, damage: 0.75, pace: 0.85 },
   hearth: { radius: 2.6, seconds: 4, every: 0.5, damage: 0.28 /* of a sword blow, each time */ },
   twice: { within: 3, first: 0.8, second: 1.15 },
   fan: { spread: 0.38, damage: 0.9 },
   homing: { damage: 0.9 },
-  wake: { reach: 0.9, damage: 1.2 /* of a sword blow */ },
+  charge: { reach: 0.9, damage: 0.7 /* of a sword blow */, push: 8 },
   escape: { seconds: 3 },
 };
-const WAKE: Attack = { damage: FORM.wake.damage, reach: FORM.wake.reach, ahead: 0, arc: Math.PI, push: 1.5, power: 1.2 };
+const CHARGE: Attack = { damage: FORM.charge.damage, reach: FORM.charge.reach, ahead: 0, arc: Math.PI, push: FORM.charge.push, power: 1.5 };
 
 /** The part of the spin that can repeat: `to` shows the same pose as `from`, one turn later. It holds one blow. */
 const TURN = (() => {
@@ -47,7 +46,7 @@ export class FormPlay {
   private ring: SwirlRing;
   private turns = 0; // of the spin, still to add
   private again = -99; private second = false; // until when a second leap may follow, and whether this is it
-  private rolled = new Set<Fighter>(); private lit = new THREE.Vector3(); private escaped = false;
+  private rolled = new Set<Fighter>(); private escaped = false;
   private blazes: Blaze[] = [];
   private clock = 0;
 
@@ -77,14 +76,14 @@ export class FormPlay {
     this.turns = 0;
     if (move === 'whirl') {
       const { attackSpeed, reach } = hero.stats.now;
-      if (forms.has('gather')) this.ring.start('in', FORM.gather.reach * reach, 0.62 / attackSpeed);
+      if (forms.has('sweep')) this.ring.start('gust', ATTACKS.whirl!.reach * FORM.sweep.reach * 1.08 * reach, 0.7 / attackSpeed);
       if (forms.has('unbroken')) { this.turns = FORM.unbroken.turns; this.ring.start('wheel', 3.0 * reach, 1.5 / attackSpeed); }
     }
     if (move === 'leap') {
       this.second = this.encore;
       this.again = !this.second && forms.has('twice') ? this.clock + FORM.twice.within : -99;
     }
-    if (move === 'roll') { this.rolled.clear(); this.lit.set(0, 1e6, 0); this.escaped = false; }
+    if (move === 'roll') { this.rolled.clear(); this.escaped = false; }
   }
 
   /** Winds the spin back by one turn when it should go on. Returns how far, in clip seconds. */
@@ -98,7 +97,7 @@ export class FormPlay {
   /** The attack as its form makes it. */
   shape(move: Move): Attack {
     const A = ATTACKS[move]!, { forms } = this;
-    if (move === 'whirl' && forms.has('gather')) return { ...A, push: 0 };
+    if (move === 'whirl' && forms.has('sweep')) return { ...A, reach: A.reach * FORM.sweep.reach, damage: A.damage * FORM.sweep.damage, push: FORM.sweep.push, power: 1.5 };
     if (move === 'whirl' && forms.has('unbroken')) return { ...A, damage: A.damage * FORM.unbroken.damage, push: 1 };
     if (move === 'leap' && this.second) return { ...A, damage: A.damage * FORM.twice.second, power: 2.3 };
     if (move === 'leap' && forms.has('twice')) return { ...A, damage: A.damage * FORM.twice.first };
@@ -125,18 +124,11 @@ export class FormPlay {
   update(dt: number, t: number) {
     const { hero, combat, forms } = this;
     this.clock += dt;
-    if (hero.doing === 'whirl' && forms.has('gather') && hero.moveAge < 0.52) {
-      const reach = FORM.gather.reach * hero.stats.now.reach;
-      for (const f of combat.within('enemy', hero.pos, reach)) {
-        const x = hero.pos.x - f.pos.x, z = hero.pos.z - f.pos.z, d = Math.hypot(x, z), left = d - hero.radius - f.radius - 0.5;
-        if (left <= 0 || f.weight === Infinity) continue;
-        const step = Math.min(left, (FORM.gather.speed / Math.max(1, f.weight)) * dt);
-        glide(f.pos, (x / d) * step, (z / d) * step, f.radius * 0.8);
-      }
-    }
-    if (hero.doing === 'roll' && forms.has('wake') && hero.moveAge < 0.46) {
-      if (Math.hypot(hero.pos.x - this.lit.x, hero.pos.z - this.lit.z) + Math.abs(hero.pos.y - this.lit.y) > 0.55) { this.lit.copy(hero.pos); this.fire.light(hero.pos.x, hero.pos.z, 0.6, 1.5, t); }
-      for (const side of ['enemy', 'prop'] as const) for (const f of combat.within(side, hero.pos, WAKE.reach)) if (!this.rolled.has(f)) { this.rolled.add(f); this.reins.cut('roll', f, WAKE); }
+    if (hero.doing === 'roll' && forms.has('charge') && hero.moveAge < 0.46) for (const side of ['enemy', 'prop'] as const) for (const f of combat.within(side, hero.pos, CHARGE.reach)) {
+      if (this.rolled.has(f)) continue;
+      if (!this.rolled.size) this.ring.start('flare', 2.2, 0.45);
+      this.rolled.add(f);
+      this.reins.cut('roll', f, CHARGE);
     }
     this.blazes = this.blazes.filter((b) => b.until > this.clock);
     for (const b of this.blazes) if (this.clock >= b.next) {
