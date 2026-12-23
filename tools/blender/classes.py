@@ -18,8 +18,9 @@ def mats():
     paint("moss", dark="#26351c", mid="#4a6030", light="#76904a", edge="#c3cf86", cavity="#10160e", **cloth)
     paint("fern", dark="#37461f", mid="#667c38", light="#98ab58", edge="#dbe0a0", cavity="#151c0c", **cloth)
     paint("buff", dark="#7a5c40", mid="#ab8a62", light="#d6ba8c", edge="#f6e6c0", cavity="#33211c", **cloth)
-    paint("night", dark="#14243c", mid="#25405c", light="#416684", edge="#a3c0cc", cavity="#080d18", **cloth)
-    paint("dusk", dark="#33264c", mid="#54406e", light="#7c6796", edge="#c3b2cf", cavity="#150e20", **cloth)
+    paint("night", dark="#152a4a", mid="#28486e", light="#4a769a", edge="#a9cbd8", cavity="#080f20", **cloth)  # these three as in sage.py
+    paint("mist", dark="#446672", mid="#648792", light="#8aa9ad", edge="#dbe8e0", cavity="#1c3040", calm=0.5, **cloth)
+    paint("dusk", dark="#38285a", mid="#5d467e", light="#8a72a8", edge="#cdbbdc", cavity="#160e26", **cloth)
     paint("iron", dark="#2b2a32", mid="#474650", light="#6c6b78", edge="#b4b6c6", cavity="#0c0a10", wear=1.0, wear_r=0.014, bump=0.22, ao_dist=0.09, scale=4, rough=0.5, metal=0.5, pits=0.5)
     paint("enamel", dark="#6b1a18", mid="#a13024", light="#cc5638", edge="#ffb07c", cavity="#230a0c", wear=1.0, wear_r=0.014, bump=0.08, ao_dist=0.09, scale=3, rough=0.4, metal=0.15, chips=0.5)
     paint("wood", dark="#3a2219", mid="#6a4228", light="#98683f", edge="#d2a372", cavity="#180c0a", wear=0.8, wear_r=0.01, bump=0.25, ao_dist=0.06, scale=5, streak=(2, 2, 0.2), rough=0.7)
@@ -246,7 +247,7 @@ def lantern_head():
         r = float(np.interp(v, [0, 0.35, 0.65, 0.85, 1], [0.050, 0.125, 0.178, 0.215, 0.262])) * (1 + 0.035 * abs(math.cos(4 * a)))
         z = float(np.interp(v, [0, 0.35, 0.65, 0.85, 1], [0.515, 0.470, 0.385, 0.325, 0.300]))
         return o + Vector((r * math.sin(a), -r * math.cos(a) * (1 - 0.13 * v * max(0, math.cos(a))), z + 0.035 * v ** 4 * max(0, math.cos(a))))
-    p += plate(S, 64, 12, 0.014, "night", "gold", 0.0125, sides="B")
+    p += plate(S, 64, 12, 0.014, "mist", "gold", 0.0125, sides="B")
     p += [tube([Vector(S(i / 8 + 1 / 16, v)) + Vector((0, 0, 0.008)) for v in (0.02, 0.3, 0.6, 0.85, 1.0)], [0.009] * 5, "gold", 6, subdiv=2) for i in range(8)]
     p.append(lat([(0.128, 0.285), (0.150, 0.300), (0.150, 0.330), (0.120, 0.360)], "gold", 24))
     p.append(lat([(0.062, 0.500), (0.068, 0.520), (0.044, 0.545), (0.030, 0.575), (0.001, 0.590)], "gold", 16))
@@ -285,7 +286,7 @@ def sage():
     for s in (1, -1):  # bell sleeves
         n = "L" if s > 0 else "R"
         E, W = AT["fore" + n], AT["hand" + n]
-        c = plate(sleeve(E, W, [(0.10, 0.078), (0.55, 0.098), (1.02, 0.142)], -178, 178, (0, 0, -1), 0.03), 24, 8, 0.010, "night", "gold", 0.009, sides="T")
+        c = plate(sleeve(E, W, [(0.10, 0.078), (0.55, 0.098), (1.02, 0.142)], -178, 178, (0, 0, -1), 0.03), 24, 8, 0.010, "mist", "gold", 0.009, sides="T")
         c += plate(sleeve(E, W, [(0.12, 0.070), (0.98, 0.118)], -178, 178, (0, 0, -1), 0.02), 20, 4, 0.006, "ivory")
         cuffs += skin(c, "fore" + n, ORDER)
     skirt = robe("night", "gold", 1.06, 0.13, 0.38, 9, 20)
@@ -293,12 +294,12 @@ def sage():
     sash = plate(lambda u, v: body_at(1.10 - 0.11 * v, -180 + 360 * u, 0.022), 32, 3, 0.014, "dusk", "gold", 0.007, sides="TB")
     stole = []
     for s in (1, -1):  # two long bands down the front
-        stole += plate((lambda u, v, s=s: (s * (0.052 + 0.075 * (u if s < 0 else 1 - u)) * (1 + 0.55 * v), -0.150 - 0.02 * math.sin(v * 3) - 0.18 * v ** 1.1, 1.50 - 1.02 * v)), 4, 18, 0.010, "dusk", "gold", 0.0075)
+        stole += plate((lambda u, v, s=s: (s * (0.052 + 0.075 * (u if s < 0 else 1 - u)) * (1 + 0.55 * v), -0.150 - 0.02 * math.sin(v * 3) - 0.18 * v ** 1.1, 1.50 - 1.02 * v)), 4, 18, 0.010, "dusk", "dusk", 0.0075)
     skin(skirt + under + sash, "hips", ORDER)
     skin(stole, "hips", ORDER)
-    mantle = plate(lambda u, v: ((0.14 + 0.19 * v ** 0.8) * math.sin(TAU * u) * (1.0 + 0.06 * v * math.sin(TAU * u * 9)), 0.015 - (0.12 + 0.115 * v ** 0.8) * math.cos(TAU * u), 1.575 - 0.245 * v ** 1.35), 64, 8, 0.012, "dusk", "gold", 0.0105, sides="B")
+    mantle = plate(lambda u, v: ((0.14 + 0.19 * v ** 0.8) * math.sin(TAU * u) * (1.0 + 0.06 * v * math.sin(TAU * u * 9)), 0.015 - (0.12 + 0.115 * v ** 0.8) * math.cos(TAU * u), 1.575 - 0.245 * v ** 1.35), 64, 8, 0.012, "mist", "gold", 0.0105, sides="B")
     skin(mantle, "chest", ORDER)
-    cp, _ = cloth_panel(cape_shape(1.2, 0.22, 0.04), 9, 10, 0.016, "night", "gold", 26, 24, hem=0.95, side=0.03, lining="dusk")
+    cp, _ = cloth_panel(cape_shape(1.2, 0.22, 0.04), 9, 10, 0.016, "night", "gold", 26, 24, hem=0.95, side=0.03, lining="ivory")
     c = plate(lambda u, v: ((0.150 - 0.02 * v) * math.sin(math.radians(30 + 300 * u)), 0.022 - 0.142 * math.cos(math.radians(30 + 300 * u)), 1.505 + (0.05 + 0.055 * (0.5 - 0.5 * math.cos(math.radians(30 + 300 * u)))) * (1 - v)), 24, 4, 0.010, "ivory", "gold", 0.0075, sides="LRT")
     skin(c, "chest", ORDER)
     book = [box((0.15, 0.055, 0.19), "enamel", 0.008, 2), box((0.135, 0.040, 0.180), "ivory", 0.004, 1, loc=(0.012, 0, 0.005)), box((0.03, 0.062, 0.05), "gold", 0.004, 1, loc=(0.066, 0, 0.07))]

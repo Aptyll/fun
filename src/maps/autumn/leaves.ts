@@ -16,7 +16,7 @@ export function buildFallingLeaves(): THREE.Mesh {
       void main(){ vec3 B=vec3(36.,9.,28.); float t=uTime;
         vec3 p=aR.xyz*B+vec3(-(t+uWind.y)*(0.7+aR.w*0.6),-t*(0.45+aR.x*0.3),(t+uWind.y)*0.35);
         float extra=float(gl_InstanceID-${FEW})/${N - FEW}.0, size=extra<0.0?1.0:smoothstep(extra,extra+0.12,uWind.x); p.x+=sin(t*1.1+aR.w*30.)*0.5; p.z+=cos(t*0.9+aR.y*30.)*0.4;
-        vec3 o=vec3(uHero.x,0.,uHero.z)-B*vec3(.5,0.,.5); p=mod(p-o,B)+o;
+        vec3 o=vec3(uHero.x,0.,uHero.z)-B*vec3(.5,0.,.5); p=mod(p-o,B)+o; size*=smoothstep(1.2,4.5,length((viewMatrix*vec4(p,1.)).xyz)); // none right in front of a scene's camera
         mat3 R=rot(vec3(t*(1.+aR.x*2.)+aR.y*9.,aR.z*6.+t*.7,t*(.6+aR.w)+aR.x*9.)); vec3 q=R*(position*(0.10+0.07*aR.w)*size); vec3 n=R*vec3(0.,1.,0.);
         float l=abs(dot(n,uSunDir)); vC=mix(vec3(0.55,0.10,0.02),vec3(1.0,0.42,0.09),aR.x)*(0.3+1.5*l)*uAirlit;
         gl_Position=projectionMatrix*viewMatrix*vec4(p+q,1.); }`,

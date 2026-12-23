@@ -3,9 +3,10 @@ import { patch } from '../../render/material';
 import type { Assets } from '../../world/assets';
 import { Builder, col, crown, crowns, EMBER, flower, grassMaterial, leaf, leafMaterial, petalMaterial, shuffle, tagged, tuft, UP, YELLOW } from '../../world/foliage';
 import { type Pieces } from '../../world/land';
-import { block, rimDist as edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth } from '../../world/layout';
+import { block, rimDist as edgeDist, fbm2, hash, heightAt, noise2, pathDist, rng, smooth } from '../../world/layout';
 import { CRACKS } from '../../world/paving';
 import { trodden } from './finds';
+import { kept } from './traces';
 import { instanced, place, type Placement } from '../../world/scatter';
 
 export interface TreeSpot { k: 'treeA' | 'treeB' | 'treeC'; x: number; z: number; s: number; ry: number; y?: number; yellow?: boolean }
@@ -16,7 +17,7 @@ const TREES: TreeSpot[] = [
   { k: 'treeB', x: -11.8, z: -11.2, s: 1.05, ry: 5.2, yellow: true }, { k: 'treeC', x: -1.6, z: -10.6, s: 1.1, ry: 0.2, yellow: true },
   // along the road west
   { k: 'treeA', x: -19, z: -3.6, s: 0.95, ry: 3.4 }, { k: 'treeB', x: -22.8, z: 12.4, s: 1.0, ry: 0.9 }, { k: 'treeC', x: -14.6, z: 9.8, s: 1.1, ry: 1.7, yellow: true },
-  { k: 'treeA', x: -30, z: 14.6, s: 1.05, ry: 2.6 }, { k: 'treeB', x: -39, z: 14, s: 1.0, ry: 5.6 }, { k: 'treeB', x: -25.4, z: -5.4, s: 0.9, ry: 1.3 },
+  { k: 'treeA', x: -30, z: 14.6, s: 1.05, ry: 2.6 }, { k: 'treeB', x: -43.8, z: 18.6, s: 1.0, ry: 5.6 }, { k: 'treeB', x: -25.4, z: -5.4, s: 0.9, ry: 1.3 },
   { k: 'treeA', x: -40.5, z: -9.2, s: 1.1, ry: 0.3 }, { k: 'treeB', x: -49, z: -10, s: 1.0, ry: 2.2, yellow: true }, { k: 'treeA', x: -53, z: -2.6, s: 0.9, ry: 4.1 },
   { k: 'treeC', x: -44.4, z: -0.6, s: 1.2, ry: 0.7 }, { k: 'treeB', x: -46.4, z: 19.2, s: 1.1, ry: 3.7 }, { k: 'treeC', x: -34, z: -13.4, s: 1.2, ry: 1.9 },
   // along the rims
@@ -78,9 +79,10 @@ export function* buildFoliage(A: Assets): Pieces<THREE.Group> {
     if (e < 0.7 || p < 0.45 || trodden(x, z) > 0.1) continue;
     const want = smooth(0.56, 0.74, fbm2(x * 0.3, z * 0.3, 55)) * 0.55 + smooth(2.4, 0.6, e) * 0.12 + smooth(2.0, 0.5, p) * 0.10;
     if (r() > want * 0.62) continue;
-    shrubs[r() < 0.45 ? 0 : r() < 0.72 ? 1 : 2].push({ m: place(x, heightAt(x, z) - 0.05, z, r() * 6.28, 0.75 + r() * 0.6) });
+    const k = r() < 0.45 ? 0 : r() < 0.72 ? 1 : 2, m = place(x, heightAt(x, z) - 0.05, z, r() * 6.28, 0.75 + r() * 0.6);
+    if (Math.max(kept(x, z), kept(x - 0.7, z), kept(x + 0.7, z), kept(x, z - 0.8)) < 0.1) shrubs[k].push({ m }); // decided last, so that the rest of the map stays as it was
   }
-  for (const [x, z, s, k] of [[4.6, 2.6, 1.25, 0], [5.8, 1.7, 1.1, 1], [3.2, 3.8, 1.3, 0], [2.0, 4.6, 1.1, 1], [6.6, 3.0, 1.0, 0], [0.9, -3.9, 1.1, 0], [2.4, -4.6, 1.0, 1], [-1.0, -3.4, 0.9, 1]] as const)
+  for (const [x, z, s, k] of [[4.6, 2.6, 1.25, 0], [5.8, 1.7, 1.1, 1], [3.2, 3.8, 1.3, 0], [2.0, 4.6, 1.1, 1], [6.6, 3.0, 1.0, 0], [0.4, -4.4, 0.9, 0], [-1.0, -3.4, 0.9, 1]] as const)
     shrubs[k].push({ m: place(x, heightAt(x, z) - 0.05, z, x * 7, s) });
   for (const [i, g] of shrubGeo.entries()) { yield; root.add(instanced(g, leafMat, shrubs[i])); }
 
@@ -96,8 +98,9 @@ export function* buildFoliage(A: Assets): Pieces<THREE.Group> {
     if (r() > dens * (1 - trodden(wx, wz))) continue;
     const tall = smooth(0.8, 3.2, p) * smooth(0.4, 0.62, n), k = r() < tall * 0.8 ? 1 : r() < 0.45 ? 2 : 0;
     const v = fbm2(wx * 0.2, wz * 0.2, 71), c = c1.clone().lerp(c2, smooth(0.45, 0.65, v)).lerp(c3, smooth(0.5, 0.3, v) * 0.8).lerp(c4, r() * 0.3).multiplyScalar(0.85 + r() * 0.3);
-    lists[k].push({ m: place(wx, heightAt(wx, wz) - 0.03, wz, r() * 6.28, 0.8 + r() * 0.55), c });
-    if (r() < 0.05 * smooth(0.5, 0.7, noise2(wx * 0.4, wz * 0.4, 81)) + 0.004 * tall) fl.push({ m: place(wx, heightAt(wx, wz), wz, r() * 6.28, 0.8 + r() * 0.5) });
+    const m = place(wx, heightAt(wx, wz) - 0.03, wz, r() * 6.28, 0.8 + r() * 0.55), worn = kept(wx, wz);
+    if (hash(wx * 97, wz * 97) >= worn) lists[k].push({ m, c });
+    if (r() < 0.05 * smooth(0.5, 0.7, noise2(wx * 0.4, wz * 0.4, 81)) + 0.004 * tall) { const f = place(wx, heightAt(wx, wz), wz, r() * 6.28, 0.8 + r() * 0.5); if (worn < 0.05) fl.push({ m: f }); }
   }
   // sprigs rooted in the paving joints
   const sprig: Placement[] = CRACKS.map(([x, z, s]) => {

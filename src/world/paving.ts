@@ -3,6 +3,7 @@ import type { PatchOptions } from '../render/material';
 import type { Kit } from './assets';
 import { perLand, type Pieces } from './land';
 import { edgeDist, hash, heightAt, noise2, OUTLINE, pathDist, rng, smooth } from './layout';
+import { lighten, rejoin, type Lighter } from './herd';
 import { instanced, place, type Placement } from './scatter';
 
 /** What settles into the low parts of each stone and swallows the path edges. `extra` is GLSL that may still change `dust`. */
@@ -95,6 +96,49 @@ export function* buildPaving(K: Kit): Pieces<THREE.Group> {
       break;
     }
   }
-  for (const [n, l] of Object.entries(lists)) { yield; root.add(instanced(K.geo[n], K.mat, l, { cell: 30, cast: false, order: 2 })); }
+  yield;
+  const parts = new Map<string, Stone[]>();
+  for (const [n, l] of Object.entries(lists)) for (const p of l) {
+    const k = `${Math.floor(p.m.elements[12] / PART)},${Math.floor(p.m.elements[14] / PART)}`, part = parts.get(k);
+    if (part) part.push({ geo: K.geo[n], ...p }); else parts.set(k, [{ geo: K.geo[n], ...p }]);
+  }
+  K.mat.vertexColors = true; // each stone's own tone
+  for (const stones of parts.values()) { yield; root.add(instanced(joined(stones), K.mat, [{ m: new THREE.Matrix4() }], { cast: false, order: 2 })); }
   return root;
+}
+
+/** The road is drawn in squares of this many metres. There are some thirty models of stone but few of each in view, so a draw for each would cost more than the stones. */
+const PART = 20;
+interface Stone extends Placement { geo: THREE.BufferGeometry }
+
+/** Stones as one shape, each with its tone in its corners. The lighter versions of the models are joined the same way. */
+function joined(stones: Stone[]): THREE.BufferGeometry {
+  const total = stones.reduce((n, s) => n + s.geo.getAttribute('position').count, 0), g = new THREE.BufferGeometry();
+  const position = new THREE.BufferAttribute(new Float32Array(total * 3), 3), normal = new THREE.BufferAttribute(new Float32Array(total * 3), 3);
+  const uv = new THREE.BufferAttribute(new Float32Array(total * 2), 2), color = new THREE.BufferAttribute(new Float32Array(total * 3), 3);
+  const lighter = (s: Stone) => (s.geo.userData.lighter ?? []) as Lighter[], levels = Math.max(...stones.map((s) => lighter(s).length)) + 1;
+  const index: number[][] = Array.from({ length: levels }, () => []), off = new Array<number>(levels).fill(0);
+  const v = new THREE.Vector3(), turn = new THREE.Matrix3(), white = new THREE.Color(1, 1, 1);
+  let at = 0;
+  for (const s of stones) {
+    const { geo, m, c = white } = s, P = geo.getAttribute('position'), N = geo.getAttribute('normal'), T = geo.getAttribute('uv'), light = lighter(s), scale = m.getMaxScaleOnAxis();
+    turn.getNormalMatrix(m);
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(m).toArray(position.array, (at + i) * 3);
+      v.fromBufferAttribute(N, i).applyNormalMatrix(turn).toArray(normal.array, (at + i) * 3);
+      uv.setXY(at + i, T.getX(i), T.getY(i));
+      c.toArray(color.array, (at + i) * 3);
+    }
+    for (let l = 0; l < levels; l++) {
+      const low = l && light.length ? light[Math.min(l, light.length) - 1] : null, from = (low?.geo ?? geo).index!;
+      for (let i = 0; i < from.count; i++) index[l].push(from.getX(i) + at);
+      if (low) off[l] = Math.max(off[l], low.off * scale);
+    }
+    at += P.count;
+  }
+  g.setAttribute('position', position).setAttribute('normal', normal).setAttribute('uv', uv).setAttribute('color', color).setIndex(index[0]);
+  g.userData.flat = true; // no water mirrors it
+  const [, ...light] = index;
+  lighten(g, light.map((list, i) => ({ geo: rejoin(g, new (total > 65535 ? THREE.Uint32BufferAttribute : THREE.Uint16BufferAttribute)(list, 1)), off: off[i + 1] })));
+  return g;
 }

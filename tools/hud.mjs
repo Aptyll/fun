@@ -1,10 +1,8 @@
 // Pictures of the on-screen display in several states and window sizes, to shots/hud/.
 // Usage: node tools/hud.mjs [--url=http://localhost:5173/] [--size=1600x900] [name ...]   (needs `npm run dev`, or a built game with --url)
-import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const [width, height] = (flags.size ?? '1600x900').split('x').map(Number);
+import { flags, names, openBrowser, openGame, size } from './lib/game.mjs';
+const { width, height } = size('1600x900');
 
 /** Beaten health, health and energy left, moves used and how long ago, and what the mouse rests on. */
 const STATES = {
@@ -16,11 +14,8 @@ const STATES = {
   tip: { earned: 3300, health: 0.9, energy: 0.9, rest: '#hud [data-move=wave]' },
 };
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: +(flags.scale ?? 1) })).newPage();
-page.on('pageerror', (e) => console.error('[pageerror]', e.stack));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${flags.soft ? '&soft' : ''}${flags.map ? `&map=${flags.map}` : ''}`);
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 180000 });
+const browser = await openBrowser();
+const page = await openGame(browser, `still${'soft' in flags ? '&soft' : ''}${flags.map ? `&map=${flags.map}` : ''}`, { width, height, scale: +(flags.scale ?? 1) });
 await page.evaluate(() => { const { x, z } = places.world.map.spawn; fun.shot({ x, z, h: 0.7, zoom: 1.05 }); });
 mkdirSync('shots/hud', { recursive: true });
 for (const [name, s] of Object.entries(STATES)) {

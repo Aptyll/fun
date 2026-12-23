@@ -321,7 +321,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
         }` : ''}`)
       .replace('#include <opaque_fragment>', `
         ${o.late ?? ''}
-        ${village ? 'if (uFront.w > 0.0) outgoingLight += (diffuseColor.rgb*1.6 + 0.02)*vec3(1.0, 0.50, 0.16)*uFront.w*exp(-pow((inside - 1.1)*0.75, 2.0));' : ''}
+        ${village ? 'if (uFront.w > 0.0) outgoingLight += (diffuseColor.rgb*1.6 + 0.02)*vec3(1.0, 0.50, 0.16)*uFront.w*exp(-(inside - 1.1)*(inside - 1.1)*0.5625);' : ''}
         ${o.open || o.abyss || o.wind ? '' : `if (wetUp > 0.0) {
           // the bright band of sky over the mist, caught stone by stone as each one tips a little differently
           vec3 R = reflect(normalize(vWPos - cameraPosition), inverseTransformDirection(normal, viewMatrix));

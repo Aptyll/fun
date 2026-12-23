@@ -5,6 +5,7 @@ import { block, rimDist as edgeDist, pathDist, TELEPORTER } from '../../world/la
 import { place } from '../../world/scatter';
 import { hideaway } from './finds';
 import { PLAZA } from './plan';
+import { kept } from './traces';
 
 /** Everything hard: the plateau rim, ruins and machinery. */
 export function buildProps(A: Assets, lamps: Lamp[]): THREE.Group {
@@ -40,7 +41,8 @@ export function buildProps(A: Assets, lamps: Lamp[]): THREE.Group {
     const x = -60 + r() * 72, z = -23 + r() * 45, p = pathDist(x, z);
     if (edgeDist(x, z) < 0.8 || p < 0.1 || r() > 0.8 / (1 + p * 0.5)) continue;
     const big = r() < 0.2, s = big ? 0.8 + r() * 0.5 : 0.35 + r() * 0.35;
-    D.ruin(r() < 0.3 ? D.pick('block', 5) : D.pick('rock', 5), x, z, r() * 6.28, s, -0.18 * s, big ? 0.7 : 0);
+    const n = r() < 0.3 ? D.pick('block', 5) : D.pick('rock', 5), turn = r() * 6.28;
+    if (kept(x, z) < 0.05) D.ruin(n, x, z, turn, s, -0.18 * s, big ? 0.7 : 0);
   }
 
   // --- machinery left to rust in the grass

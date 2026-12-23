@@ -15,9 +15,11 @@ confusing and hard to navigate." The design below is Claude's.
 | Step | From level | The player is asked | Choices |
 | --- | --- | --- | --- |
 | 1 Shape | 2 | How does it move? | 2, own to the ability |
-| 2 Touch | 7 | What does it leave on enemies? | 3, shared: Alight, Held, Marked |
+| 2 Touch | 6 | What does it leave on enemies? | 3, shared: Alight, Held, Marked |
 | 3 Follow-up | 12 | What does it set off? | 3, shared: one answer to each touch |
 | 4 Mastery | 20 | How do you master it? | 2, shared: both shapes at once / two uses before it must rest |
+
+Touch opens at level 6 because that is what a hero reaches at the end of the first map: beating its boss brings something new to do in the next one.
 
 A seventh tile, the **Heart**, holds passives: five steps, from levels 4, 9, 14, 19 and 25, each one of three. Same screen, same spark, same rules.
 
@@ -65,6 +67,8 @@ Saves (section `abilities`): `picked` holds the shapes, so versions before spark
 does not know are kept. **Never rename an id.** A lit step stays lit even if levels bring fewer sparks later.
 
 To add a second ability for a key: give the class a second entry with the same role in its list, after the first. Its level is in `LEARNED`.
+The Watchfire is the example: numbers and rules in `src/hero/watchfire.ts`, its look in `src/hero/watchfirefx.ts`, its scenes in `src/practice/shows.ts`, its pictures in
+`tools/textures/make_abilities.py` and `make_choices.py`, its checks in `tools/checks/watchfire.mjs`.
 
 ## Taken from other games (principles only)
 
