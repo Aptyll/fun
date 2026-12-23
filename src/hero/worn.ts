@@ -26,6 +26,12 @@ export interface Tailor {
 const HIDES: Record<WornSlot, string[]> = { cloak: ['cape'], mail: ['plates', 'tailL', 'tailR', 'tabard'], charm: [] };
 /** How brightly a lantern of each rarity burns. */
 const FLAME: Record<string, number> = { common: 0.55, magic: 0.8, rare: 1.05, legendary: 1.5 };
+/** Blue and violet cloth is dyed wool, not plastic: a third of the strength goes, and it deepens toward the hem. Steel, gold and red keep their paint. */
+const DYED = /* glsl */ `{
+  vec3 c = diffuseColor.rgb; float top = max(c.r, max(c.g, c.b)), cold = smoothstep(0.35, 0.65, (c.b - min(c.r, c.g))/max(top, 0.001))*step(c.r, c.b)*step(c.g, c.b);
+  float low = 1.0 - smoothstep(0.35, 1.25, vWPos.y - uHero.y);
+  diffuseColor.rgb = mix(c, mix(c, vec3(dot(c, vec3(0.30, 0.55, 0.15))), 0.34)*mix(vec3(1.0), vec3(0.56, 0.52, 0.66), low), cold);
+}`;
 const KEEP = 6; // looks kept in memory after they come off
 const SWAY = 0.75; // tangent of the widest swing
 const HOOK: [number, number, number] = [0.275, 0.0, 0.015], DROP = 0.2, WICK = 0.21; // where a charm hangs from the hips, its swing length, and its flame below the hook
@@ -81,7 +87,7 @@ export class Worn {
     const turn = (this.turns[slot] = (this.turns[slot] ?? 0) + 1);
     if (!look) { this.swap(slot); return true; }
     try {
-      const [k, rest] = await Promise.all([kit(`worn/${look}`, { abyss: true, hero: true }, 4, true), restShapes()]);
+      const [k, rest] = await Promise.all([kit(`worn/${look}`, { abyss: true, hero: true, color: DYED }, 4, true), restShapes()]);
       if (this.turns[slot] !== turn) { k.mat.dispose(); this.keep(look); return false; }
       this.tailor.treat(k.mat);
       this.swap(slot, this.cut(slot, look, k, rest));

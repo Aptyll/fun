@@ -39,7 +39,7 @@ void main(){
 /** Joins colour, occlusion and layered chasm mist. */
 const AIR = /* glsl */ `
 varying vec2 vUv; ${RECON}
-uniform sampler2D tColor, tAO, uNoise; uniform float uTime; uniform vec3 uCam; uniform vec2 uAOTexel;
+uniform vec4 uStage; uniform sampler2D tColor, tAO, uNoise; uniform float uTime; uniform vec3 uCam; uniform vec2 uAOTexel;
 uniform vec4 uGlow[4]; uniform vec3 uGlowCol[4]; uniform float uAOOn, uMistOn; uniform sampler2D tMist;
 uniform vec3 uDeep, uPale, uWarm, uHaze; uniform float uRelief; uniform vec2 uSunSide; uniform vec4 uBanks[3]; uniform float uFog;
 float inscatter(vec3 ro, vec3 rd, vec3 c, float t){ // light scattered along the view ray from a point
@@ -140,6 +140,11 @@ void main(){
     float burns = smoothstep(0.9, 2.6, max(col.r, max(col.g, col.b)))*0.75*(1.0 - s.a);
     col = col*(s.a + burns) + s.rgb*(1.0 - burns);
   }
+  if (uStage.w > 0.0) {
+    // in a fight the land around it steps back into cool shade, and what lies in the middle gains a little
+    float out_ = smoothstep(uStage.z*0.7, uStage.z*1.8, distance(wp.xz, uStage.xy));
+    col *= mix(vec3(1.0), mix(vec3(1.18, 1.13, 1.05), vec3(0.33, 0.30, 0.45), out_), uStage.w);
+  }
   for (int i=0;i<4;i++) if (uGlow[i].w > 0.0) col += uGlowCol[i]*uGlow[i].w*(1.0+uFog*1.5)*inscatter(uCam, rd, uGlow[i].xyz, min(t, 90.0));
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -206,6 +211,8 @@ export class Pipeline {
   aoEnabled = true;
   /** Set on the low level: scenery may leave out what a slow machine can do without, such as reflections. */
   lean = false;
+  /** Where a fight is: x, z, how far its light reaches in metres, and how far the rest steps back, 0 to 1. See src/sky/limelight.ts. */
+  readonly stage = new THREE.Vector4(0, 0, 9, 0);
   /** Soft focus, for story scenes. */
   readonly lens = new Lens();
   /** The mist that lies on the ground, where there is any. */
@@ -231,7 +238,7 @@ export class Pipeline {
       uAOTexel: { value: new THREE.Vector2() },
       uDeep: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uWarm: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() },
       uRelief: { value: 0 }, uSunSide: { value: new THREE.Vector2() }, uBanks: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uFog: U.uFog, uMistOn: { value: 0 }, tMist: { value: null },
-      uGlow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uGlowCol: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
+      uGlow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uGlowCol: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uStage: { value: this.stage },
     });
     this.mDown = pass(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
     this.mCover = pass(COVER, { tMist: { value: null }, uTexel: { value: new THREE.Vector2() } });
@@ -285,6 +292,12 @@ export class Pipeline {
     this.quad.material = m;
     this.renderer.setRenderTarget(target);
     this.renderer.render(this.qs, this.qc);
+  }
+
+  /** Pictures of one pixel, otherwise like those the solid world and the glow are drawn into: drivers prepare each shader for the kind of picture it draws. */
+  lobbies() {
+    const solid = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: this.samples, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
+    return { solid, glow: new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }) };
   }
 
   /** Builds every shader the scene could need, hidden things included, so the first hit or new enemy does not freeze the picture. Asked for together, drivers build them side by side. */

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildCanyon, tinyTree } from '../../world/canyon';
+import { piece, type Pieces } from '../../world/land';
 import { edgeDist, fbm2, pathDist, smooth } from '../../world/layout';
 import { DUSTY } from '../../world/paving';
 import type { Assets } from '../../world/assets';
@@ -39,7 +40,7 @@ const FLOOR = /* glsl */ `{
 /** Far-off growth glows, which plain colours can only do by going past white. */
 const lit = (g: THREE.BufferGeometry, k: number) => { const c = g.getAttribute('color'); for (let i = 0; i < c.array.length; i++) c.array[i] *= k; return g; };
 
-const hard = (A: Assets) => { const { root, holds } = buildProps(A); return [root, buildCrystals(holds)]; };
+function* hard(A: Assets): Pieces<THREE.Object3D[]> { const { root, holds } = yield* buildProps(A); return [root, yield* buildCrystals(holds)]; }
 
 /** Even light on the walks. The last hall keeps its dim floor, so warnings read well there. */
 const WALKS = along(LAYOUT.paths.map((p) => p.pts), 2.8, 0.34, (x, z) => Math.hypot(x - ARENA.x, z - ARENA.z) < ARENA.r + 1);
@@ -72,9 +73,9 @@ export const glasswood: MapDef = {
     },
     own: { glasswood: { branch: true, ground: 0.25, rim: 0.3, color: 'totalEmissiveRadiance *= uHush*(1.5 + 0.2*sin(uTime*0.8 + vWPos.x*0.4 + vWPos.z*0.3));', late: rising(0.0, 0.6) } },
   },
-  build: (A) => [
-    ...hard(A), buildCrown(A), buildFungi(A), buildSedge(),
-    buildCanyon(A, { crags: CRAGS, roads: [], trees: [lit(tinyTree(3, 5, '#12525c', '#2f9c98', '#b8f4e4'), 2.0), lit(tinyTree(8, 6, '#1c4a6c', '#4a90b0', '#d4f0f4'), 2.0), lit(tinyTree(14, 4, '#7a4418', '#c98232', '#ffd48a'), 2.0)] }),
-  ],
-  air: (_, pipe) => buildAir(pipe),
+  *build(A) { return [
+    ...yield* hard(A), yield* piece(() => buildCrown(A)), yield* buildFungi(A), yield* buildSedge(),
+    yield* buildCanyon(A, { crags: CRAGS, roads: [], trees: [lit(tinyTree(3, 5, '#12525c', '#2f9c98', '#b8f4e4'), 2.0), lit(tinyTree(8, 6, '#1c4a6c', '#4a90b0', '#d4f0f4'), 2.0), lit(tinyTree(14, 4, '#7a4418', '#c98232', '#ffd48a'), 2.0)] }),
+  ]; },
+  air: (_, pipe) => piece(() => buildAir(pipe)),
 };

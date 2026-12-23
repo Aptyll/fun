@@ -89,6 +89,14 @@ export default {
     if (!`${seen}`.startsWith('plain,sweep,unbroken,plain')) return `He showed ${seen.join(', ')}`;
     if (forms.lit('around') || forms.sparks !== 1) return 'Watching placed the spark';
   }),
+  'a second ability is pointed out where it is chosen, until it is taken': () => withAbilities(7100, ({ forms, mouse, root }) => {
+    const put = [...root.querySelectorAll('.two .chip')].find((c) => c.dataset.choice.endsWith('watchfire'));
+    if (!put?.querySelector('.spark')) return 'Nothing points at the Watchfire';
+    if (forms.offered) return 'It still counts as not seen';
+    mouse(`[data-choice="${put.dataset.choice}"]`);
+    if (!forms.list.some((a) => a.move === 'watchfire')) return 'One press did not put it on the key';
+    if (root.querySelector('.chip .spark')) return 'It is still pointed out after it was taken';
+  }),
   'an ability nobody uses does not hide the sparks that come after it': () => {
     const { forms } = fun.hero, note = document.getElementById('newability');
     try {

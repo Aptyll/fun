@@ -30,6 +30,7 @@ import { AT, mirror, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
 import { CLIPS, styleFor } from './styles';
 import { twin, U } from '../render/material';
+import { Payback } from './payback';
 import { Touches } from './touch';
 import { Watchfire } from './watchfire';
 import { Worn, type Sheet } from './worn';
@@ -141,7 +142,7 @@ export class Hero implements Fighter {
   constructor(A: Assets, pipe: Pipeline, private combat: Combat) {
     combat.add(this);
     combat.on('hit', (h) => { if (h.from === this && h.target.side === 'enemy' && !h.echo && !this.down) { this.health.heal(this.stats.now.healthOnHit); this.energy.landed(h.kind); } });
-    combat.on('death', (h) => { if (h.target.side === 'enemy' && !this.down) this.health.heal(this.stats.now.healthOnKill); });
+    combat.on('death', (h) => { if (h.target.side === 'enemy' && h.from?.side !== 'ally' && !this.down) this.health.heal(this.stats.now.healthOnKill); });
     combat.on('evade', ({ target }) => { if (target === this && this.move === 'roll' && !this.slipped) { this.slipped = true; combat.slip(this); } });
     this.model = A.hero;
     this.struck = struckFlash(A.hero.mat);
@@ -217,6 +218,7 @@ export class Hero implements Fighter {
     this.watch = new Watchfire(pipe, this, combat, this.forms, (target, how, from) => this.cut('watchfire', target, how, from));
     this.root.add(this.watch.solid); this.effects.add(this.watch.light);
     this.touches = new Touches(this, combat);
+    new Payback(this, combat);
     if (!new URLSearchParams(location.search).has('build')) this.touches.chosen = { touch: (m) => this.forms.touch(m as Move), follow: (m) => this.forms.follow(m as Move), has: (id) => this.forms.has(id) };
     this.heart = new Heart(this, combat);
     this.signs = new HeartFx(pipe, this);

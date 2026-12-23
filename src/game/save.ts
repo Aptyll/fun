@@ -1,6 +1,6 @@
 // Progress kept in this browser between visits. Each part of the game owns one named section and checks what it reads:
 // it may come from an older or newer version, or be damaged. Settings such as music do not belong here, so a new game leaves them alone.
-// Each hero has their own copy of every section; src/classes/who.ts names them.
+// Each hero has their own copy of every section except those in SHARED; src/classes/who.ts names them.
 // How to add a section, or change what one holds without losing anyone's progress: docs/SAVING.md
 
 import { type ClassId, own } from '../classes/who';
@@ -12,13 +12,17 @@ const BROKEN = 'fun.broken.'; // damaged text, set aside so it could be repaired
 const BEFORE = 'fun.before.'; // the section as another version of the game left it
 const PLAYING = 'fun.playing'; // which tab may write
 
+/** Sections all heroes share. Starting a new game with one of them leaves these alone. */
+const SHARED = ['pet'];
+
 type Kept = Record<string, unknown>;
 /** Step n turns what version n stored into what version n + 1 stores. Sections without a version count as version 0. */
 export type Steps = ((old: never) => unknown)[];
 
-const get = (key: string) => { try { return localStorage.getItem(key === PLAYING ? key : own(key)); } catch { return null; } };
-const put = (key: string, text: string) => { try { localStorage.setItem(key === PLAYING ? key : own(key), text); return true; } catch { return false; } };
-const drop = (key: string) => { try { localStorage.removeItem(own(key)); } catch { /* nothing stored */ } };
+const at = (key: string) => (key === PLAYING ? key : SHARED.some((s) => key.endsWith(`.${s}`)) ? `shared:${key}` : own(key));
+const get = (key: string) => { try { return localStorage.getItem(at(key)); } catch { return null; } };
+const put = (key: string, text: string) => { try { localStorage.setItem(at(key), text); return true; } catch { return false; } };
+const drop = (key: string) => { try { localStorage.removeItem(at(key)); } catch { /* nothing stored */ } };
 const plain = (o: unknown): o is Kept => typeof o === 'object' && o !== null && !Array.isArray(o);
 
 /** What each section held when it was read. Fields this version does not know are written back as they were. */

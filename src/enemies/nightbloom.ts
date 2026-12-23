@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
-import type { Hit } from '../game/combat';
+import type { Prey } from '../game/combat';
 import { floorAt } from '../game/ground';
 import type { Telegraph } from '../world/telegraph';
 import { Feet, type Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
 export const NIGHTBLOOM: Nature = {
-  kind: 'nightbloom', surface: 'petal', health: 105, damage: 21, radius: 0.65, height: 1.5, weight: 3.5, scale: 1.25, nimble: 5, turning: 4, menace: 0.42,
+  kind: 'nightbloom', surface: 'petal', health: 105, damage: 21, radius: 0.65, height: 1.5, weight: 3.5, scale: 1.25, nimble: 5, turning: 4, menace: 0.42, balance: { size: 4, opens: 1.9, gain: 1 },
 };
 
 const OPEN = 0.85, GAP = 1.05; // seconds to unfold, and between rings
@@ -24,7 +24,7 @@ export class Nightbloom extends Enemy {
   protected lasting = ['petal_1', 'petal_2', 'petal_3', 'petal_4', 'petal_5', 'petal_6'];
   private feet: Feet;
   private wait: number; private spin: number;
-  private left = 0; private next = 0; private rings: { warning: Telegraph; end: number; hit: boolean }[] = []; private firm = false; private brewed = false;
+  private left = 0; private next = 0; private rings: { warning: Telegraph; end: number; hit: Set<Prey> }[] = []; private brewed = false;
   // eased pose values
   private shut = 1; private sink = 1; private bright = 0; private pulse = 0; private step = 0;
 
@@ -41,16 +41,13 @@ export class Nightbloom extends Enemy {
 
   /** While its rings travel, others may take their turn. */
   get attacking() { return this.state === 'open' || this.state === 'snap'; }
-  private get bare() { return this.state === 'bloom' || this.state === 'snap' || this.state === 'reel' || (this.state === 'open' && this.age > OPEN * 0.5); }
+  private get bare() { return this.state === 'bloom' || this.state === 'snap' || this.state === 'stagger' || (this.state === 'open' && this.age > OPEN * 0.5); }
 
-  lets() { return this.asleep ? 1 : this.state === 'reel' ? 1.4 : this.bare ? 1.15 : 0.12; }
+  lets() { return this.asleep ? 1 : this.state === 'stagger' ? 1.4 : this.bare ? 1.15 : 0.12; }
 
-  /** Once per opening, a heavy blow stuns it and ends its rings. */
-  protected stagger(hit: Hit) {
-    if (!this.bare || this.firm || hit.power <= 1.4) return false;
-    this.firm = true;
-    return true;
-  }
+  /** Only while it is open can its balance break. That ends its rings. */
+  protected stagger() { return false; }
+  protected override get firm() { return !this.bare; }
 
   protected drop() { super.drop(); for (const r of this.rings) r.warning.cancel(); this.rings = []; }
 
@@ -72,7 +69,6 @@ export class Nightbloom extends Enemy {
         if (hero.down) { this.wait = 1; break; }
         if (this.wait < 0 && d < 6.6 && this.arena.turn(this, this.beats(d))) {
           this.left = this.rounds;
-          this.firm = false;
           this.go('open');
           this.brew(OPEN);
         }
@@ -86,7 +82,7 @@ export class Nightbloom extends Enemy {
         if (this.left && !this.brewed && this.next < BREW) { this.brew(this.next); this.voice.say('warn.nightbloom.ring'); }
         if (this.left && this.next <= 0) {
           this.left--; this.next = GAP; this.pulse = 1; this.warning = null; this.brewed = false;
-          this.rings.push({ warning: warnings.start({ shape: 'wave', radius: RING.radius, width: RING.width, from: RING.from }, this.pos, 0, RING.time), end: time + RING.time, hit: false });
+          this.rings.push({ warning: warnings.start({ shape: 'wave', radius: RING.radius, width: RING.width, from: RING.from }, this.pos, 0, RING.time), end: time + RING.time, hit: new Set() });
           this.arena.fx.burst(this.body.point('fx_pollen', Q), POLLEN, 0.35, this.pos.y);
           this.voice.say('enemy.nightbloom.ring');
         } else if (!this.left && this.next <= GAP - LINGER) {
@@ -103,9 +99,8 @@ export class Nightbloom extends Enemy {
           this.go('stalk');
         }
         break;
-      case 'stagger': this.go('reel'); break;
-      case 'reel':
-        if (this.age > 1.9) { this.wait = 1.6 + rnd(); this.go('stalk'); }
+      case 'stagger':
+        if (this.age > 0.6) { this.wait = 1.6 + rnd(); this.go('stalk'); }
         break;
     }
   }
@@ -126,18 +121,18 @@ export class Nightbloom extends Enemy {
 
   /** Rings hurt where they pass. A dodge goes through them. */
   private sweep() {
-    const { hero, fight, time } = this.arena;
-    for (const r of this.rings) if (!r.hit && Math.abs(hero.pos.y - this.pos.y) < 0.8 && r.warning.covers(hero.pos, 0) && !hero.safe) {
-      r.hit = true;
-      fight.strike(hero, { from: this, kind: 'ring', damage: this.damage * 0.3, push: 4, power: 1.1 });
+    const { prey, fight, time } = this.arena;
+    for (const r of this.rings) for (const p of prey) if (!r.hit.has(p) && Math.abs(p.pos.y - this.pos.y) < 0.8 && r.warning.covers(p.pos, 0) && !p.safe) {
+      r.hit.add(p);
+      fight.strike(p, { from: this, kind: 'ring', damage: this.damage * 0.3, push: 4, power: 1.1 });
     }
     this.rings = this.rings.filter((r) => time < r.end);
   }
 
   protected animate(dt: number) {
     const { body, state, age } = this, t = this.arena.time, seed = this.home.x + this.home.z * 2.1, asleep = state === 'asleep', v = Math.hypot(this.vel.x, this.vel.z);
-    const open = state === 'open' ? ease(0.1, OPEN, age) : state === 'bloom' || state === 'reel' ? 1 : state === 'snap' ? 1 + 0.22 * ease(0, SNAP * 0.7, age) - 1.22 * ease(SNAP - 0.08, SNAP, age) : 0;
-    const reel = state === 'reel' ? 1 - ease(1.5, 1.9, age) : 0, tense = state === 'snap' ? ease(0, SNAP, age) : 0;
+    const open = state === 'open' ? ease(0.1, OPEN, age) : state === 'bloom' || state === 'stagger' ? 1 : state === 'snap' ? 1 + 0.22 * ease(0, SNAP * 0.7, age) - 1.22 * ease(SNAP - 0.08, SNAP, age) : 0;
+    const reel = state === 'stagger' ? 1 - ease(0.25, 0.6, age) : 0, tense = state === 'snap' ? ease(0, SNAP, age) : 0;
     this.shut = damp(this.shut, 1 - open, state === 'snap' || state === 'stalk' ? 40 : 14, dt);
     this.sink = damp(this.sink, asleep ? 1 : state === 'bloom' || state === 'open' || state === 'snap' ? 0.35 : reel * 0.4, asleep ? 4 : 7, dt);
     this.pulse = damp(this.pulse, 0, 5, dt); this.step = damp(this.step, 0, 12, dt);

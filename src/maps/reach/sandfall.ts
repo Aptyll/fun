@@ -3,6 +3,7 @@ import { pebbles } from '../../world/probe';
 import { U } from '../../render/material';
 import type { Pipeline } from '../../render/pipeline';
 import type { Assets } from '../../world/assets';
+import { type Pieces } from '../../world/land';
 import { heightAt } from '../../world/layout';
 import { place } from '../../world/scatter';
 import { CRAGS, SPILLS } from './plan';
@@ -25,9 +26,9 @@ function lip(A: Assets, i: number, side: number): THREE.Vector3 | null {
 }
 
 /** Sand running off the rim and the far rocks in thin bright streams that never stop. */
-export function buildSandfalls(A: Assets, pipe: Pipeline): THREE.Mesh {
+export function* buildSandfalls(A: Assets, pipe: Pipeline): Pieces<THREE.Mesh> {
   const list: Spill[] = SPILLS.rim.map(([x, z, heading, w]) => ({ x, y: heightAt(x, z) - 0.25, z, heading, w: w * 1.5, drop: 34, out: 2.6 }));
-  for (const [i, side, w] of SPILLS.crags) { const p = lip(A, i, side); if (p) list.push({ x: p.x, y: p.y + 0.1, z: p.z + 0.2, heading: 0, w: w * 2.2, drop: 44, out: 1.5 }); }
+  for (const [i, side, w] of SPILLS.crags) { yield; const p = lip(A, i, side); if (p) list.push({ x: p.x, y: p.y + 0.1, z: p.z + 0.2, heading: 0, w: w * 2.2, drop: 44, out: 1.5 }); }
   const pos: number[] = [], q: number[] = [], idx: number[] = [], N = 20;
   list.forEach((f, k) => {
     for (const layer of [0, 1]) {

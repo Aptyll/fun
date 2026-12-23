@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
-import type { Combat } from '../game/combat';
+import type { Combat, Prey } from '../game/combat';
 import type { Hero } from '../hero/hero';
 import type { Pipeline } from '../render/pipeline';
 import type { CombatFx } from '../world/combatfx';
@@ -24,6 +24,7 @@ import { Lampwright } from './lampwright';
 import { Nightbloom } from './nightbloom';
 import { Padcroak } from './padcroak';
 import { Prismsnail } from './prismsnail';
+import { gather } from './prey';
 import { forget, reveal } from './reveal';
 import { Ruinbound } from './ruinbound';
 import { Rustling } from './rustling';
@@ -53,11 +54,13 @@ export interface Encounter {
 export interface Spot { kind: Kind; x: number; z: number; /** Stronger, with a power: this one, or any that suits it. */ elite?: boolean; power?: PowerName; noLoot?: boolean }
 
 const APART = 0.42; // seconds between two blows, long enough to dodge one and see the next
+const ASIDE = 9; // metres from the hero at which someone else's fight does not concern them
 const FORGET = 21; // metres from the fight at which enemies give up the chase
 const CLOSE = 20; // metres from where the hero starts: these fights must stand before the game begins
 const REST = 240; // seconds until a beaten fight fills again, once the hero is far away
 const PACK = 4; // from so many enemies on, a fight may bring forth an elite that is not planned
 const CHANCE = { first: 0.3, again: 0.65 }; // of that, on the first visit and when the place has filled again
+const SCARS = 0.5; // share of its wounds an enemy mends after the hero fell, so every try counts. It mends all of them when he runs
 const CLIMB = 2; // levels it can gain that way, so a long stay on one map does not run away
 
 interface Fight { plan: Encounter; level: number; /** Its level on the first visit. */ first: number; wave: number; waves: Enemy[][]; on: boolean; since: number; done: number; /** `company` when it woke. */ company: number }
@@ -65,6 +68,7 @@ interface Fight { plan: Encounter; level: number; /** Its level on the first vis
 /** All enemies of the current map: places them, wakes them in waves and shares out turns to attack. */
 export class Enemies {
   private fights: Fight[] = [];
+  private readonly prey: Prey[] = []; // everyone who can be hurt now, the hero first
   /** Fights further off, whose models still have to come. See `follow`. */
   private waiting: { plan: Encounter; level: number }[] = [];
   private shown = true;
@@ -77,7 +81,8 @@ export class Enemies {
   luck: () => number = Math.random;
   private arena: Arena;
   private lastTurn = 0;
-  private due: { by: Enemy; at: number; flies: boolean }[] = []; // blows on their way
+  private due: { by: Enemy; on: Prey; at: number; flies: boolean }[] = []; // blows on their way
+  private fell = false; // the hero is down, or being carried back
   /** 0 when nobody hunts the hero, towards 1 for a pack or a big enemy up close. */
   heat = 0;
   /** How many are with the player. A fight goes by this from the moment it wakes. */
@@ -90,20 +95,26 @@ export class Enemies {
 
   constructor(pipe: Pipeline, private scene: THREE.Object3D, glow: THREE.Object3D, private hero: Hero, fight: Combat, fx: CombatFx, warnings: Telegraphs, camera: THREE.Camera) {
     const own = this;
-    this.hazards = new Hazards(pipe, glow, fight, fx, warnings, hero);
+    this.prey.push(hero);
+    this.hazards = new Hazards(pipe, glow, fight, fx, warnings, this.prey);
     this.beams = new Beams(pipe, glow);
     this.gusts = new Gusts(pipe, glow);
     this.shelter = new Shelter(pipe, glow);
     this.bars = new Bars(glow);
-    this.light = new EliteFx(pipe, glow, fight, hero);
+    this.light = new EliteFx(pipe, glow, fight, this.prey);
     this.names = new Names(camera);
     this.arena = {
-      hero, fight, fx, warnings, hazards: this.hazards, beams: this.beams, gusts: this.gusts, shelter: this.shelter, rnd: rng(4711), time: 0,
+      hero, prey: this.prey, fight, fx, warnings, hazards: this.hazards, beams: this.beams, gusts: this.gusts, shelter: this.shelter, rnd: rng(4711), time: 0,
       get crowd() { return own.standing; },
       turn: (e, lands, flies) => this.turn(e, lands, flies),
       join: (e, beside) => { this.add(e); const f = this.fights.find((f) => f.waves.some((w) => w.includes(beside))); if (f) { e.brace(f.company); f.waves.find((w) => w.includes(beside))!.push(e); } },
     };
-    fight.on('revive', () => { this.hazards.clear(); this.light.clear(); for (const f of this.fights) this.rest(f); });
+    fight.on('death', (h) => { if (h.target === hero) this.fell = true; });
+    fight.on('revive', () => {
+      this.hazards.clear(); this.light.clear();
+      for (const f of this.fights) { this.rest(f); f.done = this.arena.time; } // what was cleared stays clear on the way back
+      this.fell = false;
+    });
   }
 
   /** Downloads the models a map's fights need. */
@@ -141,6 +152,9 @@ export class Enemies {
     return true;
   }
 
+  /** Those who are up and after somebody. */
+  get awake() { return this.standing.filter((e) => e.hunting); }
+
   /** Scenes hide everyone for a while. */
   show(on: boolean) { this.shown = on; for (const e of this.all) e.body.root.visible = on; }
 
@@ -167,7 +181,7 @@ export class Enemies {
   spawn(kind: Kind, x: number, z: number, rank: Rank = { level: 1, elite: false }, noLoot = false): Enemy {
     const e = new KINDS[kind](this.models[kind]!, this.arena, x, z, this.arena.rnd() * Math.PI * 2, rank);
     e.noLoot = noLoot;
-    if (rank.power) this.powers.push((e.power = grant(rank.power, e, this.arena, this.light)));
+    if (rank.power) this.powers.push((e.power = grant(rank.power, e, e.arena, this.light)));
     this.add(e);
     return e;
   }
@@ -192,16 +206,21 @@ export class Enemies {
     this.arena.fight.add(e);
   }
 
+  /** Busy with someone who is not with the hero, and away from both: that fight has no part in the hero's. */
+  private aside(e: Enemy) { return e.target.side === 'ally' && !e.target.company && Math.hypot(e.pos.x - this.hero.pos.x, e.pos.z - this.hero.pos.z) > ASIDE; }
+
   /** At most a few attack at once, and their blows land apart, so every warning can be read and dodged. */
   private turn(e: Enemy, lands: readonly number[] = [0.8], flies = false) {
+    if (this.aside(e)) return true;
     const { time } = this.arena;
     if (e.dazzled) return false;
     this.due = this.due.filter((b) => b.at > time && (b.flies || (b.by.attacking && !b.by.health.dead)));
     if (lands.some((s) => this.due.some((b) => Math.abs(b.at - time - s) < APART))) return false;
-    const busy = this.standing.filter((o) => o !== e && o.attacking).length, awake = this.standing.filter((o) => o.hunting).length;
-    if (busy >= 1 + Math.floor(awake / DIFFICULTY.crowd) || time - this.lastTurn < 0.2) return false;
+    // a party draws one more at once, but never more at the hero than there would be alone
+    const others = this.standing.filter((o) => o !== e && o.attacking && !this.aside(o)), most = 1 + Math.floor(this.standing.filter((o) => o.hunting).length / DIFFICULTY.crowd);
+    if (others.length >= most + (this.company > 1 ? 1 : 0) || (e.target === this.hero && others.filter((o) => o.target === e.target).length >= most) || time - this.lastTurn < 0.2) return false;
     this.lastTurn = time;
-    for (const s of lands) this.due.push({ by: e, at: time + s, flies });
+    for (const s of lands) this.due.push({ by: e, on: e.target, at: time + s, flies });
     return true;
   }
 
@@ -215,7 +234,7 @@ export class Enemies {
   }
 
   /** The hero got away or fell: whoever still stands goes home. Beaten enemies stay beaten. */
-  private rest(f: Fight) { f.on = false; for (const e of f.waves.flat()) { this.stands(e, true); e.calm(); } }
+  private rest(f: Fight) { f.on = false; for (const e of f.waves.flat()) { this.stands(e, true); e.calm(this.fell ? SCARS : 1); } }
 
   /** Whether a sleeper can be struck. Those awake decide for themselves. */
   private stands(e: Enemy, yes: boolean) { if (e.asleep && !e.health.dead) yes ? this.arena.fight.fighters.add(e) : this.arena.fight.fighters.delete(e); }
@@ -245,6 +264,7 @@ export class Enemies {
 
   update(dt: number, t: number) {
     this.arena.time = t;
+    gather(this.hero, this.arena.fight, this.prey);
     for (const f of [...this.fights]) this.direct(f);
     const { pos } = this.hero;
     for (const e of this.all) { // far sleepers cost nothing

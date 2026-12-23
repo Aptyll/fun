@@ -50,4 +50,29 @@ export default {
     counter.market();
     for (const i of [...gear.stock.items]) { gear.gain(100); const had = gear.embers; gear.buy(i, { magic: 15, rare: 40 }[i.rarity], gear.stock.items); gear.melt(i); if (gear.embers >= had) return i.rarity + ' pays'; }
   }),
+  'the smith and the trader come home with the light, and the camera sees them wherever they are': async () => {
+    const home = places.world.map.id, { quests, THREE, villagers: { folkOf } } = fun, names = () => quests.folk.map((f) => f.def.name);
+    await fun.travel('hearthwick');
+    try {
+      const { world } = places, step = () => quests.update(1 / 30, 1);
+      step();
+      if (names().join() !== 'Nell') return `In the dark village are: ${names()}`;
+      world.village.settle(); step();
+      quests.leave(); quests.enter(world); step(); // as on a later visit, when everybody is at work
+      const { people, lives } = folkOf(world);
+      if (names().length !== 12) return `Home are: ${names()}`;
+      if (quests.talk.people.map((s) => s.who.def.name).join() !== 'Orla,Pim') return 'The shops are not open';
+      await Promise.all([people.orla.arrive(), people.pim.arrive()]);
+      world.solid.updateMatrixWorld(true);
+      // from a head up along the camera's line of sight nothing solid may be in the way
+      const ray = new THREE.Raycaster(), up = new THREE.Vector3(0, 1.07, 1).normalize();
+      for (const id of ['orla', 'pim']) for (let i = 0; i < lives[id].day.length; i++) {
+        const f = people[id];
+        lives[id].settle(i); step(); world.solid.updateMatrixWorld(true);
+        ray.set(new THREE.Vector3(f.pos.x, f.pos.y + f.def.height * 0.85 - f.sunk, f.pos.z), up); ray.near = 0.9; ray.far = 12;
+        const others = []; world.solid.traverseVisible((o) => { if (o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh && !f.root.getObjectById(o.id)) others.push(o); });
+        if (ray.intersectObjects(others, false).length) return `${f.def.name} is hidden from the camera at chore ${i}`;
+      }
+    } finally { await fun.travel(home); }
+  },
 };

@@ -109,7 +109,7 @@ def crackle(seconds, count, lo, hi, seed):
     return y / np.abs(y).max()
 
 
-NOTE = dict(celesta=72, church_bell=67, tubular_bell=72, crotales=96, harp=72, hand_bell=72, kalimba=72, glockenspiel=84, pizzicato=72, music_box=84, wine_glass=79, vibraphone=65, marimba=72, steel_drum=72, upright_bass=50, nylon_guitar=57, handpan=57, felt_piano=72, warm_keys=60)
+NOTE = dict(celesta=72, church_bell=67, tubular_bell=72, crotales=96, harp=72, hand_bell=72, kalimba=72, glockenspiel=84, pizzicato=72, music_box=84, wine_glass=79, vibraphone=65, marimba=72, steel_drum=72, upright_bass=50, nylon_guitar=57, handpan=57, felt_piano=72, warm_keys=60, singing_bowl=57)
 
 
 @lru_cache(None)
