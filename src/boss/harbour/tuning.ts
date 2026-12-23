@@ -44,9 +44,9 @@ export type MoveName = 'cast' | 'whirl' | 'pinch' | 'stamp' | 'gale' | 'devils';
 /** What it may do in each part, how often (weights), how fast it plays, and the rest between moves in seconds. */
 export const PLAN: { moves: Partial<Record<MoveName, number>>; speed: number; rest: number; /** Seconds between gales. */ gale: number;
   /** Anchor throws in a row. */ casts: number; /** Turns of the anchor: out, in, out. */ turns: number; devils: number }[] = [
-  { moves: { cast: 4, whirl: 2, pinch: 3 }, speed: 1, rest: 0.8, gale: Infinity, casts: 1, turns: 1, devils: 0 },
-  { moves: { cast: 4, whirl: 2, pinch: 2, devils: 1 }, speed: 1.08, rest: 0.7, gale: 15, casts: 1, turns: 2, devils: 4 },
-  { moves: { cast: 4, whirl: 3, pinch: 2, devils: 2 }, speed: 1.18, rest: 0.5, gale: 14, casts: 2, turns: 3, devils: 6 },
+  { moves: { cast: 4, whirl: 2, pinch: 3 }, speed: 1.06, rest: 0.55, gale: Infinity, casts: 1, turns: 1, devils: 0 },
+  { moves: { cast: 4, whirl: 2, pinch: 2, devils: 1 }, speed: 1.15, rest: 0.45, gale: 15, casts: 1, turns: 2, devils: 4 },
+  { moves: { cast: 4, whirl: 3, pinch: 2, devils: 2 }, speed: 1.25, rest: 0.32, gale: 14, casts: 2, turns: 3, devils: 6 },
 ];
 /** Seconds its chain stays caught on a post. The post is torn out afterwards, but the last one always holds. */
 export const CAUGHT = 4.6;
