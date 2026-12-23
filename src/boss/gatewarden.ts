@@ -49,7 +49,7 @@ export class Gatewarden extends Boss<ClipName> {
   private spot: { x: number; z: number; heading: number } | null = null;
   private gone = false;
   private told = false; // about the wick, in the scene of its freeing
-  private falls = 0; private counted = false; private wakes = 0; private lost = false;
+  private lost = false;
   /** The wick of the village lamp goes to the hero, as a small warm light from its furnace. */
   handOver() {
     this.told = true;
@@ -301,9 +301,9 @@ export class Gatewarden extends Boss<ClipName> {
 
   /** `met`: it is on its feet already and has said its piece. */
   wake(met = false) {
-    this.state = 'wake'; this.counted = false;
+    this.state = 'wake';
     this.tell('start');
-    const { start, again } = LINES, line = this.falls ? again[this.wakes++ % again.length] : start[0];
+    const line = this.greeting(LINES);
     this.after(1.0, () => { this.bar.show(true); if (!met) this.bar.say(line, this.time); });
     this.play('wake', { cues: [[BLOW.pound, () => { this.thud(this.at(-1.85, 1.0), 2.2, 1.7); this.tell('blow', 'pound', this.at(-1.85, 1)); }]], then: () => { this.state = 'ready'; this.rest = 0.3; } });
     if (met) { this.act!.t = 0.95; this.act!.end += 1.5; } // stands a moment longer, until the player has the hero back
@@ -495,7 +495,7 @@ export class Gatewarden extends Boss<ClipName> {
     }
     if (this.fighting) {
       this.away = Math.hypot(hero.pos.x - arena.x, hero.pos.z - arena.z) > PLACE.leash || hero.health.dead ? this.away + dt : 0;
-      if (hero.health.dead && !this.counted) { this.counted = true; this.bar.say(LINES.fell[Math.min(this.falls++, LINES.fell.length - 1)], this.time, 5); }
+      this.remark(LINES.fell);
       if (this.away > 1.2) this.leave();
     }
     this.spread(DAMAGE.wave);

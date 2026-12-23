@@ -16,8 +16,8 @@ export const LINES = {
     stand: 'I will hold it still.',
   },
   under: 'It was told to wait',
-  /** When it wakes without the scene, one after another. The first is for a hero it has not turned back. */
-  start: ['No one passes. It is not safe.'],
+  /** When it wakes without the scene. `again` is for a hero it has turned back, one after another. */
+  start: 'No one passes. It is not safe.',
   again: ['Turn around, traveller. Please.', 'I do not want to count you again.', 'You knock louder than they did.'],
   phase2: 'They knocked all night. I kept it shut.',
   phase3: 'Why did he never come back?',

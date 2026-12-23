@@ -38,3 +38,7 @@ Its sounds are made in `tools/sounds/harbour.py` and connected in `src/boss/soun
 
   In level 3 magic gear it won 6 of 6 at skill 1, in about 170 s, hit only by whirlwinds. At skill 0.75 it won 3 of 7, and lost the last three with 20, 20 and 1% of the boss left.
   In level 3 rare gear it won 3 of 3 at 0.75, in about 70 s. So every blow can be dodged, and a player who misses one in four falls more often than not. Few runs, so read them as rough.
+
+## What it says
+The people of Sailrest fled the mist in one of its ships, the wind took it, and the rope broke. Lines are `LINES` in `tuning.ts`; the first meeting and its freeing are scenes,
+each once per saved game, in `src/boss/story/harbour.ts`. How that works: docs/BOSS.md.
