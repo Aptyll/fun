@@ -166,12 +166,14 @@ sounds.play('break.wood', { at: crate.pos });   // also gain (dB), pitch (semito
 ```
 
 Blows between fighters, swings, footsteps, loot and screens already have theirs. A map says what its ground sounds like with `footing`, such as
-`{ open: 'snow', path: 'stone' }`. To change or add a sound, edit `tools/sounds/recipes.py`, then:
+`{ open: 'snow', path: 'stone' }`. An enemy's
+sounds follow its states: `src/audio/foes.ts` lists them, and each enemy's file loads only with a map that has it. To change or add a sound, edit `tools/sounds/recipes.py`, or
+`tools/sounds/foes.py` for an enemy, then:
 
 ```sh
 pip install numpy scipy                # and ffmpeg
 tools/sounds/fetch_samples.sh          # recordings, kept outside the repository
-python3 tools/sounds/build.py          # writes src/audio/bank/effects.mp3 and effects.json
+python3 tools/sounds/build.py          # writes src/audio/bank; add `foes` or `effects` to do only half
 ```
 
 They are layered from earshot by Leon Lin (MIT, partly from public domain recordings) and sounds by Kenney (CC0), plus synthesised weight and air.
