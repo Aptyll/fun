@@ -4,6 +4,7 @@ import { buttonName, drawButton, familyInUse, nameOf } from '../input/hints';
 import type { Action, Input } from '../input/input';
 import { BTN } from '../input/pad';
 import { type Choice, choiceRow, wire } from './choices';
+import { item } from './dom';
 import { panel } from './panel';
 
 /** One line of the screen: places that can be changed, or fixed text. */
@@ -92,10 +93,7 @@ export function controlsScreen(input: Input) {
     if (b) draw();
   }
 
-  const reset = document.createElement('button');
-  reset.className = 'ui-item';
-  reset.textContent = 'Reset controls';
-  reset.onclick = () => { stop(); if (pad) { buttons.reset(); set('swapSticks', false); } else { keys.reset(); set('moveWith', 'keyboard'); } draw(); note.textContent = 'Everything is back to how it was at first.'; back.focus(); };
+  const reset = item('Reset controls', () => { stop(); if (pad) { buttons.reset(); set('swapSticks', false); } else { keys.reset(); set('moveWith', 'keyboard'); } draw(); note.textContent = 'Everything is back to how it was at first.'; back.focus(); });
   back.before(reset);
   draw();
   calm();

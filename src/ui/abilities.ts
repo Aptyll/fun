@@ -1,5 +1,7 @@
 import { sounds } from '../audio/sounds';
 import type { Forms } from '../hero/forms';
+import { addStyle } from './dom';
+import { box } from './panel';
 import { busy, close, isOpen, open } from './screens';
 
 const CSS = `
@@ -24,21 +26,14 @@ body:has(#newability.on) #hint { opacity: 0 !important; } /* both use the same l
 
 /** The screen where the player gives each ability one of its two forms, and the line that says a choice is waiting. */
 export class AbilityScreen {
-  private root = document.createElement('section');
+  private root: HTMLElement;
   private note = document.createElement('div');
   private line = '';
 
   constructor(private forms: Forms) {
-    const style = document.createElement('style');
-    style.textContent = CSS;
-    document.head.append(style);
-    const { root, note } = this;
-    root.dataset.screen = 'abilities';
-    root.className = 'ui-dim';
-    root.setAttribute('aria-label', 'Abilities');
-    root.innerHTML = `<div class="ui-panel"><h2 class="ui-heading">Abilities</h2><div class="state"><div class="words" role="status"></div><div class="way"></div></div>
-      <div class="ways">${forms.list.map((a) => `<h3 data-row="${a.move}" data-move="${a.move}">${a.name}</h3><div class="ui-choices" data-row="${a.move}" role="group" aria-label="${a.name}">${a.forms.map((f) => `<button class="ui-item" data-form="${f.id}"><b>${f.name}</b><span>${f.does}</span></button>`).join('')}</div>`).join('')}</div>
-      <div class="ui-list"><button class="ui-item" data-back>Back</button></div></div>`;
+    addStyle(CSS);
+    const root = this.root = box('abilities', 'Abilities', `<div class="state"><div class="words" role="status"></div><div class="way"></div></div>
+      <div class="ways">${forms.list.map((a) => `<h3 data-row="${a.move}" data-move="${a.move}">${a.name}</h3><div class="ui-choices" data-row="${a.move}" role="group" aria-label="${a.name}">${a.forms.map((f) => `<button class="ui-item" data-form="${f.id}"><b>${f.name}</b><span>${f.does}</span></button>`).join('')}</div>`).join('')}</div>`), { note } = this;
     root.querySelector<HTMLElement>('[data-back]')!.onclick = () => close(root);
     for (const a of forms.list) for (const f of a.forms) root.querySelector<HTMLElement>(`[data-form="${f.id}"]`)!.onclick = () => { if (!forms.pick(f.id)) sounds.play('ui.deny'); };
     note.id = 'newability';
