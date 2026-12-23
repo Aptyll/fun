@@ -48,9 +48,7 @@ def hale():
     K = v.at("shinR")
     v.by(aim(sheet(lambda a, b: V(((a - 0.5) * 0.085, (b - 0.5) * 0.10, -0.012 * (2 * a - 1) ** 2)), 4, 4, "denim", 0.008), K + V((0, -0.094, 0.02)), V((0, -1, 0))), v.leg("R"))
     belt(v, B, 1.065, 0.046, "straw", 0.014, None)
-    # a rolled kerchief round his brow, a pencil behind the ear
-    ring = lambda p: (lambda q: np.hypot((np.hypot(q[:, 0] / 0.322, q[:, 1] / 0.388) - 1) * 0.35, q[:, 2] - 0.20 * q[:, 1]) - 0.040 - 0.006 * np.sin(np.arctan2(q[:, 0], q[:, 1]) * 9 + q[:, 2] * 60))(p - (0, 0.045, 0.262))
-    onhead(v, ring, (-0.46, -0.46, 0.08), (0.46, 0.56, 0.44), "berry", 900)
+    # a pencil behind the ear
     v.by(xf(tube([V((0, -0.065, 0)), V((0, 0.060, 0))], 0.006, "wood", 6), v.C + V((-0.360, -0.02, 0.10)) * v.h, (14, 0, -4)), "head")
     # the frame: two ash poles bent forward over his head, and the lanterns of whoever walks behind him
     P = lambda s, y, z: V((s, y, z))
