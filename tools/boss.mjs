@@ -32,7 +32,6 @@ const data = await page.evaluate(async ({ move, part, times, zoom, w, h, hx, hz 
   const g = sheet.getContext('2d'), start = t;
   for (const [i, s] of times.entries()) {
     tick(Math.max(0, Math.round((start + s - t) / dt)));
-    if (s === 1.12 && move === 'slam') { const p = b.body.point('hammer', 0, -0.42, 0).sub(b.pos), s = Math.sin(b.heading), c = Math.cos(b.heading); console.warn('hammer side', (c * p.x - s * p.z).toFixed(2), 'ahead', (s * p.x + c * p.z).toFixed(2), 'up', p.y.toFixed(2)); }
     f.frame((hero.pos.x + b.pos.x) / 2, (hero.pos.z + b.pos.z) / 2 - 0.8, zoom, t);
     g.drawImage(document.querySelector('#view'), (i % cols) * w, Math.floor(i / cols) * h, w, h);
   }
