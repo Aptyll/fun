@@ -465,7 +465,7 @@ async function start() {
   } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
-  if (preview) help.say('Plays by itself. Take over any time: click to walk or attack, 5 drops one of each rarity.');
+  if (preview) help.say('Plays by itself. Take over any time: WASD to walk, click to attack, 5 drops one of each rarity.');
   // --- story scenes
   let title: Title | null = null;
   const playEnding = async (remember = true) => {
