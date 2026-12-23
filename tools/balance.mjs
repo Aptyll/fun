@@ -6,6 +6,7 @@
 //   --walk=4: a later walk along the road (src/game/walk.ts), with its roaming packs, a hero of the level docs/LEVELS.md expects there, and gear from the maps before.
 //   --set: other numbers for src/game/difficulty.ts.
 //   --try: a module whose default export (plans, enemy?) changes the plans, and every enemy as it is placed, to test numbers before writing them into the game.
+//   --party=2: that many adventurers come along (three at most). The player does not help them up, they rise when the fight is over.
 //   --damage and --health are bonuses as gear would give them (0.2 is +20%).
 // With gear in the game, drops and upgrades are the start of the next fight's strength: hits x and lasts x compare damage and staying power with a hero without gear.
 // The players are guesses (PLAYERS below), not measurements of people. Compare runs with each other rather than trusting one number.
@@ -41,6 +42,7 @@ const open = async () => {
   if (change) await page.evaluate((c) => { window.change = (0, eval)(`(${c})`); window.change(places.world.map.encounters); }, change);
   await page.evaluate((set) => Object.assign(fun.difficulty, set), Object.fromEntries((flags.set ?? '').split(',').filter(Boolean).map((v) => v.split(':')).map(([k, v]) => [k, +v])));
   await page.evaluate((n) => { fun.walk.start(n); }, walk);
+  await page.evaluate((n) => { window.COMPANY = n; }, +(flags.party ?? 0));
   await page.evaluate(install);
   return page;
 };
@@ -248,6 +250,7 @@ function install() {
     hero.update(dt, t, want);
     enemies.update(dt, t);
     boss.now?.update(dt, t);
+    if (COMPANY) { fun.adventurers.update(dt, t); fun.together.update(dt); }
     loot?.update(dt, t);
     return dt;
   }
@@ -267,6 +270,14 @@ function install() {
     fight.hold = fight.slow = 0;
     hero.place(map.spawn.x, map.spawn.z, map.spawn.heading);
     hero.health.heal(1e9);
+    if (COMPANY) {
+      const { party, adventurers } = fun;
+      adventurers.p.lit = () => false; // nobody else comes by
+      for (const m of [...party.members]) party.dismiss(m);
+      party.gather(['wren', 'bram', 'pip'].slice(0, COMPANY).map((id) => { const a = adventurers.find(id); a.grow(hero.forms.level); return a.member; }));
+      await adventurers.enter(map); // where they join the hero, on every map
+      if (party.members.length !== COMPANY) throw new Error(`${party.members.length} came along`);
+    }
     const you = player(P), done = [], all = { seconds: 0, waited: 0 };
     for (const index of order) {
       if (done.reduce((n, f) => n + f.falls, 0) > 14) break; // they gave up

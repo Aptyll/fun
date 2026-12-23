@@ -204,7 +204,7 @@ export class Hero implements Fighter {
     const sheets = Object.fromEntries(Object.keys(tune).map((name) => [name, sheet(name, A.hero.geo[name], steel, A.rig.cloth[name])]));
     for (const { cloth } of Object.values(sheets)) this.root.add(cloth.mesh);
     this.worn = new Worn(pipe, this.root, this.rig, { plates, sheets }, { body: skinned, sheet, treat: (m) => { struckFlash(m, this.struck); } });
-    this.silhouette = new Silhouette([body, this.sword, sheets.cape.cloth.mesh]);
+    this.silhouette = new Silhouette(this.root, [body, this.sword, sheets.cape.cloth.mesh]);
     this.root.add(this.silhouette.group);
     this.trail = new SwordTrail(pipe);
     this.fire = new SpiritFire(pipe);

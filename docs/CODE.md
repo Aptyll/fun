@@ -66,7 +66,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/hero/worn.ts` | Cloak, mail and belt charm on the hero's body: `hero.worn.wear('cloak', 'cloak-rare')`. Each look is its own small file, fetched when first worn |
 | `src/input/` | Named actions fed by any device: `input.ts` is what the game reads, `desktop.ts` (keyboard and mouse) and `gamepad.ts` report to it. `bindings.ts` says which key does what, and remembers the player's changes |
 | `src/hero/energy.ts` | What abilities cost, and how energy comes back |
-| `src/hero/silhouette.ts` | The hero's ember-edged shape, shown through a big enemy or boss that stands between him and the camera |
+| `src/hero/silhouette.ts` | Keeps the hero easy to find in a fight: the pale line around him while anybody hunts him, and his ember-edged shape where a big enemy or boss hides him |
 | `src/input/gamepad.ts` | Controllers: sticks and buttons (`pad.ts`), moving through screens marked `data-screen` (`padmenu.ts`), vibration (`rumble.ts`), and `<button-hint for="attack">` labels plus the button layout (`hints.ts`) |
 
 ## Fights and bosses
