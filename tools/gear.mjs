@@ -1,12 +1,8 @@
 // Pictures of the gear screen with a full bag, saved to shots/gear-<name>.jpg.
 // Usage: node tools/gear.mjs [--size=1600x900] [--text=1.5] [--marks=1] [name ...]   (needs playwright and a running `npm run dev`)
-import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const names = process.argv.slice(2).filter((a) => !a.startsWith('--')), out = flags.out ?? 'shots';
-const [width, height] = (flags.size ?? '1600x900').split('x').map(Number);
-mkdirSync(out, { recursive: true });
+import { flags, names, openBrowser, openGame, size } from './lib/game.mjs';
+const out = flags.out ?? 'shots';
+const { width, height } = size('1600x900');
 
 /** What to press after the screen opened. */
 const VIEWS = {
@@ -19,14 +15,9 @@ const VIEWS = {
   rework: ['right:.worn .slot >> nth=1', 'hover:.bench button >> nth=2'],
   clear: ['click:.tools button >> nth=1'],
 };
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width, height } });
+const browser = await openBrowser();
+const page = await openGame(browser, 'still', { width, height, before: (page) => (flags.text || flags.marks) && page.addInitScript((s) => localStorage.setItem('fun.settings', s), JSON.stringify({ textSize: +(flags.text ?? 1), marks: !!flags.marks })) });
 page.setDefaultTimeout(8000);
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-if (flags.text || flags.marks) await page.addInitScript((s) => localStorage.setItem('fun.settings', s), JSON.stringify({ textSize: +(flags.text ?? 1), marks: !!flags.marks }));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`, { timeout: 60000 });
-await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
 for (const n of names.length ? names : Object.keys(VIEWS)) {
   await page.evaluate(async () => {
     const { hero, loot, pipe } = fun, { gear, screen } = loot, { makeItem, makePiece } = await import('/src/loot/items.ts');
