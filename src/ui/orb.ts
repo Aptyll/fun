@@ -51,6 +51,7 @@ export class Orb {
   private flash = 0;
   private fog: CanvasPattern | null | undefined;
   private empty = document.createElement('canvas'); private glass = document.createElement('canvas'); // what never changes behind and in front of the liquid, drawn once per size
+  private drawn: [t: number, heat: number] = [0, 0];
   private due = 0;         // seconds until the next drawing
 
   /** `r`: radius in CSS pixels at full size. */
@@ -66,6 +67,7 @@ export class Orb {
     for (const c of [this.view, this.empty, this.glass]) c.width = c.height = S;
     this.blow(S);
     this.due = 0;
+    if (!Number.isNaN(this.shown)) this.draw(...this.drawn); // behind a menu nothing else would fill it again
   }
 
   /** Paints the empty ball and the glass in front. */
@@ -115,6 +117,7 @@ export class Orb {
   }
 
   private draw(t: number, heat: number) {
+    this.drawn = [t, heat];
     const { g, liquid: L } = this, S = this.view.width, r = S / 2, still = settings.calm;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, S, S);
