@@ -26,6 +26,7 @@ export default {
     talk.task(task());
     tell();
     same('first page', words() + texts(), 'One.Continue');
+    if (!document.activeElement?.matches('#converse .reply')) wrong.push('the first answer is not selected when it opens');
     if (!input.paused) wrong.push('the hero can walk away in the middle of it');
     key('KeyT');
     same('answers', `${words()}${texts()}`, 'Two.Why?|Yes.|Bye.');
@@ -68,6 +69,26 @@ export default {
     press(); press(); press(); if (heard !== 1 || talk.with) wrong.push(`the last line was heard ${heard} times`);
     talk.clear();
     await wait(0);
+    return wrong.join('; ');
+  },
+  'a pause moves on by itself, and a call from afar comes once': async () => {
+    const { talk, input, who, key, words, wait } = window.tryTalk(), wrong = [], { danger } = talk, bubble = () => document.querySelector('#talk.on.call')?.textContent ?? '';
+    const story = { start: 'a', parts: { a: { say: ['One.', { pause: 0.4, face: 'sad' }, 'Two.', 'Three.'] } } };
+    talk.converse(who, story); key('KeyT'); if (words() !== '') wrong.push(`words in the pause: "${words()}"`);
+    await wait(480); if (words() !== 'Two.') wrong.push(`after the pause: "${words()}"`);
+    key('KeyT'); if (words() !== 'Two.') wrong.push('a key meant for the pause turned the next page');
+    await wait(300); key('KeyT'); if (words() !== 'Three.') wrong.push(`then: "${words()}"`);
+    key('Escape');
+    talk.converse(who, story); key('KeyT'); key('KeyT'); if (words() !== 'Two.') wrong.push('a key does not skip the pause');
+    key('Escape'); await wait(450); if (talk.with) wrong.push('the pause outlives the talk');
+    talk.clear();
+    const remember = `try.called${Math.random()}`;
+    talk.add({ who, news: () => false, begin: () => ({ lines: ['Hm.'] }), calls: { line: 'You there!', remember } });
+    talk.danger = () => true; talk.update(0); if (bubble()) wrong.push('called into a fight');
+    talk.danger = () => false; talk.update(0); if (!bubble().includes('You there!')) wrong.push('no call');
+    talk.update(60); talk.update(0); if (bubble()) wrong.push('called twice');
+    if (input.paused) wrong.push('the call stops the hero');
+    talk.danger = danger; talk.clear();
     return wrong.join('; ');
   },
   'a controller answers and leaves': async () => {

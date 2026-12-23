@@ -5,6 +5,8 @@
 export const DIFFICULTY = {
   /** Damage of every enemy and of both bosses is multiplied by these. */
   harm: 1.4, bossHarm: 1.8,
+  /** The most one blow of a boss may take, as a share of the hero's full health, so that a healthy hero with unlucky gear is never felled at once. */
+  most: 0.7,
   /** How fast enemies are ready to attack again, and how fast bosses are between two moves. 1.3 waits a quarter less. */
   tempo: 1.35, bossTempo: 1.3,
   /** One of them may attack at any time, and one more for every so many that are awake. Their blows still land apart, see `turn` in enemies.ts. */

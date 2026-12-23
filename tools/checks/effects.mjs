@@ -26,7 +26,7 @@ export default {
     let t = 12000;
     const run = (seconds) => { let most = 0; for (let i = 0; i < seconds * 60; i++) { t += 1 / 60; combat.update(1 / 60, t); hero.update(1 / 60, t, still); most = Math.max(most, seen()); } return most; };
     for (const a of hero.forms.list) for (const f of a.forms) {
-      hero.forms.fill({ earned: 1e9 }); hero.forms.pick(f.id); hero.forms.lit = () => 4;
+      hero.forms.fill({ earned: 1e9 }); hero.forms.take(a.role, f.id); hero.forms.lit = () => 4;
       hero.place(spawn.x, spawn.z, 0); run(0.1);
       const before = combat.nextSprite;
       hero.act(a.move, 0, 3);

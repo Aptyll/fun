@@ -50,6 +50,6 @@ export const WAY_ABILITIES: AbilityInfo[] = [
   { move: 'roll', role: 'dodge', name: 'Dodge', short: 'dodge', icon: 'wayfinder-dodge',
     does: 'Out of the way. Blows pass through you at first.', forms: [
     { id: 'parting', name: 'Parting shot', does: 'Looses an arrow at the nearest enemy as you roll.' },
-    { id: 'escape', name: 'Narrow escape', does: 'Dodge a blow, and your abilities return three seconds sooner.' },
+    { id: 'escape', name: 'Narrow escape', does: 'Dodge a blow and your abilities return sooner.' },
   ] },
 ];

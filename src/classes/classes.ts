@@ -48,7 +48,7 @@ export interface HeroClass {
   model: string;
   /** Where it differs from HERO_BASE in src/game/stats.ts. */
   base: Partial<StatTable>;
-  /** One ability for each role, in the order of the keys, and the dodge last. */
+  /** One or two abilities for each role, in the order of the keys, and the dodge last. Of two, the first is there from the start and the other is learned (src/game/levels.ts). */
   abilities: AbilityInfo[];
   /** How it fights with what it starts with (src/hero/styles.ts). Left out: like a greatsword. */
   style?: StyleName;
@@ -71,4 +71,7 @@ export const choices = () => CLASS_IDS.map((id) => CLASSES[id]).filter((c) => c.
 /** What kind of ability a move is, or undefined for plain blows. Gear asks this instead of naming moves, so it works for every class. */
 export const roleOf = (move: string): Role | undefined => CLASS.abilities.find((a) => a.move === move)?.role;
 /** What the player calls the ability in that role, for the words on an item: "spin". */
-export const called = (role: Role) => CLASS.abilities.find((a) => a.role === role)!.short;
+export const called = (role: Role) => onKeys.find((a) => a.role === role)!.short;
+let onKeys: readonly AbilityInfo[] = CLASS.abilities;
+/** Tells the words which abilities the player has on the keys. */
+export const carries = (list: readonly AbilityInfo[]) => { onKeys = list; };
