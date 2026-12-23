@@ -80,6 +80,12 @@ const AUTUMN = {
   east: { x: 11, z: -1.5, h: 1.2, zoom: 1.3 },
   puddles: { x: -17, z: 5, h: 0.6, zoom: 0.5 },
   south: { x: -3, z: 16, h: 0.4, zoom: 1.1 },
+  gate: { x: -19.6, z: 14.6, h: -0.2, fx: -21, fz: 18, zoom: 1.0 },
+  ledge: { x: -29.4, z: 31, h: 2.6, fx: -30.6, fz: 29.6, zoom: 1.2 },
+  spring: { x: -36.4, z: 30.8, h: -1.4, fx: -39.6, fz: 29.6, zoom: 0.85 },
+  shelter: { x: -30.4, z: 27.4, h: 3.3, fx: -30, fz: 27, zoom: 0.75 },
+  bench: { x: -27.2, z: 34.4, h: 0.4, fx: -28, fz: 35, zoom: 1.1 },
+  stair: { x: -21, z: 24.6, h: 0, zoom: 1.1 },
 };
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--'));

@@ -29,6 +29,8 @@ export interface Encounter {
   at: [number, number]; wake: number;
   /** Higher levels take and deal more, and drop better things. */
   level?: number;
+  /** A sealed chest that opens once everyone here is beaten, by its id. */
+  opens?: string;
   waves: Spot[][];
 }
 export interface Spot { kind: Kind; x: number; z: number; elite?: boolean; noLoot?: boolean }
@@ -52,6 +54,8 @@ export class Enemies {
   private due: { by: Enemy; at: number; flies: boolean }[] = []; // blows on their way
   /** 0 when nobody hunts the hero, towards 1 for a pack or a big enemy up close. */
   heat = 0;
+  /** Told when the last wave of a fight is beaten. */
+  onBeaten: (plan: Encounter) => void = () => {};
 
   constructor(pipe: Pipeline, private scene: THREE.Object3D, glow: THREE.Object3D, private hero: Hero, fight: Combat, fx: CombatFx, warnings: Telegraphs) {
     const own = this;
@@ -147,7 +151,7 @@ export class Enemies {
     const alive = left(now), last = f.wave === f.waves.length - 1;
     if (!alive.length || (!last && alive.length === 1 && now.length > 2)) { // the next wave overlaps the last of this one
       f.wave++;
-      if (last) { f.done = arena.time; f.on = false; } else this.stir(f);
+      if (last) { f.done = arena.time; f.on = false; this.onBeaten(f.plan); } else this.stir(f);
     } else for (const e of f.waves.slice(f.wave + 1).flat()) if (!e.asleep && e.hunting) { f.wave = f.waves.findIndex((w) => w.includes(e)); this.stir(f); break; }
   }
 

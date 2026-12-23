@@ -2,6 +2,7 @@ import type { Lamp } from '../../world/dress';
 import type { CanyonPlan } from '../../world/canyon';
 import type { Layout } from '../../world/layout';
 import type { SunPool } from '../../world/light';
+import { LEDGE, levelHead } from './ledge';
 
 export const PLAZA = { x: -34, z: 2, r: 7.5 };
 /** Where the road ends at the cliff and the Gatewarden keeps its post. Its fight is in src/boss. */
@@ -19,6 +20,7 @@ export const LAYOUT: Layout = {
     { w: 1.9, pts: [[-34, 2], [-31, -6], [-24, -12], [-14, -13.5]] },
     { w: 1.8, pts: [[-19, 5.2], [-17, 11], [-11, 15.5], [-2, 16]] },
   ],
+  ledges: [LEDGE], relief: levelHead,
 };
 
 export const LAMPS: Lamp[] = [[-9.6, 6.6, 0.5], [-21.6, 2.4, 2.6], [-29.2, 9.6, 0.9], [-39.4, -3.6, 4.0]];

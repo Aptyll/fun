@@ -1,4 +1,5 @@
-import { OPENING, PLACES } from '../story/lines';
+import type { Hidden } from '../maps/map';
+import { HIDDEN, OPENING, PLACES } from '../story/lines';
 import { busy } from './screens';
 
 const CSS = `
@@ -37,6 +38,11 @@ export class Caption {
   arrive(map: string) {
     this.once('opening', OPENING);
     if (PLACES[map]) this.once(map, [PLACES[map]]);
+  }
+
+  /** Call every frame with where the hero is. */
+  find(places: Hidden[] | undefined, x: number, z: number) {
+    for (const { id, at, r } of places ?? []) if (!seen.has(id) && HIDDEN[id] && Math.hypot(x - at[0], z - at[1]) < r) this.once(id, [HIDDEN[id]]);
   }
 
   private once(id: string, lines: string[]) {

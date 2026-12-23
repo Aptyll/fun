@@ -15,6 +15,11 @@ export const PLACES: Record<string, string> = {
   Glasswood: 'Lamp glass grows here. It remembers every light it has ever seen.',
 };
 
+/** Shown the first time the hero finds a hidden place, by its id. */
+export const HIDDEN: Record<string, string> = {
+  'autumn/ledge': 'The wind never found this place. It is still summer here.',
+};
+
 /** Not connected yet: for the end of the last fight, in Glasswood. The pause between the two is the hero's flame going out. */
 export const ENDING = {
   given: ['All that light, locked away, and none of it lasted.', 'One small ember was left. It did not keep itself.'],
