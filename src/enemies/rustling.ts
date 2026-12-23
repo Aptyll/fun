@@ -20,7 +20,7 @@ export class Rustling extends Enemy {
   private feet: Feet;
   private spin: number; // which way it circles
   private range = 4; private rethink = 0; private wait: number;
-  private cuts = false; private bend = 0; private way = 0; private steady = 0; // see `watch`
+  private cuts = false; private bend = 0; private way = 0; private running = 0; // see `watch`
   private lead = 0.16; // seconds of the hero's running it reckons with: some land where the hero is, some where they are going
   private from = new THREE.Vector3(); private to = new THREE.Vector3();
   private air = 0;
@@ -63,7 +63,7 @@ export class Rustling extends Enemy {
           this.cuts = rnd() < 0.5;
         }
         const far = d - this.range, dir = Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * (1 - ease(0.5, 3, Math.abs(far))) * 0.75).addScaledVector(to, THREE.MathUtils.clamp(far * 0.9, -1, 1));
-        if (this.cuts && this.steady > 0.5) this.travel(this.ahead(1.0, Q).sub(this.pos).setY(0), 5.6); // cuts off a hero who keeps running
+        if (this.cuts && this.running > 0.5) this.travel(this.ahead(1.0, Q).sub(this.pos).setY(0), 5.6); // cuts off a hero who keeps running
         else this.travel(dir, d > 7 ? 5.4 : 4.2);
         if (hero.down) { this.wait = 0.8; break; }
         if (this.wait > 0 || d < NEAR || d > FAR) break;
@@ -108,10 +108,10 @@ export class Rustling extends Enemy {
   private watch(dt: number) {
     const { vel } = this.arena.hero, way = Math.atan2(vel.x, vel.z);
     if (dt < 1e-4) return;
-    if (Math.hypot(vel.x, vel.z) < 2.5) { this.steady = 0; this.bend = 0; }
+    if (Math.hypot(vel.x, vel.z) < 2.5) { this.running = 0; this.bend = 0; }
     else {
-      if (this.steady > 0) this.bend = damp(this.bend, THREE.MathUtils.clamp(wrap(way - this.way) / dt, -3, 3), 5, dt);
-      this.steady += dt;
+      if (this.running > 0) this.bend = damp(this.bend, THREE.MathUtils.clamp(wrap(way - this.way) / dt, -3, 3), 5, dt);
+      this.running += dt;
     }
     this.way = way;
   }
