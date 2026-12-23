@@ -70,7 +70,7 @@ export class Villager {
   private owed = 0; // seconds not yet shown
   // on the way
   private way: { x: number; z: number }[] = [];
-  private running = false;
+  private running = false; private led = false;
   private want: number;
   private v = 0; private phase = 0; private stir = 0; private lastTurn = 0;
   // doing
@@ -86,6 +86,7 @@ export class Villager {
   private face = blank();
   private _mood: Mood = 'plain';
   private target?: THREE.Vector3 | (() => THREE.Vector3);
+  private bent = 0; // how far the back and neck are bowed before anybody looks at anything
   private headYaw = 0; private headPitch = 0; private eyeYaw = 0; private eyePitch = 0;
   private blinkAt = 1; private glance = 0; private glanceAt = 0; private talk = 0; private jaw = 0;
   private waveAt = 0;
@@ -152,6 +153,13 @@ export class Villager {
     this.want = heading ?? Math.atan2(x - from.x, z - from.z);
     if (this.stance !== 'stand') this.be('stand');
     return this;
+  }
+  /** Somebody else decides where they are at this moment, such as a scene that can jump in time. Call it before every `update`; the legs keep up with `pace`, metres a second. */
+  follow({ x, z, heading, pace }: { x: number; z: number; heading: number; pace: number }) {
+    this.way = [];
+    this.pos.set(x, floorAt(x, z), z);
+    this.want = heading;
+    this.v = pace; this.led = true;
   }
   stop() { this.way = []; this.want = this.heading; }
   /** Nowhere left to go. */
@@ -250,7 +258,8 @@ export class Villager {
         this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 14, dt);
       }
     }
-    this.v = damp(this.v, speed, speed > this.v ? 5 : 9, dt);
+    if (!this.led) this.v = damp(this.v, speed, speed > this.v ? 5 : 9, dt);
+    this.led = false;
     const turn = wrap(facing - this.heading), rate = clamp(turn * 6, -4.5, 4.5) * (1 - exp(-40 * dt));
     this.heading = wrap(this.heading + clamp(rate * dt, -abs(turn), abs(turn)));
     this.lastTurn = damp(this.lastTurn, rate, 8, dt);
@@ -344,6 +353,8 @@ export class Villager {
       this.shiver(p, job.shake, j.t, w * (this.speaking ? 0.2 : 1));
     }
     if (this.jobs.some((j) => j.w === 0 && j.name !== this.job)) this.jobs = this.jobs.filter((j) => j.w > 0 || j.name === this.job);
+
+    this.bent = p.hipR[0] + p.spine[0] + p.head[0];
 
     // ---- talking with the hands
     this.talk = damp(this.talk, this.speaking ? 1 : 0, 6, dt);
@@ -489,11 +500,11 @@ export class Villager {
     if (this.held) { yaw = pitch = 0; on = false; }
     if (away && !this.aside) { yaw = clamp(yaw + 0.55, -1, 1); pitch = 0.42; keen = 2.6; }
     // the head takes most of it and the eyes the rest; eyes get there first
-    const hy = clamp(yaw * 0.8, -1.05, 1.05), hp = clamp(pitch * 0.75, -0.5, 0.5);
+    const hy = clamp(yaw * 0.8, -1.05, 1.05), hp = on && !away ? clamp(pitch * 0.85 - this.bent, -0.8, 0.45) : clamp(pitch * 0.75, -0.5, 0.5);
     this.headYaw = damp(this.headYaw, hy, keen, dt); this.headPitch = damp(this.headPitch, hp, keen, dt);
     if (t > this.glanceAt) { this.glance = on ? 0.10 * drift(t * 11, 1) : 0.5 * drift(t * 11, 1); this.glanceAt = t + 0.6 + 1.6 * abs(drift(t * 6, 4)); }
     this.eyeYaw = damp(this.eyeYaw, clamp(yaw - this.headYaw + this.glance, -0.52, 0.52), 22, dt);
-    this.eyePitch = damp(this.eyePitch, clamp(pitch - this.headPitch + (on ? 0 : this.glance * 0.15), -0.35, 0.35), 22, dt);
+    this.eyePitch = damp(this.eyePitch, clamp(pitch - this.headPitch - (on && !away ? this.bent : 0) + (on ? 0 : this.glance * 0.15), -0.35, 0.35), 22, dt);
     p.spine[1] += this.headYaw * 0.22; p.head[1] += this.headYaw * 0.78; p.head[0] += this.headPitch;
     this.face.look[0] = this.eyeYaw; this.face.look[1] = this.eyePitch;
   }

@@ -97,7 +97,7 @@ const make = {
     corin.be('kneel');
     posy.walkTo(corin.pos.x, z + Villager.closeness(corin, posy), { run: true, heading: Math.PI });
     const at = new THREE.Vector3(corin.pos.x, corin.pos.y + 0.7, z + 0.5);
-    for (let i = 0; i < 8; i++) { run(i < 4 ? 0.4 : 0.45); if (i === 3) { corin.embrace(posy); corin.mood('glad'); } look(at, 6.2, i < 6 ? 1.2 : i === 6 ? 0.4 : 2.6, 0.15); snap(i); }
+    for (let i = 0; i < 8; i++) { run(i < 4 ? 0.4 : 0.45); if (i === 3) { corin.embrace(posy); corin.mood('glad'); posy.lookAt(); corin.lookAt(); } look(at, 6.2, i < 6 ? 1.2 : i === 6 ? 0.4 : 2.6, 0.15); snap(i); }
   },
 };
 await Promise.all(kinds.map(async (kind) => {
