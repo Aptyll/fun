@@ -59,7 +59,7 @@ export const CLASSES: Record<ClassId, HeroClass> = {
   emberblade: { id: 'emberblade', name: 'Emberblade', about: 'Fights up close with great blades and fire.', ready: true, model: 'hero', base: {}, abilities: EMBERBLADE },
   wayfinder: { id: 'wayfinder', name: 'Wayfinder', about: 'Keeps moving and strikes from afar with a longbow.', ready: true, model: 'wayfinder', style: 'longbow', base: { health: 82, moveSpeed: 1.06 }, abilities: WAY_ABILITIES,
     craft: (pipe, hero, combat) => new WayCraft(pipe, hero, combat) },
-  sage: { id: 'sage', name: 'Lantern Sage', about: 'Holds back crowds with light.', ready: false, model: 'sage', style: 'crook', base: { health: 90 }, abilities: SAGE_ABILITIES, craft: sageCraft },
+  sage: { id: 'sage', name: 'Lantern Sage', about: 'Holds back crowds with light.', ready: false, model: 'sage', style: 'crook', base: { health: 86 }, abilities: SAGE_ABILITIES, craft: sageCraft },
   forgeheart: { id: 'forgeheart', name: 'Forgeheart', about: 'Slow and sturdy, with hammer and shield.', ready: false, model: 'hero', base: {}, abilities: EMBERBLADE },
 };
 

@@ -48,11 +48,13 @@ export class Lamp {
     if (!this.hung || this.bob.distanceToSquared(ring) > 1.2) { this.bob.copy(ring).addScaledVector(DOWN, this.drop); this.was.copy(this.bob); this.hung = true; }
     const n = Math.max(1, Math.round(dt * 120)), h = dt / n;
     for (let i = 0; i < n && dt > 0; i++) { // a weight on a string
-      b.copy(this.bob).sub(this.was).multiplyScalar(Math.exp(-2.6 * h));
+      b.copy(this.bob).sub(this.was).multiplyScalar(Math.exp(-3.6 * h));
       this.was.copy(this.bob);
       this.bob.add(b).addScaledVector(DOWN, 9.8 * h * h).sub(ring).setLength(this.drop);
-      if (this.bob.y > -0.05) this.bob.y = -0.05; // never above its ring
-      this.bob.setLength(this.drop).add(ring);
+      const side = Math.hypot(this.bob.x, this.bob.z), most = this.drop * 0.72; // it is heavy: it never swings up level with its ring
+      if (side > most) { this.bob.x *= most / side; this.bob.z *= most / side; }
+      this.bob.y = -Math.sqrt(Math.max(0.01, this.drop ** 2 - Math.min(side, most) ** 2));
+      this.bob.add(ring);
     }
     b.subVectors(this.bob, ring).normalize();
     this.q.setFromUnitVectors(DOWN, b).multiply(this.yaw.setFromAxisAngle(UP, this.hero.heading));
