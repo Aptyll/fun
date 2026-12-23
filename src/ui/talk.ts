@@ -33,6 +33,8 @@ export interface Task {
   at: THREE.Vector3;
   /** Metres above `at` for the label. */
   height: number;
+  /** Where the label hangs instead, if it would cover what it is about. */
+  sign?: THREE.Vector3;
   reach?: number;
   /** What it does, as a short order: "Turn the wheel". Empty while there is nothing to do. */
   label(): string;
@@ -72,6 +74,8 @@ export class Talk {
   private chat: Chat | null = null;
   private window = new TalkWindow(() => this.settle());
   private marks: NewsMarks;
+  /** Where the next step of the quest is, if it is on this map. */
+  aim: () => { x: number; z: number } | null = () => null;
   private warned = 0;
   private people: Speaker[] = [];
   private tasks: Task[] = [];
@@ -230,11 +234,11 @@ export class Talk {
     if (this.with && (this.far(this.with) > LEAVE || this.hero.down)) this.stop();
     if (!this.with && !this.shout && !this.input.paused && !this.hero.down) this.greet();
     const near = this.near(), task = this.with || this.shout ? undefined : this.chore(); // what is called out is there for a moment, a label can wait; its key works all the while
-    this.marks.update(this.input.paused ? [] : this.people, (w) => w === this.with || w === this.shout?.who || (!task && !this.shout && w === near?.who));
+    this.marks.update(this.input.paused ? [] : this.people, (w) => w === this.with || w === this.shout?.who || (!task && !this.shout && w === near?.who), this.aim());
     if (this.shout && (this.shout.left -= dt) <= 0) this.shout = null;
     if (this.wanted && near === this.wanted && !this.with) { this.input.reset(); this.start(near); }
     if (this.wanted && this.input.move.lengthSq() === 0 && !near) this.wanted = null; // stopped short: they changed their mind
-    const who: Voice | undefined = this.with ?? (task ? { pos: task.at, def: { name: task.label(), height: task.height } } : undefined) ?? this.shout?.who ?? near?.who;
+    const who: Voice | undefined = this.with ?? (task ? { pos: task.sign ?? task.at, def: { name: task.label(), height: task.height } } : undefined) ?? this.shout?.who ?? near?.who;
     if (!who || this.chat || this.input.paused) { this.show('', ''); return; }
     const { key } = this;
     if (this.with) this.show(`<b>${who.def.name}</b>${this.said[0]}${this.note && this.said.length === 1 ? `<em>${key}${this.note}</em>` : key}`, '');

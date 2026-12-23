@@ -25,8 +25,9 @@ const CSS = `
 #stage button:hover { color: var(--gold); }
 /* Whatever else the game has to say waits behind a scene, also what is added later: only the picture, the scene itself and full screens stay. */
 [data-scene] body > :not(canvas, audio, #stage, #veil, #fallen, #mist, #fps, [data-screen]) { opacity: 0 !important; pointer-events: none !important; transition: opacity .5s; }
-[data-scene] #newability { animation: none !important; } /* it arrives anew once the scene is over */
+[data-scene] #newability, [data-aftermath] #newability { opacity: 0 !important; animation: none !important; } /* it arrives anew once the scene is over and what it showed has been looked at */
 `;
+const AFTERMATH = 9000; // ms after a scene that belong to what it left behind, before news of the hero's own
 const ASK = 4000; // ms the way to skip stays on screen
 
 /** What a scene puts in front of the picture: the wide frame, the lines, black, and the way to skip. */
@@ -34,7 +35,7 @@ export class Curtain {
   private root = document.createElement('div');
   private words: HTMLElement; private night: HTMLElement; private title: HTMLElement; private skip: HTMLButtonElement;
   private text = ''; private depth = 0;
-  private timer = 0;
+  private timer = 0; private rest = 0;
   asking = false;
 
   constructor(skip: () => void) {
@@ -56,6 +57,7 @@ export class Curtain {
     this.words.classList.remove('on');
     this.text = '';
     document.documentElement.dataset.scene = '';
+    clearTimeout(this.rest);
     void this.root.offsetWidth; // so the bars slide in
     this.root.classList.add('open');
   }
@@ -116,6 +118,8 @@ export class Curtain {
     this.night.style.opacity = '0';
     this.depth = 0;
     delete document.documentElement.dataset.scene;
+    document.documentElement.dataset.aftermath = '';
+    this.rest = window.setTimeout(() => { delete document.documentElement.dataset.aftermath; }, AFTERMATH);
     this.timer = window.setTimeout(() => { this.root.hidden = true; }, 1400);
   }
 }

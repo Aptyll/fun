@@ -53,6 +53,9 @@ const HOMEWARD: Record<string, (p: Progress) => Goal> = {
   },
 };
 
+/** The neighbouring land the road home leads to from here, or null where it ends. */
+export const leadsTo = (map: string) => (!HOMEWARD[map] ? null : villageLit(HEARTHWICK) ? 'bellfrost' : map === HEARTHWICK ? null : HEARTHWICK);
+
 /** What the player should do next in a land, or null when nothing is left. */
 export function goalOf(map: string, log: QuestLog): Goal | null {
   if (HOMEWARD[map]) return HOMEWARD[map](log.peek(HEARTHWICK));

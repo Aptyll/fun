@@ -12,7 +12,7 @@ await page.evaluate(async () => {
   fun.enemies.clear();
   await quests.everyone();
   fun.pipe.render = (...a) => { if (on) draw(...a); };
-  const step = (want = [0, 0], show = false) => { on = show; fun.step(1 / 30, (clock += 1 / 30), want, undefined, 1); fun.tracker.update(1 / 30, quests.goal, false); };
+  const step = (want = [0, 0], show = false) => { on = show; fun.step(1 / 30, (clock += 1 / 30), want, undefined, 1); fun.tracker.update(1 / 30, quests.goal, false); fun.hud?.update(1 / 30, clock); };
   const far = (p) => Math.hypot(p.x - hero.pos.x, p.z - hero.pos.z), towards = (p) => { const d = far(p); return d < 0.3 ? [0, 0] : [(p.x - hero.pos.x) / d, (p.z - hero.pos.z) / d]; };
   window.walk = {
     wait: (s) => { for (let i = 0; i < s * 30; i++) step(); step([0, 0], true); return s; },

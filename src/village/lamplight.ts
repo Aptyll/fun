@@ -5,6 +5,7 @@ import { heightAt } from '../world/layout';
 import { footOf, type Home, SIGN } from './plan';
 
 const REACH = 34, PER_M = 8, SIZE = REACH * 2 * PER_M; // metres from the lamp, and how finely
+const PATIENCE = 5000; // ms
 const LOW = -4, HIGH = 12; // heights told apart, in world metres. The shader in material.ts reads them back
 const TURNS = 1440, OWN = 1.2; // directions looked in, and how far in front of a wall its own eaves no longer shade it
 const SOFT = 0.022; // half the angle over which a shadow's edge fades, so it is crisp at the foot and soft far out
@@ -107,6 +108,7 @@ function* fromAbove(renderer: THREE.WebGLRenderer, solid: THREE.Object3D, lamp: 
   renderer.shadowMap.enabled = false;
   renderer.setRenderTarget(target);
   renderer.render(scene, camera);
+  const asked = performance.now();
   let read = false;
   // asked for now and fetched once it is drawn: waiting for it here would hold up the game
   void renderer.readRenderTargetPixelsAsync(target, 0, 0, SIZE, SIZE, bytes).catch(() => {}).then(() => { read = true; }); // without the picture, nothing throws a shadow
@@ -115,7 +117,7 @@ function* fromAbove(renderer: THREE.WebGLRenderer, solid: THREE.Object3D, lamp: 
   if (parent) parent.add(solid); else scene.remove(solid);
   for (const o of hidden) o.visible = true;
   try {
-    while (!read) yield REST;
+    while (!read && performance.now() - asked < PATIENCE) yield REST; // a card with much queued may take its time, and somebody may be standing in the mist
   } finally { target.dispose(); scene.overrideMaterial.dispose(); }
   // the picture comes back bottom row first, which is south
   for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) { const o = ((SIZE - 1 - j) * SIZE + i) * 4; out[j * SIZE + i] = ((bytes[o] + bytes[o + 1] / 255) / 255) * 48 - 16; }

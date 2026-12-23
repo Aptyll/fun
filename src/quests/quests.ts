@@ -69,6 +69,7 @@ export class Quests {
     keepVillages(this.log);
     giveGains(hero.stats, this.log);
     this.talk = new Talk(input, view, camera, hero);
+    this.talk.aim = () => this.mark;
   }
 
   /** Call once a new map stands. */

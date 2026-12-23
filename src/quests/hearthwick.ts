@@ -140,8 +140,9 @@ export function theGreatLamp(here: Here): Errand {
   let yours = false; // she has seen the wick and left the lighting to the hero, so from now on the button beside her lights the lamp
   talk.task(lampTask(log));
   const besideNell = () => { if (yours) return false; const d = Math.hypot(nell.pos.x - hero.pos.x, nell.pos.z - hero.pos.z); return d < 2.6 && d < Math.hypot(foot.x - hero.pos.x, foot.z - hero.pos.z); }; // she kneads within reach of the lamp, and whoever walks up to her wants to talk
+  const beside = foot.clone().add({ x: -3.5, y: 0, z: 1.3 }); // words about the lamp hang by its steps, so that it stands free
   talk.offer({
-    at: foot, height: 2.3, reach: village.def.near,
+    at: foot, sign: beside, height: 0, reach: village.def.near,
     label: () => (lit() || answer > 0 || besideNell() ? '' : hasWick() ? 'Light the great lamp' : 'It has no wick'),
     run() {
       if (!hasWick()) { answer = 4.5; talk.call(nell, CALLS.notYet, answer); return; } // the lamp itself says what is missing, also to a hero who walked past her
@@ -160,7 +161,7 @@ export function theGreatLamp(here: Here): Errand {
     get quiet() { return dark.quiet || (lit() && !home); },
     update(dt, t) {
       answer -= dt;
-      if (!home && village.awake && !village.led && corin.visible && (seen += dt) > MOMENT) { home = true; talk.call({ pos: foot, def: { name: '', height: 2.3 } }, 'Your health grows by 20.', 6); } // people first, thanks after, and never over a scene
+      if (!home && village.awake && !village.led && corin.visible && (seen += dt) > MOMENT) { home = true; talk.call({ pos: beside, def: { name: '', height: 0 } }, 'Your health grows by 20.', 6); } // people first, thanks after, and never over a scene
       dark.update(dt);
       if (!p.found.includes(HEARD) && memory.has('nell.met')) { p.found.push(HEARD); log.save(); }
       if (home && memory.has('nell.oswin') && p.step < Tale.Onward) { to(Tale.Onward); leaves = true; }

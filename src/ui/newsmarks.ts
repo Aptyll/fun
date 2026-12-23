@@ -9,8 +9,9 @@ const SIGN: Record<News, string> = {
 };
 
 const CSS = `
-.news { position: fixed; left: 0; top: 0; width: calc(66px * var(--text-size, 1)); pointer-events: none; opacity: 0; transition: opacity .25s; }
+.news { position: fixed; left: 0; top: 0; width: calc(44px * var(--text-size, 1)); pointer-events: none; opacity: 0; transition: opacity .25s; }
 .news.on { opacity: 1; }
+.news.on.other { opacity: .6; }
 .news svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 2px 3px #000b) drop-shadow(0 0 7px #ff9a3c90); animation: news 2.2s ease-in-out infinite; }
 .news .f { fill: #ffd98a; stroke: #4a1d14; stroke-width: 2.4; paint-order: stroke; stroke-linejoin: round; }
 .news .b { fill: #1b1320e0; stroke: #6b4a34; stroke-width: 1.6; }
@@ -36,8 +37,8 @@ export class NewsMarks {
 
   clear() { for (const m of this.marks.values()) m.root.remove(); this.marks.clear(); }
 
-  /** After the camera has moved. `hidden`: whose place is taken by a bubble right now. */
-  update(people: readonly Speaker[], hidden: (who: Friend) => boolean) {
+  /** After the camera has moved. `hidden`: whose place is taken by a bubble right now. `aim`: where the next step of the quest is; everybody else's sign steps back. */
+  update(people: readonly Speaker[], hidden: (who: Friend) => boolean, aim: { x: number; z: number } | null = null) {
     const W = this.view.clientWidth, H = this.view.clientHeight, want = new Set<Friend>();
     for (const { who, news } of people) {
       const now = who.here && !hidden(who) && news(), kind: News | null = now === true ? 'new' : now || null;
@@ -57,6 +58,9 @@ export class NewsMarks {
       const at = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
       if (at !== m.at) m.root.style.transform = m.at = at;
     }
-    for (const [who, m] of this.marks) m.root.classList.toggle('on', want.has(who));
+    for (const [who, m] of this.marks) {
+      m.root.classList.toggle('on', want.has(who));
+      m.root.classList.toggle('other', !!aim && Math.hypot(who.pos.x - aim.x, who.pos.z - aim.z) > 2);
+    }
   }
 }
