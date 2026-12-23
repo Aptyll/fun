@@ -14,7 +14,7 @@ export const DIFFICULTY = {
   /** Levels each map adds to the one before it, for enemies and for what lies in chests, because the hero arrives with better gear. */
   climb: 2,
   /** Health each party member adds to the enemies and bosses they fight, as a share: about what that member's own blows take away again. */
-  party: 0.25,
+  party: 0.15,
   /** Shares by which each level raises an enemy's damage and its health. `bulk` is what gear gains per level too, so fights last as long as on the first map. */
   sting: 1.05, bulk: 0.4,
   /** Beyond level `late` gear, sets and abilities multiply each other, so each level there raises both by this share once more. */

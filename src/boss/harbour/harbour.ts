@@ -438,7 +438,7 @@ export class Harbourmaster extends Boss<ClipName> {
     this.s.opened(this.kind);
   }
 
-  /** The hero fell or walked off: it goes back to its post, whole again, and the posts stand once more. */
+  /** The hero fell or walked off: it goes back to its post and mends, and the posts stand once more. */
   leave() {
     if (!this.fighting) return;
     this.calmDown();
@@ -447,8 +447,7 @@ export class Harbourmaster extends Boss<ClipName> {
     this.act = null; this.ease(0.4);
     this.state = 'leave';
     this.bar.show(false);
-    this.health.heal(this.health.max);
-    this.part = 0;
+    this.mend();
     this.posts.restore();
     this.tell('reset');
   }

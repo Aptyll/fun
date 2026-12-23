@@ -1,7 +1,7 @@
 // Every number that decides how much the adventurers weigh in the player's game. They make the world feel lived in; they never play it for the player.
 
 export const RULES = {
-  /** Damage of their blows: this share of what a hero of their level deals with a plain sword. */ damage: 0.25,
+  /** Damage of their blows: this share of what a hero of their level deals with a plain sword. */ damage: 0.9,
   /** Health at level 1. It grows as fast as the blows of enemies do. */ health: 110,
   /** Metres: how near a fight must be for them to notice, and how far they go after it from where they stood. */ notice: 13, leash: 16,
   /** Seconds on the ground before they get up by themselves, once no enemy is awake near them. */ rest: 9,

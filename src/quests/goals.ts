@@ -1,6 +1,6 @@
 import { found } from '../props/found';
 import { STEPS } from '../story/firsthour';
-import { AT_GATE, hasHearthwick, hasWick, HEARD, HEARTHWICK, Tale } from './hearthwick';
+import { AT_GATE, hasWick, HEARD, HEARTHWICK, Tale } from './hearthwick';
 import type { Progress, QuestLog } from './log';
 import { villageLit } from './villages';
 
@@ -12,11 +12,6 @@ const free = (boss: string) => found.has(`boss/${boss}`);
 
 /** One for each land, from what is saved. Every step has a line, also the first, because a player may walk past the one who would explain it. */
 const GOALS: Record<string, [id: string, next: (p: Progress) => Goal | null]> = {
-  autumn: ['road', ({ step, found: lit }) => {
-    if (step >= 2) return free('gatewarden') ? goal('Travel on to Bellfrost', 'The bell that called people home there has gone silent.') : goal('Free the Gatewarden, where the road ends', 'It still turns everyone back into the mist.');
-    if (lit.length >= 4) return goal('Go back to Barnaby', 'The road is lit, but his own lantern is cold.');
-    return step || lit.length ? goal(`Light the four lamps on the road (${lit.length} of 4)`, 'Barnaby’s neighbours are lost in the mist and need a light to walk to.') : goal('Talk to Barnaby, the old tortoise', 'He found his way out of the mist. His neighbours did not.');
-  }],
   bellfrost: ['bell', ({ step, found: home }) => [
     goal('Talk to Ansel, the bear by the cabin', 'He used to ring the bell that called people home.'),
     goal('Strike the great bell, across the ice', 'Travellers are lost in the snow, and the bell is all they can follow.'),
@@ -60,7 +55,7 @@ const HOMEWARD: Record<string, (p: Progress) => Goal> = {
 
 /** What the player should do next in a land, or null when nothing is left. */
 export function goalOf(map: string, log: QuestLog): Goal | null {
-  if (HOMEWARD[map] && (map === HEARTHWICK || hasHearthwick())) return HOMEWARD[map](log.peek(HEARTHWICK));
+  if (HOMEWARD[map]) return HOMEWARD[map](log.peek(HEARTHWICK));
   const g = GOALS[map];
   return g ? g[1](log.peek(g[0])) : null;
 }

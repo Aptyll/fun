@@ -1,13 +1,17 @@
 import * as THREE from 'three';
+import { damp } from '../game/ease';
 
 /** Something large enough to hide the hero. */
 export interface Hider { readonly pos: THREE.Vector3; readonly height: number; readonly radius: number }
 
 const NEARER = 0.75; // metres in front of the hero from which something counts as hiding him: his own arms and cape never do
+const BEHIND = 0.1; // how far behind him the line of light lies, so that it runs around him and not across him
+const WIDE = 0.026; // metres, a little finer than the line around enemies
+const UNDER = 20; // drawn after the land and everything that stands on it, and before the hero, so whatever shows of him always lies on top
 const LOW = 1.35; // whoever is smaller hides too little of him
 const P = new THREE.Vector3(), CHEST = new THREE.Vector3(), WAY = new THREE.Vector3();
 
-const VERT = /* glsl */ `
+const vert = (shift: number) => /* glsl */ `
 #include <common>
 #include <skinning_pars_vertex>
 uniform float uWide;
@@ -20,8 +24,8 @@ void main(){
   vec4 at = modelViewMatrix * vec4(transformed, 1.0);
   at.xyz += normalize(normalMatrix * objectNormal) * uWide;
   gl_Position = projectionMatrix * at;
-  vec4 near = projectionMatrix * vec4(at.xy, at.z + ${NEARER.toFixed(2)}, 1.0);
-  gl_Position.z = near.z / near.w * gl_Position.w; // compared as if he stood that much closer
+  vec4 near = projectionMatrix * vec4(at.xy, at.z + (${shift.toFixed(2)}), 1.0);
+  gl_Position.z = near.z / near.w * gl_Position.w; // compared as if he stood that much closer, or farther
 }`;
 const FRAG = /* glsl */ `uniform float uOn; uniform vec3 uColor;
 void main(){
@@ -30,26 +34,33 @@ void main(){
   gl_FragColor = vec4(uColor, 1.0);
 }`;
 
-/** The hero as an ember-edged shape, drawn only where a big body stands in front of him, so that nobody loses him in a crowd. */
+/**
+ * Keeps the hero easy to find in a fight. Where a big body stands in front of him he shows through as an ember-edged shape, and as long
+ * as anybody hunts him a thin line of pale light runs around him. It is the only pale line there: enemies wear a dark rose one.
+ */
 export class Silhouette {
   readonly group = new THREE.Group();
-  private on = { value: 0 };
+  private on = { value: 0 }; private lit = { value: 0 }; private always = { value: 1 };
+  private line = new THREE.Group(); private shape = new THREE.Group();
   private age = 0;
   /** A thin line of ember first, then the shape itself over it. */
   private mats = [[0.028, new THREE.Color(1.5, 0.62, 0.17)], [0, new THREE.Color(0.17, 0.016, 0.016)]].map(([wide, color]) => new THREE.ShaderMaterial({
-    uniforms: { uOn: this.on, uWide: { value: wide }, uColor: { value: color } }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide,
+    uniforms: { uOn: this.on, uWide: { value: wide }, uColor: { value: color } }, vertexShader: vert(NEARER), fragmentShader: FRAG, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide,
   }));
 
+  private edge = new THREE.ShaderMaterial({ uniforms: { uOn: this.always, uWide: this.lit, uColor: { value: new THREE.Color(1.15, 1.05, 0.9) } }, vertexShader: vert(-BEHIND), fragmentShader: FRAG, side: THREE.BackSide });
+
   /** Follows these parts of him, which keep their own shape and place. */
-  constructor(private parts: THREE.Mesh[]) {
-    this.mats.forEach((mat, layer) => { for (const p of parts) {
+  constructor(private root: THREE.Object3D, private parts: THREE.Mesh[]) {
+    this.group.add(this.line, this.shape);
+    [...this.mats, this.edge].forEach((mat, layer) => { for (const p of parts) {
       const skinned = p as THREE.SkinnedMesh, m = skinned.isSkinnedMesh ? new THREE.SkinnedMesh(p.geometry, mat) : new THREE.Mesh(p.geometry, mat);
       if (m instanceof THREE.SkinnedMesh) m.bind(skinned.skeleton, skinned.bindMatrix);
       else { m.matrixAutoUpdate = false; m.matrix = p.matrix; } // moves with it
       m.frustumCulled = false;
       if (m instanceof THREE.SkinnedMesh) m.boundingSphere = new THREE.Sphere();
-      m.renderOrder = 20 + layer;
-      this.group.add(m);
+      m.renderOrder = UNDER + layer;
+      (mat === this.edge ? this.line : this.shape).add(m);
     } });
   }
 
@@ -67,14 +78,20 @@ export class Silhouette {
 
   /** How plainly he shows through, 0 to 1. */
   get shown() { return this.on.value; }
+  /** How far the line around him has grown, 0 to 1. */
+  get lined() { return this.lit.value / WIDE; }
 
-  update(dt: number, hero: { pos: THREE.Vector3; down: boolean }, eye: THREE.Vector3, bodies: readonly Hider[], chief: Hider | null = null) {
+  update(dt: number, hero: { pos: THREE.Vector3; down: boolean }, eye: THREE.Vector3, bodies: readonly Hider[], chief: Hider | null = null, hunted = false) {
     CHEST.copy(hero.pos).y += 0.8;
     WAY.subVectors(eye, CHEST).normalize();
     const hidden = !hero.down && ((chief !== null && this.hides(chief)) || bodies.some((b) => this.hides(b)));
-    this.group.children.forEach((m, i) => { m.visible = this.parts[i % this.parts.length].visible; });
+    for (const g of this.group.children) g.children.forEach((m, i) => { m.visible = this.parts[i % this.parts.length].visible; });
     this.age += dt;
     this.on.value = THREE.MathUtils.clamp(this.on.value + (hidden ? dt * 8 : -dt * 5), 0, 1);
-    this.group.visible = this.on.value > 0.01 || this.age < 0.5; // drawn unseen at first, so that its shader is ready before the first crowd
+    this.lit.value = damp(this.lit.value, hunted && !hero.down ? WIDE : 0, 6, dt);
+    const first = this.age < 0.5; // drawn unseen at first, so that its shader is ready before the first crowd
+    this.shape.visible = this.on.value > 0.01 || first; this.line.visible = this.lined > 0.03 || first;
+    this.group.visible = this.shape.visible || this.line.visible;
+    if (this.group.visible) this.root.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh && o.renderOrder === 0) o.renderOrder = UNDER + 3; }); // new gear too
   }
 }

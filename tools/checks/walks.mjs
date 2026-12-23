@@ -2,6 +2,11 @@
 const wrap = (run) => `(() => { try { return (${run})(fun, places); } finally { fun.walk.reset(); } })()`;
 
 export default {
+  'a village on the way makes no land harder': () => {
+    const fights = places.ROUTE.filter((m) => m.encounters?.length), wrong = fights.filter((m, i) => places.depth(m) !== i).map((m) => m.id);
+    if (wrong.length) return `Counted wrongly: ${wrong.join(', ')}`;
+    if (places.depth(places.MAPS.hearthwick) !== places.depth(places.MAPS.autumn)) return 'Hearthwick is not as mild as the land before it';
+  },
   'enemies grow from map to map and from walk to walk': wrap(({ climb }) => {
     let last = -1;
     for (let w = 1; w <= 20; w++) for (let p = 0; p < 5; p++) { const n = climb.levels(w, p); if (n < last) return `Map ${p + 1} of walk ${w} adds ${n} levels, the one before it ${last}`; last = n; }

@@ -77,7 +77,7 @@ export default {
     for (const x of [-12, -4, 4]) { hero.place(x, 1.5 - x * 0.1, 0); wait(12, () => { n++; if (far(w, hero) < 5) close++; }); }
     if (close > n * 0.5) return `Wren was within five metres for ${Math.round((close / n) * 100)} % of the way`;
   }),
-  'their blows are a quarter as strong as the first sword of the hero': folk(async ({ enemies, fight, put, empty, begin, wait }) => {
+  'their blows are weaker than the first sword of the hero': folk(async ({ enemies, fight, put, empty, begin, wait }) => {
     await begin(true, 0, 3); empty();
     hero.place(-14, 4.8, 0);
     hero.place(-14, 4.8, 0); const b = put('bram', -21, 5), e = enemies.spawn('scrapjaw', -19.5, 5), hits = [];
@@ -88,7 +88,7 @@ export default {
     let at = 960; for (let i = 0; i < 6 && hits.length < 6; i++) wait(40, () => { at += 1 / 30; fun.warnings.update(at); enemies.update(1 / 30, at); if (b.level > 1) b.grow(1); }); // how often he dares differs from fight to fight, and now and then he gains a level on the way
     if (hits.length < 4) return `Bram struck ${hits.length} times in four minutes`;
     const most = Math.max(...hits.map((h) => h.damage));
-    if (most > 12 * 0.25 * 3) return `One blow dealt ${most.toFixed(1)}`;
+    if (most > 12 * 0.9 * 3) return `One blow dealt ${most.toFixed(1)}`;
   }),
   'who falls gets up again once it is safe': folk(async ({ put, empty, begin, wait, fight, enemies }) => {
     await begin(true, 0, 3); empty();
