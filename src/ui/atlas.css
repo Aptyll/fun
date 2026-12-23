@@ -1,0 +1,41 @@
+/* The travel map. Sizes are in units of a 1600 by 900 picture, so --u scales everything together. */
+[data-screen='atlas'] { --u: min(100vw / 1600, 100vh / 900); padding: 0; overflow: hidden; background: #2b2433; transition: opacity .4s; }
+[data-screen='atlas'].leaving { opacity: 0; pointer-events: none; }
+.atlas-mist { position: absolute; inset: -4%; background-size: cover; background-position: center; animation: atlas-drift 70s ease-in-out infinite alternate; }
+@keyframes atlas-drift { from { transform: scale(1.03) translate(-1.2%, -.8%); } to { transform: scale(1.06) translate(1.2%, .8%); } }
+.atlas-stage { position: relative; width: calc(1600 * var(--u)); height: calc(900 * var(--u)); }
+.atlas-stage > h2 { position: absolute; left: 0; right: 0; top: 5.5%; margin: 0; color: var(--ink); font: 400 calc(46 * var(--u))/1.1 var(--display); text-align: center; text-shadow: 0 2px 14px #1b1320; }
+.atlas-road { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+
+.atlas-place { position: absolute; width: calc(430 * var(--u)); height: calc(330 * var(--u)); margin: calc(-165 * var(--u)) 0 0 calc(-215 * var(--u)); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; outline: none !important; }
+.atlas-place:disabled { cursor: default; }
+.atlas-place > img { position: absolute; left: 0; bottom: calc(-62 * var(--u)); width: 100%; pointer-events: none; filter: brightness(.8) saturate(.85); transition: filter .25s, transform .3s cubic-bezier(.2, .8, .3, 1); }
+.atlas-place.lit > img { filter: none; }
+.atlas-place.next > img { filter: brightness(.55) saturate(.4); opacity: .85; }
+.atlas-place:disabled > img { filter: brightness(.6) saturate(.15); opacity: .2; }
+.atlas-place::before { content: ''; position: absolute; inset: -30% -20%; border-radius: 50%; background: radial-gradient(closest-side, #f7cf83a8, #f0b06a50 55%, #f0c87800); opacity: 0; transition: opacity .25s; }
+.atlas-place:focus::before { opacity: 1; }
+.atlas-place:focus > img { filter: brightness(1.08); transform: translateY(calc(-7 * var(--u))) scale(1.035); }
+.atlas-place.next:focus > img { filter: brightness(.8) saturate(.7); opacity: 1; }
+
+.atlas-name { position: absolute; left: 50%; top: 88%; transform: translateX(-50%); display: flex; align-items: center; gap: calc(9 * var(--u)); white-space: nowrap; font: 400 max(17px, calc(33 * var(--u)))/1.15 var(--display); text-shadow: 0 1px 3px #1b1320, 0 2px 14px #1b1320, 0 0 24px #1b1320; transition: color .15s; }
+.atlas-place:focus .atlas-name { color: var(--gold); }
+.atlas-name svg { width: 1.05em; height: 1.5em; margin: -.35em 0 -.1em; overflow: visible; }
+
+/* a lamp: dark iron and glass, or burning */
+.atlas-iron { fill: none; stroke: #120c14; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.atlas-glass { fill: #8d7f99; stroke: #191019; stroke-width: 1.6; stroke-linejoin: round; }
+.atlas-glow, .atlas-flame { opacity: 0; }
+.lit .atlas-glow, .lit .atlas-flame { opacity: 1; animation: atlas-catch .5s ease-out backwards; animation-delay: var(--when, 0s); }
+@keyframes atlas-catch { from { opacity: 0; } 60% { opacity: 1; filter: brightness(1.7); } }
+.atlas-bed { fill: none; stroke: #1b1320; stroke-width: 25; stroke-linecap: round; opacity: .5; }
+.atlas-stone { fill: #81738a; stroke: #81738a; stroke-width: 1.6; stroke-linejoin: round; }
+.lit > .atlas-stone { fill: #dcb384; stroke: #dcb384; }
+.atlas-shine { fill: none; stroke: #f0a850; stroke-width: 34; stroke-linecap: round; opacity: 0; filter: blur(12px); }
+.lit > .atlas-shine { opacity: .38; }
+.far { opacity: .3; }
+
+.atlas-hero { position: absolute; left: 0; top: 0; height: calc(98 * var(--u)); pointer-events: none; filter: drop-shadow(0 0 calc(7 * var(--u)) #ffb35cb0) drop-shadow(0 2px 3px #000a); }
+.atlas-stage > .ui-item { position: absolute; left: 50%; bottom: 3.5%; transform: translateX(-50%); min-width: 150px; text-shadow: 0 1px 6px #1b1320; }
+.atlas-stage > .ui-item:focus-visible { text-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .atlas-mist, .atlas-place > img, .lit .atlas-glow, .lit .atlas-flame { animation: none; transition: none; } }
