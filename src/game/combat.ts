@@ -29,7 +29,7 @@ export interface Fighter {
    * Asked before a blow takes health: the share of its damage that gets through. `way` is the direction it travels on the ground, `power` how heavy it is.
    * Below a half the blow counts as turned aside: it clangs, and `hit.turned` is true.
    */
-  guard?(blow: Blow, way: THREE.Vector3, power: number): number;
+  lets?(blow: Blow, way: THREE.Vector3, power: number): number;
   /** Runs after a blow took health, also for the last one. React here: flinch, slide along `hit.push`, fall apart when `hit.fatal`. */
   hurt?(hit: Hit): void;
 }
@@ -127,7 +127,7 @@ export class Combat {
     else if (blow.dir) away.copy(blow.dir).setY(0);
     if (away.lengthSq() < 1e-6) away.set(0, 0, 1);
     away.normalize();
-    const power = (blow.power ?? 1) * (blow.crit ? 1.35 : 1), share = target.guard?.(blow, away, power) ?? 1, turned = share < 0.5;
+    const power = (blow.power ?? 1) * (blow.crit ? 1.35 : 1), share = target.lets?.(blow, away, power) ?? 1, turned = share < 0.5;
     const lost = target.health.hit((share * blow.damage * 100) / (100 + (target.armour ?? 0)));
     const at = target.pos.clone().addScaledVector(away, -target.radius * 0.8).setY(target.pos.y + Math.min(1.1, target.height * 0.6));
     const hit: Hit = {

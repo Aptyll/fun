@@ -117,5 +117,6 @@ export function rng(seed: number) {
 }
 
 /** Circles the hero cannot walk through. Filled in as props are placed. */
-export const BLOCKERS: { x: number; z: number; r: number }[] = [];
-export const block = (x: number, z: number, r: number) => BLOCKERS.push({ x, z, r });
+/** Where nobody can walk. `low` ones, such as a parapet, can be seen and reached over. */
+export const BLOCKERS: { x: number; z: number; r: number; low?: boolean }[] = [];
+export const block = (x: number, z: number, r: number, low = false) => BLOCKERS.push(low ? { x, z, r, low } : { x, z, r });

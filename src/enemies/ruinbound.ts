@@ -44,7 +44,7 @@ export class Ruinbound extends Enemy {
   /** Its chest has fallen open and its light lies bare. */
   get bare() { return this.state === 'open' || this.state === 'stagger'; }
 
-  guard() { return this.bare ? OPEN : SHUT; }
+  lets() { return this.bare ? OPEN : SHUT; }
 
   /** Heavy blows add up. Lighter ones only chip at it. */
   protected stagger(hit: Hit) {

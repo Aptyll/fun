@@ -26,8 +26,9 @@ The Lampwright is a lamp-keeping machine that has lost its way. All four fight i
 - **Floeguard:** its shield turns blows from the front aside. Go around it, wait until its fist is stuck after the slam (1.7 s), knock the shield away with two heavy
   blows, or let a Drumlin roll into it. Whoever keeps hitting the shield is pushed off.
 - **Padcroak:** hides in water as a lily pad and hops. Its tongue follows the hero for 0.55 s, shoots 0.4 s later and drags the hero in for a belly flop. A miss leaves the tongue out for 1.4 s.
-- **Nightbloom:** shut, it takes an eighth of the damage. It opens to send out two rings (three when hurt or elite). A dodge goes through a ring, and right beside the
-  flower they do not reach; but it snaps shut on whoever is still there 0.85 s after the next warning. One heavy blow per opening stuns it.
+  It reaches over `low` blockers such as the bridge's parapet, and hops to a better place when it has not seen the hero for 1.5 s.
+- **Nightbloom:** shut, it takes an eighth of the damage. It opens to send out two rings (three when hurt or elite). A dodge goes through a ring, and they rise
+  outside the sword's reach, so whoever stands close enough to strike is safe; but it snaps shut on whoever is still there 0.85 s after the next warning. One heavy blow per opening stuns it.
 - **Ruinbound:** closed, only 60% of a blow gets through. It slams where the circle is painted, then its chest hangs open for 2.1 s and takes 160%. Close beside it, it sweeps in a
   wide fan instead, with no opening after; from 4 m and further it throws a ridge of stone along a lane, with a shorter one. Three heavy blows within 6 s each knock it off balance. An elite slams twice.
 - **Lampwright:** everyone within 6 m of it takes half of every blow, shown by a pale pool and a thread from its lantern to each of them (`src/enemies/shelter.ts`, `sheltered` on `Enemy`).
@@ -67,7 +68,7 @@ The first word of its name says which, shown over its head for a few seconds whe
 - `node tools/elites.mjs rustling:ringing scrapjaw:drawing` photographs any pair. Rules: `tools/checks/elites.mjs`.
 
 ## Adding fights and enemies
-- `guard` on a Fighter decides how much of a blow gets through; below a half it clangs and `hit.turned` is true. `jar` runs when something heavy is rolled into.
+- `lets` on a Fighter decides how much of a blow gets through; below a half it clangs and `hit.turned` is true. `jar` runs when something heavy is rolled into.
 - Fights are data: `encounters` on a map, see `src/maps/autumn/encounters.ts`. Keep them out from under trees on the camera's side, where they are hard to see.
 - An enemy that appears mid-fight joins through `arena.join(enemy, beside)`; one that is replaced leaves through `vanish()`. What a body leaves behind is `crumble`.
   Hide a part with `body.hide(name)`. Light that keeps hurting is in `src/enemies/beams.ts`.
