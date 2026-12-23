@@ -13,13 +13,16 @@ export class Dresser {
   readonly r: () => number;
   private bag = new Map<Kit, Record<string, Placement[]>>();
 
-  constructor(private A: Assets, seed: number) { this.r = rng(seed); }
+  /** `caps` holds a cover of snow for some models, named cap_<model>, laid on wherever that model stands. */
+  constructor(private A: Assets, seed: number, private caps?: Kit) { this.r = rng(seed); }
 
   put(k: Kit, name: string, m: THREE.Matrix4, tint = 1) {
     if (!k.geo[name]) throw new Error(`missing model ${name}`);
     let b = this.bag.get(k);
     if (!b) this.bag.set(k, (b = {}));
     (b[name] ??= []).push({ m, c: new THREE.Color(tint, tint, tint) });
+    const x = m.elements[12] - TELEPORTER[0], z = m.elements[14] - TELEPORTER[1];
+    if (this.caps?.geo[`cap_${name}`] && x * x + z * z > 20) this.put(this.caps, `cap_${name}`, m); // the warm pad stays clear
   }
 
   pick(p: string, n: number) { return p + Math.floor(this.r() * n); }
@@ -86,7 +89,7 @@ export class Dresser {
 
   build(): THREE.Group {
     const root = new THREE.Group();
-    for (const [k, b] of this.bag) for (const [n, list] of Object.entries(b)) root.add(instanced(k.geo[n], k.mat, list, { cell: 22 }));
+    for (const [k, b] of this.bag) for (const [n, list] of Object.entries(b)) root.add(instanced(k.geo[n], k.mat, list, { cell: k === this.caps ? 50 : 22 }));
     return root;
   }
 }

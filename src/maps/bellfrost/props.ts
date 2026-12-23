@@ -7,24 +7,30 @@ import { block, edgeDist, fbm2, heightAt, noise2, pathDist, rng, smooth, TELEPOR
 import { instanced, place, type Placement } from '../../world/scatter';
 import { barkMaterial, needleMaterial, pine, trunk } from './pines';
 import { trodden } from './finds';
-import { BELL, CABIN, FALL, ICE, lakeDist, LAMPS } from './plan';
+import { BELL, CABIN, FALL, ICE, lakeDist, LAMPS, LANTERNS } from './plan';
 
 /** Kind, x, z, size, turn. */
 type Pine = [0 | 1 | 2 | 3, number, number, number, number];
 const PINES: Pine[] = [
   // grove behind the cabin and along the northern rim
-  [0, -22.4, -12.2, 1.0, 0.4], [1, -19.4, -14.2, 1.05, 2.1], [0, -10.4, -15.0, 1.1, 1.2], [2, -8.4, -12.4, 1.0, 3.0], [1, -25.2, -9.2, 0.95, 5.1], [2, -21.0, -8.2, 1.0, 0.2], [3, -9.6, -9.6, 1.1, 0.9],
-  [0, 11.4, -14.4, 1.05, 4.0], [1, 15.6, -11.8, 1.0, 0.9], [0, 19.4, -14.2, 0.95, 2.7], [2, 17.4, -8.8, 1.05, 5.0], [1, 24.6, -13.0, 0.95, 3.3], [2, 13.2, -8.4, 0.9, 1.0], [3, 11.0, -8.0, 1.0, 2.0],
+  [0, -22.4, -12.2, 1.0, 0.4], [1, -19.4, -14.2, 1.05, 2.1], [0, -10.4, -15.0, 1.1, 1.2], [2, -8.4, -12.4, 1.0, 3.0], [2, -21.0, -8.2, 1.0, 0.2], [3, -9.6, -9.6, 1.1, 0.9],
+  [0, 11.4, -14.4, 1.05, 4.0], [1, 15.6, -11.8, 1.0, 0.9], [0, 19.4, -14.2, 0.95, 2.7], [2, 17.4, -8.8, 1.05, 5.0], [1, 24.6, -13.0, 0.95, 3.3], [2, 13.2, -8.4, 0.9, 1.0],
   // framing the arrival and the road
   [1, -26.2, 5.8, 1.0, 1.4], [2, -23.2, 6.6, 1.1, 0.1], [0, -27.8, 9.6, 0.95, 3.9], [3, -21.2, -6.6, 1.1, 2.2], [2, -12.8, 6.8, 1.0, 4.4], [3, -14.6, 5.8, 1.1, 1.0],
   // southern rim
   [0, -17.4, 14.6, 0.95, 5.5], [1, -11.0, 16.0, 0.95, 0.7], [2, -7.0, 16.2, 1.1, 2.4], [3, -4.6, 9.8, 1.0, 0.5], [1, 2.6, 15.4, 0.9, 3.6], [2, 9.6, 14.8, 1.1, 1.8], [0, 16.6, 13.0, 0.9, 4.8],
-  [2, 20.6, 8.4, 1.05, 0.6], [1, 24.0, 6.4, 0.95, 2.5], [3, 13.4, 5.6, 1.15, 3.1], [2, 31.6, 3.4, 1.0, 5.9], [3, 21.0, 3.6, 1.0, 1.3], [3, 7.6, 9.6, 0.9, 4.1],
+  [2, 20.6, 8.4, 1.05, 0.6], [1, 24.0, 6.4, 0.95, 2.5], [3, 13.4, 5.6, 1.15, 3.1], [2, 31.6, 3.4, 1.0, 5.9],
+];
+/** Rowans that kept their leaves: the one hot colour on the pass, set where the eye should go. Trunk, x, z, size, turn. */
+const ROWANS: ['treeB' | 'treeC', number, number, number, number][] = [
+  ['treeB', -8.4, -7.2, 0.95, 0.6], ['treeB', -26.2, -8.6, 0.9, 2.0], ['treeB', 11.4, -7.2, 1.0, 3.4], ['treeC', 21.0, 3.5, 1.05, 1.1],
+  ['treeB', 33.2, -7.2, 0.95, 4.6], ['treeC', 7.6, 9.8, 1.0, 5.3], ['treeB', -14.6, 15.4, 0.95, 2.6],
 ];
 const HEIGHT = [9.6, 8.0, 5.4, 2.7], TRUNK = [0.42, 0.36, 0.25, 0.13];
 
 const JUNIPER: Palette = { gap: col('#0f1d20'), deep: col('#22453f'), mid: col('#5c8580'), top: col('#c6d6e2'), accent: col('#e8f0f8') };
 const ROWAN: Palette = { gap: col('#251416'), deep: col('#7a3a14'), mid: col('#c8701c'), top: col('#dfc9a8'), accent: col('#ffb040') };
+const ROWAN_CROWN: Palette = { gap: col('#30110f'), deep: col('#a42e12'), mid: col('#ec6218'), top: col('#ff9a3e'), accent: col('#ffc070') };
 
 function growth(A: Assets): THREE.Object3D[] {
   const out: THREE.Object3D[] = [], needles = needleMaterial(A), bark = barkMaterial();
@@ -45,6 +51,11 @@ function growth(A: Assets): THREE.Object3D[] {
     low[r() < 0.48 ? 0 : r() < 0.6 ? 1 : 2].push({ m: place(x, heightAt(x, z) - 0.08, z, r() * 6.28, 0.7 + r() * 0.55) });
   }
   const leaves = leafMaterial(A);
+  for (const k of ['treeB', 'treeC'] as const) {
+    const at = ROWANS.filter((t) => t[0] === k).map(([, x, z, s, ry]): Placement => ({ m: place(x, heightAt(x, z) - 0.12, z, ry, s) }));
+    out.push(instanced(A.trees.geo[k], A.trees.mat, at, { cell: 24 }), instanced(canopy(A.pads[k].map(([x, y, z, q, h]) => [x, y, z, q * 0.94, h * 0.94]), ROWAN_CROWN, 29, 38, 0.52), leaves, at, { cell: 24 }));
+  }
+  for (const [, x, z] of ROWANS) block(x, z, 0.6);
   [canopy([[0, 0.16, 0, 0.8, 0.36], [0.62, 0.1, 0.25, 0.5, 0.28], [-0.5, 0.12, 0.3, 0.52, 0.28]], JUNIPER, 71, 40, 0.42),
     canopy([[0, 0.2, 0, 0.55, 0.36], [0.4, 0.1, -0.3, 0.4, 0.26]], JUNIPER, 72, 40, 0.4),
     canopy([[0, 0.28, 0, 0.55, 0.46], [-0.42, 0.16, 0.1, 0.4, 0.3]], ROWAN, 73, 26, 0.44)].forEach((g, i) => out.push(instanced(g, leaves, low[i])));
@@ -79,7 +90,7 @@ export function farPine(seed: number, snow: number): THREE.BufferGeometry {
 }
 
 export function buildProps(A: Assets): THREE.Object3D[] {
-  const D = new Dresser(A, 5150), { r } = D, F = A.own.frost, I = A.own.ice, [tx, tz] = TELEPORTER;
+  const D = new Dresser({ ...A, cliffs: A.own.bluffs }, 5150, A.own.caps), { r } = D, F = A.own.frost, I = A.own.ice, [tx, tz] = TELEPORTER;
   D.skirt();
   const ty = D.terrace(-1);
   D.put(A.machines, 'ring_gate', place(tx - 4.9, ty - 1.9, tz + 4.4, 2.2, 1.0, 0.1, 0.25));
@@ -107,10 +118,10 @@ export function buildProps(A: Assets): THREE.Object3D[] {
   own('woodpile', wx, wz, CABIN.ry - 0.15, 1, 1.2);
   const rail = (x: number, z: number, ry: number, broken = false) => { own(broken ? 'fence_broken' : 'fence', x, z, ry); for (const q of [-1.2, 0, 1.2]) block(x + Math.cos(ry) * q, z - Math.sin(ry) * q, 0.45); };
   rail(-20.4, -5.0, 0.5); rail(-12.2, -4.4, -0.2); rail(-9.3, -4.9, 0.55, true); rail(-23.0, 1.9, -0.45, true); rail(-11.9, 4.0, 0.12); rail(13.2, 2.9, 0.35); rail(16.8, -4.4, 0.42); rail(-22.2, 8.4, 1.3); rail(-8.6, 14.8, -0.2); rail(9.8, 10.0, 0.5, true);
-  for (const l of LAMPS) own('post', l[0], l[1], l[2], 1, 0.45);
+  for (const l of [...LAMPS, ...LANTERNS]) own('post', l[0], l[1], l[2], 1, 0.45);
 
   // --- rock wall and frozen waterfall above the lake
-  const C = A.cliffs, [fx, fz] = FALL;
+  const C = A.own.bluffs, [fx, fz] = FALL;
   for (const [n, x, y, z, ry, sx, sy, sz] of [['cliff1', -4.6, 7.4, -13.0, 0.35, 0.95, 0.95, 0.9], ['cliff0', -1.8, 8.8, -14.4, 0.1, 0.9, 0.95, 0.9], ['cliff2', 5.6, 8.2, -14.2, -0.2, 1.05, 1, 0.9], ['cliff0', 8.8, 5.8, -13.6, -0.45, 0.9, 0.9, 0.9],
     ['cliff1', 1.8, 8.6, -15.4, 0, 1.2, 1, 0.9], ['cliff2', -7.8, 4.6, -13.2, 0.5, 0.8, 0.8, 0.8]] as const) D.put(C, n, place(x, y, z, ry, [sx, sy, sz]));
   for (const x of [-7.6, -5, -2.6, 0, 2, 4, 6.4, 9]) block(x, -12.0 + Math.abs(x - fx) * 0.05, 1.7);

@@ -97,7 +97,7 @@ export class World {
   }
 
   update(dt: number, t: number, hero: THREE.Vector3) {
-    this.map.live?.(dt, hero);
+    this.map.live?.(dt, hero, this.sky);
     this.shine(this.sky);
     this.rain.visible = this.sky.weather.rain > 0;
     U.uCharge.value = this.charge;
