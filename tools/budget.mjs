@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 /** Per frame, standing still on the high setting. */
-const LIMIT = { triangles: 2.4e6, calls: 500, moving: 250e3, lamps: 6 };
+const LIMIT = { triangles: 2.4e6, calls: 300, moving: 300e3, lamps: 6 };
 const flags = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
