@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { floorAt } from '../game/ground';
 import type { Pipeline } from '../render/pipeline';
+import { cards, changing, roaming } from '../world/cards';
 import { painted } from '../world/fx';
 
 const TINT = { uTint: { value: new THREE.Vector3(1.0, 0.25, 0.03) } };
@@ -59,15 +60,10 @@ export class GroundFire {
   private nextPatch = 0; private nextTongue = 0; private until = -99; private seed = 7;
 
   constructor(pipe: Pipeline) {
-    const row = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array(n * 4).fill(-99), 4).setUsage(THREE.DynamicDrawUsage);
+    const row = (n: number) => changing(n, 4, -99);
     const r = this.rows = { spot: row(PATCHES), spotLife: row(PATCHES), at: row(TONGUES), go: row(TONGUES) };
-    const q = new THREE.PlaneGeometry(1, 1), quads = (n: number, a: THREE.InstancedBufferAttribute, b: THREE.InstancedBufferAttribute) => {
-      const g = new THREE.InstancedBufferGeometry();
-      g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.setAttribute('aA', a); g.setAttribute('aB', b); g.instanceCount = n;
-      return g;
-    };
     // aA: place and size, aB: birth, life, own number
-    const glow = new THREE.Mesh(quads(PATCHES, r.spot, r.spotLife), painted(pipe,
+    const glow = roaming(cards({ aA: r.spot, aB: r.spotLife }), painted(pipe,
       /* glsl */ `attribute vec4 aA, aB; varying vec2 vQ; varying float vK, vS; uniform float uTime; void main(){ vQ=position.xy*2.0; float a=uTime-aB.x, k=a/aB.y; vS=aB.z;
         vK=(k<0.0||k>1.0)?0.0:smoothstep(0.0,0.18,a)*smoothstep(1.0,0.72,k); float s=aA.w*2.3*step(0.001,vK);
         gl_Position=projectionMatrix*viewMatrix*vec4(aA.xyz+vec3(position.x*s,0.0,position.y*s),1.); }`,
@@ -76,13 +72,12 @@ export class GroundFire {
         float veins=smoothstep(0.16,0.0,abs(n*0.6+m*0.4-0.5));
         float h=0.06+0.34*m*n+0.36*veins; // coals: dark, with bright seams
         gl_FragColor=vec4(burn(h,uTint)*0.9,0.55)*edge*vK*softDepth(0.12); }`, TINT));
-    const fire = new THREE.Mesh(quads(TONGUES, r.at, r.go), painted(pipe,
+    const fire = roaming(cards({ aA: r.at, aB: r.go }), painted(pipe,
       /* glsl */ `attribute vec4 aA, aB; varying vec2 vQ; varying float vK, vS; uniform float uTime; void main(){ vQ=position.xy+0.5; float a=uTime-aB.x, k=a/aB.y; vS=aB.z;
         vK=(k<0.0||k>1.0)?0.0:smoothstep(0.0,0.22,a)*smoothstep(1.0,0.75,k); float s=aA.w*(0.75+0.25*sin(uTime*(5.0+vS*4.0)+vS*40.0))*(0.35+0.65*vK)*step(0.001,vK);
         vec4 v=viewMatrix*vec4(aA.xyz,1.); v.xy+=vec2(position.x*0.92,position.y+0.36)*s; gl_Position=projectionMatrix*v; }`,
       /* glsl */ `varying vec2 vQ; varying float vK, vS; uniform vec3 uTint; void main(){ vec3 d=tongue(uTime*(1.0+0.35*vS)+vS*9.0, fract(vS*7.0)>0.5?vQ:vec2(1.0-vQ.x,vQ.y));
         float a=smoothstep(0.55-0.5*vK,0.8-0.5*vK,d.g); gl_FragColor=vec4(burn(d.r+0.08*a,uTint)*(0.75+0.5*d.b),0.85)*a*softDepth(0.10); }`, TINT));
-    glow.frustumCulled = fire.frustumCulled = false;
     fire.renderOrder = 1;
     this.group.add(glow, fire);
     this.group.visible = false;
