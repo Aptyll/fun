@@ -4,7 +4,7 @@ import type { Script } from '../../scenes/stage';
 import { ramp, swell } from '../../scenes/track';
 import type { Gatewarden } from '../gatewarden';
 import { LINES, NAME, PLACE } from '../tuning';
-import { no } from './gestures';
+import { lookAt, no, standBefore, walkTo } from './hero';
 
 const { home, gate, rested } = PLACE;
 /** Between the open gate and the machine beside it. */
@@ -19,11 +19,10 @@ const HEARS = 7.4, ANSWER = 11.9, SINKS = 14.0, WAKES = 23.2;
 
 /** The first meeting. It counts in its sleep, takes the hero's light for its master, and stands up when it is not. */
 export const meeting = (b: Gatewarden): Script => ({ hero }) => {
-  const steer = new THREE.Vector3();
-  let placed = false;
+  const part = standBefore(hero, HERE, FACING, ANSWER, ANSWER, WAKES);
   b.meet();
   return {
-    length: 26.2, quiet: 1.5, away: [0, 2.6], home: [24.6, 26.1], steer,
+    length: 26.2, quiet: 1.5, away: [0, 2.6], home: [24.6, 26.1], steer: part.steer,
     lines: [
       { t: 3.0, for: 4.2, text: LINES.meet.count, who: NAME },
       { t: 8.4, for: 3.3, text: LINES.meet.hope, who: NAME },
@@ -45,10 +44,7 @@ export const meeting = (b: Gatewarden): Script => ({ hero }) => {
     ],
     cues: [[WAKES, () => b.wake(true)]],
     frame(t) {
-      const dx = HERE.x - hero.pos.x, dz = HERE.z - hero.pos.z, far = Math.hypot(dx, dz);
-      steer.set(dx, 0, dz).multiplyScalar(far > 0.1 && t < ANSWER - 0.5 ? Math.min(0.45, 0.12 + far * 0.4) / far : 0);
-      if (!placed && t > ANSWER - 0.5) { placed = true; if (far > 0.4) hero.place(HERE.x, HERE.z, FACING); else hero.heading = FACING; } // whoever struck from afar has a longer way, out of the picture
-      hero.staged = t > ANSWER - 0.5 && t < WAKES ? lay(no, t - ANSWER, ramp(ANSWER - 0.5, ANSWER, t) * (1 - ramp(WAKES - 1, WAKES, t))) : null;
+      part.frame(t);
       b.heart.hope = swell(HEARS + 0.3, HEARS + 1.8, SINKS + 0.2, SINKS + 1.8, t);
       b.heart.power = 0.55 + 2.2 * ramp(HEARS, HEARS + 0.5, t) - 1.7 * swell(SINKS + 0.6, SINKS + 1.8, 20.5, 22, t);
     },
@@ -80,10 +76,8 @@ export const parting = (b: Gatewarden): Script => ({ hero }) => {
     ],
     cues: [[12.4, () => b.handOver()]],
     frame(t) {
-      const early = t < 4.4 || (t > 11.4 && t < 16.4), to = early ? b.pos : SEES, x = to.x - hero.pos.x, z = to.z - hero.pos.z, far = Math.hypot(x, z), stop = early ? 2.9 : 0.15;
-      steer.set(x, 0, z).multiplyScalar(t > 0.8 && (t < 11.4 || !early) && far > stop ? Math.min(0.45, 0.12 + (far - stop) * 0.4) / far : 0);
-      const dx = (early ? b.pos.x : gate.x) - hero.pos.x, dz = (early ? b.pos.z : gate.z) - hero.pos.z;
-      if (steer.lengthSq() === 0) { const to = Math.atan2(dx, dz); hero.heading += THREE.MathUtils.clamp(Math.atan2(Math.sin(to - hero.heading), Math.cos(to - hero.heading)), -0.04, 0.04); }
+      const early = t < 4.4 || (t > 11.4 && t < 16.4);
+      if (t < 0.8 || (t > 11.4 && early) || walkTo(hero, early ? b.pos : SEES, steer, early ? 2.9 : 0.15)) { steer.set(0, 0, 0); lookAt(hero, early ? b.pos : gate); }
       hero.staged = lay(no, 0, swell(1.2, 2.2, 19.5, 20.5, t));
     },
     end() { hero.staged = null; b.give?.(); },

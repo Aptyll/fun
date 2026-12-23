@@ -12,7 +12,7 @@ export const LINES = {
   meet: {
     hush: 'Hush now. Nothing can blow you out in here.',
     who: 'Who is there? A light? Out there, all alone?',
-    boy: 'I was lost in the dark once, as a boy. I looked for one light. There was none.',
+    dark: 'I know what the dark is like. Nobody should have to.',
     took: 'So I took them all, from every village, and locked them in here. Safe.',
     give: 'Give me yours too. Before it goes out.',
     take: 'Then I must take it. For its own good.',

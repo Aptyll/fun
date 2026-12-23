@@ -1,6 +1,6 @@
 // The scenes around a boss's fight: whatever the player does, the fight must start and end as it would without them. tools/scene.mjs draws them.
 /** Which maps have a boss with scenes, and where the hero comes close to it. */
-const MEETINGS = { autumn: [-47.2, 9], glasswood: [-45.6, 0.4] };
+const MEETINGS = { autumn: [-47.2, 9], reach: [-64.8, 0.2], moonwater: [-43.6, 15.8], glasswood: [-45.6, 0.4] };
 
 const met = (map, [x, z]) => `(async () => {
   window.bossClock ??= 100;

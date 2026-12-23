@@ -47,4 +47,4 @@ journey: keep the map's far-end portal (`way` in its `index.ts`) outside the are
 
 ## What Tallow says
 Tallow speaks from the cabin; the lines are in `LINES` in `src/boss/snuffer/tuning.ts`. The first meeting (`src/boss/story/snuffer.ts`, 32 s, once per saved game) says why the light was taken:
-lost in the dark as a boy, with no light to be seen. The first time the hero lights all three lamps, Tallow notices that the hero still has their own. How these scenes work: docs/BOSS.md.
+Tallow knows what the dark is like. (Being lost as a boy, and who found him, stays unsaid: it is the hidden secret.) The first time the hero lights all three lamps, Tallow notices that the hero still has their own. How these scenes work: docs/BOSS.md.
