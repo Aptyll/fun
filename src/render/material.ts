@@ -57,6 +57,7 @@ export const U = {
   uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, // the great lamp's flame: place and strength. Worked out here and not by a real light, so that it can cast shadows
   uLampMap: { value: null as THREE.Texture | null }, // what its light meets on the way out: see village/lamplight.ts
   uLampRect: { value: new THREE.Vector4(0, 0, 1, 0) }, // minX, minZ, 1/width, and how high the ground lies at the lamp
+  uQuakes: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, -999)) }, // heavy blows the paving still feels: x, z, how far, when. See src/world/quake.ts
   uCover: { value: 0 }, // 1 while edges are smoothed by several samples per pixel, which also lets things turn see-through without dots
 };
 

@@ -141,9 +141,10 @@ export function theGreatLamp(here: Here): Errand {
   const story = nellSays(hasWick), dark = somebodyInTheDark(here);
   const news = () => (lit() ? home && (!memory.has('nell.oswin') || asks()) : !memory.has('nell.met') || hasWick());
   talk.task(lampTask(log));
+  const besideNell = () => { const d = Math.hypot(nell.pos.x - hero.pos.x, nell.pos.z - hero.pos.z); return d < 2.6 && d < Math.hypot(foot.x - hero.pos.x, foot.z - hero.pos.z); }; // she kneads within reach of the lamp, and whoever walks up to her wants to talk
   talk.offer({
     at: foot, height: 2.3, reach: village.def.near,
-    label: () => (lit() || answer > 0 ? '' : hasWick() ? 'Light the great lamp' : 'It has no wick'),
+    label: () => (lit() || answer > 0 || besideNell() ? '' : hasWick() ? 'Light the great lamp' : 'It has no wick'),
     run() {
       if (!hasWick()) { answer = 4.5; talk.call(nell, CALLS.notYet, answer); return; } // the lamp itself says what is missing, also to a hero who walked past her
       sounds.play('heal', { at: foot, pitch: -7 });
