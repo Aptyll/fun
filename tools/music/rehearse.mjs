@@ -12,6 +12,9 @@ const SCENES = {
   again: { from: 48, seconds: 60, script: [[8, 1], [16, 0], [16.1, 'won'], [22, 1], [30, 0]] }, // new enemies during the ending
   fall: { from: 27, seconds: 40, script: [[8, 1], [16, 'fall']] },
   boss: { from: 118, seconds: 124, script: [[1, 'near'], [8, 'start'], [38, 2], [64, 3], [90, 'calm']] },
+  // each piece from end to end, for listening
+  sparks: { from: 27, seconds: 90, script: [[3, 1], [70, 0], [70.1, 'won']] },
+  gatewarden: { from: 27, seconds: 184, script: [[0.5, 'near'], [3, 'start'], [53, 2], [100, 3], [147, 'calm']] },
   bossfall: { from: 27, seconds: 50, script: [[0.5, 'near'], [4, 0.5], [12, 'start'], [31, 0], [32, 'reset']] },
 };
 const name = args[0] ?? 'fight', scene = SCENES[name], out = args[1] ?? `shots/${name}.wav`;
