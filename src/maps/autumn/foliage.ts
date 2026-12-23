@@ -40,9 +40,12 @@ function litter(): THREE.Group {
   return instanced(b.geo(), mat, out, { cast: false, order: 1 });
 }
 
+/** Sun passed from leaf to leaf inside a crown, so its shaded side stays orange instead of turning crimson under the violet sky. */
+const GLOW = 'outgoingLight += diffuseColor.rgb * uThrough * 0.13;';
+
 export function buildFoliage(A: Assets): THREE.Group {
   const root = new THREE.Group();
-  const leafMat = leafMaterial(A), petalMat = petalMaterial(), grassMat = grassMaterial();
+  const leafMat = leafMaterial(A, { translucent: 0.40, lit: 0.22, late: GLOW }), petalMat = petalMaterial(), grassMat = grassMaterial({ translucent: 0.3, lit: 0.2 });
 
   for (const k of ['treeA', 'treeB', 'treeC'] as const) {
     const spots = TREES.filter((t) => t.k === k);
@@ -84,7 +87,7 @@ export function buildFoliage(A: Assets): THREE.Group {
   // grass
   const geos = [tuft(1, 9, 0.5, 0.05, 0.24), tuft(2, 8, 0.72, 0.045, 0.2), tuft(3, 10, 0.34, 0.05, 0.28)], lists: Placement[][] = [[], [], []];
   const fl: Placement[] = [], flG = flower(5);
-  const c1 = col('#ab8248'), c2 = col('#96683a'), c3 = col('#c9a866'), c4 = col('#6f5a40');
+  const c1 = col('#b57e42'), c2 = col('#a26334'), c3 = col('#cda360'), c4 = col('#7c5638');
   for (let x = -62; x < 15; x += 0.27) for (let z = -25; z < 23; z += 0.27) {
     const wx = x + (r() - 0.5) * 0.3, wz = z + (r() - 0.5) * 0.3, e = edgeDist(wx, wz);
     if (e < 0.25) continue;
