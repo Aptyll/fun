@@ -3,7 +3,7 @@ import type { Assets } from '../../world/assets';
 import { Dresser } from '../../world/dress';
 import { block, edgeDist, heightAt, OUTLINE, pathDist } from '../../world/layout';
 import { place } from '../../world/scatter';
-import { ARENA, ELDER, GEMS, LAMPS } from './plan';
+import { ARENA, ELDER, FIGHT_LAMPS, GEMS, LAMPS } from './plan';
 
 /** Everything hard: the rim over the deep, the cave walls behind, dripstone, geodes and loose rock. */
 export function buildProps(A: Assets): { root: THREE.Group; holds: Hold[] } {
@@ -36,6 +36,7 @@ export function buildProps(A: Assets): { root: THREE.Group; holds: Hold[] } {
   }
   for (const g of GEMS) block(g.x, g.z, 0.75 * g.s);
   for (const l of LAMPS) D.machine('lamp', l[0], l[1], l[2], 1.05, -0.05, 0.45);
+  for (const [x, z] of FIGHT_LAMPS) { D.put(A.props, 'signal', place(x, heightAt(x, z) - 0.03, z, x, 1.5)); block(x, z, 0.45); }
   const wall = buildWalls(A), root = D.build();
   return { root: root.add(wall.root), holds: wall.holds };
 }

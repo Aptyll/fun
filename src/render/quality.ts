@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { onSetting, type Settings } from '../game/settings';
 import { keepGrass } from '../world/foliage';
-import { CHOICES, Governor, LADDER, type Level, START } from './governor';
+import { CHOICES, Governor, LADDER, type Level, START, startAfter } from './governor';
 import type { Pipeline } from './pipeline';
 import type { SunShadow } from './shadow';
 
@@ -10,7 +10,7 @@ const KEY = 'fun.autoquality';
 const remembered = (): [number, number] => {
   try {
     const [rung, stuck] = JSON.parse(localStorage.getItem(KEY) ?? '[]') as number[];
-    return [LADDER[rung] ? rung : START, stuck > 0 ? stuck : 0];
+    return [Number.isInteger(rung) && rung >= 0 ? startAfter(Math.min(rung, LADDER.length - 1)) : START, stuck > 0 ? stuck : 0];
   } catch { return [START, 0]; }
 };
 
@@ -71,6 +71,7 @@ export class Quality {
       try { localStorage.setItem(KEY, JSON.stringify([to, g.gaveUp])); } catch { /* private window */ }
     }));
     g.gaveUp = stuck;
+    g.settling = this.arriving;
     this.use(g.level);
   }
 
@@ -108,6 +109,10 @@ export class Quality {
     if (!this.held) this.auto?.frame(ms, g);
   }
   pause() { this.auto?.pause(); }
+
+  private arriving = false;
+  /** Say so while textures and models are still coming in. */
+  settling(on: boolean) { this.arriving = on; if (this.auto) { this.auto.settling = on; this.auto.pause(); } }
 
   get label() { return `${this.wanted === 'auto' ? 'auto, ' : ''}${this.level.name}`; }
 }
