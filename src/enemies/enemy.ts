@@ -248,6 +248,9 @@ export abstract class Enemy implements Fighter {
     this.warning = null;
   }
 
+  /** Goes without a fight, for whoever brought it here. */
+  leave() { this.vanish(); }
+
   update(dt: number) {
     const { body } = this, { root } = body;
     body.flash.value = Math.max(0, body.flash.value - dt * 6);
