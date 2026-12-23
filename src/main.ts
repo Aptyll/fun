@@ -44,6 +44,7 @@ import { scoreBoss } from './boss/score';
 import { soundBoss } from './boss/sounds';
 import { type Find, Props } from './props/props';
 import { read, takeTurn, write } from './game/save';
+import { pagesFound } from './lore/found';
 import { found } from './props/found';
 import { type Encounter } from './enemies/enemies';
 import { roam } from './enemies/roam';
@@ -66,6 +67,7 @@ import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { type Action, Input } from './input/input';
 import { AbilityScreen } from './ui/abilities';
+import { toggleBook } from './ui/book';
 import { quest } from './quests/quest';
 import { Practice } from './practice';
 import { Look } from './loot/look';
@@ -123,6 +125,7 @@ const eye = new Eye(camera, shadow);
 
 async function start() {
   if (keep) takeTurn(elsewhere); // before anything reads its progress
+  else pagesFound.forget();
   const fx = new THREE.Scene();
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
   const enter = () => { light.reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
@@ -209,6 +212,7 @@ async function start() {
   input.on('pause', back);
   tameWindow();
   input.on('forms', () => abilities.toggle());
+  input.on('book', toggleBook);
   const help = new HelpLine(input);
   hero.meetings.first = ({ name, does }) => help.say(`<b>${name}</b> &nbsp;${does}`);
   if (!still && !previewFx) hero.meetings.remember();
@@ -401,6 +405,7 @@ async function start() {
         Ambience,
         mixer,
         openLamp,
+        pagesFound,
         party,
         together,
         pipe,
