@@ -34,8 +34,7 @@ import { remember } from './hero/forms';
 import type { Move } from './hero/moves';
 import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
-import { type Action, Input } from './input/input';
-import { Touch } from './input/touch';
+import { Input } from './input/input';
 import { AbilityScreen } from './ui/abilities';
 import { Caption } from './ui/caption';
 import { HealthBar } from './ui/healthbar';
@@ -166,8 +165,6 @@ async function start() {
   const gamepad = new GamepadSource(input);
   gamepad.rumble.listen(fight);
   input.add(gamepad);
-  const slots: Partial<Record<Action, Move>> = { dodge: 'roll', skill1: 'whirl', skill2: 'leap', skill3: 'wave' };
-  input.add(new Touch(input, canvas, (a) => (slots[a] ? hero.ready(slots[a]) : 1)));
   input.add(new Desktop(input, canvas, camera));
   onScreens(() => { input.paused = busy(); });
   input.on('pause', back);
@@ -194,10 +191,7 @@ async function start() {
     if (e.code === 'KeyY') world.sky.nextWeather();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
-  const comfortable = () => (input.device === 'touch' && innerHeight < 500 ? 0.75 : 1); // closer on a phone held sideways, where everything is small
-  let zoomTo = comfortable();
-  addEventListener('resize', () => { if (input.device === 'touch') zoomTo = comfortable(); });
-  zoom = zoomTo;
+  let zoomTo = 1;
 
   const follow = (dt: number) => {
     const k = 1 - Math.exp(-5.5 * dt), lean = boss.lean();
@@ -380,7 +374,7 @@ async function start() {
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
-    enemies.update(dt, t);
+    if (!busy()) enemies.update(dt, t); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);
     music.update(dt);
     healthBar.update(dt, t);

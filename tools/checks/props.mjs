@@ -27,6 +27,23 @@ export default {
       }
       return (x, z, far) => [...seen.values()].some(([i, k]) => Math.hypot(i * S - x, k * S - z) < far);
     };
+    /** Metres on foot between two points, along the grid, so a little longer than a player's own line. */
+    const onFoot = (a, b) => {
+      const S = 0.3, seen = new Set(), key = (i, k) => i * 10000 + k;
+      let edge = [[Math.round(a.x / S), Math.round(a.z / S)]];
+      for (let steps = 0; edge.length && steps < 600; steps++) {
+        const next = [];
+        for (const [i, k] of edge) {
+          if (Math.hypot(i * S - b.x, k * S - b.z) < 1.3) return steps * S;
+          for (const n of [[i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]]) {
+            if (seen.has(key(...n)) || (steps > 4 && !free(n[0] * S, n[1] * S))) continue; // the first steps leave the lantern itself
+            seen.add(key(...n)); next.push(n);
+          }
+        }
+        edge = next;
+      }
+      return Infinity;
+    };
     for (const id of Object.keys(MAPS).filter((id) => MAPS[id].props)) {
       await fun.travel(id);
       for (const f of fun.fight.fighters) if (f.side === 'enemy') fun.fight.remove(f); // blows turn toward enemies close by, so they are beaten first
@@ -42,6 +59,11 @@ export default {
       for (const p of P.puzzles) {
         const parts = p.bells ?? p.lamps;
         for (const o of parts) if (!near(o.pos.x, o.pos.z, 1.3)) say(`a ${p.bells ? 'bell' : 'lantern'} at ${o.pos.x.toFixed(1)}, ${o.pos.z.toFixed(1)} is out of reach`);
+        if (p.lamps) { // the best of the three middle lanterns, at a run of 5.6 m/s, with a second for the swings
+          const at = parts.map((o) => o.pos), need = Math.min(...at.map((m) => at.reduce((sum, o) => sum + (o === m ? 0 : onFoot(o, m)), 0))) / 5.6 + 1;
+          const have = MAPS[id].props.puzzles.find((q) => q.opens === p.chest.spot.id).seconds;
+          if (need > have) say(`the lanterns need ${need.toFixed(1)} s on foot but burn for ${have}`);
+        }
         for (const o of parts) hit(o.pos, 1.3);
         if (!visit(p.chest)) say(`solving the ${p.bells ? 'bells' : 'lanterns'} does not open "${p.chest.spot.id}"`);
       }
