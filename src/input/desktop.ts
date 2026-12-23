@@ -37,6 +37,7 @@ export class Desktop implements Source {
     view.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('pointerup', () => { this.held = false; this.sheathe(); });
     addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+R and the like belong to the browser
       input.use('desktop');
       this.keys.add(e.code);
       const a = KEYS[e.code];

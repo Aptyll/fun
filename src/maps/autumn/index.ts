@@ -38,7 +38,7 @@ const mood: Mood = {
 export const autumn: MapDef = {
   id: 'autumn', name: 'Amber Cliffs', loading: 'Gathering leaves',
   layout: LAYOUT, bounds: [-66, -30, 84, 58], sunRect: [-72, -36, 112, 72],
-  spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 4.4, z: -2.6, heading: 4.9 },
+  spawn: { x: -1.2, z: 1.0, heading: 2.2 }, arrive: { x: 3.7, z: -2.2, heading: 4.9 },
   lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS], ground, props: FINDS, encounters: ENCOUNTERS,
   wildlife: WILDLIFE,
   mood, sky: autumnSky(mood), lanterns: LANTERNS,

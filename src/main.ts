@@ -182,7 +182,8 @@ async function start() {
     if (busy()) return; // keys belong to the open screen
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
-    if (e.code === 'KeyT') world.sky.nextHour(); // temporary, to try the light and weather
+    if (!query.has('debug')) return;
+    if (e.code === 'KeyT') world.sky.nextHour(); // to try the light and weather
     if (e.code === 'KeyY') world.sky.nextWeather();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
@@ -383,8 +384,8 @@ async function start() {
       if (!intro) title = null;
     }
     world.sky.advance(dt);
+    quality.frame(raw * 1000); // before drawing: a new picture size empties the canvas
     tick(t);
-    quality.frame(raw * 1000);
     acc += raw; frames++;
     if (acc > 0.75) {
       const f = frames / acc;
