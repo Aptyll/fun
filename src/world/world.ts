@@ -3,6 +3,7 @@ import { SOURCES, sounds } from '../audio/ambience/sources';
 import type { MapDef } from '../maps/map';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
+import { buildRain } from '../sky/rain';
 import { Sky } from '../sky/sky';
 import { arrived } from '../ui/loading';
 import { loadAssets, ownedByKits } from './assets';
@@ -20,6 +21,7 @@ export class World {
   readonly glow: THREE.Group;
   private fires: THREE.PointLight[];
   readonly sky: Sky;
+  private rain: THREE.Group;
   private lampGlow: Pipeline['glows'] = [];
   private blue = new THREE.PointLight(new THREE.Color(0.30, 0.50, 1.0), 95, 15, 1.8);
   private sunMap: THREE.DataTexture;
@@ -34,7 +36,7 @@ export class World {
     CRACKS.length = 0;
     SOURCES.length = 0;
     forgetGrass();
-    this.shine();
+    this.shine(this.sky);
     U.uEdgeDir.value.set(...(map.edgeFrom ?? [0.62, 0.42, -0.66]));
     U.uSoilMean.value = map.soilMean ?? 0.19;
     U.uPad.value.set(TELEPORTER[0], 0, TELEPORTER[1]);
@@ -49,6 +51,7 @@ export class World {
     for (const [x, , z] of map.fires ?? []) sounds('lamp', x, z);
     const reach = map.lampReach, at = [...map.lamps.map((l) => lampHead(l, reach)), ...(map.fires ?? []).map(([x, y, z]) => new THREE.Vector3(x, heightAt(x, z) + y, z))];
     this.glow = buildFx(pipe, [...at, ...(map.lanterns ?? []).map((l) => lampHead(l, reach))], map.pools, mood.glimmer);
+    this.glow.add((this.rain = buildRain(pipe)));
     if (map.air) this.glow.add(...map.air(A, pipe));
 
     const tp = new THREE.Vector3(TELEPORTER[0], heightAt(...TELEPORTER) + 1.5, TELEPORTER[1]);
@@ -74,8 +77,7 @@ export class World {
   }
 
   /** Hands the current mood to the shared material values. */
-  private shine() {
-    const m = this.sky.live;
+  private shine({ live: m, weather: w }: Sky) {
     U.uSunDir.value.set(...m.sunDir).normalize();
     U.uThrough.value.copy(m.through);
     U.uRimTint.value.copy(m.rim);
@@ -85,11 +87,14 @@ export class World {
     U.uAirlit.value.copy(m.airlit);
     U.uEmber.value.copy(m.ember);
     U.uLantern.value.copy(m.lamp).multiplyScalar(m.lanternPower);
+    U.uWind.value.set(w.gust, w.run);
+    U.uRain.value = w.rain; U.uWet.value = w.wet; U.uGleam.value.copy(m.pale); U.uFog.value = w.fog;
   }
 
   update(dt: number, t: number, hero: THREE.Vector3) {
     this.map.live?.(dt, hero);
-    this.shine();
+    this.shine(this.sky);
+    this.rain.visible = this.sky.weather.rain > 0;
     U.uCharge.value = this.charge;
     const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2), power = this.sky.live.lampPower;
     for (const g of this.lampGlow) g.power = (0.035 * power) / this.map.mood.lampPower;

@@ -193,6 +193,8 @@ async function start() {
     if (busy()) return; // keys belong to the open screen
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
+    if (e.code === 'KeyT') world.sky.nextHour(); // temporary, to try the light and weather
+    if (e.code === 'KeyY') world.sky.nextWeather();
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = THREE.MathUtils.clamp(zoomTo * Math.exp(e.deltaY * 0.001), 0.5, 1.35); }, { passive: false });
   const comfortable = () => (input.device === 'touch' && innerHeight < 500 ? 0.75 : 1); // closer on a phone held sideways, where everything is small

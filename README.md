@@ -18,6 +18,7 @@ With a controller: left stick or d-pad walks, right stick aims, X or right trigg
 On a phone or tablet the left thumb walks and the right one has the buttons; hold attack to keep swinging.
 Right mouse button or 1 attacks toward the mouse; hold it to keep swinging. Space dodges. Q spins, E leaps and slams, R sends a wave of embers.
 Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
+To try the light and weather, for now: T hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
 
 Stand on the glowing teleporter to travel to the next map. Add `?map=bellfrost` to the address to start there.
 
@@ -31,7 +32,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/render/pipeline.ts` | HDR frame: world, contact shading, layered mist, glow effects, bloom, colour grade |
 | `src/render/material.ts` | Shared material additions: wind, drifting shade, rim light, foliage that thins in front of the hero |
 | `src/maps/` | One folder per map. `map.ts` says what a map consists of; `autumn/plan.ts` holds the outline, paths, sun pools, lamps and crags |
-| `src/sky/` | Time of day: blends a map's moods in place. A map lists its hours in `sky`; `?time=<name>` holds one of them |
+| `src/sky/` | Time of day and weather: blends a map's moods in place. A map lists its hours and weather in `sky`; `?time=night&weather=rain,fog` holds them. Read `world.sky.weather` and `world.sky.share('night')` to follow along |
 | `src/world/world.ts` | Builds the current map and frees it on travel. Standing on the teleporter goes to the next map in `src/maps/index.ts` |
 | `src/world/tracks.ts` | Footprints pressed into snow (or sand) |
 | `src/world/layout.ts` | Ground questions for the current map: edge distance, path distance, height |
