@@ -2,11 +2,35 @@
 
 export const NAME = 'The Gatewarden';
 
+/**
+ * It counted every traveller through its gate: two hundred and twelve, all safe. When the mist rose Tallow, the master of the lamps, told it to hold the gate shut until
+ * he came back. Forty people of Hearthwick knocked that night. It held, they walked back into the mist, and he never came. It has been counting ever since.
+ */
 export const LINES = {
-  start: 'No one passes. It is not safe.',
-  phase2: 'I was told to keep them safe.',
+  /** The first meeting, src/boss/story/gatewarden.ts. */
+  meet: {
+    count: 'Two hundred and eleven. Two hundred and twelve. All safely through.',
+    hope: 'A light? Tallow, is it you? Is it over?',
+    no: 'No. Only another traveller.',
+    order: 'He told me: hold the gate until I come back. Forty people knocked that night. I held.',
+    stand: 'I will hold it still.',
+  },
+  under: 'It was told to wait',
+  /** When it wakes without the scene, one after another. The first is for a hero it has not turned back. */
+  start: ['No one passes. It is not safe.'],
+  again: ['Turn around, traveller. Please.', 'I do not want to count you again.', 'You knock louder than they did.'],
+  phase2: 'They knocked all night. I kept it shut.',
+  phase3: 'Why did he never come back?',
+  /** The first time it runs into a stone. */
+  dazed: 'A hundred and six, a hundred and... I have lost count!',
+  /** The hero falls: one more it has turned back. After the last it stops counting. */
+  fell: ['Forty-one turned back.', 'Forty-two turned back.', 'Forty-three turned back.', 'Forty-four turned back.', 'Forty-five turned back.', 'I have stopped counting you.'],
   calm: 'Is it safe now?',
-  end: 'Then go, little ember. I will hold the gate open.',
+  /** While it builds, src/boss/story/gatewarden.ts. */
+  build: ['Forty knocked. The smallest had a wooden duck.', 'If they come again, it will be open.'],
+  /** Tallow left the wick of the village lamp with it. */
+  wick: 'This is the wick of their lamp. Light it, and they can find their way home.',
+  end: 'Two hundred and thirteen. Safely through.',
 };
 
 /** A minute or more in the gear the road here gives, and close to three for a very careful hero without it. */

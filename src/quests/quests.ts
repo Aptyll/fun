@@ -70,7 +70,7 @@ export class Quests {
   async everyone() { await Promise.all(this.errands.flatMap((e) => [...e.folk, ...(e.parts ? [e.parts] : [])]).map((f) => f.arrive())); }
 
   /** Scenes hide everyone for a while. */
-  show(on: boolean) { for (const e of this.errands) for (const f of e.folk) f.root.visible = on; }
+  show(on: boolean) { for (const e of this.errands) for (const f of e.folk) f.show(on); }
 
   update(dt: number, t: number) { for (const e of this.errands) e.update(dt, t); }
 }

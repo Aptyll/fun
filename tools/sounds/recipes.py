@@ -2,7 +2,9 @@
 
 Tones are in D major, the key both pieces of music share. Loot uses the rising call of the score: A, D, E.
 """
-from kit import (air, band, bell, bend, cut, high, late, low, mix, motor, room, skip, src, swell, thump, tilt)
+import numpy as np
+
+from kit import (SR, air, band, bell, bend, cut, high, late, low, mix, motor, room, skip, src, swell, thump, tilt)
 
 A4, D5, E5, FS5, A5, B5, D6, E6, FS6, A6, D7 = 69, 74, 76, 78, 81, 83, 86, 88, 90, 93, 98
 
@@ -289,6 +291,52 @@ def _(k): return low(cut(src('blow-puff'), .35), 5000)
 
 @sound('puzzle.solved', 1, -20, most=1)
 def _(k): return room(mix(tune((A4, D5, E5, A5, D6), .11, 'harp', 2.0, .4), late(.44, tune((D6, FS6), .11, 'celesta', 1.8, .3)), late(.44, .2 * bell('hand_bell', D5, 2.4))), .36)
+
+
+# ---------------------------------------------------------------- learned abilities: Ember guard and Falling star
+@sound('guard.raise', 2, -21, spread=.03, most=1)
+def _(k):  # the blade comes up and fire stands around it
+    return mix(.8 * swell(cut(low(skip(src('fire-whoosh'), .15), 2400), .8), .22), .25 * bell('hand_bell', D5, .6), .4 * thump(150, 80, .1))
+
+
+@sound('guard.catch', 2, -14, spread=.02, most=1)
+def _(k):  # the reward: a clean ring of steel, then the fire leaps out
+    return room(mix(1.0 * cut(bend(src('impact-metal'), 3 + k), .5), .8 * bell('hand_bell', A5, 1.1), .55 * bell('hand_bell', D6, 1.1), .6 * thump(160, 60, .16), late(.05, .9 * cut(low(skip(src('fire-whoosh'), .3), 5200), .7))), .12)
+
+
+@sound('guard.again', 2, -19, spread=.04, most=1, gap=.1)
+def _(k): return mix(.8 * cut(bend(src('impact-metal'), 6 + 2 * k), .3), .6 * bell('hand_bell', D6, .6), .5 * cut(low(skip(src('fire-whoosh'), .3), 4200), .4))
+
+
+@sound('star.call', 1, -22, most=1)
+def _(k): return mix(*[late(.06 * i, .5 * bell('harp', n, 1.0)) for i, n in enumerate((D5, A5, D6))], .2 * air(.35, 400, 1200, 164))
+
+
+@sound('star.fall', 2, -20, spread=0, most=3, near=12)
+def _(k):  # 0.85 s, the time it takes to come down: it grows and sinks until it lands
+    n = int(.85 * SR)
+    t = np.linspace(0, 1, n)
+    turn = np.cumsum(880 * (.3 ** t)) / SR
+    tone = np.sin(2 * np.pi * turn) + .3 * np.sin(4 * np.pi * turn)
+    return mix(.22 * swell(tone, .96), .9 * swell(cut(low(np.tile(src('fire-large'), 2), 2400), 2.0)[:n], .96), .3 * swell(air(.85, 1300, 300, 165 + k), .94))
+
+
+@sound('star.draw', 1, -24, most=1, near=12)
+def _(k):  # hollow notes that come closer together as the pull tightens
+    def turn(i):
+        t = np.linspace(0, 1, int(.26 * SR))
+        at = 2 * np.pi * np.cumsum((200 + 26 * i) * (1 + .4 * t)) / SR
+        return (np.sin(at) + .4 * np.sin(3 * at)) * np.sin(np.pi * t) ** 1.5
+    return mix(*[late(.85 * (i / 6) ** .7, (.25 + .06 * i) * turn(i)) for i in range(6)], .06 * air(1.0, 300, 900, 170))
+
+
+@sound('star.land', 2, -12, spread=.03, most=1, near=12)
+def _(k):
+    return room(mix(.9 * thump(120, 34, .42), .6 * cut(low(high(src('impact-blast'), 120), 2200), .8), .6 * low(high(src('break-rock'), 200), 1800), late(.04, .7 * low(skip(src('fire-whoosh'), .3), 3500)), late(.06, .4 * bell('hand_bell', D5, 1.4))), .16)
+
+
+@sound('star.small', 3, -18, spread=.06, most=3, gap=.05, near=12)
+def _(k): return room(mix(.7 * thump(170, 65, .16), .2 * cut(low(high(bend(src('impact-blast'), 2 + k), 200), 1500), .3), .35 * bell('hand_bell', (D6, FS6, A6)[k], .6)), .08)
 
 
 # ---------------------------------------------------------------- the Gatewarden: four tonnes of old machine, never a voice

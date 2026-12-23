@@ -7,6 +7,7 @@ import { damp, wrap } from '../game/ease';
 import { floorAt } from '../game/ground';
 import type { Health } from '../game/health';
 import type { Hero } from '../hero/hero';
+import type { Script } from '../scenes/stage';
 import type { BossBar } from '../ui/bossbar';
 import type { Assets } from '../world/assets';
 import type { CombatFx, Rarity } from '../world/combatfx';
@@ -18,11 +19,11 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export { damp };
 
 /** What a fight needs from the game around it. */
-export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Scene; /** Effects drawn after the mist. */ glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
+export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Object3D; /** Effects drawn after the mist. */ glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
   /** Makes and stores all rewards at once, and gives one throw to the ground for each. */ owe: (rarities: Rarity[], level: number) => ((from: THREE.Vector3, at: THREE.Vector3) => void)[];
   /** How much tougher everything is here than on the first walk along the road. */ times: () => { health: number; harm: number };
   /** The way is free: now, or already when the hero comes back. */ opened: (boss: string) => void;
-  /** Prepares shaders for whatever just joined the scene. */ warm: () => Promise<void> }
+  /** Plays a scene the first time it is asked for. False when it was seen before, or none can play now. */ perform?: (id: string, script: Script) => boolean }
 
 /** The ground a boss keeps to. */
 export interface Ring { x: number; z: number; r: number }
@@ -61,6 +62,8 @@ export abstract class Boss<C extends string = string> implements Fighter {
 
   protected abstract pose: Pose; protected abstract from: Pose; protected abstract want: Pose;
   protected fade = 1; protected fadeFor = 0.2;
+  /** Scenes around its fight, by name. tools/scene.mjs plays them too. */
+  readonly scenes: Record<string, () => Script> = {};
   protected act: Act<C> | null = null;
   protected travelled = 0;
   protected vel = V();
@@ -173,8 +176,20 @@ export abstract class Boss<C extends string = string> implements Fighter {
     if (this.live.length) this.live = this.live.filter((w) => w.progress < 1);
   }
 
+  private waiting: { text: string; until: number } | null = null;
+  /** Says something in the fight, once no blow is being warned of. What had to wait too long is left unsaid. */
+  protected speak(text: string) { this.waiting = { text, until: this.time + 7 }; }
+  /** Call every frame. */
+  protected voice() {
+    const w = this.waiting;
+    if (!w || (this.live.length && this.time < w.until)) return;
+    this.waiting = null;
+    if (this.time < w.until) this.bar.say(w.text, this.time);
+  }
+
   /** Drops everything that was about to happen. */
   protected calmDown() {
+    this.waiting = null;
     for (const w of this.live) w.cancel();
     this.live = []; this.waves = []; this.later = [];
   }
