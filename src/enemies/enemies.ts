@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
 import type { Combat, Prey } from '../game/combat';
+import { glide } from '../game/ground';
 import type { Hero } from '../hero/hero';
 import type { Pipeline } from '../render/pipeline';
 import type { CombatFx } from '../world/combatfx';
@@ -25,7 +26,7 @@ import { Nightbloom } from './nightbloom';
 import { Padcroak } from './padcroak';
 import { Prismsnail } from './prismsnail';
 import { gather } from './prey';
-import { forget, reveal } from './reveal';
+import { forget, reveal, type Seen } from './reveal';
 import { Ruinbound } from './ruinbound';
 import { Rustling } from './rustling';
 import { Scrapjaw } from './scrapjaw';
@@ -85,6 +86,10 @@ export class Enemies {
   heat = 0;
   /** How many are with the player. A fight goes by this from the moment it wakes. */
   company = 0;
+  /** Asked about a fight that would wake because the hero came close: true lets it sleep on. A world event sets it, and takes it back. */
+  lull: ((plan: Encounter) => boolean) | null = null;
+  /** Leaves stay out of its way as they do for enemies on the hunt. A world event sets it, and takes it back. */
+  kept: Seen | null = null;
   /** Told when the last wave of a fight is beaten. */
   onBeaten: (plan: Encounter) => void = () => {};
 
@@ -115,6 +120,21 @@ export class Enemies {
     const kinds = [...new Set(plans.flatMap((p) => p.waves.flat().map((s) => s.kind)))];
     return Object.fromEntries(await Promise.all(kinds.map(async (k) => [k, await loadModel(k)] as const)));
   }
+
+  /** Something wide comes by: whoever sleeps within `radius` of there shuffles away, or along `aside` (one metre long) so as not to be driven ahead of it. Answers how far the worst of them is still in the way. */
+  part(at: { x: number; z: number }, radius: number, dt: number, aside?: { x: number; z: number }) {
+    let left = 0;
+    for (const e of this.standing) {
+      const x = e.pos.x - at.x, z = e.pos.z - at.z, d = Math.hypot(x, z) || 1, m = radius + e.radius, go = Math.min(m - d, dt * 1.6);
+      if (!e.asleep || d >= m) continue;
+      glide(e.pos, (aside?.x ?? x / d) * go, (aside?.z ?? z / d) * go, e.radius * 0.8);
+      left = Math.max(left, m - Math.hypot(e.pos.x - at.x, e.pos.z - at.z));
+    }
+    return left;
+  }
+
+  /** Downloads enemies that something besides the map's own fights will bring. */
+  async bring(kinds: Kind[]) { for (const k of kinds) this.models[k] ??= await loadModel(k); }
 
   /** The fights a hero who starts at `from` can reach at once. The kinds that only stand further off are downloaded during play, so the game begins sooner. */
   static close(plans: Encounter[] = [], from: { x: number; z: number }) { return plans.filter((p) => Math.hypot(p.at[0] - from.x, p.at[1] - from.z) < CLOSE); }
@@ -244,7 +264,7 @@ export class Enemies {
     if (this.blind) { if (f.on || f.waves.flat().some((e) => e.hunting)) this.rest(f); return; }
     const now = f.waves[f.wave];
     if (!f.on) {
-      if (!hero.down && (d < wake || now.some((e) => !e.asleep && e.hunting))) this.stir(f); // coming close, or striking one, wakes them all
+      if (!hero.down && ((d < wake && !this.lull?.(f.plan)) || now.some((e) => !e.asleep && e.hunting))) this.stir(f); // coming close, or striking one, wakes them all
       return;
     }
     if (d > FORGET) { this.rest(f); return; }
@@ -279,7 +299,7 @@ export class Enemies {
     this.gusts.update(t);
     this.shelter.update(dt, this.standing);
     this.bars.update(dt, this.standing);
-    reveal(dt, this.standing, pos);
+    reveal(dt, this.standing, pos, this.kept);
     const near = this.standing.reduce((n, e) => n + (e.hunting ? e.nature.menace * (e.elite ? 2 : 1) : 0), 0);
     this.heat = this.hero.down ? 0 : Math.min(1, near);
   }

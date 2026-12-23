@@ -1,4 +1,5 @@
 import { StarStorm } from './stars/storm';
+import { caravan } from './caravan/caravan';
 import type { Ctx, WorldEvent } from './event';
 import { hill } from './hill/hill';
 
@@ -6,4 +7,5 @@ import { hill } from './hill/hill';
 export const ALL: ((ctx: Ctx) => WorldEvent)[] = [
   (ctx) => new StarStorm(ctx),
   hill,
+  caravan,
 ];

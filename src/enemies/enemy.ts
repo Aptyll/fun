@@ -239,8 +239,8 @@ export abstract class Enemy implements Fighter {
     this.arena.fx.shatter(T.copy(this.pos).setY(this.pos.y + this.height * 0.5), this.surface, hit.dir, this.height, this.pos.y);
   }
 
-  /** Leaves at once and without a trace, because something else takes its place. Nobody counts it as beaten. */
-  protected vanish() { this.drop(); this.voice.hush(); this.health.current = 0; this.body.root.visible = false; this.gone = true; }
+  /** Leaves at once and without a trace, because something else takes its place or nobody is looking. Nobody counts it as beaten. */
+  vanish() { this.drop(); this.voice.hush(); this.health.current = 0; this.body.root.visible = false; this.gone = true; }
 
   /** Strikes everyone who still stands in the warned area. */
   protected blow(kind: string, push: number, power: number, share = 1) {

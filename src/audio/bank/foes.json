@@ -239,5 +239,13 @@
   "boss.hill.crystal": {"takes": [[16.4915, 1.639, -5.1], [18.1908, 1.735, -5.6]], "spread": 0.0, "most": 2, "near": 22},
   "boss.hill.kneel": {"takes": [[19.9854, 1.685, -3.7]], "most": 1, "near": 22},
   "boss.hill.freed": {"takes": [[21.7301, 6.063, -6.9]], "most": 1, "near": 22},
-  "boss.hill.rise": {"takes": [[27.8527, 2.265, -12.1]], "most": 1, "near": 22}
+  "boss.hill.rise": {"takes": [[27.8527, 2.265, -12.1]], "most": 1, "near": 22},
+  "event.caravan.come": {"takes": [[0.2, 3.487, -9.0]], "most": 1, "near": 16},
+  "event.caravan.hoof": {"takes": [[3.7474, 0.2, -17.7], [4.0072, 0.197, -17.6], [4.2643, 0.191, -17.2], [4.5152, 0.2, -16.9]], "spread": 0.05, "most": 3},
+  "event.caravan.roll": {"takes": [[4.775, 1.038, -21.2], [5.8727, 1.135, -20.8], [7.0676, 1.04, -21.0], [8.1681, 1.134, -20.8]], "spread": 0.04, "most": 2},
+  "event.caravan.hit": {"takes": [[9.3617, 0.842, -7.7], [10.2633, 0.831, -9.6], [11.1542, 0.858, -9.4]], "spread": 0.04, "most": 2, "gap": 0.08},
+  "event.caravan.stop": {"takes": [[12.0717, 1.687, -5.3]], "most": 1},
+  "event.caravan.lamp": {"takes": [[13.8191, 1.257, -12.5]], "most": 4, "gap": 0.05},
+  "event.caravan.rise": {"takes": [[15.1358, 1.999, -7.1]], "most": 1},
+  "event.caravan.market": {"takes": [[17.1947, 3.644, -9.3]], "most": 1}
 }
