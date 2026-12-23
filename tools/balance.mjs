@@ -207,7 +207,7 @@ function install() {
     for (let n = 0; n < 500 && forms.points; n++) forms.raise(forms.list[Math.floor(Math.random() * forms.list.length)].move);
   }; // a new form for an ability, whichever takes their fancy
   /** What the maps before this one gave: nine finds from each, a level higher for the later ones, and the first boss's rewards. */
-  const AT = Array.from({ length: 21 }, (_, w) => (w ? 10 + (Math.sqrt(948.6 + 4.8 * 58.4 * (w - 1)) - 30.8) / 2.4 : 1)); // the hero's level as each walk begins, from docs/LEVELS.md
+  const AT = [1, 10, 11, 12, 14, 15, 17, 18, 20, 21, 22, 24, 25, 26, 28, 29, 30, 30, 30, 30, 30]; // the hero's level as each walk begins, from docs/LEVELS.md
   function pack(P) {
     if (WALK > 1) { // some of what the last eight maps gave, and a level that fits
       const gone = (WALK - 1) * 5 + TIER, back = (k) => fun.climb.levels(Math.floor(k / 5) + 1, k % 5);
@@ -222,7 +222,7 @@ function install() {
       for (let n = 0; n < 9; n++) give({ level: 1 + m * fun.difficulty.climb + (n > 4 ? 1 : 0), best: n === 8 ? 'magic' : undefined });
       if (m === 0) for (const rarity of ['legendary', 'rare', 'rare', 'magic', 'magic', 'common']) give({ level: 3, rarity });
     }
-    hero.forms.fill({ earned: [0, 2000, 4300, 7000, 10000][TIER] });
+    hero.forms.fill({ earned: [0, 1300, 2800, 4400, 5900][TIER] });
     grow();
   }
   const still = new THREE.Vector3(), fresh = () => ({ seconds: 0, lost: 0, low: 1, falls: 0, dodged: 0, beaten: 0, by: {} });

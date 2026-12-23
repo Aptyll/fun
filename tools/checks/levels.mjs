@@ -4,9 +4,9 @@ const wrap = (run) => `(() => { const { hero, fight, THREE } = fun, { forms } = 
   try { return (${run})({ hero, forms, fight, THREE, saved: () => saved }); } finally { forms.keep = keep; forms.fill(null); hero.place(places.world.map.spawn.x, places.world.map.spawn.z, 0); } })()`;
 
 export default {
-  'the first nine levels come where abilities and forms came before there were levels': wrap(({ forms }) => {
-    const want = [[0, 1], [120, 2], [300, 3], [560, 4], [1000, 5], [1450, 6], [2600, 7], [4200, 8], [6000, 9]];
-    for (const [earned, level] of want) { forms.fill({ earned }); if (forms.level !== level) return `${earned} experience gives level ${forms.level} instead of ${level}`; }
+  'whoever had learned something before there were levels still has it': wrap(({ forms }) => {
+    const had = [[0, 1], [120, 2], [300, 3], [560, 4], [1000, 5], [1450, 6], [2600, 7], [4200, 8], [6000, 9]];
+    for (const [earned, level] of had) { forms.fill({ earned }); if (forms.level < level) return `${earned} experience gave level ${level} and now gives ${forms.level}`; }
   }),
   'levels end at 30, and by then every ability can have both forms': wrap(({ forms }) => {
     forms.fill({ earned: 1e9 });
@@ -17,7 +17,7 @@ export default {
   }),
   'each level adds health and damage, once, and a new one makes whole': wrap(({ hero, forms }) => {
     const base = hero.stats.now.health, hit = hero.stats.now.damage;
-    forms.fill({ earned: 119 });
+    forms.fill({ earned: 49 });
     hero.health.current = 5;
     forms.learn(1);
     const one = hero.stats.now.health / base;
