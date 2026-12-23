@@ -14,6 +14,7 @@ import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
 import { HealthBar } from './ui/healthbar';
 import * as loading from './ui/loading';
+import { busy, paused } from './ui/screens';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
@@ -127,6 +128,7 @@ async function start() {
   // temporary keys until enemies, potions and combat controls exist: moves on 1 to 4 and Space, H loses health, J heals
   const TRY: Record<string, Move | 'attack'> = { Digit1: 'attack', Digit2: 'whirl', Digit3: 'hit', Digit4: 'fall', Space: 'roll' };
   addEventListener('keydown', (e) => {
+    if (busy()) return; // keys belong to the open screen
     keys.add(e.code);
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
@@ -260,12 +262,14 @@ async function start() {
   if (query.has('debug')) Object.assign(window, { fun: { hero, music } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
-  let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false;
+  let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false, drawn = 0;
   const loop = (now: number) => {
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw);
     last = now;
     requestAnimationFrame(loop);
     if (travelling) return;
+    if (paused()) { if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
+    if (busy()) { keys.clear(); held = false; goal = null; }
     t += dt;
     portal(dt);
     hero.update(dt, t, preview?.steer(steer()) ?? steer());

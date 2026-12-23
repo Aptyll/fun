@@ -1,6 +1,8 @@
+import { loudness, onSetting, settings } from '../game/settings';
+
 /** The score: two pieces that take turns with a stretch of quiet between them. M turns it off and on. */
 const PIECES = ['amber_road', 'above_the_mist'];
-const VOLUME = 0.7, FADE = 1.2; // the files are mastered quietly (-20 LUFS) to leave room for combat sounds
+const FADE = 1.2; // the files are mastered quietly (-20 LUFS) to leave room for combat sounds
 const REST: [number, number] = [14, 30]; // seconds of quiet between pieces
 const KEY = 'fun.music';
 
@@ -18,13 +20,14 @@ export class Music {
   private noteTimer = 0;
 
   constructor() {
-    this.note.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);color:#f3dfc6;opacity:0;font:14px/1.4 Georgia,serif;text-shadow:0 1px 4px #000a;transition:opacity .4s;pointer-events:none';
+    this.note.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);color:#f3dfc6;opacity:0;font:500 16px/1.4 Alegreya,Georgia,serif;text-shadow:0 1px 4px #000a;transition:opacity .4s;pointer-events:none';
     this.note.setAttribute('role', 'status');
     document.body.append(this.note);
     // listens before wake() does, so that M as the very first key means "play", not "stop what has not started"
     addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.toggle(); });
     // browsers keep sound off until the player does something
     for (const e of ['pointerup', 'keydown', 'touchend'] as const) addEventListener(e, () => this.wake());
+    onSetting('music', (v) => { if (this.ctx && this.on && !this.pausing) this.fade(loudness(v)); });
     document.addEventListener('visibilitychange', () => (document.hidden ? this.pause() : this.wake()));
   }
 
@@ -50,7 +53,7 @@ export class Music {
     clearTimeout(this.pausing);
     this.pausing = 0;
     if (!fresh && this.started) return;
-    void this.ctx.resume().then(() => { if (this.on && !document.hidden) this.fade(VOLUME); }).catch(() => {});
+    void this.ctx.resume().then(() => { if (this.on && !document.hidden) this.fade(loudness(settings.music)); }).catch(() => {});
     if (!this.started && this.failures < 3) { this.started = true; void this.play(); }
   }
 

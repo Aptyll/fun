@@ -1,0 +1,38 @@
+# Screens and menus
+
+One look, one way to open and close, for everything that covers the world: title, pause, settings, inventory, conversations.
+As in `HUD.md`, less is more: a screen holds only what the player can act on.
+
+```ts
+import { busy, close, open } from './ui/screens';
+
+const bag = document.createElement('section');
+bag.dataset.screen = 'bag';                       // lets a controller find it
+bag.className = 'ui-dim';                         // darkens the world; leave out for a small panel over a clear view
+bag.innerHTML = `
+  <div class="ui-panel">
+    <h2 class="ui-heading">Belongings</h2>
+    <div class="ui-list">
+      <button class="ui-item" autofocus>Wear</button>
+      <button class="ui-item" data-back>Back</button>
+    </div>
+  </div>`;
+bag.querySelector<HTMLElement>('[data-back]')!.onclick = () => close(bag);
+addEventListener('keydown', (e) => { if (e.code === 'KeyI' && !e.repeat && !busy()) open(bag); });
+```
+
+`open` pauses the world, moves the keyboard inside, and makes Escape close it. Arrow keys and Tab move between controls.
+For a conversation, `open(talk, { pauses: false })` lets the world carry on while the hero stands still.
+Add game keys only while `busy()` is false. `paused()` says whether the world stands still.
+
+| Class | For |
+| --- | --- |
+| `ui-panel`, `ui-heading`, `ui-text`, `ui-soft` | The box, its name, body text, quiet text |
+| `ui-list`, `ui-item`, `ui-small` | Buttons, one under the other. `aria-pressed="true"` marks the chosen one |
+| `ui-row`, `ui-choices`, `ui-slider` | A setting: its name and its control |
+| `ui-key` | A keyboard key in a sentence |
+
+Colours and fonts are variables in `src/ui/theme.css`: `--ink`, `--ink-soft`, `--gold`, `--ember`, `--night`, `--text`, and `--display` for names of
+screens, places and people. Item rarity keeps its own colours from `src/world/combatfx.ts`.
+
+Choices the player makes live in `src/game/settings.ts`. Add one there, follow it with `onSetting`, and give it a row on the settings screen.

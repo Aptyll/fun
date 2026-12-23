@@ -1,0 +1,55 @@
+/* The look of every screen in the game. docs/MENUS.md shows the markup. */
+:root {
+  --ink: #f6e6d0;        /* text */
+  --ink-soft: #cfb79d;   /* labels, hints */
+  --gold: #f0c878;       /* what is selected, what matters */
+  --ember: #e8894a;      /* fills */
+  --night: #1b1320;      /* behind everything */
+  --text: Alegreya, Georgia, serif;
+  --display: Fondamento, Alegreya, Georgia, serif; /* names of screens, places and people only */
+  --point: polygon(0 50%, 9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%); /* the health bar's shape */
+}
+
+.ui-screen { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; box-sizing: border-box; padding: 24px; overflow: auto; outline: none;
+  color: var(--ink); font: 500 19px/1.4 var(--text); -webkit-user-select: none; user-select: none; animation: ui-in .22s ease-out; }
+.ui-screen[hidden] { display: none; }
+.ui-dim { background: radial-gradient(ellipse at center, #1b1320b8, #1b1320e6); }
+.ui-screen *, .ui-screen *::before { box-sizing: border-box; }
+@keyframes ui-in { from { opacity: 0; } }
+
+.ui-panel { width: min(100%, 420px); padding: 28px 32px 30px; background: #1b1320e8; box-shadow: 0 0 0 1px #f0c8782e, 0 18px 60px #0009; }
+.ui-heading { margin: 0 0 18px; color: var(--ink); font: 400 38px/1.15 var(--display); text-align: center; text-wrap: balance; }
+.ui-text { margin: 0 0 1em; text-wrap: pretty; }
+.ui-soft { color: var(--ink-soft); font-size: 16px; }
+
+/* Buttons are words. The chosen one sits on a bar shaped like the health bar. */
+.ui-list { display: grid; gap: 2px; }
+.ui-item { position: relative; isolation: isolate; min-height: 46px; padding: 6px 26px; border: 0; background: none; color: var(--ink); font: 500 22px/1.3 var(--text); text-align: center; text-decoration: none; cursor: pointer; outline: none; transition: color .12s; }
+.ui-item::before { content: ''; position: absolute; z-index: -1; inset: 3px 0; clip-path: var(--point); background: linear-gradient(#f0c878, #b8713a); opacity: 0; transform: scaleX(.82); transition: opacity .12s, transform .16s ease-out; }
+.ui-item:hover { color: var(--gold); }
+.ui-item[aria-pressed='true'] { color: var(--gold); }
+.ui-item[aria-pressed='true']::before { opacity: .26; transform: none; }
+.ui-item:focus-visible { color: #24141a; }
+.ui-item:focus-visible::before { opacity: 1; transform: none; }
+.ui-item:disabled { color: var(--ink-soft); opacity: .5; cursor: default; }
+.ui-small { min-height: 40px; padding: 4px 16px; font-size: 18px; }
+
+/* One setting per row: its name, then its control. */
+.ui-row { display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 16px; min-height: 46px; }
+.ui-choices { display: flex; }
+.ui-choices .ui-item { flex: 1; padding: 4px 6px; }
+
+.ui-slider { appearance: none; width: 100%; height: 40px; margin: 0; background: none; cursor: pointer; outline: none; --v: 50%; }
+.ui-slider::-webkit-slider-runnable-track { height: 12px; clip-path: var(--point); background: linear-gradient(90deg, #b8713a, #f0c878 var(--v), #4d3a44 var(--v)); }
+.ui-slider::-moz-range-track { height: 12px; clip-path: var(--point); background: linear-gradient(90deg, #b8713a, #f0c878 var(--v), #4d3a44 var(--v)); }
+.ui-slider::-webkit-slider-thumb { appearance: none; width: 10px; height: 12px; background: var(--ink); }
+.ui-slider::-moz-range-thumb { width: 10px; height: 12px; border: 0; border-radius: 0; background: var(--ink); }
+.ui-slider:focus-visible { filter: brightness(1.15) drop-shadow(0 0 5px #f0c878); }
+
+.ui-key { display: inline-block; min-width: 28px; padding: 1px 8px 0; background: #f6e6d01f; color: var(--ink); text-align: center; }
+
+@media (max-height: 480px) {
+  .ui-panel { padding: 14px 24px 16px; }
+  .ui-heading { margin-bottom: 8px; font-size: 30px; }
+}
+@media (prefers-reduced-motion: reduce) { .ui-screen { animation: none; } .ui-item, .ui-item::before { transition: none; } }
