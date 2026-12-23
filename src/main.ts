@@ -64,6 +64,7 @@ import { afterwards, ending, type GreatLamp } from './scenes/ending';
 import { FREED } from './boss/snuffer/tuning';
 import { opening } from './scenes/opening';
 import { seen } from './scenes/seen';
+import { social } from './social/social';
 import { Title } from './ui/title';
 import { tameWindow } from './ui/window';
 
@@ -181,6 +182,7 @@ async function start() {
   skills.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
   quests?.enter(world);
+  social.begin({ hero, camera, view: canvas, input, talk: quests?.talk, keep });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
     if (busy() || e.ctrlKey || e.metaKey || e.altKey) return; // keys belong to the open screen, or to the browser
@@ -211,6 +213,7 @@ async function start() {
     light.shine(world.sky.live);
     eye.aim();
     quests?.talk.update(dt);
+    social.update(dt, stage.on || paused() || !!eye.intro);
     quality.clock.start();
     pipe.render(scene, fx, camera, eye.look);
     quality.clock.stop();
@@ -322,6 +325,7 @@ async function start() {
         set,
         settings,
         skills,
+        social,
         sounds,
         stage,
         sun,
@@ -337,6 +341,7 @@ async function start() {
         ...stills({
           renderer, eye, hero, tick,
           advance(dt, t, want) {
+            social.move(dt);
             hero.update(dt, t, stage.steer ?? preview?.steer(want) ?? want);
             enemies.update(dt, t);
             loot.update(dt, t);
@@ -383,6 +388,7 @@ async function start() {
     mixer,
     music,
     quests,
+    social,
     sounds,
     stage,
     THREE,
@@ -447,6 +453,7 @@ async function start() {
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
     for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move)) strike(move);
+    social.move(dt);
     hero.update(dt, t, stage.steer ?? preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     stage.catchUp(music.sceneTime, t, (step) => hero.update(step, t, stage.steer ?? input.move));
     if (!busy() && !stage.on) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
