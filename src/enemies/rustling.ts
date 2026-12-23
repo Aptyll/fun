@@ -155,7 +155,7 @@ export class Rustling extends Enemy {
   }
 
   protected animate(dt: number) {
-    const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.7 + this.home.z, v = Math.hypot(this.vel.x, this.vel.z), hidden = state === 'asleep';
+    const { body, state, age } = this, t = this.arena.time, seed = this.home.x * 1.7 + this.home.z, v = Math.hypot(this.vel.x, this.vel.z), hidden = this.hiding;
     const coil = state === 'coil' ? ease(0, 0.16, age) * (0.9 + 0.1 * ease(0.16, COIL, age)) : 0, leap = state === 'leap', rest = state === 'rest' ? 1 - ease(0.45, REST, age) : 0, hit = state === 'stagger' ? 1 - ease(0.1, 0.42, age) : 0;
     const wake = state === 'wake' ? Math.sin(Math.PI * Math.min(1, age / WAKE)) : 0;
     this.sink = damp(this.sink, hidden ? 1 : coil + rest * 0.35, hidden ? 5 : 24, dt);

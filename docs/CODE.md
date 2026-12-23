@@ -82,6 +82,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/enemies/enemies.ts` | Places a map's fights, wakes enemies in waves and shares out turns to attack. `docs/ENEMIES.md` says how each one fights |
 | `src/enemies/enemy.ts`, `body.ts` | What all enemies share: senses, walking, reactions; joints, planted feet |
 | `src/enemies/remains.ts` | How a beaten enemy flies apart, lies still and sinks; the plan each kind can give for it |
+| `src/enemies/lives.ts`, `lifethings.ts` | What a few enemies do before they notice anybody, and the cog, nest and snow they do it with |
 | `src/enemies/hazards.ts` | Lobbed shells and lingering mist |
 | `src/boss/` | The bosses: the Gatewarden, who was first, and one folder for each of the others. Each has a `tuning.ts` with its numbers, lines and place; `events.ts` is what others can listen to. `docs/BOSS.md` and the document named after each boss describe the fights |
 | `src/ui/bossbar.ts` | The boss's name, health and spoken lines, on screen only during its fight |

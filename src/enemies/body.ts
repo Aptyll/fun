@@ -255,6 +255,15 @@ export class Body {
     p.bone.scale.setScalar(scale);
   }
 
+  /** Leads a part from the pose it has now toward another one, `k` of the way. */
+  blend(name: string, k: number, rx = 0, ry = 0, rz = 0, dx = 0, dy = 0, dz = 0, scale = 1) {
+    const p = this.parts[name];
+    if (!p || k <= 0) return;
+    p.bone.quaternion.slerp(Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), k);
+    p.bone.position.lerp(A.set(dx, dy, dz).add(p.rest), k);
+    p.bone.scale.lerp(A.setScalar(scale), k);
+  }
+
   /** Makes a posed part longer or thinner along its own axes. The next `pose` undoes it. */
   stretch(name: string, x: number, y: number, z: number) { this.parts[name]?.bone.scale.set(x, y, z); }
 
