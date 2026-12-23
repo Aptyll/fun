@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
+import { damp, wrap } from '../game/ease';
+import { type Arena, ease, Enemy, type Nature, type Rank } from './enemy';
 import type { Ending } from './remains';
-import { type Arena, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
 
 export const RUINBOUND: Nature = {
   kind: 'ruinbound', surface: 'stone', health: 290, damage: 15, radius: 1.05, height: 2.9, weight: 9, scale: 1, nimble: 3, turning: 1.7, menace: 0.7, balance: { size: 9, opens: 2.2, gain: 1 },

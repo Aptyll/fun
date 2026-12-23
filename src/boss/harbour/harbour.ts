@@ -1,19 +1,19 @@
 import * as THREE from 'three';
 import { Gusts } from '../../enemies/gusts';
 import type { Hit, Prey } from '../../game/combat';
-import { floorAt, glide } from '../../game/ground';
+import { floorAt } from '../../game/ground';
 import { Health } from '../../game/health';
 import { found } from '../../props/found';
 import { type Light, PropGlow, Shine } from '../../props/glow';
 import { BossBar } from '../../ui/bossbar';
-import { kit } from '../../world/assets';
+import type { Kit } from '../../world/assets';
 import type { Rarity } from '../../world/combatfx';
-import { url } from '../../world/files';
 import { BLOCKERS } from '../../world/layout';
 import type { Telegraph } from '../../world/telegraph';
-import { Boss, damp, type Stage } from '../boss';
+import { damp, wrap } from '../../game/ease';
+import { Boss, machine, type Stage } from '../boss';
 import type { Pose } from '../keys';
-import { GOLD, type Joints, PINK, wrap } from '../puppet';
+import { GOLD, PINK } from '../puppet';
 import { CrabBody } from './body';
 import { type Devil, Devils } from './devils';
 import { AT, blank, BLOW, type ClipName, CLIPS, GUARD, MOORED, SLEEP } from './poses';
@@ -39,7 +39,7 @@ export class Harbourmaster extends Boss<ClipName> {
   readonly health = new Health(HEALTH);
   heading = home.heading;
   state: State = 'asleep';
-  protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
+  protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly place = PLACE; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
   protected bar = new BossBar(NAME, this.health, PARTS, this.balance);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
   readonly posts: Posts;
@@ -51,14 +51,12 @@ export class Harbourmaster extends Boss<ClipName> {
   private carry: (() => boolean) | null = null;
   private dash: { from: THREE.Vector3; to: THREE.Vector3; t: number; seconds: number; soft?: boolean } | null = null;
   private calling = false; private sinceGale = 0; private throws = 0;
-  private rest = 0; private closing = 0; private hugged = 0; private away = 0; private lastMove = ''; private again = 0; private flank = 1; private sideFor = 0;
-  private shake = 0; private wary = false; private gone = false; private walking = false; private settled = false; private marvelled = false; private told = false;
-  /** Throws its rewards. The scene of its freeing keeps them back until it is over, so their light does not cover it. */
-  give: (() => void) | null = null;
+  private flank = 1; private sideFor = 0;
+  private walking = false; private settled = false; private marvelled = false;
   readonly scenes = { meet: () => meeting(this), free: () => parting(this) };
   private bodyBlock = { x: 0, z: 0, r: 1.7 };
 
-  private constructor(s: Stage, private body: CrabBody, posts: Awaited<ReturnType<typeof kit>>) {
+  private constructor(s: Stage, private body: CrabBody, posts: Kit) {
     super(s);
     s.scene.add(body.mesh, body.chain);
     this.glow = new PropGlow(s.pipe);
@@ -78,8 +76,7 @@ export class Harbourmaster extends Boss<ClipName> {
 
   /** Downloads the machine and puts it at its post. */
   static async arrive(stage: Stage) {
-    const look = { hero: true, rim: 0.4, color: 'diffuseColor.rgb *= 1.0 - 0.9*texture2D(emissiveMap, vEmissiveMapUv).r;' }; // the light's own colour only, no white paint under it
-    const [k, still, j] = await Promise.all([kit('harbourmaster', look), kit('harbourmaster', look), fetch(url('models/harbourmaster.json')).then((r) => r.json() as Promise<Joints>)]);
+    const [[k, j], [still]] = await Promise.all([machine('harbourmaster', 0.4), machine('harbourmaster', 0.4)]); // the posts and the chain are part of the model, but don't move with its joints
     return new Harbourmaster(stage, new CrabBody(k, j, k.geo.link, still.mat), still);
   }
 
@@ -89,16 +86,11 @@ export class Harbourmaster extends Boss<ClipName> {
   get open() { return this.helpless && this.state === 'move'; }
   protected get helpless() { return this.act?.name === 'caught' || this.act?.name === 'toppled'; }
   get armour() { return this.open ? ARMOUR.caught : ARMOUR.usual; }
-  get safe() { return this.state === 'shift' || this.state === 'leave' || this.state === 'meet'; }
-  get fighting() { return this.state !== 'asleep' && this.state !== 'meet' && this.state !== 'leave' && this.state !== 'calm'; }
 
   hurt(hit: Hit) {
     this.body.glow.flash = this.open ? 1 : 0.6;
     this.shake = Math.max(this.shake, 0.5);
-    if (hit.fatal) return this.soften();
-    if (this.state === 'asleep') return this.greet();
-    if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) return this.shift();
-    if (hit.broke) this.topple();
+    this.stagger(hit);
   }
 
   private strike(kind: keyof typeof DAMAGE, push: number, power: number, who?: Prey) { return this.blow(kind, DAMAGE[kind], push, power, who); }
@@ -332,9 +324,6 @@ export class Harbourmaster extends Boss<ClipName> {
 
   // ------------------------------------------------------------ the course of the fight
 
-  /** The hero has come close: the first time they meet, later it only wakes. */
-  private greet() { if (!this.s.perform?.('boss/harbour/meet', this.scenes.meet())) this.wake(); }
-
   /** For the scene of the first meeting: it plays its part and nothing can hurt it. */
   meet() { this.state = 'meet'; this.play('meet'); }
 
@@ -349,7 +338,7 @@ export class Harbourmaster extends Boss<ClipName> {
   }
 
   /** The next part begins: part 2 with a gale, part 3 with whirlwinds. */
-  private shift() {
+  protected shift() {
     this.calmDown();
     this.part++;
     this.state = 'shift';
@@ -362,7 +351,7 @@ export class Harbourmaster extends Boss<ClipName> {
         const { hero, fx } = this.s;
         this.thud(this.at(0, 0), 3.6, 1.8); this.shake = 1;
         this.gusts.blow(this.pos.clone().setY(this.pos.y + 0.2), this.heading, 7, Math.PI);
-        for (const p of this.prey) if (this.near(this.pos, p) < 5) this.blow('gust', 0, 11, 1, p);
+        this.gust();
         hero.health.heal(MERCY);
         fx.stream(this.pos.clone().setY(this.pos.y + 2), hero.pos.clone().setY(hero.pos.y + 1.1), GOLD);
       }]],
@@ -385,8 +374,8 @@ export class Harbourmaster extends Boss<ClipName> {
   }
 
   /** Beaten. Pink turns to gold, it goes back to its mooring and lays the anchor down for good. */
-  private soften() {
-    const { fx, owe } = this.s;
+  protected soften() {
+    const { fx } = this.s;
     this.calmDown();
     for (const d of this.devils) d.life = Math.min(d.life, d.age + 0.5);
     this.state = 'calm';
@@ -398,22 +387,16 @@ export class Harbourmaster extends Boss<ClipName> {
     this.play('soften', { then: () => { this.walking = true; } }, 0.1);
     this.after(1.0, () => { this.bar.say(LINES.calm, this.time, 3.6); for (const p of this.posts.standing) fx.burst(p.at.clone().setY(p.at.y + 1.5), GOLD, 0.6, p.at.y); });
     const drops: Rarity[] = ['legendary', 'rare', 'rare', 'magic', 'magic', 'common'];
-    const throws = owe(drops, REWARD); // stored together with the victory, so closing the game now costs neither and gives neither twice
-    found.add(FREED);
-    this.give = () => { this.give = null; drops.forEach((_, i) => this.after(i * 0.16, () => {
-      const a = 0.2 + i * 0.36, d = 2.6 + (i % 2) * 1.1, at = V(arena.x + Math.cos(a) * d, 0, arena.z + Math.sin(a) * d);
-      throws[i](this.pos.clone().setY(this.pos.y + 2.2), at.setY(floorAt(at.x, at.z) + 0.05));
-    })); };
+    const pay = this.reward(drops, REWARD, () => this.pos.clone().setY(this.pos.y + 2.2), (i) => {
+      const a = 0.2 + i * 0.36, d = 2.6 + (i % 2) * 1.1;
+      return V(arena.x + Math.cos(a) * d, 0, arena.z + Math.sin(a) * d);
+    });
+    this.give = () => { this.give = null; pay(); };
     if (!this.s.perform?.('boss/harbour/free', this.scenes.free())) this.after(1.5, () => this.give?.());
   }
 
   /** The wick of the village lamp goes to the hero, as a small warm light. */
-  handOver() {
-    const { fx, hero } = this.s, to = hero.pos.clone().setY(hero.pos.y + 1.1);
-    this.told = true;
-    fx.stream(this.body.point('head', 0, 0, 0.6), to, GOLD);
-    this.after(0.7, () => fx.burst(to, GOLD, 0.6, hero.pos.y));
-  }
+  handOver() { this.passWick(this.body.point('head', 0, 0, 0.6)); }
 
   private moor() {
     this.walking = false;
@@ -490,18 +473,15 @@ export class Harbourmaster extends Boss<ClipName> {
     else if (this.hugged > 2.8) { pick = 'stamp'; this.hugged = 0; }
     else {
       const fits: Record<MoveName, boolean> = { cast: Math.abs(off) < 0.5, whirl: d < 7, pinch: d < 4.6 && Math.abs(off) < 0.6, devils: this.devils.length === 0, stamp: false, gale: false };
-      const all = (Object.entries(P.moves) as [MoveName, number][]).filter(([m]) => fits[m] && !(m === this.lastMove && (this.again > 0 || m !== 'cast')));
-      if (all.length && (d < 6 || this.closing > 0.4)) { let r = rnd() * all.reduce((n, [, w]) => n + w, 0); pick = all.find(([, w]) => (r -= w) <= 0)?.[0] ?? all[0][0]; }
+      const all = this.options(P.moves, fits, 'cast');
+      if (all.length && (d < 6 || this.closing > 0.4)) pick = this.weigh(all);
     }
     if (pick) this.begin(pick);
   }
 
   /** Starts a move now. Also used by tools/boss.mjs to look at one move at a time. */
   begin(m: MoveName) {
-    this.spent();
-    this.again = m === this.lastMove ? this.again + 1 : 0;
-    this.lastMove = m; this.closing = 0; this.vel.set(0, 0, 0);
-    this.state = 'move';
+    this.chose(m);
     const wait = m === 'cast' && this.near(this.pos, this.foe) < 4.6 ? this.scuttle() : 0;
     if (wait) { this.after(wait, () => { if (this.state === 'move' && !this.act) { this.tell('warn', m); this.cast(); } }); return; }
     this.tell('warn', m);
@@ -532,30 +512,21 @@ export class Harbourmaster extends Boss<ClipName> {
 
   update(dt: number, t: number) {
     if (this.gone) return;
-    const { hero, fx } = this.s, { body } = this, far = this.near(this.pos);
+    const { fx } = this.s, { body } = this, far = this.near(this.pos);
     this.time = t;
     body.mesh.visible = body.chain.visible = this.glow.mesh.visible = far < 38;
     if (far > 42 && this.state === 'asleep') return;
     this.runLater(t);
 
-    if (this.state === 'asleep') {
-      if (far > PLACE.wake + 2) this.wary = false;
-      if (!this.wary && far < PLACE.wake && !hero.down) this.greet();
-    } else if (this.state === 'ready') this.think(dt);
+    if (this.state === 'asleep') this.listen(far);
+    else if (this.state === 'ready') this.think(dt);
     else if (this.state === 'leave' || this.walking) {
       const to = this.walking ? rested : home;
-      if (Math.hypot(this.pos.x - to.x, this.pos.z - to.z) > 0.25) { const by = this.round(to); this.walk(dt, by, 2.6); this.turn(dt, by, 2.4); }
-      else {
-        this.vel.set(0, 0, 0);
-        const d = wrap(to.heading - this.heading);
-        this.heading += THREE.MathUtils.clamp(d, -1.8 * dt, 1.8 * dt);
-        if (Math.abs(d) < 0.03) { if (this.walking) this.moor(); else { this.state = 'asleep'; this.wary = true; this.ease(1.2); } }
-      }
+      if (this.goTo(dt, to, { walk: 2.6, turn: 2.4, by: this.round(to) }) === 'there') { if (this.walking) this.moor(); else this.doze(1.2); }
     }
     if (this.fighting) {
-      this.away = Math.hypot(hero.pos.x - arena.x, hero.pos.z - arena.z) > PLACE.leash || hero.health.dead ? this.away + dt : 0;
       this.remark(LINES.fell);
-      if (this.away > 1.2) this.leave();
+      if (this.left(dt)) this.leave();
     }
     this.sinceGale += dt;
     if (this.live.length) this.live = this.live.filter((w) => w.progress < 1);
@@ -576,7 +547,7 @@ export class Harbourmaster extends Boss<ClipName> {
     if (this.act) {
       const a = this.advance(dt, this.act);
       if (a) {
-        if (this.state !== 'calm') { this.ease(0.4); this.state = 'ready'; this.rest = PLAN[this.part].rest * (0.8 + rnd() * 0.4); }
+        if (this.state !== 'calm') { this.recover(0.4, PLAN[this.part].rest); }
         a.then?.();
       }
     } else want.set(this.state === 'asleep' ? SLEEP : this.state === 'calm' && this.settled ? MOORED : GUARD);
@@ -610,19 +581,9 @@ export class Harbourmaster extends Boss<ClipName> {
     this.bar.update(dt, t);
   }
 
-  /** Walking to its mooring, it asks the hero to step aside rather than walking through them. */
-  private nudge(dt: number) {
-    const { hero } = this.s, x = hero.pos.x - this.pos.x, z = hero.pos.z - this.pos.z, d = Math.hypot(x, z);
-    if (d < 2.6 && d > 0.01) glide(hero.pos, (x / d) * 3 * dt, (z / d) * 3 * dt, hero.radius);
-  }
-
   /** Takes it off the map. */
   dispose() {
-    if (this.fighting) this.tell('reset');
-    this.gone = true;
-    this.calmDown();
-    this.s.fight.remove(this);
-    const i = BLOCKERS.indexOf(this.bodyBlock); if (i >= 0) BLOCKERS.splice(i, 1);
+    this.retire(this.bodyBlock);
     this.posts.dispose(); this.glow.dispose(); this.air.dispose();
     this.body.dispose();
     this.bar.dispose();

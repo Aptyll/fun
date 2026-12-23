@@ -7,14 +7,13 @@ import { Health } from '../../game/health';
 import { found } from '../../props/found';
 import { type Light, PropGlow, Shine } from '../../props/glow';
 import { BossBar } from '../../ui/bossbar';
-import { kit } from '../../world/assets';
 import type { Rarity } from '../../world/combatfx';
-import { url } from '../../world/files';
 import { BLOCKERS } from '../../world/layout';
 import type { Telegraph } from '../../world/telegraph';
-import { Boss, damp, type Stage } from '../boss';
+import { damp } from '../../game/ease';
+import { Boss, machine, type Stage } from '../boss';
 import type { Pose } from '../keys';
-import { GOLD, type Joints, PINK, wrap } from '../puppet';
+import { GOLD, PINK } from '../puppet';
 import { LampBody } from './body';
 import { LampLight } from './light';
 import { AT, blank, BLOW, type ClipName, CLIPS, GUARD, LAMP as OPEN_LAMP, SLEEP, WALKING } from './poses';
@@ -42,7 +41,7 @@ export class Snuffer extends Boss<ClipName> {
   readonly health = new Health(HEALTH);
   heading = home.heading;
   state: State = 'asleep';
-  protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
+  protected readonly clips = CLIPS; protected readonly ring = arena; protected readonly place = PLACE; protected readonly parts = PARTS; protected readonly travelAt = AT.travel;
   protected bar = new BossBar(NAME, this.health, PARTS, this.balance);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
   private glow: PropGlow; private beams: LampLight;
@@ -50,8 +49,8 @@ export class Snuffer extends Boss<ClipName> {
   private lamps: Lamp[];
   /** True while the lamps are out and its shutters locked. */
   private shut = false; private dark = 0; private sinceHush = 0;
-  private rest = 0; private closing = 0; private hugged = 0; private away = 0; private lastMove = ''; private again = 0;
-  private shake = 0; private wary = false; private gone = false; private walking = false; private cold = 0; private marvelled = false;
+
+  private walking = false; private cold = 0; private marvelled = false;
   readonly scenes = { meet: () => meeting(this) };
   private bodyBlock = { x: 0, z: 0, r: 1.5 };
 
@@ -73,10 +72,7 @@ export class Snuffer extends Boss<ClipName> {
 
   /** Downloads the machine and puts it at its post. */
   static async arrive(stage: Stage) {
-    const [k, j] = await Promise.all([
-      kit('snuffer', { hero: true, rim: 0.4, color: 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.2)); diffuseColor.rgb *= 1.0 - 0.9*texture2D(emissiveMap, vEmissiveMapUv).r;' }), // the light's own colour only, no white paint under it
-      fetch(url('models/snuffer.json')).then((r) => r.json() as Promise<Joints>),
-    ]);
+    const [k, j] = await machine('snuffer', 0.4, 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.2)); ');
     return new Snuffer(stage, new LampBody(k, j));
   }
 
@@ -85,8 +81,6 @@ export class Snuffer extends Boss<ClipName> {
   /** Its shutters are flung wide: the moment to strike. */
   get open() { return this.pose[AT.open] > 0.65 && this.state === 'move'; }
   get armour() { return this.open ? ARMOUR.open : this.shut ? ARMOUR.shut : ARMOUR.usual; }
-  get safe() { return this.state === 'shift' || this.state === 'leave' || this.state === 'meet'; }
-  get fighting() { return this.state !== 'asleep' && this.state !== 'meet' && this.state !== 'leave' && this.state !== 'calm'; }
 
   protected get helpless() { return this.act?.name === 'dazed'; }
   protected override get shell() { return this.shut; }
@@ -94,10 +88,7 @@ export class Snuffer extends Boss<ClipName> {
   hurt(hit: Hit) {
     this.body.glow.flash = this.open ? 1 : this.shut ? 0.2 : 0.6;
     this.shake = Math.max(this.shake, this.shut ? 0.2 : 0.5);
-    if (hit.fatal) return this.soften();
-    if (this.state === 'asleep') return this.greet();
-    if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) return this.shift();
-    if (hit.broke) this.topple();
+    this.stagger(hit);
   }
 
   private strike(kind: keyof typeof DAMAGE, push: number, power: number, who?: Prey) { return this.blow(kind, DAMAGE[kind], push, power, who); }
@@ -277,9 +268,6 @@ export class Snuffer extends Boss<ClipName> {
 
   // ------------------------------------------------------------ the course of the fight
 
-  /** The hero has come close: the first time they meet, later it only wakes. */
-  private greet() { if (!this.s.perform?.('boss/snuffer/meet', this.scenes.meet())) this.wake(); }
-
   /** For the scene of the first meeting: it plays its part and nothing can hurt it. */
   meet() { this.state = 'meet'; this.play('meet'); }
 
@@ -294,7 +282,7 @@ export class Snuffer extends Boss<ClipName> {
   }
 
   /** The next part begins. Light it had gathered escapes to the hero, and it puts the lamps out. */
-  private shift() {
+  protected shift() {
     this.calmDown();
     this.part++;
     this.state = 'shift'; this.shut = false;
@@ -305,7 +293,7 @@ export class Snuffer extends Boss<ClipName> {
       cues: [[BLOW.burst, () => {
         const { hero, fx } = this.s;
         this.thud(this.at(0, 0), 3.6, 1.8); this.shake = 1;
-        for (const p of this.prey) if (this.near(this.pos, p) < 5) this.blow('gust', 0, 11, 1, p);
+        this.gust();
         hero.health.heal(MERCY.part);
         fx.stream(this.body.point('turret', 0, 1.3, 0), hero.pos.clone().setY(hero.pos.y + 1.1), FLAME);
         fx.burst(hero.pos.clone().setY(hero.pos.y + 1), FLAME, 0.7, hero.pos.y);
@@ -315,8 +303,8 @@ export class Snuffer extends Boss<ClipName> {
   }
 
   /** Beaten. The Glare goes out and the machine walks to the middle of the grotto to be a lamp again. But there is no light left in it. */
-  private soften() {
-    const { fx, owe } = this.s;
+  protected soften() {
+    const { fx } = this.s;
     light = 0;
     this.calmDown();
     this.state = 'calm'; this.shut = false;
@@ -328,12 +316,10 @@ export class Snuffer extends Boss<ClipName> {
     this.play('soften', { then: () => { this.walking = true; } }, 0.1);
     this.after(1.2, () => this.bar.say(LINES.calm, this.time, 3.4));
     const drops: Rarity[] = ['legendary', 'legendary', 'rare', 'rare', 'magic', 'magic', 'common'];
-    const throws = owe(drops, REWARD); // stored together with the victory, so closing the game now costs neither and gives neither twice
-    found.add(FREED);
-    drops.forEach((_, i) => this.after(1.6 + i * 0.16, () => {
-      const a = 0.05 + i * 0.16, d = 6.2 + (i % 2) * 1.4, at = V(arena.x + Math.cos(a) * d, 0, arena.z + Math.sin(a) * d); // on the way out, so the lamp has the middle to itself
-      throws[i](this.body.point('turret', 0, 1.2, 0.8), at.setY(floorAt(at.x, at.z) + 0.05));
-    }));
+    this.reward(drops, REWARD, () => this.body.point('turret', 0, 1.2, 0.8), (i) => {
+      const a = 0.05 + i * 0.16, d = 6.2 + (i % 2) * 1.4;
+      return V(arena.x + Math.cos(a) * d, 0, arena.z + Math.sin(a) * d); // on the way out, so the lamp has the middle to itself
+    })(1.6);
   }
 
   private kneel() {
@@ -401,48 +387,35 @@ export class Snuffer extends Boss<ClipName> {
     else if (this.hugged > 3.2) { pick = 'draw'; this.hugged = 0; }
     else {
       const fits: Record<MoveName, boolean> = { snuff: d < 6.5 && Math.abs(off) < 0.6, sweep: d > 1.7 && d < 5.4 && Math.abs(off) < 1.2, glare: true, sparks: true, draw: d < 8, hush: false };
-      const all = (Object.entries(P.moves) as [MoveName, number][]).filter(([m]) => fits[m] && !(m === this.lastMove && (this.again > 0 || (m !== 'snuff' && m !== 'sweep'))));
-      if (all.length && (d < 5.4 || this.closing > 0.8)) { let r = rnd() * all.reduce((n, [, w]) => n + w, 0); pick = all.find(([, w]) => (r -= w) <= 0)?.[0] ?? all[0][0]; }
+      const all = this.options(P.moves, fits, 'snuff', 'sweep');
+      if (all.length && (d < 5.4 || this.closing > 0.8)) pick = this.weigh(all);
     }
     if (pick) this.begin(pick);
   }
 
   /** Starts a move now. Also used by tools/boss.mjs to look at one move at a time. */
   begin(m: MoveName) {
-    this.spent();
-    this.again = m === this.lastMove ? this.again + 1 : 0;
-    this.lastMove = m; this.closing = 0; this.vel.set(0, 0, 0);
-    this.state = 'move';
+    this.chose(m);
     this.tell('warn', m);
     this[m]();
   }
 
   update(dt: number, t: number) {
     if (this.gone) return;
-    const { hero, fx } = this.s, { body } = this, far = this.near(this.pos);
+    const { fx } = this.s, { body } = this, far = this.near(this.pos);
     this.time = t;
     body.mesh.visible = this.glow.mesh.visible = this.beams.group.visible = far < 36;
     if (far > 42 && this.state === 'asleep') return;
     this.runLater(t);
 
-    if (this.state === 'asleep') {
-      if (far > PLACE.wake + 2) this.wary = false;
-      if (!this.wary && far < PLACE.wake && !hero.down) this.greet();
-    } else if (this.state === 'ready') this.think(dt);
+    if (this.state === 'asleep') this.listen(far);
+    else if (this.state === 'ready') this.think(dt);
     else if (this.state === 'leave' || this.walking) {
-      const to = this.walking ? rested : home;
-      if (Math.hypot(this.pos.x - to.x, this.pos.z - to.z) > 0.25) { this.walk(dt, to, 2.2); this.turn(dt, to, 2.4); }
-      else {
-        this.vel.set(0, 0, 0);
-        const d = wrap(to.heading - this.heading);
-        this.heading += THREE.MathUtils.clamp(d, -1.8 * dt, 1.8 * dt);
-        if (Math.abs(d) < 0.03) { if (this.walking) this.kneel(); else { this.state = 'asleep'; this.wary = true; this.ease(1.2); } }
-      }
+      if (this.goTo(dt, this.walking ? rested : home, { walk: 2.2, turn: 2.4 }) === 'there') { if (this.walking) this.kneel(); else this.doze(1.2); }
     }
     if (this.fighting) {
-      this.away = Math.hypot(hero.pos.x - arena.x, hero.pos.z - arena.z) > PLACE.leash || hero.health.dead ? this.away + dt : 0;
       this.remark(LINES.fell);
-      if (this.away > 1.2) this.leave();
+      if (this.left(dt)) this.leave();
     }
     if (this.fighting && !this.shut && this.state !== 'shift' && this.act?.name !== 'dazed') this.sinceHush += dt; // moves count too, or it would hardly ever come round
     this.tend(dt, t);
@@ -454,7 +427,7 @@ export class Snuffer extends Boss<ClipName> {
     if (this.act) {
       const a = this.advance(dt, this.act);
       if (a) {
-        if (this.state !== 'calm') { this.ease(0.4); this.state = 'ready'; this.rest = PLAN[this.part].rest * (this.shut ? 1.35 : 1) * (0.8 + rnd() * 0.4); }
+        if (this.state !== 'calm') { this.recover(0.4, PLAN[this.part].rest * (this.shut ? 1.35 : 1)); }
         a.then?.();
       }
     } else want.set(this.state === 'asleep' ? SLEEP : this.state === 'calm' ? (this.walking ? WALKING : OPEN_LAMP) : GUARD);
@@ -497,20 +470,10 @@ export class Snuffer extends Boss<ClipName> {
     this.bar.update(dt, t);
   }
 
-  /** Walking to its place, it asks the hero to step aside rather than walking through them. */
-  private nudge(dt: number) {
-    const { hero } = this.s, x = hero.pos.x - this.pos.x, z = hero.pos.z - this.pos.z, d = Math.hypot(x, z);
-    if (d < 2.6 && d > 0.01) glide(hero.pos, (x / d) * 3 * dt, (z / d) * 3 * dt, hero.radius);
-  }
-
   /** Takes it off the map. */
   dispose() {
-    if (this.fighting) this.tell('reset');
-    this.gone = true;
-    this.calmDown();
-    this.s.fight.remove(this);
+    this.retire(this.bodyBlock, this.hoodBlock);
     for (const l of this.lamps) { this.s.fight.remove(l.target); l.flame.removeFromParent(); }
-    for (const b of [this.bodyBlock, this.hoodBlock]) { const i = b ? BLOCKERS.indexOf(b) : -1; if (i >= 0) BLOCKERS.splice(i, 1); }
     this.glow.dispose(); this.beams.dispose();
     this.body.dispose();
     this.bar.dispose();

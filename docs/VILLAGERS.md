@@ -37,7 +37,7 @@ nell.update(dt, hero.pos);        // every frame; scenes leave the hero out
 | `follow({ x, z, heading, pace })` | Something else decides where they are, such as `stepOf` in `src/village/walk.ts`. Call before `update` |
 | `turnTo(heading)`, `turnTowards(point)` | The whole body, with small steps |
 | `lookAt(point, villager or function)` | Eyes first, then the head. Nothing: they look about, or at a hero close by |
-| `mood('plain' \| 'glad' \| 'sad' \| 'worried' \| 'surprised')` | Lids, brows, mouth, ears, tail and shoulders |
+| `mood('plain' \| 'glad' \| 'sad' \| 'worried' \| 'surprised' \| 'listening')` | Lids, brows, mouth, ears, tail and shoulders |
 | `gesture(name)` gives `{ length, over }` | Once, on top of everything: `GESTURES` in `poses.ts` |
 | `be('stand' \| 'sit' \| 'kneel', seat)` | The body. `seat` is its height in metres; a child's feet hang and swing |
 | `work(name)` | The hands, for as long as it takes, also while walking or sitting: `WORKS` in `poses.ts`. `onStrike` hears each blow or stitch |
@@ -57,6 +57,8 @@ them another day, `pause()` lends them to a scene, `settle()` puts them in the m
 - `folkOf(world).people.nell` is the villager for a quest or shop: `talk.add({ who, ... })`, and `hail` to wave the hero over. `src/quests/people.ts` moves them.
 - A scene of actors asks `cast('Nell')` as for anyone else and gets her walking (`src/villagers/actor.ts`). One that moves villagers itself uses `folkOf(world).cast('nell')` and `back('nell')`.
 - Their days are in `AWAKE` and `ASLEEP`. On the evening the lamp is lit they get up from the long table one after another (`SUPPER_ENDS`), and the last come up the road (`LATER`).
+- Before the lamp Nell kneads (`KNEADS`) until somebody has spoken to her: the blows (`nell.onStrike`) are what a stranger hears in the mist. `folkOf(world).listen(seconds)` makes her stop and look up.
+- Linden is not at the table. He stands on the south bridge (`OUTSIDE`) until `folkOf(world).letLindenIn()`, then takes the fortieth plate (`HIS_PLACE`). On later visits `src/quests/people.ts` reads `linden.told` or `linden.kept` and he is at home from the start.
 - `node tools/hearthwick.mjs [--asleep | --evening]` photographs it and says who gets stuck. `SEAT` is the height of Nib's rope seat at the unfinished house.
 
 **What they cost.** One draw each and no lights. They cast the shadow of a plainer shape at most 6 mm off, 3,000 to 10,000 triangles (`src/render/shade.ts`). Beyond 14 metres from the hero they are posed every other frame, beyond 30 not at all.

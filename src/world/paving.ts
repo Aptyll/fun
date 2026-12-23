@@ -4,11 +4,13 @@ import type { Kit } from './assets';
 import { perLand, type Pieces } from './land';
 import { hash, heightAt, noise2, OUTLINE, pathDist, rng, smooth, soilDist } from './layout';
 import { lighten, rejoin, type Lighter } from './herd';
+import { QUAKE } from './quake';
 import { instanced, place, type Placement } from './scatter';
 
 /** What settles into the low parts of each stone and swallows the path edges. `extra` is GLSL that may still change `dust`. */
 export const dusty = (tint: string, level = 0.5, extra = '', more: PatchOptions = {}): PatchOptions => ({
   ...more,
+  vertexHead: QUAKE.head + (more.vertexHead ?? ''), vertexBody: QUAKE.body + (more.vertexBody ?? ''),
   fragHead: 'uniform sampler2D uPathMap; uniform sampler2D uGroundTex;' + (more.fragHead ?? ''),
   color: /* glsl */ `{
     vec2 guv = (vWPos.xz - uGroundRect.xy) * uGroundRect.zw;
@@ -116,6 +118,7 @@ function joined(stones: Stone[]): THREE.BufferGeometry {
   const total = stones.reduce((n, s) => n + s.geo.getAttribute('position').count, 0), g = new THREE.BufferGeometry();
   const position = new THREE.BufferAttribute(new Float32Array(total * 3), 3), normal = new THREE.BufferAttribute(new Float32Array(total * 3), 3);
   const uv = new THREE.BufferAttribute(new Float32Array(total * 2), 2), color = new THREE.BufferAttribute(new Float32Array(total * 3), 3);
+  const stone = new THREE.BufferAttribute(new Int16Array(total * 4), 4); // which stone it belongs to, for quake.ts
   const lighter = (s: Stone) => (s.geo.userData.lighter ?? []) as Lighter[], levels = Math.max(...stones.map((s) => lighter(s).length)) + 1;
   const index: number[][] = Array.from({ length: levels }, () => []), off = new Array<number>(levels).fill(0);
   const v = new THREE.Vector3(), turn = new THREE.Matrix3(), white = new THREE.Color(1, 1, 1);
@@ -123,11 +126,13 @@ function joined(stones: Stone[]): THREE.BufferGeometry {
   for (const s of stones) {
     const { geo, m, c = white } = s, P = geo.getAttribute('position'), N = geo.getAttribute('normal'), T = geo.getAttribute('uv'), light = lighter(s), scale = m.getMaxScaleOnAxis();
     turn.getNormalMatrix(m);
+    const own = 1 + (at % 997);
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i).applyMatrix4(m).toArray(position.array, (at + i) * 3);
       v.fromBufferAttribute(N, i).applyNormalMatrix(turn).toArray(normal.array, (at + i) * 3);
       uv.setXY(at + i, T.getX(i), T.getY(i));
       c.toArray(color.array, (at + i) * 3);
+      stone.setXYZ(at + i, m.elements[12] * 100, m.elements[14] * 100, own);
     }
     for (let l = 0; l < levels; l++) {
       const low = l && light.length ? light[Math.min(l, light.length) - 1] : null, from = (low?.geo ?? geo).index!;
@@ -136,7 +141,7 @@ function joined(stones: Stone[]): THREE.BufferGeometry {
     }
     at += P.count;
   }
-  g.setAttribute('position', position).setAttribute('normal', normal).setAttribute('uv', uv).setAttribute('color', color).setIndex(index[0]);
+  g.setAttribute('position', position).setAttribute('normal', normal).setAttribute('uv', uv).setAttribute('color', color).setAttribute('aStone', stone).setIndex(index[0]);
   g.userData.flat = true; // no water mirrors it
   const [, ...light] = index;
   lighten(g, light.map((list, i) => ({ geo: rejoin(g, new (total > 65535 ? THREE.Uint32BufferAttribute : THREE.Uint16BufferAttribute)(list, 1)), off: off[i + 1] })));

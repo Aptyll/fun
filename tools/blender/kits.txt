@@ -37,6 +37,7 @@ town
 market
 supper
 hearth
+hamlet
 wayfinder
 bows
 crooks

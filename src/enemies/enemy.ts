@@ -52,7 +52,6 @@ export interface Rank { level: number; elite: boolean; power?: PowerName }
 
 const SHELTERED = 100; // armour: half of every blow gets through
 
-export { damp, wrap };
 export const ease = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
 const FEET = 0.45; // seconds of finding its feet again, which still count as open
 const DAZED = 0.4; // how fast one with light in its eyes still lives

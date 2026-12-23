@@ -3,8 +3,9 @@ import { DIFFICULTY } from '../game/difficulty';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Feet, type Model } from './body';
+import { damp, wrap } from '../game/ease';
+import { type Arena, clearWay, ease, Enemy, type Nature, type Rank } from './enemy';
 import type { Ending } from './remains';
-import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank, wrap } from './enemy';
 
 export const RUSTLING: Nature = {
   kind: 'rustling', surface: 'leaf', health: 36, damage: 11, radius: 0.5, height: 0.95, weight: 0.65, scale: 1.05, nimble: 9, turning: 11, menace: 0.28, skittish: true,

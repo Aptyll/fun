@@ -4,8 +4,9 @@ import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { settings } from '../game/settings';
 import { Feet, type Model } from './body';
+import { damp } from '../game/ease';
+import { type Arena, ease, Enemy, type Nature, type Rank } from './enemy';
 import type { Ending } from './remains';
-import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 import type { Shine } from './shelter';
 
 export const LAMPWRIGHT: Nature = {

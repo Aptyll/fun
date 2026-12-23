@@ -151,8 +151,25 @@ def weathered(much):
     return lambda c, up: tuple(clamp(x) for x in Vector(c).lerp(RAIN * (0.75 + 0.35 * c[0]), much * ease(-0.25, 0.75, up)))
 
 
-def hood(h, upto=1.0, whole=False, fresh=False):
-    """The ropes of one hand, gathered into fingers. `upto` stops part of the way up, for a home still being built."""
+def slack(p, d, down, along, step=0.16):
+    """The way of a rope end nobody has sewn yet: on for a little, over the edge, and along the ground. `down` is how far on it lands, `along` how much of it lies there."""
+    flat = Vector((d.x, d.y, 0)).normalized()
+    aside = Vector((-flat.y, flat.x, 0))
+    land = p + flat * down
+    land.z = 0.13
+    P = []
+    for i in range(1, 9):  # a hanging rope leaves level and arrives steep
+        u = i / 8
+        q = p.lerp(land, ease(0, 1, u) * 0.35 + u * 0.65)
+        q.z = p.z + (land.z - p.z) * u ** 2.2
+        P.append(q)
+    for i in range(1, round(along / step) + 1):
+        P.append(P[-1] + (flat + aside * 0.5 * math.sin(i * 0.75)).normalized() * step)
+    return P
+
+
+def hood(h, upto=1.0, whole=False, fresh=False, ends=None):
+    """The ropes of one hand, gathered into fingers. `upto` stops part of the way up, for a home still being built. `ends` says for each of its ropes how far it runs on past the opening, in metres (below zero: it stops short), or (down, along) for one that hangs slack."""
     rnd = random.Random(h.seed)
     n, seg = h.n, 30
     for k in range(round(n * upto)):
@@ -175,7 +192,7 @@ def hood(h, upto=1.0, whole=False, fresh=False):
             wide = (h.surf(th, t + step) - h.surf(th, t - step)).length
             nn = h.norm(th, t)
             fade = 1 - 0.75 * ease(0.7, HALF, th)
-            r = clamp(wide * 0.66, 0.045, 0.27)  # pressed against its neighbours
+            r = clamp(wide * 0.66, 0.045, 0.27) if not ends else 0.165 + 0.02 * math.sin(k * 2.4)  # pressed against its neighbours; a rope not yet sewn down is as thick at its end as anywhere
             path.append(h.surf(th, t) + nn * ((0.42 * g - 0.19) * fade + 0.015 * math.sin(i * 1.7 + k * 2.1)))
             out.append(nn)
             rad.append(r)
@@ -185,7 +202,20 @@ def hood(h, upto=1.0, whole=False, fresh=False):
         above = n - 1 - k  # the topmost ropes end at very different lengths, as fingertips do
         if above < 4 and upto == 1.0:
             reach = (0.45, 1.25, 0.75, 1.55)[(above + h.seed) % 4] * h.b / 3.6
-        for s in range(1, 4):
+        end = ends[k % len(ends)] if ends else None
+        if end is not None and not isinstance(end, tuple):
+            reach = max(end, 0.05)
+            while end < -0.1 and len(path) > 8:  # cut short
+                end += (path[0] - path[1]).length
+                del path[0], out[0], rad[0], high[0]
+        for q in slack(h.m @ path[0], h.m.to_3x3() @ (d * 0.35 + out[0]), *end) if isinstance(end, tuple) else ():
+            path.insert(0, h.m.inverted() @ q)
+            out.insert(0, Vector((0, 0, 1)) if abs((path[0] - path[1]).normalized().z) < 0.8 else out[0])
+            rad.insert(0, rad[0])
+            high.insert(0, high[0])
+        for _ in range(12 if isinstance(end, tuple) else 0):  # thick rope bends wide
+            path[1:20] = [path[i] * 0.5 + (path[i - 1] + path[i + 1]) * 0.25 for i in range(1, 20)]
+        for s in () if isinstance(end, tuple) else range(1, 4):
             path.insert(0, path[0] + (d + Vector((-0.30, 0, -0.10)) * s).normalized() * reach / 3)
             out.insert(0, out[0])
             rad.insert(0, rad[0])
@@ -203,7 +233,7 @@ def hood(h, upto=1.0, whole=False, fresh=False):
         R3 = h.m.to_3x3()
         off = (R3 @ (path[0] - path[1])).normalized()
         end, face = h.m @ path[0], (R3 @ out[0]).normalized()
-        fray(end - off * 0.03, off, face, rad[0], (0.90, 0.74, 0.47), k + h.seed * 20, n=15, long=0.30)
+        fray(end - off * 0.03, off, face, rad[0], (0.90, 0.74, 0.47), k + h.seed * 20, n=26 if ends else 15, long=0.42 if ends else 0.30)
         # bound with tarred cord a hand's width before the end, so the twist can't open
         rope([end - off * v for v in (0.30, 0.265, 0.20, 0.165)], [face] * 4, [rad[0] * v for v in (0.98, 1.09, 1.09, 0.98)], lambda u, i: CORD, 0.1, sides=8, spread=180)
 
@@ -333,6 +363,7 @@ def mats(cloth=("#1c5058", "#2f7a80", "#5aa8a2")):
     P("floor", dark="#5e4236", mid="#876048", light="#ad8260", edge="#d8ae82", cavity="#28161c", wear=0.5, wear_r=0.015, bump=0.25, ao_dist=0.5, scale=1.7,
       streak=(3.0, 0.35, 3.0), island=0.36, scratches=0.25, rough=0.85)
     P("slab", dark="#8a5636", mid="#b87c4c", light="#dba86c", edge="#f6d6a0", cavity="#3a1c1a", wear=1.0, wear_r=0.04, bump=0.25, ao_dist=0.25, scale=1.0, calm=0.4, scratches=0.15, rough=0.7)
+    P("fresh", dark="#b08a58", mid="#dcb880", light="#f0d8a4", edge="#fdf0cc", cavity="#5a3a28", wear=0.7, wear_r=0.02, bump=0.25, ao_dist=0.2, scale=1.6, streak=(3.0, 3.0, 0.35), island=0.15, rough=0.85)  # cut this morning, for tools that are taken down again
     P("bark", dark="#3a2624", mid="#5a3c34", light="#7e5a4a", edge="#b08a6c", cavity="#1c1016", wear=0.6, wear_r=0.03, bump=0.7, ao_dist=0.3, scale=2.4, rough=0.95)
     P("lime", dark="#94704e", mid="#bd9468", light="#dcb98a", edge="#f2dcb4", cavity="#5e4038", wear=0.3, wear_r=0.03, bump=0.18, ao_dist=0.6, scale=0.8, calm=0.45, runs=0.25, run_col="#9a7a5c", rough=0.92)
     P("stone", dark="#6c6070", mid="#968a90", light="#beb2aa", edge="#e6dac6", cavity="#2a2030", top="#8f8f5c", crisp_top=True, wear=0.9, wear_r=0.035, bump=0.5, ao_dist=0.4, scale=1.4,
