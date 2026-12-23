@@ -18,7 +18,7 @@ export const U = {
   uThrough: { value: new THREE.Color() }, // set per map, see Mood in src/maps/map.ts
   uRimTint: { value: new THREE.Color() },
   uEdgeDir: { value: new THREE.Vector3() },
-  uSnowTint: { value: new THREE.Color(0.70, 0.77, 0.88) },
+  uSnowTint: { value: new THREE.Color(0.47, 0.50, 0.60) },
   uSoilMean: { value: 0.19 }, // average brightness of the ground texture
   uPad: { value: new THREE.Vector3() }, // the teleporter, warm enough to melt snow
   uTracks: { value: null as THREE.Texture | null }, // footprints, see src/world/tracks.ts
