@@ -9,7 +9,7 @@ import { lampHead } from './dress';
 import { forgetGrass } from './foliage';
 import { buildFx } from './fx';
 import { heightAt, TELEPORTER, useLayout } from './layout';
-import { sunMap } from './light';
+import { glowMap, sunMap } from './light';
 import { CRACKS } from './paving';
 import { buildTerrain } from './terrain';
 
@@ -22,6 +22,7 @@ export class World {
   private lamps: THREE.PointLight[];
   private blue = new THREE.PointLight(new THREE.Color(0.30, 0.50, 1.0), 95, 15, 1.8);
   private sunMap: THREE.DataTexture;
+  private glowMap: THREE.DataTexture | null;
   /** 0 to 1 while the teleporter gathers itself for a jump. */
   charge = 0;
 
@@ -34,10 +35,14 @@ export class World {
     this.shine();
     U.uNoise.value = A.noise;
     U.uSunMap.value = this.sunMap = sunMap(map.pools, map.sunRect, map.lanterns);
+    const had = U.uGlowMap.value !== null;
+    U.uGlowMap.value = this.glowMap = map.glowPools?.length ? glowMap(map.glowPools, map.sunRect) : null;
+    if (had !== (this.glowMap !== null)) A.hero.mat.needsUpdate = true; // the one material that outlives a map
     const [x, z, w, d] = map.sunRect;
     U.uSunRect.value.set(x, z, 1 / w, 1 / d);
-    this.solid.add(buildTerrain(A, map.bounds, map.ground), ...map.build(A));
+    this.solid.add(buildTerrain(A, map.bounds, map.ground, map.skin?.dress?.ground), ...map.build(A));
     this.glow = buildFx(pipe, [...map.lamps, ...(map.lanterns ?? [])], map.pools, mood.glimmer);
+    if (map.air) this.glow.add(...map.air(A, pipe));
 
     const tp = new THREE.Vector3(TELEPORTER[0], heightAt(...TELEPORTER) + 1.5, TELEPORTER[1]);
     this.blue.position.copy(tp);
@@ -96,6 +101,7 @@ export class World {
       });
     }
     this.sunMap.dispose();
+    this.glowMap?.dispose();
     U.uGroundMap.value?.dispose();
     U.uPathMap.value?.dispose();
   }
