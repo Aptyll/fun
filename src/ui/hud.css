@@ -31,6 +31,11 @@
 #hud .xp i:first-child { background: #fff6da; }
 #hud .xp::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 38.1px, #1a0f16b0 38.1px 39.6px); }
 #hud .level { left: 390px; top: 125px; width: 40px; height: 40px; display: grid; place-content: center; font: 600 21px/1 var(--text); font-variant-numeric: lining-nums; color: var(--gold); text-shadow: 0 1px 3px #000; }
+/* the highest level: the bar is whole and glows for good */
+#hud.crowned .xp::after { background: linear-gradient(100deg, #fff0 42%, #fffbe8d0 50%, #fff0 58%) 0 0 / 300% 100%; animation: hud-shine 7s linear infinite; }
+#hud.crowned .xp i { background: linear-gradient(#fffbe0, #ffd766 40%, #e8892a); }
+#hud.crowned .level { color: #fff3cc; text-shadow: 0 0 5px #ffae3c, 0 0 12px #ff8a2a, 0 1px 2px #000; }
+@keyframes hud-shine { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 #hud .burst { left: 360px; top: 95px; width: 100px; height: 100px; border-radius: 50%; opacity: 0; background: radial-gradient(#fff4cc, #ffbe4c99 30%, #ff8a2a00 68%); }
 #hud.risen .burst { animation: hud-burst 1.6s ease-out; }
 #hud.risen .xp { animation: hud-lit 1.6s ease-out; }
@@ -51,7 +56,9 @@
 #hint, #newability { bottom: calc(var(--hud, 150px) + 6px) !important; }
 #hint { bottom: calc((var(--hud, 150px) + 6px) / var(--text-size, 1)) !important; }
 #caption, #says { bottom: max(13%, calc((var(--hud, 150px) + 44px) / var(--text-size, 1))) !important; }
-[data-title] :is(#hud, #hint, #risen, #hudtip) { opacity: 0 !important; }
+body:has(#gear:not([hidden])) #hud { opacity: 0; transition: opacity .15s; } /* the fight waits, and the gear screen would cut it in half */
+[data-title] :is(#hud, #hint, #risen, #hudtip) { opacity: 0 !important; transition: none; }
 @media (prefers-reduced-motion: reduce) { #hud .place.fresh { animation: none; box-shadow: 0 0 0 2px #ffd67a; } }
 [data-calm] #hud .burst { display: none; }
+[data-calm] #hud .xp::after { animation: none; }
 [data-calm] #hud .place.fresh { animation: none; box-shadow: 0 0 0 2px #ffd67a; }
