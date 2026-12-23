@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { onSetting, settings } from '../game/settings';
 
 /** Things a player can ask for. Skills are slots: whoever binds one decides what it does. */
-export type Action = 'attack' | 'dodge' | 'skill1' | 'skill2' | 'skill3' | 'skill4' | 'skill5' | 'interact' | 'inventory' | 'map' | 'forms' | 'pause';
+export type Action = 'attack' | 'dodge' | 'skill1' | 'skill2' | 'skill3' | 'skill4' | 'skill5' | 'interact' | 'inventory' | 'map' | 'forms' | 'chat' | 'emotes' | 'pause';
 export type Device = 'desktop' | 'gamepad';
 
 /** One way to play. Directions are on the ground: x to the right of the screen, z towards the player, length 0 to 1. */

@@ -30,6 +30,8 @@ painted by `tools/textures/make_abilities.py`. Look at it with `node tools/hud.m
 | Near someone friendly | A speech bubble over their head, with their name | Talk happens in the world; nothing stops, and walking away ends it |
 | From learning an ability until its first use | One line above the display with its name and key | Teaches at the moment it helps, and never again |
 | While an ability form is waiting to be chosen | One line above the display with the key to press | A choice the player has earned and can make now |
+| Near other adventurers | Their name and level over their head, with a small lantern: the game plays them | Says who is who, and that nobody here is mistaken for a real person |
+| When someone speaks nearby | A bubble over their head, and the line at the lower left, at most five, each gone after nine seconds | Company is the point; what was missed can be read back by opening the chat |
 
 **The gear screen** (I) opens over the right side with the hero in view, so a new blade or cloak is seen at once. The fight waits meanwhile.
 It answers one question: is this better for me? One line says so, and below it are only the hero's numbers that would change, and the power gained or lost.
