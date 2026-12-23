@@ -1,5 +1,5 @@
 // Plays the fights of a map many times with imagined players, to see how hard they are and how long they last.
-// Usage: npm run build, then node tools/balance.mjs [--map=autumn] [--runs=60] [--mode=fights|journey|road] [--skill=weak,average,careful,strong] [--only=0,4] [--set=harm:1.5,crowd:3] [--damage=0.2] [--health=0.2] [--pages=4] [--class=sage] [--try=file.mjs] [--json=out.json]
+// Usage: npm run build, then node tools/balance.mjs [--map=autumn] [--runs=60] [--mode=fights|journey|road] [--skill=weak,average,careful,strong] [--only=0,4] [--set=harm:1.5,crowd:3] [--damage=0.2] [--health=0.2] [--pages=4] [--class=sage|wayfinder] [--try=file.mjs] [--json=out.json]
 //   fights:  each fight alone, starting at full health, one try.
 //   journey: all fights in order from the entrance, falling and walking back included. road: the same without the side paths of the first map.
 //   On every map after the first the hero arrives with what the maps before it would have given (`pack` below). In fights mode only with --packed.
@@ -47,7 +47,7 @@ const open = async () => {
 function install() {
   const { fun, places } = window, { hero, fight, enemies, warnings, fall, U, THREE } = fun, { layout } = places, map = places.world.map, PLANS = map.encounters;
   const normal = ([m, s]) => m + s * Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(Math.random() * 6.2832);
-  hero.settle = () => {}; // skeleton, cloth and embers change nothing in a fight and take most of the time
+  hero.settle = () => { hero.weapon.matrix.makeRotationY(hero.heading).setPosition(hero.pos.x + Math.sin(hero.heading) * 0.4, hero.pos.y + 1.2, hero.pos.z + Math.cos(hero.heading) * 0.4); }; // skeleton, cloth and embers change nothing in a fight and take most of the time
   let t = 20, rec = null;
   fight.on('hit', (h) => { if (h.target === hero && rec) { rec.lost += h.lost; rec.by[h.kind] = (rec.by[h.kind] ?? 0) + h.lost; rec.low = Math.min(rec.low, hero.health.ratio); } });
   fight.on('evade', () => { if (rec) rec.dodged++; });
@@ -70,7 +70,8 @@ function install() {
 
   // what the class being played can do, and from how far away. One that fights from afar keeps its step for getting away, so nobody uses it here
   const AFAR = !!hero.craft, move = (role) => hero.forms.list.find((a) => a.role === role).move, GUARDS = move('guard');
-  const SKILLS = [[move('around'), AFAR ? 3.4 : 2.4], ...(AFAR ? [] : [[move('arrive'), 6]]), [move('ahead'), 7], [move('call'), 9]];
+  const ARCHER = move('arrive') === 'vault', turned = new THREE.Vector3(); // shoots while running, and from further away
+  const SKILLS = [[move('around'), AFAR ? 3.4 : 2.4], ...(AFAR ? [] : [[move('arrive'), 6]]), [move('ahead'), ARCHER ? 11 : 7], [move('call'), 9]];
 
   // the boss stands apart from the ordinary fights; here it is simply the sixth
   const { boss } = fun, BOSS = PLANS.length, TIER = Object.keys(places.MAPS).indexOf(map.id), extra = TIER * fun.difficulty.climb;
@@ -150,6 +151,11 @@ function install() {
         if (t < noticed) return want;
         const aim = angle + normal([0, P.aim]);
         for (const [m, close] of SKILLS) if (d < close && hero.ready(m) === 1 && Math.random() < P.skills * dt) { hero.act(m, aim, d); return want; }
+        if (ARCHER) { // stays out of reach and shoots while walking; how well depends on how much they notice
+          if (d < 4.2 && P.notice > 0.5) { want.copy(to).negate().addScaledVector(turned.set(to.z, 0, -to.x), 0.7).normalize(); if (d < 1.6 && Math.random() < P.notice * dt * 2) hero.act('vault', aim, d); } else if (d > 9) want.copy(to);
+          if (d < 11 && !hero.queued) hero.act('attack', aim, d);
+          return want;
+        }
         const near = AFAR ? 8 : 2.0;
         if (P.patient && d > near) { // walks round mist
           const x = pos.x + to.x * 1.2, z = pos.z + to.z * 1.2, p = bad().find((p) => Math.hypot(p.at.x - x, p.at.z - z) < p.radius + 0.3);

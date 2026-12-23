@@ -15,6 +15,8 @@ export interface Attack {
   range?: number; turns?: false;
   /** It comes down exactly where the player points, so no enemy near that line draws it away. */
   placed?: true;
+  /** Shot from afar: with a given aim it only turns toward whoever is almost on that line. */
+  aimed?: true;
   /** Metres it may step in to reach that enemy. */
   step?: number;
   /** Share of his walking speed he keeps meanwhile, when his legs are free to walk (0.85 unless given). A move that plants his feet keeps it until it lands (nothing unless given). */

@@ -20,7 +20,8 @@ import { FormPlay } from './formplay';
 import { Forms } from './forms';
 import { ease, standing, stepLegs, strideLength, swingArms } from './gait';
 import { MOVES, REST, type Move } from './moves';
-import { AT, mix, sample, SIZE, type Pose } from './pose';
+import { LEFTY } from '../classes/who';
+import { AT, mirror, mix, sample, SIZE, type Pose } from './pose';
 import { Rig } from './rig';
 import { CLIPS, styleFor } from './styles';
 import { U } from '../render/material';
@@ -56,6 +57,11 @@ export class Hero implements Fighter {
   /** 0 to 1 while the edge is cutting; 0 through wind-up and recovery. */
   swing = 0;
   private sword: THREE.Mesh;
+  /** What he holds, placed in the world, and the model he came with. For the class's own drawing. */
+  get weapon() { return this.sword; }
+  readonly model: Assets['hero'];
+  /** How he stands right now. Read only. */
+  get stance(): Readonly<Pose> { return this.out; }
   /** Gear he visibly has on: hero.worn.wear('cloak', 'cloak-rare'). */
   readonly worn: Worn;
   private solids: Record<string, Capsule & { from: [string, number, number, number]; to: [string, number, number, number] }> = {};
@@ -111,6 +117,7 @@ export class Hero implements Fighter {
     combat.on('hit', (h) => { if (h.from === this && h.target.side === 'enemy' && !h.echo && !this.down) { this.health.heal(this.stats.now.healthOnHit); this.energy.landed(h.kind); } });
     combat.on('death', (h) => { if (h.target.side === 'enemy' && !this.down) this.health.heal(this.stats.now.healthOnKill); });
     combat.on('evade', ({ target }) => { if (target === this && this.move === 'roll' && !this.slipped) { this.slipped = true; combat.slip(this); } });
+    this.model = A.hero;
     this.struck = struckFlash(A.hero.mat);
     this.stats.watch(() => this.health.resize(this.stats.now.health));
     this.rig = new Rig(A.rig, SCALE);
@@ -211,8 +218,10 @@ export class Hero implements Fighter {
   waits(m: Move) { return Math.max(0, this.left(m)); }
   /** Seconds between two uses of a move. */
   lasts(m: Move) { return this.wait(m); }
-  /** Whether there is energy for a move. The second of two leaps is part of the first. */
-  affords(m: Move) { return (m === 'leap' && this.play.encore) || this.energy.enough(m); }
+  /** Whether there is energy for a move. */
+  affords(m: Move) { return this.gratis(m) || this.energy.enough(m); }
+  /** The second of two leaps is part of the first. */
+  private gratis(m: Move) { return (m === 'leap' && this.play.encore) || !!this.craft?.free?.(m); }
 
   /** Brings every ability back this much sooner. */
   hasten(seconds: number) { for (const { move: m } of this.forms.list) if (m !== 'roll' && this.again[m]) this.again[m] -= seconds; }
@@ -241,12 +250,13 @@ export class Hero implements Fighter {
   }
 
   /** The enemy an attack should go for: close, and near the way it points. A given aim is only nudged; otherwise anything in front counts. */
-  private pick(aim: number | undefined, toward: number, range: number) {
+  private pick(aim: number | undefined, toward: number, range: number, aimed = false) {
     let best: Fighter | null = null, score = Infinity;
     for (const f of this.combat.within('enemy', this.pos, range)) {
       const x = f.pos.x - this.pos.x, z = f.pos.z - this.pos.z, d = Math.hypot(x, z), off = Math.abs(wrap(Math.atan2(x, z) - (aim ?? toward)));
-      if (off > (aim === undefined ? (d < 2.6 ? Math.PI : 1.3) : 0.4)) continue;
-      if (d + off * 1.6 < score) { score = d + off * 1.6; best = f; }
+      if (off > (aim === undefined ? (d < 2.6 ? Math.PI : 1.3) : aimed ? Math.min(0.4, 1.1 / d + 0.04) : 0.4)) continue;
+      const s = aimed && aim !== undefined ? off * 14 + d * 0.25 : d + off * 1.6; // from afar the one pointed at counts, not the closest
+      if (s < score) { score = s; best = f; }
     }
     return best;
   }
@@ -304,7 +314,7 @@ export class Hero implements Fighter {
     let prey: Fighter | null = null, dist: number | undefined; // whom it goes for, for the class's own moves
     if (m === 'roll') this.heading = aim ?? going;
     else if (ATTACKS[m]) {
-      const A = ATTACKS[m], exact = A.placed && aim !== undefined && far !== undefined, target = A.turns === false || exact ? null : this.pick(aim, going, A.range ?? 4);
+      const A = ATTACKS[m], exact = A.placed && aim !== undefined && far !== undefined, target = A.turns === false || exact ? null : this.pick(aim, going, A.range ?? 4, A.aimed);
       const x = target ? target.pos.x - this.pos.x : 0, z = target ? target.pos.z - this.pos.z : 0, d = Math.hypot(x, z);
       if (target) { prey = target; dist = d; }
       if (A.turns !== false) this.aim = target ? Math.atan2(x, z) : aim ?? going;
@@ -314,7 +324,7 @@ export class Hero implements Fighter {
     }
     this.slipped = false;
     this.move = m; this.moveT = 0; this.traveled = 0; this.queued = null;
-    this.energy.spend(m, m === 'leap' && !!this.play.encore);
+    this.energy.spend(m, this.gratis(m));
     this.again[m] = this.clock + this.wait(m);
     this.play.begin(m);
     this.craft?.begin?.(m, this.aim ?? aim, far ?? dist, prey);
@@ -489,7 +499,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
 
     this.pos.y = damp(this.pos.y, Hero.floor(this.pos.x, this.pos.z), 16, dt);
     this.swing = Math.min(1, Math.max(0, trail));
-    this.staged?.(this.out);
+    if (this.staged) { if (LEFTY) mirror(this.out); this.staged(this.out); if (LEFTY) mirror(this.out); } // scenes are written for the right hand
     this.settle(dt, t, trail);
     this.sweep(dt, t);
     this.play.update(dt, t);

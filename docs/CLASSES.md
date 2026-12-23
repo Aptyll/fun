@@ -44,7 +44,11 @@ numbers are in `LIGHT`), `lamp.ts` (the lamp that swings on the crook), `light.t
 3. **Way of fighting.** A style in `src/hero/styles.ts` for each weapon kind: stance, chain of moves, what each does.
 4. **Everything that is not a blade blow** goes into a `Craft` (see `classes.ts`), in `src/classes/<class>/`. The hero calls `begin` when a move starts, `land` when it
    strikes (return true to replace the blow), `update` every frame and `clear` on travel. Moves, attack numbers and forms that only one class has join in `src/classes/moves.ts`. Hurt enemies through `combat.strike` with `from: hero`, or gear will not answer.
+   A weapon in the left hand: add the class to `LEFTY` in `who.ts`. Shared clips and scenes are then mirrored, `grip` is the left hand, `free` the right, and `two` how much
+   the right hand is on the string. Attacks from afar set `aimed: true`, so the enemy pointed at wins over a closer one.
 5. **Abilities.** A list like `ABILITIES` in `src/hero/forms.ts`. Never rename the id of a form.
 6. **Balance.** `docs/BALANCE.md`. A class that hits from afar must pay for it in damage or health.
+   `node tools/balance.mjs --class=<id>` plays the fights with it and `node tools/abilities.mjs --class=<id>` pictures its abilities. A file in `tools/checks/` that exports
+   `query = 'class=<id>'` is run in a page of its own.
 7. `tools/blender/classes.py /tmp/pictures <class>` and `portraits.py /tmp/pictures <class>` make its picture for the choice screen.
 8. `ready: true`, once it is as finished as the Emberblade.

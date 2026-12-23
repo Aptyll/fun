@@ -9,6 +9,7 @@ import type { Move } from './moves';
 export type Role = 'around' | 'arrive' | 'ahead' | 'guard' | 'call' | 'dodge';
 export interface AbilityInfo {
   move: Ability; role: Role; name: string; /** In a sentence: "your spin". */ short: string;
+  /** What the plain ability does, and its picture in public/hud/, where the ones for its role in ui/hud.ts don't fit. */ does?: string; icon?: string;
   forms: { id: FormId; name: string; does: string }[];
 }
 

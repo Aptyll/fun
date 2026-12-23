@@ -10,6 +10,8 @@ import type { Pipeline } from '../render/pipeline';
 import type { Kit } from '../world/assets';
 import { SAGE_ABILITIES } from './sage/abilities';
 import { sageCraft } from './sage/craft';
+import { WAY_ABILITIES } from './wayfinder/abilities';
+import { WayCraft } from './wayfinder/craft';
 import { type ClassId, CLASS_IDS, playing } from './who';
 
 // Every hero a player can choose. docs/CLASSES.md says how to build one.
@@ -26,6 +28,8 @@ export interface Craft {
   readonly safe?: boolean;
   /** Share of the walking speed kept during a move, where it differs from its attack's `pace`. */
   pace?(move: Move): number | undefined;
+  /** A move that costs no energy this time, because it belongs to the one before. */
+  free?(move: Move): boolean;
   /** Another weapon was put in the hand. */
   hold?(geo: THREE.BufferGeometry, mat: THREE.Material): void;
   update(dt: number, t: number): void;
@@ -53,7 +57,8 @@ export interface HeroClass {
 
 export const CLASSES: Record<ClassId, HeroClass> = {
   emberblade: { id: 'emberblade', name: 'Emberblade', about: 'Fights up close with great blades and fire.', ready: true, model: 'hero', base: {}, abilities: EMBERBLADE },
-  wayfinder: { id: 'wayfinder', name: 'Wayfinder', about: 'Keeps moving and strikes from afar with a longbow.', ready: false, model: 'hero', base: {}, abilities: EMBERBLADE },
+  wayfinder: { id: 'wayfinder', name: 'Wayfinder', about: 'Keeps moving and strikes from afar with a longbow.', ready: true, model: 'wayfinder', style: 'longbow', base: { health: 82, moveSpeed: 1.06 }, abilities: WAY_ABILITIES,
+    craft: (pipe, hero, combat) => new WayCraft(pipe, hero, combat) },
   sage: { id: 'sage', name: 'Lantern Sage', about: 'Holds back crowds with light.', ready: false, model: 'sage', style: 'crook', base: { health: 90 }, abilities: SAGE_ABILITIES, craft: sageCraft },
   forgeheart: { id: 'forgeheart', name: 'Forgeheart', about: 'Slow and sturdy, with hammer and shield.', ready: false, model: 'hero', base: {}, abilities: EMBERBLADE },
 };
