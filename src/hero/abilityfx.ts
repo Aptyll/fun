@@ -10,6 +10,8 @@ import type { Move } from './moves';
 import { TONE } from './tones';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
+/** The second leap's blast. A whole cloud in gold turns to yellow smoke, so its middle stays amber and only its rays are gold. */
+const BLAST = TONE.gold.clone().lerp(TONE.fire, 0.6);
 
 /**
  * What the player sees of spin, leap and dodge, and what all abilities share as they grow. Nothing here decides anything: whoever plays the ability says what
@@ -77,11 +79,11 @@ export class AbilityFx {
   /** The leap comes down. The slam itself is drawn by the hero, in the colour this returns. */
   landed(at: THREE.Vector3, reach: number, second: boolean, again: number) {
     const { fx, forms, swirls } = this, n = forms.lit('arrive'), hearth = forms.has('hearth'), tone = second ? TONE.gold : hearth ? TONE.coal : TONE.fire;
-    if (second) { fx.spikes(at, reach, 7, TONE.gold); this.rings.raise(at, { radius: [0.6, reach], tall: 1.3, spin: 0, lean: 0, tint: TONE.gold, life: 0.6 }); }
+    if (second) { fx.spikes(at, reach, 5, TONE.gold); this.rings.raise(at, { radius: [0.6, reach], tall: 1.3, spin: 0, lean: 0, tint: TONE.gold, life: 0.6 }); }
     else if (n >= 2) this.rings.raise(at, { radius: [0.4, reach * 0.7], tall: 0.8 + 0.1 * n, tint: tone, life: 0.5 });
     if (again > 0) swirls.start('wait', 1.15, again, TONE.gold);
     if (!again) this.crown('arrive', at, reach, tone);
-    return tone;
+    return second ? BLAST : tone;
   }
 
   /** A dodge begins. */

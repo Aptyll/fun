@@ -24,6 +24,7 @@ const ASLEEP: Asleep = {
 };
 /** The sky over a sleeping village: blue-violet, with the end of a day far away. */
 const DUSK = { high: rgb(0.060, 0.068, 0.185), mid: rgb(0.215, 0.215, 0.40), band: rgb(1.05, 0.56, 0.38), far: rgb(0.20, 0.20, 0.36), near: rgb(0.095, 0.10, 0.195) };
+const EMBER = rgb(1.3, 0.62, 0.22);
 const EDGE = 4.6; // metres over which the light's edge fades in, with its raggedness: a house is fully lit this far behind it
 
 const EVERYWHERE = 500; // metres: past the ends of any map, where the light stops growing
@@ -160,6 +161,7 @@ export class Village {
     if (share <= 0) return;
     for (const k of ['backdrop', 'deep', 'pale', 'warm', 'haze', 'fog'] as const) (m[k] as THREE.Color).lerp(z[k], share);
     m.airlit.lerp(z.sky, share * 0.8);
+    m.ember.lerp(EMBER, share); // the hero's own flame is the one warm light there is
     m.lightTint.lerp(rgb(0.97, 1.0, 1.04), share);
     m.glimmer.shaft.multiplyScalar(1 - share);
     m.glimmer.mote.lerp(z.pale, share).multiplyScalar(1 - 0.5 * share);

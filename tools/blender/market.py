@@ -172,7 +172,7 @@ def table():
 
 
 def fire():
-    """Small camp fire: a ring of stones, logs and flames."""
+    """Small camp fire: a ring of stones and logs. The flames are src/world/campfire.ts."""
     p, r = [], random.Random(4)
     for k in range(9):
         a = TAU * k / 9
@@ -181,15 +181,6 @@ def fire():
     for k in range(4):
         a = TAU * k / 4 + 0.4
         p.append(tube([(0.44 * math.cos(a), 0.44 * math.sin(a), 0.1), (-0.05 * math.cos(a), -0.05 * math.sin(a), 0.42)], [0.075, 0.06], "timber_up", 7, subdiv=1))
-    return p
-
-
-def flames():
-    p = []
-    for k in range(6):
-        a, q = k * 2.4, 0.09 * k ** 0.6
-        h = 0.72 - 0.08 * k
-        p.append(lathe([(0.02, 0), (0.14, h * 0.24), (0.1, h * 0.54), (0.035, h * 0.84), (0.004, h)], "fire", 7, loc=(q * math.cos(a), q * math.sin(a), 0.14), rot=(math.sin(a) * 9, math.cos(a) * 10, 0)))
     return p
 
 
@@ -291,7 +282,7 @@ def basket():
 
 PARTS = {
     "greatlamp": (lamp, (-14, 0, 0)), "wick": (wick, (-11, 0, 0)), "stall0": (lambda: stall(0), (-7, 0, 0)), "stall1": (lambda: stall(1), (-2, 0, 0)), "stall2": (lambda: stall(2), (3, 0, 0)), "shut": (shut, (8, 0, 0)),
-    "bench": (bench, (12, 0, 0)), "table": (table, (-14, -5, 0)), "fire": (fire, (-10.5, -5, 0)), "flames": (flames, (-8.5, -5, 0)), "log": (log, (-6, -5, 0)), "board": (board, (-3, -5, 0)), "postbox": (postbox, (-0.8, -5, 0)),
+    "bench": (bench, (12, 0, 0)), "table": (table, (-14, -5, 0)), "fire": (fire, (-10.5, -5, 0)), "log": (log, (-6, -5, 0)), "board": (board, (-3, -5, 0)), "postbox": (postbox, (-0.8, -5, 0)),
     "well": (well, (1.5, -5, 0)), "oven": (oven, (5, -5, 0)), "street": (street, (8, -5, 0)), "pole": (pole, (10.5, -5, 0)), "planter": (planter, (12.5, -5, 0)),
     "garland": (garland, (-13, -9, 0)), "toy": (toy, (-3, -9, 0)), "shawl": (shawl, (-0.5, -9, 0)), "basket": (basket, (1.5, -9, 0)),
 }

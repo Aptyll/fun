@@ -17,7 +17,9 @@ frost
 ice
 glasswood
 gatewarden
+hill
 snuffer
+bellwether
 heron
 millstone
 harbourmaster
@@ -33,6 +35,7 @@ errands
 town
 market
 supper
+hearth
 wayfinder
 bows
 sage

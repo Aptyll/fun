@@ -3,8 +3,8 @@ import { read, write } from '../game/save';
 // How to write a conversation, with examples and the rules for its words: docs/DIALOGUE.md
 
 export type Mood = 'plain' | 'glad' | 'sad' | 'worried' | 'surprised';
-/** What is said at one time. A plain string is said with a plain face. */
-export type Page = string | { text: string; face?: Mood };
+/** What is said at one time. A plain string is said with a plain face. `pause`: that many seconds of saying nothing; then the talk moves on by itself. */
+export type Page = string | { text: string; face?: Mood } | { pause: number; face?: Mood };
 
 /** What the hero can answer. */
 export interface Reply {
@@ -78,7 +78,7 @@ export class Chat {
   /** True once it has ended, whichever way. */
   over = false;
   private part!: Part;
-  private pages: { text: string; face: Mood }[] = [];
+  private pages: { text: string; face: Mood; pause: number }[] = [];
   private at = 0;
   private been = new Set<string>();
   private asked = new Set<Reply>();
@@ -90,7 +90,7 @@ export class Chat {
 
   get page() { return this.pages[this.at]; }
   /** Pages still to come, the one on screen first. */
-  get rest() { return this.pages.slice(this.at).map((p) => p.text); }
+  get rest() { return this.pages.slice(this.at).map((p) => p.text).filter(Boolean); }
   get last() { return this.at === this.pages.length - 1; }
 
   /** The task on the table, on the last page only. */
@@ -147,8 +147,9 @@ export class Chat {
     const part = this.story.parts[to];
     if (!part) throw new Error(`This conversation has no part "${to}"`);
     this.part = part;
-    this.pages = (typeof part.say === 'function' ? part.say(this.memory) : part.say).map((p) => (typeof p === 'string' ? { text: p, face: 'plain' } : { text: p.text, face: p.face ?? 'plain' }));
+    this.pages = (typeof part.say === 'function' ? part.say(this.memory) : part.say).map((p) => (typeof p === 'string' ? { text: p, face: 'plain', pause: 0 } : { text: 'text' in p ? p.text : '', face: p.face ?? 'plain', pause: 'pause' in p ? p.pause : 0 }));
     if (!this.pages.length) throw new Error(`The part "${to}" says nothing`);
+    if (this.pages[this.pages.length - 1].pause) throw new Error(`The part "${to}" ends on a pause; end it on words`);
     this.at = this.been.has(to) ? this.pages.length - 1 : 0; // back at the same questions, nobody repeats the whole story
     this.been.add(to);
   }

@@ -24,6 +24,9 @@ const BOXES = [...HOUSES, ...HOLDS, { ...FORGE, w: 3.4, d: 2.6 }, { ...OVEN, w: 
 /** Ground behind the homes, where only short grass grows, so that their pictures lie clear. */
 const PICTURES = HOLDS.map((h) => { const [x, z] = at(h, 0, -h.d / 2 - PICTURE / 2); return { x, z }; });
 const pictured = (x: number, z: number) => PICTURES.some((p) => Math.hypot(x - p.x, z - p.z) < PICTURE / 2 + 0.4);
+/** Beside the road and where people stand and talk, tall grass would hide their feet. */
+const CLEAR = [[0.9, 7.9], [4.7, 8.3]];
+const mown = (x: number, z: number) => (z > 6 && z < 24 && Math.abs(x) < 4.2) || CLEAR.some(([a, b]) => Math.hypot(x - a, z - b) < 2);
 /** Metres to the nearest thing people built, below zero inside it. */
 function built(x: number, z: number) {
   let d = 99;
@@ -69,7 +72,7 @@ export function buildFoliage(A: Assets): THREE.Group {
   ], shrubs: Placement[][] = [[], [], []];
   for (let i = 0; i < 5000; i++) {
     const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), e = rimDist(x, z), p = pathDist(x, z), b = built(x, z);
-    if (e < 0.7 || p < 0.7 || b < 0.5 || pictured(x, z) || kept(x, z) || Math.hypot(x - YARD.x, z - YARD.z) < 4.6) continue;
+    if (e < 0.7 || p < 0.7 || b < 0.5 || pictured(x, z) || kept(x, z) || mown(x, z) || Math.hypot(x - YARD.x, z - YARD.z) < 4.6) continue;
     if (r() > smooth(0.56, 0.74, fbm2(x * 0.3, z * 0.3, 55)) * 0.3 + smooth(2.4, 0.6, e) * 0.12 + smooth(1.4, 0.5, b) * 0.16) continue;
     shrubs[r() < 0.45 ? 0 : r() < 0.72 ? 1 : 2].push({ m: place(x, heightAt(x, z) - 0.05, z, r() * 6.28, 0.6 + r() * 0.5) });
   }
@@ -85,7 +88,7 @@ export function buildFoliage(A: Assets): THREE.Group {
     if (p < -1.2) continue;
     const b = built(wx, wz), n = fbm2(wx * 0.35, wz * 0.35, 61), bald = trodden(wx, wz);
     if (b < 0.05 || r() < smooth(0.15, 0.6, bald + (n - 0.5) * 0.9) * 0.93 || r() > smooth(-0.6, 1.1, p + (n - 0.5) * 2) * (0.46 + 0.6 * smooth(0.36, 0.6, n))) continue;
-    const tall = Math.max(smooth(3, 1, e), smooth(1, 0.2, b) * 0.6) * smooth(0.35, 0.6, n), k = pictured(wx, wz) || bald > 0.3 ? 2 : r() < tall * 0.8 ? 1 : r() < 0.45 ? 2 : 0;
+    const tall = Math.max(smooth(3, 1, e), smooth(1, 0.2, b) * 0.6) * smooth(0.35, 0.6, n), k = pictured(wx, wz) || mown(wx, wz) || bald > 0.3 ? 2 : r() < tall * 0.8 ? 1 : r() < 0.45 ? 2 : 0;
     const v = fbm2(wx * 0.2, wz * 0.2, 71), c = c1.clone().lerp(c2, smooth(0.45, 0.65, v)).lerp(c3, smooth(0.5, 0.3, v) * 0.8).lerp(c4, r() * 0.35).multiplyScalar(0.85 + r() * 0.3);
     lists[k].push({ m: place(wx, heightAt(wx, wz) - 0.03, wz, r() * 6.28, 0.8 + r() * 0.5), c });
     if (r() < 0.05 * smooth(0.5, 0.7, noise2(wx * 0.4, wz * 0.4, 81)) + 0.03 * smooth(1.2, 0.3, b)) blooms.push({ m: place(wx, heightAt(wx, wz), wz, r() * 6.28, 0.8 + r() * 0.5) });

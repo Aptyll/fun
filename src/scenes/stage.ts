@@ -25,8 +25,12 @@ export interface Scene {
   /** Seconds. */
   length: number;
   /** What is written on screen: from when, for how long. */
-  lines: { t: number; for: number; text: string }[];
+  lines: { t: number; for: number; text: string; /** Whose words these are. Left out, it is the story speaking. */ who?: string }[];
+  /** A name shown large, for somebody who matters. */
+  card?: { t: number; for: number; name: string; under: string };
   shots: Shot[];
+  /** While this lasts the camera leaves the game's own view for the first shot. Left out, the scene begins with a cut. */
+  away?: [number, number];
   /** While this lasts the camera drifts from the last shot to the game's own view. */
   home: [number, number];
   /** Black over the picture, 0 to 1. */
@@ -130,7 +134,9 @@ export class Stage {
     if (!this.leaving) while (s.cues && this.cue < s.cues.length && t >= s.cues[this.cue][0]) s.cues[this.cue++][1]();
     s.frame(t, dt, clock);
     glide(s.shots, t, this.seen as Shot['v']);
-    this.curtain.show(s.lines.find((l) => t >= l.t && t < l.t + l.for)?.text ?? '', s.dark?.(t) ?? 0, t > s.home[0]);
+    const said = s.lines.find((l) => t >= l.t && t < l.t + l.for);
+    this.curtain.show(said?.text ?? '', said?.who ?? '', s.dark?.(t) ?? 0, t > s.home[0]);
+    this.curtain.name(s.card && t >= s.card.t && t < s.card.t + s.card.for ? s.card : null);
     if (t >= s.length && !this.leaving) this.finish();
   }
 
@@ -150,6 +156,7 @@ export class Stage {
   view(): { view: View; share: number } | null {
     if (!this.now) return null;
     const [a, b] = this.now.home, k = 1 - Math.min(1, Math.max(0, (this.t - a) / (b - a))), { x, y, z, zoom, pitch, yaw = 0 } = this.seen, rad = Math.PI / 180;
-    return { view: { x, y, z, zoom, pitch: pitch * rad, yaw: yaw * rad }, share: k * k * k * (k * (6 * k - 15) + 10) };
+    const soft = (n: number) => n * n * n * (n * (6 * n - 15) + 10), left = this.now.away ? Math.min(1, Math.max(0, (this.t - this.now.away[0]) / (this.now.away[1] - this.now.away[0]))) : 1;
+    return { view: { x, y, z, zoom, pitch: pitch * rad, yaw: yaw * rad }, share: soft(k) * soft(left) };
   }
 }

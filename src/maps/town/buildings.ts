@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { patch } from '../../render/material';
 import type { Village } from '../../village/village';
 import type { Assets } from '../../world/assets';
 import { Dresser } from '../../world/dress';
@@ -23,13 +22,13 @@ function solid(s: Spot, x: number, z: number, w: number, d: number, r = 0.55) {
 }
 
 /** Things that change as the village wakes. */
-interface Waking { doors: { m: THREE.Mesh; x: number; z: number; ry: number }[]; covers: { m: THREE.Mesh; x: number; z: number }[]; left: THREE.Object3D[]; wick: THREE.Mesh; feast: THREE.Mesh; fires: THREE.Object3D[] }
+interface Waking { doors: { m: THREE.Mesh; x: number; z: number; ry: number }[]; covers: { m: THREE.Mesh; x: number; z: number }[]; left: THREE.Object3D[]; wick: THREE.Mesh; feast: THREE.Mesh }
 let waking: Waking | null = null;
 
 export function buildTown(A: Assets): THREE.Group {
   const root = new THREE.Group(), { town, market, supper } = A.own, D = new Dresser(A, 77), r = rng(5);
   const single = (geo: THREE.BufferGeometry, mat: THREE.Material, m: THREE.Matrix4, cast = true) => { const o = new THREE.Mesh(geo, mat); o.applyMatrix4(m); o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
-  waking = { doors: [], covers: [], left: [], wick: null!, feast: null!, fires: [] };
+  waking = { doors: [], covers: [], left: [], wick: null!, feast: null! };
 
   // --- what belongs to everybody, then the homes
   for (const h of HOUSES) {
@@ -74,10 +73,8 @@ export function buildTown(A: Assets): THREE.Group {
   for (const [a, b] of LINES) { const [ax, az] = POLES[a], [bx, bz] = POLES[b], L = Math.hypot(bx - ax, bz - az); D.put(market, 'garland', place(ax, heightAt(ax, az), az, Math.atan2(-(bz - az), bx - ax), [L / 8, 1, 1])); }
   for (const [h, x, z] of [[house('keep'), -2.2, 3.2]] as const) { const [bx, bz] = at(h, x, z); put('planter', { x: bx, z: bz, ry: h.ry }); block(bx, bz, 0.45, true); }
 
-  // the small fire burns whether or not the village sleeps
+  // the small fire burns whether or not the village sleeps; its flames are in the map's air
   put('fire', { ...FIRE, ry: 0 }); block(FIRE.x, FIRE.z, 0.75, true);
-  const awake = patch(market.mat.clone(), { rim: 0.2 });
-  waking.fires.push(single(market.geo.flames, awake, place(FIRE.x, heightAt(FIRE.x, FIRE.z), FIRE.z, 0, 1.25), false));
 
   // left where they were dropped on the night the lamp went out
   const drop = (n: string, x: number, z: number, ry: number, y = 0) => waking!.left.push(single(market.geo[n], market.mat, place(x, heightAt(x, z) + y, z, ry), true));
@@ -99,7 +96,7 @@ export function buildTown(A: Assets): THREE.Group {
 
 const turned = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 /** Doors open, stalls uncover and forgotten things are picked up as the light comes past. */
-export function wake(v: Village | null, t: number) {
+export function wake(v: Village | null) {
   if (!waking) return;
   const lit = v?.lit ?? true;
   for (const d of waking.doors) d.m.quaternion.copy(turned.setFromAxisAngle(UP, d.ry - 1.75 * (v ? v.doorAt(d.x, d.z) : 1)));
@@ -110,5 +107,4 @@ export function wake(v: Village | null, t: number) {
   for (const o of waking.left) o.visible = !!v && v.wokenAt(o.position.x, o.position.z) < 1;
   waking.wick.visible = lit || (v?.now ?? 0) >= 0;
   waking.feast.visible = !v || v.awake;
-  for (const f of waking.fires) f.scale.set(1.25 + 0.06 * Math.sin(t * 11), 1.25 + 0.14 * Math.sin(t * 7.3 + 1), 1.25 + 0.06 * Math.cos(t * 9));
 }

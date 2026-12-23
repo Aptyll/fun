@@ -14,7 +14,8 @@ import { piecesOf, SETS, type SetId } from '../loot/sets';
 import { ORDERS, precious, spare } from '../loot/tidy';
 import { sounds } from '../audio/sounds';
 import { Bench } from './bench';
-import { changes, count, el, powerOf, stepTo, title, versus, wayOf } from './itemcard';
+import { addStyle, el } from './dom';
+import { changes, count, powerOf, stepTo, title, versus, wayOf } from './itemcard';
 import css from './gearscreen.css?inline';
 import { busy, close, isOpen, open } from './screens';
 
@@ -41,9 +42,7 @@ export class GearScreen {
   onOpen?: () => void;
 
   constructor(private gear: Gear, private stats: Stats, private look: Look) {
-    const style = el('style');
-    style.textContent = css;
-    document.head.append(style);
+    addStyle(css);
     const { root } = this, head = el('header'), shut = el('button', 'shut', '×'), worn = el('div', 'worn'), bag = el('div', 'bag'), tools = el('div', 'tools');
     root.id = 'gear'; root.dataset.screen = 'inventory'; root.hidden = true;
     root.setAttribute('aria-label', 'Gear');

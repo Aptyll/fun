@@ -24,6 +24,6 @@ export const SAGE_ABILITIES: AbilityInfo[] = [
   ] },
   { move: 'roll', role: 'dodge', name: 'Dodge', short: 'dodge', forms: [
     { id: 'lamptrail', name: 'Trail of light', does: 'Leaves light behind that dazzles whoever walks into it.' },
-    { id: 'escape', name: 'Narrow escape', does: 'Dodge a blow, and your abilities return three seconds sooner.' },
+    { id: 'escape', name: 'Narrow escape', does: 'Dodge a blow and your abilities return sooner.' },
   ] },
 ];

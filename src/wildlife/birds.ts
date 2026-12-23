@@ -64,6 +64,15 @@ export class Flock {
     this.onTakeoff(mid, this.birds.length);
   }
 
+  /** Brings the flock in from beyond the north rim, high up, to land where it lives. */
+  flyIn() {
+    const [hx, hz] = this.spots[this.home];
+    for (const b of this.birds) {
+      b.at.set(hx + (this.r() - 0.5) * 14, 11 + this.r() * 4, hz - 24 - this.r() * 9);
+      b.vel.set(0, 0, CRUISE); b.heading = 0; b.open = b.effort = 1; b.doing = 'land'; b.wait = 1 + this.r() * 3; b.spot.copy(this.place(this.home));
+    }
+  }
+
   private settleOn(who: Walker) {
     // somewhere else, well clear of the hero, and near enough to be found again
     const free = this.spots.map((_, i) => i).filter((i) => Math.hypot(this.spots[i][0] - who.x, this.spots[i][1] - who.z) > 11);
@@ -145,7 +154,7 @@ export class Flock {
       w.copy(b.spot).sub(b.at);
       const d = w.length(), flat = Math.hypot(w.x, w.z);
       if (d < 0.12 || b.at.y < b.spot.y + 0.02) {
-        b.doing = 'feed'; b.at.copy(b.spot); b.vel.set(0, 0, 0); b.next = 0.4 + b.seed; b.look = b.hop = b.peck = 0; b.to.copy(b.at);
+        b.doing = 'feed'; b.at.copy(b.spot); b.vel.set(0, 0, 0); b.next = 0.4 + b.seed; b.look = b.hop = b.peck = 0; if (!this.alarm) b.to.copy(b.at); // frightened on the way down, `to` is already where it flees
         return;
       }
       const v = Math.min(CRUISE * 0.8, 0.8 + d * 1.7);

@@ -9,7 +9,8 @@ import { spare } from '../loot/tidy';
 import { goods, priceOf } from '../loot/trader';
 import { settings } from '../game/settings';
 import { RARITY } from '../world/combatfx';
-import { count, el, stepTo, title, versus, wayOf } from './itemcard';
+import { addStyle, el } from './dom';
+import { count, stepTo, title, versus, wayOf } from './itemcard';
 import css from './counter.css?inline';
 import { busy, close, isOpen, open } from './screens';
 
@@ -30,9 +31,8 @@ export class Counter {
   private at: { side: Side; n: number } = { side: 'shelf', n: 0 };
 
   constructor(private gear: Gear, private stats: Stats, private look: Look) {
-    const style = el('style'), { root } = this, head = el('header'), shut = el('button', 'shut', '×'), sides = el('div', 'sides'), foot = el('div', 'foot');
-    style.textContent = css;
-    document.head.append(style);
+    addStyle(css);
+    const { root } = this, head = el('header'), shut = el('button', 'shut', '×'), sides = el('div', 'sides'), foot = el('div', 'foot');
     root.id = 'counter'; root.dataset.screen = 'counter'; root.hidden = true;
     shut.dataset.back = ''; shut.setAttribute('aria-label', 'Close'); shut.onclick = () => close(root);
     head.append(this.name, this.purse, shut);

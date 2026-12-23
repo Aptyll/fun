@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { campfire } from '../../world/campfire';
 import { buildCanyon, tinyTree } from '../../world/canyon';
 import { CANYON_COLOR } from '../../world/assets';
 import { edgeDist, fbm2, pathDist, smooth } from '../../world/layout';
@@ -9,6 +10,7 @@ import { buildFallingLeaves } from '../autumn/leaves';
 import { autumnSky } from '../autumn/sky';
 import { buildTown, wake } from './buildings';
 import { buildFoliage } from './foliage';
+import { WILDLIFE } from './wildlife';
 import { CRAGS, FIRE, HAUNTS, LAMP_REACH, LAMPS, LANTERNS, LAYOUT, ROADS, SUN_POOLS, trodden, VILLAGE } from './plan';
 
 const C = (h: string) => new THREE.Color(h), rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
@@ -40,15 +42,13 @@ const sky = (() => {
 })();
 
 const HOLD = { ground: 0.12, rim: 0.3, tall: true, hearth: true };
-
-let clock = 0;
 /** Hearthwick: the first village, dark until its great lamp burns, and from then on the place everybody comes back to. */
 export const town: MapDef = {
   id: 'hearthwick', name: 'Hearthwick', loading: 'Following the road home',
   layout: LAYOUT, bounds: [-40, -34, 84, 72], sunRect: [-46, -40, 96, 84],
   spawn: { x: 0, z: 27, heading: Math.PI }, arrive: { x: 26, z: -1.2, heading: 4.7 }, way: { x: 4.6, z: -23 },
   lamps: LAMPS, lanterns: LANTERNS, lampReach: LAMP_REACH, fires: [[FIRE.x, 0.7, FIRE.z]], pools: SUN_POOLS, ground,
-  mood, sky, edgeFrom: [0.66, 0.42, -0.62], village: VILLAGE, haunts: HAUNTS,
+  mood, sky, edgeFrom: [0.66, 0.42, -0.62], village: VILLAGE, haunts: HAUNTS, wildlife: WILDLIFE,
   skin: {
     own: { hold_loaf: HOLD, hold_kettle: HOLD, hold_foxes: HOLD, hold_hare: HOLD, hold_chapel: HOLD, hold_smithy: HOLD, hold_keep: HOLD, hold_site: HOLD, rope: { ground: 0.1, rim: 0.35, tall: true, keeps: 0.4 }, town: { ground: 0.3, rim: 0.3, tall: true, hearth: true }, market: { ground: 0.12, rim: 0.4, hearth: true }, supper: { ground: 0.1, rim: 0.4, hearth: true } },
     dress: { cliffs: bedded(1.45), canyon: bedded(1.3, CANYON_COLOR) },
@@ -58,5 +58,6 @@ export const town: MapDef = {
     buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [tinyTree(3, 6, '#7c3319', '#b9541f', '#dd7c36'), tinyTree(8, 7, '#7a3418', '#c0641f', '#e0913f'), tinyTree(14, 5, '#87501f', '#c98a30', '#ecb654')] }),
     buildFoliage(A), buildFallingLeaves(),
   ],
-  live(dt, _hero, _sky, village) { wake(village, (clock += dt)); },
+  air: (_A, pipe) => [campfire(pipe, FIRE.x, FIRE.z, { tall: 1.4, wide: 0.38 })],
+  live(_dt, _hero, _sky, village) { wake(village); },
 };
