@@ -118,9 +118,9 @@ export class Pack {
       // round trees and walls rather than through them
       const see = fast ? 2.2 : 1.1;
       for (const o of BLOCKERS) {
-        const ox = o.x - b.at.x, oz = o.z - b.at.z, od = Math.hypot(ox, oz), room = o.r + 0.45, ahead = ox * gx + oz * gz;
-        if (od > room + see || ahead < -0.1) continue;
-        const side = ox * gz - oz * gx, near = 1 - Math.min(1, Math.max(0, od - room) / see), s = (side > 0 ? -1 : 1) * near * near * 2.2;
+        const ox = o.x - b.at.x, oz = o.z - b.at.z, od2 = ox * ox + oz * oz, room = o.r + 0.45, ahead = ox * gx + oz * gz;
+        if (room + see <= 0 || od2 > (room + see) ** 2 || ahead < -0.1) continue; // a blocker that is switched off has a negative size
+        const side = ox * gz - oz * gx, near = 1 - Math.min(1, Math.max(0, Math.sqrt(od2) - room) / see), s = (side > 0 ? -1 : 1) * near * near * 2.2;
         if (Math.abs(side) < room + 0.3) { gx += gz * s; gz -= gx * s; }
       }
       if (fast && d < 6) { const s = (6 - d) * 0.22 / (d || 1); gx -= (who.x - b.at.x) * s; gz -= (who.z - b.at.z) * s; }
@@ -132,8 +132,8 @@ export class Pack {
     if (b.speed < 0.02) return;
     let x = b.at.x + Math.sin(b.heading) * b.speed * dt, z = b.at.z + Math.cos(b.heading) * b.speed * dt;
     for (const o of BLOCKERS) {
-      const ex = x - o.x, ez = z - o.z, od = Math.hypot(ex, ez), m = o.r + 0.22;
-      if (od < m && od > 1e-4) { x = o.x + (ex / od) * m; z = o.z + (ez / od) * m; }
+      const ex = x - o.x, ez = z - o.z, od2 = ex * ex + ez * ez, m = o.r + 0.22;
+      if (m > 0 && od2 < m * m && od2 > 1e-8) { const od = Math.sqrt(od2); x = o.x + (ex / od) * m; z = o.z + (ez / od) * m; }
     }
     // keep off the edge: turn along it instead
     if (!safe(x, z, 0.8)) { b.heading += (this.r() < 0.5 ? 1 : -1) * 0.6; if (b.mood === 'wander') b.left = 0; return; }

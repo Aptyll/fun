@@ -9,7 +9,7 @@ import { close, open } from './screens';
 
 /** Where the title camera looks, and where the hero stands in the picture. */
 const SCENE = { hero: { x: 2.7, z: -1.6, heading: 1.95 }, x: 8.3, z: -3.2, y: 2, zoom: 0.96, pitch: 26 };
-const TALL = { x: 5.2, z: -3, y: 4.2, zoom: 1.2, pitch: 24 }; // upright phones: the name goes in the mist above the ledge
+const TALL = { x: 5.2, z: -3, y: 4.2, zoom: 1.2, pitch: 24 }; // a narrow window: the name goes in the mist above the ledge
 const GLIDE = 2.6; // seconds from the title view to the game view
 
 export interface View { x: number; y: number; z: number; zoom: number; pitch: number }
