@@ -9,18 +9,28 @@ import { Bars } from './bars';
 import { loadModel, type Model } from './body';
 import type { Arena, Enemy, Rank } from './enemy';
 import { Beams } from './beams';
+import { Drumlin } from './drumlin';
+import { Floeguard } from './floeguard';
 import { Dunedelver } from './dunedelver';
 import { Galewing } from './galewing';
 import { Geodling } from './geodling';
 import { Gusts } from './gusts';
 import { Hazards } from './hazards';
+import { Nightbloom } from './nightbloom';
+import { Padcroak } from './padcroak';
 import { Prismsnail } from './prismsnail';
 import { forget, reveal } from './reveal';
 import { Rustling } from './rustling';
 import { Scrapjaw } from './scrapjaw';
 
 /** Every enemy the game knows. Its model is public/models/enemies/<name>.glb. */
-const KINDS = { rustling: Rustling, scrapjaw: Scrapjaw, prismsnail: Prismsnail, geodling: Geodling, dunedelver: Dunedelver, galewing: Galewing } satisfies Record<string, new (m: Model, a: Arena, x: number, z: number, heading: number, rank: Rank) => Enemy>;
+const KINDS = {
+  rustling: Rustling, scrapjaw: Scrapjaw,
+  drumlin: Drumlin, floeguard: Floeguard,
+  padcroak: Padcroak, nightbloom: Nightbloom,
+  prismsnail: Prismsnail, geodling: Geodling,
+  dunedelver: Dunedelver, galewing: Galewing,
+} satisfies Record<string, new (m: Model, a: Arena, x: number, z: number, heading: number, rank: Rank) => Enemy>;
 export type Kind = keyof typeof KINDS;
 
 /** One place where a fight happens. Everyone stands there from the start, disguised; each wave stirs when the one before is beaten. */

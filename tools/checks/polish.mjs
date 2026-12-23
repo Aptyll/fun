@@ -80,7 +80,7 @@ export default {
     foe.rouse();
     run(90);
     const open = foes.some((f) => f.w > 0.9 && Math.hypot(foe.pos.x - f.x, foe.pos.z - f.z) < 0.5);
-    fight.strike(foe, { from: null, damage: 1e6, kind: 'test' });
+    for (const e of [foe, ...enemies.all.filter((e) => e !== foe && e.hunting)]) fight.strike(e, { from: null, damage: 1e6, kind: 'test' }); // a fight near the entrance may have joined in
     run(240);
     const shut = foes.every((f) => f.w === 0);
     hero.place(spawn.x, spawn.z, spawn.heading);

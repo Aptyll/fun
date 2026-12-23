@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { sounds } from '../audio/sounds';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
 import type { Telegraph } from '../world/telegraph';
@@ -73,7 +72,6 @@ export class Geodling extends Enemy {
           this.blow('stomp', 6, 1.6);
           this.ring = warnings.start({ shape: 'wave', radius: RING, width: 0.75 }, this.pos, 0, SPREAD);
           this.rang = false;
-          sounds.play('slam', { at: this.pos, pitch: 2 });
           this.arena.fx.impact(Q.copy(this.pos).addScaledVector(P.set(Math.sin(this.heading), 0, Math.cos(this.heading)), 0.5).setY(this.pos.y + 0.15), { dir: UP.clone(), surface: 'stone', power: 1.3, floor: this.pos.y });
           this.go('set');
         }
@@ -90,7 +88,6 @@ export class Geodling extends Enemy {
 
   private lean() {
     this.warning = this.arena.warnings.start({ shape: 'circle', radius: STOMP * this.body.root.scale.x }, this.pos, 0, REAR);
-    sounds.play('step.stone', { at: this.pos, pitch: -6, gain: 3 });
     this.go('rear');
   }
 
@@ -107,6 +104,7 @@ export class Geodling extends Enemy {
 
   protected override crumble(hit: Hit) {
     this.ring?.cancel();
+    this.voice.say(this.mended ? 'enemy.geodling.end' : 'enemy.geodling.split');
     if (this.mended) { super.crumble(hit); return; }
     const { arena, pos, level } = this, c = Math.cos(this.heading), s = Math.sin(this.heading);
     arena.fx.impact(Q.copy(pos).setY(pos.y + 0.8), { dir: UP.clone(), surface: 'arcane', power: 1.4, floor: pos.y });
@@ -182,14 +180,13 @@ class Half extends Enemy {
         break;
       case 'stalk': {
         this.face = facing;
-        if (twin && this.apart < 0 && twin.apart < 0 && twin.free) { this.go('seek'); sounds.play('hit.arcane', { at: this.pos, pitch: 7, gain: -6 }); break; }
+        if (twin && this.apart < 0 && twin.apart < 0 && twin.free) { this.go('seek'); break; }
         const far = d - 2.9;
         this.travel(Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * (1 - ease(0.4, 2.5, Math.abs(far))) * 0.8).addScaledVector(to, THREE.MathUtils.clamp(far, -1, 1)), 4.3);
         if (hero.down || this.wait > 0 || d < 1.2 || d > 3.6) break;
         if (clearWay(this.pos, Q.copy(this.pos).addScaledVector(to, LONG), this.radius * 0.7) && this.arena.turn(this, [LANDS])) {
           this.warning = warnings.start({ shape: 'lane', length: LONG + this.radius, width: 0.95 }, this.pos, facing, LANDS);
           this.way.copy(to);
-          sounds.play('step.stone', { at: this.pos, pitch: 2 });
           this.go('crouch');
         } else { this.wait = 0.15; if (rnd() < 0.1) this.spin *= -1; }
         break;
@@ -197,7 +194,7 @@ class Half extends Enemy {
       case 'crouch':
         if (this.age < CROUCH * 0.5) { this.way.copy(to); if (this.warning) { this.warning.heading = facing; this.warning.at.copy(this.pos); } }
         this.face = Math.atan2(this.way.x, this.way.z);
-        if (this.age > CROUCH) { this.from.copy(this.pos); this.dealt = false; this.go('dash'); sounds.play('swing.light', { at: this.pos, pitch: -4 }); }
+        if (this.age > CROUCH) { this.from.copy(this.pos); this.dealt = false; this.go('dash'); }
         break;
       case 'dash': {
         const k = Math.min(1, this.age / DASH);
@@ -231,7 +228,6 @@ class Half extends Enemy {
     const { arena, level } = this, mid = P.addVectors(this.pos, twin.pos).multiplyScalar(0.5), whole = new Geodling(this.body.model, arena, mid.x, mid.z, this.heading, { level, elite: false }, true);
     whole.home.addVectors(this.home, twin.home).multiplyScalar(0.5);
     arena.fx.impact(Q.copy(whole.pos).setY(whole.pos.y + 0.8), { dir: UP.clone(), surface: 'arcane', power: 1.5, floor: whole.pos.y });
-    sounds.play('break.arcane', { at: whole.pos, pitch: -5 });
     arena.join(whole, this);
     this.vanish(); twin.vanish();
   }
