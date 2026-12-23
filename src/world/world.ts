@@ -76,7 +76,7 @@ export class World {
     const heads = map.lamps.map((l) => lampHead(l, reach)), at = [...heads, ...fires];
     this.glow = buildFx(pipe, [...heads, ...lanterns.map((l) => lampHead(l, reach)), ...fires], map.pools, mood.glimmer, this.lit, this.burn);
     this.glow.add((this.rain = buildRain(pipe)));
-    this.glow.add(...roads.map((c) => causewayMist(pipe, c, mood.pale)));
+    for (const c of roads) this.glow.add(causewayMist(pipe, c, mood.pale));
     if (map.air) this.glow.add(...map.air(A, pipe));
     this.village = map.village ? new Village(map.id, map.village, pipe, this.sky) : null;
     if (this.village) { this.solid.add(this.village.light); this.glow.add(this.village.glow); }
