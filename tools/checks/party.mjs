@@ -77,7 +77,7 @@ export default {
     hero.place(plan.at[0], plan.at[1], 0);
     enemies.update(1 / 60, 900);
     const both = health(), worth = enemies.standing.map((e) => e.health.worth);
-    const wrong = both.findIndex((h, i) => Math.abs(h - alone[i] * 1.5) > 0.5);
+    const wrong = both.findIndex((h, i) => Math.abs(h - alone[i] * (1 + 2 * fun.difficulty.party)) > 0.5);
     if (wrong >= 0) return `With two members ${alone[wrong]} health became ${both[wrong]}`;
     if (worth.some((h, i) => Math.abs(h - alone[i]) > 0.5)) return 'Tougher enemies also bring more';
     party.dismiss(party.members[0]);

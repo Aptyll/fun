@@ -18,7 +18,7 @@ Twelve people are described in `cast.ts`. Four are used. More of them is not bet
 - As companions they fight a boss with you. On their own they leave it alone.
 - They step out of marked ground, but see some marks too late.
 - They take no loot, open no chest, do no quest step and stay out of a boss's yard.
-- One blow does a quarter of what a hero of their level does with the first sword.
+- One blow does nine tenths of what a hero of their level does with the first sword.
 - A fallen one gets up once no enemy near is awake.
 - At most four have a body. No lights, and far ones are posed every second frame.
 
