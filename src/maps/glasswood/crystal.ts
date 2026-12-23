@@ -13,7 +13,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const C = (h: string) => new THREE.Color(h);
 export interface Tint { root: THREE.Color; tip: THREE.Color }
 export const GLASS: Tint = { root: C('#0b5f78'), tip: C('#9ff5e6') };
-export const VIOLET: Tint = { root: C('#3a2a9c'), tip: C('#b9b4ff') };
+export const VIOLET: Tint = { root: C('#30309c'), tip: C('#b0b8ff') };
 export const AMBER: Tint = { root: C('#a8480c'), tip: C('#ffd98a') };
 /** Leaf colours: deep inside the crown, on its sides, and where the light lands. */
 export type Foliage = [deep: THREE.Color, side: THREE.Color, crown: THREE.Color];
@@ -217,7 +217,7 @@ export function crystalMaterial(o: { open?: boolean; glow?: number } = {}) {
       float breath = 0.90 + 0.10*sin(uTime*0.7 + vWPos.x*0.35 + vWPos.z*0.27);
       float well = ${o.open ? 'mix(0.55, 1.5, smoothstep(0.0, -26.0, vWPos.y))' : 'mix(1.3, 0.85, smoothstep(0.0, 7.0, vWPos.y))'};
       float shine = 0.10 + below*(0.30 + 0.85*h.y) + 0.75*rise*rise*rise + 0.35*frost;
-      vec3 glow = body*shine*(0.62 + 0.9*smoothstep(0.0, 0.33, inside)) + mix(body, tint, 0.7)*(bevel*(0.18 + 0.5*h.z) + 0.16*vGem.x*vGem.x);
+      vec3 glow = body*shine*(0.62 + 0.9*smoothstep(0.0, 0.33, inside)) + mix(body, tint, 0.7)*(bevel*(${o.open ? '0.06 + 0.22*h.z' : '0.14 + 0.45*h.z'}) + 0.16*vGem.x*vGem.x);
       totalEmissiveRadiance += ${(o.glow ?? 1).toFixed(2)}*breath*well*glow*1.15;
       // some faces mirror the cold daylight whole, most stay dark: that contrast is what reads as glass
       float sky = pow(max(0.0, dot(reflect(look, face), normalize(vec3(0.35, 0.85, 0.35)))), 7.0);

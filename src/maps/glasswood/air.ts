@@ -61,7 +61,7 @@ function falls(pipe: Pipeline): THREE.Mesh {
       float a=texture2D(uNoise,vec2(vA.x*vA.w*0.40+vA.z,along*0.17)).g, b=texture2D(uNoise,vec2(vA.x*vA.w*1.3+vA.z*2.0,along*0.33)).r;
       float streak=smoothstep(0.34+0.10*torn,0.78,a*0.6+b*0.45), side=smoothstep(0.0,0.16+0.15*torn,min(vA.x,1.0-vA.x)+(b-0.5)*0.12);
       float body=(0.16+streak*1.15+0.5*exp(-drop*1.2))*side*mix(1.0,0.25,torn)*smoothstep(44.0,22.0,drop);
-      gl_FragColor=vec4(mix(vec3(0.05,0.42,0.50),vec3(0.55,1.05,1.0),streak)*body*0.75*softDepth(0.4),1.0);
+      gl_FragColor=vec4(mix(vec3(0.05,0.42,0.50),vec3(0.55,1.05,1.0),streak)*body*0.6*smoothstep(0.0,0.5,drop)*softDepth(0.4),1.0);
     }`));
   o.renderOrder = -2;
   return o;

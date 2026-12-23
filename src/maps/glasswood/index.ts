@@ -48,7 +48,7 @@ export const glasswood: MapDef = {
     sunDir: [0.42, 1.0, 0.10], sun: rgb(0.74, 0.92, 1.0), sunPower: 4.4,
     sky: rgb(0.20, 0.30, 0.62), bounce: rgb(0.08, 0.52, 0.50), skyPower: 0.80,
     envLow: rgb(0.05, 0.42, 0.40), envHigh: rgb(0.10, 0.14, 0.34), envSun: rgb(1.6, 2.2, 2.4), envPower: 0.55,
-    backdrop: rgb(0.05, 0.20, 0.25), deep: rgb(0.022, 0.036, 0.125), pale: rgb(0.050, 0.27, 0.33), warm: rgb(0.34, 0.24, 0.80), haze: rgb(0.06, 0.16, 0.24),
+    backdrop: rgb(0.05, 0.20, 0.25), deep: rgb(0.022, 0.036, 0.125), pale: rgb(0.065, 0.34, 0.42), warm: rgb(0.34, 0.24, 0.80), haze: rgb(0.06, 0.16, 0.24),
     shadowTint: rgb(0.0015, 0.0015, 0.0085), lightTint: rgb(1.0, 1.01, 0.98), exposure: 0.62,
     through: rgb(0.10, 0.42, 0.40), rim: rgb(0.55, 0.95, 1.0),
     lamp: rgb(1.0, 0.50, 0.17), lampPower: 17,

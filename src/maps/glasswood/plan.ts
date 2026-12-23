@@ -6,11 +6,10 @@ import type { GlowPool, SunPool } from '../../world/light';
 
 /** The oldest tree stands in a spring at the heart of the cave. */
 export const ELDER = { x: -8.5, z: -4.5, pool: 4.6 };
+/** Open ground in the honey grotto for the last fight (src/boss/snuffer). Nothing solid stands inside it. The crown of crystal behind it is in crown.ts. */
+export const ARENA = { x: -49.5, z: -1, r: 9 };
 /** Water level of the spring. */
 export const WATER = -0.62;
-
-/** Where the last fight happens: a clear round floor under the great crown of crystal. Nothing solid stands within `r`. */
-export const ARENA = { x: -49.5, z: -1, r: 9 };
 
 const ring = (r: number): [number, number][] => Array.from({ length: 17 }, (_, i) => {
   const a = (i / 16) * Math.PI * 2 + 0.5;
@@ -41,12 +40,12 @@ export const LAYOUT: Layout = {
 };
 
 /** Somebody hung lamps to mark the safe way through. */
-export const LAMPS: Lamp[] = [[1.6, 5.2, 0.9], [-20.6, 1.0, 2.2], [-35.8, 1.7, 5.6], [-45.4, -2.6, 3.6]];
+export const LAMPS: Lamp[] = [[1.6, 5.2, 0.9], [-20.6, 1.0, 2.2], [-35.8, 1.7, 5.6], [-40.6, 5.2, 2.6]];
 
 /** Pale daylight falls through a few cracks overhead. */
 export const SUN_POOLS: SunPool[] = [
   [-8.5, -4.5, 5.6, 1], [6.8, 3.2, 3.0, 0.8], [-1.0, 1.0, 2.0, 0.6], [2.4, -12.0, 2.8, 0.75], [-18.4, 4.0, 2.4, 0.75], [-30.0, 4.4, 3.2, 0.95], [-24.6, 4.2, 2.4, 0.8], [-36.0, 4.0, 2.4, 0.8],
-  [-9.0, 12.6, 3.2, 0.9], [-41.5, 2.6, 2.6, 0.7], [ARENA.x, ARENA.z, 7.6, 1], [-49.5, -13.5, 6.0, 0.8], [-50.6, 10.6, 2.8, 0.75], [-18, -13, 2.6, 0.7],
+  [-9.0, 12.6, 3.2, 0.9], [-41.5, 2.6, 2.6, 0.7], [ARENA.x, ARENA.z, 7.6, 0.38], [-49.5, -13.5, 6.0, 0.8], [-50.6, 10.6, 2.8, 0.75], [-18, -13, 2.6, 0.7],
   [-4.4, 1.8, 2.6, 0.8], [-13.0, 2.0, 2.8, 0.8], [2.0, 4.6, 2.2, 0.75], [-1.2, -5.4, 2.6, 0.7], [-16.2, -5.4, 2.4, 0.7], [-7.4, 7.6, 2.0, 0.7],
   // ledges on the walls behind
   [-6.0, -21.4, 3.6, 0.8], [5.4, -18.2, 3.0, 0.75], [-20.4, -16.6, 3.0, 0.75], [12.4, -11.0, 2.8, 0.75], [-41.0, -17.6, 3.0, 0.7], [-27.4, -11.5, 4.4, 0.85],
@@ -57,7 +56,7 @@ export const TREES: TreeSpot[] = [
   { k: 'glassA', x: 0.4, z: -9.2, s: 1.0, ry: 0.6 }, { k: 'glassB', x: 4.6, z: -5.2, s: 1.05, ry: 2.1 }, { k: 'glassC', x: 9.8, z: -4.4, s: 1.1, ry: 0.4 },
   { k: 'glassA', x: -17.0, z: -9.6, s: 1.05, ry: 3.4 }, { k: 'glassB', x: -9.6, z: -16.0, s: 1.1, ry: 4.4 }, { k: 'glassC', x: -20.2, z: -4.2, s: 1.0, ry: 5.0 },
   { k: 'glassB', x: -1.4, z: 9.4, s: 1.0, ry: 1.2 }, { k: 'glassA', x: -15.6, z: 10.4, s: 0.95, ry: 2.6 }, { k: 'glassC', x: 3.6, z: 10.6, s: 1.05, ry: 3.0 }, { k: 'glassC', x: -4.0, z: 15.4, s: 1.1, ry: 0.2 },
-  { k: 'glassA', x: -42.0, z: -8.4, s: 1.1, ry: 1.5 }, { k: 'glassB', x: -39.6, z: -13.4, s: 1.1, ry: 5.6 }, { k: 'glassA', x: -56.0, z: 4.6, s: 1.0, ry: 0.2 }, { k: 'glassB', x: -43.4, z: 12.6, s: 1.0, ry: 4.0 },
+  { k: 'glassA', x: -42.0, z: -8.4, s: 1.1, ry: 1.5 }, { k: 'glassB', x: -39.6, z: -13.4, s: 1.1, ry: 5.6 }, { k: 'glassA', x: -58.2, z: 5.4, s: 1.0, ry: 0.2 }, { k: 'glassB', x: -43.4, z: 12.6, s: 1.0, ry: 4.0 },
   { k: 'glassC', x: -38.2, z: -1.4, s: 1.0, ry: 2.4 }, { k: 'glassC', x: -53.6, z: 13.2, s: 1.1, ry: 1.0 },
 ];
 
@@ -68,7 +67,7 @@ export const CAPS: CapSpot[] = [
   { k: 'giant2', x: -19.4, z: 8.4, s: 1.05, ry: 1.8 }, { k: 'giant3', x: -13.6, z: 6.6, s: 1.0, ry: 0.9 }, { k: 'giant0', x: -10.6, z: 16.0, s: 1.0, ry: 5.2 },
   { k: 'giant1', x: 1.6, z: 13.0, s: 0.9, ry: 0.5 }, { k: 'giant2', x: -21.0, z: -12.6, s: 0.95, ry: 2.6 },
   // the far grotto is honey-lit
-  { k: 'giant0', x: -58.6, z: 8.2, s: 1.15, ry: 0.9 }, { k: 'giant3', x: -56.4, z: 10.0, s: 1.0, ry: 3.6 }, { k: 'giant0', x: -56.8, z: -3.4, s: 1.0, ry: 2.2 }, { k: 'giant3', x: -46.4, z: 9.8, s: 1.05, ry: 4.2 },
+  { k: 'giant0', x: -57.6, z: 10.2, s: 1.15, ry: 0.9 }, { k: 'giant3', x: -54.6, z: 9.6, s: 1.0, ry: 3.6 }, { k: 'giant0', x: -59.8, z: -2.4, s: 1.0, ry: 2.2 }, { k: 'giant3', x: -46.4, z: 9.8, s: 1.05, ry: 4.2 },
   { k: 'giant1', x: -40.4, z: 9.4, s: 0.95, ry: 1.4 }, { k: 'giant1', x: -37.4, z: -10.2, s: 1.0, ry: 0.4 },
 ];
 
@@ -77,10 +76,10 @@ export interface Gem { x: number; z: number; s: number; ry: number; v: number }
 export const GEMS: Gem[] = [
   { x: -12.4, z: -8.6, s: 0.8, ry: 0.5, v: 0 }, { x: -5.2, z: -8.8, s: 0.95, ry: 2.5, v: 1 }, { x: -12.0, z: -0.6, s: 0.6, ry: 4.0, v: 2 }, { x: 5.6, z: 8.8, s: 1.0, ry: 1.0, v: 1 }, { x: 12.6, z: -0.4, s: 1.3, ry: 5.2, v: 0 },
   { x: -24.2, z: 0.8, s: 1.1, ry: 2.8, v: 0 }, { x: -25.4, z: 8.0, s: 0.95, ry: 0.4, v: 2 }, { x: -35.2, z: 0.4, s: 1.15, ry: 1.4, v: 1 }, { x: -1.0, z: -17.6, s: 1.5, ry: 0, v: 0 }, { x: -14.2, z: -17.6, s: 1.3, ry: 1.7, v: 1 },
-  { x: 9.6, z: -8.6, s: 1.1, ry: 3.3, v: 2 }, { x: -20.8, z: 13.2, s: 1.2, ry: 0.7, v: 1 }, { x: -58.6, z: 0.8, s: 1.3, ry: 0.9, v: 0 },  { x: -48.4, z: 15.4, s: 1.2, ry: 3.8, v: 1 },
+  { x: 9.6, z: -8.6, s: 1.1, ry: 3.3, v: 2 }, { x: -20.8, z: 13.2, s: 1.2, ry: 0.7, v: 1 }, { x: -59.8, z: 1.4, s: 1.3, ry: 0.9, v: 0 }, { x: -48.4, z: 15.4, s: 1.2, ry: 3.8, v: 1 },
 ];
 
-const AQUA = new THREE.Color(0.10, 0.62, 0.56), ICE = new THREE.Color(0.22, 0.50, 0.62), HONEY = new THREE.Color(1.25, 0.58, 0.16), DUSK = new THREE.Color(0.42, 0.34, 1.05);
+const AQUA = new THREE.Color(0.10, 0.62, 0.56), HONEY = new THREE.Color(1.25, 0.58, 0.16), DUSK = new THREE.Color(0.30, 0.36, 1.05);
 const glow = (c: THREE.Color, k: number) => c.clone().multiplyScalar(k);
 
 /** Light from everything that glows, laid on the ground, the rocks and the hero. */
@@ -88,7 +87,7 @@ export const GLOW_POOLS: GlowPool[] = [
   [ELDER.x, ELDER.z, 6.4, glow(AQUA, 2.6)], [ELDER.x, ELDER.z, 12, glow(HONEY, 1.5)],
   [ARENA.x, ARENA.z - 11, 13, glow(HONEY, 3.0)], [ARENA.x - 10, ARENA.z - 7, 9, glow(DUSK, 2.4)], [ARENA.x + 9, ARENA.z - 11, 9, glow(DUSK, 2.4)],
   ...TREES.map((t): GlowPool => [t.x, t.z, 6 * t.s, glow(t.k === 'glassB' ? DUSK : t.k === 'glassC' ? HONEY : AQUA, t.k === 'glassC' ? 1.0 : 1.6)]),
-  ...CAPS.map((c): GlowPool => [c.x, c.z, 6.2 * c.s, glow(c.k === 'giant1' ? AQUA : c.k === 'giant2' ? ICE : HONEY, c.k === 'giant2' ? 1.5 : 2.0)]),
+  ...CAPS.map((c): GlowPool => [c.x, c.z, 6.2 * c.s, glow(c.k === 'giant1' ? AQUA : c.k === 'giant2' ? DUSK : HONEY, c.k === 'giant2' ? 1.5 : 2.0)]),
   ...GEMS.map((g): GlowPool => [g.x, g.z, 4.6 * g.s, glow([AQUA, DUSK, HONEY][g.v], 1.8)]),
 ];
 
@@ -111,10 +110,11 @@ export const CRAGS: CanyonPlan['crags'] = [
 export const SPIRES: [number, number, number, number, number, number][] = [
   [-28.4, -8.6, -8.6, 2.9, 0.4, 0], [-33.8, -14, -20, 4.4, 2.0, 1], [-25, -17, -27, 5.4, 1.0, 0], [21, -10, -9, 3.6, 2.6, 1], [22, -17, 5, 4.2, 0.8, 0], [30, -30, 9, 7, 4.0, 1],
   [34, -34, -30, 9, 1.7, 0], [16, -17, 17, 3.6, 5.0, 2], [2, -19, 23.5, 4.4, 1.2, 1], [-27, -15, 17, 3.6, 3.0, 0], [-33, -26, 22, 5.4, 0.2, 1], [-66, -15, 8, 4, 2, 0],
+  [48, -30, -40, 9, 0.6, 1], [62, -52, -30, 9, 2.2, 2], [52, -44, -4, 7, 1.1, 0], [28, -40, -18, 5, 3.0, 2],
 ];
 
 
 /** Water that carries the glow of the deep, falling into it: x, y, z where it leaves the rock, width, turn. */
 export const FALLS: [number, number, number, number, number][] = [
-  [-29.6, 5.0, -12.6, 1.5, 0.1], [-32.6, 1.5, -12.0, 0.6, -0.1], [31.0, -1.2, -9.0, 1.6, 0.2], [25.0, -23, 2.6, 1.0, 0.1],
+  [-29.6, 5.0, -12.6, 1.5, 0.1], [31.0, -1.2, -9.0, 1.6, 0.2], [25.0, -23, 2.6, 1.0, 0.1],
 ];

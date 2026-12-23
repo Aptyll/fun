@@ -37,6 +37,8 @@ const PLACES = {
     close: { x: -12.6, z: 2.4, h: 0.9, zoom: 0.55 },
     neck: { x: -29, z: 4.4, h: 4.6, fx: -29.5, fz: 0.5, zoom: 1.2 },
     grotto: { x: -48, z: -0.4, h: 3.6, fx: -48.5, fz: -3.6, zoom: 1.2 },
+    brink: { x: 12.4, z: 3, h: 1.6, fx: 21, fz: -2, zoom: 1.3 },
+    crown: { x: -49.5, z: -5, h: 3.1, fz: -7.5, zoom: 1.2 },
     south: { x: -8.4, z: 11.4, h: 0.6, zoom: 1.15 },
     gulf: { x: -26, z: -7, h: 4.0, fx: -28, fz: -12, zoom: 1.2 },
     walls: { x: -3, z: -13, h: 0.4, zoom: 1.0 },

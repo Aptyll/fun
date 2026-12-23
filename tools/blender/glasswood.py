@@ -244,8 +244,8 @@ def build():
           ao_dist=0.7, scale=1.0, streak=(1.4, 1.4, 0.25), rough=0.38, runs=0.55, run_col="#3a4668", pits=0.3)
     paint("geode", dark="#3c4560", mid="#5f6b86", light="#8d99ac", edge="#ccd8da", cavity="#141a32", top="#4f7f80", crisp_top=True, wear=0.7, wear_r=0.05,
           bump=0.5, ao_dist=0.7, cracks=0.6, strokes=0.6, pits=0.5, scale=1.1, rough=0.85)
-    paint("gem", dark="#6a4ed8", mid="#9c8cf4", light="#d6d0ff", edge="#f4f0ff", cavity="#2a1c6c", wear=0.6, wear_r=0.02, ao_dist=0.35, scale=2, rough=0.18, bump=0.1)
-    refine("gem", lambda g, col, _: (col, g.mix(g.rng(g.n("ShaderNodeAmbientOcclusion", {"Distance": 0.5}, samples=8).outputs["AO"], 0.9, 0.25, 0.06, 0.6), (0, 0, 0), srgb("#8c78ff"))))
+    paint("gem", dark="#3f56d0", mid="#7f9af0", light="#cadcff", edge="#f0f6ff", cavity="#1c2a6c", wear=0.6, wear_r=0.02, ao_dist=0.35, scale=2, rough=0.18, bump=0.1)
+    refine("gem", lambda g, col, _: (col, g.mix(g.rng(g.n("ShaderNodeAmbientOcclusion", {"Distance": 0.5}, samples=8).outputs["AO"], 0.9, 0.25, 0.06, 0.6), (0, 0, 0), srgb("#6484ff"))))
 
     o, x, y = [], -16.0, 7.0
 
