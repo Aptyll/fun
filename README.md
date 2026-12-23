@@ -180,3 +180,29 @@ python3 tools/sounds/build.py          # writes src/audio/bank/effects.mp3 and e
 
 They are layered from earshot by Leon Lin (MIT, partly from public domain recordings) and sounds by Kenney (CC0), plus synthesised weight and air.
 The licence and full credits ship in `public/sounds/CREDITS.txt`: keep them.
+
+### Balance
+
+`src/audio/mix.ts` decides how loud each family of sounds is, how many may sound at once and who gives way, by the start of a sound's name.
+For a new sound, a good name is enough:
+
+- `warn.` says a blow is coming. It is never pushed down, and everything else makes room while it sounds. Use it for nothing else, or it stops meaning anything.
+- `enemy.` is what enemies do besides: steps, effort, idle sounds. At most five at once, and the first to give way in a crowd.
+- `boss.`, `hit.`, `break.`, `loot.`, `step.` and `ui.` are the families that exist today. Give a new sound the level its neighbours have in `recipes.py`.
+
+To check a change, record real stretches of play and measure them. Nothing is drawn, so all six scenes take about a minute:
+
+```sh
+node tools/mix.mjs --out=/tmp/mix                # or one scene: explore, rain, boss, travel, menus, loot. --watch=warn.,hurt picks sounds to follow
+python3 tools/mix_report.py /tmp/mix             # needs numpy and scipy
+```
+
+| What | Aim |
+| --- | --- |
+| Exploring, overall | -23 LUFS, give or take 1 |
+| Fights, overall | at most 5 louder than exploring |
+| Loudest moment against the 3 seconds before | at most +6 |
+| Limiter holding back more than 1 dB | under 2% of the time |
+| Each warning stands out, headphones and laptop | 45% on average, no single one under 25% |
+
+New music: exploring at -20 LUFS and fights at about -18 in the file, as `build.py` masters them. New ambience: 7 to 10 under the music.

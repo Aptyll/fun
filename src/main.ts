@@ -302,7 +302,7 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, loot, enemies, boss, preview, camera, sun, quality, U, tick, keys, buttons, settings, set,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, loot, enemies, boss, preview, camera, sun, quality, U, tick, mixer, sounds, keys, buttons, settings, set,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -361,7 +361,7 @@ async function start() {
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
   gamepad.onPress = () => mixer.wake();
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, loot, hero, fight, combat, get props() { return props; }, mixer, music, sounds, action, input, quests, get world() { return world; }, get map() { return world.map.id; } } });
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, loot, hero, fight, combat, fall, warnings, boss, get props() { return props; }, mixer, music, sounds, action, input, quests, get world() { return world; }, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   const hint = document.querySelector<HTMLElement>('#hint')!;
