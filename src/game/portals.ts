@@ -79,7 +79,7 @@ export class Portals {
   private openGate() {
     const { world, pipe } = this.realm, { gate: g } = world.map;
     if (!g) return;
-    this.gate = new WayOn(world, pipe, { x: g.x, z: g.z, gate: g.heading });
+    this.gate = new WayOn(world, pipe, { x: g.x, z: g.z, gate: g.heading, onFoot: !!g.to });
     this.ways.push(this.gate);
   }
 

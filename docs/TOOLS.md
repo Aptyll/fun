@@ -27,6 +27,7 @@ A new script that opens the game starts from `tools/lib/game.mjs`: it reads the 
 | `frame.mjs` | The processor's work per frame in a big fight, the same fight every time. `--profile=20` lists the dearest functions, see [PERFORMANCE.md](PERFORMANCE.md) |
 | `governor.mjs` | Plays the automatic quality level against made-up machines. Needs nothing but Node |
 | `gamepad.mjs` | Checks controller support with a simulated controller |
+| `play.mjs` | Plays the first hour from the title to the lit lamp with real key presses, and stops at the first thing that goes wrong. Run it after changing quests, talks, portals, scenes or keys |
 | `firsthour.mjs`, `quests.mjs` | Play the first quest, and those of the four later maps, from start to finish, and take pictures |
 | `keep-old.mjs` | Runs on GitHub when publishing: keeps the code of versions replaced in the last 12 hours, so an update does not break a game in progress |
 | `settle.mjs` | Settles clashes where both sides only added to the same list. The merge line uses it; by hand, in the middle of a merge: `node tools/settle.mjs` |
