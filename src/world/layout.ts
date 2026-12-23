@@ -13,7 +13,12 @@ export interface Layout {
   teleporter: P2;
   /** Reshapes the gentle rolling ground every map has, whose height here is `h`: lakes, drifts, banks. Keep paving level. */
   relief?(x: number, z: number, h: number): number;
+  /** Ground that hangs outside the outline at its own height, such as a shelf below the rim. It must overlap the outline where the way in is, and stay 2 m or more off it elsewhere, so a wall fits between. */
+  ledges?: Ledge[];
 }
+
+/** A place below or above the main ground. `floor` is its height, given the height `h` the rolling ground would have; `under` is how far the soil lies below that, where something is built on it. */
+export interface Ledge { outline: P2[]; floor(x: number, z: number, h: number): number; under?(x: number, z: number): number }
 
 function catmull(c: P2[], closed: boolean, sub: number): P2[] {
   const n = c.length, out: P2[] = [];
@@ -35,6 +40,8 @@ export let OUTLINE: P2[] = [];
 let PLAZAS: Layout['plazas'] = [];
 let PATH_LINES: Layout['paths'] = [];
 let relief: Layout['relief'];
+/** The ledges of this map: their smoothed outlines, and boxes that say quickly when a point is far from one. */
+export let LEDGES: (Ledge & { ring: P2[]; box: [number, number, number, number] })[] = [];
 
 export function useLayout(l: Layout) {
   TELEPORTER = l.teleporter;
@@ -42,6 +49,10 @@ export function useLayout(l: Layout) {
   PLAZAS = l.plazas;
   PATH_LINES = l.paths.map((p) => ({ w: p.w, pts: catmull(p.pts, false, 6) }));
   relief = l.relief;
+  LEDGES = (l.ledges ?? []).map((k) => {
+    const ring = catmull(k.outline, true, 6), xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+    return { ...k, ring, box: [Math.min(...xs) - 6, Math.max(...xs) + 6, Math.min(...zs) - 6, Math.max(...zs) + 6] };
+  });
   BLOCKERS.length = 0;
 }
 
@@ -52,11 +63,30 @@ function segDist2(px: number, pz: number, a: P2, b: P2) {
   return u * u + v * v;
 }
 
-/** Metres to the cliff edge: positive on solid ground, negative over the chasm. */
+/** Metres to the edge of the main ground alone, as if no ledge hung below it. */
+export const rimDist = (x: number, z: number) => ringDist(OUTLINE, x, z);
+
+/** The nearest ledge and the metres to its edge, or null far from all of them. */
+export function ledgeAt(x: number, z: number) {
+  let best: { ledge: (typeof LEDGES)[number]; d: number } | null = null;
+  for (const k of LEDGES) {
+    if (x < k.box[0] || x > k.box[1] || z < k.box[2] || z > k.box[3]) continue;
+    const d = ringDist(k.ring, x, z);
+    if (!best || d > best.d) best = { ledge: k, d };
+  }
+  return best;
+}
+
+/** Metres to the cliff edge: positive on solid ground, ledges included, negative over the chasm. */
 export function edgeDist(x: number, z: number): number {
+  const d = rimDist(x, z), k = LEDGES.length ? ledgeAt(x, z) : null;
+  return k && k.d > d ? k.d : d;
+}
+
+function ringDist(ring: P2[], x: number, z: number): number {
   let d = Infinity, inside = false;
-  for (let i = 0, j = OUTLINE.length - 1; i < OUTLINE.length; j = i++) {
-    const a = OUTLINE[i], b = OUTLINE[j];
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
     d = Math.min(d, segDist2(x, z, a, b));
     if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
   }
@@ -102,7 +132,14 @@ export function fbm2(x: number, z: number, s = 0) {
 export function heightAt(x: number, z: number): number {
   const off = smooth(0.2, 4, pathDist(x, z));
   const h = (fbm2(x * 0.12, z * 0.12, 7) - 0.5) * 1.3 * off + (noise2(x * 0.6, z * 0.6, 9) - 0.5) * 0.16 * off;
-  return relief ? relief(x, z, h) : h;
+  const y = relief ? relief(x, z, h) : h, k = LEDGES.length ? ledgeAt(x, z) : null;
+  return k && k.d > -3 && k.d > rimDist(x, z) ? k.ledge.floor(x, z, y) : y;
+}
+
+/** How far the bare soil lies below `heightAt`, under stairs and other built floors. */
+export function soilDepth(x: number, z: number): number {
+  const k = LEDGES.length ? ledgeAt(x, z) : null;
+  return k?.ledge.under && k.d > -3 ? k.ledge.under(x, z) : 0;
 }
 
 /** Seeded generator so the world is identical on every load. */

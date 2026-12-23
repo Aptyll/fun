@@ -124,6 +124,8 @@ function reflect({ mood }: MapDef) {
 
 const focus = new THREE.Vector3(), look = new THREE.Vector3(), kick = new THREE.Vector3(); // kick: small camera push from hits
 let zoom = 1;
+/** Where the camera looks when the hero stands at height `y`: level with the main ground of a map, and following him well above or below it. */
+const eyeline = (y: number) => 0.8 + y * THREE.MathUtils.smoothstep(Math.abs(y), 1.5, 3);
 const PITCH = THREE.MathUtils.degToRad(47), DIST = 33;
 const CLOSE = THREE.MathUtils.degToRad(36); // lower while the gear screen is open, to see the hero and not the hood
 let pitch = PITCH;
@@ -167,7 +169,7 @@ async function start() {
     hero.place(home.x, home.z, home.heading);
     hero.lie();
     input.reset(); armed = false;
-    focus.set(hero.pos.x, 0.8, hero.pos.z);
+    focus.set(hero.pos.x, eyeline(layout.heightAt(hero.pos.x, hero.pos.z)), hero.pos.z);
   });
   fx.add(hero.effects);
 
@@ -178,6 +180,7 @@ async function start() {
   let props = await furnish();
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings, camera);
   if (still) enemies.luck = () => 1;
+  enemies.onBeaten = ({ opens }) => { if (opens) props?.unseal(opens); };
   if (!previewFx) await enemies.enter(world.map.encounters);
   const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level, piece: i === rarities.indexOf('rare') /* the first rare one belongs to the map's set */ }))), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
@@ -242,7 +245,7 @@ async function start() {
     if (screen.open && !hero.doing) hero.heading += Math.atan2(Math.sin(0.3 - hero.heading), Math.cos(0.3 - hero.heading)) * k;
     focus.x += (hero.pos.x + hero.vel.x * 0.18 + (screen.open ? aside : lean.x) - focus.x) * k;
     focus.z += (hero.pos.z + hero.vel.z * 0.18 + (screen.open ? 0 : lean.z) - focus.z) * k;
-    focus.y = 0.8;
+    focus.y += (eyeline(hero.pos.y) - focus.y) * k;
     zoom += (near - zoom) * k;
     pitch += ((screen.open ? CLOSE : PITCH) - pitch) * k;
   };
@@ -294,7 +297,7 @@ async function start() {
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     home = next.arrive;
     input.reset(); armed = false;
-    focus.set(hero.pos.x, 0.8, hero.pos.z);
+    focus.set(hero.pos.x, eyeline(layout.heightAt(hero.pos.x, hero.pos.z)), hero.pos.z);
     if (!still) void prefetch(after(next).skin);
   };
   loot.loot.here = world.map.id;
@@ -362,6 +365,7 @@ async function start() {
         input,
         keys,
         loot,
+        Ambience,
         mixer,
         openLamp,
         pipe,
@@ -385,7 +389,7 @@ async function start() {
         get world() { return world; },
         travel: (id: string) => travel(MAPS[id]).then(refine),
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
-        frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
+        frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, eyeline(layout.heightAt(x, z)), z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
         step(dt: number, t: number, want: [number, number], act?: Move | 'attack', z?: number) {
           if (act) hero.act(act);
@@ -410,7 +414,7 @@ async function start() {
           }
           zoom = o.zoom ?? 1;
           pitch = o.low ? THREE.MathUtils.degToRad(o.low) : PITCH;
-          focus.set(o.fx ?? hero.pos.x, 0.8, o.fz ?? hero.pos.z);
+          focus.set(o.fx ?? hero.pos.x, eyeline(layout.heightAt(hero.pos.x, hero.pos.z)), o.fz ?? hero.pos.z);
           const t0 = performance.now();
           renderer.info.autoReset = false; renderer.info.reset();
           tick(t);
@@ -463,7 +467,7 @@ async function start() {
     get world() { return world; },
     get map() { return world.map.id; },
   } });
-  focus.set(hero.pos.x, 0.8, hero.pos.z);
+  focus.set(hero.pos.x, eyeline(layout.heightAt(hero.pos.x, hero.pos.z)), hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   if (preview) help.say('Plays by itself. Take over any time: click to walk or attack, 5 drops one of each rarity.');
   // --- story scenes
@@ -494,7 +498,7 @@ async function start() {
   else {
     title = new Title(begin, input);
     hero.place(Title.hero.x, Title.hero.z, Title.hero.heading);
-    focus.set(hero.pos.x, 0.8, hero.pos.z);
+    focus.set(hero.pos.x, eyeline(layout.heightAt(hero.pos.x, hero.pos.z)), hero.pos.z);
   }
   let last = performance.now(), t = 5, acc = 0, frames = 0, drawn = 0;
   // both empty the picture, so a paused game draws it again at once
@@ -526,7 +530,10 @@ async function start() {
     healthBar.update(dt, t);
     action.update(dt, world.map);
     skills.update(held);
-    if (!stage.on) caption.update(dt);
+    if (!stage.on) {
+      caption.find(world.map.hidden, hero.pos.x, hero.pos.z);
+      caption.update(dt);
+    }
     if (begun && !busy() && !stage.on) help.update(dt, enemies.heat > 0, warnings.near(hero.pos, 8));
     follow(dt);
     if (title) {
