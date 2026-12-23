@@ -20,7 +20,7 @@ const rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 export const reach: MapDef = {
   id: 'reach', name: 'Golden Reach', loading: 'Waiting for the wind to drop',
   layout: LAYOUT, edgeFrom: [0.78, 0.4, 0.1], bounds: BOUNDS, sunRect: [-72, -36, 112, 72],
-  spawn: { x: 3.2, z: -2.6, heading: -0.8 }, arrive: { x: 5.2, z: -4.6, heading: -0.8 },
+  spawn: { x: 3.2, z: -2.6, heading: -0.8 }, arrive: { x: 4.5, z: -3.7, heading: -0.8 },
   lamps: LAMPS, pools: [...SUN_POOLS, ...FIND_POOLS], props: FINDS, ground, footing: { open: 'sand' }, wildlife: WILDLIFE,
   mood: {
     sunDir: [0.78, 0.56, 0.30], sun: rgb(1.0, 0.76, 0.48), sunPower: 5.7,
