@@ -60,16 +60,16 @@ export default {
     choose({ heart: ['need'] });
     const had = hero.health.current; hero.act('wave', 0); run(1 / 60);
     const paid = (had - hero.health.current) / hero.health.max;
-    if (Math.abs(paid - 0.08) > 0.01) return `It took ${(paid * 100).toFixed(1)}% health`;
+    if (Math.abs(paid - 0.06) > 0.01) return `It took ${(paid * 100).toFixed(1)}% health`;
     hero.health.current = hero.health.max * 0.03; hero.energy.current = 0;
     if (hero.affords('leap')) return 'It could be paid with a life';
   }),
-  'payback: striking back soon mends most of a wound, later nothing': rule(({ hero, dummy, choose, run, hurt, strike }) => {
+  'payback: striking back soon mends much of a wound, later nothing': rule(({ hero, dummy, choose, run, hurt, strike }) => {
     const f = dummy(1, 0, Infinity);
     choose({ heart: ['payback'] });
     const back = (wait) => { hero.health.heal(1e6); hurt(40); const low = hero.health.current; run(wait); for (let i = 0; i < 5; i++) strike(f, 'slash'); return hero.health.current - low; };
     const soon = back(0.1), late = back(3.5);
-    if (Math.abs(soon - 30) > 1) return `Five blows gave back ${soon.toFixed(1)} of 40`;
+    if (Math.abs(soon - 24) > 1) return `Five blows gave back ${soon.toFixed(1)} of 40`;
     if (late > 1) return `After 3.5 s they still gave ${late.toFixed(1)}`;
   }),
   'not yet: one fatal blow a fight is survived': rule(({ hero, dummy, choose, run, hurt, count }) => {

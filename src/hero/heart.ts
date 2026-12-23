@@ -14,8 +14,8 @@ export const HEART_PLAY = {
   momentum: { after: 1.2, pace: 3, damage: 2.2 /* times the attack's own */ },
   thick: { foes: 3, range: 5, energy: 12 },
   /** Share of full health for each missing point of energy. */
-  need: { health: 0.004 },
-  payback: { share: 0.75, blows: 3, within: 3 },
+  need: { health: 0.003 },
+  payback: { share: 0.6, blows: 3, within: 3 },
   notyet: { health: 0.15, grace: 1, damage: 1.5, range: 3.6, push: 9, rest: 8 },
   blaze: { answers: 3, within: 8, wait: 20 },
   shared: { mend: 0.05, range: 9 },
