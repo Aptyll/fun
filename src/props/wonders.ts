@@ -19,7 +19,7 @@ const turnY = (a: number) => new THREE.Matrix4().makeRotationY(a), turnX = (a: n
 const OPENS_IN = 2.2, NEAR = 1.9, STARTLED = 5;
 /** Two rings of petals: how many, how large, how far they lean out when open, and where they start round the stem. */
 const RINGS = [{ n: 6, s: 1, open: 1.32, from: 0 }, { n: 5, s: 0.72, open: 0.82, from: 0.5 }];
-const HEART = 0.62; // height of the flower on its stem, as built in tools/blender/props.py
+const SIZE = 1.35, HEART = 0.62 * SIZE; // height of the flower on its stem, as built in tools/blender/props.py
 
 /** Moonflowers open for whoever stands still beside them. */
 export class Moonflowers {
@@ -31,11 +31,11 @@ export class Moonflowers {
     this.solved = chest.opened;
     p.at.forEach(([x, z], n) => {
       const pos = new THREE.Vector3(x, floorAt(x, z) - 0.03, z), ry = n * 1.7, { batch, glow } = rig;
-      batch.add('bloom_stem', place(x, pos.y, z, ry));
+      batch.add('bloom_stem', place(x, pos.y, z, ry, SIZE));
       const f = { pos, ry, open: this.solved ? 1 : 0, shown: -1, done: this.solved, petals: RINGS.flatMap((r) => Array.from({ length: r.n }, () => batch.add('bloom_petal', new THREE.Matrix4()))),
-        halo: glow.add(Shine.Halo, up(pos, HEART + 0.22), MOON, 1.1), pool: glow.add(Shine.Pool, up(pos, 0.12), MOON, 1.9) };
+        halo: glow.add(Shine.Halo, up(pos, HEART + 0.3), MOON, 1.5), pool: glow.add(Shine.Pool, up(pos, 0.12), MOON, 1.9) };
       this.parts.push(f);
-      block(x, z, 0.28);
+      block(x, z, 0.32);
     });
   }
 
@@ -65,7 +65,7 @@ export class Moonflowers {
         }
       }
       const breath = 0.5 + 0.5 * Math.sin(t * 1.3 + n * 2);
-      f.halo.power = 0.16 + 0.08 * breath + f.open * 0.6; f.pool.power = 0.12 + f.open * 0.55;
+      f.halo.power = 0.2 + 0.1 * breath + f.open * 0.16; f.pool.power = 0.16 + f.open * 0.5;
       const shown = f.shown + (f.open - f.shown) * (f.shown < 0 ? 1 : 1 - Math.exp(-9 * dt));
       if (Math.abs(shown - f.shown) > 0.0005) { f.shown = shown; this.pose(f); }
     });
@@ -75,8 +75,8 @@ export class Moonflowers {
     let k = 0;
     const base = place(f.pos.x, f.pos.y + HEART, f.pos.z, f.ry);
     for (const r of RINGS) for (let i = 0; i < r.n; i++) {
-      const o = f.shown * f.shown * (3 - 2 * f.shown), size = r.s * (0.8 + 0.2 * o);
-      this.rig.batch.move(f.petals[k++], base.clone().multiply(turnY(((i + r.from) / r.n) * 6.2832)).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.05)).multiply(turnX(0.06 + r.open * o)).multiply(new THREE.Matrix4().makeScale(size, size, size)));
+      const o = f.shown * f.shown * (3 - 2 * f.shown), size = SIZE * r.s * (0.8 + 0.2 * o);
+      this.rig.batch.move(f.petals[k++], base.clone().multiply(turnY(((i + r.from) / r.n) * 6.2832)).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.05 * SIZE)).multiply(turnX(0.06 + r.open * o)).multiply(new THREE.Matrix4().makeScale(size, size, size)));
     }
   }
 
@@ -154,7 +154,7 @@ const PACE = 5.0, KEEP = 6.5, PATIENCE = 1.6;
 /** A whirlwind to run after. It leaves when the hero steps up to it, and sinks back to where it began if the hero falls behind. */
 export class Whirl {
   readonly parts: { pos: THREE.Vector3 }[]; readonly pos = new THREE.Vector3();
-  private funnel: Funnel; private shine: Light;
+  private funnel: Funnel; private shine: Light; private heart: Light;
   private state: 'waits' | 'runs' | 'sinks' | 'gone'; private leg = 0; private power = 0; private alone = 0; private grit = 0;
 
   constructor(p: Extract<Puzzle, { kind: 'whirl' }>, readonly chest: Chest, private rig: Rig, pipe: Pipeline, air: THREE.Object3D) {
@@ -162,7 +162,7 @@ export class Whirl {
     this.state = chest.opened ? 'gone' : 'waits';
     this.pos.copy(this.parts[0].pos);
     this.funnel = new Funnel(pipe);
-    this.shine = rig.glow.add(Shine.Pool, this.pos, SAND, 1.6);
+    this.shine = rig.glow.add(Shine.Pool, this.pos, SAND, 2.2); this.heart = rig.glow.add(Shine.Halo, this.pos, SAND, 1.7);
     air.add(this.funnel.mesh);
   }
 
@@ -172,7 +172,7 @@ export class Whirl {
     const { pos, rig } = this, off = Math.hypot(hero.pos.x - pos.x, hero.pos.z - pos.z);
     let vx = 0, vz = 0, want = 0;
     if (this.state === 'waits') {
-      want = 0.62;
+      want = 0.7;
       if (off < 1.5) { this.state = 'runs'; this.leg = 1; this.alone = 0; rig.tell('whirl', pos); }
     } else if (this.state === 'runs') {
       this.alone = off > KEEP ? this.alone + dt : 0;
@@ -189,9 +189,10 @@ export class Whirl {
     } else if (this.state === 'sinks' && this.power < 0.02) { pos.copy(this.parts[0].pos); this.state = 'waits'; }
     this.power += (want - this.power) * (1 - Math.exp(-(this.state === 'gone' || this.state === 'sinks' ? 4 : 7) * dt));
     this.funnel.set(pos, this.power, vx, vz);
-    this.shine.at.set(pos.x, pos.y + 0.1, pos.z); this.shine.power = this.power * 0.35;
+    this.shine.at.set(pos.x, pos.y + 0.1, pos.z); this.shine.power = this.power * 0.8;
+    this.heart.at.set(pos.x, pos.y + 1.1, pos.z); this.heart.power = this.power * 0.45;
     this.grit += dt * (this.state === 'runs' ? 9 : 2) * this.power;
-    if (this.grit > 1 && this.state !== 'gone') { this.grit = 0; rig.fx.dust(up(pos, 0.1), 'clay', 1, pos.y); }
+    if (this.grit > 1 && this.state !== 'gone') { this.grit = 0; rig.fx.dust(up(pos, 0.1), 'clay', 1, pos.y); rig.fx.embers(up(pos, 0.5), 3, { color: SAND, spread: 0.6, speed: 1.6 }); } // glints of gold in the sand
   }
 
   dispose() { this.funnel.dispose(); }
