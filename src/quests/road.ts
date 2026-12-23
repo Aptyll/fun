@@ -33,11 +33,11 @@ export function lightTheRoad({ world, hero, fight, log, sparks, talk }: Here): E
     who: barnaby,
     news: () => p.step === Step.Unasked || (p.step === Step.Lighting && !left()),
     begin() {
-      if (p.step === Step.Unasked && !left()) return { lines: [...LINES.ask.slice(0, 2), ...LINES.done], then: () => { step(Step.Lighting); sharing = 1e-3; } }; // all lit before anyone asked
+      if (p.step === Step.Unasked && !left()) return { lines: [...LINES.ask.slice(0, 2), ...LINES.done], then: () => { step(Step.Lighting); sharing ||= 1e-3; } }; // all lit before anyone asked
       if (p.step === Step.Unasked) return { lines: left() === heads.length ? [...LINES.ask, ...LINES.first] : LINES.ask, then: () => step(Step.Lighting) };
       if (p.step === Step.Done) return { lines: LINES.after };
       if (left()) return { lines: left() === heads.length ? LINES.first : left() === 1 ? LINES.last : LINES.going };
-      return { lines: LINES.done, then: () => { sharing = 1e-3; } };
+      return { lines: LINES.done, then: () => { sharing ||= 1e-3; } };
     },
   });
   world.solid.add(barnaby.root);
