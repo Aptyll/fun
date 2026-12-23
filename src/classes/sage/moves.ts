@@ -21,8 +21,8 @@ export const SAGE_GUARD = pose({
   grip: [-0.34, 1.2, 0.32], blade: [0.08, 0.93, 0.34], flat: AHEAD, free: [0.34, 1.2, 0.36], two: 0, elbow: [0.18, 0.12], knees: 0.1,
 }, SAGE_REST);
 
-/** Running: the lamp goes ahead and lights the way. */
-export const SAGE_RUN = pose({ grip: [-0.43, 1.1, 0.12], blade: [-0.1, 0.84, 0.52], flat: AHEAD, two: 0, elbow: [0.2, 0] }, SAGE_REST);
+/** Running: the lamp goes ahead and lights the way. The crook hangs from the chest, which leans forward, so here it leans back. */
+export const SAGE_RUN = pose({ grip: [-0.43, 1.14, 0.12], blade: [-0.12, 0.98, -0.1], flat: AHEAD, two: 0, elbow: [0.2, 0] }, SAGE_REST);
 
 /** The lamp is drawn back over the shoulder and flicked forward; its light flies on. */
 const mote = clip('mote', SAGE_GUARD, [
@@ -108,7 +108,7 @@ export const SAGE_ATTACKS: Partial<Record<Own, Attack>> = {
   gleam: { damage: 1.35, reach: 1.9, ahead: 0, arc: Math.PI, push: 4, power: 1.45, range: 12, pace: 0.6, closes: true },
   flare: { damage: 1.5, reach: 4.2, ahead: 0, arc: Math.PI, push: 9, power: 1.6, turns: false, pace: 0.5 },
   lightstep: { damage: 0.9, reach: 1.1, ahead: 0, arc: Math.PI, push: 2, power: 1.1, range: 8, placed: true },
-  beam: { damage: 0.62, reach: 8.5, ahead: 0, arc: 0.2, push: 3.4, power: 0.7, range: 10, pace: 0.35 },
+  beam: { damage: 0.62, reach: 8.5, ahead: 0, arc: 0.2, push: 3.4, power: 0.5, range: 10, pace: 0.35 },
   beacon: { damage: 0.42, reach: 3.6, ahead: 0, arc: Math.PI, push: 0, power: 0.5, range: 11, placed: true },
 };
 /** As in hero/attacks.ts: seconds between uses, and speed compared with the keyframes. */

@@ -131,6 +131,7 @@ export class Enemies {
   /** At most a few attack at once, and their blows land apart, so every warning can be read and dodged. */
   private turn(e: Enemy, lands: readonly number[] = [0.8], flies = false) {
     const { time } = this.arena;
+    if (e.dazzled) return false;
     this.due = this.due.filter((b) => b.at > time && (b.flies || (b.by.attacking && !b.by.health.dead)));
     if (lands.some((s) => this.due.some((b) => Math.abs(b.at - time - s) < APART))) return false;
     const busy = this.standing.filter((o) => o !== e && o.attacking).length, awake = this.standing.filter((o) => o.hunting).length;

@@ -164,7 +164,7 @@ export class Hero implements Fighter {
     this.guard = new EmberGuard(pipe, this, combat, this.forms, (target, how) => this.cut('guard', target, how));
     this.star = new FallingStar(pipe, this, combat, this.forms, (target, damage, at) => this.cut('star', target, { ...ATTACKS.star!, damage }, at));
     this.effects.add(this.play.group, this.guard.group, this.star.fx.group);
-    this.craft = CLASS.craft?.(pipe, this, combat);
+    this.craft = CLASS.craft?.(pipe, this, combat, A.hero);
     if (this.craft) this.effects.add(this.craft.group);
     this.forms.watch((opened) => { if (opened) this.play.flare(); });
   }
@@ -342,7 +342,7 @@ export class Hero implements Fighter {
   cut(move: Move, target: Fighter, A: Attack, origin?: THREE.Vector3) {
     const { now } = this.stats, crit = Math.random() < now.critChance, to = target.pos.clone().sub(origin ?? this.pos).setY(0).normalize();
     const dir = A.across ? new THREE.Vector3(to.z, 0, -to.x).multiplyScalar(A.across).addScaledVector(to, 0.55).setY(0.12) : to.setY(-0.5); // the way the edge travels
-    this.combat.strike(target, { from: this, origin, kind: move, crit, dir, echo: move === 'roll', /* a dodge is not an attack, so gear does not answer to it */ damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power });
+    this.combat.strike(target, { from: this, origin, kind: move, crit, dir, echo: move === 'roll', /* a dodge is not an attack, so gear does not answer to it */ damage: now.damage * A.damage * (0.9 + Math.random() * 0.2) * (crit ? now.critDamage : 1), push: A.push, power: A.power, quiet: A.quiet });
   }
 
   /** `want` is the desired direction of travel (length up to 1). `face` optionally points the hero elsewhere, for aiming while moving. */
@@ -526,6 +526,12 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
     tip.set(0, 1.66, 0).applyMatrix4(this.sword.matrix);
     return { base, tip };
   }
+
+  /** World position of a point on what he holds, measured from the hand: y runs along it. */
+  held(out: THREE.Vector3, x: number, y: number, z: number) { return out.set(x, y, z).applyMatrix4(this.sword.matrix); }
+
+  /** He was carried somewhere at once: cloth, feet and pose start anew there instead of being dragged along. */
+  anew() { this.fresh = true; this.feet.mode = null; this.trail.clear(); }
 
   private trace(t: number, strength: number) {
     const m = this.sword.matrix.compose(this.rig.swordPos, this.rig.swordQ, new THREE.Vector3(1, 1, 1)).premultiply(this.rig.world);

@@ -21,6 +21,8 @@ export interface Attack {
   pace?: number;
   /** Heavy blows do not break it before it has landed. They still hurt. */
   firm?: true;
+  /** No flash on each target, because the attack lights up the whole place by itself. */
+  quiet?: true;
   /** It ends a chain, so powers that wait for the last blow answer to it. */
   closes?: true;
   /** Size of the crack in the ground, where the clip has an impact (1 unless given). */

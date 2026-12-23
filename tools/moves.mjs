@@ -1,5 +1,5 @@
 // Contact sheets of the hero's animations: one row of frames per move, saved to shots/moves-<name>.jpg.
-// Usage: node tools/moves.mjs [--cell=360] [--zoom=0.2] [--low=25] [--h=1.2] [--studio] [--wear=cloak-rare,mail-rare] [--blade=cleaver-rare] [name ...]   (needs playwright and a running `npm run dev`)
+// Usage: node tools/moves.mjs [--cell=360] [--zoom=0.2] [--low=25] [--h=1.2] [--studio] [--class=sage] [--wear=cloak-rare,mail-rare] [--blade=cleaver-rare] [name ...]   (needs playwright and a running `npm run dev`)
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -31,6 +31,15 @@ const SETS = {
   flick: still([[0, 'attack'], [0.1, 'attack']], [0.24, 0.28, 0.31, 0.34, 0.39]),
   flurry: still([[0, 'attack'], [0.1, 'attack'], [0.25, 'attack']], [0.46, 0.51, 0.55, 0.6, 0.64, 0.68, 0.72, 0.76]),
   pierce: still([[0, 'attack'], [0.1, 'attack'], [0.25, 'attack'], [0.5, 'attack']], [0.8, 0.88, 0.94, 0.97, 1.0, 1.04, 1.1, 1.2, 1.35, 1.6]),
+  // with --class=sage
+  mote: still([[0, 'attack']], [0.08, 0.13, 0.17, 0.22, 0.4]),
+  glint: still([[0, 'attack'], [0.1, 'attack']], [0.3, 0.36, 0.4, 0.45, 0.6]),
+  gleam: still([[0, 'attack'], [0.1, 'attack'], [0.3, 'attack']], [0.6, 0.68, 0.74, 0.8, 0.9]),
+  flare: still([[0, 'flare']], [0.12, 0.2, 0.25, 0.32, 0.55]),
+  lightstep: still([[0, 'lightstep']], [0.08, 0.14, 0.22, 0.32, 0.5]),
+  beam: still([[0, 'beam']], [0.12, 0.24, 0.45, 0.7, 0.9]),
+  haven: still([[0, 'haven']], [0.07, 0.15, 0.4, 0.7, 0.9]),
+  beacon: still([[0, 'beacon']], [0.14, 0.24, 0.32, 0.45, 0.7]),
   runslash: [0.18, 0.26, 0.3, 0.34, 0.42, 0.5].map((x) => ({ run: 1 + x, acts: [[1, 'attack']] })),
 };
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
@@ -41,8 +50,9 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width: cell, height: cell } });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`);
+await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${flags.class ? `&class=${flags.class}` : ''}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
+await page.evaluate(() => window.fun.hero.forms.fill({ earned: 1e9 })); // knows every ability
 if ('studio' in flags) await page.evaluate(() => { // bare floor, for judging poses quickly
   const { scene, hero, THREE } = window.fun;
   for (const o of scene.children) if (!o.isLight && o !== hero.root && o.children !== undefined && !o.isDirectionalLight) o.visible = !!o.target || o === hero.root;

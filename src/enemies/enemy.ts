@@ -45,7 +45,8 @@ export interface Rank { level: number; elite: boolean; power?: PowerName }
 export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const ease = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
-const T = new THREE.Vector3(), TILT = new THREE.Quaternion();
+const DAZED = 0.4; // how fast one with light in its eyes still lives
+const STILL = new THREE.Vector3(), T = new THREE.Vector3(), TILT = new THREE.Quaternion();
 
 /** True when a body of `radius` can go straight from a to b: no props in the way and solid ground at the end. */
 export function clearWay(a: { x: number; z: number }, b: { x: number; z: number }, radius: number) {
@@ -129,6 +130,13 @@ export abstract class Enemy implements Fighter {
   /** Stands still and gives itself to its power. */
   channel(seconds: number) { this.go('channel'); this.trance = seconds; }
   private trance = 0;
+  /** Light in its eyes: for so many seconds it moves slowly and starts no attack. One already begun goes on, so its warning stays true. */
+  dazzle(seconds: number) { if (!this.health.dead) this.blind = Math.max(this.blind, seconds * (this.elite ? 0.5 : 1)); }
+  get dazzled() { return this.blind > 0; }
+  private blind = 0;
+  /** For so many seconds it goes for a place instead of the hero. */
+  lure(at: THREE.Vector3, seconds: number) { if (this.hunting && !this.attacking && !this.warning) this.bait = { at, left: seconds }; }
+  private bait: { at: THREE.Vector3; left: number } | null = null;
   /** Holds one of the few turns to attack. */
   abstract readonly attacking: boolean;
 
@@ -150,10 +158,12 @@ export abstract class Enemy implements Fighter {
     this.animate(0);
   }
 
-  protected toHero(out = T) { return out.subVectors(this.arena.hero.pos, this.pos).setY(0); }
+  /** Whom it is after: the hero, or a light that lured it away. */
+  protected get prey(): { pos: THREE.Vector3; vel: THREE.Vector3 } { return this.bait ? { pos: this.bait.at, vel: STILL } : this.arena.hero; }
+  protected toHero(out = T) { return out.subVectors(this.bait?.at ?? this.arena.hero.pos, this.pos).setY(0); }
 
   hurt(hit: Hit) {
-    this.body.flash.value = settings.calm ? 0.25 : 0.6;
+    this.body.flash.value = settings.calm || hit.lingering ? 0.25 : 0.6;
     this.shove.add(hit.shove);
     this.slanting.addScaledVector(hit.dir, 6.5 * Math.min(1.4, hit.power)).setY(0);
     if (hit.fatal) {
@@ -198,6 +208,10 @@ export abstract class Enemy implements Fighter {
     body.flash.value = Math.max(0, body.flash.value - dt * 6);
     body.outlined = damp(body.outlined, this.hunting ? 1 : 0, 6, dt); // a sleeper keeps its disguise
     if (this.health.dead) { this.gone ||= body.scatter(dt, floorAt); return; }
+    const real = dt;
+    this.blind = Math.max(0, this.blind - dt);
+    if (this.bait && (this.bait.left -= dt) <= 0 && !this.attacking && !this.warning) this.bait = null;
+    if (this.blind > 0 && this.hunting && !this.attacking && !this.warning && !this.reeling) dt *= DAZED; // it lives more slowly, but is pushed about as ever
     this.age += dt;
     if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) this.go('wake'); }
     this.want.set(0, 0, 0); this.pace = 0; this.face = null;
@@ -209,22 +223,23 @@ export abstract class Enemy implements Fighter {
 
     // --- travel
     const { nimble, turning } = this.nature;
-    this.vel.x = damp(this.vel.x, this.want.x * this.pace, nimble, dt);
-    this.vel.z = damp(this.vel.z, this.want.z * this.pace, nimble, dt);
+    const pace = (this.pace * dt) / (real || 1);
+    this.vel.x = damp(this.vel.x, this.want.x * pace, nimble, dt);
+    this.vel.z = damp(this.vel.z, this.want.z * pace, nimble, dt);
     let x = this.vel.x + this.shove.x, z = this.vel.z + this.shove.z;
     if (!this.asleep) for (const o of this.arena.crowd) { // room for each other, without hard edges
       if (o === this) continue;
       const ex = this.pos.x - o.pos.x, ez = this.pos.z - o.pos.z, d = Math.hypot(ex, ez), m = this.radius + o.radius + 0.25;
       if (d < m && d > 1e-3) { const k = (((m - d) / m) * 7 * o.weight) / (this.weight + o.weight) / d; x += ex * k; z += ez * k; }
     }
-    this.shove.multiplyScalar(Math.exp(-8 * dt));
-    if (Math.abs(x) + Math.abs(z) > 1e-3) glide(this.pos, x * dt, z * dt, this.radius * 0.8, this.arena.hero.down ? [] : [{ x: this.arena.hero.pos.x, z: this.arena.hero.pos.z, r: this.arena.hero.radius }]);
+    this.shove.multiplyScalar(Math.exp(-8 * real));
+    if (Math.abs(x) + Math.abs(z) > 1e-3) glide(this.pos, x * real, z * real, this.radius * 0.8, this.arena.hero.down ? [] : [{ x: this.arena.hero.pos.x, z: this.arena.hero.pos.z, r: this.arena.hero.radius }]);
     this.unstick(dt);
-    this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 14, dt);
+    this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 14, real);
     if (this.face !== null) this.heading += wrap(this.face - this.heading) * (1 - Math.exp(-turning * dt));
     root.position.copy(this.pos);
     root.rotation.set(0, this.heading, 0);
-    this.rock(dt);
+    this.rock(real);
     this.animate(dt);
   }
 
