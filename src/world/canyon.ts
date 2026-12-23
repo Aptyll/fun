@@ -98,7 +98,7 @@ export function buildCanyon(A: Assets, plan: CanyonPlan): THREE.Group {
 
   // --- the plateau's own foot: only faces turned toward the camera can ever be seen
   let last = new THREE.Vector2(1e3, 0);
-  for (const ring of [OUTLINE, ...LEDGES.map((l) => l.ring)]) for (let i = 0; i < ring.length; i++) {
+  for (const ring of [OUTLINE, ...LEDGES.filter((l) => !l.built).map((l) => l.ring)]) for (let i = 0; i < ring.length; i++) {
     const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     let nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L;
     if (edgeDist(a[0] + nx, a[1] + nz) > 0) { nx = -nx; nz = -nz; }

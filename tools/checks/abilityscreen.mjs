@@ -93,10 +93,13 @@ export default {
     const { forms } = fun.hero, note = document.getElementById('newability');
     try {
       forms.fill({ earned: 160 });
+      if (note.offsetHeight > 60 || note.offsetWidth < 100) return `The line is ${note.offsetWidth} by ${note.offsetHeight}: another screen's style reaches it`;
       if (!note.textContent.includes('Ember guard')) return `At level 3 it said "${note.textContent}"`;
       forms.fill({ earned: 360 });
       if (!note.textContent.includes('2 sparks')) return `At level 4 it said "${note.textContent}"`;
-      forms.take('around', 'sweep'); forms.take('ahead', 'fan');
+      forms.fill({ earned: 710 });
+      if (!note.textContent.includes('Falling star')) return `At level 5 it said "${note.textContent}"`;
+      forms.fill({ earned: 360 }); forms.take('around', 'sweep'); forms.take('ahead', 'fan');
       if (!note.textContent.includes('Ember guard')) return `With every spark placed it said "${note.textContent}"`;
     } finally { forms.fill(null); }
   },
