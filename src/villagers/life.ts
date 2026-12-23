@@ -54,9 +54,9 @@ export class Life {
   /** A different day, for instance once the village is awake. */
   change(day: Chore[]) { this.leave(); this.day = day; this.i = -1; }
 
-  /** A scene takes over: they stop, and nothing here moves them until `resume`. */
+  /** A scene takes over: they stop, and nothing here moves them until `resume`, which goes on where they were, or with chore `i`. */
   pause() { if (this.paused) return; this.leave(); this.paused = true; this.who.stop(); }
-  resume() { if (!this.paused) return; this.paused = false; this.i = Math.max(-1, this.i - 1); this.go(); }
+  resume(i = this.i) { if (!this.paused) return; this.paused = false; if (this.who.being !== 'stand') this.who.be('stand'); this.i = Math.max(-1, i - 1); this.go(); }
 
   /** Puts them straight at a chore, for a village that was already awake when the hero came. */
   settle(i = Math.floor(this.roll() * this.day.length)) {

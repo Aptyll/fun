@@ -55,7 +55,9 @@ export function at(h: { x: number; z: number; ry: number }, x: number, z: number
   return [h.x + x * c + z * s, h.z - x * s + z * c];
 }
 
-export const FORGE = { x: 17.8, z: 8.4, ry: -0.08 };
+export const FORGE = { x: 16.1, z: 8.6, ry: -0.08 };
+/** Before the forge, so that whoever works at it faces the street. */
+export const ANVIL = { x: at(FORGE, 1.9, 2.0)[0], z: at(FORGE, 1.9, 2.0)[1], ry: FORGE.ry };
 export const OVEN = { x: 4, z: -15.6, ry: -0.1 };
 export const WELL = { x: -5.6, z: 4.5, ry: 0.3 };
 export const BOARD = { x: -4.5, z: 16.8, ry: 0.12 };
@@ -134,12 +136,12 @@ export const HAUNTS: Haunt[] = [
   { x: 23, z: 11.4, heading: SOUTH, kind: 'talk' }, { x: -24.4, z: -4, heading: SOUTH, kind: 'talk' },
 ];
 
-/** What the shopkeepers keep, and where they stand. */
+/** What the shopkeepers keep, and where they stand: never under a roof or an awning, which would hide them from the camera. */
 export const KEEPERS = {
-  smith: { ...seat(FORGE, 1.5, 1.7, 'smith'), heading: -0.3 },
+  smith: seat(FORGE, 1.9, 1.05, 'smith'),
   innkeeper: seat(home('kettle'), 0.7, 4.8, 'talk'),
   storekeeper: seat(house('keep'), 2.1, 3.5, 'talk'),
-  trader: seat(STALLS[1], 0, -0.55, 'stall'),
+  trader: seat(STALLS[1], -1.8, 0.85, 'stall', -0.25),
 };
 
 const homes: Home[] = [
@@ -148,7 +150,7 @@ const homes: Home[] = [
 ];
 /** Height of the flame in the great lamp. */
 export const FLAME = 5.55;
-export const VILLAGE: VillageDef = { lamp: [0, FLAME, 0], near: 3.4, first: 'loaf', homes, stands: { nell: [FIRE.x + 1.6, FIRE.z - 1.9, -0.5], barnaby: [-2.9, 3.6, 0.4], posy: [1.4, 6, 0.9], corin: [2.1, 5, 2.8], linden: [4.4, 24.6, -2.6] } };
+export const VILLAGE: VillageDef = { lamp: [0, FLAME, 0], near: 3.4, first: 'loaf', homes, stands: { barnaby: [-2.9, 3.6, 0.4] } };
 
 export const CRAGS: CanyonPlan['crags'] = [
   { k: 'crag1', x: -9, y: -16, z: -54, ry: 0.15 }, { k: 'crag2', x: 58, y: -8, z: -22, ry: 0.5 }, { k: 'crag1', x: -46, y: -12, z: -46, ry: 2.7 }, { k: 'crag0', x: -58, y: -9, z: -6, ry: 0.5 },

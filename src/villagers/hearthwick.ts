@@ -1,0 +1,286 @@
+import * as THREE from 'three';
+import { at, BENCHES, FIRE, FORGE, home, house, KEEPERS, LANTERNS, LOGS, OVEN, POSTBOX, STALLS, SUPPER } from '../maps/town/plan';
+import { hammer } from '../maps/town/buildings';
+import type { Village } from '../village/village';
+import { stepOf } from '../village/walk';
+import { floorAt, glide } from '../game/ground';
+import { type Chore, Life, type Ways } from './life';
+import { PEOPLE, type Who } from './people';
+import { type Carry, Villager } from './villager';
+import { thing, type Thing } from './things';
+import { findWays } from './ways';
+
+// What the people of Hearthwick do all day. Nobody explains any of it: Nell looks up the north road once a day because Oswin went that way, Thistle
+// counts the places at the table, and Corin looks at every lantern twice.
+
+type Spot = Chore['at'];
+type P = { x: number; z: number };
+/** Maren walks on: she has no house here. */
+export type Neighbour = Exclude<Who, 'maren'>;
+const DEG = Math.PI / 180;
+const facing = (x: number, z: number, to: P): Spot => ({ x, z, heading: Math.atan2(to.x - x, to.z - z) });
+/** A place in front of (or behind) something, looking at it unless `turn` says otherwise. */
+const by = (b: { x: number; z: number; ry: number }, x: number, z: number, turn = Math.PI): Spot => { const [px, pz] = at(b, x, z); return { x: px, z: pz, heading: b.ry + turn }; };
+const bench = (i: number, side: 1 | -1) => by(BENCHES[i], side * 0.42, 0.05, 0);
+const log = (i: number): Spot => facing(LOGS[i].x, LOGS[i].z, FIRE);
+/** A place at the long table: `side` 0 has its back to the lamp, 1 looks at it. */
+const place = (side: 0 | 1, i: number): Spot => {
+  const a = (SUPPER.from + ((i + 0.5) * (SUPPER.to - SUPPER.from)) / SUPPER.seats) * DEG, r = SUPPER.benches[side];
+  return facing(r * Math.cos(a), -r * Math.sin(a), { x: SUPPER.r * Math.cos(a), z: -SUPPER.r * Math.sin(a) });
+};
+const LAMP = { x: 0, z: 0 }, UP = { x: 0, y: 5.4, z: 0 };
+const NORTH = { x: 9, y: 1.4, z: -30 }, SOUTH = { x: 0, y: 1.4, z: 34 };
+const BENCH = 0.46, LOG = 0.38;
+/** The house nobody will talk about, in its own metres: `x`, `z` is where somebody stands, `tx`, `tz` what they look at. */
+const site = (x: number, z: number, tx: number, tz: number): Spot => { const h = home('unfinished'), [px, pz] = at(h, x, z), [lx, lz] = at(h, tx, tz); return facing(px, pz, { x: lx, z: lz }); };
+const DRUM = site(7.76, 1.18, 6.84, 0.36), BOX = site(6.3, 4.26, 5.28, 3.72), RING = site(6.38, -0.91, 6.1, -2.08), WALL = site(0.95, 3.34, 0.28, -0.08), PERCH = site(5.03, -0.72, 4.23, -0.92);
+/** How high Nib's rope seat hangs above the ground, and the sling under her. While the house has no such seat (0) she sews standing at its wall. */
+const SEAT: number = 0, SLING = 0.3, HIGH = SEAT ? SEAT - SLING : 0, UP_THERE: Partial<Chore> = SEAT ? { be: 'sit', seat: SLING } : {};
+const loaf = home('loaf'), kettle = home('kettle'), foxes = home('foxes'), hare = home('hare'), keep = house('keep');
+
+/** Those who come home when the lamp burns, and what they do from then on. */
+type Hands = Pick<Chore, 'start' | 'end'>;
+const AWAKE: Record<Neighbour, (carry: (what: Thing, how: Carry) => Hands, hammers: Hands) => Chore[]> = {
+  nell: (carry) => [
+    { at: by(OVEN, 0.9, 1.5), long: 26, work: 'knead', does: ['wipe'] },
+    { at: by(loaf, 0.6, 4.4, 0), long: 9, watch: NORTH, mood: 'worried', does: ['heart'] },
+    { at: facing(-1.2, -7.9, LAMP), long: 12, work: 'basket', ...carry('basket', 'both'), mood: 'glad', does: ['nod'] },
+    { at: log(0), long: 24, be: 'sit', seat: LOG, work: 'twist', does: ['nod', 'sigh'] },
+  ],
+  corin: () => [
+    { at: facing(-3, -2.4, LAMP), long: 14, watch: UP, does: ['up', 'hips'] },
+    ...LANTERNS.slice(0, 3).map(([x, z]): Chore => ({ at: facing(x * 0.72, z + 1.1, { x, z }), long: 8, watch: { x, y: 2.3, z }, does: ['up', 'nod'] })),
+    { at: bench(1, 1), long: 30, be: 'sit', seat: BENCH, work: 'twist', mood: 'glad' },
+    { at: by(foxes, 0.9, 4.4, 0), long: 10, watch: UP, does: ['hips'] },
+  ],
+  posy: (carry) => [
+    { at: facing(2.6, -3.4, LAMP), long: 9, watch: UP, does: ['cheer', 'point'] },
+    { at: by(foxes, -4.1, -3.2), long: 18, be: 'kneel', mood: 'glad', does: ['give', 'nod'] }, // before the small house she has built herself
+    { at: bench(1, -1), long: 26, be: 'sit', seat: BENCH, work: 'clutch', ...carry('duck', 'both'), mood: 'glad' },
+    { at: by(STALLS[1], 0.7, 1.6), long: 12, does: ['think', 'point', 'up'] },
+  ],
+  linden: () => [
+    { at: by(POSTBOX, 0, 0.9), long: 16, work: 'read', does: ['shrug'] },
+    { at: by(loaf, -0.5, 4.6), long: 6, does: ['give', 'bow'] },
+    { at: by(kettle, 0.2, 5.2), long: 6, does: ['give', 'nod'] },
+    { at: bench(0, 1), long: 22, be: 'sit', seat: BENCH, work: 'read', does: ['think', 'sigh'] },
+    { at: by(hare, 0.6, 4.4, 0), long: 8, watch: SOUTH, does: ['wave'] },
+  ],
+  orla: (_, hammers) => [
+    { at: { ...KEEPERS.smith }, long: 34, work: 'hammer', does: ['wipe'], ...hammers },
+    { at: by(FORGE, -0.5, 1.7), long: 12, work: 'warm' },
+    { at: { ...KEEPERS.smith }, long: 26, work: 'hammer', does: ['hips'], ...hammers },
+    { at: bench(3, 1), long: 18, be: 'sit', seat: BENCH, work: 'twist' },
+  ],
+  pim: () => [
+    { at: { ...KEEPERS.trader }, long: 60, does: ['beckon', 'wave', 'think', 'nod'], mood: 'glad' },
+    { at: { ...KEEPERS.trader }, long: 9, work: 'sew', does: ['think'] },
+  ],
+  hale: () => [
+    { at: DRUM, long: 30, work: 'crank', does: ['wipe'] },
+    { at: BOX, long: 12, work: 'warm', does: ['nod'] },
+    { at: RING, long: 20, work: 'feed', watch: { x: PERCH.x, y: SEAT + 0.6, z: PERCH.z } },
+    { at: place(1, 3), long: 22, be: 'sit', seat: BENCH, work: 'twist', does: ['nod'] },
+  ],
+  // she has her seat in the ribs, and no reason to come down
+  nib: (carry) => [
+    { at: PERCH, long: 42, ...UP_THERE, work: 'sew', ...carry('needle', 'along') },
+    { at: PERCH, long: 7, ...UP_THERE, watch: { x: DRUM.x, y: 1.8, z: DRUM.z }, does: ['shake', 'point'] },
+    { at: PERCH, long: 34, ...UP_THERE, work: 'sew', ...carry('needle', 'along'), does: ['think'] },
+  ],
+  moss: (carry) => [
+    { at: { ...KEEPERS.innkeeper }, long: 40, work: 'stir', does: ['nod', 'beckon'], mood: 'glad' },
+    { at: by(kettle, -0.9, 4.9, 0), long: 16, work: 'sweep' },
+    { at: facing(-7.6, 0.6, LAMP), long: 10, work: 'basket', ...carry('basket', 'both'), mood: 'glad' },
+  ],
+  wenna: () => [
+    { at: by(keep, 2.1, 3.5, 0), long: 30, work: 'read', does: ['think', 'nod'] },
+    { at: bench(2, 1), long: 34, be: 'sit', seat: BENCH, work: 'sew', does: ['nod'] },
+    { at: by(keep, -1.2, 4.2, 0), long: 10, work: 'sweep' },
+  ],
+  bean: () => [
+    { at: by(keep, 0.9, 4.6, 0), long: 10, does: ['point', 'up', 'shrug'] },
+    { at: bench(2, -1), long: 20, be: 'sit', seat: BENCH, does: ['point', 'think', 'up'] },
+    { at: WALL, long: 24, work: 'measure', does: ['up', 'think'], mood: 'glad' },
+  ],
+  thistle: () => [
+    { at: place(1, 9), long: 40, be: 'sit', seat: BENCH, does: ['shake', 'sigh', 'think'] },
+    { at: facing(-6.6, -5.6, LAMP), long: 14, does: ['point', 'think', 'point', 'nod'] },
+    { at: log(2), long: 26, be: 'sit', seat: LOG, work: 'warm', does: ['shake', 'sigh'] },
+  ],
+};
+/** While the village sleeps there is only Nell, her small fire, and the places she goes to look. */
+const ASLEEP: Chore[] = [
+  { at: log(0), long: 34, be: 'sit', seat: LOG, work: 'warm', mood: 'worried', does: ['sigh'] },
+  { at: facing(1.4, 7.8, SOUTH), long: 11, watch: SOUTH, mood: 'worried', does: ['heart', 'up'] },
+  { at: log(0), long: 22, be: 'sit', seat: LOG, work: 'twist', mood: 'sad' },
+  { at: facing(2.4, -8.3, LAMP), long: 9, mood: 'sad', does: ['sigh', 'heart'] },
+];
+
+/** After the supper: which place at the long table is whose, the second (since the flame was lifted) at which they get up, and the chore they go to. One first,
+ * then a father and his daughter, then the others, and the one who counts heads stays a while alone. */
+const SUPPER_ENDS: [Neighbour, Spot, number, number][] = [
+  ['moss', place(1, 15), 66, 0], ['corin', place(1, 7), 70.5, 5], ['posy', place(1, 8), 71.2, 1],
+  ['hale', place(1, 3), 76, 0], ['orla', place(1, 5), 77.4, 0], ['nell', place(0, 6), 79, 1], ['pim', place(1, 12), 80.5, 0], ['linden', place(1, 13), 83, 4], ['thistle', place(1, 9), 104, 1],
+];
+/** Those who come up the south road later, each with a lantern: from which second, and how far to the side of the road's middle. */
+const LATER: [Neighbour, number, number, number][] = [['wenna', 56, 0.5, 1.15], ['bean', 57.6, -0.5, 1.15], ['nib', 60, 0.2, 1.5]];
+const SCENE_ENDS = 63;
+
+const FIST = new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -0.13, 0.02);
+const PASS = 0.85; // metres between two people below which one gives way
+const BODY = 0.3; // metres: how much room a walking villager takes
+
+/**
+ * Everybody who lives in Hearthwick. Nell is there from the start; the others are once the lamp burns and everything has settled. Until then a scene can
+ * bring them home itself: `cast(id)` lends a person to it, and `back(id)` gives them to their day.
+ */
+export class HearthwickFolk {
+  readonly root = new THREE.Group();
+  readonly people = {} as Record<Neighbour, Villager>;
+  private lives = {} as Record<Neighbour, Life>;
+  private readonly ways: Ways;
+  private lent = new Set<string>();
+  private home = false;
+  /** Seconds since the flame was lifted, once people are to be seen; runs on by itself after the scene. */
+  private t = -1;
+  private due: (() => boolean)[] = [];
+  private seen = new Set<Neighbour>();
+
+  constructor(private village: Village | null) {
+    const p = { x: 0, z: 0 };
+    const ways = this.ways = findWays((x, z) => { p.x = x; p.z = z; glide(p, 0, 0, BODY); return Math.hypot(p.x - x, p.z - z) < 0.02; });
+    for (const id of Object.keys(AWAKE) as Neighbour[]) {
+      const chores = this.day(id), first = id === 'nell' ? ASLEEP[0] : chores[0];
+      const who = (this.people[id] = new Villager(PEOPLE[id], first.at.x, first.at.z, first.at.heading));
+      if (id === 'nib') { who.lift = HIGH; who.place(PERCH.x, PERCH.z, PERCH.heading); }
+      who.visible = id === 'nell';
+      this.root.add(who.root);
+      who.lend = (on) => { if (on) this.cast(id); else this.back(id); };
+      this.lives[id] = new Life(who, id === 'nell' ? ASLEEP : chores, ways);
+      if (id === 'nell') { void who.arrive(); this.lives.nell.settle(0); who.aside = new THREE.Vector3(FIRE.x, 0.5, FIRE.z); }
+    }
+    if (!village || village.awake) this.settle();
+    // their models come while the lamp catches, so nobody is late for the walk home
+    else village.on('lit', () => { for (const who of Object.values(this.people)) void who.arrive(); });
+  }
+
+  private day(id: Neighbour) {
+    // the hammer lies across the fist, head forwards, and stays at the anvil when she goes
+    return AWAKE[id]((what, how) => this.carry(id, what, how), { start: () => this.people[id].hold(hammer(), 'handR', FIST), end: () => this.people[id].drop(hammer()) });
+  }
+  private first(id: Neighbour) { return this.day(id)[0]; }
+  private carry(id: Neighbour, what: Thing, how: Carry): Pick<Chore, 'start' | 'end'> {
+    let have: THREE.Object3D | undefined, busy = false;
+    return {
+      start: () => { busy = true; void thing(what).then((o) => { have ??= o; if (busy) this.people[id].carry(have, how); }); },
+      end: () => { busy = false; if (have) this.people[id].drop(have); },
+    };
+  }
+
+  /** Everybody at home and in the middle of something. */
+  private settle() {
+    this.home = true;
+    for (const id of Object.keys(this.people) as Neighbour[]) {
+      const who = this.people[id];
+      if (id === 'nell') this.lives.nell.change(this.day('nell'));
+      who.visible = true;
+      void who.arrive();
+      if (!this.lent.has(id)) this.lives[id].settle();
+    }
+  }
+
+  /** The rest of the evening: people get up from the table one after another, and the last ones come along the road. */
+  private evening(t: number) {
+    this.t = t;
+    for (const [id, seat, at, chore] of SUPPER_ENDS) {
+      const who = this.people[id], life = this.lives[id];
+      if (id === 'nell') life.change(this.day('nell'));
+      life.pause();
+      let sits = false;
+      this.due.push(() => {
+        if (this.lent.has(id)) return this.t > 600;
+        if (!sits && this.t >= SCENE_ENDS) { sits = true; void who.arrive(); if (!this.seen.has(id)) { who.place(seat.x, seat.z, seat.heading); who.be('sit', BENCH); who.mood('glad'); } who.visible = true; }
+        if (this.t < at) return false;
+        who.mood('plain'); life.resume(chore);
+        return true;
+      });
+    }
+    for (const [id, at, side, pace] of LATER) {
+      const who = this.people[id], life = this.lives[id], to = this.first(id).at, from = { x: side, z: 28 };
+      life.pause();
+      let lamp: THREE.Object3D | undefined, climbs = false;
+      const road = [[from.x, from.z], [0.3 + side, 22], [side - 0.4, 17], [side, 10]] as [number, number][], way = [...road, ...this.ways({ x: side, z: 10 }, to).map((p): [number, number] => [p.x, p.z])];
+      void thing('lantern').then((o) => { lamp = o; });
+      this.due.push(() => {
+        if (this.lent.has(id) || this.seen.has(id)) { if (this.lent.has(id) || this.t < 78) return false; life.resume(0); return true; } // they sat at the table in the scene
+        const s = stepOf({ id, way, heading: to.heading, at, pace }, this.t);
+        if (!s.here) return false;
+        if (!climbs) {
+          if (!who.visible) { who.visible = true; void who.arrive(); who.work('lantern'); if (id === 'nib') who.lift = 0; }
+          if (lamp && !lamp.parent) who.carry(lamp, 'hang');
+          who.follow(s);
+          if (!s.arrived) return false;
+          who.work(); if (lamp) who.drop(lamp);
+          climbs = true;
+        }
+        if (id === 'nib' && who.lift < HIGH) { // up the rope to her seat, hand over hand
+          who.work('feed');
+          who.lift = Math.min(HIGH, who.lift + this.step * 0.8);
+          who.pos.y = floorAt(who.pos.x, who.pos.z) + who.lift;
+          return false;
+        }
+        life.resume(0);
+        return true;
+      });
+    }
+  }
+  private step = 0;
+
+  /** Scenes without them hide them all for a while. */
+  show(on: boolean) { this.root.visible = on; }
+  /** Lends somebody to a scene, who moves them from now on. */
+  cast(id: Neighbour) { this.lent.add(id); this.seen.add(id); this.lives[id].pause(); return this.people[id]; }
+  /** Back to their day, from where the scene left them. */
+  back(id: Neighbour) { this.lent.delete(id); if (this.t < 0 || this.home) this.lives[id].resume(); } // at supper they stay until it is their turn to get up
+
+  update(dt: number, hero: THREE.Vector3) {
+    this.step = dt;
+    const now = this.village?.now ?? 1e4;
+    if (!this.home && this.t < 0 && now >= LATER[0][1] - 1) this.evening(now > 1000 ? SCENE_ENDS : now); // a scene that was skipped ends at once
+    if (this.t >= 0 && !this.home) {
+      this.t = now > this.t && now < 1000 ? now : this.t + dt;
+      this.due = this.due.filter((f) => !f());
+      this.home = !this.due.length;
+    }
+    for (const id of Object.keys(this.people) as Neighbour[]) {
+      if (!this.people[id].visible || this.lent.has(id)) continue; // whoever borrows somebody moves them too
+      this.lives[id].update(dt, hero);
+      this.people[id].update(dt, hero);
+    }
+    this.giveWay(dt);
+  }
+  /** Whoever walks steps a little to their right when somebody is in their way, so people pass each other instead of through each other. */
+  private giveWay(dt: number) {
+    const all = Object.entries(this.people) as [Neighbour, Villager][];
+    for (const [id, a] of all) {
+      if (a.arrived || !a.visible || this.lent.has(id)) continue;
+      for (const [, b] of all) {
+        const x = b.pos.x - a.pos.x, z = b.pos.z - a.pos.z, d = Math.hypot(x, z);
+        if (a === b || !b.visible || d > PASS || (x * Math.sin(a.heading) + z * Math.cos(a.heading) < -0.1 && d > PASS / 2)) continue;
+        const go = (1 - d / PASS) * 1.1 * dt;
+        a.pos.x -= Math.cos(a.heading) * go; a.pos.z += Math.sin(a.heading) * go;
+        glide(a.pos, 0, 0, 0.12);
+      }
+    }
+  }
+
+  dispose() { for (const who of Object.values(this.people)) who.dispose(); this.root.removeFromParent(); if (now?.folk === this) now = undefined; }
+}
+
+let now: { world: object; folk: HearthwickFolk } | undefined;
+/** The people of the village that stands now, the same ones for every quest, shop and scene. */
+export function folkOf(world: { village: Village | null }): HearthwickFolk {
+  if (now?.world !== world) { now?.folk.dispose(); now = { world, folk: new HearthwickFolk(world.village) }; }
+  return now.folk;
+}
