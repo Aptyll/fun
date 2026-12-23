@@ -13,7 +13,9 @@ import type { CombatFx } from '../world/combatfx';
 import { ringTheBell } from './bell';
 import { oneMoreFlight } from './flight';
 import { sendTheLight } from './glass';
+import { giveGains } from './gains';
 import { type Goal, goalOf } from './goals';
+import { hasHearthwick, theGreatLamp, theRoadHome } from './hearthwick';
 import { QuestLog } from './log';
 import type { Parts } from './parts';
 import { lightTheRoad } from './road';
@@ -40,10 +42,12 @@ export interface Errand {
   show?(on: boolean): void;
   /** Models still on their way. */
   parts?: Parts;
+  /** True during a moment that nothing on screen should talk over. */
+  readonly quiet?: boolean;
   update(dt: number, t: number): void; dispose(): void }
 
 /** Quests by map id. Each one sets itself up from saved progress every time the hero arrives. */
-const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [lightTheRoad, leaveTraces], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight], hearthwick: [peopleLive, keepShop] };
+const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [(here) => (hasHearthwick() ? theRoadHome : lightTheRoad)(here), leaveTraces], hearthwick: [peopleLive, theGreatLamp, keepShop], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight] };
 
 /** The friendly side of a map: who is there, what they say and what they ask for. */
 export class Quests {
@@ -55,6 +59,7 @@ export class Quests {
 
   constructor(private pipe: Pipeline, private fx: THREE.Scene, private hero: Hero, private fight: Combat, private combat: CombatFx, input: Input, view: HTMLCanvasElement, camera: THREE.Camera, private shop: Shop) {
     keepVillages(this.log);
+    giveGains(hero.stats, this.log);
     this.talk = new Talk(input, view, camera, hero);
   }
 
@@ -88,7 +93,10 @@ export class Quests {
   show(on: boolean) { for (const e of this.errands) if (e.show) e.show(on); else for (const f of e.folk) (f as Folk).show(on); }
 
   /** What to do next here, for the line on screen. */
-  get goal(): Goal | null { return goalOf(this.map, this.log); }
+  get goal(): Goal | null { return this.errands.some((e) => e.quiet) ? null : goalOf(this.map, this.log); }
+
+  /** Where that is on this map, for a mark on a map of the land. Null while the guide is silent. */
+  get mark(): { x: number; z: number } | null { const t = this.sparks?.target; return this.goal && t && (t.x || t.z) ? { x: t.x, z: t.z } : null; }
 
   update(dt: number, t: number) { for (const e of this.errands) e.update(dt, t); }
 }

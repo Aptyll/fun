@@ -245,6 +245,9 @@ export class Villager {
     const [comes, waits] = this.def.height < who.def.height ? [this, who] : [who, this];
     waits.turnTowards(comes.pos); comes.held!.comes = true;
   }
+  private grasp = { L: { at: new THREE.Vector3(), k: 0, on: false }, R: { at: new THREE.Vector3(), k: 0, on: false } };
+  /** Reaches for a place in the world with one hand, or stops reaching. Call it again as the place moves. */
+  touch(hand: 'L' | 'R', at: THREE.Vector3 | null) { const g = this.grasp[hand]; g.on = !!at; if (at) g.at.copy(at); }
   /** Lets go. */
   release() { const h = this.held; if (!h || !h.to) return; h.to = 0; h.who.release(); }
   /** How far apart two people stand to hold each other. */
@@ -570,7 +573,10 @@ export class Villager {
 
   private hug(p: Pose, dt: number) {
     const h = this.held, b = this.body!;
-    if (!h) { b.reach.L.share = b.reach.R.share = 0; return; }
+    if (!h) {
+      for (const n of ['L', 'R'] as const) { const g = this.grasp[n]; g.k = clamp(g.k + (g.on ? dt : -dt) / 0.45, 0, 1); b.reach[n].share = soft(g.k); b.reach[n].to.copy(g.at); }
+      return;
+    }
     if (h.to && !(h.near ||= hypot(h.who.pos.x - this.pos.x, h.who.pos.z - this.pos.z) < Villager.closeness(this, h.who) + 0.07)) {
       if (h.low) this.lay(p, OPEN, soft((h.open = min(1, (h.open ?? 0) + dt / 0.5))));
       return;

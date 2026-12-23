@@ -77,7 +77,7 @@ export interface MapDef {
   /** Bridges to other lands, to cross on foot, by the id of the land each leads to. That land needs one back. Each also needs its `deck` in the layout's `ledges`, and a path to it. */
   roads?: Record<string, Causeway>;
   /** A doorway the map's boss leaves standing (src/boss/index.ts), and its heading. Once the boss is freed it leads on too. */
-  gate?: { x: number; z: number; heading: number };
+  gate?: { x: number; z: number; heading: number; /** Id of the land behind it, entered on foot. Without one it opens the travel map. */ to?: string };
   /** Lamp posts. The first three lights also glow in the mist. */
   lamps: Lamp[];
   /** How far the light hangs from the foot of a lamp or lantern, sideways and up. Left out, it fits the iron lamp in the machines kit. */
