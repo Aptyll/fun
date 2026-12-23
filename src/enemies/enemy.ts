@@ -131,9 +131,9 @@ export abstract class Enemy implements Fighter {
   channel(seconds: number) { this.go('channel'); this.trance = seconds; }
   private trance = 0;
   /** Light in its eyes: for so many seconds it moves slowly and starts no attack. One already begun goes on, so its warning stays true. */
-  dazzle(seconds: number) { if (!this.health.dead) this.blind = Math.max(this.blind, seconds * (this.elite ? 0.5 : 1)); }
-  get dazzled() { return this.blind > 0; }
-  private blind = 0;
+  dazzle(seconds: number) { if (!this.health.dead) this.dazed = Math.max(this.dazed, seconds * (this.elite ? 0.5 : 1)); }
+  get dazzled() { return this.dazed > 0; }
+  private dazed = 0;
   /** For so many seconds it goes for a place instead of the hero. */
   lure(at: THREE.Vector3, seconds: number) { if (this.hunting && !this.attacking && !this.warning) this.bait = { at, left: seconds }; }
   private bait: { at: THREE.Vector3; left: number } | null = null;
@@ -209,9 +209,9 @@ export abstract class Enemy implements Fighter {
     body.outlined = damp(body.outlined, this.hunting ? 1 : 0, 6, dt); // a sleeper keeps its disguise
     if (this.health.dead) { this.gone ||= body.scatter(dt, floorAt); return; }
     const real = dt;
-    this.blind = Math.max(0, this.blind - dt);
+    this.dazed = Math.max(0, this.dazed - dt);
     if (this.bait && (this.bait.left -= dt) <= 0 && !this.attacking && !this.warning) this.bait = null;
-    if (this.blind > 0 && this.hunting && !this.attacking && !this.warning && !this.reeling) dt *= DAZED; // it lives more slowly, but is pushed about as ever
+    if (this.dazed > 0 && this.hunting && !this.attacking && !this.warning && !this.reeling) dt *= DAZED; // it lives more slowly, but is pushed about as ever
     this.age += dt;
     if (this.delay > 0 && (this.delay -= dt) <= 0) { this.delay = 0; if (this.asleep) { this.arena.fight.add(this); this.go('wake'); } }
     this.want.set(0, 0, 0); this.pace = 0; this.face = null;
