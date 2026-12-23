@@ -2,11 +2,12 @@
  * Published models carry small copies of their textures so that play can start early. This fetches the full ones and swaps them in while the
  * hero is already walking, a few at a time, whatever covers most of the screen first. Runs of `npm run dev` load full textures straight away.
  */
+import { CLASS } from '../classes/classes';
 import * as THREE from 'three';
 
 interface Job { texture: THREE.Texture; url: string; rank: number; small: unknown; tries: number }
 
-const KITS = ['hero', 'paving', 'stone', 'trees', 'cliffs', 'machines'], LAST = ['canyon'];
+const KITS = [CLASS.model, 'paving', 'stone', 'trees', 'cliffs', 'machines'], LAST = ['canyon'];
 const AT_ONCE = 2, PAUSE = 90; // the pause spreads uploads out, so no single frame has to take two
 const queue: Job[] = [], done = new Set<Job>();
 let going = false, busy = 0, idle: (() => void)[] = [];

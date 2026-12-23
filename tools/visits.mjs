@@ -5,11 +5,11 @@ const blind = () => { for (const P of [WebGL2RenderingContext.prototype]) for (c
 export async function visits({ browser, serve, check, must }) {
   const server = await serve(0), context = await browser.newContext({ viewport: { width: 320, height: 180 } }), errors = [];
   await context.addInitScript(blind);
-  const visit = async () => {
+  const visit = async (more = '') => {
     const page = await context.newPage();
     page.setDefaultTimeout(90000);
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}/?play&debug`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/?play&debug${more}`);
     await page.waitForFunction(() => window.fun && document.querySelector('#veil')?.classList.contains('gone'), null, { timeout: 90000 });
     return page;
   };
@@ -48,6 +48,20 @@ export async function visits({ browser, serve, check, must }) {
     await second.waitForSelector('[data-screen="elsewhere"]', { timeout: 60000 });
     await first.waitForFunction(() => window.fun?.loot && document.querySelector('#veil')?.classList.contains('gone'), null, { timeout: 90000 });
     must((await owned(first)).embers === had.embers + 100, 'Going back to the first tab lost what was earned in the second');
+  });
+  await check('another hero starts with nothing, and both keep their own progress', async () => {
+    const mine = await owned(first), before = await stored(first);
+    await first.close({ runBeforeUnload: false });
+    const other = await visit('&class=wayfinder'), theirs = await owned(other);
+    must(!theirs.items.length && !theirs.embers, `The other hero began with ${theirs.items.length} items and ${theirs.embers} embers`);
+    await other.evaluate(() => { fun.loot.gear.gain(3); fun.hero.forms.learn(150); fun.quests.log.of('road').found.push(0); fun.quests.log.save(); });
+    must(await stored(other) === before, 'Playing the other hero changed the first one\'s gear');
+    await other.close({ runBeforeUnload: false });
+    const again = await visit('&class=wayfinder');
+    must((await owned(again)).embers === 3 && await again.evaluate(() => fun.hero.forms.spare === 1 && fun.quests.log.of('road').found.length === 1), 'The other hero\'s progress was not kept');
+    await again.close({ runBeforeUnload: false });
+    const back = await visit(), now = await owned(back);
+    must(JSON.stringify(now) === JSON.stringify(mine) && await back.evaluate(() => !fun.quests.log.of('road').found.length), 'The first hero did not come back as they were');
   });
   await check('no errors over several visits', () => must(!errors.length, [...new Set(errors)].slice(0, 5).join('\n          ')));
   await context.close();

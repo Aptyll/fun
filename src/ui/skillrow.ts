@@ -4,6 +4,7 @@ import { glyphOf, onButtons } from '../input/hints';
 import type { Family } from '../input/pad';
 import { keyName, keys } from '../input/bindings';
 import type { Action, Input } from '../input/input';
+import type { Role } from '../hero/forms';
 import type { Move } from '../hero/moves';
 import { hudScale, onHudScale } from './scale';
 
@@ -13,7 +14,7 @@ const CSS = `
 #skills { position: fixed; left: 50%; bottom: 18px; display: flex; pointer-events: none; filter: drop-shadow(0 2px 4px #0009); }
 @media (max-width: 620px) { #skills { transform: translateX(-50%); bottom: 54px; margin-left: 0 !important; } }`;
 
-export interface Slot { move: Move }
+export interface Slot { move: Move; role: Role }
 
 /** Key names that fit the marker: "Left click" becomes "LC". */
 const short = (name: string) => (name.length < 4 ? name : name.includes(' ') ? name.split(' ').map((w) => w[0]).join('') : name.slice(0, 3));
@@ -78,7 +79,7 @@ export class SkillRow {
     }
   }
 
-  private draw(g: CanvasRenderingContext2D, { move }: Slot, name: string | undefined, r: number, flash: number) {
+  private draw(g: CanvasRenderingContext2D, { role }: Slot, name: string | undefined, r: number, flash: number) {
     const m = S / 2, diamond = (i: number) => { g.beginPath(); g.moveTo(m, i); g.lineTo(S - i, m); g.lineTo(m, S - i); g.lineTo(i, m); g.closePath(); };
     g.clearRect(0, 0, S, S);
     diamond(0); g.fillStyle = '#1a1119'; g.fill();
@@ -96,10 +97,10 @@ export class SkillRow {
     g.strokeStyle = r < 1 ? '#c79a7a' : '#fff0d2'; g.lineWidth = 1.9; g.lineCap = g.lineJoin = 'round';
     g.beginPath();
     const y = m - 2.5;
-    if (move === 'whirl') { g.arc(m, y, 4.6, 0.5, 5.6); g.moveTo(m + 5.4, y - 5.4); g.lineTo(m + 3.6, y - 2.6); g.lineTo(m + 0.6, y - 4); }
-    else if (move === 'leap') { g.moveTo(m, y - 5.5); g.lineTo(m, y + 3.5); g.moveTo(m - 3.6, y); g.lineTo(m, y + 3.8); g.lineTo(m + 3.6, y); }
-    else if (move === 'guard') { g.moveTo(m, y - 5.4); g.lineTo(m + 4.6, y - 3.4); g.quadraticCurveTo(m + 4.6, y + 2.6, m, y + 5.2); g.quadraticCurveTo(m - 4.6, y + 2.6, m - 4.6, y - 3.4); g.closePath(); }
-    else if (move === 'star') { for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, d = i % 2 ? 1.5 : 4.6; g.lineTo(m + 1.6 + Math.sin(a) * d, y + 1.6 - Math.cos(a) * d); } g.closePath(); g.moveTo(m - 5.4, y - 5.4); g.lineTo(m - 2.2, y - 2.2); }
+    if (role === 'around') { g.arc(m, y, 4.6, 0.5, 5.6); g.moveTo(m + 5.4, y - 5.4); g.lineTo(m + 3.6, y - 2.6); g.lineTo(m + 0.6, y - 4); }
+    else if (role === 'arrive') { g.moveTo(m, y - 5.5); g.lineTo(m, y + 3.5); g.moveTo(m - 3.6, y); g.lineTo(m, y + 3.8); g.lineTo(m + 3.6, y); }
+    else if (role === 'guard') { g.moveTo(m, y - 5.4); g.lineTo(m + 4.6, y - 3.4); g.quadraticCurveTo(m + 4.6, y + 2.6, m, y + 5.2); g.quadraticCurveTo(m - 4.6, y + 2.6, m - 4.6, y - 3.4); g.closePath(); }
+    else if (role === 'call') { for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, d = i % 2 ? 1.5 : 4.6; g.lineTo(m + 1.6 + Math.sin(a) * d, y + 1.6 - Math.cos(a) * d); } g.closePath(); g.moveTo(m - 5.4, y - 5.4); g.lineTo(m - 2.2, y - 2.2); }
     else { g.arc(m - 1, y + 5, 7.5, -2.5, -0.64); g.moveTo(m - 4.5, y + 3); g.arc(m - 1, y + 5.4, 4, -2.5, -0.64); }
     g.stroke();
     if (name) { g.fillStyle = r < 1 ? '#c79a7a' : '#fff0d2'; g.font = '600 7.5px Georgia, serif'; g.textAlign = 'center'; g.fillText(name, m, S - 6.6); }
