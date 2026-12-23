@@ -20,7 +20,7 @@ Shift stands still, so left click attacks toward the mouse. Right click spins, 1
 Health comes back a little with each enemy beaten, and slowly after six seconds without being hurt. At zero the hero falls, then rises where they entered the map.
 To try the light and weather, add `?debug` to the address: U hurries on to the next time of day, Y changes the weather (rain, gusts, fog, then back to normal).
 
-Stand on the glowing teleporter to open the travel map, and choose any place you have reached or the next one along the road. Add `?map=bellfrost` or `?map=moonwater` to the address to start there.
+Stand on the glowing teleporter to open the travel map, where the next place is already picked: one press travels. You can also choose any place you have reached. There is a second portal at the far end of each map, and none is ever locked. Add `?map=bellfrost` or `?map=moonwater` to the address to start there.
 
 Add `?fx` to the address for the combat effects preview: practice targets that break and drop loot. It plays itself until you take over
 (5 drops one of each rarity). `node tools/fx.mjs` renders each effect moment by moment.
@@ -90,6 +90,7 @@ Add `?fx` to the address for the combat effects preview: practice targets that b
 | `src/items/art.ts` | Item art by kind and rarity, such as `greatsword-rare`: icon address, blade for the hero's hand, model lying on the ground |
 | `src/ui/screens.ts`, `theme.css` | Opening, closing and pausing for anything that covers the world, and its look. `docs/MENUS.md` has the markup |
 | `src/ui/atlas.ts`, `src/game/journey.ts` | The travel map a teleporter opens, and which places have been reached |
+| `src/world/way.ts` | The second portal, at the far end of a map |
 | `src/ui/title.ts`, `pause.ts`, `options.ts`, `credits.ts` | The title over the living world, the pause menu, settings and credits. The name is in `src/game/name.ts`; `?play` skips the title |
 | `src/game/settings.ts` | What the player chose, such as picture quality, remembered in the browser |
 | `src/ui/loading.ts` | The loading screen: progress by bytes, and what it says when something fails |
@@ -156,6 +157,7 @@ Copy the shape of `src/maps/bellfrost/` and add the map to the list in `src/maps
   (for example `snow`) and to the ground, `skin.own` loads kits only this map uses, `skin.textures` loads its data textures.
 - `build`: scenery. `air`: glow drawn after the mist. `live`: runs every frame.
 - `pools`: places without a sun pool are in deep shade. `fires`, `lanterns` and `glowPools` add warm or coloured light. Add viewpoints for the map in `tools/shots.mjs`.
+- `way`: a second portal at the far end, always open, so nobody has to walk back. Keep it easy to see from the road and out of any boss's reach. Only the last map leaves it out.
 - The travel map needs an island: add the place to `VIEWS` in `tools/atlas/render.mjs`, `ISLANDS` in `tools/atlas/paint.py` and `SPOTS` in `src/ui/atlas.ts`.
 
 ## Music

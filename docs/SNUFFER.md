@@ -39,4 +39,5 @@ It also works on a later visit, and puts the open lamp in place at once.
 
 ## A boss for another map
 Extend `Boss` (`src/boss/boss.ts`: parts, warnings, timed blows, rings, health bar) and `Puppet` (`src/boss/puppet.ts`: moving parts, limbs that reach),
-then add a line to `POSTS` in `src/boss/index.ts`.
+then add a line to `POSTS` in `src/boss/index.ts`. A boss never holds up the
+journey: keep the map's far-end portal (`way` in its `index.ts`) outside the arena and outside the distance at which the boss wakes.
