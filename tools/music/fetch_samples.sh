@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Downloads the recorded instruments the music is played with (about 420 MB, kept outside the repository).
-#   VSCO 2 Community Edition strings and horn, tiny-orchestra winds, harp and basses: CC0
+#   VSCO 2 Community Edition strings, brass and drums, tiny-orchestra winds, harp, basses, trumpet and percussion: CC0
 #   Salamander Grand Piano by Alexander Holm: CC BY 3.0
 #   MuseScore_General soundfont (guitar, celesta), from the Debian/Ubuntu package: MIT
 set -euo pipefail
