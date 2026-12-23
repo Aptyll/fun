@@ -28,7 +28,7 @@ import { setupLoot } from './loot';
 import { BossFights } from './boss';
 import { scoreBoss } from './boss/score';
 import { type Find, Props } from './props/props';
-import { read, write } from './game/save';
+import { read, takeTurn, write } from './game/save';
 import { found } from './props/found';
 import { Fall } from './game/fall';
 import { onSetting } from './game/settings';
@@ -43,6 +43,7 @@ import { HealthBar } from './ui/healthbar';
 import { SkillRow } from './ui/skillrow';
 import * as loading from './ui/loading';
 import { pauseMenu } from './ui/pause';
+import { elsewhere } from './ui/elsewhere';
 import { back, busy, onMenuKey, onScreens, paused } from './ui/screens';
 import { Title, type View } from './ui/title';
 
@@ -127,6 +128,7 @@ function aim() {
 }
 
 async function start() {
+  if (keep) takeTurn(elsewhere); // before anything reads its progress
   const fx = new THREE.Scene();
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
   const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
@@ -151,11 +153,11 @@ async function start() {
   quality.hold(CHOICES.high); // the test viewpoints always show the best
   const find = (f: Find) => { loot.loot.drop(f.to, { chance: f.chance, best: f.best, from: f.from, exact: true }); }; // what breakables and chests let go
   if (keep) { const ids = read('found'); if (Array.isArray(ids)) found.fill(ids.filter((id) => typeof id === 'string')); found.keep = (all) => write('found', all); }
-  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, propSounds) : null);
+  const furnish = async () => (world.map.props ? new Props(world.map.props, world.map.id, await loadAssets(world.map.skin), pipe, world.solid, world.glow, fight, combat, find, (best) => loot.loot.owe(best.map((b) => ({ best: b }))), propSounds) : null);
   let props = await furnish();
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings);
   if (!previewFx) await enemies.enter(world.map.encounters);
-  const boss = new BossFights({ A, scene, hero, fight, fx: combat, warnings, reward: (from, at, rarity) => loot.loot.drop(at, { rarity, from, level: 3, exact: true }), opened: () => props?.unseal('gatewarden'), warm: () => pipe.warm(scene, fx, camera) });
+  const boss = new BossFights({ A, scene, hero, fight, fx: combat, warnings, owe: (rarities) => loot.loot.owe(rarities.map((rarity) => ({ rarity, level: 3 }))), opened: () => props?.unseal('gatewarden'), warm: () => pipe.warm(scene, fx, camera) });
   if (!previewFx) boss.enter(world.map.id);
 
   // --- input: every device reports to `input`, and the game reads from it
@@ -354,6 +356,7 @@ async function start() {
   if (preview) hint.textContent = 'Plays by itself. Take over any time: right click attacks, 5 drops one of each rarity, WASD or click to walk.';
   /** Runs once the player has control. Anything that greets a new game belongs here, not at load time. */
   const begin = () => {
+    loot.loot.resume();
     onMenuKey(() => { if (!travelling) pauseMenu(input); });
     setTimeout(() => { hint.style.opacity = '0'; }, 20000);
   };

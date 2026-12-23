@@ -19,6 +19,8 @@ export interface Item {
   power?: PowerId;
   /** Times it was strengthened with embers. */
   temper: number;
+  /** Properties this version of the game does not know. They do nothing, but stay with the item for a version that does. */
+  unknown?: { power?: string; extra?: [string, number][] };
 }
 
 interface KindInfo { slot: Slot; noun: string; about: string; weight: number; main: Stat[]; fixed?: Bonus }
@@ -121,13 +123,16 @@ export function makeItem(level: number, rarity: Rarity, slot?: Slot, r: () => nu
   return { id: newId(), kind, rarity, level: Math.max(1, Math.round(level)), roll: r(), extra, power: T.power ? fits[Math.floor(r() * fits.length)] : undefined, temper: 0 };
 }
 
-/** Rebuilds an item from saved data, or gives null when it makes no sense (older version, damaged save). */
+/** Rebuilds an item from saved data, or gives null when it makes no sense (a kind this version does not know, or a damaged save). */
 export function revive(o: unknown): Item | null {
   if (typeof o !== 'object' || !o) return null;
   const i = o as Partial<Item>, unit = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1;
   if (typeof i.id !== 'string' || !i.kind || !Object.hasOwn(KINDS, i.kind) || !i.rarity || !RARITIES.includes(i.rarity) || !unit(i.roll) || !Array.isArray(i.extra)) return null;
-  if (!i.extra.every((e) => Array.isArray(e) && Object.hasOwn(STATS, e[0]) && unit(e[1]))) return null;
-  const power = i.power && Object.hasOwn(POWERS, i.power) && POWERS[i.power].slot === KINDS[i.kind].slot ? i.power : undefined;
+  const all = [...i.extra, ...(Array.isArray(i.unknown?.extra) ? i.unknown.extra : [])] as [string, number][], known = (s: string): s is Stat => Object.hasOwn(STATS, s);
+  if (!all.every((e) => Array.isArray(e) && typeof e[0] === 'string' && unit(e[1]))) return null;
+  const extra = all.filter((e): e is [Stat, number] => known(e[0])), strange = all.filter((e) => !known(e[0]));
+  const wish = i.power ?? i.unknown?.power, works = typeof wish === 'string' && Object.hasOwn(POWERS, wish) && POWERS[wish as PowerId].slot === KINDS[i.kind].slot;
+  const unknown = { ...(wish && !works && { power: wish }), ...(strange.length && { extra: strange }) };
   const whole = (n: unknown, low: number, high: number) => Math.min(high, Math.max(low, Math.round(Number(n)) || low));
-  return { id: i.id, kind: i.kind, rarity: i.rarity, level: whole(i.level, 1, 99), roll: i.roll, extra: i.extra.map(([s, v]) => [s, v]), power, temper: whole(i.temper, 0, MAX_TEMPER) };
+  return { id: i.id, kind: i.kind, rarity: i.rarity, level: whole(i.level, 1, 99), roll: i.roll, extra: extra.map(([s, v]) => [s, v]), power: works ? wish as PowerId : undefined, temper: whole(i.temper, 0, MAX_TEMPER), ...(Object.keys(unknown).length && { unknown }) };
 }

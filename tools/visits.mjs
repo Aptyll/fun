@@ -1,0 +1,54 @@
+// Real visits one after another: closing the page in the middle of a fight, coming back, and a second tab. Part of tools/check.mjs.
+// Nothing is drawn, so the game runs at full speed even without a graphics card.
+const blind = () => { for (const P of [WebGL2RenderingContext.prototype]) for (const k of Object.keys(P)) if (/^(draw(Arrays|Elements|RangeElements)|multiDraw|clear$|blitFramebuffer)/.test(k)) P[k] = () => {}; };
+
+export async function visits({ browser, serve, check, must }) {
+  const server = await serve(0), context = await browser.newContext({ viewport: { width: 320, height: 180 } }), errors = [];
+  await context.addInitScript(blind);
+  const visit = async () => {
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`http://127.0.0.1:${server.address().port}/?play&debug`);
+    await page.waitForFunction(() => window.fun && document.querySelector('#veil')?.classList.contains('gone'), null, { timeout: 90000 });
+    return page;
+  };
+  /** Everything the player owns, as ids and numbers. Plain finds left on the ground do not count: nobody misses them. */
+  const owned = (page) => page.evaluate(() => { const { worn, bag, ground, embers } = fun.loot.gear; return { items: [...Object.values(worn), ...bag, ...ground.filter((i) => i.rarity !== 'common')].map((i) => i.id).sort(), embers }; });
+  const stored = (page) => page.evaluate(() => localStorage.getItem('fun.save.gear'));
+  let first, had;
+  await check('closing in the middle of a fight loses nothing', async () => {
+    first = await visit();
+    await first.evaluate(() => {
+      const { loot, fight, hero } = fun, far = (d) => hero.pos.clone().setX(hero.pos.x + d);
+      for (const slot of ['blade', 'cloak', 'mail', 'keepsake', 'mail']) loot.gear.take(loot.loot.drop(far(6), { slot, rarity: 'rare' }));
+      loot.gear.gain(11);
+      loot.loot.owe([{ rarity: 'legendary' }, { rarity: 'rare' }]); // a chest is just opening
+      const foe = [...fight.fighters].find((f) => f.side === 'enemy');
+      if (foe) fight.strike(foe, { from: hero, damage: 1e6, kind: 'test' }); // drops the moment before the end
+      fight.strike(hero, { from: null, damage: 60, kind: 'test' });
+    });
+    had = await owned(first);
+    must(had.items.length >= 7, `The test set up only ${had.items.length} items`);
+    await first.close({ runBeforeUnload: false });
+    first = await visit();
+    const now = await owned(first), lost = had.items.filter((i) => !now.items.includes(i)), extra = now.items.length - new Set(now.items).size;
+    must(!lost.length && !extra && now.embers === had.embers, `${lost.length} of ${had.items.length} items lost, ${extra} doubled, embers ${had.embers} then ${now.embers}`);
+    must(await first.evaluate(() => !fun.hero.health.dead && fun.hero.health.ratio === 1), 'The hero did not start healthy');
+    return `${had.items.length} items`;
+  });
+  await check('a second tab takes over, and the first can no longer overwrite it', async () => {
+    const second = await visit();
+    await first.waitForSelector('[data-screen="elsewhere"]', { timeout: 20000 });
+    await second.evaluate(() => fun.loot.gear.gain(100));
+    const good = await stored(second);
+    await first.evaluate(() => { fun.loot.gear.gain(1); fun.quests.log.save(); dispatchEvent(new Event('pagehide')); });
+    must(await stored(second) === good, 'The older tab wrote over newer progress');
+    await first.click('[data-screen="elsewhere"] button');
+    await second.waitForSelector('[data-screen="elsewhere"]', { timeout: 60000 });
+    await first.waitForFunction(() => window.fun?.loot && document.querySelector('#veil')?.classList.contains('gone'), null, { timeout: 90000 });
+    must((await owned(first)).embers === had.embers + 100, 'Going back to the first tab lost what was earned in the second');
+  });
+  await check('no errors over several visits', () => must(!errors.length, [...new Set(errors)].slice(0, 5).join('\n          ')));
+  await context.close();
+  server.close();
+}

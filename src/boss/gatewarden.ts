@@ -24,7 +24,7 @@ const PIER = ['stoneBack', 'stoneChest', 'stoneShoulder', 'stoneThigh']; // bott
 
 /** What the fight needs from the game around it. */
 export interface Stage { A: Assets; scene: THREE.Scene; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
-  /** Throws one reward from the machine to the ground. */ reward: (from: THREE.Vector3, at: THREE.Vector3, rarity: Rarity) => unknown;
+  /** Makes and stores all rewards at once, and gives one throw to the ground for each. */ owe: (rarities: Rarity[]) => ((from: THREE.Vector3, at: THREE.Vector3) => void)[];
   /** The way is free: now, or already when the hero comes back. */ opened: () => void;
   /** Prepares shaders for whatever just joined the scene. */ warm: () => Promise<void> }
 
@@ -367,7 +367,7 @@ export class Gatewarden implements Fighter {
 
   /** Beaten. The pink goes out, a gold light comes on, and it sets its gate down over the road. */
   private soften() {
-    const { fx, reward } = this.s;
+    const { fx, owe } = this.s;
     this.calmDown();
     this.state = 'calm';
     this.vel.set(0, 0, 0); this.shake = 1;
@@ -379,12 +379,13 @@ export class Gatewarden implements Fighter {
     this.play('soften', {}, 0.1);
     this.after(1.4, () => this.bar.say(LINES.calm, this.time, 3));
     const drops: Rarity[] = ['legendary', 'rare', 'rare', 'magic', 'magic', 'common'];
-    drops.forEach((rarity, i) => this.after(2.3 + i * 0.16, () => {
+    const throws = owe(drops); // stored together with the victory, so closing the game now costs neither and gives neither twice
+    found.add(FREED);
+    drops.forEach((_, i) => this.after(2.3 + i * 0.16, () => {
       const a = this.heading + (i - (drops.length - 1) / 2) * 0.34, d = 3.0 + (i % 2) * 1.1, at = V(this.pos.x + Math.sin(a) * d, 0, this.pos.z + Math.cos(a) * d);
       const off = Math.hypot(at.x - arena.x, at.z - arena.z);
       if (off > arena.r - 0.5) at.set(arena.x + ((at.x - arena.x) / off) * (arena.r - 0.5), 0, arena.z + ((at.z - arena.z) / off) * (arena.r - 0.5));
-      if (i === 0) found.add(FREED); // not before the rewards are out
-      reward(this.body.point('torso', 0, 0.6, 1.1), at.setY(floorAt(at.x, at.z) + 0.05), rarity);
+      throws[i](this.body.point('torso', 0, 0.6, 1.1), at.setY(floorAt(at.x, at.z) + 0.05));
     }));
     this.after(3.2, () => { this.spot = this.rested; });
     let t = 3.6;

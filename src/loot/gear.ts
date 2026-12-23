@@ -1,6 +1,6 @@
-import { read, write } from '../game/save';
+import { read, whenLeaving, write } from '../game/save';
 import type { Stats } from '../game/stats';
-import { bonus, KINDS, MAX_TEMPER, meltValue, revive, SLOTS, slotOf, temperCost, type Item, type Slot } from './items';
+import { bonus, MAX_TEMPER, meltValue, revive, SLOTS, slotOf, temperCost, type Item, type Slot } from './items';
 
 export const BAG = 18;
 
@@ -8,6 +8,10 @@ export const BAG = 18;
 export class Gear {
   worn: Partial<Record<Slot, Item>> = {};
   bag: Item[] = [];
+  /** Dropped or promised, and not picked up yet. Stored too, so closing the game never costs a find. */
+  ground: Item[] = [];
+  /** Items this version does not know or has no room for. Kept for a visit that does. */
+  private aside: unknown[] = [];
   /** From melted gear; spent to strengthen what is worn. */
   embers = 0;
   /** Luck that builds up: foes beaten since something dropped, and drops since a rare one. */
@@ -19,20 +23,26 @@ export class Gear {
   private watchers: (() => void)[] = [];
 
   /** `keep` false plays without reading or changing what is stored. */
-  constructor(private stats: Stats, private keep = true) { if (keep) this.load(); this.changed(false); }
+  constructor(private stats: Stats, private keep = true) { if (keep) { this.load(); whenLeaving(() => this.save()); } this.changed(false); }
 
   watch(run: () => void) { this.watchers.push(run); }
 
   /** Takes an item in: worn at once if that place is empty, otherwise into the bag. Tells what happened. */
   take(item: Item): 'worn' | 'bag' | 'full' {
     const slot = slotOf(item);
+    if (this.worn[slot] && this.bag.length >= BAG) return 'full';
+    this.ground = this.ground.filter((i) => i !== item);
     if (!this.worn[slot]) { this.worn[slot] = item; this.changed(); return 'worn'; }
-    if (this.bag.length >= BAG) return 'full';
     this.bag.push(item);
     this.fresh.add(item.id);
     this.changed();
     return 'bag';
   }
+
+  /** Something now lies on the ground, or is about to. */
+  lay(item: Item) { if (!this.ground.includes(item)) { this.ground.push(item); this.save(); } }
+  /** It is gone from there. */
+  lift(item: Item) { if (this.ground.includes(item)) { this.ground = this.ground.filter((i) => i !== item); this.save(); } }
 
   /** Wears an item from the bag; what was worn goes back to the same place in it. */
   wear(item: Item) {
@@ -67,7 +77,7 @@ export class Gear {
 
   /** Back to nothing, for a new game. */
   reset() {
-    this.worn = {}; this.bag = []; this.embers = this.sinceDrop = this.sinceRare = 0; this.known = false;
+    this.worn = {}; this.bag = []; this.ground = []; this.aside = []; this.embers = this.sinceDrop = this.sinceRare = 0; this.known = false;
     this.fresh.clear();
     this.changed();
   }
@@ -80,15 +90,29 @@ export class Gear {
   }
 
   save() {
-    const { worn, bag, embers, sinceDrop, sinceRare, known } = this;
-    if (this.keep) write('gear', { version: 1, worn, bag, embers, sinceDrop, sinceRare, known });
+    const { worn, bag, ground, aside, embers, sinceDrop, sinceRare, known } = this;
+    if (this.keep) write('gear', { version: 1, worn, bag, ground, aside, embers, sinceDrop, sinceRare, known });
   }
 
   private load() {
-    const o = read('gear') as Record<string, unknown> | null, count = (n: unknown) => Math.max(0, Math.floor(Number(n)) || 0);
-    if (!o || typeof o !== 'object') return;
-    for (const s of SLOTS) { const i = revive((o.worn as Record<string, unknown> | undefined)?.[s]); if (i && KINDS[i.kind].slot === s) this.worn[s] = i; }
-    this.bag = (Array.isArray(o.bag) ? o.bag : []).map(revive).filter((i): i is Item => !!i).slice(0, BAG);
+    const o = read('gear', [(o) => o]) as Record<string, unknown> | null, count = (n: unknown) => Math.max(0, Math.floor(Number(n)) || 0);
+    if (!o || Array.isArray(o)) return;
+    const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []), ids = new Set<string>();
+    /** Each item once, wherever it is listed. What makes no sense here is set aside if it could be an item at all. */
+    const known = (x: unknown): Item | null => {
+      const id = (x as Item | null)?.id, i = revive(x);
+      if (typeof id !== 'string' || ids.has(id)) return null;
+      ids.add(id);
+      if (!i) this.aside.push(x);
+      return i;
+    };
+    const worn = (o.worn ?? {}) as Record<string, unknown>, loose: Item[] = [];
+    for (const s of SLOTS) { const i = known(worn[s]); if (i && slotOf(i) === s) this.worn[s] = i; else if (i) loose.push(i); }
+    const stow = (i: Item | null) => { if (i) (this.bag.length < BAG ? this.bag : this.aside).push(i); };
+    list(o.bag).forEach((x) => stow(known(x)));
+    loose.forEach(stow);
+    list(o.aside).forEach((x) => stow(known(x)));
+    this.ground = list(o.ground).map(known).filter((i): i is Item => !!i);
     this.embers = count(o.embers); this.sinceDrop = count(o.sinceDrop); this.sinceRare = count(o.sinceRare); this.known = o.known === true;
   }
 }
