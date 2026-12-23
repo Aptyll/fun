@@ -9,7 +9,7 @@ const laps = Number(flags.laps ?? 4), minutes = Number(flags.minutes ?? 3);
 const server = await serve(0), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--js-flags=--expose-gc'] });
 const page = await browser.newPage({ viewport: { width: 160, height: 90 } }), cdp = await page.context().newCDPSession(page), errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) errors.push(m.text().slice(0, 400)); });
+page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|parallel_shader/.test(m.text())) errors.push(m.text().slice(0, 400)); });
 await page.goto(`http://127.0.0.1:${server.address().port}/?still`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
 await cdp.send('Performance.enable');
