@@ -3,6 +3,7 @@ import { FIGHT_LAMPS } from '../../maps/glasswood/plan';
 import type { Fighter, Hit } from '../../game/combat';
 import { floorAt, glide } from '../../game/ground';
 import { Health } from '../../game/health';
+import { found } from '../../props/found';
 import { type Light, PropGlow, Shine } from '../../props/glow';
 import { BossBar } from '../../ui/bossbar';
 import { kit } from '../../world/assets';
@@ -16,7 +17,7 @@ import { GOLD, type Joints, PINK, wrap } from '../puppet';
 import { LampBody } from './body';
 import { LampLight } from './light';
 import { AT, blank, BLOW, type ClipName, CLIPS, GUARD, LAMP as OPEN_LAMP, SLEEP, WALKING } from './poses';
-import { ARMOUR, DAMAGE, HEALTH, LAMP, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN, PULL } from './tuning';
+import { ARMOUR, DAMAGE, HEALTH, LAMP, LINES, MERCY, type MoveName, NAME, PARTS, PLACE, PLAN, PULL, REWARD } from './tuning';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = Math.random;
 const { arena, home, rested } = PLACE, FLAME = new THREE.Color(1.0, 0.50, 0.15);
@@ -29,8 +30,9 @@ type State = 'asleep' | 'wake' | 'ready' | 'move' | 'shift' | 'leave' | 'calm';
 /** The ending's hold on the finished lamp. */
 export interface OpenLamp { /** Tip of the wick. */ wick: THREE.Vector3; /** 0 cold and dark, 1 burning. Colours the lamp only. */ setLight: (k: number) => void }
 
-/** Beaten once, it stays a lamp for the rest of the visit, as bright as the ending left it. */
-let open = false, light = 0;
+/** Beaten once, it stays a lamp for good: saved with the other finds. How bright is up to the ending. */
+const FREED = 'boss/snuffer';
+let light = 0;
 
 /** The last boss: Glasswood's great lamp, with Tallow at the levers. Tuning is in tuning.ts, poses in poses.ts, its body in body.ts. */
 export class Snuffer extends Boss<ClipName> {
@@ -64,7 +66,7 @@ export class Snuffer extends Boss<ClipName> {
     this.pos.y = floorAt(this.pos.x, this.pos.z);
     body.plant(this.pos, this.heading);
     body.solve(this.pose, this.pos, this.heading, 0, 0);
-    if (open) this.stand(); else s.fight.add(this);
+    if (found.has(FREED)) this.stand(); else s.fight.add(this);
   }
 
   /** Downloads the machine and puts it at its post. */
@@ -287,7 +289,7 @@ export class Snuffer extends Boss<ClipName> {
   /** Beaten. The Glare goes out and the machine walks to the middle of the grotto to be a lamp again. But there is no light left in it. */
   private soften() {
     const { fx, reward } = this.s;
-    open = true; light = 0;
+    light = 0;
     this.calmDown();
     this.state = 'calm'; this.shut = false;
     this.vel.set(0, 0, 0); this.shake = 1;
@@ -300,7 +302,8 @@ export class Snuffer extends Boss<ClipName> {
     const drops: Rarity[] = ['legendary', 'legendary', 'rare', 'rare', 'magic', 'magic', 'common'];
     drops.forEach((rarity, i) => this.after(1.6 + i * 0.16, () => {
       const a = 0.05 + i * 0.16, d = 6.2 + (i % 2) * 1.4, at = V(arena.x + Math.cos(a) * d, 0, arena.z + Math.sin(a) * d); // on the way out, so the lamp has the middle to itself
-      reward(this.body.point('turret', 0, 1.2, 0.8), at.setY(floorAt(at.x, at.z) + 0.05), rarity);
+      if (i === 0) found.add(FREED); // not before the rewards are out
+      reward(this.body.point('turret', 0, 1.2, 0.8), at.setY(floorAt(at.x, at.z) + 0.05), rarity, REWARD);
     }));
   }
 
@@ -325,7 +328,6 @@ export class Snuffer extends Boss<ClipName> {
   /** Puts the open lamp in its place at once, for coming back and for the ending. */
   stand(): OpenLamp {
     if (!this.hoodBlock) {
-      open = true;
       this.calmDown();
       this.bar.show(false);
       this.s.fight.remove(this);

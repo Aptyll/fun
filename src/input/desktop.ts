@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Action, Input, Source } from './input';
 
-const KEYS: Record<string, Action> = { Digit1: 'attack', Space: 'dodge', KeyQ: 'skill1', KeyE: 'skill2', KeyR: 'skill3' };
+const KEYS: Record<string, Action> = { Digit1: 'attack', Space: 'dodge', KeyQ: 'skill1', KeyE: 'skill2', KeyR: 'skill3', KeyT: 'interact', KeyI: 'inventory' };
 
 /** Keyboard and mouse: WASD or arrows, click or hold to walk there, right button or 1 to attack toward the mouse. */
 export class Desktop implements Source {
@@ -17,7 +17,6 @@ export class Desktop implements Source {
   constructor(private input: Input, view: HTMLElement, private camera: THREE.Camera) {
     const point = (e: PointerEvent) => this.mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     view.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'touch') return; // fingers belong to touch.ts
       input.use('desktop');
       if (input.paused) return;
       point(e); this.seen = e.pointerType === 'mouse';
@@ -26,7 +25,6 @@ export class Desktop implements Source {
     });
     // while one mouse button is down, another going down or up arrives as a move
     view.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'touch') return;
       point(e);
       if (e.pointerType !== 'mouse') return;
       this.seen = true;
@@ -37,12 +35,12 @@ export class Desktop implements Source {
       if (this.held && !left) this.held = false; else if (left && !this.held && e.button === 0) { this.held = true; this.pick(); }
     });
     view.addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') return; this.held = false; this.sheathe(); });
+    addEventListener('pointerup', () => { this.held = false; this.sheathe(); });
     addEventListener('keydown', (e) => {
       input.use('desktop');
       this.keys.add(e.code);
       const a = KEYS[e.code];
-      if (!a || e.repeat || input.paused) return; // menus keep Space and the rest for their own buttons
+      if (!a || e.repeat || e.ctrlKey || e.metaKey || (input.paused && a !== 'inventory')) return; // menus keep Space and the rest for their own buttons
       e.preventDefault();
       input.press(a, 'desktop');
     });

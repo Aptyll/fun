@@ -20,6 +20,9 @@ export const ARMOUR = { usual: 0, shut: 170, open: -33 };
 /** Health handed back to the hero as each part ends, and for each lamp lit. */
 export const MERCY = { part: 30, lamp: 4 };
 
+/** Item level of what it drops. */
+export const REWARD = 10;
+
 export const DAMAGE = { snuff: 22, sweep: 18, glare: 15, spark: 11, draw: 20, wave: 10 };
 export type MoveName = 'snuff' | 'sweep' | 'glare' | 'sparks' | 'draw' | 'hush';
 

@@ -18,6 +18,9 @@ export const ARMOUR = { stone: 35, bare: 0, open: -33 };
 /** Health handed back to the hero as each part ends: warm light that was locked up inside. */
 export const MERCY = 30;
 
+/** Item level of what it drops. */
+export const REWARD = 3;
+
 export const DAMAGE = { slam: 18, sweep: 14, stone: 10, charge: 20, stomp: 12, wave: 8 };
 export type MoveName = 'slam' | 'sweep' | 'toss' | 'charge' | 'stomp' | 'waves';
 
