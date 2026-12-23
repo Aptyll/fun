@@ -263,11 +263,13 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           outgoingLight += (diffuseColor.rgb*1.05+0.05) * (uEdge*pow(e, 2.6)*smoothstep(0.05,0.55,side) + uEdgeBack*pow(e, 2.4)*smoothstep(0.1,0.8,-wn.x));
         }` : ''}
         ${o.snow || o.surface ? `{
-          // single crystals catching the sun as the view moves
+          // snow throws back more of the light that falls straight on it, from sun or lamp. Its shade is left as painted
+          outgoingLight += reflectedLight.directDiffuse*0.24*snowK;
+          // single crystals catching the sun as the view moves, some warm and some cold
           vec3 cell = floor(vWPos*34.0);
           float h = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719)))*43758.5453);
           float turn = dot(normalize(cameraPosition - vWPos), vec3(41.0, 17.0, 29.0)) + h*40.0;
-          outgoingLight += vec3(1.0,0.86,0.68)*step(0.986, h)*pow(max(0.0, sin(turn)), 14.0)*snowK*sunlit*3.0;
+          outgoingLight += mix(vec3(1.0,0.86,0.68), vec3(0.72,0.92,1.30), step(0.991, h))*step(0.984, h)*pow(max(0.0, sin(turn)), 14.0)*snowK*sunlit*4.5;
         }` : ''}
         ${o.abyss ? 'outgoingLight = mix(totalEmissiveRadiance, outgoingLight, smoothstep(0.002, 0.012, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));' : ''}
         ${solid ? `diffuseColor.a = ${mat.alphaTest > 0 ? 'diffuseColor.a' : '1.0'}*seen;` : ''}
