@@ -61,10 +61,13 @@ const results = await page.evaluate(async () => {
   tap(0); tap(2); ok('A clicks, X is the second action', clicks.length === 2 && clicks[1].startsWith('alt '), clicks);
   $('#c').focus(); step(); tap(13); tap(13); ok('reaches the slider', at() === 'vol', at()); tap(15); ok('right turns it up', $('#vol').value === '55', $('#vol').value);
   tap(13); tap(15); ok('lists skip disabled entries', $('#pick').value === 'high', $('#pick').value);
-  $('#a').focus(); step(); X.axes = [0, 1, 0, 0]; step(); const first = at(); step(200); const early = at(); step(250); const later = at(); ok('a held stick waits, then repeats', first === 'd' && early === 'd' && later === 'vol', [first, early, later]); X.axes = [0, 0, 0, 0]; step();
+  $('#a').focus(); step(); X.axes = [0, 1, 0, 0]; step(); const first = at(); for (let i = 0; i < 12; i++) step(); const early = at(); for (let i = 0; i < 14; i++) step(); const later = at(); ok('a held stick waits, then repeats', first === 'd' && early === 'd' && later === 'vol', [first, early, later]); X.axes = [0, 0, 0, 0]; step();
+  $('#a').focus(); step(); set(X, 13); step(400); step(400); const slow = at(); set(X, 13, 0); step(); ok('one press on a slow frame is one step', slow === 'd', slow);
   $('#f').focus(); step(); $('#f').remove(); step(); ok('when an item disappears the nearest is selected', ['c', 'vol', 'd', 'b'].includes(at()), at());
   log.length = 0; $('#shut').onclick = () => { screen.style.display = 'none'; }; set(X, 1); step(); step(); step(); ok('B closes, and that press starts no ability', screen.style.display === 'none' && log.length === 0, log); set(X, 1, 0); step();
   screen.style.display = ''; pads = [N]; step(); step(); clicks.length = 0; $('#a').focus(); step(); tap(1, N); ok('Nintendo A (right) confirms', clicks.join() === 'a', clicks);
+
+  input.use('desktop'); $('#a').focus(); set(N, 13); step(); ok('the first press on a controller already moves', at() === 'd', at()); set(N, 13, 0); step();
 
   // --- vibration
   const hear = {}; const { set: choose } = await import('/src/game/settings.ts'); shakes.length = 0; src.rumble.until = 0; src.rumble.listen({ on: (k, f) => { hear[k] = f; } });
