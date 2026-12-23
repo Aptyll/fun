@@ -14,7 +14,7 @@ export const FINDS: PropPlan = {
     [10.4, -3.4, 1.4, 'crate barrel'], [-0.6, -4.6, 1.6, 'crate jar'], [-4.0, -11.4, 1.7, 'stack barrel'], [1.0, 15.4, 1.7, 'barrel jar jar'], [-7.6, 17.0, 1.5, 'crate bowl'],
     [-14.6, 9.6, 1.3, 'jar jar'], [-20.4, 17.0, 1.6, 'crate barrel'], [-20.6, -22.6, 1.5, 'crate jar'], [-24.6, -19.4, 1.4, 'barrel bowl'], [-9.2, -16.6, 1.4, 'jar'],
     [-35.8, -9.2, 1.6, 'stack crate'], [-34.0, -19.6, 1.7, 'barrel jar'], [-41.6, -1.6, 1.6, 'crate jar bowl'], [-36.4, 19.4, 1.5, 'barrel jar'], [-54.0, -17.0, 1.6, 'stack jar'],
-    [-46.0, -8.2, 1.3, 'jar bowl'], [-58.4, -7.6, 1.4, 'crate barrel'], [-57.6, 3.6, 1.6, 'barrel jar'], [-46.4, 6.4, 1.4, 'jar jar bowl'],
+    [-46.0, -8.2, 1.3, 'jar bowl'], [-58.4, -7.6, 1.4, 'crate barrel'], [-57.6, 3.6, 1.6, 'barrel jar'], [-44.6, 6.8, 1.2, 'jar jar bowl'],
   ],
   rubble: [],
   chests: [
@@ -24,7 +24,7 @@ export const FINDS: PropPlan = {
     { id: 'hoodoos', kind: 'coffer', x: -43.6, z: -17.2, ry: 0.1, sealed: true, best: 'magic' },
   ],
   puzzles: [
-    { kind: 'lanterns', opens: 'pool', at: [[-48.8, 7.4], [-56.0, 13.4], [-49.6, 19.8]], seconds: 9 },
+    { kind: 'lanterns', opens: 'pool', at: [[-48.0, 7.2], [-57.2, 13.2], [-49.6, 19.8]], seconds: 9 },
     { kind: 'bells', opens: 'hoodoos', at: [[-52.8, -14.8, 0.4], [-41.6, -13.0, 0.1], [-36.8, -19.4, -0.4]] },
   ],
 };
