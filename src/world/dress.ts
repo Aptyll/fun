@@ -5,7 +5,7 @@ import { instanced, place, type Placement } from './scatter';
 
 /** x, z, facing */
 export type Lamp = [number, number, number];
-export const lampHead = ([x, z, ry]: Lamp) => new THREE.Vector3(x + Math.cos(ry) * 0.76, heightAt(x, z) + 2.4, z - Math.sin(ry) * 0.76);
+export const lampHead = ([x, z, ry]: Lamp, [out, up]: [number, number]) => new THREE.Vector3(x + Math.cos(ry) * out, heightAt(x, z) + up, z - Math.sin(ry) * out);
 
 /** Places hard props on a map: collects them by model, then draws each model in one go. */
 export class Dresser {
@@ -46,21 +46,21 @@ export class Dresser {
     }
   }
 
-  /** The teleporter on its terrace of stepped blocks that jut out over the drop. Returns the pad's height. */
-  terrace() {
+  /** The teleporter on its terrace of stepped blocks that jut out over the drop, to the right or (-1) to the left. Returns the pad's height. */
+  terrace(side: 1 | -1 = 1) {
     const { A } = this;
     const [tx, tz] = TELEPORTER, ty = heightAt(tx, tz) + 0.12;
-    this.put(A.machines, 'teleporter', place(tx, ty, tz, 0));
-    block(tx + 3.2, tz - 1.2, 1.2);
+    this.put(A.machines, 'teleporter', place(tx, ty, tz, side > 0 ? 0 : 2.37));
+    block(tx + 3.2 * side, tz - 1.2, 1.2);
     for (let i = 0; i < 46; i++) {
-      const a = -0.9 + (i / 46) * 4.1, q = 3.5 + (i % 3) * 0.85 + this.r() * 0.3, x = tx + Math.cos(a) * q, z = tz + Math.sin(a) * q * 0.96;
+      const a = -0.9 + (i / 46) * 4.1, q = 3.5 + (i % 3) * 0.85 + this.r() * 0.3, x = tx + Math.cos(a) * q * side, z = tz + Math.sin(a) * q * 0.96;
       if (a > 2.0 && pathDist(x, z) > 0.2) continue;
       this.put(A.stone, this.pick('block', 5), place(x, ty - 1.05 - (i % 3) * 0.32 - this.r() * 0.25, z, Math.round(this.r() * 3) * 1.57 + 0.3 + (this.r() - 0.5) * 0.12, 1 + this.r() * 0.15), 0.78 + this.r() * 0.2);
     }
     // a second, lower ledge under it
     for (let i = 0; i < 20; i++) {
       const a = -0.5 + (i / 20) * 2.0, q = 5.2 + this.r() * 0.9;
-      this.put(A.stone, this.pick('block', 5), place(tx + Math.cos(a) * q, ty - 2.4 - this.r() * 0.9, tz + Math.sin(a) * q, this.r() * 0.4 + 0.3, 1.25 + this.r() * 0.3), 0.75 + this.r() * 0.2);
+      this.put(A.stone, this.pick('block', 5), place(tx + Math.cos(a) * q * side, ty - 2.4 - this.r() * 0.9, tz + Math.sin(a) * q, this.r() * 0.4 + 0.3, 1.25 + this.r() * 0.3), 0.75 + this.r() * 0.2);
     }
     return ty;
   }

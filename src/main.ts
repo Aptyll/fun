@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Pipeline } from './render/pipeline';
 import { U } from './render/material';
-import { FIRST, MAPS } from './maps';
+import { after, FIRST, MAPS } from './maps';
 import type { MapDef } from './maps/map';
 import { loadAssets } from './world/assets';
 import { TELEPORTER } from './world/layout';
@@ -167,7 +167,7 @@ async function start() {
     kick.copy(combat.kick);
     U.uTime.value = t;
     U.uHero.value.copy(hero.pos);
-    world.update(t);
+    world.update(dt, t, hero.pos);
     aim();
     pipe.render(scene, fx, camera, focus);
   };
@@ -186,7 +186,7 @@ async function start() {
     focus.set(hero.pos.x, 0.8, hero.pos.z);
   };
   const jump = async () => {
-    const next = MAPS[world.map.leadsTo];
+    const next = after(world.map);
     travelling = true;
     sign.style.opacity = '0';
     loading.lower(next.loading);
@@ -207,10 +207,10 @@ async function start() {
     loading.lift();
   };
   const portal = (dt: number) => {
-    if (preview || world.map.leadsTo === world.map.id) return;
+    if (preview || after(world.map) === world.map) return;
     const d = Math.hypot(hero.pos.x - TELEPORTER[0], hero.pos.z - TELEPORTER[1]), on = armed && d < 1.7;
     if (d > 3) { if (!armed) sign.style.opacity = '0'; armed = true; }
-    if (on && world.charge === 0) { sign.textContent = `To ${MAPS[world.map.leadsTo].name}`; sign.style.opacity = '1'; }
+    if (on && world.charge === 0) { sign.textContent = `To ${after(world.map).name}`; sign.style.opacity = '1'; }
     if (!on && armed && world.charge > 0) sign.style.opacity = '0';
     world.charge = THREE.MathUtils.clamp(world.charge + (on ? dt / 1.5 : -dt * 2), 0, 1);
     if (world.charge === 1) void jump();
@@ -257,7 +257,7 @@ async function start() {
   }
 
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { hero, music } });
+  if (query.has('debug')) Object.assign(window, { fun: { hero, music, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false;
