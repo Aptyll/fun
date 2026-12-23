@@ -24,7 +24,7 @@ export async function setupLoot({ A, renderer, scene, camera, fight, combat, her
   hero.health.heal(hero.health.max);
   scene.add(loot.group, lamp);
   input.on('inventory', () => screen.toggle());
-  screen.onToggle = (open) => { input.paused = open; if (open && hint) hint.style.opacity = '0'; };
+  screen.onOpen = () => { if (hint) hint.style.opacity = '0'; };
   return {
     gear, look, loot, powers, screen,
     /** `dt` is game time and is 0 while the screen is open. */

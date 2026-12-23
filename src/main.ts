@@ -11,6 +11,7 @@ import type { FullMood } from './sky/blend';
 import { CombatFx } from './world/combatfx';
 import { Telegraphs } from './world/telegraph';
 import { FxPreview } from './dev/fxpreview';
+import { mixer } from './audio/mixer';
 import { Music } from './audio/music';
 import { Combat } from './game/combat';
 import { setupLoot } from './loot';
@@ -20,6 +21,7 @@ import { Desktop } from './input/desktop';
 import { Input } from './input/input';
 import { HealthBar } from './ui/healthbar';
 import * as loading from './ui/loading';
+import { back, busy, onScreens, paused } from './ui/screens';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const query = new URLSearchParams(location.search);
@@ -125,6 +127,8 @@ async function start() {
   // --- input: every device reports to `input`, and the game reads from it
   const input = new Input();
   input.add(new Desktop(input, canvas, camera));
+  onScreens(() => { input.paused = busy(); });
+  input.on('pause', back);
   const loot = await setupLoot({ A, renderer, scene, camera, fight, combat, hero, input, keep: !previewFx && !still }), { screen } = loot;
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero, loot.loot) : null;
   input.on('attack', () => hero.act('attack'));
@@ -134,6 +138,7 @@ async function start() {
   const fps = document.querySelector<HTMLElement>('#fps')!;
   // temporary keys until enemies and potions exist: H loses health, J heals, 3 is struck, 4 falls
   addEventListener('keydown', (e) => {
+    if (busy()) return; // keys belong to the open screen
     if (e.repeat) return;
     if (e.code === 'KeyF') fps.hidden = !fps.hidden;
     if (e.code === 'KeyH') fight.strike(hero, { from: null, damage: 8 + Math.random() * 14, kind: 'test' });
@@ -258,16 +263,18 @@ async function start() {
     return;
   }
 
+  mixer.listen();
   const music = new Music();
-  if (query.has('debug')) Object.assign(window, { fun: { hero, music, input } });
+  if (query.has('debug')) Object.assign(window, { fun: { hero, mixer, music, input } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
-  let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false;
+  let last = performance.now(), t = 5, acc = 0, frames = 0, slow = 0, lite = false, drawn = 0;
   const loop = (now: number) => {
     const raw = (now - last) / 1000, dt = fight.pace(Math.min(0.05, raw)); // game time, which blows hold back for an instant
     last = now;
     requestAnimationFrame(loop);
     if (travelling) return;
+    if (paused()) { input.update(hero.pos); if (now - drawn > 250) { drawn = now; tick(t); } return; } // the picture stands still, but still follows a resized window
     t += dt;
     const held = screen.open ? 0 : dt; // the fight and the day wait while the gear screen is open
     portal(held);

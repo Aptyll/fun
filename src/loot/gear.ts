@@ -2,7 +2,7 @@ import { read, write } from '../game/save';
 import type { Stats } from '../game/stats';
 import { bonus, KINDS, MAX_TEMPER, meltValue, revive, SLOTS, slotOf, temperCost, type Item, type Slot } from './items';
 
-export const BAG = 20;
+export const BAG = 18;
 
 /** What the hero wears and carries, kept in this browser between visits. Changes reach the hero's stats at once. */
 export class Gear {
@@ -63,6 +63,13 @@ export class Gear {
     item.temper++;
     this.changed();
     return true;
+  }
+
+  /** Back to nothing, for a new game. */
+  reset() {
+    this.worn = {}; this.bag = []; this.embers = this.sinceDrop = this.sinceRare = 0; this.known = false;
+    this.fresh.clear();
+    this.changed();
   }
 
   /** Applies and stores the current state. Call after changing the public fields directly. */

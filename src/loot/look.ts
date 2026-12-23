@@ -19,7 +19,7 @@ const PLATE_GLSL = /* glsl */ `{ vec3 d = diffuseColor.rgb; float hi = max(d.r, 
   diffuseColor.rgb = mix(d, d*uPlate.rgb, k*uPlate.a); }`;
 
 interface Paint { uDye: { value: THREE.Vector4 }; uPlate: { value: THREE.Vector4 } }
-const paint = (): Paint => ({ uDye: { value: new THREE.Vector4() }, uPlate: { value: new THREE.Vector4() } });
+const paint = (): Paint => ({ uDye: { value: new THREE.Vector4(1, 1, 1, 0) }, uPlate: { value: new THREE.Vector4(1, 1, 1, 0) } });
 function set(p: Paint, slot: Slot, rarity?: Rarity) {
   if (slot === 'cloak') p.uDye.value.set(...(rarity ? DYE[rarity] : [0, 0, 0] as Tint), rarity ? 1 : 0);
   if (slot === 'mail') p.uPlate.value.set(...(rarity ? PLATE[rarity] : [1, 1, 1] as Tint), rarity ? 1 : 0);

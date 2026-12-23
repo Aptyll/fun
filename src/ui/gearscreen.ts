@@ -3,6 +3,7 @@ import { RARITY } from '../world/combatfx';
 import { BAG, type Gear } from '../loot/gear';
 import { bonus, KINDS, lines, MAX_TEMPER, meltValue, nameOf, powerScale, SLOTS, slotOf, STATS, temperCost, total, written, type Item, type Slot } from '../loot/items';
 import type { Look } from '../loot/look';
+import { busy, close, isOpen, open } from './screens';
 import { POWERS } from '../loot/powertable';
 
 // Opened with I. Everything about gear lives here, so the play view stays empty (docs/HUD.md).
@@ -13,40 +14,40 @@ const TOTALS: Stat[] = ['damage', 'attackSpeed', 'critChance', 'health', 'armour
 const SHORT: Partial<Record<Stat, string>> = { attackSpeed: 'Speed', critChance: 'Critical' };
 
 const CSS = `
-#gear { position: fixed; inset: 0 0 0 auto; width: min(480px, 100vw); box-sizing: border-box; padding: clamp(14px, 3.2vh, 34px) clamp(16px, 3vw, 34px); overflow: auto; color: #f0dfc9; font: 15px/1.4 Georgia, serif;
-  background: linear-gradient(90deg, #1a101800, #1a1018d9 9%, #170e15f2 30%); opacity: 0; translate: 24px 0; transition: opacity .2s, translate .25s ease-out, visibility 0s .25s; visibility: hidden; pointer-events: none; }
-#gear.open { opacity: 1; translate: 0 0; visibility: visible; transition-delay: 0s; pointer-events: auto; }
-#gear h2 { margin: 0; font: 500 22px/1.2 Georgia, serif; letter-spacing: .06em; color: #f6e6d0; }
-#gear header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-#gear header span { margin-left: auto; color: #ffb869; }
-#gear .shut { width: 40px; height: 40px; margin-right: -10px; border: 0; background: none; color: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
-#gear .worn { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-#gear .worn div { text-align: center; font-size: 12.5px; color: #cdb8a4; }
-#gear .bag { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-#gear .slot { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 1px solid #ffffff14; border-radius: 5px; background: #0d070c99; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
-#gear .slot.has { border-color: color-mix(in srgb, var(--c) 55%, transparent); background: radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--c) 26%, transparent), transparent 72%), #0d070ccc; }
+#gear { inset: 0 0 0 auto; width: min(480px, 100vw); display: block; padding: clamp(10px, 2.4vh, 30px) clamp(16px, 2.6vw, 34px); font-size: 17px; line-height: 1.32;
+  background: linear-gradient(90deg, #1b132000, #1b1320d9 9%, #1b1320f0 30%); }
+#gear[hidden] { display: none; }
+#gear h2 { margin: 0; font: 400 32px/1.1 var(--display); }
+#gear header { display: flex; align-items: center; gap: 12px; margin-bottom: 1.4vh; }
+#gear header span { margin-left: auto; color: var(--gold); }
+#gear .shut { width: 40px; height: 40px; margin-right: -10px; border: 0; background: none; color: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
+#gear .worn { display: flex; justify-content: space-between; }
+#gear .worn div { width: clamp(68px, 12.4vh, 96px); text-align: center; font-size: 15px; color: var(--ink-soft); }
+#gear .bag { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
+#gear .slot { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 1px solid #ffffff14; border-radius: 4px; background: #0d070c99; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; outline: none; }
+#gear .slot.has { border-color: color-mix(in srgb, var(--c) 55%, transparent); background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--c) 34%, #2a1f2c), #140c14 78%); }
 #gear .slot.has:hover { border-color: var(--c); }
-#gear .slot.shown { border-color: var(--c, #f0c878); box-shadow: 0 0 0 1px var(--c, #f0c878); }
-#gear .slot:focus-visible, #gear .shut:focus-visible, #gear .do button:focus-visible { outline: 2px solid #ffe2ad; outline-offset: 2px; }
-#gear .slot img { position: absolute; inset: 6%; width: 88%; height: 88%; pointer-events: none; }
+#gear .slot.shown { border-color: var(--c); box-shadow: 0 0 0 1px var(--c); }
+#gear .slot:focus-visible, #gear .shut:focus-visible, #gear .do button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+#gear .slot img { position: absolute; inset: 5%; width: 90%; height: 90%; pointer-events: none; }
 #gear .slot:not(.has) { cursor: default; }
-#gear .slot.fresh::after { content: ''; position: absolute; right: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #ffcf7a; }
-#gear .slot b { position: absolute; right: 5px; bottom: 2px; font: 600 12px Georgia, serif; color: #ffcf7a; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
-#gear dl { display: flex; justify-content: space-between; margin: 14px 0; padding: 10px 2px; border: solid #e8c9a42e; border-width: 1px 0; }
-#gear dl div { text-align: center; } #gear dt { font-size: 12.5px; color: #cdb8a4; } #gear dd { margin: 0; font-size: 17px; }
-#gear .card { min-height: 238px; margin-top: 16px; }
-#gear .card h3 { margin: 0; font: 500 19px/1.25 Georgia, serif; }
-#gear .card p { margin: 0 0 7px; } #gear .kind { color: #cdb8a4; font-size: 13.5px; }
-#gear .card ul { margin: 0 0 8px; padding: 0; list-style: none; }
-#gear .power { color: #ffcf8a; } #gear .lore { font-style: italic; color: #cdb8a4; }
-#gear .diff { padding-top: 8px; border-top: 1px solid #e8c9a42e; }
-#gear .diff li { display: flex; gap: 8px; } #gear .diff li span { min-width: 172px; }
+#gear .slot.fresh::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px #140c14; }
+#gear .slot b { position: absolute; right: 5px; bottom: 1px; font-size: 14px; color: var(--gold); text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+#gear dl { display: flex; justify-content: space-between; margin: 1.4vh 0; padding: .8vh 2px; border: solid #f0c8782e; border-width: 1px 0; }
+#gear dl div { text-align: center; } #gear dt { font-size: 15px; color: var(--ink-soft); } #gear dd { margin: 0; font-size: 20px; line-height: 1.15; }
+#gear .card { margin-top: 1.6vh; }
+#gear .card h3 { margin: 0; font: 600 22px/1.2 var(--text); }
+#gear .card p { margin: 0 0 5px; } #gear .kind { color: var(--ink-soft); font-size: 15.5px; }
+#gear .card ul { margin: 0 0 5px; padding: 0; list-style: none; }
+#gear .props { display: flex; flex-wrap: wrap; column-gap: 18px; }
+#gear .power { color: #ffcf8a; } #gear .lore { font-style: italic; color: var(--ink-soft); }
+#gear .diff { padding-top: 6px; border-top: 1px solid #f0c8782e; font-size: 16px; }
+#gear .diff li { display: flex; gap: 8px; } #gear .diff li span { min-width: 190px; color: var(--ink-soft); }
 #gear .up { color: #a8dc8c; } #gear .down { color: #ff9c86; }
-#gear .do { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: #cdb8a4; font-size: 13.5px; }
-#gear .do button { min-height: 38px; padding: 6px 16px; border: 1px solid #c9985a; border-radius: 4px; background: #3a2420; color: #f6e6d0; font: inherit; font-size: 15px; cursor: pointer; }
+#gear .do { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; color: var(--ink-soft); font-size: 15.5px; }
+#gear .do button { min-height: 38px; padding: 4px 18px; border: 1px solid #b8713a; border-radius: 3px; background: #3a2420; color: var(--ink); font: inherit; font-size: 17px; cursor: pointer; }
 #gear .do button:hover:not(:disabled) { background: #54332a; } #gear .do button:disabled { opacity: .45; cursor: default; }
-@media (max-width: 620px) { #gear { background: #170e15f2; } }
-@media (prefers-reduced-motion: reduce) { #gear { transition: none; } }
+@media (max-width: 620px) { #gear { background: #1b1320f4; } }
 `;
 
 type Tag = keyof HTMLElementTagNameMap;
@@ -63,9 +64,7 @@ export class GearScreen {
   private slots: { b: HTMLButtonElement; place: Slot | number }[] = [];
   private shown: Slot | number = 'blade'; // whose details are on the card
   private sure: Item | null = null;       // a good item needs a second press to melt
-  private stale = true;
-  /** Runs when the screen opens or closes. */
-  onToggle?: (open: boolean) => void;
+  onOpen?: () => void;
 
   constructor(private gear: Gear, private stats: Stats, private look: Look) {
     const css = el('style');
@@ -73,7 +72,7 @@ export class GearScreen {
     document.head.append(css);
     const { root } = this, head = el('header'), shut = el('button', 'shut', '×');
     root.id = 'gear'; root.dataset.screen = 'inventory'; root.hidden = true;
-    root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Gear');
+    root.setAttribute('aria-label', 'Gear');
     shut.dataset.back = ''; shut.setAttribute('aria-label', 'Close');
     shut.onclick = () => this.toggle(false);
     head.append(el('h2', '', 'Gear'), this.purse, shut);
@@ -81,40 +80,29 @@ export class GearScreen {
     for (let i = 0; i < BAG; i++) this.bag.append(this.slot(i));
     this.card.setAttribute('aria-live', 'polite');
     root.append(head, this.worn, this.totals, this.bag, this.card);
-    document.querySelector('#veil')?.before(root);
     root.addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('keydown', (e) => {
-      if (e.code === 'Escape' && this.open) { e.preventDefault(); e.stopImmediatePropagation(); this.toggle(); } // so a pause menu does not open as well
-    }, true);
-    gear.watch(() => { this.stale = true; if (this.open) this.draw(); });
+    root.addEventListener('keydown', (e) => { if (/^Arrow/.test(e.code)) { e.preventDefault(); this.step(e.code); } else if (e.code === 'Delete' || e.code === 'KeyX') this.melt(this.shown); });
+    gear.watch(() => { if (this.open) this.draw(); });
   }
 
-  get open() { return this.root.classList.contains('open'); }
+  get open() { return isOpen(this.root); }
 
   /** Share of the window it covers, or 0 where it covers everything. */
   get cover() { const w = this.root.offsetWidth / innerWidth; return w < 0.75 ? w : 0; }
 
-  /** Opens or closes the screen; every device should come through here. */
-  toggle(open = !this.open) {
-    if (open === this.open) return;
+  /** Opens or closes the screen; every device comes through here. The world keeps moving behind it while main.ts holds the fight. */
+  toggle(show = !this.open) {
     const { root, gear } = this;
+    if (show === this.open || (show && busy())) return;
+    if (!show) { gear.fresh.clear(); close(root); return; }
     this.sure = null;
-    if (open) {
-      root.hidden = false;
-      if (!gear.known) { gear.known = true; gear.save(); }
-      const newest = gear.bag.reduce((at, i, n) => (gear.fresh.has(i.id) ? n : at), -1);
-      this.shown = newest >= 0 ? newest : SLOTS.find((s) => gear.worn[s]) ?? 'blade';
-      this.draw();
-      void root.offsetWidth; // so the slide-in plays
-      root.classList.add('open');
-      this.slots.find((s) => s.place === this.shown)?.b.focus({ preventScroll: true });
-    } else {
-      root.classList.remove('open');
-      gear.fresh.clear();
-      (document.activeElement as HTMLElement | null)?.blur();
-      setTimeout(() => { if (!this.open) root.hidden = true; }, 260);
-    }
-    this.onToggle?.(open);
+    if (!gear.known) { gear.known = true; gear.save(); }
+    const newest = gear.bag.reduce((at, i, n) => (gear.fresh.has(i.id) ? n : at), -1);
+    this.shown = newest >= 0 ? newest : SLOTS.find((s) => gear.worn[s]) ?? 'blade';
+    this.draw();
+    open(root, { pauses: false, back: () => this.toggle(false) });
+    this.slots.find((s) => s.place === this.shown)?.b.focus({ preventScroll: true });
+    this.onOpen?.();
   }
 
   private at(place: Slot | number): Item | undefined { return typeof place === 'number' ? this.gear.bag[place] : this.gear.worn[place]; }
@@ -130,6 +118,18 @@ export class GearScreen {
     b.oncontextmenu = (e) => { e.preventDefault(); this.melt(place); };
     this.slots.push({ b, place });
     return b;
+  }
+
+  /** Arrow keys go to the nearest filled slot or button that way. */
+  private step(key: string) {
+    const at = document.activeElement?.getBoundingClientRect(), dx = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0, dy = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
+    if (!at) return;
+    let best: HTMLElement | undefined, least = Infinity;
+    for (const b of this.root.querySelectorAll<HTMLElement>('.slot.has, .do button:enabled')) {
+      const r = b.getBoundingClientRect(), x = r.x + r.width / 2 - at.x - at.width / 2, y = r.y + r.height / 2 - at.y - at.height / 2, along = x * dx + y * dy, off = Math.abs(x * dy) + Math.abs(y * dx);
+      if (along > 8 && along + off * 2.5 < least) { least = along + off * 2.5; best = b; }
+    }
+    best?.focus();
   }
 
   private show(place: Slot | number) {
@@ -159,8 +159,6 @@ export class GearScreen {
   private mark() { for (const s of this.slots) s.b.classList.toggle('shown', s.place === this.shown); }
 
   private draw() {
-    if (!this.stale && this.root.classList.contains('open')) return;
-    this.stale = false;
     const { gear, stats } = this;
     if (!this.at(this.shown)) this.shown = typeof this.shown === 'number' && gear.bag.length ? Math.min(this.shown, gear.bag.length - 1) : SLOTS.find((s) => gear.worn[s]) ?? 'blade';
     for (const { b, place } of this.slots) {
@@ -187,7 +185,7 @@ export class GearScreen {
     const { card, gear, stats } = this, i = this.at(this.shown);
     card.replaceChildren();
     if (!i) { card.append(el('p', 'kind', 'Beaten foes drop gear. Walk over it to pick it up.')); return; }
-    const info = KINDS[i.kind], css = RARITY[i.rarity].css, name = el('h3', '', nameOf(i)), props = el('ul');
+    const info = KINDS[i.kind], css = RARITY[i.rarity].css, name = el('h3', '', nameOf(i)), props = el('ul', 'props');
     name.style.color = css;
     card.append(name, el('p', 'kind', `${info.about}${i.temper ? `, strengthened ${i.temper} of ${MAX_TEMPER}` : ''}, level ${i.level}`));
     for (const l of lines(i)) props.append(el('li', '', `${written(l.stat, l.value)} ${STATS[l.stat].name}`));
