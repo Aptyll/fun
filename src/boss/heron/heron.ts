@@ -91,6 +91,13 @@ export class Heron extends Boss<ClipName> {
   get open() { return this.open_; }
   get armour() { return this.open_ ? ARMOUR.open : ARMOUR.usual; }
   get safe() { return this.state === 'shift' || this.state === 'leave' || this.aloft; }
+  /** For tools/checks/heron.mjs: the stones to stand on, the middle of the court, and how the water stands. */
+  get stones() { return STONES; }
+  get middle() { return arena; }
+  get level() { return flood.level.value; }
+  get flooded() { return this.tide > 0 && this.level > this.tide - 0.01; }
+  /** Set free and pouring for good. */
+  get fountain() { return this.pouring > 0; }
   get fighting() { return this.state !== 'asleep' && this.state !== 'leave' && this.state !== 'calm'; }
 
   hurt(hit: Hit) {
@@ -175,7 +182,7 @@ export class Heron extends Boss<ClipName> {
         if (live) for (let i = 0; i < 2; i++) this.spray.drop(p, V((rnd() - 0.5) * 3 + Math.sin(yaw) * 3, 1.5 + rnd() * 3, (rnd() - 0.5) * 3 + Math.cos(yaw) * 3), 0.8, this.time);
       },
       // the way back comes after the dodge has recharged
-      then: () => { this.state = 'move'; if (left > 1) this.jet(-way as 1 | -1, left - 1); else this.play('jetEnd', {}, 0.3); },
+      then: () => { this.state = 'move'; if (left > 1) { this.tell('warn', 'jet'); this.jet(-way as 1 | -1, left - 1); } else this.play('jetEnd', {}, 0.3); },
     }, 0.2);
   }
 

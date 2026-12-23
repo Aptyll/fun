@@ -1,11 +1,11 @@
-// Both bosses are heard before they strike. Runs before boss.mjs and leaves both unbeaten. See combat.mjs for how a check works.
+// The bosses are heard before they strike. Runs before the checks of their fights and leaves them unbeaten. See combat.mjs for how a check works.
 export default {
   'every move of a boss is warned of by a sound of its own, and every blow is heard': async () => {
     const { boss, hero, fight, sounds, THREE } = fun, still = new THREE.Vector3(), wrong = new Set(), play = sounds.play;
     let clock = 500, heard = [];
     sounds.play = function (name, o) { heard.push(name); return play.call(this, name, o); };
     try {
-      for (const [map, x, z, moves] of [['autumn', -49, 9, ['slam', 'sweep', 'toss', 'charge', 'stomp', 'waves']], ['glasswood', -47, 0, ['snuff', 'sweep', 'glare', 'sparks', 'draw', 'hush']]]) {
+      for (const [map, x, z, moves] of [['autumn', -49, 9, ['slam', 'sweep', 'toss', 'charge', 'stomp', 'waves']], ['moonwater', -45.4, 15.6, ['stab', 'beat', 'jet', 'dive', 'pour', 'surge', 'drink']], ['glasswood', -47, 0, ['snuff', 'sweep', 'glare', 'sparks', 'draw', 'hush']]]) {
         await fun.travel(map);
         await boss.load();
         const b = boss.now, tell = b.tell, voices = new Map(), warned = new Set();
