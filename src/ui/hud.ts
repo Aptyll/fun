@@ -183,6 +183,7 @@ export class Hud {
     this.bars[0].style.transform = `scaleX(${ahead.toFixed(4)})`;
     this.bars[1].style.transform = `scaleX(${part(this.grown).toFixed(4)})`;
     this.level.textContent = `${level}`;
+    this.root.classList.toggle('crowned', full);
     this.bars[0].parentElement!.setAttribute('aria-valuenow', `${Math.round(part(this.ahead) * 100)}`);
   }
 
