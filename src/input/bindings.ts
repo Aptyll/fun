@@ -23,6 +23,8 @@ export class Bindings<U extends string, C extends string | number> {
 
   /** The codes for a use, first the one to show. */
   of(use: U): C[] { return this.now[use].filter((c): c is C => c !== null); }
+  /** False for what this device cannot do, such as walking to the mouse with a controller. */
+  has(use: string): use is U { return use in this.now; }
   at(use: U, i: number) { return this.now[use][i] ?? null; }
   /** What a code does, if anything. */
   use(code: C): U | undefined { return this.places().find(([u, i]) => this.now[u][i] === code)?.[0]; }
