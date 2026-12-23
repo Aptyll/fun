@@ -38,7 +38,10 @@ const PLACES: Record<string, Place> = {
   'chest.': { rank: 1, shy: 6 },
   'chest.shut': { rank: 1, shy: 6, gap: 1.2 }, // a sealed chest beside a fight is struck by every swing
   'enemy.': { rank: 1, most: 5 },
-  'step.': { rank: 0, most: 3, shy: 4 },
+  'step.': { rank: 0, trim: -4, most: 3, shy: 4 },
+  'step.grass': { rank: 0, trim: -9, most: 3, shy: 4 },
+  'hit.leaf': { rank: 2, trim: -5, most: 3, fight: true },
+  'break.leaf': { rank: 2, trim: -9, most: 2 },
 };
 const OTHER: Place = { rank: 2 };
 const starts = Object.keys(PLACES).sort((a, b) => b.length - a.length);
@@ -52,3 +55,5 @@ export const ROOM = { effects: -6, music: -3, musicAt: 650, musicWide: 0.5 };
 export const LEVELLER = { from: -13, ratio: 2.5, attack: 0.004, release: 0.16 };
 /** In a fight: ambience steps back this many dB, and returns after `calm` seconds without a blow. */
 export const FIGHT = { ambience: -4, calm: 4, blows: 5 };
+/** Warm before clear: Noah heard the first version as static and very sharp. Air loses all above `air` Hz, effects lose `sharpDown` dB above `sharp` Hz. */
+export const SOFT = { air: 1400, airDown: -8, sharp: 3000, sharpDown: -7 };

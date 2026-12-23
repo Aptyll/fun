@@ -1,5 +1,5 @@
 import { keys } from '../input/bindings';
-import { FIGHT, LEVELLER, ROOM } from './mix';
+import { FIGHT, LEVELLER, ROOM, SOFT } from './mix';
 
 /**
  * Everything audible runs through here: one AudioContext, one volume per group, one mute.
@@ -137,7 +137,8 @@ export class Mixer {
   }
 
   private build() {
-    const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' }));
+    // 'interactive' leaves the sound card a hundredth of a second of supply, which runs dry and crackles when the game keeps the computer busy
+    const ctx = (this.ctx = new AudioContext({ latencyHint: 'balanced' }));
     this.master = new GainNode(ctx, { gain: 0 });
     // a safety limiter for crowded fights
     const [into, held] = leveller(ctx, CEILING, RATIO, 0.002, 0.12);
@@ -153,10 +154,12 @@ export class Mixer {
     this.front = new GainNode(ctx);
     const [crowd, together] = leveller(ctx, LEVELLER.from, LEVELLER.ratio, LEVELLER.attack, LEVELLER.release);
     music.dip.connect(this.room.music).connect(music.level);
-    ambience.dip.connect(this.room.ambience).connect(ambience.level);
+    ambience.dip.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: SOFT.air, Q: 0 })).connect(new GainNode(ctx, { gain: gain(SOFT.airDown) })).connect(this.room.ambience).connect(ambience.level);
     effects.dip.connect(crowd);
-    together.connect(this.room.effects).connect(effects.level);
-    this.front.connect(effects.level);
+    const soft = new BiquadFilterNode(ctx, { type: 'highshelf', frequency: SOFT.sharp, gain: SOFT.sharpDown });
+    soft.connect(effects.level);
+    together.connect(this.room.effects).connect(soft);
+    this.front.connect(soft);
     screens.dip.connect(screens.level);
     return ctx;
   }
