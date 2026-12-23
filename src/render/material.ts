@@ -233,9 +233,10 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           ${solid ? `if (cut > 0.0) {
             // with several samples per pixel some of them are left out, which reads as smooth glass; without, whole pixels go
             float grain = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056,0.00583715))));
-            if (uCover > 0.5) { seen = clamp(1.0 - cut*0.85 + (grain - 0.5)*0.25, 0.0, 1.0); if (seen < 0.05) discard; }
+            if (uCover > 0.5) { // four samples know only quarters: an opened body rests on exactly one of them, and only its edge is dithered
+              float k = smoothstep(0.0, 0.7, cut); seen = 1.0 - 0.73*k + (grain - 0.5)*0.25*min(1.0, 5.0*k*(1.0 - k)); }
             else if (grain < cut*0.85) discard;
-          }` : `if (cut > 0.0 && ${o.keep ?? 'vKeep'} < cut) discard;`}
+          }` : `if (cut > 0.0 && ${o.keep ?? 'vKeep'} < smoothstep(0.0, 0.6, cut - (1.0 - cut)*2.6*smoothstep(0.38, 0.62, texture2D(uNoise, (vWPos.xz + vWPos.y*0.6)*0.07).r))) discard; // the last leaves go early, or they drift across the hero's face; the rim is ragged, or it is a porthole`}
         }` : ''}
         ${o.color ?? ''}
         ${o.ground ? `{
@@ -351,7 +352,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           // the few leaves left over an opened view come from inside the crown: lifted to their own colour, or they look like black specks
           #if NUM_DIR_LIGHTS > 0
             vec3 day = min(vec3(1.0), directionalLights[0].color/4.2)${village ? '*mix(uAsleepSun, vec3(1.0), woke)' : ''}; // by moonlight they stay as dim as the rest
-            outgoingLight = max(outgoingLight, diffuseColor.rgb*day*(0.34/max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, 0.02)))*smoothstep(0.1, 0.6, opened));
+            outgoingLight = max(outgoingLight, diffuseColor.rgb*day*(0.34/max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, 0.02)))*0.5*smoothstep(0.1, 0.6, opened));
           #endif
           // crowns between the camera and the hero fall into shade: they frame the picture and never outshine what happens behind them
           vec2 back = cameraPosition.xz - uHero.xz, off = vWPos.xz - uHero.xz;
