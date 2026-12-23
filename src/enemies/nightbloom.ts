@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Hit } from '../game/combat';
+import type { Hit, Prey } from '../game/combat';
 import { floorAt } from '../game/ground';
 import type { Telegraph } from '../world/telegraph';
 import { Feet, type Model } from './body';
@@ -23,7 +23,7 @@ export class Nightbloom extends Enemy {
   protected lasting = ['petal_1', 'petal_2', 'petal_3', 'petal_4', 'petal_5', 'petal_6'];
   private feet: Feet;
   private wait: number; private spin: number;
-  private left = 0; private next = 0; private rings: { warning: Telegraph; end: number; hit: boolean }[] = []; private firm = false; private brewed = false;
+  private left = 0; private next = 0; private rings: { warning: Telegraph; end: number; hit: Set<Prey> }[] = []; private firm = false; private brewed = false;
   // eased pose values
   private shut = 1; private sink = 1; private bright = 0; private pulse = 0; private step = 0;
 
@@ -85,7 +85,7 @@ export class Nightbloom extends Enemy {
         if (this.left && !this.brewed && this.next < BREW) { this.brew(this.next); this.voice.say('warn.nightbloom.ring'); }
         if (this.left && this.next <= 0) {
           this.left--; this.next = GAP; this.pulse = 1; this.warning = null; this.brewed = false;
-          this.rings.push({ warning: warnings.start({ shape: 'wave', radius: RING.radius, width: RING.width, from: RING.from }, this.pos, 0, RING.time), end: time + RING.time, hit: false });
+          this.rings.push({ warning: warnings.start({ shape: 'wave', radius: RING.radius, width: RING.width, from: RING.from }, this.pos, 0, RING.time), end: time + RING.time, hit: new Set() });
           this.arena.fx.burst(this.body.point('fx_pollen', Q), POLLEN, 0.35, this.pos.y);
           this.voice.say('enemy.nightbloom.ring');
         } else if (!this.left && this.next <= GAP - LINGER) {
@@ -125,10 +125,10 @@ export class Nightbloom extends Enemy {
 
   /** Rings hurt where they pass. A dodge goes through them. */
   private sweep() {
-    const { hero, fight, time } = this.arena;
-    for (const r of this.rings) if (!r.hit && Math.abs(hero.pos.y - this.pos.y) < 0.8 && r.warning.covers(hero.pos, 0) && !hero.safe) {
-      r.hit = true;
-      fight.strike(hero, { from: this, kind: 'ring', damage: this.damage * 0.8, push: 4, power: 1.1 });
+    const { prey, fight, time } = this.arena;
+    for (const r of this.rings) for (const p of prey) if (!r.hit.has(p) && Math.abs(p.pos.y - this.pos.y) < 0.8 && r.warning.covers(p.pos, 0) && !p.safe) {
+      r.hit.add(p);
+      fight.strike(p, { from: this, kind: 'ring', damage: this.damage * 0.8, push: 4, power: 1.1 });
     }
     this.rings = this.rings.filter((r) => time < r.end);
   }

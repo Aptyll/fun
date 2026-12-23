@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Gusts } from '../../enemies/gusts';
-import type { Hit } from '../../game/combat';
+import type { Hit, Prey } from '../../game/combat';
 import { floorAt, glide } from '../../game/ground';
 import { Health } from '../../game/health';
 import { found } from '../../props/found';
@@ -95,7 +95,7 @@ export class Harbourmaster extends Boss<ClipName> {
     if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) this.shift();
   }
 
-  private strike(kind: keyof typeof DAMAGE, push: number, power: number) { return this.blow(kind, DAMAGE[kind], push, power); }
+  private strike(kind: keyof typeof DAMAGE, push: number, power: number, who?: Prey) { return this.blow(kind, DAMAGE[kind], push, power, who); }
 
   // ------------------------------------------------------------ the anchor
 
@@ -141,11 +141,11 @@ export class Harbourmaster extends Boss<ClipName> {
    * A mooring post in the way catches the chain instead, and that holds it for a while.
    */
   private cast(quick = false) {
-    const { hero } = this.s, speed = PLAN[this.part].speed * (quick ? 1.12 : 1), size = { shape: 'lane' as const, length: 6, width: 1.5 }, w = this.warn(size, this.pos, BLOW.cast / speed);
+    const speed = PLAN[this.part].speed * (quick ? 1.12 : 1), size = { shape: 'lane' as const, length: 6, width: 1.5 }, w = this.warn(size, this.pos, BLOW.cast / speed);
     const to = V(); let post: Post | null = null, pulled: Telegraph | null = null;
     const aim = () => {
       const s = Math.sin(this.heading), c = Math.cos(this.heading), ox = this.pos.x - arena.x, oz = this.pos.z - arena.z, b = s * ox + c * oz, most = -b + Math.sqrt(Math.max(0, b * b - ox * ox - oz * oz + (arena.r - 0.7) ** 2)); // as far as its own ground goes
-      size.length = Math.max(2.5, Math.min(most, THREE.MathUtils.clamp(this.near(this.pos) + 1.4, 4.4, 11)));
+      size.length = Math.max(2.5, Math.min(most, THREE.MathUtils.clamp(this.near(this.pos, this.foe) + 1.4, 4.4, 11)));
       to.set(this.pos.x + s * size.length, 0, this.pos.z + c * size.length);
       post = this.posts.between(this.pos, to);
       if (post) size.length = Math.hypot(post.at.x - this.pos.x, post.at.z - this.pos.z); // behind a post nothing arrives
@@ -158,7 +158,7 @@ export class Harbourmaster extends Boss<ClipName> {
       cues: [
         [BLOW.cast - 0.18, () => this.fling(post ? post.at.clone().setY(post.at.y + 1.0) : to, 0.18 / speed)],
         [BLOW.cast, () => {
-          if (w.covers(hero.pos, 0.15)) this.strike('cast', 7, 1.6);
+          for (const p of this.under(w, 0.15)) this.strike('cast', 7, 1.6, p);
           if (post) return this.snag(post);
           this.thud(to, 1.4, 1.2); this.tell('blow', 'cast', to);
         }],
@@ -174,7 +174,7 @@ export class Harbourmaster extends Boss<ClipName> {
           this.dash = { from: this.pos.clone(), to: this.pos.clone().addScaledVector(d.normalize(), far), t: 0, seconds: (BLOW.haul - 2.28) / speed };
         }],
         [BLOW.haul, () => {
-          if (pulled!.covers(hero.pos, 0.15)) this.strike('haul', 11, 1.8);
+          for (const p of this.under(pulled!, 0.15)) this.strike('haul', 11, 1.8, p);
           this.thud(this.at(0, 1.2), 2.6, 1.7); this.tell('blow', 'haul', this.pos);
         }],
         [this.part === 2 && !quick ? 2.75 : 3.6, () => { this.s.fx.billow(to, 1, 8); this.recall(0.35 / speed); }],
@@ -188,7 +188,7 @@ export class Harbourmaster extends Boss<ClipName> {
     const { hero } = this.s;
     let best: THREE.Vector3 | null = null, most = 5;
     for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * 6.283, far = 4.5 + (i % 3) * 1.1, p = V(this.pos.x + Math.sin(a) * far, 0, this.pos.z + Math.cos(a) * far), way = this.near(p) + rnd();
+      const a = (i / 24) * 6.283, far = 4.5 + (i % 3) * 1.1, p = V(this.pos.x + Math.sin(a) * far, 0, this.pos.z + Math.cos(a) * far), way = this.near(p, this.foe) + rnd();
       if (Math.hypot(p.x - arena.x, p.z - arena.z) > arena.r - 1.3 || way < most || this.posts.between(this.pos, p, 2.1) || this.posts.standing.some((q) => Math.hypot(q.at.x - p.x, q.at.z - p.z) < 2.1)) continue;
       const x = p.x - this.pos.x, z = p.z - this.pos.z, along = THREE.MathUtils.clamp(((hero.pos.x - this.pos.x) * x + (hero.pos.z - this.pos.z) * z) / (x * x + z * z), 0, 1);
       if (Math.hypot(this.pos.x + x * along - hero.pos.x, this.pos.z + z * along - hero.pos.z) < Math.min(1.9, this.near(this.pos) - 0.05)) continue; // never over the hero
@@ -230,7 +230,7 @@ export class Harbourmaster extends Boss<ClipName> {
           if (this.act?.name !== 'whirl') return;
           for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.283, r = near ? 2.4 : 5.2, p = V(this.pos.x + Math.sin(a) * r, 0, this.pos.z + Math.cos(a) * r); this.s.fx.billow(p.setY(floorAt(p.x, p.z)), 1.1, 5); }
           this.s.fx.jolt(V(1.4 * (near ? -1 : 1), -0.8, 0)); this.tell('blow', near ? 'reel' : 'whirl', this.pos);
-          if (w.covers(this.s.hero.pos, 0.1)) this.strike(near ? 'reel' : 'whirl', near ? 9 : 7, 1.6);
+          for (const p of this.under(w, 0.1)) this.strike(near ? 'reel' : 'whirl', near ? 9 : 7, 1.6, p);
         });
       }];
     };
@@ -258,7 +258,7 @@ export class Harbourmaster extends Boss<ClipName> {
       cues: [[BLOW.pinch, () => {
         const at = this.at(0.2, 2.9);
         this.s.fx.billow(at, 1.3, 9); this.s.fx.jolt(V(-1.2, 0, 0.6)); this.tell('blow', 'pinch', at);
-        if (w.covers(this.s.hero.pos, 0.15)) this.strike('pinch', 8, 1.5);
+        for (const p of this.under(w, 0.15)) this.strike('pinch', 8, 1.5, p);
       }]],
     });
   }
@@ -268,13 +268,13 @@ export class Harbourmaster extends Boss<ClipName> {
     const speed = PLAN[this.part].speed, w = this.warn({ shape: 'circle', radius: 3.5 }, this.pos, BLOW.stamp / speed);
     this.play('stamp', { speed, cues: [[BLOW.stamp, () => {
       this.thud(this.at(0, 0), 3.4, 1.7); this.tell('blow', 'stamp', this.pos);
-      if (w.covers(this.s.hero.pos, 0.15)) this.strike('stamp', 13, 1.5);
+      for (const p of this.under(w, 0.15)) this.strike('stamp', 13, 1.5, p);
     }]] });
   }
 
   /** Both fans at full power, everywhere at once. Only the ground behind a mooring post is safe, and it shines gold. */
   private gale() {
-    const { fx, hero } = this.s, all = this.posts.lees(this.pos), lees = all.filter((l) => !all.some((o) => o !== l && o.far < l.far && Math.abs(wrap(o.heading - l.heading)) < o.half + l.half)), lead = BLOW.gale, open: Telegraph[] = [];
+    const { fx } = this.s, all = this.posts.lees(this.pos), lees = all.filter((l) => !all.some((o) => o !== l && o.far < l.far && Math.abs(wrap(o.heading - l.heading)) < o.half + l.half)), lead = BLOW.gale, open: Telegraph[] = [];
     this.sinceGale = 0;
     lees.forEach((l, i) => {
       const next = lees[(i + 1) % lees.length], gap = (lees.length === 1 ? Math.PI * 2 : (next.heading - l.heading + Math.PI * 2) % (Math.PI * 2)) - l.half - next.half;
@@ -290,7 +290,7 @@ export class Harbourmaster extends Boss<ClipName> {
         this.tell('blow', 'gale', this.pos); fx.jolt(V(0, 0, 3));
         for (const wait of [0, 0.14, 0.3]) this.after(wait, () => { this.gusts.blow(this.pos.clone().setY(this.pos.y + 0.2), this.heading + wait * 7, 13, Math.PI); });
         for (let k = 0; k < 26; k++) { const a = rnd() * 6.283, r = 1.5 + rnd() * 3, p = V(this.pos.x + Math.sin(a) * r, 0, this.pos.z + Math.cos(a) * r); fx.puff(p.setY(floorAt(p.x, p.z) + 0.4), V(Math.sin(a) * 15, 0.7, Math.cos(a) * 15), 0.8, 1.5, SAND); }
-        if (open.some((w) => w.covers(hero.pos))) this.strike('gale', 15, 1.8);
+        for (const p of this.prey) if (open.some((w) => w.covers(p.pos))) this.strike('gale', 15, 1.8, p);
       }],
     ] });
   }
@@ -301,14 +301,14 @@ export class Harbourmaster extends Boss<ClipName> {
     this.play('devils', { aim: 0, cues: [[BLOW.devils, () => {
       const a0 = rnd() * 6.283;
       this.tell('blow', 'devils', this.pos); this.s.fx.billow(this.at(0, 0), 2, 12);
-      for (let i = 0; i < n; i++) this.devils.push({ at: this.pos.clone(), from: this.pos.clone(), angle: a0 + (i / n) * 6.283, turn, age: -0.05 * i, life: DEVIL.life + rnd() * 0.6, hit: 0, k: 0 });
+      for (let i = 0; i < n; i++) this.devils.push({ at: this.pos.clone(), from: this.pos.clone(), angle: a0 + (i / n) * 6.283, turn, age: -0.05 * i, life: DEVIL.life + rnd() * 0.6, hit: new Map(), k: 0 });
     }]] });
   }
 
   private drift(dt: number) {
-    const { hero, fx } = this.s;
+    const { fx } = this.s;
     this.devils = this.devils.filter((d) => {
-      d.age += dt; d.hit -= dt;
+      d.age += dt;
       if (d.age > d.life) return false;
       const a = d.angle + d.turn * 0.42 * d.age, r = 1.7 + 1.15 * Math.max(0, d.age);
       d.at.set(d.from.x + Math.sin(a) * r, 0, d.from.z + Math.cos(a) * r);
@@ -316,7 +316,7 @@ export class Harbourmaster extends Boss<ClipName> {
       d.at.y = floorAt(d.at.x, d.at.z);
       d.k = Math.max(0, Math.min(1, d.age / 0.7, (d.life - d.age) / 0.5));
       if (rnd() < dt * 5) fx.puff(d.at.clone().setY(d.at.y + 0.15), V(rnd() - 0.5, 0.5, rnd() - 0.5), 0.8, 0.7, SAND);
-      if (d.k > 0.85 && d.hit <= 0 && !hero.down && this.near(d.at) < DEVIL.r) { if (this.strike('devil', 5, 1.1)) d.hit = DEVIL.again; }
+      if (d.k > 0.85) for (const p of this.prey) if (!p.down && this.near(d.at, p) < DEVIL.r && (d.hit.get(p) ?? 0) <= d.age && this.strike('devil', 5, 1.1, p)) d.hit.set(p, d.age + DEVIL.again);
       return true;
     });
     this.drifts.forEach((l, i) => { const d = this.devils[i]; l.power = d ? d.k * 1.5 : 0; if (d) l.at.copy(d.at).setY(d.at.y + 0.12); });
@@ -346,7 +346,7 @@ export class Harbourmaster extends Boss<ClipName> {
         const { hero, fx } = this.s;
         this.thud(this.at(0, 0), 3.6, 1.8); this.shake = 1;
         this.gusts.blow(this.pos.clone().setY(this.pos.y + 0.2), this.heading, 7, Math.PI);
-        if (this.near(this.pos) < 5) this.blow('gust', 0, 11, 1);
+        for (const p of this.prey) if (this.near(this.pos, p) < 5) this.blow('gust', 0, 11, 1, p);
         hero.health.heal(MERCY);
         fx.stream(this.pos.clone().setY(this.pos.y + 2), hero.pos.clone().setY(hero.pos.y + 1.1), GOLD);
       }]],
@@ -439,13 +439,13 @@ export class Harbourmaster extends Boss<ClipName> {
   // ------------------------------------------------------------ choosing what to do
 
   private think(dt: number) {
-    const { hero } = this.s, d = this.near(this.pos), off = this.turn(dt, hero.pos, 2.2), P = PLAN[this.part];
+    const { hero } = this.s, foe = this.quarry(), d = this.near(this.pos, foe), close = this.near(this.pos), off = this.turn(dt, foe.pos, 2.2), P = PLAN[this.part];
     this.rest -= dt; this.sideFor -= dt;
-    this.hugged = d < 2.7 ? this.hugged + dt : Math.max(0, this.hugged - dt);
+    this.hugged = close < 2.7 ? this.hugged + dt : Math.max(0, this.hugged - dt);
     if (hero.down) { this.walk(dt, null, 0); return; }
     // it goes sideways, like any crab, and turns back at the edge of its ground
     if (this.sideFor <= 0) { this.flank = rnd() < 0.5 ? 1 : -1; this.sideFor = 1.6 + rnd() * 2; }
-    const x = (hero.pos.x - this.pos.x) / d, z = (hero.pos.z - this.pos.z) / d, in_ = d > 5.4 ? 1 : d > 4.2 ? 0.25 : 0;
+    const x = (foe.pos.x - this.pos.x) / d, z = (foe.pos.z - this.pos.z) / d, in_ = d > 5.4 ? 1 : d > 4.2 ? 0.25 : 0;
     const to = V(this.pos.x + x * in_ + z * this.flank, 0, this.pos.z + z * in_ - x * this.flank);
     if (Math.hypot(this.pos.x - arena.x, this.pos.z - arena.z) > arena.r - 1.4 && this.sideFor > 0.4) { const ox = arena.x - this.pos.x, oz = arena.z - this.pos.z; this.flank = ox * z - oz * x > 0 ? 1 : -1; }
     this.walk(dt, to, (d < 3.2 ? 0.9 : 2.3) * P.speed);
@@ -464,10 +464,11 @@ export class Harbourmaster extends Boss<ClipName> {
 
   /** Starts a move now. Also used by tools/boss.mjs to look at one move at a time. */
   begin(m: MoveName) {
+    this.spent();
     this.again = m === this.lastMove ? this.again + 1 : 0;
     this.lastMove = m; this.closing = 0; this.vel.set(0, 0, 0);
     this.state = 'move';
-    const wait = m === 'cast' && this.near(this.pos) < 4.6 ? this.scuttle() : 0;
+    const wait = m === 'cast' && this.near(this.pos, this.foe) < 4.6 ? this.scuttle() : 0;
     if (wait) { this.after(wait, () => { if (this.state === 'move' && !this.act) { this.tell('warn', m); this.cast(); } }); return; }
     this.tell('warn', m);
     if (m === 'devils') this.spin(); else this[m]();
@@ -526,7 +527,7 @@ export class Harbourmaster extends Boss<ClipName> {
     if (this.dash) { // along its own chain
       const D = this.dash; D.t += dt;
       const k = Math.min(1, D.t / D.seconds), e = D.soft ? k * k * (3 - 2 * k) : k * k;
-      if (D.soft) this.turn(dt, hero.pos, 5);
+      if (D.soft) this.turn(dt, this.foe.pos, 5);
       this.vel.subVectors(D.to, D.from).multiplyScalar(k < 1 ? 1 / D.seconds : 0);
       this.pos.x = D.from.x + (D.to.x - D.from.x) * e; this.pos.z = D.from.z + (D.to.z - D.from.z) * e;
       if (rnd() < dt * 40) fx.billow(this.at(rnd() - 0.5, -1), 0.9, 4);
@@ -547,7 +548,7 @@ export class Harbourmaster extends Boss<ClipName> {
     const breath = Math.sin(t * (this.fighting ? 2.6 : 1.2));
     want[AT.hip + 1] += breath * 0.022;
     if (!this.act && this.state !== 'asleep') { want[AT.hand + 1] += Math.sin(t * 2.1) * 0.07; want[AT.grip] += 0.35 * Math.max(0, Math.sin(t * 5.3) * Math.sin(t * 1.7)); want[AT.head + 2] += Math.sin(t * 1.3) * 0.05; }
-    if (this.fighting && this.state === 'ready') want[AT.head + 1] += THREE.MathUtils.clamp(wrap(Math.atan2(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z) - this.heading), -0.6, 0.6);
+    if (this.fighting && this.state === 'ready') want[AT.head + 1] += THREE.MathUtils.clamp(wrap(Math.atan2(this.foe.pos.x - this.pos.x, this.foe.pos.z - this.pos.z) - this.heading), -0.6, 0.6);
     this.settlePose(dt);
 
     this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 10, dt);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Blow, Hit } from '../game/combat';
+import type { Blow, Hit, Prey } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { BLOCKERS, edgeDist } from '../world/layout';
 import { Feet, type Model } from './body';
@@ -19,7 +19,7 @@ export class Drumlin extends Enemy {
   protected lasting = ['shell_1', 'shell_2', 'shell_3']; // the plates fall into the snow, the rest is a puff of it
   private feet: Feet;
   private spin: number; private range = 6; private rethink = 0; private wait: number;
-  private way = new THREE.Vector3(0, 0, 1); private run = 0; private hitHero = false; private daze = MISSED;
+  private way = new THREE.Vector3(0, 0, 1); private run = 0; private met = new Set<Prey>(); private daze = MISSED;
   private turn = 0; private trail = 0;
   // eased pose values
   private tuck = 1; private bristle = 0; private sag = 0; private bright = 0; private step = 0;
@@ -79,7 +79,7 @@ export class Drumlin extends Enemy {
         if (this.warning) { this.warning.heading = h; this.warning.at.copy(this.pos); }
         if (this.age >= CURL) {
           this.warning = null; // the paint fades by itself; the ball is the danger now
-          this.run = 0; this.hitHero = false;
+          this.run = 0; this.met.clear();
           this.go('roll');
         }
         break;
@@ -95,7 +95,7 @@ export class Drumlin extends Enemy {
   }
 
   private roll(dt: number) {
-    const { hero, fight, crowd, fx } = this.arena, { way, pos, radius } = this, left = FAR - this.run, step = Math.min(left, FAST * dt * Math.min(1, 0.35 + this.age * 4) * (left < 2 ? 0.45 + left * 0.275 : 1) + 0.002);
+    const { prey, fight, crowd, fx } = this.arena, { way, pos, radius } = this, left = FAR - this.run, step = Math.min(left, FAST * dt * Math.min(1, 0.35 + this.age * 4) * (left < 2 ? 0.45 + left * 0.275 : 1) + 0.002);
     this.heading = Math.atan2(way.x, way.z);
     this.vel.set(0, 0, 0);
     // what lies ahead within this step
@@ -108,8 +108,8 @@ export class Drumlin extends Enemy {
     this.run += step;
     this.turn += step / (0.56 * this.body.root.scale.x);
     if ((this.trail += step) > 0.55) { this.trail = 0; fx.puff(pos.clone().setY(pos.y + 0.2), new THREE.Vector3(-way.x, 0.7, -way.z), 0.6, 0.7, SNOW); }
-    if (!this.hitHero && !hero.down && Math.hypot(hero.pos.x - x, hero.pos.z - z) < radius + hero.radius + 0.1) {
-      this.hitHero = true;
+    for (const hero of prey) if (!this.met.has(hero) && !hero.down && Math.hypot(hero.pos.x - x, hero.pos.z - z) < radius + hero.radius + 0.1) {
+      this.met.add(hero);
       const side = (hero.pos.x - x) * way.z - (hero.pos.z - z) * way.x > 0 ? 0.6 : -0.6; // thrown ahead and out of the line
       if (fight.strike(hero, { from: null, dir: new THREE.Vector3(way.x + way.z * side, 0, way.z - way.x * side), kind: 'roll', damage: this.damage, push: 9, power: 1.5 })) { this.stop(STRUCK, false); return; }
     }

@@ -457,6 +457,7 @@ export interface ImpactOptions {
   /** 1 is a normal hit; about 1.8 for a heavy or critical one. */ power?: number;
   /** Colour of the flash, fire and sparks, in place of the surface's own. */ tint?: THREE.Color;
   /** Ground height below the hit, where sparks bounce. */ floor?: number;
+  /** The player has no part in it, so the camera stays still. */ apart?: boolean;
 }
 
 export class CombatFx {
@@ -530,7 +531,7 @@ export class CombatFx {
     if (heavy && glare > 0.4 && !settings.calm) this.sprite(Kind.Flash, at, none, 0.16, S.hot, 1.4 * amt * Math.sqrt(glare), floor, 1);
     if (heavy) this.sprite(Kind.GroundRing, p.set(at.x, floor + 0.06, at.z), none, 0.42, S.hot, 1.35 * amt, floor, 1);
     this.light(at, S.hot, 1.1 * amt * glare, 0.26);
-    if (!settings.calm) { // about 2.5 pixels for a normal blow and 7 for a heavy one at 1080p; blows that land together share one push
+    if (!settings.calm && !o.apart) { // about 2.5 pixels for a normal blow and 7 for a heavy one at 1080p; blows that land together share one push
       const most = Math.max(this.kickVel.length(), heavy ? HEAVY_PUSH : LIGHT_PUSH);
       this.kickVel.addScaledVector(dir, heavy ? HEAVY_PUSH : LIGHT_PUSH).clampLength(0, most);
     }

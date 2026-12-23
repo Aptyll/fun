@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../../game/difficulty';
 import { FIGHT_LAMPS } from '../../maps/glasswood/plan';
-import type { Fighter, Hit } from '../../game/combat';
+import type { Fighter, Hit, Prey } from '../../game/combat';
 import { floorAt, glide } from '../../game/ground';
 import { Health } from '../../game/health';
 import { found } from '../../props/found';
@@ -94,7 +94,7 @@ export class Snuffer extends Boss<ClipName> {
     if (this.part < PARTS.length && this.health.ratio <= PARTS[this.part]) this.shift();
   }
 
-  private strike(kind: keyof typeof DAMAGE, push: number, power: number) { return this.blow(kind, DAMAGE[kind], push, power); }
+  private strike(kind: keyof typeof DAMAGE, push: number, power: number, who?: Prey) { return this.blow(kind, DAMAGE[kind], push, power, who); }
 
   // ------------------------------------------------------------ the three lamps
 
@@ -174,14 +174,14 @@ export class Snuffer extends Boss<ClipName> {
     const speed = PLAN[this.part].speed, w = this.warn({ shape: 'circle', radius: 2.0 }, this.at(-0.45, 4.3), BLOW.snuff / speed);
     this.play('snuff', {
       speed, aim: 0.8, end: [2.9, 2.7, 2.3][this.part], follow: () => {
-        const dt = this.time - last, gap = this.near(this.pos) - 4.3, most = 4 * dt, move = this.act!.t < 0.85 ? THREE.MathUtils.clamp(gap, -most, most) : 0;
+        const dt = this.time - last, gap = this.near(this.pos, this.foe) - 4.3, most = 4 * dt, move = this.act!.t < 0.85 ? THREE.MathUtils.clamp(gap, -most, most) : 0;
         last = this.time;
         this.shiftBy(Math.sin(this.heading) * move, Math.cos(this.heading) * move);
         w.at.copy(this.at(-0.45, 4.3 - this.travelled));
       },
       cues: [[BLOW.snuff, () => {
         this.thud(w.at, 2.2, 1.9); this.tell('blow', 'snuff', w.at);
-        if (w.covers(this.s.hero.pos, 0.2)) this.strike('snuff', 9, 1.8);
+        for (const p of this.under(w, 0.2)) this.strike('snuff', 9, 1.8, p);
         if (this.part === 2) this.ripple(0.6, w.at, 7, 1.3);
       }]],
     });
@@ -193,23 +193,23 @@ export class Snuffer extends Boss<ClipName> {
       speed, aim: 0.65, end: 1.85, follow: () => { w.at.copy(this.pos); w.heading = this.heading; },
       cues: [[BLOW.sweep, () => {
         this.s.fx.billow(this.at(0.6, 3.6), 2, 14); this.s.fx.jolt(V(1.6, 0, 0)); this.tell('blow', 'sweep', this.at(0, 3.4));
-        if (w.covers(this.s.hero.pos, 0.2)) this.strike('sweep', 11, 1.5);
+        for (const p of this.under(w, 0.2)) this.strike('sweep', 11, 1.5, p);
       }]],
     });
   }
 
   /** The Glare: beams from the gaps in its shutters. Each volley leaves other ground free. */
   private glare() {
-    const { speed, beams, volleys } = PLAN[this.part], { hero } = this.s, step = beams === 3 ? 0.62 : (Math.PI * 2) / beams;
+    const { speed, beams, volleys } = PLAN[this.part], { foe } = this, step = beams === 3 ? 0.62 : (Math.PI * 2) / beams;
     const volley = (n: number, lead: number) => {
-      const to = Math.atan2(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z) + (n % 2 ? step / 2 : 0), lanes: Telegraph[] = [];
+      const to = Math.atan2(foe.pos.x - this.pos.x, foe.pos.z - this.pos.z) + (n % 2 ? step / 2 : 0), lanes: Telegraph[] = [];
       if (n) this.tell('warn', 'glare');
       for (let i = 0; i < beams; i++) lanes.push(this.warn({ shape: 'lane', length: 11.5, width: 1.5 }, this.pos, lead, to + (i - (beams - 1) / 2) * step));
       this.after(lead, () => {
         if (this.state !== 'move') return;
         for (const l of lanes) this.beams.shoot(this.pos, l.heading, this.time);
         this.body.glow.flash = 0.5; this.s.fx.jolt(V(0, 0, 1)); this.tell('blow', 'glare', this.pos);
-        if (lanes.some((l) => l.covers(hero.pos, 0.2))) this.strike('glare', 5, 1.45);
+        for (const p of this.prey) if (lanes.some((l) => l.covers(p.pos, 0.2))) this.strike('glare', 5, 1.45, p);
       });
     };
     for (let n = 0; n < volleys; n++) { const lead = BLOW.glare / speed, start = (n * BLOW.volley) / speed; if (n) this.after(start, () => { if (this.act?.name === 'glare') volley(n, lead); }); else volley(0, lead); }
@@ -218,9 +218,9 @@ export class Snuffer extends Boss<ClipName> {
 
   /** Gathered sparks spill from the roof and come down where the hero is heading. Keep moving. */
   private sparks() {
-    const { speed, sparks } = PLAN[this.part], { hero, fx } = this.s;
+    const { speed, sparks } = PLAN[this.part], { fx } = this.s, { foe } = this;
     this.play('sparks', { speed, cues: Array.from({ length: sparks }, (_, i): [number, () => void] => [0.55 + i * 0.2, () => {
-      const to = hero.pos.clone().addScaledVector(hero.vel, i % 3 === 2 ? 0.75 : 0.3), off = Math.hypot(to.x - arena.x, to.z - arena.z);
+      const to = foe.pos.clone().addScaledVector(foe.vel, i % 3 === 2 ? 0.75 : 0.3), off = Math.hypot(to.x - arena.x, to.z - arena.z);
       if (off > arena.r) to.set(arena.x + ((to.x - arena.x) / off) * arena.r, 0, arena.z + ((to.z - arena.z) / off) * arena.r);
       to.y = floorAt(to.x, to.z);
       const lead = 0.95, w = this.warn({ shape: 'circle', radius: 1.25 }, to, lead), top = this.body.point('turret', 0, 2.7, 0);
@@ -230,7 +230,7 @@ export class Snuffer extends Boss<ClipName> {
       this.after(lead, () => {
         if (!this.fighting) return;
         fx.impact(to.clone().setY(to.y + 0.2), { surface: 'arcane', dir: V(0, 1, 0), power: 1.2, floor: to.y }); this.tell('blow', 'spark', to);
-        if (w.covers(hero.pos, 0.15)) this.strike('spark', 4, 1);
+        for (const p of this.under(w, 0.15)) this.strike('spark', 4, 1, p);
       });
     }]) });
   }
@@ -242,7 +242,7 @@ export class Snuffer extends Boss<ClipName> {
       speed, aim: 1.6, follow: () => { w.at.copy(this.pos); },
       cues: [[BLOW.draw, () => {
         this.thud(this.at(0, 0.6), 4, 1.7); this.tell('blow', 'draw', this.pos);
-        if (w.covers(this.s.hero.pos, 0.2)) this.strike('draw', 13, 1.7);
+        for (const p of this.under(w, 0.2)) this.strike('draw', 13, 1.7, p);
         if (this.part === 2) for (const wait of [0.6, 1.9]) this.ripple(wait, this.pos, 11.5, 1.9);
       }]],
     });
@@ -252,10 +252,13 @@ export class Snuffer extends Boss<ClipName> {
     const a = this.act, on = a?.name === 'draw' && a.t > 0.45 && a.t < BLOW.draw - 0.1, gathers = a?.name === 'hush' && a.t > 0.3 && a.t < BLOW.hush;
     this.beams.pull = damp(this.beams.pull, +(on || gathers), 6, dt);
     this.beams.mouth.copy(this.mouth());
-    const { hero } = this.s, d = this.near(this.pos);
-    if (!on || hero.down || hero.safe || d < 2.2) return;
+    if (!on) return;
     const v = PULL[this.part] * Math.min(1, (a!.t - 0.45) * 2) * dt;
-    glide(hero.pos, ((this.pos.x - hero.pos.x) / d) * v, ((this.pos.z - hero.pos.z) / d) * v, hero.radius, [this.bodyBlock]);
+    for (const p of this.prey) {
+      const d = this.near(this.pos, p);
+      if (p.down || p.safe || d < 2.2 || p.weight === Infinity) continue;
+      glide(p.pos, ((this.pos.x - p.pos.x) / d) * v, ((this.pos.z - p.pos.z) / d) * v, p.radius, [this.bodyBlock]);
+    }
   }
 
   // ------------------------------------------------------------ the course of the fight
@@ -279,7 +282,7 @@ export class Snuffer extends Boss<ClipName> {
       cues: [[BLOW.burst, () => {
         const { hero, fx } = this.s;
         this.thud(this.at(0, 0), 3.6, 1.8); this.shake = 1;
-        if (this.near(this.pos) < 5) this.blow('gust', 0, 11, 1);
+        for (const p of this.prey) if (this.near(this.pos, p) < 5) this.blow('gust', 0, 11, 1, p);
         hero.health.heal(MERCY.part);
         fx.stream(this.body.point('turret', 0, 1.3, 0), hero.pos.clone().setY(hero.pos.y + 1.1), FLAME);
         fx.burst(hero.pos.clone().setY(hero.pos.y + 1), FLAME, 0.7, hero.pos.y);
@@ -363,11 +366,11 @@ export class Snuffer extends Boss<ClipName> {
   // ------------------------------------------------------------ choosing what to do
 
   private think(dt: number) {
-    const { hero } = this.s, d = this.near(this.pos), off = this.turn(dt, hero.pos, 2.0), P = PLAN[this.part];
+    const { hero } = this.s, foe = this.quarry(), d = this.near(this.pos, foe), close = this.near(this.pos), off = this.turn(dt, foe.pos, 2.0), P = PLAN[this.part];
     this.rest -= dt * DIFFICULTY.bossTempo;
-    this.hugged = d < 2.6 ? this.hugged + dt : Math.max(0, this.hugged - dt);
+    this.hugged = close < 2.6 ? this.hugged + dt : Math.max(0, this.hugged - dt);
     if (hero.down) { this.walk(dt, null, 0); return; }
-    this.walk(dt, d > 4.0 ? hero.pos : null, (this.shut ? 1.5 : 2.2) * P.speed);
+    this.walk(dt, d > 4.0 ? foe.pos : null, (this.shut ? 1.5 : 2.2) * P.speed);
     if (this.rest > 0) return;
     this.closing += dt;
     let pick: MoveName | null = null;
@@ -383,6 +386,7 @@ export class Snuffer extends Boss<ClipName> {
 
   /** Starts a move now. Also used by tools/boss.mjs to look at one move at a time. */
   begin(m: MoveName) {
+    this.spent();
     this.again = m === this.lastMove ? this.again + 1 : 0;
     this.lastMove = m; this.closing = 0; this.vel.set(0, 0, 0);
     this.state = 'move';

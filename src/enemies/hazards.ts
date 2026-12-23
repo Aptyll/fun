@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
-import type { Combat, Fighter } from '../game/combat';
+import type { Combat, Fighter, Prey } from '../game/combat';
 import { floorAt } from '../game/ground';
-import type { Hero } from '../hero/hero';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
 import type { CombatFx } from '../world/combatfx';
@@ -15,7 +14,7 @@ const SHELLS = 24, TRAIL = 14, POOLS = 16, PUFFS = 9;
 const BITE = 0.8; // seconds between the sting of standing in mist
 
 interface Shell { by: Fighter; from: THREE.Vector3; to: THREE.Vector3; start: number; time: number; damage: number; warning: Telegraph; radius: number }
-interface Pool { by: Fighter; at: THREE.Vector3; radius: number; start: number; life: number; damage: number; next: number }
+interface Pool { by: Fighter; at: THREE.Vector3; radius: number; start: number; life: number; damage: number }
 
 const quads = (n: number, attrs: string[]) => {
   const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), rows: Record<string, THREE.InstancedBufferAttribute> = {};
@@ -29,11 +28,12 @@ const ARC = /* glsl */ `vec3 arc(float k){ vec3 p = mix(aFrom.xyz, aTo.xyz, k); 
 
 export class Hazards {
   private shells: Shell[] = []; private pools: Pool[] = [];
+  private bitten = new WeakMap<Prey, number>(); // when the mist last hurt someone
   private time = 0;
   private bolt; private mist;
   private meshes: THREE.Mesh[];
 
-  constructor(pipe: Pipeline, scene: THREE.Object3D, private fight: Combat, private fx: CombatFx, private warnings: Telegraphs, private hero: Hero) {
+  constructor(pipe: Pipeline, scene: THREE.Object3D, private fight: Combat, private fx: CombatFx, private warnings: Telegraphs, private prey: readonly Prey[]) {
     this.bolt = quads(SHELLS, ['aFrom', 'aTo']);
     for (const a of Object.values(this.bolt.rows)) a.meshPerAttribute = TRAIL;
     // the shell and its tail: the same flight, drawn a little earlier for each bead
@@ -69,25 +69,29 @@ export class Hazards {
   }
 
   private land(s: Shell) {
-    const { fight, hero } = this;
+    const { fight } = this;
     sounds.play('enemy.scrapjaw.shell', { at: s.to });
     this.fx.impact(s.to.clone().setY(s.to.y + 0.3), { dir: new THREE.Vector3(0, 1, 0), surface: 'arcane', power: 1.3, floor: s.to.y });
-    const dir = hero.pos.clone().sub(s.to).setY(0);
-    if (s.warning.covers(hero.pos, hero.radius * 0.5)) fight.strike(hero, { from: null, dir: dir.lengthSq() > 0.01 ? dir : undefined, damage: s.damage, kind: 'mortar', push: 4, power: 1.2 });
+    for (const p of this.prey) if (s.warning.covers(p.pos, p.radius * 0.5)) {
+      const dir = p.pos.clone().sub(s.to).setY(0);
+      fight.strike(p, { from: null, dir: dir.lengthSq() > 0.01 ? dir : undefined, damage: s.damage, kind: 'mortar', push: 4, power: 1.2 });
+    }
     for (const prop of fight.within('prop', s.to, s.radius)) fight.strike(prop, { from: null, dir: prop.pos.clone().sub(s.to), damage: s.damage, kind: 'mortar', power: 1 });
     if (this.pools.length === POOLS) this.pools.shift();
-    this.pools.push({ by: s.by, at: s.to, radius: s.radius * 0.95, start: this.time, life: 3.4, damage: s.damage * 0.16, next: this.time + 0.45 });
+    this.pools.push({ by: s.by, at: s.to, radius: s.radius * 0.95, start: this.time, life: 3.4, damage: s.damage * 0.16 });
   }
 
   update(t: number) {
     this.time = t;
-    const { hero } = this;
     for (const s of this.shells) if (t >= s.start + s.time) this.land(s);
     this.shells = this.shells.filter((s) => t < s.start + s.time);
     this.pools = this.pools.filter((p) => t < p.start + p.life);
-    for (const p of this.pools) if (t > p.next && t < p.start + p.life * 0.82 && Math.hypot(hero.pos.x - p.at.x, hero.pos.z - p.at.z) < p.radius) {
-      this.fight.strike(hero, { from: null, damage: p.damage, kind: 'mist', power: 0.4, dir: new THREE.Vector3(0, 1, 0) });
-      for (const q of this.pools) q.next = Math.max(q.next, t + BITE); // overlapping mist does not add up
+    if (this.pools.length) for (const who of this.prey) {
+      const last = this.bitten.get(who) ?? -1e9; // overlapping mist does not add up
+      const p = this.pools.find((p) => t > (p.start > last ? p.start + 0.45 : last + BITE) && t < p.start + p.life * 0.82 && Math.hypot(who.pos.x - p.at.x, who.pos.z - p.at.z) < p.radius);
+      if (!p) continue;
+      this.bitten.set(who, t);
+      this.fight.strike(who, { from: null, damage: p.damage, kind: 'mist', power: 0.4, dir: new THREE.Vector3(0, 1, 0) });
     }
     const put = (rows: Record<string, THREE.InstancedBufferAttribute>, i: number, v: Record<string, number[]>) => { for (const [k, n] of Object.entries(v)) { rows[k].array.set(n, i * 4); rows[k].needsUpdate = true; } };
     this.shells.forEach((s, i) => put(this.bolt.rows, i, { aFrom: [s.from.x, s.from.y, s.from.z, s.start], aTo: [s.to.x, s.to.y, s.to.z, s.time] }));

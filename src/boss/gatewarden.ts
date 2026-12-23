@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DIFFICULTY } from '../game/difficulty';
-import type { Hit } from '../game/combat';
+import type { Hit, Prey } from '../game/combat';
 import { floorAt } from '../game/ground';
 import { Health } from '../game/health';
 import { BossBar } from '../ui/bossbar';
@@ -40,7 +40,7 @@ export class Gatewarden extends Boss<ClipName> {
   protected bar = new BossBar(NAME, this.health, PARTS);
   protected pose: Pose = SLEEP.slice(); protected from: Pose = SLEEP.slice(); protected want: Pose = blank();
   private rest = 0; private closing = 0; private hugged = 0; private away = 0; private lastMove = ''; private again = 0; private shows = false;
-  private lane: Telegraph | null = null; private struck = false; private ran = 0;
+  private lane: Telegraph | null = null; private readonly struck = new Set<Prey>(); private ran = 0;
   private rocks: Rock[] = [];
   private stones = new Map<string, { x: number; z: number; r: number }>();
   private look: [number, number] = [0, 0];
@@ -93,8 +93,8 @@ export class Gatewarden extends Boss<ClipName> {
 
   // ------------------------------------------------------------ moves
 
-  private strike(kind: keyof typeof DAMAGE, push: number, power: number) {
-    return this.blow(kind, DAMAGE[kind], push, power);
+  private strike(kind: keyof typeof DAMAGE, push: number, power: number, who?: Prey) {
+    return this.blow(kind, DAMAGE[kind], push, power, who);
   }
 
   private slam() {
@@ -104,7 +104,7 @@ export class Gatewarden extends Boss<ClipName> {
       follow: () => { w.at.copy(this.at(-0.25, 3.6 - this.travelled)); },
       cues: [[BLOW.slam, () => {
         this.thud(w.at, 2.4, 1.9); this.tell('blow', 'slam', w.at);
-        if (w.covers(this.s.hero.pos, 0.2)) this.strike('slam', 9, 1.8);
+        for (const p of this.under(w, 0.2)) this.strike('slam', 9, 1.8, p);
         if (this.part === 2) this.ripple(0.6, w.at, 6.5, 1.15);
       }]],
     });
@@ -116,13 +116,13 @@ export class Gatewarden extends Boss<ClipName> {
       speed, aim: 0.6, end: 1.7, follow: () => { w.at.copy(this.at(0, 0.5 - this.travelled * 0.6)); w.heading = this.heading; },
       cues: [[BLOW.sweep, () => {
         this.s.fx.billow(this.at(0.6, 3), 1.8, 14); this.s.fx.jolt(V(1.6, 0, 0)); this.tell('blow', 'sweep', this.at(0, 3));
-        if (w.covers(this.s.hero.pos, 0.2)) this.strike('sweep', 11, 1.5);
+        for (const p of this.under(w, 0.2)) this.strike('sweep', 11, 1.5, p);
       }]],
     });
   }
 
   private toss() {
-    const speed = PLAN[this.part].speed, count = 3 + this.part, { hero } = this.s, held = this.rocks.find((r) => r.state === 'free');
+    const speed = PLAN[this.part].speed, count = 3 + this.part, { foe } = this, held = this.rocks.find((r) => r.state === 'free');
     this.play('toss', {
       speed, aim: 1.1, end: 1.7,
       cues: [
@@ -131,10 +131,10 @@ export class Gatewarden extends Boss<ClipName> {
           const lead = (BLOW.toss - 0.75) / speed;
           for (let i = 0; i < count; i++) {
             const flight = 0.8 + i * 0.2, to = V();
-            if (i === 0) to.copy(hero.pos).addScaledVector(hero.vel, 0.45);
+            if (i === 0) to.copy(foe.pos).addScaledVector(foe.vel, 0.45);
             else for (let k = 0; k < 12; k++) {
               const a = rnd() * 6.283, d = 2.2 + rnd() * 3.6;
-              to.set(hero.pos.x + Math.cos(a) * d, 0, hero.pos.z + Math.sin(a) * d);
+              to.set(foe.pos.x + Math.cos(a) * d, 0, foe.pos.z + Math.sin(a) * d);
               if (Math.hypot(to.x - arena.x, to.z - arena.z) < arena.r && Math.hypot(to.x - this.pos.x, to.z - this.pos.z) > 2.6) break;
             }
             to.y = floorAt(to.x, to.z);
@@ -158,7 +158,7 @@ export class Gatewarden extends Boss<ClipName> {
       speed, aim: 0.3, end: rings ? 2.0 : 1.7,
       cues: [[BLOW.stomp, () => {
         this.thud(this.at(-1.2, 1.9), 2, 1.6); this.thud(this.at(1.2, 1.9), 2, 1.6); this.tell('blow', 'stomp', this.pos);
-        if (w.covers(this.s.hero.pos, 0.2)) this.strike('stomp', 10, 1.6);
+        for (const p of this.under(w, 0.2)) this.strike('stomp', 10, 1.6, p);
         if (rings) for (const wait of [0.65, 1.95, 3.25]) this.ripple(wait, this.pos, 11.5, 1.9);
       }]],
     });
@@ -180,17 +180,17 @@ export class Gatewarden extends Boss<ClipName> {
         this.shiftBy(-Math.sin(this.heading) * step, -Math.cos(this.heading) * step);
         w.at.copy(this.at(0, 0)); w.heading = this.heading; size.size.length = reach() + 1.4;
       },
-      then: () => { this.state = 'run'; this.struck = false; this.ran = reach(); this.ease(0.12); this.act = null; this.s.fx.billow(this.at(0, -0.6), 1.6, 14); this.tell('blow', 'charge', this.pos); },
+      then: () => { this.state = 'run'; this.struck.clear(); this.ran = reach(); this.ease(0.12); this.act = null; this.s.fx.billow(this.at(0, -0.6), 1.6, 14); this.tell('blow', 'charge', this.pos); },
     });
   }
 
   private run(dt: number) {
-    const { hero, fx } = this.s, v = 13.5;
+    const { fx } = this.s, v = 13.5;
     this.vel.set(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(v);
     this.pos.addScaledVector(this.vel, dt);
     this.ran -= v * dt;
     if (rnd() < dt * 30) fx.billow(this.at((rnd() - 0.5) * 1.6, -0.5), 0.8, 3);
-    if (!this.struck && this.near(this.pos) < 1.9 && this.lane!.covers(hero.pos, 0.35)) { this.struck = true; this.strike('charge', 13, 1.9); }
+    for (const p of this.under(this.lane!, 0.35)) if (!this.struck.has(p) && this.near(this.pos, p) < 1.9) { this.struck.add(p); this.strike('charge', 13, 1.9, p); }
     const nose = this.at(0, 1.3), rock = this.rocks.find((r) => r.state === 'down' && Math.hypot(r.mesh.position.x - nose.x, r.mesh.position.z - nose.z) < 1.5);
     const own = [...this.stones].find(([, b]) => Math.hypot(b.x - nose.x, b.z - nose.z) < 1.3);
     if (rock || own) { // stopped cold by a stone: a long opening, earned by standing in the right place
@@ -257,7 +257,7 @@ export class Gatewarden extends Boss<ClipName> {
         r.mesh.rotation.set(r.t * 5 * (1 - k), r.t * 3, r.t * 4 * (1 - k));
         if (k < 1) continue;
         this.thud(r.to, 1.3, 1.2); this.tell('blow', 'stone', r.to);
-        if (r.warn!.covers(this.s.hero.pos, 0.2)) { this.strike('stone', 6, 1.45); r.keep = false; }
+        for (const p of this.under(r.warn!, 0.2)) { this.strike('stone', 6, 1.45, p); r.keep = false; }
         const down = this.rocks.filter((o) => o.state === 'down').length;
         if (!r.keep || down >= 3) { this.shatter(r); continue; }
         r.state = 'down'; r.mesh.rotation.set(0.08, r.mesh.rotation.y, 0.06); r.mesh.position.y -= 0.12;
@@ -300,7 +300,7 @@ export class Gatewarden extends Boss<ClipName> {
           fx.impact(this.body.point(n), { surface: 'stone', dir: p.clone().setY(0.4), power: 1.3, floor: this.pos.y });
         }
         this.thud(this.at(0, 0), 3.4, 1.8); this.shake = 1;
-        if (this.near(this.pos) < 5) fight.strike(hero, { from: this, kind: 'gust', damage: 0, push: 11, power: 1 });
+        for (const p of this.prey) if (this.near(this.pos, p) < 5) fight.strike(p, { from: this, kind: 'gust', damage: 0, push: 11, power: 1 });
         hero.health.heal(MERCY);
         for (let i = 0; i < 3; i++) this.after(0.15 + i * 0.12, () => fx.impact(hero.pos.clone().setY(hero.pos.y + 0.6 + i * 0.5), { surface: 'ember', dir: V(0, 1, 0), power: 0.7, floor: hero.pos.y }));
       }]],
@@ -408,11 +408,11 @@ export class Gatewarden extends Boss<ClipName> {
   // ------------------------------------------------------------ choosing what to do
 
   private think(dt: number) {
-    const { hero } = this.s, d = this.near(this.pos), off = this.turn(dt, hero.pos, 2.1), P = PLAN[this.part];
+    const { hero } = this.s, foe = this.quarry(), d = this.near(this.pos, foe), close = this.near(this.pos), off = this.turn(dt, foe.pos, 2.1), P = PLAN[this.part];
     this.rest -= dt * DIFFICULTY.bossTempo;
-    this.hugged = d < 2.7 && Math.abs(off) > 1.3 ? this.hugged + dt : Math.max(0, this.hugged - dt);
+    this.hugged = close < 2.7 && Math.abs(off) > 1.3 ? this.hugged + dt : Math.max(0, this.hugged - dt);
     if (hero.down) { this.walk(dt, null, 0); return; }
-    this.walk(dt, d > 3.4 ? hero.pos : null, 2.3 * P.speed);
+    this.walk(dt, d > 3.4 ? foe.pos : null, 2.3 * P.speed);
     if (this.rest > 0) return;
     this.closing += dt;
     let pick: MoveName | null = null;
@@ -429,6 +429,7 @@ export class Gatewarden extends Boss<ClipName> {
 
   /** Starts a move now. Also used by tools/boss.mjs to look at one move at a time. */
   begin(m: MoveName) {
+    this.spent();
     this.again = m === this.lastMove ? this.again + 1 : 0;
     this.lastMove = m; this.closing = 0; this.vel.set(0, 0, 0);
     this.state = 'move';
@@ -494,7 +495,7 @@ export class Gatewarden extends Boss<ClipName> {
     this.settlePose(dt);
 
     this.pos.y = damp(this.pos.y, floorAt(this.pos.x, this.pos.z), 10, dt);
-    const eyes = this.state === 'asleep' || this.act?.name === 'dazed' ? 0 : 1, yaw = wrap(Math.atan2(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z) - this.heading);
+    const eyes = this.state === 'asleep' || this.act?.name === 'dazed' ? 0 : 1, yaw = wrap(Math.atan2(this.foe.pos.x - this.pos.x, this.foe.pos.z - this.pos.z) - this.heading);
     this.look[0] = damp(this.look[0], eyes * THREE.MathUtils.clamp(yaw, -0.9, 0.9) * (this.act ? 0.4 : 1), 5, dt);
     this.look[1] = damp(this.look[1], eyes * THREE.MathUtils.clamp(0.32 - far * 0.035, -0.1, 0.25), 5, dt);
     body.step(dt, this.pos, this.heading, this.vel, this.state === 'run' ? 1.4 : PLAN[this.part].speed);

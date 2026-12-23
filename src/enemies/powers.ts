@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Prey } from '../game/combat';
 import { sounds } from '../audio/sounds';
 import { floorAt, glide } from '../game/ground';
 import type { Telegraph } from '../world/telegraph';
@@ -80,8 +81,8 @@ export abstract class Power {
   /** Takes its light and warnings out of the world. */
   dispose() { this.rest(); this.over = true; }
 
-  protected hurt(kind: string, share: number, from: { x: number; z: number } | null, push = 0, power = 1) {
-    const { hero, fight } = this.arena, dir = from ? new THREE.Vector3(hero.pos.x - from.x, 0, hero.pos.z - from.z) : UP.clone();
+  protected hurt(hero: Prey, kind: string, share: number, from: { x: number; z: number } | null, push = 0, power = 1) {
+    const { fight } = this.arena, dir = from ? new THREE.Vector3(hero.pos.x - from.x, 0, hero.pos.z - from.z) : UP.clone();
     return fight.strike(hero, { from: null, kind, damage: this.me.might * share, push, power, dir: dir.lengthSq() > 1e-4 ? dir : undefined });
   }
   protected flash(at: THREE.Vector3, power: number, height = 0.4) { this.arena.fx.impact(P.copy(at).setY(at.y + height), { dir: UP.clone(), surface: 'arcane', power, floor: at.y }); }
@@ -91,7 +92,7 @@ class Ringing extends Power {
   private busy = false;
   private due = 0; // seconds left in which a ring may still find its turn
   private drop: { at: THREE.Vector3; mark: Telegraph; t: number } | null = null;
-  private rings: { warning: Telegraph; hit: boolean }[] = [];
+  private rings: { warning: Telegraph; hit: Set<Prey> }[] = [];
   private hoop: Hoop = this.fx.hoop(TINT.ringing);
 
   protected act(dt: number) {
@@ -111,12 +112,12 @@ class Ringing extends Power {
   private run(dt: number) {
     const { drop, arena } = this, { glow, radius, width, seconds } = POWER.ringing;
     if (drop && (drop.t += dt) >= glow) {
-      this.rings.push({ warning: arena.warnings.start({ shape: 'wave', radius, width }, drop.at, 0, seconds), hit: false });
+      this.rings.push({ warning: arena.warnings.start({ shape: 'wave', radius, width }, drop.at, 0, seconds), hit: new Set() });
       this.flash(drop.at, 1.1, 0.15);
       sounds.play('boss.wave', { at: drop.at, pitch: 3, gain: -4 });
       this.drop = null;
     }
-    for (const r of this.rings) if (!r.hit && !arena.hero.down && r.warning.progress > 0.06 && r.warning.covers(arena.hero.pos, 0.12)) { r.hit = true; this.hurt('ring', POWER.ringing.share, r.warning.at, 4, 1.2); }
+    for (const r of this.rings) if (r.warning.progress > 0.06) for (const p of arena.prey) if (!r.hit.has(p) && !p.down && r.warning.covers(p.pos, 0.12)) { r.hit.add(p); this.hurt(p, 'ring', POWER.ringing.share, r.warning.at, 4, 1.2); }
     this.rings = this.rings.filter((r) => r.warning.progress < 1);
   }
 
@@ -171,7 +172,7 @@ class Brimming extends Power {
       burst.t += dt;
       if (burst.t < burst.seconds - hold && !me.health.dead) burst.warning.at.copy(me.pos); // follows it at first, then holds still
       if (burst.t < burst.seconds) return;
-      if (!arena.hero.down && burst.warning.covers(arena.hero.pos, arena.hero.radius * 0.5)) this.hurt('burst', share, burst.warning.at, 9, 1.6);
+      for (const p of arena.prey) if (!p.down && burst.warning.covers(p.pos, p.radius * 0.5)) this.hurt(p, 'burst', share, burst.warning.at, 9, 1.6);
       this.flash(burst.warning.at, 1.8, 0.7);
       arena.fx.billow(burst.warning.at, 2, 16);
       sounds.play('break.arcane', { at: burst.warning.at, pitch: -2 });
@@ -204,12 +205,12 @@ class Brimming extends Power {
 class Tethered extends Power {
   private other: Enemy | null = null;
   private line: Beam = this.arena.beams.light(POWER.tethered.wide);
-  private age = 0; private wait = 0.6; private burn = 0;
+  private age = 0; private wait = 0.6; private burnt = new WeakMap<Prey, number>();
   private hoops = [this.fx.hoop(TINT.tethered), this.fx.hoop(TINT.tethered)];
 
   protected act(dt: number) {
-    const { me, arena } = this, { hero } = arena, { reach, waits, stun, loses, rest, share, again } = POWER.tethered;
-    this.wait -= dt; this.burn -= dt;
+    const { me, arena } = this, { reach, waits, stun, loses, rest, share, again } = POWER.tethered;
+    this.wait -= dt;
     if (this.other?.health.dead) { // the tie snaps back: the moment to strike
       this.other = null;
       this.wait = rest + stun;
@@ -229,11 +230,15 @@ class Tethered extends Power {
       sounds.play('puzzle.lantern', { at: me.pos, pitch: -2 });
     }
     this.age += dt;
-    if (this.age < waits || this.burn > 0 || hero.down || hero.safe || me.hidden || this.other!.hidden) return;
-    const { from: a, to: b } = this.line, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, along = ((hero.pos.x - a.x) * dx + (hero.pos.z - a.z) * dz) / l, side = ((hero.pos.x - a.x) * dz - (hero.pos.z - a.z) * dx) / l;
-    if (along < 0.5 || along > l || Math.abs(side) > POWER.tethered.wide / 2 + 0.12) return; // the painted strip begins half a metre out
-    this.burn = again;
-    this.hurt('tether', share, { x: hero.pos.x - (dz / l) * Math.sign(side || 1), z: hero.pos.z + (dx / l) * Math.sign(side || 1) }, 2.5, 0.8);
+    if (this.age < waits || me.hidden || this.other!.hidden) return;
+    const { from: a, to: b } = this.line, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
+    for (const hero of arena.prey) {
+      if (hero.down || hero.safe || arena.time < (this.burnt.get(hero) ?? 0)) continue;
+      const along = ((hero.pos.x - a.x) * dx + (hero.pos.z - a.z) * dz) / l, side = ((hero.pos.x - a.x) * dz - (hero.pos.z - a.z) * dx) / l;
+      if (along < 0.5 || along > l || Math.abs(side) > POWER.tethered.wide / 2 + 0.12) continue; // the painted strip begins half a metre out
+      this.burnt.set(hero, arena.time + again);
+      this.hurt(hero, 'tether', share, { x: hero.pos.x - (dz / l) * Math.sign(side || 1), z: hero.pos.z + (dx / l) * Math.sign(side || 1) }, 2.5, 0.8);
+    }
   }
   protected override rest() { this.other = null; this.age = 0; this.wait = 0.6; }
 
@@ -276,12 +281,15 @@ class Drawing extends Power {
     pull.t += dt;
     if (me.reeling) { pull.warning.cancel(); this.pull = null; this.wait = every * 0.6; return; } // a heavy blow breaks it off
     if (pull.t < seconds) {
-      if (hero.down || d > from + 1.5 || d < me.radius + hero.radius + 0.15) return;
-      const k = speed * Math.min(1, pull.t / 0.3) * dt / d;
-      glide(hero.pos, (me.pos.x - hero.pos.x) * k, (me.pos.z - hero.pos.z) * k, hero.radius);
+      for (const p of arena.prey) {
+        const away = flat(me.pos, p.pos);
+        if (p.down || p.weight === Infinity || away > from + 1.5 || away < me.radius + p.radius + 0.15) continue;
+        const k = speed * Math.min(1, pull.t / 0.3) * dt / away;
+        glide(p.pos, (me.pos.x - p.pos.x) * k, (me.pos.z - p.pos.z) * k, p.radius);
+      }
       return;
     }
-    if (!hero.down && pull.warning.covers(hero.pos, hero.radius * 0.5)) this.hurt('crush', share, me.pos, 9, 1.6);
+    for (const p of arena.prey) if (!p.down && pull.warning.covers(p.pos, p.radius * 0.5)) this.hurt(p, 'crush', share, me.pos, 9, 1.6);
     this.flash(me.pos, 1.7, 0.3);
     arena.fx.billow(me.pos, 2, 14);
     sounds.play('slam', { at: me.pos, pitch: -1 });
