@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { additive } from '../world/fx';
 import type { Pipeline } from '../render/pipeline';
 
-export const enum Shine { Halo, Shaft, Seal, Pool }
-export interface Light { kind: Shine; at: THREE.Vector3; color: THREE.Color; size: number; power: number }
+export const enum Shine { Halo, Shaft, Seal, Pool, Beam }
+export interface Light { kind: Shine; at: THREE.Vector3; color: THREE.Color; size: number; power: number; /** Where a beam ends. */ to?: THREE.Vector3 }
 
 const ROOM = 48;
 
@@ -14,6 +14,7 @@ export class PropGlow {
   private geo = new THREE.InstancedBufferGeometry();
   private at = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
   private col = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+  private to = new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 3), 3).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
 
   constructor(pipe: Pipeline) {
     const q = new THREE.PlaneGeometry(2, 2);
@@ -21,10 +22,15 @@ export class PropGlow {
     this.geo.setAttribute('position', q.getAttribute('position'));
     this.geo.setAttribute('aAt', this.at);
     this.geo.setAttribute('aCol', this.col);
+    this.geo.setAttribute('aTo', this.to);
     this.mesh = new THREE.Mesh(this.geo, additive(pipe, /* glsl */ `
-      attribute vec4 aAt, aCol; varying vec2 vUv; varying vec3 vC; flat varying int vK; varying float vSeed;
+      attribute vec4 aAt, aCol; attribute vec3 aTo; varying vec2 vUv; varying vec3 vC; flat varying int vK; varying float vSeed;
       void main(){
         vK = int(aCol.w + 0.5); vUv = position.xy; vC = aCol.rgb; float s = aAt.w; vSeed = fract(aAt.x*0.37 + aAt.z*0.71);
+        if (vK == ${Shine.Beam}) { // a ribbon along the line that turns to face the camera
+          vec3 a = aAt.xyz, d = aTo - a, c = mix(a, aTo, position.y*0.5+0.5); vec3 side = normalize(cross(d, cameraPosition - c));
+          vSeed = length(d); gl_Position = projectionMatrix*viewMatrix*vec4(c + side*position.x*s, 1.0); return;
+        }
         if (vK >= ${Shine.Seal}) { gl_Position = projectionMatrix*viewMatrix*vec4(aAt.xyz + vec3(position.x, 0.0, -position.y)*s, 1.0); return; }
         vec4 p = viewMatrix*vec4(aAt.xyz, 1.0);
         if (vK == ${Shine.Shaft}) { p = viewMatrix*vec4(aAt.xyz + vec3(position.x*s*0.8, (position.y*0.5+0.5)*s*1.5, 0.0), 1.0); }
@@ -37,6 +43,10 @@ export class PropGlow {
       void main(){
         float r = length(vUv), v = 0.0;
         if (vK == ${Shine.Halo}) v = pow(max(0.0, 1.0-r), 2.4)*1.1 + exp(-r*r*40.0)*0.6;
+        else if (vK == ${Shine.Beam}) {
+          float x = abs(vUv.x), y = (vUv.y*0.5+0.5)*vSeed, dust = texture2D(uNoise, vec2(y*0.11 - uTime*0.05, vUv.x*0.12 + uTime*0.02)).r;
+          v = exp(-x*x*70.0)*1.5 + pow(1.0-x, 2.5)*(0.25 + 0.75*smoothstep(0.35, 0.75, dust))*0.7;
+        }
         else if (vK == ${Shine.Pool}) v = pow(max(0.0, 1.0-r*r), 2.0)*0.55;
         else if (vK == ${Shine.Shaft}) {
           float y = vUv.y*0.5+0.5, wide = mix(0.42, 0.95, y), x = vUv.x/wide;
@@ -64,11 +74,12 @@ export class PropGlow {
     for (const l of this.lights) {
       if (l.power < 0.004 || n >= ROOM) continue;
       this.at.setXYZW(n, l.at.x, l.at.y, l.at.z, l.size);
+      if (l.to) this.to.setXYZ(n, l.to.x, l.to.y, l.to.z);
       this.col.setXYZW(n++, l.color.r * l.power, l.color.g * l.power, l.color.b * l.power, l.kind);
     }
     this.geo.instanceCount = n;
     this.mesh.visible = n > 0;
-    this.at.needsUpdate = this.col.needsUpdate = n > 0;
+    this.at.needsUpdate = this.col.needsUpdate = this.to.needsUpdate = n > 0;
   }
 
   dispose() { this.mesh.removeFromParent(); this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }

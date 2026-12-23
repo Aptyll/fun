@@ -10,7 +10,7 @@ const spot = (u: number, v: number, turn: number) => { const [x, z] = at(u, v); 
 
 /**
  * What there is to break and find in the flooded gardens. Gardeners' crates and jars, never the flower urns, which belong to the garden.
- * Chests: one at the end of the upper walk, one by the fountain court sealed by lanterns, one on the drowned lawn sealed by bells,
+ * Chests: one at the end of the upper walk, one by the fountain court sealed by lanterns, one on the drowned lawn that opens for the moonflowers,
  * and one behind the fallen aqueduct in the far west.
  */
 export const FINDS: PropPlan = {
@@ -30,7 +30,7 @@ export const FINDS: PropPlan = {
   ],
   puzzles: [
     { kind: 'lanterns', opens: 'court', at: [at(-41.8, -2.8), at(-34.4, 8.0), at(-26.8, 3.0)], seconds: 9 },
-    { kind: 'bells', opens: 'lawn', at: [[...at(-14.0, 9.6), 0.3], [...at(-25.4, 11.4), 0.2], [...at(-3.4, 11.6), 2.9]] },
+    { kind: 'moonflowers', opens: 'lawn', at: [at(-5.5, 12.5), at(-14.0, 9.6), at(-20.8, 11.7)] },
   ],
 };
 

@@ -11,6 +11,9 @@ const POSTS: Record<string, { boss: string; home: { x: number; z: number }; arri
   glasswood: { boss: 'snuffer', home: GROTTO.home, arrive: async (s) => (await import('./snuffer/snuffer')).Snuffer.arrive(s) },
 };
 
+/** The name a map's boss has among the finds once it is freed, or '' where there is none. */
+export const freedOf = (map: string) => (POSTS[map] ? `boss/${POSTS[map].boss}` : '');
+
 /** Brings each map its boss and takes it away again. The model is only downloaded once the hero has settled in, or heads that way. */
 export class BossFights {
   now: Boss | null = null;

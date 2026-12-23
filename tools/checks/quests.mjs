@@ -24,7 +24,7 @@ export default {
     const before = hero.health.max;
     hero.place(-3.4, -0.4, 0);
     speak();
-    wait(2);
+    for (let i = 0; i < 12; i++) { input.press('interact', 'desktop'); input.release('interact'); wait(0.25); } // someone impatient
     if (p.step !== 2) return 'Barnaby did not finish the quest';
     if (hero.health.max !== before + 20) return `The reward changed health from ${before} to ${hero.health.max} instead of adding 20`;
     talk.clear();
