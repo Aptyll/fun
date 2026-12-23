@@ -1,6 +1,6 @@
 # Story
 
-**Draft.** Noah has not approved this yet. The choices marked ◆ are the ones to settle first; everything else follows from them.
+**Draft, with the ending settled:** Noah chose it on 2026-12-23. Everything else, names included, is still open to change.
 
 > A flame loses nothing by lighting another.
 
@@ -10,7 +10,7 @@ road's master grew afraid the light would run out, so he gathered it up and lock
 their way. One coal was still alive in the last lamp. It put on its keeper's hood and set out to light the road again.
 
 ## Who and what
-- **The hero ◆** is that coal: a small, living flame in a crimson hood. Not a ghost, an angel or a chosen one, only the light that was
+- **The hero** is that coal: a small, living flame in a crimson hood. Not a ghost, an angel or a chosen one, only the light that was
   left. The hero never speaks. People call them "little ember". At no health the flame burns low and wakes again at the last lit lamp.
 - **Maren** kept the last lamp, on the Amber Cliffs. She wrapped the coal in her hood to keep it warm, then walked into the mist with
   a hand lamp to look for the lost. Finding her is the hero's own reason to go on.
@@ -40,7 +40,7 @@ Each place kept its light alive in its own way, and lost it through fear. The he
 | Golden Reach | Harbour of a sky-ship that carried families to safety | It turned back for those left behind, and never rose again | Finishes what the crew began | Sacrifice |
 | Glasswood | Where lamp glass grows. It catches light from far away | Tallow keeps all the gathered light here | Faces the Great Snuffer, then Tallow | Mercy |
 
-## The ending ◆
+## The ending
 The hero breaks the Great Snuffer, the machine that gathers light, but the hoard inside has gone cold: light shut away does not last.
 Tallow sees that everything was for nothing. The hero could leave. Instead they give their own flame to the great lamp of Glasswood,
 and the hood falls empty.
