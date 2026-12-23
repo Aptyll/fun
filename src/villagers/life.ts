@@ -68,11 +68,22 @@ export class Life {
     this.left *= this.roll();
   }
 
-  private leave() {
+  /** The next chore whose time it is. */
+  private after() { for (let k = 1; k <= this.day.length; k++) { const i = (this.i + k) % this.day.length; if (this.day[i].when?.() !== false) return i; } return -1; }
+  /** Done with this one. Whoever stays in the same seat for the next doesn't get up in between. */
+  private turnOver() {
+    const c = this.chore, next = this.day[this.after()], stays = c && next && next.be === c.be && near(next.at, c.at) < 0.05;
+    this.leave(!!stays);
+    this.go();
+    if (stays) this.begin(this.chore!);
+  }
+
+  private leave(stays = false) {
     if (!this.busy) return;
     this.busy = false;
     this.chore?.end?.();
-    this.who.be('stand'); this.who.work(); this.who.mood('plain'); this.who.lookAt();
+    if (!stays) this.who.be('stand');
+    this.who.work(); this.who.mood('plain'); this.who.lookAt();
   }
 
   private begin(c: Chore) {
@@ -89,14 +100,13 @@ export class Life {
   }
 
   private go() {
-    for (let k = 0; k < this.day.length; k++) {
-      this.i = (this.i + 1) % this.day.length;
-      const c = this.day[this.i];
-      if (c.when?.() === false) continue;
-      const way = this.ways(this.who.pos, c.at), end = way.pop() ?? c.at;
-      this.who.walkTo(end.x, end.z, { via: way, heading: c.at.heading });
-      return;
-    }
+    const i = this.after();
+    if (i < 0) return;
+    this.i = i;
+    const c = this.day[i];
+    if (near(this.who.pos, c.at) < 0.05) { this.who.turnTo(c.at.heading); return; }
+    const way = this.ways(this.who.pos, c.at), end = way.pop() ?? c.at;
+    this.who.walkTo(end.x, end.z, { via: way, heading: c.at.heading });
   }
 
   update(dt: number, hero?: { x: number; z: number }) {
@@ -126,6 +136,6 @@ export class Life {
     }
     const c = this.chore!;
     if ((this.next -= dt) < 0) { this.next = 4 + 6 * this.roll(); if (c.does?.length && !who.acting) who.gesture(c.does[Math.floor(this.roll() * c.does.length)]); }
-    if ((this.left -= dt) < 0 || c.when?.() === false) { this.leave(); this.go(); }
+    if ((this.left -= dt) < 0 || c.when?.() === false) this.turnOver();
   }
 }
