@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { wrap } from '../game/ease';
+import { damp, wrap } from '../game/ease';
 import { floorAt } from '../game/ground';
 import { onSetting } from '../game/settings';
 import { U } from '../render/material';
@@ -37,7 +37,14 @@ export const HOSTILE = new THREE.Color(1.0, 0.055, 0.30);
 
 const MAX = 48, FADE = 0.28, KIND = { circle: 0, fan: 1, lane: 2, wave: 3 } as const;
 
-interface Live extends Telegraph { size: Warning; start: number; end: number; gone: number; seed: number; /** The ground under it, and where that was measured. */ lie: number[]; lieAt: number[] }
+interface Live extends Telegraph { size: Warning; start: number; end: number; gone: number; seed: number; /** How much of its fill it keeps, 0 to 1: less while others that land sooner lie over it. */ share: number; /** The ground under it, and where that was measured. */ lie: number[]; lieAt: number[] }
+
+/** How much of `a` lies under `b`, 0 to 1, taken as if both were round. */
+function overlap(a: Live, b: Live) {
+  const round = ({ size, at, heading }: Live) => size.shape === 'lane' ? [at.x + Math.sin(heading) * size.length / 2, at.z + Math.cos(heading) * size.length / 2, size.length / 2] : [at.x, at.z, size.radius];
+  const [ax, az, ar] = round(a), [bx, bz, br] = round(b);
+  return THREE.MathUtils.clamp((ar + br - Math.hypot(ax - bx, az - bz)) / (2 * Math.min(ar, br)), 0, 1) * Math.min(1, (br / ar) ** 2);
+}
 
 /** The shape of the ground under a warning, so the paint reaches all of it: slope along x and z, how far the ground dips below and rises above the fitted shape, its three bends, and the most it rises or falls. */
 function lieOf(w: Live): number[] {
@@ -63,7 +70,7 @@ function lieOf(w: Live): number[] {
 }
 
 const VERT = /* glsl */ `
-attribute vec4 aAt, aSize, aTime, aLie, aBend; // place+heading, kind+three measures, start+blow+cancelled+seed, slope of the ground+dip+rise, bends of the ground+how much it rises or falls
+attribute vec4 aAt, aSize, aTime, aLie, aBend; // place+heading, kind+three measures, start+blow+cancelled+(share of its fill in hundredths, then its seed), slope of the ground+dip+rise, bends of the ground+how much it rises or falls
 varying vec3 vView, vWorld; flat varying vec4 vAt, vSize, vTime, vLie, vBend;
 void main(){
   vAt = aAt; vSize = aSize; vTime = aTime; vLie = aLie; vBend = aBend;
@@ -106,7 +113,8 @@ void main(){
   float line = in_*smoothstep(0.10 + px, 0.05, d), glow = exp(-max(d, 0.0)*3.2)*in_, halo = exp(-max(-d, 0.0)*9.0)*(1.0-in_);
   float rim = (1.0-in_)*smoothstep(-0.12, -0.03, d); // dark, so warnings that overlap keep their own outlines
   float fill = in_*smoothstep(-px, px, e), lip = in_*exp(-abs(e)*7.0)*step(0.02, k);
-  float solid = kind == 0 ? 1.0 - vSize.w*mix(0.80, 0.62, smoothstep(0.80, 1.0, k)) : 1.0; fill *= solid; glow *= mix(1.0, solid, 0.5);
+  float solid = kind == 0 ? 1.0 - vSize.w*mix(0.80, 0.62, smoothstep(0.80, 1.0, k)) : 1.0; float share = floor(vTime.w)*0.01; // where warnings lie over each other their fills would add up to one pink sheet: whoever lands later gives way
+  fill *= solid*share; glow *= mix(1.0, solid, 0.5)*share; halo *= share; lip *= mix(0.4, 1.0, share); solid *= share;
   float urge = smoothstep(0.72, 1.0, k), blow = step(vTime.y, uTime)*(1.0-after);
   vec3 col; float a;
   if (kind == 3) {
@@ -116,7 +124,7 @@ void main(){
   } else {
     // the paint is thickest at the front that travels and thins out behind it, in brushed patches, so the ground still shows through
     float brush = smoothstep(0.34, 0.62, grain), body = fill*(0.10 + 0.55*exp(-max(e, 0.0)*3.2/R))*(0.30 + 0.85*brush)*(1.0 + urge*0.4)*flat_;
-    col = uColor*(line*3.0 + glow*0.62 + halo*0.30 + in_*0.05*flat_ + body + lip*1.5*flat_) + vec3(1.0,0.75,0.82)*(line*(0.22 + 0.35*urge) + in_*blow*0.34*flat_);
+    col = uColor*(line*3.0 + glow*0.62 + halo*0.30 + in_*0.05*flat_*share + body + lip*1.5*flat_) + vec3(1.0,0.75,0.82)*(line*(0.22 + 0.35*urge) + in_*blow*0.34*flat_*share);
     a = (in_*0.20*solid + fill*0.12)*flat_ + line*0.45 + rim*0.5;
   }
   // with marks on, a white outline and stripes say "danger" without the colour
@@ -164,7 +172,7 @@ export class Telegraphs {
   start(size: Warning, at: THREE.Vector3, heading: number, seconds: number): Telegraph {
     const own = this, start = this.time, end = start + seconds;
     const w: Live = {
-      size, at: at.clone(), heading, start, end, gone: 1e9, seed: Math.random(), lie: [], lieAt: [],
+      size, at: at.clone(), heading, start, end, gone: 1e9, seed: Math.random() * 0.99, share: 1, lie: [], lieAt: [],
       get progress() { return Math.min(1, Math.max(0, (own.time - start) / seconds)); },
       cancel() { if (w.gone > own.time) w.gone = own.time; },
       covers(p, radius = 0) {
@@ -196,6 +204,7 @@ export class Telegraphs {
   clear() { this.live.length = 0; }
 
   update(t: number) {
+    const dt = Math.max(0, t - this.time);
     this.time = this.now.value = t;
     this.live = this.live.filter((w) => t < w.end + FADE && t < w.gone + 0.16);
     this.mesh.visible = this.live.length > 0;
@@ -207,7 +216,9 @@ export class Telegraphs {
       aAt.setXYZW(i, w.at.x, w.at.y, w.at.z, w.heading);
       if (s.shape === 'lane') aSize.setXYZW(i, KIND.lane, s.length, s.width, 0);
       else aSize.setXYZW(i, KIND[s.shape], s.radius, s.shape === 'fan' ? s.arc : s.shape === 'wave' ? s.width : 0, s.shape === 'fan' || s.shape === 'wave' ? s.from ?? 0 : +!!s.faint);
-      aTime.setXYZW(i, w.start, w.end, w.gone, w.seed);
+      const over = s.shape === 'wave' ? 0 : this.live.slice(i + 1).reduce((n, o) => n + (o.size.shape === 'wave' || o.gone <= t || o.end <= t ? 0 : overlap(w, o)), 0);
+      w.share = damp(w.share, 1 / (1 + over * 3), 14, dt);
+      aTime.setXYZW(i, w.start, w.end, w.gone, Math.round(w.share * 100) + w.seed);
     });
     if (this.live.length) for (const a of Object.values(this.data)) a.needsUpdate = true;
   }
