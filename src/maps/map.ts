@@ -7,6 +7,7 @@ import type { PropPlan } from '../props/plan';
 import type { Causeway } from '../world/causeway';
 import type { Lamp } from '../world/dress';
 import type { Glimmer } from '../world/fx';
+import type { Pieces } from '../world/land';
 import type { Layout } from '../world/layout';
 import type { GlowPool, SunPool } from '../world/light';
 import type { GroundPaint, Rect } from '../world/terrain';
@@ -85,7 +86,7 @@ export interface MapDef {
   fires?: [number, number, number][];
   pools: SunPool[];
   /** Coloured light on the ground without real lights: blossoms, crystals, embers. */
-  glowPools?: GlowPool[];
+  glowPools?: GlowPool[] | (() => Pieces<GlowPool[]>);
   ground: GroundPaint;
   /** What footsteps sound like: off the paving, on it, and on the teleporter. Left out: grass, stone and metal. */
   footing?: Partial<Record<'open' | 'path' | 'pad', Footing>>;
@@ -122,10 +123,10 @@ export interface MapDef {
   village?: VillageDef;
   /** Places to sit, warm up or stop for a talk, for adventurers and villagers. See src/social/haunts.ts. */
   haunts?: Haunt[];
-  /** Everything specific to the map. Runs after the ground and paving exist. */
-  build(A: Assets): THREE.Object3D[];
+  /** Everything specific to the map. Runs after the ground and paving exist. It may be built while the hero is still in another land, so it has to `yield` every few milliseconds. */
+  build(A: Assets): Pieces<THREE.Object3D[]>;
   /** Extra objects for the glow layer, drawn after the mist: water, falls, light. `pipe.soft` holds the finished world's depth and colour. */
-  air?(A: Assets, pipe: Pipeline): THREE.Object3D[];
+  air?(A: Assets, pipe: Pipeline): Pieces<THREE.Object3D[]>;
   /** Called every frame with the hero's position, the current light and weather, and the village if there is one. */
   live?(dt: number, hero: THREE.Vector3, sky: Sky, village: Village | null): void;
 }

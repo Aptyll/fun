@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { type Lamp, lampHead } from './dress';
+import type { Pieces } from './land';
 import { edgeDist, fbm2, smooth } from './layout';
 import type { Rect } from './terrain';
 
@@ -26,9 +27,9 @@ export function along(paths: readonly (readonly (readonly [number, number])[])[]
 const PER_M = 2;
 
 /** Bakes the pools (red) and the lanterns' glow (green) and how far ground fog reaches past the rim (blue) into one small map, so any number of them costs a single texture read. */
-export function sunMap(pools: readonly SunPool[], [MIN_X, MIN_Z, W, D]: Rect, lanterns: readonly Lamp[] = [], reach?: [number, number]): THREE.DataTexture {
+export function* sunMap(pools: readonly SunPool[], [MIN_X, MIN_Z, W, D]: Rect, lanterns: readonly Lamp[] = [], reach?: [number, number]): Pieces<THREE.DataTexture> {
   const w = W * PER_M, h = D * PER_M, px = new Uint8Array(w * h * 4), heads = lanterns.map((l) => lampHead(l, reach));
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+  for (let j = 0; j < h; j++, yield) for (let i = 0; i < w; i++) {
     const x = MIN_X + (i + 0.5) / PER_M, z = MIN_Z + (j + 0.5) / PER_M;
     // ragged edges, like light through leaves rather than a spotlight
     const n = (fbm2(x * 0.42, z * 0.42, 131) - 0.5) * 0.9;
@@ -50,9 +51,10 @@ export function sunMap(pools: readonly SunPool[], [MIN_X, MIN_Z, W, D]: Rect, la
 }
 
 /** Bakes coloured pools into one map over the same rectangle, so hundreds of them cost no real lights. */
-export function glowMap(pools: readonly GlowPool[], [MIN_X, MIN_Z, W, D]: Rect): THREE.DataTexture {
+export function* glowMap(pools: readonly GlowPool[], [MIN_X, MIN_Z, W, D]: Rect): Pieces<THREE.DataTexture> {
   const w = W * PER_M, h = D * PER_M, sum = new Float32Array(w * h * 4);
-  for (const [cx, cz, r, c] of pools) {
+  for (const [n, [cx, cz, r, c]] of pools.entries()) {
+    if (n % 8 === 0) yield;
     const i0 = Math.max(0, Math.floor((cx - r - MIN_X) * PER_M)), i1 = Math.min(w - 1, Math.ceil((cx + r - MIN_X) * PER_M));
     const j0 = Math.max(0, Math.floor((cz - r - MIN_Z) * PER_M)), j1 = Math.min(h - 1, Math.ceil((cz + r - MIN_Z) * PER_M));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -62,7 +64,9 @@ export function glowMap(pools: readonly GlowPool[], [MIN_X, MIN_Z, W, D]: Rect):
       sum[o] += c.r * k; sum[o + 1] += c.g * k; sum[o + 2] += c.b * k;
     }
   }
-  const t = new THREE.DataTexture(Uint16Array.from(sum, THREE.DataUtils.toHalfFloat), w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+  const half = new Uint16Array(sum.length);
+  for (let j = 0; j < h; j++, yield) for (let o = j * w * 4; o < (j + 1) * w * 4; o++) half[o] = THREE.DataUtils.toHalfFloat(sum[o]);
+  const t = new THREE.DataTexture(half, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;

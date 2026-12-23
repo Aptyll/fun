@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { perLand } from '../world/land';
 
 /** Uniforms shared by every material in the world. */
 export const U = {
@@ -60,6 +61,16 @@ export const U = {
 
 /** Set before a map's materials are first drawn: only maps with a village pay for its light. */
 export const WITH = { village: false };
+
+/** What belongs to the land being shown, and is swapped as a whole when the hero crosses into another. The rest goes with the hero, the clock or the picture. */
+const LOCAL = [
+  'uGroundMap', 'uGroundRect', 'uSunMap', 'uSunRect', 'uGlowMap', 'uSunDir', 'uPathMap', 'uGroundTex', 'uThrough', 'uRimTint', 'uEdgeDir', 'uSoilMean', 'uPad', 'uTracks', 'uTrackRect', 'uEnvTint',
+  'uEdge', 'uEdgeBack', 'uAirlit', 'uEmber', 'uLantern', 'uLit', 'uFlame', 'uFlameCol', 'uHush', 'uRest', 'uKindle', 'uWind', 'uRain', 'uWet', 'uGleam', 'uFog', 'uFront', 'uAsleepSun', 'uAsleepSky', 'uFade', 'uMurk', 'uLull', 'uVeil', 'uFirst', 'uShut', 'uLamp', 'uLampMap', 'uLampRect',
+] as const satisfies (keyof typeof U)[];
+const START = LOCAL.map((k) => copy(U[k].value));
+function copy(v: unknown): unknown { return Array.isArray(v) ? v.map(copy) : v instanceof THREE.Vector2 || v instanceof THREE.Vector3 || v instanceof THREE.Vector4 || v instanceof THREE.Color ? v.clone() : v; }
+perLand(() => LOCAL.map((k) => U[k].value as unknown), (v) => LOCAL.forEach((k, i) => { (U[k] as { value: unknown }).value = v[i]; }), () => START.map(copy));
+perLand(() => WITH.village, (v) => { WITH.village = v; }, () => false);
 
 export interface PatchOptions {
   wind?: 'leaf' | 'grass';
