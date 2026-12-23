@@ -153,7 +153,7 @@ async function start() {
   let props = await furnish();
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings);
   if (!preview) await enemies.enter(world.map.encounters);
-  const boss = new BossFights({ A, scene, hero, fight, fx: combat, warnings, reward: (from, at, rarity) => lights.push(combat.loot(from, at, rarity)), opened: () => props?.unseal('gatewarden'), warm: () => pipe.warm(scene, fx, camera) });
+  const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, reward: (from, at, rarity) => lights.push(combat.loot(from, at, rarity)), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
   if (!previewFx) boss.enter(world.map.id);
 
   // --- input: every device reports to `input`, and the game reads from it

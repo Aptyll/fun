@@ -1,5 +1,5 @@
 // Plays the boss fight many times with a simple test player and reports how it went. Nothing is drawn, so a fight takes seconds.
-// Usage: node tools/bossbot.mjs [--fights=4] [--skill=0.7]   skill is the chance to dodge a warned blow. Needs playwright and a running `npm run dev`.
+// Usage: node tools/bossbot.mjs [--fights=4] [--skill=0.7] [--map=glasswood]   skill is the chance to dodge a warned blow. Needs playwright and a running `npm run dev`.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
@@ -7,10 +7,10 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width: 64, height: 40 } });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 800)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`);
+await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still&map=${flags.map ?? 'autumn'}`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 });
 for (let n = 0; n < +(flags.fights ?? 4); n++) {
-  const r = await page.evaluate(async ({ skill, first }) => {
+  const r = await page.evaluate(async ({ skill, first, far, near }) => {
     const f = window.fun, { boss, hero, fight, warnings, combat, U } = f, V = f.THREE.Vector3, dt = 1 / 60;
     if (!boss.now) await boss.load();
     const b = boss.now;
@@ -18,20 +18,21 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
       window.log = { hits: {}, moves: {} };
       fight.on('hit', (h) => { if (h.target === hero && h.lost) (log.hits[h.kind] ??= []).push(Math.round(h.lost)); });
       const begin = b.begin.bind(b); b.begin = (m) => { log.moves[m] = (log.moves[m] ?? 0) + 1; begin(m); };
-      const play = b.play.bind(b); b.play = (m, ...a) => { if (m === 'dazed') log.moves.crash = (log.moves.crash ?? 0) + 1; play(m, ...a); };
+      const play = b.play.bind(b); b.play = (m, ...a) => { if (m === 'dazed') log.moves.dazed = (log.moves.dazed ?? 0) + 1; play(m, ...a); };
       window.clock = 5;
       window.dread = new WeakMap();
     }
     Object.assign(log, { hits: {}, moves: {} });
     hero.health.heal(1000);
-    if (b.state !== 'asleep') { b.leave(); hero.place(-34, 6, -1.6); for (let i = 0; i < 1500 && b.state !== 'asleep'; i++) { clock += dt; b.update(dt, clock); } b.wary = false; }
-    hero.place(-44.5, 8, -1.6);
+    if (b.state !== 'asleep') { b.leave(); hero.place(...far, -1.6); for (let i = 0; i < 1500 && b.state !== 'asleep'; i++) { clock += dt; b.update(dt, clock); } b.wary = false; }
+    hero.place(...near, -1.6);
     const from = clock, parts = [];
     let openTime = 0, part = -1, low = 100, stuck = 0;
     const live = () => warnings.live.filter((w) => w.gone > clock);
     while (clock - from < 420) {
       clock += dt; U.uTime.value = clock;
-      const to = new V().subVectors(b.pos, hero.pos).setY(0), d = to.length(); to.normalize();
+      const dark = (b.lamps ?? []).filter((l) => !l.lit).sort((p, q) => p.at.distanceTo(hero.pos) - q.at.distanceTo(hero.pos))[0]; // the last boss's lamps come first
+      const to = new V().subVectors(dark ? dark.at : b.pos, hero.pos).setY(0), d = dark ? 99 : to.length(); to.normalize();
       let want = new V(), face = Math.atan2(to.x, to.z);
       const reach = (w) => Math.hypot(hero.pos.x - w.at.x, hero.pos.z - w.at.z) - w.size.radius * w.progress; // how far a ring still has to come
       const danger = live().find((w) => w.size.shape !== 'wave' && w.end - clock < 0.3 && w.end > clock && w.covers(hero.pos, 0.3));
@@ -58,13 +59,13 @@ for (let n = 0; n < +(flags.fights ?? 4); n++) {
     const won = b.health.dead, seconds = Math.round(clock - from);
     if (won) { // watch the ending through, then put everything back for the next fight
       for (let i = 0; i < 1000; i++) { clock += dt; hero.update(dt, clock, new V()); b.update(dt, clock); }
-      const end = b.state + (b.spot ? ' still walking' : '') + ` gate stones flying: ${[...b.body.loose.values()].filter((l) => l.go).length}`;
+      const end = b.state + (b.spot || b.walking ? ' still walking' : '') + ` gate stones flying: ${[...(b.body.loose ?? new Map()).values()].filter((l) => l.go).length}`;
       return { won, seconds, parts, low: Math.round(low), openTime: Math.round(openTime), hits: log.hits, moves: log.moves, end, again: false };
     }
     const left = Math.round(b.health.ratio * 100);
     hero.health.heal(1000); hero.act('rise');
     return { won, seconds, parts, bossLeft: `${left}%`, openTime: Math.round(openTime), hits: log.hits, moves: log.moves };
-  }, { skill: +(flags.skill ?? 0.7), first: n === 0 });
+  }, { skill: +(flags.skill ?? 0.7), ...(flags.map === 'glasswood' ? { far: [-30, 4], near: [-45, 1] } : { far: [-34, 6], near: [-44.5, 8] }), first: n === 0 });
   console.log(JSON.stringify(r));
   if (r.won) { await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 120000 }); n = -1; if ((flags.fights = (flags.fights ?? 4) - 1) <= 0) break; }
 }

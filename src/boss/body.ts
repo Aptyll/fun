@@ -1,79 +1,36 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Kit } from '../world/assets';
 import { floorAt } from '../game/ground';
 import { AT, type Pose } from './poses';
+import { type Joints, ONE, Puppet, wrap } from './puppet';
 
-export type Joints = Record<string, { parent: string | null; at: [number, number, number] }>;
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ONE = V(1, 1, 1), X = V(1, 0, 0), Y = V(0, 1, 0);
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0);
 const sides = [['L', 1], ['R', -1]] as const;
 const ease = (k: number) => k * k * (3 - 2 * k);
-
-/** Tint for everything that glows: hot pink while it fears for the road, gold once it is calm. */
-export const PINK = new THREE.Color(1.0, 0.07, 0.34), GOLD = new THREE.Color(1.0, 0.56, 0.16);
 
 interface Loose { q: THREE.Quaternion; p: THREE.Vector3; v: THREE.Vector3; spin: THREE.Vector3; still: boolean; land?: () => void;
   /** Flight to a set place, for building the gate. */ go?: { p0: THREE.Vector3; q0: THREE.Quaternion; p1: THREE.Vector3; q1: THREE.Quaternion; t: number; time: number; lift: number } }
 interface Foot { at: THREE.Vector3; yaw: number; from: THREE.Vector3; to: THREE.Vector3; yaw0: number; yaw1: number; k: number }
 
 /**
- * The machine's body: rigid parts on one skinned mesh, so all of it is a single draw. Every frame `solve` turns a pose
+ * The machine's body. Every frame `solve` turns a pose
  * into a matrix for each part. Feet stay planted in the world and step when the body has moved on; arms and legs reach
  * for their goals. Stones can come loose and lie on the ground.
  */
-export class Body {
-  readonly mesh: THREE.SkinnedMesh;
-  readonly glow = { tint: PINK.clone(), power: 1, flash: 0 };
-  readonly M: Record<string, THREE.Matrix4> = {};
+export class Body extends Puppet {
   readonly loose = new Map<string, Loose>();
-  readonly half: Record<string, THREE.Box3> = {};
   /** Called with the place where a foot comes down. */
   onStep?: (at: THREE.Vector3) => void;
-  private names: string[];
-  private rest: Record<string, THREE.Vector3> = {};
   private feet: Record<'L' | 'R', Foot>;
   private world = new THREE.Matrix4();
-  private uFlash = { value: 0 };
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
 
-  constructor(kit: Kit, private joints: Joints) {
-    this.names = Object.keys(joints);
-    const parts = this.names.map((n, i) => {
-      const src = kit.geo[n], g = new THREE.BufferGeometry(), count = src.getAttribute('position').count;
-      for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, src.getAttribute(k));
-      g.setIndex(src.index);
-      const bone = new Uint8Array(count * 4), full = new Uint8Array(count * 4);
-      for (let v = 0; v < count; v++) { bone[v * 4] = i; full[v * 4] = 255; }
-      g.setAttribute('skinIndex', new THREE.BufferAttribute(bone, 4));
-      g.setAttribute('skinWeight', new THREE.BufferAttribute(full, 4, true));
-      src.computeBoundingBox();
-      this.half[n] = src.boundingBox!;
-      this.rest[n] = V(...joints[n].at);
-      this.M[n] = new THREE.Matrix4();
-      return g;
-    });
-    const mat = kit.mat, dressed = mat.onBeforeCompile;
-    mat.emissive.copy(PINK);
-    mat.onBeforeCompile = (sh, r) => {
-      dressed.call(mat, sh, r);
-      sh.uniforms.uFlash = this.uFlash;
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uFlash;\nvoid main() {')
-        .replace('#include <opaque_fragment>', 'outgoingLight += (diffuseColor.rgb*0.8 + 0.25)*vec3(1.0,0.78,0.6)*uFlash;\n#include <opaque_fragment>');
-    };
-    const key = mat.customProgramCacheKey();
-    mat.customProgramCacheKey = () => `${key}flash`;
-    const bones = this.names.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; return b; });
-    this.mesh = new THREE.SkinnedMesh(mergeGeometries(parts), mat);
-    this.mesh.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
-    this.mesh.castShadow = this.mesh.receiveShadow = true;
-    this.mesh.frustumCulled = false;
+  constructor(kit: Kit, joints: Joints) {
+    super(kit, joints);
     const foot = (): Foot => ({ at: V(), yaw: 0, from: V(), to: V(), yaw0: 0, yaw1: 0, k: 1 });
     this.feet = { L: foot(), R: foot() };
   }
-
-  /** Bounds of a part around its joint, in metres. */
-  size(n: string) { return this.half[n]; }
 
   /** Puts both feet under the body at once. */
   plant(pos: THREE.Vector3, heading: number) {
@@ -106,9 +63,6 @@ export class Body {
     if (off.d > (speed > 0.3 ? 0.38 : 0.2)) { off.f.from.copy(off.f.at); off.f.yaw0 = off.f.yaw; off.f.k = 0; }
   }
 
-  /** World place of a point on a part, given relative to its joint. */
-  point(n: string, x = 0, y = 0, z = 0) { return V(x, y, z).applyMatrix4(this.M[n]); }
-
   private turn(p: Pose, o: number, more?: [number, number, number]) {
     return this.q.setFromEuler(this.e.set(p[o] + (more?.[0] ?? 0), p[o + 1] + (more?.[1] ?? 0), p[o + 2] + (more?.[2] ?? 0), 'YXZ'));
   }
@@ -119,30 +73,6 @@ export class Body {
     if (parent) at.sub(this.rest[parent]);
     if (by) at.add(by);
     this.M[n].compose(at, q ?? new THREE.Quaternion(), ONE).premultiply(parent ? this.M[parent] : this.world);
-  }
-
-  /** Two-bone reach from part `a` over `b` to `goal`. The joint bends towards `pole`. Returns where the end really is. */
-  private reach(a: string, b: string, c: string, goal: THREE.Vector3, pole: THREE.Vector3, back: 1 | -1) {
-    const { rest } = this, par = this.joints[a].parent!, A = rest[a].clone().sub(rest[par]).applyMatrix4(this.M[par]);
-    const l1 = rest[b].distanceTo(rest[a]), l2 = rest[c].distanceTo(rest[b]);
-    const to = goal.clone().sub(A), d = THREE.MathUtils.clamp(to.length(), Math.abs(l1 - l2) + 0.12, (l1 + l2) * 0.998);
-    to.normalize();
-    const bend = pole.clone().addScaledVector(to, -pole.dot(to)).normalize();
-    const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
-    const B = A.clone().addScaledVector(to, along).addScaledVector(bend, out), C = A.clone().addScaledVector(to, d);
-    const hinge = bend.cross(to).multiplyScalar(back);
-    this.M[a].compose(A, this.swingTo(rest[b].clone().sub(rest[a]), B.clone().sub(A), hinge), ONE);
-    this.M[b].compose(B, this.swingTo(rest[c].clone().sub(rest[b]), C.clone().sub(B), hinge), ONE);
-    return C;
-  }
-
-  /** Rotation that takes the rest direction and the X axis to a new direction and hinge. */
-  private swingTo(from: THREE.Vector3, to: THREE.Vector3, hinge: THREE.Vector3) {
-    const frame = (d: THREE.Vector3, h: THREE.Vector3) => {
-      const y = d.clone().normalize(), x = h.clone().addScaledVector(y, -h.dot(y)).normalize();
-      return new THREE.Matrix4().makeBasis(x, y, V().crossVectors(x, y));
-    };
-    return new THREE.Quaternion().setFromRotationMatrix(frame(to, hinge).multiply(frame(from, X).transpose()));
   }
 
   /** `look` adds yaw and pitch to the head, `shake` trembles loose ends. */
@@ -181,11 +111,7 @@ export class Body {
       const l = this.loose.get(n);
       if (l) M[n].compose(l.p, l.q, ONE); else this.hang(n);
     }
-    const { bones } = this.mesh.skeleton;
-    this.names.forEach((n, i) => bones[i].matrixWorld.copy(M[n]));
-    this.uFlash.value = this.glow.flash;
-    (this.mesh.material as THREE.MeshStandardMaterial).emissive.copy(this.glow.tint);
-    (this.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = this.glow.power;
+    this.show();
   }
 
   /** Lets a stone fall off, thrown at `v`. */
@@ -227,5 +153,3 @@ export class Body {
     }
   }
 }
-
-export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

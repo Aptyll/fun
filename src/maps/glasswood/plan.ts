@@ -8,6 +8,8 @@ import type { GlowPool, SunPool } from '../../world/light';
 export const ELDER = { x: -8.5, z: -4.5, pool: 4.6 };
 /** Open ground in the honey grotto for the last fight (src/boss/snuffer). Nothing solid stands inside it. */
 export const ARENA = { x: -49.5, z: -1, r: 9 };
+/** Lamps on its edge that the fight puts out and the hero lights again. */
+export const FIGHT_LAMPS: [number, number][] = [[-42.9, -4.6], [-49.0, 6.6], [-56.3, -4.6]];
 /** Water level of the spring. */
 export const WATER = -0.62;
 

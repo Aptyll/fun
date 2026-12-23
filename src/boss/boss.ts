@@ -1,0 +1,185 @@
+import * as THREE from 'three';
+import type { Pipeline } from '../render/pipeline';
+import type { Combat, Fighter, Hit } from '../game/combat';
+import type { Surface } from '../world/combatfx';
+import { floorAt } from '../game/ground';
+import type { Health } from '../game/health';
+import type { Hero } from '../hero/hero';
+import type { BossBar } from '../ui/bossbar';
+import type { Assets } from '../world/assets';
+import type { CombatFx, Rarity } from '../world/combatfx';
+import type { Telegraph, Telegraphs, Warning } from '../world/telegraph';
+import { type BossMoment, tellBoss } from './events';
+import { type Clip, mix, type Pose, sample } from './keys';
+import { wrap } from './puppet';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
+
+/** What a fight needs from the game around it. */
+export interface Stage { A: Assets; pipe: Pipeline; scene: THREE.Scene; /** Effects drawn after the mist. */ glow: THREE.Object3D; hero: Hero; fight: Combat; fx: CombatFx; warnings: Telegraphs;
+  /** Throws one reward from the machine to the ground. */ reward: (from: THREE.Vector3, at: THREE.Vector3, rarity: Rarity) => unknown;
+  /** The way is free: now, or already when the hero comes back. */ opened: (boss: string) => void;
+  /** Prepares shaders for whatever just joined the scene. */ warm: () => Promise<void> }
+
+/** The ground a boss keeps to. */
+export interface Ring { x: number; z: number; r: number }
+
+export interface Act<C extends string> { name: C; t: number; speed: number; end: number; cues: [number, () => void][];
+  /** Keeps turning towards the hero until this moment of the clip. */ aim: number; follow?: () => void; then?: () => void }
+
+/**
+ * What every boss shares: standing, turning and walking on its own ground, playing moves with timed cues, warning before a blow and dealing it,
+ * and a fight in parts that no single blow can skip. What it does and when is up to each boss.
+ */
+export abstract class Boss<C extends string = string> implements Fighter {
+  readonly side = 'enemy'; readonly weight = Infinity;
+  abstract readonly kind: string; abstract readonly radius: number; abstract readonly height: number;
+  abstract readonly health: Health;
+  abstract readonly pos: THREE.Vector3;
+  abstract heading: number;
+  abstract state: string;
+  abstract get surface(): Surface;
+  abstract get armour(): number;
+  abstract get fighting(): boolean;
+  /** 0, 1 or 2: which part of the fight. */
+  part = 0;
+  protected abstract readonly clips: Record<C, Clip>;
+  protected abstract readonly ring: Ring;
+  /** Shares of health at which the next part begins. */
+  protected abstract readonly parts: number[];
+  /** Where a pose keeps the metres it lunges. */
+  protected abstract readonly travelAt: number;
+  protected abstract readonly bar: BossBar;
+
+  protected abstract pose: Pose; protected abstract from: Pose; protected abstract want: Pose;
+  protected fade = 1; protected fadeFor = 0.2;
+  protected act: Act<C> | null = null;
+  protected travelled = 0;
+  protected vel = V();
+  protected live: Telegraph[] = [];
+  protected waves: { warn: Telegraph; done: boolean }[] = [];
+  protected later: { t: number; run: () => void }[] = [];
+  protected time = 0;
+
+  constructor(protected s: Stage) {}
+
+  abstract hurt(hit: Hit): void;
+  abstract update(dt: number, t: number): void;
+  abstract dispose(): void;
+
+  /** One blow never skips a part of the fight. */
+  limit(damage: number) {
+    const most = this.part < this.parts.length ? this.health.current - this.health.max * this.parts[this.part] + 1 : Infinity;
+    return Math.min(damage, Math.max(1, most) * (100 + this.armour) / 100);
+  }
+
+  /** Metres from the hero to a point. */
+  protected near(p: { x: number; z: number }) { return Math.hypot(p.x - this.s.hero.pos.x, p.z - this.s.hero.pos.z); }
+  protected tell(what: BossMoment, move?: string, at?: THREE.Vector3) { tellBoss(what, { boss: this.kind, phase: this.part + 1, move, at }); }
+
+  protected ease(seconds: number) { this.from.set(this.pose); this.fade = 0; this.fadeFor = seconds; }
+
+  protected play(name: C, o: Partial<Omit<Act<C>, 'name' | 't'>> = {}, fade = 0.16) {
+    this.ease(fade);
+    this.travelled = 0;
+    this.act = { name, t: 0, speed: 1, end: this.clips[name].length, aim: 0, ...o, cues: [...(o.cues ?? [])].sort((a, b) => a[0] - b[0]) };
+  }
+
+  /** Moves the current act on by a frame and writes its pose into `want`. Returns the act if it just ended. */
+  protected advance(dt: number, a: Act<C>) {
+    const { want, travelAt } = this;
+    if (a.t < a.aim) this.turn(dt, this.s.hero.pos, 2.6);
+    a.t += dt * a.speed;
+    sample(this.clips[a.name], a.t, want);
+    const step = want[travelAt] - this.travelled;
+    this.travelled = want[travelAt];
+    this.shiftBy(Math.sin(this.heading) * step, Math.cos(this.heading) * step);
+    a.follow?.();
+    while (a.cues.length && a.t >= a.cues[0][0]) a.cues.shift()![1]();
+    if (a !== this.act || a.t < a.end) return null;
+    this.act = null;
+    return a;
+  }
+
+  /** Eases the pose shown towards `want`. */
+  protected settlePose(dt: number) {
+    if (this.fade >= 1) { this.pose.set(this.want); return; }
+    this.fade = Math.min(1, this.fade + dt / this.fadeFor);
+    mix(this.pose, this.from, this.want, this.fade * this.fade * (3 - 2 * this.fade));
+  }
+
+  protected after(seconds: number, run: () => void) { this.later.push({ t: this.time + seconds, run }); }
+  protected runLater(t: number) { for (const l of this.later.filter((l) => l.t <= t)) { const i = this.later.indexOf(l); if (i < 0) continue; this.later.splice(i, 1); l.run(); } }
+
+  /** A point given in its own axes: `side` to its left, `ahead` in front. */
+  protected at(side: number, ahead: number) {
+    const s = Math.sin(this.heading), c = Math.cos(this.heading), p = V(this.pos.x + c * side + s * ahead, 0, this.pos.z - s * side + c * ahead);
+    return p.setY(floorAt(p.x, p.z));
+  }
+
+  protected warn(size: Warning, at: THREE.Vector3, seconds: number, heading = this.heading) {
+    const w = this.s.warnings.start(size, at, heading, seconds);
+    this.live.push(w);
+    return w;
+  }
+
+  protected blow(kind: string, damage: number, push: number, power: number) {
+    return this.s.fight.strike(this.s.hero, { from: this, kind, damage, push, power });
+  }
+
+  /** The ground takes the blow whether or not the hero does. */
+  protected thud(at: THREE.Vector3, reach: number, power: number) {
+    const { fx } = this.s;
+    fx.billow(at, reach, Math.round(8 + reach * 5));
+    fx.impact(at.clone().setY(at.y + 0.25), { dir: V(0, 1, 0), surface: 'stone', power, floor: at.y });
+    fx.jolt(V(0, -2.4 * power, 0.8 * power));
+  }
+
+  /** A band of light that runs along the ground. Roll through it. */
+  protected ripple(at: THREE.Vector3, radius: number, seconds: number) {
+    this.waves.push({ warn: this.warn({ shape: 'wave', radius, width: 0.85 }, at, seconds), done: false });
+    this.tell('blow', 'wave', at);
+  }
+
+  /** Lets running rings hit, and forgets warnings that are over. */
+  protected spread(damage: number) {
+    this.waves = this.waves.filter((w) => {
+      if (!w.done && w.warn.covers(this.s.hero.pos, 0.15)) { w.done = true; this.blow('wave', damage, 5, 1.45); }
+      return w.warn.progress < 1;
+    });
+    if (this.live.length) this.live = this.live.filter((w) => w.progress < 1);
+  }
+
+  /** Drops everything that was about to happen. */
+  protected calmDown() {
+    for (const w of this.live) w.cancel();
+    this.live = []; this.waves = []; this.later = [];
+  }
+
+  protected turn(dt: number, to: { x: number; z: number }, rate: number) {
+    const d = wrap(Math.atan2(to.x - this.pos.x, to.z - this.pos.z) - this.heading), most = rate * dt;
+    this.heading += THREE.MathUtils.clamp(d * Math.min(1, dt * 7), -most, most);
+    return d;
+  }
+
+  protected walk(dt: number, to: { x: number; z: number } | null, speed: number) {
+    const v = V();
+    if (to) v.set(to.x - this.pos.x, 0, to.z - this.pos.z).normalize().multiplyScalar(speed);
+    this.vel.x = damp(this.vel.x, v.x, 5, dt); this.vel.z = damp(this.vel.z, v.z, 5, dt);
+    this.shiftBy(this.vel.x * dt, this.vel.z * dt);
+  }
+
+  protected shiftBy(x: number, z: number) {
+    this.pos.x += x; this.pos.z += z;
+    const { ring } = this, dx = this.pos.x - ring.x, dz = this.pos.z - ring.z, d = Math.hypot(dx, dz), most = ring.r - 0.6;
+    if (d > most && this.state !== 'calm') { this.pos.x = ring.x + (dx / d) * most; this.pos.z = ring.z + (dz / d) * most; }
+  }
+
+  /** How far the camera should lean towards it, so both stay in the picture. */
+  lean(out: THREE.Vector3) {
+    out.set(0, 0, 0);
+    if (this.fighting) out.subVectors(this.pos, this.s.hero.pos).setY(0).multiplyScalar(0.22).clampLength(0, 2.4);
+    return out;
+  }
+}
