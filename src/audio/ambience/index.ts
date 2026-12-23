@@ -1,5 +1,6 @@
+import { onTakeoff } from '../../wildlife';
 import { edgeDist, noise2, smooth, TELEPORTER } from '../../world/layout';
-import { type Bed, bedFor, type Event, type Layer } from './beds';
+import { type Bed, bedFor, type Event, type Layer, RAIN } from './beds';
 import type { Grain } from './grains';
 import { type Source, SOURCES } from './sources';
 import { grain, texture } from './synth';
@@ -19,6 +20,10 @@ export const gust = (t: number) => {
   return smooth(0.22, 0.92, slow * 0.72 + quick * 0.28);
 };
 
+/** The weather and hour, each 0 to 1. World's Sky supplies them. */
+export interface Air { rain: number; gust: number; night: number }
+const FAIR: Air = { rain: 0, gust: 0, night: 0 };
+
 export interface Listener { x: number; z: number }
 
 /**
@@ -26,8 +31,6 @@ export interface Listener { x: number; z: number }
  * All of it is computed while playing, so it costs no download and never repeats.
  */
 export class Ambience {
-  /** Scales the wind, for weather to use. */
-  wind = 1;
   private out: GainNode;
   private scene: Scene | null = null;
   private due = 0;
@@ -37,12 +40,13 @@ export class Ambience {
     this.out = ctx.createGain();
     this.out.gain.value = 0;
     this.out.connect(into);
+    onTakeoff.add(({ at, n }) => { if (!this.hush && ctx.state === 'running') this.scene?.takeoff(at.x, at.z, n); });
   }
 
   get ready() { return this.scene?.ready ?? false; }
 
   /** Call every frame. `t` is the world's clock, `charge` the teleporter's; `away` hushes everything while travelling. */
-  update(t: number, mapId: string, at: Listener, charge = 0, away = false) {
+  update(t: number, mapId: string, at: Listener, charge = 0, away = false, air = FAIR) {
     const now = this.ctx.currentTime;
     if (now < this.due) return;
     this.due = now + STEP;
@@ -56,7 +60,7 @@ export class Ambience {
       this.scene?.stop(now);
       this.scene = new Scene(this.ctx, this.out, mapId);
     }
-    this.scene.update(now, t, at, charge, this.wind);
+    this.scene.update(now, t, at, charge, air);
   }
 }
 
@@ -74,13 +78,14 @@ const panned = (ctx: BaseAudioContext, pan: number) => { const p = ctx.createSte
 class Scene {
   private out: GainNode;
   private bed: Bed;
-  private layers: Air[] = [];
+  private layers: Drift[] = [];
   private clocks: { e: Event; at: number }[];
   private takes = new Map<Grain, AudioBuffer[]>();
   private woven = new Map<Texture, AudioBuffer>();
   private near = new Map<Source, Machine>();
   private portal: Portal | null = null;
   private over = false;
+  private at: Listener = { x: 0, z: 0 };
   private seed = Math.random() * 900; // so each visit has its own weather
 
   constructor(private ctx: BaseAudioContext, into: AudioNode, readonly id: string) {
@@ -94,16 +99,16 @@ class Scene {
   /** One thing at a time: the air first, then single sounds, one take of each before the second of any. */
   private async prepare() {
     const { ctx, bed } = this, voices = [...new Set(SOURCES.map((s) => s.kind))].flatMap((k) => VOICES[k] ?? []);
-    for (const l of bed.layers) {
+    for (const l of [...bed.layers, ...(bed.space === 'cave' ? [] : RAIN)]) {
       const b = await texture(ctx, l.of);
       if (this.over) return;
-      this.layers.push(new Air(ctx, this.out, l, b));
+      this.layers.push(new Drift(ctx, this.out, l, b));
     }
     const hiss = await texture(ctx, 'pink');
     if (this.over) return;
     this.portal = new Portal(ctx, this.out, hiss);
     for (const v of voices) if (v.air) this.woven.set(v.air.of, await texture(ctx, v.air.of));
-    for (let i = 0; i < TAKES; i++) for (const n of new Set([...bed.events.map((e) => e.play), ...voices.flatMap((v) => v.now?.play ?? [])])) {
+    for (let i = 0; i < TAKES; i++) for (const n of new Set<Grain>(['wings', ...bed.events.map((e) => e.play), ...voices.flatMap((v) => v.now?.play ?? [])])) {
       if (this.over) return;
       const b = await grain(ctx, n, bed.space);
       this.takes.set(n, [...(this.takes.get(n) ?? []), b]);
@@ -114,9 +119,17 @@ class Scene {
   /** True once every single sound has all its takes. */
   ready = false;
 
-  update(now: number, t: number, at: Listener, charge: number, wind: number) {
-    const rim = smooth(7, 0.5, edgeDist(at.x, at.z)), w = (s: number) => Math.min(1.2, gust(s + this.seed) * wind);
-    for (const l of this.layers) l.update(now, t + this.seed, rim, w);
+  /** A flock takes to the air: each bird a moment after the last. More than six blur together anyway. */
+  takeoff(x: number, z: number, n: number) {
+    const { near, pan } = hear(this.at, x, z, 16);
+    if (near <= 0) return;
+    for (let i = 0; i < Math.min(n, 6); i++) this.play('wings', this.out, between([-23, -18]) + 20 * Math.log10(near), Math.max(-1, Math.min(1, pan + between([-0.25, 0.25]))), between([0.85, 1.2]), i * between([0.03, 0.12]));
+  }
+
+  update(now: number, t: number, at: Listener, charge: number, air: Air) {
+    this.at = { x: at.x, z: at.z };
+    const rim = smooth(7, 0.5, edgeDist(at.x, at.z)), w = (s: number) => Math.min(1, gust(s + this.seed) * (1 - air.gust * 0.6) + air.gust * 0.6);
+    for (const l of this.layers) l.update(now, t + this.seed, rim, w, air);
     this.portal?.update(now, t, at, charge);
     for (const c of this.clocks) {
       if (now < c.at || (c.e.windy && w(t) < 0.45)) continue;
@@ -138,7 +151,7 @@ class Scene {
     }
   }
 
-  private play(name: Grain, into: AudioNode, db: number, pan: number, speed: number) {
+  private play(name: Grain, into: AudioNode, db: number, pan: number, speed: number, wait = 0) {
     const list = this.takes.get(name);
     if (!list?.length) return;
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = panned(this.ctx, pan);
@@ -147,7 +160,7 @@ class Scene {
     g.gain.value = gainOf(db) * 2; // takes peak at 0.5, so db is the peak heard
     s.connect(g).connect(p).connect(into);
     s.onended = () => p.disconnect();
-    s.start();
+    s.start(this.ctx.currentTime + wait);
   }
 
   stop(now: number) {
@@ -162,7 +175,7 @@ class Scene {
 }
 
 /** One texture on each side. A gust reaches the right first, then the left, so the wind crosses the screen. */
-class Air {
+class Drift {
   private sides: { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode; lag: number }[];
   private drift = Math.random() * 500;
   constructor(ctx: BaseAudioContext, into: AudioNode, private l: Layer, buffer: AudioBuffer) {
@@ -173,10 +186,10 @@ class Air {
       return { src, f, g, lag: i * 0.8 };
     });
   }
-  update(now: number, t: number, rim: number, wind: (t: number) => number) {
+  update(now: number, t: number, rim: number, wind: (t: number) => number, air: Air) {
     const { l } = this;
     for (const s of this.sides) {
-      const k = l.swell ? smooth(0.15, 0.85, noise2((t - s.lag) / l.swell * 2, this.drift, 95)) : wind(t - s.lag);
+      const k = l.by === 'rain' ? Math.sqrt(air.rain) : l.by === 'night' ? Math.sqrt(air.night * (1 - air.rain)) : l.swell ? smooth(0.15, 0.85, noise2((t - s.lag) / l.swell * 2, this.drift, 95)) : wind(t - s.lag);
       s.f.frequency.setTargetAtTime(mix(l.hz[0], l.hz[1], k), now, 0.25);
       s.g.gain.setTargetAtTime(gainOf(mix(l.db[0], l.db[1], k) + (l.rim ? mix(l.rim[0], l.rim[1], rim) : 0)), now, 0.25);
     }
