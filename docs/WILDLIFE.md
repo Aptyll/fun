@@ -6,12 +6,12 @@ Each map lists its own in a `WildlifePlan` (`src/wildlife/plan.ts`), passed as `
 
 | List | What it does | Kinds |
 | --- | --- | --- |
-| `flocks` | Feed on the ground, burst into the air when the hero comes near, circle, then land at another of their spots | dove, bluebird, snowfinch, lark, kingfisher, glasswing |
+| `flocks` | Feed on the ground, burst into the air when the hero comes near, circle, then land at another of their spots | dove, bluebird, robin, snowfinch, lark, kingfisher, glasswing |
 | `beasts` | Wander between haunts, stop and watch the hero, run to a far haunt when pressed. A walking hero gets closer than a running one | fox, rabbit, deer, snowfox, snowhare, sandfox, moonhare |
 | `flutter` | Drift around flowers and settle now and then | butterfly, moth, dragonfly |
 | `fireflies` | Slow sparks of light for deep shade | |
 
-Suggested casts: Bellfrost: snowhare, snowfox, snowfinch. Moonwater Gardens: moonhare, kingfisher, dragonfly, moth, many fireflies. Golden Reach: sandfox, lark.
+The Amber Cliffs and Bellfrost have theirs. Suggested casts for places to come: Moonwater Gardens: moonhare, kingfisher, dragonfly, moth, many fireflies. Golden Reach: sandfox, lark.
 Glasswood: glasswing, moth, fireflies with a cool `tone`.
 
 Choosing places:

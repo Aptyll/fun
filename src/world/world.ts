@@ -19,9 +19,9 @@ export class World {
   readonly solid = new THREE.Group();
   readonly glow: THREE.Group;
   readonly wildlife: Wildlife;
+  private fires: THREE.PointLight[];
   readonly sky: Sky;
   private lampGlow: Pipeline['glows'] = [];
-  private lamps: THREE.PointLight[];
   private blue = new THREE.PointLight(new THREE.Color(0.30, 0.50, 1.0), 95, 15, 1.8);
   private sunMap: THREE.DataTexture;
   private glowMap: THREE.DataTexture | null;
@@ -35,15 +35,19 @@ export class World {
     CRACKS.length = 0;
     forgetGrass();
     this.shine();
+    U.uEdgeDir.value.set(...(map.edgeFrom ?? [0.62, 0.42, -0.66]));
+    U.uSoilMean.value = map.soilMean ?? 0.19;
+    U.uPad.value.set(TELEPORTER[0], 0, TELEPORTER[1]);
     U.uNoise.value = A.noise;
-    U.uSunMap.value = this.sunMap = sunMap(map.pools, map.sunRect, map.lanterns);
+    U.uSunMap.value = this.sunMap = sunMap(map.pools, map.sunRect, map.lanterns, map.lampReach);
     const had = U.uGlowMap.value !== null;
     U.uGlowMap.value = this.glowMap = map.glowPools?.length ? glowMap(map.glowPools, map.sunRect) : null;
     if (had !== (this.glowMap !== null)) A.hero.mat.needsUpdate = true; // the one material that outlives a map
     const [x, z, w, d] = map.sunRect;
     U.uSunRect.value.set(x, z, 1 / w, 1 / d);
     this.solid.add(buildTerrain(A, map.bounds, map.ground, map.skin?.dress?.ground), ...map.build(A));
-    this.glow = buildFx(pipe, [...map.lamps, ...(map.lanterns ?? [])], map.pools, mood.glimmer);
+    const reach = map.lampReach, at = [...map.lamps.map((l) => lampHead(l, reach)), ...(map.fires ?? []).map(([x, y, z]) => new THREE.Vector3(x, heightAt(x, z) + y, z))];
+    this.glow = buildFx(pipe, [...at, ...(map.lanterns ?? []).map((l) => lampHead(l, reach))], map.pools, mood.glimmer);
     if (map.air) this.glow.add(...map.air(A, pipe));
     this.wildlife = new Wildlife(map.wildlife, pipe);
     this.solid.add(this.wildlife.solid);
@@ -54,13 +58,13 @@ export class World {
     this.solid.add(this.blue);
     pipe.glows.length = 0;
     pipe.glows.push({ pos: tp.clone().setY(tp.y + 0.8), color: new THREE.Color(0.20, 0.30, 0.95), power: 0.075 });
-    this.lamps = map.lamps.map((l) => {
+    this.fires = at.map((v) => {
       const p = new THREE.PointLight(mood.lamp, mood.lampPower, 9, 1.8);
-      p.position.copy(lampHead(l));
+      p.position.copy(v);
       this.solid.add(p);
       return p;
     });
-    this.lampGlow = this.lamps.slice(0, 3).map((p) => ({ pos: p.position, color: new THREE.Color(0.9, 0.34, 0.10), power: 0.035 }));
+    this.lampGlow = this.fires.slice(0, 3).map((p) => ({ pos: p.position, color: new THREE.Color(0.9, 0.34, 0.10), power: 0.035 }));
     pipe.glows.push(...this.lampGlow);
     pipe.setMood(mood);
   }
@@ -85,13 +89,14 @@ export class World {
     U.uLantern.value.copy(m.lamp).multiplyScalar(m.lanternPower);
   }
 
-  update(t: number) {
+  update(dt: number, t: number, hero: THREE.Vector3) {
+    this.map.live?.(dt, hero);
     this.shine();
     U.uCharge.value = this.charge;
     this.wildlife.update(t);
     const flick = 0.9 + 0.1 * Math.sin(t * 9 + Math.sin(t * 5.3) * 2), power = this.sky.live.lampPower;
     for (const g of this.lampGlow) g.power = (0.035 * power) / this.map.mood.lampPower;
-    this.lamps.forEach((l, i) => { l.color.copy(this.sky.live.lamp); l.intensity = power * (flick + 0.04 * Math.sin(t * 13 + i * 2)); });
+    this.fires.forEach((l, i) => { l.color.copy(this.sky.live.lamp); l.intensity = power * (flick + 0.04 * Math.sin(t * 13 + i * 2)); });
     this.blue.intensity = 95 * (0.94 + 0.06 * Math.sin(t * 3.1)) * (1 + 5 * this.charge * this.charge);
   }
 

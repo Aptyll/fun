@@ -169,6 +169,7 @@ const bird = (back: string, breast: string, belly: string, cap: string, wing: st
 export const BIRDS = {
   dove: bird('#c9ccd8', '#eadfe0', '#fbf6f0', '#e8e8ee', '#dfe1ea', '#8b8fa2', '#f6f4f2', '#a9756c', 1.3, 0.15, 0.045),
   bluebird: bird('#3f78b8', '#d98a4e', '#f6ead8', '#4a8acb', '#3f7cc4', '#22406e', '#2f62a4', '#3a302c', 0.95),
+  robin: bird('#6f6a70', '#e2562a', '#f4eee6', '#6f6a70', '#5f5a62', '#38343c', '#575259', '#2e282a', 0.95),
   snowfinch: bird('#9d8f86', '#ffffff', '#ffffff', '#c9ccd2', '#f7f9fc', '#41404a', '#f1f3f6', '#e0a94a', 0.95),
   lark: bird('#c39a62', '#f0dcb4', '#fff4de', '#d3ac72', '#cda56c', '#7c5c3a', '#a57c4c', '#6e5238', 0.95),
   kingfisher: bird('#2f9db0', '#ec9a52', '#f8e6cc', '#2b87a8', '#2d8fb4', '#1d4d70', '#247c9c', '#2c2a30', 0.95, 0.08),
