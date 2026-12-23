@@ -54,6 +54,7 @@ Health comes back a little with each enemy beaten, and slowly after a few second
 | --- | --- |
 | Abilities and how they grow | [docs/ABILITIES.md](docs/ABILITIES.md) |
 | The ability screen | [docs/ABILITY_SCREEN.md](docs/ABILITY_SCREEN.md) |
+| Adventurers who play by themselves | [docs/ADVENTURERS.md](docs/ADVENTURERS.md) |
 | How hard fights are, enemy and boss strength | [docs/BALANCE.md](docs/BALANCE.md) |
 | The Bellwether | [docs/BELLWETHER.md](docs/BELLWETHER.md) |
 | The Gatewarden | [docs/BOSS.md](docs/BOSS.md) |

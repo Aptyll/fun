@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sounds } from '../audio/sounds';
 import type { Mood } from '../maps/map';
 import { U } from '../render/material';
 import type { Pipeline } from '../render/pipeline';
@@ -13,6 +14,7 @@ import { buildHorizon, type Horizon } from './horizon';
 import { buildLamplight, type Lamplight } from './lamplight';
 import type { Asleep, Home, VillageDef } from './plan';
 import { buildSigns, type Signs } from './signs';
+import { WakingSound } from './sound';
 
 const rgb = (r: number, g: number, b: number) => new THREE.Color(r, g, b), { clamp, smoothstep } = THREE.MathUtils;
 
@@ -47,7 +49,7 @@ export class Village {
   private first: number; private all: number; // how far the light is to come: first the square, then everything
   private told = new Set<When>();
   private ears: [When, () => void][] = [];
-  private flame: Flame; private dawn: Dawn; private shine: Lamplight; private signs: Signs; private horizon: Horizon;
+  private flame: Flame; private dawn: Dawn; private shine: Lamplight; private signs: Signs; private horizon: Horizon; private sound: WakingSound;
   private asleep: Asleep;
   private deaf: (() => void)[]; // stops listening to the story
   private last: number; // when nothing changes any more
@@ -73,6 +75,8 @@ export class Village {
     this.signs = buildSigns(pipe, this.lamp, def.homes, this.cues.signs);
     if (this.signs.mesh) this.glow.add(this.signs.mesh);
     this.glow.add(this.flame.mesh, ...this.dawn.parts);
+    this.sound = new WakingSound(def.homes, def.first, this.lamp, this.cues);
+    if (!villageLit(map)) sounds.need('village');
     sky.veil = (m) => this.veil(m);
     this.show(-1);
     this.recall();
@@ -119,6 +123,7 @@ export class Village {
     this.signs.at(seconds);
     this.dawn.set(this.radius, this.crest, seconds - cues.doors);
     this.sky.advance(0); // the light of the whole picture follows at once
+    this.sound.at(seconds, (x, z) => this.wokenAt(x, z), (h) => !!h.waits && !isHome(h.waits));
     if (this.lit) this.tell('lit');
     if (this.awake) this.tell('awake');
   }

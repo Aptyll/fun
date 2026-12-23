@@ -116,6 +116,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | --- | --- |
 | `src/living/` | The living world: villages, traders, hunters and adventurers that look after themselves. Not connected to the game yet. `docs/LIVING_WORLD.md` has the rules and what thousands of worlds showed |
 | `src/party/` | Adventurers who travel with the player: asking, inviting, the frames on the left. [PARTY.md](PARTY.md) |
+| `src/adventurers/` | The game's own characters who travel the lands as players would. `cast.ts` says who they are, `rules.ts` how they decide, [ADVENTURERS.md](ADVENTURERS.md) the rest |
 | `src/events/` | World events: when one happens, who hears of it, who helped. [EVENTS.md](EVENTS.md) |
 | `src/social/` | Names over heads, speech, the chat, emotes and the menu that opens on someone. [SOCIAL.md](SOCIAL.md) |
 

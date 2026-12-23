@@ -48,7 +48,7 @@ export class Rig {
   private grip: number;
   private order: Joint[] = [];
 
-  constructor(data: RigData, readonly scale: number) {
+  constructor(data: RigData, public scale: number) {
     this.grip = data.grip;
     for (const { name, parent, at } of data.bones) {
       const rest = V(...at);
