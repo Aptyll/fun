@@ -34,7 +34,7 @@ Add a line for a new part under its heading. When this file merges, both sides' 
 | `src/world/layout.ts` | Ground questions for the current map: edge distance, path distance, height. A map's plan can hang `ledges` below its rim, each with its own outline and floor |
 | `src/world/brook.ts` | A small stream for a map without a water level: spring, bed, falls and spray |
 | `src/world/dress.ts` | Shared prop placing: cliff skirt, teleporter terrace, walls, machinery |
-| `src/world/answers.ts`, `src/render/draft.ts` | The land answers strong moves: who sends a short draft of air, and what grass, loose leaves (`loose` in `patch()`) and water do with it, all in their shaders |
+| `src/world/answers.ts`, `src/render/draft.ts`, `src/world/skirt.ts` | The land answers strong moves: who sends a short draft of air, and what grass, loose leaves (`loose` in `patch()`) and water do with it, all in their shaders; the skirt of snow or sand a blade tears up |
 | `src/world/combatfx.ts` | Hits, sword trails and loot beams, with one colour table for item rarity. `src/dev/fxpreview.ts` shows how to call it |
 | `src/world/quake.ts` | The paving stones that jump and stay crooked under a boss's blow. `combat.quake(at, reach)` starts it, with dust and loose stones |
 | `src/world/telegraph.ts` | Pink warnings on the ground before an enemy's blow: circle, fan, lane and travelling ring |

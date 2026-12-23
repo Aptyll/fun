@@ -4,32 +4,29 @@ import { ATTACKS } from '../hero/attacks';
 import type { Move } from '../hero/moves';
 import { draft } from '../render/draft';
 import { U } from '../render/material';
-import { LITTER, type CombatFx } from './combatfx';
+import type { Pipeline } from '../render/pipeline';
+import type { MapDef } from '../maps/map';
+import { Skirt } from './skirt';
 
 // The land answers: every strong move sends one short gust through what lies there. Grass leans away and swings back, loose leaves lift and settle elsewhere,
-// still water gets one ring (all three in src/render/draft.ts), and snow and sand puff up in their own colour, which is done here. Nothing glows and nothing rises above the knee.
+// still water gets one ring (all three in src/render/draft.ts), and a blade that goes round tears a low skirt off snow and sand (skirt.ts). Nothing glows and nothing rises above the knee.
 
 const STRONG = 1.2; // power of a blow from which on the land feels it, see ATTACKS
-const P = new THREE.Vector3(), V = new THREE.Vector3(), COLOR = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
+const P = new THREE.Vector3();
 
-export function answers(combat: Combat, fx: CombatFx, map: () => string) {
-  const blow = (at: THREE.Vector3, reach: number, powder: boolean) => {
-    draft(U.uTime.value, at, reach);
-    const land = LITTER[map()] ?? LITTER.autumn;
-    if (!powder || land.leaf) return; // where leaves lie, they tell it better than dust
-    COLOR.copy(land.dust).lerp(WHITE, 0.25);
-    for (let i = 0, n = Math.round(reach * 5); i < n; i++) {
-      const a = ((i + Math.random()) / n) * 6.283, x = Math.cos(a), z = Math.sin(a), go = reach * (0.8 + Math.random() * 0.9);
-      fx.puff(P.set(at.x + x * reach * 0.45, at.y + 0.04, at.z + z * reach * 0.45), V.set(x * go, 0.08 + Math.random() * 0.16, z * go), 0.4 + Math.random() * 0.4, 0.4 + Math.random() * 0.5, COLOR);
-    }
-  };
+export function answers(combat: Combat, pipe: Pipeline, glow: THREE.Object3D, map: () => MapDef) {
+  const skirt = new Skirt(pipe);
+  glow.add(skirt.mesh);
   const last = { move: '', at: -9 };
-  combat.on('swing', ({ move, at }) => {
+  combat.on('swing', ({ move, at, heading }) => {
     const A = ATTACKS[move as Move];
     const now = U.uTime.value, again = move === last.move && Math.abs(now - last.at) < 0.4; // a whirl strikes twice on its way round
     Object.assign(last, { move, at: now });
     if (again) return;
-    if (A && A.power >= STRONG && A.arc > 3) blow(at, A.reach * 1.7, !A.ahead && !A.placed); // what comes down from above throws up dust of its own
+    if (!A || A.power < STRONG || A.arc <= 3) return;
+    draft(now, at, A.reach * 1.7);
+    if (A.ahead || A.placed) return; // what comes down from above throws up dust of its own
+    skirt.raise(now, at, heading, A.reach * 0.8, map().id); map().brushed?.(at, A.reach * 0.8);
   });
   combat.on('act', ({ hero, move }) => { // a dodge parts what lies on its way, step by step
     if (move !== 'roll') return;

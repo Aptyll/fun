@@ -242,7 +242,7 @@ async function start() {
   input.on('attack', () => strike('attack'));
   input.on('dodge', () => hero.act('roll'));
   fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
-  answers(fight, combat, () => world.map.id);
+  answers(fight, pipe, fx, () => world.map);
   const SKILLS = hero.forms.list.flatMap((a, i) => (a.role === 'dodge' ? [] : [[`skill${i + 1}` as Action, () => hero.forms.list[i].move] as const])); // a key can change its ability
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move()));
   hud.follow(input);

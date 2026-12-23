@@ -50,6 +50,6 @@ Flight time and height of each rank are in the `RARITY` table, which `loot.ts` r
 
 ## The land answers
 
-A strong move (`power` 1.2 or more, all around) sends one short draft through what lies there: `draft(time, at, reach)` in `src/render/draft.ts`. Grass leans out and swings back twice, loose leaves hop outward, turn over and creep back within 12 seconds, still water gets one ring. Snow and sand puff in their own colour, but only where the move throws up no dust itself. Nothing glows, nothing rises above the knee. `quake` sends one too, so giants are felt the same way.
+A strong move (`power` 1.2 or more, all around) sends one short draft through what lies there: `draft(time, at, reach)` in `src/render/draft.ts`. Grass leans out and swings back twice, loose leaves hop outward, turn over and creep back within 12 seconds, still water gets one ring. In Bellfrost and Golden Reach a whirl also tears a low skirt off the snow or sand along its path (`src/world/skirt.ts`), leaves a faint ring in it that fills in like footprints (`brushed` in the map), and throws fine grains that fall back within half a second. Less comes off paving. Nothing glows, nothing rises above the knee. `quake` sends one too, so giants are felt the same way.
 
-A new map gets the grass and the water for free. Its fallen leaves need `loose: true` in `patch()`. Look at it with `node tools/land.mjs <map>`.
+A new map gets the grass and the water for free. Soft ground needs a row in `POWDER` in skirt.ts. Its fallen leaves need `loose: true` in `patch()`. Look at it with `node tools/land.mjs <map>`.

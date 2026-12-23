@@ -1,7 +1,7 @@
 // How the land answers: six moments of one strong move, from just before it lands to well after. Saved to shots/land-<map>-<move>.jpg.
 // Usage: node tools/land.mjs [--move=whirl|leap|roll] [--at=x,z] [--zoom=0.4] [--fight] [--out=shots] [map ...]   (needs a build). --fight adds enemies and warnings.
 import { builtGame, flags, names, openBrowser, openGame, savePicture } from './lib/game.mjs';
-const PLACES = { autumn: [-13, 7.6], bellfrost: [-4, 13], moonwater: [-31, 13], reach: [-35, 4], glasswood: [-8.4, 10.6] }, move = flags.move ?? 'whirl';
+const PLACES = { autumn: [-13, 7.6], bellfrost: [3, 1], moonwater: [-31, 13], reach: [-45, -1], glasswood: [-8.4, 10.6] }, move = flags.move ?? 'whirl';
 const game = await builtGame(), browser = await openBrowser();
 for (const map of names.length ? names : ['autumn', 'bellfrost', 'moonwater']) {
   const page = await openGame(browser, `still&map=${map}`, { width: 620, height: 430, url: game.url });

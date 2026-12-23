@@ -34,6 +34,14 @@ export class Tracks {
     this.tex.needsUpdate = true;
   }
 
+  /** A blade went all the way round just above the ground: a shallow, broken ring stays where it brushed the snow, and fills in like a footprint. */
+  sweep(x: number, z: number, radius: number) {
+    for (let i = 0; i < 26; i++) {
+      const a = ((i + Math.random() * 0.5) / 26) * 6.283, r = radius * (0.96 + Math.random() * 0.1);
+      if (Math.random() < 0.8) this.stamp(x + Math.sin(a) * r, z + Math.cos(a) * r, a + Math.PI / 2, 0.3 + Math.random() * 0.25, 0.07 + Math.random() * 0.05, 0.25 + Math.random() * 0.2);
+    }
+  }
+
   /** Lays one print per stride behind a walker. */
   walk(at: THREE.Vector3) {
     const dx = at.x - this.last.x, dz = at.z - this.last.z, d = Math.hypot(dx, dz);

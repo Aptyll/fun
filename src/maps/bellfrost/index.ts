@@ -104,5 +104,6 @@ export const bellfrost: MapDef = {
     return [yield* piece(() => buildLake(A)), ...yield* buildProps(A), ...yield* buildSpring(A), yield* piece(() => buildBell(A)), yield* buildCanyon(A, { rock: A.own.peaks, crags: CRAGS, roads: ROADS, trees: [farPine(3, 0.6), farPine(8, 0.4), farPine(14, 0.75)] })];
   },
   *air(_, pipe) { return [buildFarLights(pipe), ...yield* piece(() => springWater(pipe)), ...yield* piece(() => buildWeather(pipe))]; },
+  brushed(at, radius) { tracks?.sweep(at.x, at.z, radius); },
   live(_, hero, sky) { tracks?.walk(hero); AURORA.value = sky.share('night'); },
 };
