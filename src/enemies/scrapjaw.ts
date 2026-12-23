@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { sounds } from '../audio/sounds';
 import type { Hit } from '../game/combat';
 import { floorAt } from '../game/ground';
+import { settings } from '../game/settings';
 import { Feet, type Model } from './body';
 import { type Arena, damp, ease, Enemy, type Nature, type Rank } from './enemy';
 
@@ -10,6 +11,7 @@ export const SCRAPJAW: Nature = {
 };
 
 const LOAD = 0.95, RECOIL = 0.7, AIR = 1.15; // mortar: glow builds, body settles, shell in the air
+const GAP = 0.36, SHOTS = [0, 1, 2].map((i) => LOAD + AIR + i * GAP); // between the shells of a salvo, and when each lands
 const OPEN = 0.62, REACH = 2.9, ARC = 0.8, AFTER = 1.05; // bite
 const P = new THREE.Vector3(), Q = new THREE.Vector3();
 
@@ -56,12 +58,13 @@ export class Scrapjaw extends Enemy {
         const back = d < 5.5 ? -1 : d > 9 ? 1 : 0, dir = Q.set(to.z, 0, -to.x).multiplyScalar(this.spin * (back ? 0.35 : 0.7)).addScaledVector(to, back);
         this.travel(dir, d > 12 ? 3.4 : 1.9);
         if (hero.down) break;
-        if (d < REACH + 0.2 && this.hunger < 0 && this.arena.turn(this)) {
+        const shells = this.elite || this.health.ratio < 0.5 ? 3 : 1; // a damaged one stops saving them
+        if (d < REACH + 0.2 && this.hunger < 0 && this.arena.turn(this, [OPEN])) {
           this.warning = warnings.start({ shape: 'fan', radius: REACH * this.body.root.scale.x, arc: ARC }, this.pos, this.heading, OPEN);
           this.go('bite');
           sounds.play('chest.creak', { at: this.pos, pitch: -4 }); // the jaw opens
-        } else if (d > 3.4 && d < 13 && this.reload < 0 && this.arena.turn(this)) {
-          this.salvo = this.elite || this.health.ratio < 0.5 ? 3 : 1; // a damaged one stops saving shells
+        } else if (d > 3.4 && d < 13 && this.reload < 0 && this.arena.turn(this, SHOTS.slice(0, shells), true)) {
+          this.salvo = shells;
           this.go('load');
           sounds.play('step.metal', { at: this.pos, pitch: -5 });
         }
@@ -92,7 +95,7 @@ export class Scrapjaw extends Enemy {
     for (let i = 0; i < this.salvo; i++) {
       const lead = 0.25 + rnd() * 0.35, at = hero.pos.clone().addScaledVector(hero.vel, lead);
       if (i) { const a = this.heading + Math.PI / 2 * (i === 1 ? 1 : -1); at.x += Math.sin(a) * (2.4 + rnd()); at.z += Math.cos(a) * (2.4 + rnd()); }
-      hazards.lob(this, from, at, AIR + i * 0.22, 1.5, this.damage);
+      hazards.lob(this, from, at, AIR + i * GAP, 1.5, this.damage);
     }
     sounds.play('hit.heavy', { at: this.pos, pitch: 4, gain: -3 });
     this.arena.fx.impact(from, { dir: new THREE.Vector3(0, 1, 0), surface: 'metal', power: 0.6, floor: this.pos.y });
@@ -108,7 +111,7 @@ export class Scrapjaw extends Enemy {
     this.pitch = damp(this.pitch, open * -0.24 + snap * 0.3 - hit * 0.3 - recoil * 0.1 + (hidden ? 0.12 : 0), 16, dt);
     this.lunge = damp(this.lunge, open * -0.3 + snap * 0.55, state === 'chewed' ? 34 : 10, dt);
     this.clank = damp(this.clank, 0, 14, dt);
-    const flicker = state === 'wake' ? (Math.sin(t * 47) > 0 ? 1 : 0.15) : 1;
+    const flicker = state === 'wake' && !settings.calm ? (Math.sin(t * 47) > 0 ? 1 : 0.15) : 1;
     this.bright = damp(this.bright, hidden ? 0.03 : (0.8 + load * 2.6 + open * 1.4 - snap * 0.45 - hit * 0.5) * flicker, 20, dt);
     body.glow = this.bright;
     const hum = hidden ? 0 : Math.sin(t * 31 + seed) * 0.004 + load * Math.sin(t * 70) * 0.012, sway = Math.sin(t * 1.4 + seed) * 0.02 * (hidden ? 0 : 1);
