@@ -4,9 +4,7 @@ name: Browsers
 on:
   schedule:
     - cron: '17 */6 * * *'
-  workflow_dispatch:
-  pull_request:
-    paths: [tools/browsers.mjs, .github/workflows/browsers.yml]
+  workflow_dispatch: # by hand, for any branch: a dozen long jobs are too many for every pull request
 
 permissions:
   contents: read
@@ -17,18 +15,19 @@ concurrency:
 
 jobs:
   play:
-    name: ${{ matrix.browser }} on ${{ matrix.label || matrix.on }}${{ matrix.part && ', ' }}${{ matrix.part }}
+    name: ${{ matrix.browser }} on ${{ matrix.on }}${{ matrix.part && ', ' }}${{ matrix.part }}
     strategy:
       fail-fast: false
+      max-parallel: 3 # the merge line needs machines too
       matrix:
         on: [windows]
         browser: [edge, chrome, firefox]
         part: [play, sizes, maps] # these machines have no graphics card, so the three parts share the wait
         include: # Mac machines have one, but there are few of them
-          - { on: macos, browser: safari, part: '', label: macos-15-intel } # a second kind of Mac, which is free more often
+          - { on: macos, browser: safari, part: '' } # needs an Apple chip: GitHub's Intel Macs cannot draw 3D
           - { on: macos, browser: chrome, part: '' }
           - { on: macos, browser: firefox, part: '' }
-    runs-on: ${{ matrix.label || format('{0}-latest', matrix.on) }}
+    runs-on: ${{ matrix.on }}-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -47,7 +46,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ${{ matrix.browser }}-${{ matrix.label || matrix.on }}${{ matrix.part && '-' }}${{ matrix.part }}
+          name: ${{ matrix.browser }}-${{ matrix.on }}${{ matrix.part && '-' }}${{ matrix.part }}
           path: shots/browsers
           retention-days: 7
           if-no-files-found: ignore
