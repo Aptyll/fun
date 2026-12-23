@@ -12,7 +12,7 @@ export interface SkyPlan { day?: Hour[]; weather?: Partial<Record<Weather, Spell
 
 const KINDS: Weather[] = ['rain', 'gust', 'fog'];
 const CALM = 3; // minutes of settled weather at the start of a game
-const SETTLE = 5, SOAK = 12, DRY = 45; // seconds for weather to come and go, and for the ground to get wet and dry
+const SETTLE = 8, SOAK = 12, DRY = 45; // seconds for weather to come and go, and for the ground to get wet and dry
 /** For tests and links: `?time=night&weather=rain,fog` holds a time of day and a kind of weather. */
 const asked = new URLSearchParams(globalThis.location?.search ?? '');
 

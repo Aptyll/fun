@@ -76,6 +76,58 @@ def grip(mat, turns=11, z0=-0.33, z1=0.09, r=0.0205, band=None):
     return p
 
 
+def sun(z, size=1.0, rays=range(-4, 5), skip=(0,)):
+    """A gilt ring with rays around a burning heart. Rays are 26 degrees apart, counted from straight up."""
+    c, flat = (0, 0, z), (90, 0, 0)
+    k_ = lambda *v: [q * size for q in v]
+    p = [arc(*k_(0.088, 0.112), -0.021, 0.021, 0, 360, "gold", 28, 0, 0.005, loc=c, rot=flat)]
+    for k in rays:
+        if k in skip:
+            continue
+        a, r, w, far = math.radians(90 + k * 26), *k_(0.106, 0.017, 0.192 if k % 2 == 0 else 0.158)
+        d, n = Vector((math.cos(a), 0, math.sin(a))), Vector((-math.sin(a), 0, math.cos(a)))
+        q = [d * r + n * w, d * far, d * r - n * w]
+        p.append(prism([(v.x, v.z + z) for v in q][::-1], 0.026, "gold", 0.003, 1))
+    p.append(lathe([(0.001, -0.050), (0.030 * size, -0.044), (0.047 * size, -0.022), (0.050 * size, 0.0), (0.047 * size, 0.022), (0.030 * size, 0.044), (0.001, 0.050)], "core", 12, loc=c, rot=flat))
+    p.append(arc(*k_(0.046, 0.064), -0.040, 0.040, 0, 360, "gold", 20, 0.004, 0.004, loc=c, rot=flat))
+    return p
+
+
+def ember_pommel():
+    """A coal in a gilt cage."""
+    p = [lathe([(0.020, -0.352), (0.038, -0.344), (0.038, -0.332), (0.024, -0.320)], "gold", 10), lathe([(0.001, -0.440), (0.022, -0.428), (0.034, -0.398), (0.026, -0.366), (0.016, -0.350)], "core", 10)]
+    for k in range(4):
+        p.append(tube([(0.020, 0, -0.345), (0.041, 0, -0.392), (0.026, 0, -0.436), (0.002, 0, -0.452)], [0.007, 0.007, 0.006, 0.004], "gold", 5, subdiv=2))
+        xf(p[-1], rot=(0, 0, 45 + 90 * k))
+    return p
+
+
+def edge(rows, mat, bevel_share=0.42, soft=0.003):
+    """One-edged section: a thick back and a single cutting edge. rows: (z, back x, edge x, half thickness)."""
+    bm, R = bmesh.new(), []
+    for z, b, e, t in rows:
+        m = e - (e - b) * bevel_share
+        R.append([bm.verts.new((x, y, z)) for x, y in ((b, -t), (m, -t), (e, 0), (m, t), (b, t))])
+    for a, c in zip(R, R[1:]):
+        for k in range(5):
+            bm.faces.new((a[k], a[(k + 1) % 5], c[(k + 1) % 5], c[k]))
+    bm.faces.new(R[0][::-1])
+    bm.faces.new(R[-1])
+    ob = kit._finish(bm, "edge", mat, 0, 0, smooth=False)
+    m = ob.modifiers.new("b", "BEVEL")
+    m.width, m.segments, m.limit_method, m.angle_limit = soft, 1, "ANGLE", math.radians(12)
+    return apply(ob)
+
+
+def strip(zs, lo, hi, depth, mat, bevel=0.003):
+    """Inlay between two curves x = lo(z) and x = hi(z)."""
+    return prism([(lo(z), z) for z in reversed(zs)] + [(hi(z), z) for z in zs], depth, mat, bevel, 1)
+
+
+def span(a, b, n):
+    return [a + (b - a) * i / (n - 1) for i in range(n)]
+
+
 # ------------------------------------------------------------------ greatswords
 
 def greatsword_common():
@@ -137,32 +189,170 @@ def greatsword_legendary():
                         plate([(at(z), z) for z in (0.36, 0.45, 0.8, 1.15, 1.36, 1.45)] + [(at(z) + g, z) for z, g in ((1.36, 0.009), (1.15, 0.011), (0.80, 0.012), (0.45, 0.013))], s, 0.050, "gold", 0.002)])
     p.append(prism([(-0.013, 0.30), (0.013, 0.30), (0.025, 0.45), (0.023, 0.80), (0.021, 1.15), (0.012, 1.36), (0, 1.46), (-0.012, 1.36), (-0.021, 1.15), (-0.023, 0.80), (-0.025, 0.45)], 0.022, "core", 0.004, 1))
     p.append(blade(even([(0.13, 0.060, 0.024, 0.6), (0.24, 0.066, 0.024, 0.55), (0.32, 0.082, 0.023, 0.5), (0.36, 0.040, 0.021, 0.4)]), "pale"))
-    # the sun: a ring with rays, a burning heart
-    sun = 0.150
-    p.append(arc(0.088, 0.112, -0.021, 0.021, 0, 360, "gold", 28, 0, 0.005, loc=(0, 0, sun), rot=(90, 0, 0)))
-    for k in range(-4, 5):
-        a, long = math.radians(90 + k * 26), 0.080 if k % 2 == 0 else 0.046
-        if k == 0:
-            continue
-        d, n = Vector((math.cos(a), 0, math.sin(a))), Vector((-math.sin(a), 0, math.cos(a)))
-        q = [d * 0.106 + n * 0.017, d * (0.112 + long), d * 0.106 - n * 0.017]
-        p.append(prism([(v.x, v.z + sun) for v in q][::-1], 0.026, "gold", 0.003, 1))
-    p += [lathe([(0.001, -0.050), (0.030, -0.044), (0.047, -0.022), (0.050, 0.0), (0.047, 0.022), (0.030, 0.044), (0.001, 0.050)], "core", 12, loc=(0, 0, sun), rot=(90, 0, 0)),
-          arc(0.046, 0.064, -0.040, 0.040, 0, 360, "gold", 20, 0.004, 0.004, loc=(0, 0, sun), rot=(90, 0, 0))]
+    p += sun(0.150)
     # wings: three feathers a side, longest on top
     p += both(lambda s: [plate([(0.080, 0.118), (0.180, 0.142), (0.268, 0.214), (0.338, 0.345), (0.300, 0.318), (0.215, 0.236), (0.130, 0.192), (0.085, 0.180)], s, 0.036, "gold", 0.006),
                          plate([(0.075, 0.082), (0.170, 0.092), (0.250, 0.140), (0.322, 0.246), (0.268, 0.204), (0.180, 0.150), (0.085, 0.130)], s, 0.046, "pale", 0.006),
                          plate([(0.050, 0.050), (0.140, 0.048), (0.215, 0.082), (0.276, 0.160), (0.220, 0.130), (0.150, 0.104), (0.070, 0.098)], s, 0.056, "gold", 0.006)])
     p.append(box((0.092, 0.070, 0.066), "gold", 0.012, 2, 1.12, loc=(0, 0, 0.026)))
     p += grip("crimson", 11, z1=0.05, band="gold")
-    p += [lathe([(0.020, -0.352), (0.038, -0.344), (0.038, -0.332), (0.024, -0.320)], "gold", 10), lathe([(0.001, -0.440), (0.022, -0.428), (0.034, -0.398), (0.026, -0.366), (0.016, -0.350)], "core", 10)]
-    for k in range(4):
-        p.append(tube([(0.020, 0, -0.345), (0.041, 0, -0.392), (0.026, 0, -0.436), (0.002, 0, -0.452)], [0.007, 0.007, 0.006, 0.004], "gold", 5, subdiv=2))
-        xf(p[-1], rot=(0, 0, 45 + 90 * k))
+    return p + ember_pommel()
+
+
+# ------------------------------------------------------------------ cleavers: broad, one edge, heavy towards the end
+
+def cleaver_common():
+    """A slab from the smith's yard: square end, a hole to hang it by, a back of black iron."""
+    p = [edge([(0.13, -0.052, 0.050, 0.022), (0.27, -0.054, 0.056, 0.022), (0.34, -0.060, 0.138, 0.021), (0.70, -0.062, 0.150, 0.020), (0.72, -0.062, 0.139, 0.020), (0.745, -0.062, 0.151, 0.020), (1.08, -0.064, 0.160, 0.019), (1.10, -0.064, 0.146, 0.019), (1.13, -0.064, 0.161, 0.019), (1.52, -0.066, 0.170, 0.018), (1.66, -0.066, 0.092, 0.016)], "iron")]
+    p.append(prism([(-0.074, 0.20), (-0.030, 0.20), (-0.034, 1.50), (-0.050, 1.60), (-0.078, 1.60)], 0.054, "black", 0.005))
+    p += [cyl(0.013, 0.066, "iron", 8, 0.003, loc=(-0.054, 0.033, z), rot=(90, 0, 0)) for z in (0.34, 0.76, 1.18, 1.52)]
+    p.append(arc(0.018, 0.034, -0.024, 0.024, 0, 360, "black", 12, 0, 0.003, loc=(0.040, 0, 1.52), rot=(90, 0, 0)))
+    p += [box((0.250, 0.056, 0.050), "black", 0.009, 2, loc=(0.005, 0, 0.080)), box((0.092, 0.076, 0.080), "iron", 0.010, 2, loc=(0, 0, 0.066))]
+    p += grip("leather", 9)
+    p.append(arc(0.020, 0.042, -0.020, 0.020, 0, 360, "iron", 12, 0, 0.005, loc=(0, 0, -0.372), rot=(90, 0, 0)))
     return p
 
 
-BLADES = {f"{k}-{r}": globals()[f"{k}_{r}"] for k in ("greatsword",) for r in ("common", "magic", "rare", "legendary")}
+def cleaver_magic():
+    """A swelling belly of bright steel under a bronze back that curls into a horn at the end."""
+    belly = [(0.13, 0.050), (0.26, 0.052), (0.33, 0.092), (0.55, 0.116), (0.80, 0.150), (1.05, 0.190), (1.24, 0.206), (1.40, 0.186), (1.54, 0.118), (1.66, 0.006)]
+    p = [edge([(z, -0.050 if z < 1.5 else -0.050 + (z - 1.5) * 0.28, w, 0.021 - 0.006 * z / 1.66) for z, w in belly], "steel")]
+    p.append(prism([(-0.070, 0.22), (-0.026, 0.22), (-0.030, 1.26), (-0.048, 1.36), (-0.082, 1.45), (-0.140, 1.50), (-0.104, 1.40), (-0.080, 1.26)], 0.052, "bronze", 0.006))
+    p.append(prism([(0.010, 0.44), (0.022, 0.42), (0.034, 0.44), (0.052, 0.90), (0.050, 0.98), (0.036, 0.92)], 0.046, "glow", 0.0025, 1))
+    p += both(lambda s: [plate([(0, 0.060), (0.080, 0.062), (0.140, 0.088), (0.168, 0.140), (0.160, 0.202), (0.132, 0.150), (0.090, 0.130), (0, 0.140)], s, 0.050, "bronze", 0.009)])
+    p += [box((0.112, 0.072, 0.110), "bronze", 0.014, 2, 0.88, loc=(0, 0, 0.055)), lozenge(0.112, 0.030, 0.044, 0.096, "core"), lozenge(0.112, 0.044, 0.060, 0.082, "bronze")]
+    p += grip("blue", 11, band="bronze")
+    p += [lathe([(0.020, -0.408), (0.044, -0.394), (0.048, -0.366), (0.030, -0.342), (0.024, -0.328)], "bronze", 6), lathe([(0.001, -0.424), (0.018, -0.416), (0.020, -0.402)], "core", 8)]
+    return p
+
+
+def cleaver_rare():
+    """Three windows cut along the back, a stone in each, and gilt fangs behind them."""
+    p = [edge([(0.36, 0.030, 0.150, 0.020), (0.70, 0.034, 0.172, 0.020), (0.76, 0.034, 0.158, 0.020), (0.80, 0.034, 0.182, 0.020), (1.14, 0.030, 0.200, 0.019), (1.20, 0.028, 0.182, 0.019), (1.24, 0.026, 0.204, 0.019), (1.33, 0.010, 0.188, 0.017)], "pale"),
+         edge([(1.28, -0.076, 0.200, 0.018), (1.44, -0.080, 0.190, 0.017), (1.55, -0.066, 0.128, 0.015), (1.66, -0.046, -0.030, 0.008)], "pale"),
+         edge([(0.13, -0.058, 0.056, 0.023), (0.27, -0.060, 0.060, 0.023), (0.33, -0.066, 0.130, 0.022), (0.42, -0.070, 0.150, 0.021)], "pale")]
+    p.append(prism([(-0.074, 0.36), (-0.040, 0.36), (-0.044, 1.32), (-0.080, 1.32)], 0.044, "gold", 0.005))
+    for z in (0.40, 0.70, 1.00, 1.30):  # bars between the windows
+        p.append(prism([(-0.060, z - 0.022), (0.060, z - 0.010), (0.060, z + 0.026), (-0.060, z + 0.014)], 0.036, "pale", 0.004, 1))
+    for z in (0.555, 0.855, 1.155):
+        p += [lozenge(z, 0.024, 0.066, 0.046, "core", x=-0.004), prism([(-0.052, z - 0.008), (0.044, z - 0.008), (0.044, z + 0.008), (-0.052, z + 0.008)], 0.016, "gold", 0.002, 1)]
+    for z in (0.52, 0.82, 1.12):
+        p.append(prism([(-0.060, z), (-0.108, z + 0.050), (-0.150, z + 0.160), (-0.104, z + 0.118), (-0.060, z + 0.130)], 0.030, "gold", 0.005))
+    p += both(lambda s: [plate([(0, 0.052), (0.100, 0.050), (0.180, 0.082), (0.226, 0.150), (0.222, 0.226), (0.186, 0.164), (0.130, 0.130), (0, 0.140)], s, 0.052, "gold", 0.009),
+                         plate([(0.030, 0.056), (0.090, 0.040), (0.136, -0.010), (0.150, -0.066), (0.166, 0.000), (0.136, 0.056), (0.080, 0.085)], s, 0.038, "gold", 0.006)])
+    p += [box((0.126, 0.078, 0.130), "gold", 0.014, 2, 0.86, loc=(0, 0, 0.048)), lozenge(0.115, 0.033, 0.054, 0.104, "core"), lozenge(0.115, 0.048, 0.072, 0.088, "pale")]
+    p += grip("violet", 11, band="gold")
+    p += [lathe([(0.020, -0.372), (0.036, -0.360), (0.036, -0.345), (0.024, -0.328)], "gold", 10), lozenge(-0.410, 0.040, 0.052, 0.044, "gold"), lozenge(-0.410, 0.019, 0.028, 0.056, "core")]
+    return p
+
+
+def cleaver_legendary():
+    """One great wing: long feathers of pale steel fan out from a burning back, with the sun at the root."""
+    p = []
+    feathers = [(0.36, 0.190, 0.74), (0.56, 0.222, 0.98), (0.78, 0.246, 1.22), (1.00, 0.244, 1.44)]
+    for i, (z, w, top) in enumerate(feathers):
+        mid = (z + top) / 2
+        p.append(edge([(z - 0.06, -0.040, 0.050, 0.019), (z + 0.04, -0.040, 0.110, 0.021), (mid, -0.040, w * 0.86, 0.020 - 0.001 * i), (top - 0.07, -0.030, w, 0.018), (top, 0.110, w - 0.004, 0.006)], "pale"))
+        # gilt quill
+        p.append(prism([(-0.046, z - 0.055), (-0.040, z - 0.080), (w * 0.62, mid + 0.075), (w * 0.84, top - 0.05), (w * 0.58, mid + 0.090)], 0.047, "gold", 0.002, 1))
+    p.append(edge([(1.10, -0.044, 0.080, 0.019), (1.24, -0.046, 0.150, 0.018), (1.40, -0.044, 0.156, 0.016), (1.54, -0.030, 0.094, 0.013), (1.66, -0.004, 0.004, 0.004)], "pale"))
+    p.append(edge([(0.13, -0.060, 0.060, 0.024), (0.24, -0.064, 0.064, 0.024), (0.36, -0.060, 0.090, 0.022)], "pale"))
+    back = lambda z: -0.052 - 0.020 * math.sin((z - 0.3) / 1.1 * math.pi)
+    p.append(strip(span(0.30, 1.42, 9), lambda z: back(z) - 0.030 * min(1, (1.46 - z) * 5), lambda z: back(z) + 0.032, 0.050, "gold", 0.005))
+    p.append(strip(span(0.36, 1.34, 9), lambda z: back(z) - 0.012, lambda z: back(z) + 0.004, 0.062, "core", 0.002))
+    for z in (0.62, 0.86, 1.10):  # sparks of gilt flame off the back
+        p.append(prism([(back(z) - 0.022, z - 0.03), (back(z) - 0.074, z + 0.10), (back(z) - 0.022, z + 0.06)], 0.030, "gold", 0.004, 1))
+    p += sun(0.150)
+    p += both(lambda s: [plate([(0.080, 0.110), (0.170, 0.126), (0.244, 0.186), (0.292, 0.290), (0.226, 0.226), (0.140, 0.180), (0.085, 0.170)], s, 0.040, "gold", 0.006),
+                         plate([(0.050, 0.050), (0.140, 0.052), (0.212, 0.094), (0.262, 0.176), (0.190, 0.130), (0.120, 0.106), (0.070, 0.098)], s, 0.054, "pale", 0.006)])
+    p.append(box((0.092, 0.070, 0.066), "gold", 0.012, 2, 1.12, loc=(0, 0, 0.026)))
+    return p + grip("crimson", 11, z1=0.05, band="gold") + ember_pommel()
+
+
+# ------------------------------------------------------------------ longblades: slim and curved
+
+def bow(z, deep=0.105):
+    """How far the blade swings out from the straight line at height z; back to 0 at the point."""
+    return deep * math.sin(math.pi * min(1, max(0, (z - 0.14) / 1.52))) ** 1.15
+
+
+def curved(mat, back, front, z0=0.13, z1=1.66, n=13, t=0.017, deep=0.105):
+    """back(k) and front(k) are widths either side of the curve, k from 0 at the guard to 1 at the point."""
+    return edge([(z, bow(z, deep) - back((z - z0) / (z1 - z0)), bow(z, deep) + front((z - z0) / (z1 - z0)), t * (1 - 0.55 * (z - z0) / (z1 - z0))) for z in span(z0, z1, n)], mat, 0.5)
+
+
+def taper(w, tip=0.72, end=0.002):
+    return lambda k: w if k < tip else end + (w - end) * (1 - ((k - tip) / (1 - tip)) ** 1.7)
+
+
+def root(w):
+    """Solid steel between the guard and a divided blade, leaning into the curve and closing to a point."""
+    return blade([(z, bow(z) - w * k, bow(z) + w * k, t, 0.5) for z, k, t in ((0.13, 1, 0.022), (0.24, 1.04, 0.022), (0.31, 0.95, 0.021), (0.38, 0.45, 0.019), (0.42, 0.05, 0.016))], "pale")
+
+
+def longblade_common():
+    """A long working blade with a plain collar and one short bar."""
+    p = [curved("iron", taper(0.030), taper(0.040), n=15)]
+    p.append(strip(span(0.16, 0.92, 7), lambda z: bow(z) - 0.034, lambda z: bow(z) - 0.012, 0.040, "black", 0.003))
+    p += [box((0.200, 0.050, 0.036), "black", 0.008, 2, loc=(0, 0, 0.090)), box((0.074, 0.064, 0.074), "iron", 0.009, 2, loc=(0, 0, 0.070))]
+    p += grip("leather", 9)
+    p.append(lathe([(0.022, -0.392), (0.032, -0.382), (0.032, -0.350), (0.024, -0.335)], "iron", 8, 0.003))
+    return p
+
+
+def longblade_magic():
+    """Bright steel with a lit groove and a bronze guard that turns up on one side and down on the other."""
+    p = [curved("steel", taper(0.030), lambda k: taper(0.042, 0.80)(k) + 0.014 * math.sin(math.pi * k), n=17)]
+    p.append(strip(span(0.36, 1.02, 7), lambda z: bow(z) - 0.012 - 0.004 * (z < 1.0), lambda z: bow(z) - 0.004 + 0.004 * (z < 1.0), 0.040, "glow", 0.002))
+    for s in (1, -1):  # an S: the same arm turned half around
+        p.append(prism([(s * x, 0.100 + s * (z - 0.100)) for x, z in ((0, 0.072), (0.090, 0.076), (0.150, 0.112), (0.172, 0.176), (0.150, 0.236), (0.140, 0.180), (0.112, 0.142), (0, 0.130))], 0.044, "bronze", 0.008))
+    p += [box((0.084, 0.064, 0.100), "bronze", 0.012, 2, 0.9, loc=(0, 0, 0.055)), lozenge(0.106, 0.024, 0.038, 0.086, "core"), lozenge(0.106, 0.036, 0.052, 0.074, "bronze")]
+    p += grip("blue", 11, band="bronze")
+    p += [lathe([(0.012, -0.414), (0.030, -0.396), (0.034, -0.366), (0.024, -0.330)], "bronze", 8), lathe([(0.001, -0.424), (0.013, -0.417), (0.015, -0.404)], "core", 8)]
+    return p
+
+
+def longblade_rare():
+    """Two slim blades run side by side with stones held between them, and meet in one point."""
+    gap = lambda z: 0.020 * max(0.0, math.sin(math.pi * min(1, max(0, (z - 0.30) / 0.86)))) ** 0.6
+    zs = span(0.26, 1.66, 17)
+    out = lambda z: taper(0.056, 0.74)((z - 0.13) / 1.53) * min(1, 0.55 + (z - 0.26) * 4)
+    p = [edge([(z, bow(z) + gap(z), bow(z) + out(z) + 0.004 + gap(z) * 0.6, 0.017 - 0.006 * z / 1.66) for z in zs], "pale", 0.6),
+         edge([(z, bow(z) - gap(z), bow(z) - out(z) * 0.72 - gap(z) * 0.6, 0.017 - 0.006 * z / 1.66) for z in zs], "pale", 0.6)]
+    p.append(root(0.046))
+    p.append(strip(span(0.32, 1.12, 9), lambda z: bow(z) - 0.005, lambda z: bow(z) + 0.005, 0.012, "gold", 0.002))
+    p += [lozenge(z, 0.018, 0.050, 0.042, "core", x=bow(z)) for z in (0.50, 0.72, 0.94)]
+    # hooks along the back
+    for z in (0.40, 0.62, 0.84):
+        x = bow(z) - 0.034 - gap(z)
+        p.append(prism([(x, z - 0.02), (x - 0.050, z + 0.050), (x - 0.062, z + 0.120), (x - 0.024, z + 0.070), (x + 0.012, z + 0.070)], 0.024, "gold", 0.004, 1))
+    p += both(lambda s: [plate([(0, 0.060), (0.090, 0.052), (0.160, 0.078), (0.206, 0.144), (0.206, 0.226), (0.168, 0.158), (0.110, 0.122), (0, 0.134)], s, 0.044, "gold", 0.008),
+                         plate([(0.030, 0.060), (0.080, 0.040), (0.112, -0.010), (0.118, -0.056), (0.136, 0.000), (0.112, 0.052), (0.070, 0.082)], s, 0.034, "gold", 0.005)])
+    p += [box((0.096, 0.068, 0.116), "gold", 0.012, 2, 0.88, loc=(0, 0, 0.050)), lozenge(0.110, 0.027, 0.046, 0.090, "core"), lozenge(0.110, 0.040, 0.062, 0.076, "pale")]
+    p += grip("violet", 11, band="gold")
+    p += [lathe([(0.020, -0.366), (0.032, -0.356), (0.032, -0.342), (0.024, -0.328)], "gold", 10), lozenge(-0.404, 0.030, 0.050, 0.038, "gold"), lozenge(-0.404, 0.014, 0.026, 0.048, "core")]
+    return p
+
+
+def longblade_legendary():
+    """A ray of the morning: a burning seam down a flame-edged curve, a small sun, and one tall wing guarding the hand."""
+    lick = [(0.26, 0.034), (0.44, 0.052), (0.56, 0.086), (0.58, 0.052), (0.74, 0.056), (0.86, 0.092), (0.88, 0.054), (1.04, 0.056), (1.16, 0.090), (1.18, 0.052), (1.34, 0.044), (1.50, 0.026), (1.66, 0.002)]
+    p = [edge([(z, bow(z) + 0.006 * (z < 1.5), bow(z) + w, 0.019 - 0.008 * z / 1.66) for z, w in lick], "pale", 0.6)]
+    p.append(edge([(z, bow(z) - 0.012 * (z < 1.45), bow(z) - taper(0.040, 0.7)((z - 0.13) / 1.53), 0.019 - 0.008 * z / 1.66) for z in span(0.26, 1.66, 13)], "pale", 0.6))
+    p.append(strip(span(0.30, 1.48, 13), lambda z: bow(z) - 0.013 * min(1, (1.50 - z) * 4), lambda z: bow(z) + 0.007 * min(1, (1.50 - z) * 4), 0.032, "core", 0.002))
+    p.append(root(0.048))
+    p += sun(0.140, 0.78)
+    # tall wing on the back, short one under the edge
+    p += [plate([(0.060, 0.120), (0.130, 0.140), (0.186, 0.214), (0.214, 0.350), (0.196, 0.470), (0.166, 0.340), (0.118, 0.236), (0.064, 0.180)], -1, 0.034, "gold", 0.006),
+          plate([(0.056, 0.086), (0.140, 0.096), (0.214, 0.164), (0.256, 0.300), (0.212, 0.228), (0.140, 0.160), (0.064, 0.132)], -1, 0.042, "pale", 0.006),
+          plate([(0.040, 0.050), (0.130, 0.050), (0.206, 0.096), (0.262, 0.190), (0.196, 0.144), (0.120, 0.106), (0.056, 0.096)], -1, 0.050, "gold", 0.006),
+          plate([(0.056, 0.100), (0.130, 0.104), (0.190, 0.150), (0.222, 0.230), (0.160, 0.180), (0.064, 0.150)], 1, 0.036, "gold", 0.006),
+          plate([(0.040, 0.052), (0.120, 0.054), (0.186, 0.096), (0.220, 0.150), (0.150, 0.118), (0.056, 0.098)], 1, 0.048, "pale", 0.006)]
+    p.append(box((0.078, 0.064, 0.060), "gold", 0.011, 2, 1.1, loc=(0, 0, 0.026)))
+    return p + grip("crimson", 11, z1=0.05, band="gold") + ember_pommel()
+
+
+BLADES = {f"{k}-{r}": globals()[f"{k}_{r}"] for k in ("greatsword", "cleaver", "longblade") for r in ("common", "magic", "rare", "legendary")}
 
 
 # ------------------------------------------------------------------ icons
@@ -247,4 +437,4 @@ if __name__ == "__main__":
     elif names:
         sys.exit("The atlas holds every blade: bake without names.")
     else:
-        bake("weapons", objs, 1024, spp=10, emissive=True, margin=0.003, draft=draft)
+        bake("weapons", objs, 1536, spp=10, emissive=True, margin=0.003, draft=draft)
