@@ -3,6 +3,7 @@ export default {
   'every cloak, mail and charm can be worn, and comes off again': async () => {
     const { hero, THREE } = fun, still = new THREE.Vector3(), { spawn } = places.world.map, { worn } = hero;
     hero.place(spawn.x, spawn.z, 0);
+    for (const slot of ['cloak', 'mail', 'charm']) await worn.wear(slot); // whatever another check left on
     const before = worn.sheets.length, bones = hero.root.children.length;
     for (const rarity of ['common', 'magic', 'rare', 'legendary']) for (const [slot, kind] of [['cloak', 'cloak'], ['mail', 'mail'], ['charm', 'lantern'], ['charm', 'acorn'], ['charm', 'leaf']]) {
       const look = `${kind}-${rarity}`;
