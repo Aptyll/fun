@@ -3,8 +3,9 @@ import { sounds } from '../audio/sounds';
 import { FROST, GLASS, MINT } from '../maps/glasswood/crystal';
 import { twin, U } from '../render/material';
 import { ENDING } from '../story/lines';
-import { heightAt } from '../world/layout';
+import { BLOCKERS, block, heightAt } from '../world/layout';
 import { place } from '../world/scatter';
+import type { World } from '../world/world';
 import { drop, Flame, Streams } from './lights';
 import { Memory } from './memory';
 import { GAZE, giveUp, hold, lay, wake } from './poses';
@@ -12,43 +13,64 @@ import type { Script, Set } from './stage';
 import { ramp, swell } from './track';
 
 /** The great lamp of Glasswood once the fight is over: where its wick is, and how brightly it burns, 0 to 1. */
-export interface GreatLamp { wick: THREE.Vector3; setLight(k: number): void; dispose?(): void }
+export interface GreatLamp { wick: THREE.Vector3; setLight(k: number): void }
 
 const LAMP = { x: -50, z: -3 }, FROM = { x: -56.0, z: -7.4 }, HERE = { x: -52.3, z: -5.2 };
 const FACING = Math.atan2(LAMP.x - HERE.x, LAMP.z - HERE.z);
 // seconds: kneels, holds the flame out, lets it go, the lamp takes it, the eyes are dark, the first far light, all glass shines, the eyes open
 const KNEEL = 7, HOLD = 11.0, GO = 14.0, LIT = 17.0, DARK = 21.0, FIRST = 28, ALL = 37, WAKE = 44;
 const ROAD = [
-  { id: 'autumn', t: FIRST, x: -55.4, z: -7.6, h: 4.6, w: 2.3, tint: GLASS, tone: new THREE.Color(1.0, 0.52, 0.16) },
-  { id: 'bellfrost', t: 31.5, x: -52.2, z: -9.6, h: 5.4, w: 2.5, tint: FROST, tone: new THREE.Color(0.55, 0.78, 1.15) },
-  { id: 'moonwater', t: 33.5, x: -48.6, z: -9.4, h: 5.0, w: 2.4, tint: MINT, tone: new THREE.Color(0.36, 1.0, 0.72) },
-  { id: 'golden-reach', t: 35.5, x: -45.4, z: -7.2, h: 4.4, w: 2.2, tint: GLASS, tone: new THREE.Color(1.1, 0.80, 0.30) },
+  { id: 'autumn', gain: 1.0, t: FIRST, x: -55.4, z: -7.6, h: 4.6, w: 2.3, tint: GLASS, tone: new THREE.Color(1.0, 0.52, 0.16) },
+  { id: 'bellfrost', gain: 0.5, t: 31.5, x: -52.2, z: -9.6, h: 5.4, w: 2.5, tint: FROST, tone: new THREE.Color(0.55, 0.78, 1.15) },
+  { id: 'moonwater', gain: 0.95, t: 33.5, x: -48.6, z: -9.4, h: 5.0, w: 2.4, tint: MINT, tone: new THREE.Color(0.36, 1.0, 0.72) },
+  { id: 'reach', gain: 0.62, t: 35.5, x: -45.4, z: -7.2, h: 4.4, w: 2.2, tint: GLASS, tone: new THREE.Color(1.1, 0.80, 0.30) },
 ];
-const FIRE = new THREE.Color(1.0, 0.46, 0.15), KEPT = 0.5; // how much of the glow stays in the glass for good
+const FIRE = new THREE.Color(1.0, 0.46, 0.15), KEPT = 0.5, STAYS = 0.9, SIZE = 0.71, BURN = 1.15, GLOW = 3.24; // how much of the glow stays for good, in the glass, the four crystals and the lamp
+type Place = Pick<Set, 'A' | 'world' | 'pipe'>;
+
+/** What the ending leaves in a world for good: the lamp and the four crystals. They go when their world goes. */
+interface Legacy { lamp: GreatLamp; flame: Flame; glass: Memory[] }
+const legacies = new WeakMap<World, Legacy>();
 
 /** Stands in for the great lamp when its fight is not there. */
-function standIn({ A, scene }: Set): GreatLamp {
+function standIn({ A, world }: Place): GreatLamp {
   const mat = twin(A.machines.mat as THREE.MeshStandardMaterial), m = new THREE.Mesh(A.machines.geo.lamp, mat), s = 1.55, ry = 2.38, out = 0.76 * s, x = LAMP.x - Math.cos(ry) * out, z = LAMP.z + Math.sin(ry) * out;
   m.applyMatrix4(place(x, heightAt(x, z), z, ry, s));
   m.castShadow = m.receiveShadow = true;
-  scene.add(m);
-  return { wick: new THREE.Vector3(LAMP.x, heightAt(x, z) + 2.4 * s, LAMP.z), setLight(k) { mat.emissiveIntensity = 1.6 * k; }, dispose() { m.removeFromParent(); mat.dispose(); } };
+  world.solid.add(m);
+  block(x, z, 0.35);
+  return { wick: new THREE.Vector3(LAMP.x, heightAt(x, z) + 2.4 * s, LAMP.z), setLight(k) { mat.emissiveIntensity = 1.6 * k; } };
 }
 
-/** Leaves Glasswood as the ending does: the glass stays warm. Also for later visits. */
-export function afterwards(lamp?: GreatLamp | null) {
-  lamp?.setLight(1);
+function legacy(set: Place, great?: GreatLamp | null): Legacy {
+  const { world, pipe } = set, old = legacies.get(world);
+  if (old) return old;
+  const glass = ROAD.map((r, i) => new Memory(pipe, r.id, 11 + i * 7, new THREE.Vector3(r.x, heightAt(r.x, r.z), r.z), r.h, r.w, r.tint, r.tone, r.gain)), made = { lamp: great ?? standIn(set), flame: new Flame(pipe), glass };
+  world.solid.add(...glass.map((g) => g.solid));
+  world.glow.add(made.flame.mesh, ...glass.map((g) => g.glow));
+  legacies.set(world, made);
+  return made;
+}
+
+/** Leaves Glasswood as the ending does: the great lamp burns, the four crystals stand behind it and the glass stays warm. Also for later visits. */
+export function afterwards(set: Place, great?: GreatLamp | null) {
+  const { lamp, flame, glass } = legacy(set, great), { wick } = lamp;
+  lamp.setLight(1);
+  flame.set(wick, SIZE, BURN);
+  U.uFlame.value.set(wick.x, wick.y, wick.z, 0.04);
+  U.uFlameCol.value.copy(FIRE).multiplyScalar(GLOW);
+  for (const g of glass) g.set(1, STAYS);
+  ROAD.forEach((r) => { if (!BLOCKERS.some((b) => b.x === r.x && b.z === r.z)) block(r.x, r.z, r.w * 0.45); });
   U.uKindle.value.set(HERE.x, HERE.z, 90, KEPT);
 }
 
 /** The hero gives its flame to the great lamp and goes dark; the lamps it lit along the road shine back through the glass and wake it. */
 export const ending = (great?: () => GreatLamp | null | undefined): Script => (set) => {
-  const { world, hero, pipe, scene, fx } = set, { sky } = world, found = great?.(), lamp = found ?? standIn(set), { wick } = lamp;
-  const flame = new Flame(pipe), streams = new Streams(pipe), folk = [0, 1, 2, 3, 4].map(() => new Flame(pipe));
-  const glass = ROAD.map((r, i) => new Memory(pipe, r.id, 11 + i * 7, new THREE.Vector3(r.x, heightAt(r.x, r.z), r.z), r.h, r.w, r.tint, r.tone));
-  fx.add(flame.mesh, streams.mesh, ...folk.map((f) => f.mesh), ...glass.map((g) => g.glow));
-  scene.add(...glass.map((g) => g.solid));
+  const { world, hero, pipe, fx } = set, { sky } = world, { lamp, flame, glass } = legacy(set, great?.()), { wick } = lamp;
+  const streams = new Streams(pipe), folk = [0, 1, 2, 3, 4].map(() => new Flame(pipe));
+  fx.add(streams.mesh, ...folk.map((f) => f.mesh));
   const hand = new THREE.Vector3(), chest = new THREE.Vector3(), at = new THREE.Vector3(), a = new THREE.Vector3(), steer = new THREE.Vector3();
+  const warm = ROAD.map((r) => r.tone.clone().lerp(FIRE, 0.45).multiplyScalar(0.75)); // their light takes on the hero's own colour on the way
   const spare = pipe.glows[0], beam = { pos: new THREE.Vector3(), color: new THREE.Color(1.0, 0.45, 0.14), power: 0 };
   pipe.glows[0] = beam;
   let dim = 1;
@@ -58,6 +80,7 @@ export const ending = (great?: () => GreatLamp | null | undefined): Script => (s
   };
   hero.place(FROM.x, FROM.z, Math.atan2(HERE.x - FROM.x, HERE.z - FROM.z));
   hero.life = 0.7;
+  U.uThin.value = 0.4;
   let arrived = false, flash = 0;
 
   return {
@@ -70,13 +93,13 @@ export const ending = (great?: () => GreatLamp | null | undefined): Script => (s
       { t: 14.6, v: { x: -51.9, y: 1.5, z: -4.9, zoom: 0.36, pitch: 11, yaw: 14 } },
       { t: 18.0, v: { x: -51.0, y: 2.7, z: -4.0, zoom: 0.54, pitch: 6, yaw: 8 } },
       { t: 19.2, v: { x: -51.0, y: 2.7, z: -4.0, zoom: 0.55, pitch: 6, yaw: 8 } },
-      { t: 23.4, v: { x: -52.1, y: 0.95, z: -5.1, zoom: 0.34, pitch: 14, yaw: 16 } },
-      { t: 27.6, v: { x: -52.15, y: 0.95, z: -5.1, zoom: 0.31, pitch: 13, yaw: 17 } },
+      { t: 23.4, v: { x: -52.05, y: 0.85, z: -5.05, zoom: 0.235, pitch: 12, yaw: 26 } },
+      { t: 27.6, v: { x: -52.1, y: 0.88, z: -5.05, zoom: 0.205, pitch: 11, yaw: 28 } },
       { t: 30.4, v: { x: -53.2, y: 2.1, z: -6.6, zoom: 0.52, pitch: 9, yaw: 6 } },
       { t: 36.4, v: { x: -48.6, y: 2.3, z: -7.0, zoom: 0.58, pitch: 9, yaw: -4 } },
       { t: 40.0, v: { x: -50.6, y: 2.2, z: -5.6, zoom: 0.92, pitch: 13, yaw: 2 } },
-      { t: 43.6, v: { x: -52.15, y: 1.05, z: -5.1, zoom: 0.33, pitch: 12, yaw: 18 } },
-      { t: 46.2, v: { x: -52.15, y: 1.2, z: -5.1, zoom: 0.33, pitch: 12, yaw: 18 } },
+      { t: 43.6, v: { x: -52.15, y: 0.95, z: -5.1, zoom: 0.205, pitch: 9, yaw: 30 } },
+      { t: 46.4, v: { x: -52.15, y: 1.15, z: -5.1, zoom: 0.21, pitch: 9, yaw: 30 } },
       { t: 50.0, v: { x: -51.8, y: 1.7, z: -5.0, zoom: 0.55, pitch: 14, yaw: 10 } },
       { t: 57.5, v: { x: -49.4, y: 2.6, z: -3.8, zoom: 1.42, pitch: 25, yaw: 0 } },
     ],
@@ -119,35 +142,33 @@ export const ending = (great?: () => GreatLamp | null | undefined): Script => (s
       U.uHush.value = 1 - 0.80 * ramp(0, 2, t) * (1 - ramp(ALL, WAKE + 3, t)) - 0.12 * swell(21, 25, ALL, WAKE, t);
       U.uFlame.value.set(at.x, at.y, at.z, 0.16 - 0.12 * taken);
       U.uFlameCol.value.copy(FIRE).multiplyScalar(burn * (1.7 + 1.5 * taken) * (1 - 0.25 * spent) + 1.2 * lights * (1 - 0.6 * ramp(56, 62, t)));
-      beam.pos.copy(at); beam.power = 0.012 * burn + 0.02 * taken * burn;
+      beam.pos.copy(at); beam.power = (0.012 + 0.02 * taken) * burn * (1 - ramp(56, 62, t));
 
       // --- the road shines back
       ROAD.forEach((r, i) => {
-        const awake = ramp(r.t, r.t + 2.4, t) * (1 + 0.5 * full);
+        const awake = ramp(r.t, r.t + 2.4, t) * (1 + 0.5 * full + (STAYS - 1.5) * ramp(54, 62, t));
         glass[i].set(0.12 + 0.88 * ramp(r.t - 1.2, r.t + 1.5, t), awake);
         glass[i].glow.visible = awake > 0;
         if (t < r.t - 1.2) glass[i].solid.visible = false;
-        if (t > ALL + i * 0.45 && t < WAKE - 0.7) streams.pour(glass[i].heart(a), chest, dt, clock, 14 + 60 * ramp(ALL, WAKE - 1, t), 2.1, r.tone, 1.3, 0.5);
+        if (t > ALL + i * 0.45 && t < WAKE - 0.7) streams.pour(glass[i].heart(a), chest, dt, clock, 14 + 46 * ramp(ALL, WAKE - 1, t), 2.1, warm[i], 1.3, 0.5);
       });
       U.uKindle.value.set(-51, -8.5, 60 * ramp(ALL - 1, WAKE + 5, t) ** 1.3, ramp(ALL - 1, ALL, t) * (1 - (1 - KEPT) * ramp(54, 62, t)));
 
       // --- and people come out of the mist, by the light of small lamps
       folk.forEach((f, i) => {
-        const k = ramp(48 + i * 0.7, 61 + i * 0.6, t), x = -31 - 8.5 * k + i * 0.9, z = 4.1 + Math.sin(i * 2.4) * 0.9 - k * 0.8;
+        const k = ramp(48 + i * 0.7, 61 + i * 0.6, t), x = -33 - 9 * k + i * 0.9, z = 4.1 + Math.sin(i * 2.4) * 0.9 - k * 0.8;
         a.set(x, heightAt(x, z) + 0.9 + 0.07 * Math.sin(clock * 5 + i * 1.7) + (i % 3) * 0.18, z);
-        f.set(a, 0.16, ramp(48 + i * 0.7, 50.5 + i * 0.7, t) * (1 - ramp(60, 62.4, t)) * 0.8);
+        f.set(a, 0.3, ramp(48 + i * 0.7, 50.5 + i * 0.7, t) * (1 - ramp(60, 62.4, t)) * 1.2);
       });
     },
     end() {
       sky.touch = null;
       pipe.glows[0] = spare;
-      U.uFlameCol.value.setRGB(0, 0, 0); U.uHush.value = 1;
+      U.uHush.value = 1; U.uThin.value = 1;
       hero.staged = null; hero.life = 1;
       hero.place(HERE.x, HERE.z, FACING);
-      afterwards(lamp);
-      if (!found) lamp.dispose?.();
-      drop(flame.mesh, streams.mesh, ...folk.map((f) => f.mesh));
-      glass.forEach((g) => g.dispose());
+      afterwards(set);
+      drop(streams.mesh, ...folk.map((f) => f.mesh));
     },
   };
 };

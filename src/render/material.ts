@@ -31,6 +31,7 @@ export const U = {
   uLit: { value: new THREE.Vector3(-999, 1, 1) }, // the lanterns' baked light: brightness west and east of a line, whose x comes first
   uFlame: { value: new THREE.Vector4(0, 0, 0, 0.05) }, // one light that scenes move about: place, and how fast it fades with distance
   uFlameCol: { value: new THREE.Color(0, 0, 0) },
+  uThin: { value: 1 }, // how wide a gap foliage opens in front of the hero; scenes with a low camera need less
   uHush: { value: 1 }, // everything on a map that glows by itself: 1 as usual, 0 out
   uKindle: { value: new THREE.Vector4(0, 0, 0, 0) }, // crystals catching light from a point: x, z, how far it has spread, strength
   uLife: { value: 1 }, // the hero's own fire
@@ -144,7 +145,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos; uniform float uTime, uWet; uniform sampler2D uNoise; uniform sampler2D uGroundMap; uniform vec4 uGroundRect; uniform vec3 uSunDir;
-        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam, uLit, uFlameCol; uniform vec4 uFlame, uKindle; uniform float uSoilMean, uHush, uLife; float sunlit = 1.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
+        uniform sampler2D uSunMap; uniform vec4 uSunRect; uniform vec3 uHero, uThrough, uRimTint, uEdgeDir, uSnowTint, uPad, uEnvTint, uEdge, uEdgeBack, uEmber, uLantern, uGleam, uLit, uFlameCol; uniform vec4 uFlame, uKindle; uniform float uSoilMean, uHush, uThin, uLife; float sunlit = 1.0; float snowK = 0.0, wetUp = 0.0, wetPool = 0.0;
         ${lit ? 'uniform sampler2D uGlowMap;' : ''}
         ${o.wind === 'leaf' ? 'varying float vKeep;' : ''}
         ${o.fragHead ?? ''}`)
@@ -153,7 +154,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           // foliage between the camera and the hero thins out leaf by leaf, and boughs turn into a fine screen
           vec3 h = uHero + vec3(0.0,1.0,0.0), ax = normalize(cameraPosition - h), rel = vWPos - h;
           float along = dot(rel, ax), off = length(rel - ax*along);
-          float cut = (1.0 - smoothstep(1.3, 2.9, off))*smoothstep(0.6, 1.8, along)*0.97;
+          float cut = (1.0 - smoothstep(1.3, 2.9, off/uThin))*smoothstep(0.6, 1.8, along)*0.97;
           if (cut > 0.0 && ${o.branch ? 'fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056,0.00583715)))) < cut*0.85' : `${o.keep ?? 'vKeep'} < cut`}) discard;
         }` : ''}
         ${o.color ?? ''}

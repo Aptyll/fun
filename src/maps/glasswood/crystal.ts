@@ -164,7 +164,7 @@ export function tree(s: TreeShape): THREE.BufferGeometry {
  * Glass without transparency: each face bends the view inward, bounces it off an imagined far face and asks what it would see
  * there. Looking down finds the light rising from below, looking up finds the dark of the cave.
  */
-export function crystalMaterial(o: { open?: boolean; glow?: number } = {}) {
+export function crystalMaterial(o: { open?: boolean; glow?: number; still?: boolean } = {}) {
   return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 1.5 }), {
     wind: 'leaf', open: o.open,
     vertexHead: 'attribute vec2 aGem; attribute vec3 aEdge; varying vec2 vGem; varying vec3 vEdge;', vertexBody: 'vGem = aGem; vEdge = aEdge;',
@@ -189,11 +189,11 @@ export function crystalMaterial(o: { open?: boolean; glow?: number } = {}) {
       float well = ${o.open ? 'mix(0.55, 1.5, smoothstep(0.0, -26.0, vWPos.y))' : 'mix(1.45, 0.72, smoothstep(0.0, 7.0, vWPos.y))'};
       vec3 inner = mix(sea, tint, 0.10 + 0.60*vGem.x)*(0.04 + below*below*(0.45 + 0.60*rise)*(0.35 + h.y*1.1))*(0.4 + 1.2*cloud);
       // light from far away, spreading from glass to glass: first a bright front, then a warm glow that stays
-      float from = distance(vWPos.xz, uKindle.xy) + (h.y - 0.5)*2.5, lit = smoothstep(uKindle.z, uKindle.z - 5.0, from)*uKindle.w, front = exp(-pow((from - uKindle.z + 1.5)*0.55, 2.0))*uKindle.w;
-      vec3 amber = mix(vec3(1.0, 0.42, 0.10), vec3(1.0, 0.80, 0.42), vGem.x);
+      float from = distance(vWPos.xz, uKindle.xy) + (h.y - 0.5)*2.5, lit = smoothstep(uKindle.z, uKindle.z - 5.0, from)*uKindle.w*${o.still ? '0.0' : '1.0'}, front = exp(-pow((from - uKindle.z + 1.5)*0.55, 2.0))*uKindle.w*${o.still ? '0.0' : '1.0'};
+      vec3 amber = mix(vec3(1.0, 0.34, 0.05), vec3(1.0, 0.58, 0.17), vGem.x);
       totalEmissiveRadiance += amber*(lit*(0.10 + 0.5*below*(0.4 + h.y) + 0.35*soft*soft + 0.5*bevel) + front*(0.5 + 1.2*h.x + bevel));
-      totalEmissiveRadiance += uHush*${(o.glow ?? 1).toFixed(2)}*breath*well*(inner*1.25 + mix(sea*1.5, vec3(0.62,1.05,1.0), vGem.x)*(bevel*0.26 + soft*soft*0.12 + 0.12*(1.0 - smoothstep(0.0, 0.03, abs(split)))));
-      diffuseColor.rgb = tint*mix(0.07, 0.78, vGem.x*vGem.x)*(0.6 + 0.7*h.x);
+      totalEmissiveRadiance += (1.0 - 0.75*min(lit, 1.0))*uHush*${(o.still ? 0.25 : o.glow ?? 1).toFixed(2)}*breath*well*(inner*1.25 + mix(sea*1.5, vec3(0.62,1.05,1.0), vGem.x)*(bevel*0.26 + soft*soft*0.12 + 0.12*(1.0 - smoothstep(0.0, 0.03, abs(split)))));
+      diffuseColor.rgb = tint*mix(0.07, 0.78, vGem.x*vGem.x)*(0.6 + 0.7*h.x)*${o.still ? '0.3' : 'mix(vec3(1.0), vec3(1.0, 0.62, 0.30), min(lit, 1.0)*0.85)'};
     }`,
   });
 }

@@ -135,7 +135,7 @@ function aim() {
 async function start() {
   const fx = new THREE.Scene();
   let world = await World.load(MAPS[query.get('map') ?? ''] ?? FIRST, pipe);
-  const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); if (world.map.id === 'glasswood' && seen.has('ending')) afterwards(); };
+  const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
   canvas.addEventListener('webglcontextrestored', () => reflect(world.map)); // baked on the graphics card, so it goes when the card is taken away
   void Enemies.fetch(world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
@@ -162,7 +162,13 @@ async function start() {
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings);
   if (!previewFx) await enemies.enter(world.map.encounters);
   const boss = new BossFights({ A, scene, hero, fight, fx: combat, warnings, reward: (from, at, rarity) => loot.loot.drop(at, { rarity, from, level: 3, exact: true }), opened: () => props?.unseal('gatewarden'), warm: () => pipe.warm(scene, fx, camera) });
-  if (!previewFx) boss.enter(world.map.id);
+  /** The open great lamp, once Glasswood has its last fight. */
+  const greatLamp = () => (boss as { finale?(): GreatLamp | null }).finale?.() ?? null;
+  const meet = () => {
+    boss.enter(world.map.id);
+    if (world.map.id === 'glasswood' && seen.has('ending')) afterwards({ A, world, pipe }, greatLamp());
+  };
+  if (!previewFx) meet();
 
   // --- input: every device reports to `input`, and the game reads from it
   const input = new Input();
@@ -255,7 +261,7 @@ async function start() {
     props = await furnish();
     await enemies.enter(next.encounters);
     quests?.enter(world);
-    boss.enter(next.id);
+    meet();
     await pipe.warm(scene, fx, camera);
     hero.place(next.arrive.x, next.arrive.z, next.arrive.heading);
     home = next.arrive;
@@ -364,12 +370,10 @@ async function start() {
   if (preview) hint.textContent = 'Plays by itself. Take over any time: right click attacks, 5 drops one of each rarity, WASD or click to walk.';
   // --- story scenes
   let title: Title | null = null;
-  /** The open great lamp, once Glasswood has its last fight. */
-  const greatLamp = () => (boss as { finale?(): GreatLamp | null }).finale?.() ?? null;
-  const playEnding = async () => {
+  const playEnding = async (remember = true) => {
     await music.scene('ending'); // so the first step falls on the first beat
     await stage.play(ending(greatLamp));
-    seen.add('ending');
+    if (remember) seen.add('ending');
     void music.scene(null);
   };
   bossEvents.addEventListener('calm', (e) => { if ((e as BossEvent).detail.boss === 'snuffer') music.prepare('ending'); });
@@ -377,7 +381,7 @@ async function start() {
   /** Runs once the player has control. Anything that greets a new game belongs here, not at load time. */
   const begin = () => {
     onMenuKey(() => { if (stage.on) stage.nudge(); else if (!travelling) pauseMenu(input); });
-    if (query.get('scene') === 'ending') void playEnding(); // with ?map=glasswood, to see it without the fight
+    if (query.get('scene') === 'ending') void playEnding(false); // with ?map=glasswood, to see it without the fight
     else if (title && !seen.has('opening')) { seen.add('opening'); void stage.play(opening); }
     setTimeout(() => { hint.style.opacity = '0'; }, 20000);
   };

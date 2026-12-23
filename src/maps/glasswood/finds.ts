@@ -19,7 +19,7 @@ export const FINDS: PropPlan = {
   chests: [
     { id: 'south', kind: 'chest', x: -7.4, z: 11.6, ry: 0.2 },
     { id: 'spring', kind: 'chest', x: -3.8, z: 5.4, ry: -0.3, sealed: true, items: 3 },
-    { id: 'grotto', kind: 'coffer', x: -50.4, z: -5.2, ry: 0.2, sealed: true, best: 'magic' },
+    { id: 'grotto', kind: 'coffer', x: -51.6, z: 9.8, ry: 0.2, sealed: true, best: 'magic' },
     { id: 'dark', kind: 'coffer', x: -42.0, z: -14.6, ry: -0.2, best: 'rare' },
   ],
   puzzles: [

@@ -39,7 +39,9 @@ for (const at of times) {
     film = at; clock += dt;
     fun.stage.t = at - Math.min(0.05, clock - (window.drawn ?? 0)); // the game never moves further than this in one picture
     window.drawn = clock;
-    fun.step(dt, clock, [0, 0]);
+    fun.hero.update(dt, clock, fun.stage.steer ?? none);
+    fun.world.sky.advance(dt);
+    fun.frame(fun.hero.pos.x, fun.hero.pos.z, 1, clock); // the game's own camera has long caught up with the hero
   }, { at, STEP });
   await page.screenshot({ path: `${out}/${String(n++).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 92 });
 }
