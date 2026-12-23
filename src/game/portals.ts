@@ -122,6 +122,7 @@ export class Portals {
     const { sign, realm } = this;
     this.travelling = true;
     sign.style.opacity = '0';
+    realm.caption.leave();
     if (by) mist.turn(next.mood);
     else loading.lower(next.loading);
     try {
