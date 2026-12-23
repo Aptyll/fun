@@ -79,7 +79,7 @@ const record = async ([name, scene]) => {
     fun.pipe.render = () => {};
     if (scene.peaceful) enemies.clear();
     if (scene.weather) fun.world.sky.hold('day', scene.weather);
-    if (scene.boss) { enemies.clear(); await fun.boss.load(); music.gatewarden('near'); await music.tapes.the_gatewarden; }
+    if (scene.boss) { enemies.clear(); await fun.boss.load(); music.bossFight('gatewarden', 'near'); await music.tapes.the_gatewarden; }
     hero.place(...scene.start, -1.6);
 
     const walk = [...(scene.walk ?? [])], script = [...(scene.script ?? [])], still = scene.still ?? [1e9, 0], V = THREE.Vector3;

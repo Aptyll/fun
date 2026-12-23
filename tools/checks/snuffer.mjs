@@ -50,12 +50,16 @@ export default {
   'huge blows cannot skip a part, and in the end it is a lamp, dark and unharmed': () => {
     const { boss, hero, fight } = fun, b = boss.now, seen = new Set();
     hero.place(-47, 0, -1.6);
+    const played = [], light = []; // what its music would be told
+    fun.scoreBoss({ bossFight: (who, step) => played.push(`${who} ${step}`), bossLight: (share) => light.push(share) });
     snufferRun(8, () => b.state === 'ready');
     for (let i = 0; i < 60 && !b.health.dead; i++) { hero.health.heal(1000); seen.add(b.part); fight.strike(b, { from: hero, damage: 1e6, kind: 'test' }); snufferRun(1); }
     if (!b.health.dead) return `It was still fighting in part ${b.part + 1} after a minute of huge blows`;
     if (!(seen.has(1) && seen.has(2))) return `Parts seen: ${[...seen].map((p) => p + 1)}`;
     hero.health.heal(1000);
     if (!snufferRun(30, () => b.hoodBlock)) return 'It never knelt in the middle of the ground';
+    if (!['snuffer start', 'snuffer 2', 'snuffer 3', 'snuffer calm'].every((p) => played.includes(p))) return `Its music was told only: ${played.join(', ')}`;
+    if (!light.some((l) => l < 0.01) || light.at(-1) !== 1) return `The light in its music went ${light.map((l) => l.toFixed(2)).join(', ')}, and should go out with the lamps and return`;
     snufferRun(3);
     if (b.state !== 'calm') return `After the fight it was ${b.state}`;
     if (b.body.flame > 0.01) return 'Its light did not go out, so the hero has nothing to give';
