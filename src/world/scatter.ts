@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { settled } from '../render/shadow';
 
 export interface Placement { m: THREE.Matrix4; c?: THREE.Color }
 
@@ -10,8 +11,8 @@ export function place(x: number, y: number, z: number, ry = 0, s: number | [numb
 }
 
 /** Splits instances into map tiles so off-screen tiles are culled as a unit. */
-export function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, items: Placement[], opt: { cell?: number; cast?: boolean; receive?: boolean } = {}): THREE.Group {
-  const { cell = 18, cast = true, receive = true } = opt;
+export function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, items: Placement[], opt: { cell?: number; cast?: boolean; receive?: boolean; order?: number } = {}): THREE.Group {
+  const { cell = 18, cast = true, receive = true, order = 0 } = opt;
   const tiles = new Map<string, Placement[]>();
   for (const it of items) {
     const k = `${Math.floor(it.m.elements[12] / cell)},${Math.floor(it.m.elements[14] / cell)}`;
@@ -27,6 +28,8 @@ export function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, items:
       if (it.c) im.setColorAt(i, it.c);
     });
     im.castShadow = cast;
+    im.renderOrder = order; // what hides most is drawn first, what lies underneath last
+    settled(im);
     im.receiveShadow = receive;
     im.computeBoundingSphere();
     g.add(im);

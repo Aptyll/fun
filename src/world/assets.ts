@@ -70,7 +70,7 @@ export async function kit(name: string, opts: PatchOptions, glow = 1): Promise<K
 }
 
 /** Fine break-up for canyon faces the bake is too coarse for, and less sun the deeper the rock goes. */
-const CANYON_COLOR = `{
+export const CANYON_COLOR = `{
   vec2 q = vec2(vWPos.x + vWPos.z*0.8, vWPos.y*0.55 + (vWPos.z - vWPos.x)*0.5);
   float d1 = texture2D(uNoise, q*0.11).r, d2 = texture2D(uNoise, q.yx*0.27).g, d3 = texture2D(uNoise, q*0.75).r;
   diffuseColor.rgb *= 0.50 + 0.34*d1 + 0.30*d2 + 0.44*d3;

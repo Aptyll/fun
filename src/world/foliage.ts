@@ -137,7 +137,7 @@ export function canopy(pads: Pad[], pal: Palette, seed: number, density: number,
 }
 
 export function tuft(seed: number, blades: number, h: number, w: number, spread: number): THREE.BufferGeometry {
-  const b = new Builder(), r = rng(seed), root = new THREE.Color(0.62, 0.58, 0.58), white = new THREE.Color(1.25, 1.2, 1.1), n = new THREE.Vector3();
+  const b = new Builder(), r = rng(seed), plain: number[] = [], root = new THREE.Color(0.62, 0.58, 0.58), white = new THREE.Color(1.25, 1.2, 1.1), n = new THREE.Vector3();
   for (let i = 0; i < blades; i++) {
     const a = r() * 6.28, q = Math.sqrt(r()) * spread, ox = Math.cos(a) * q, oz = Math.sin(a) * q;
     const la = a + (r() - 0.5) * 1.6, lean = 0.12 + r() * 0.42, hh = h * (0.55 + r() * 0.6), ph = r() * 6.28, fa = r() * 3.14;
@@ -150,10 +150,16 @@ export function tuft(seed: number, blades: number, h: number, w: number, spread:
       ring.push([b.v(new THREE.Vector3(cx - sx * ww, hh * t, cz - sz * ww), n, c, t, ph), b.v(new THREE.Vector3(cx + sx * ww, hh * t, cz + sz * ww), n, c, t, ph)]);
     }
     const tip = b.v(new THREE.Vector3(ox + Math.cos(la) * lean * hh * 1.9, hh * 0.98, oz + Math.sin(la) * lean * hh * 1.9), n, white, 1, ph);
-    for (let k = 0; k < 2; k++) b.i.push(ring[k][0], ring[k][1], ring[k + 1][0], ring[k + 1][0], ring[k][1], ring[k + 1][1]);
-    b.i.push(ring[2][0], ring[2][1], tip);
+    const quad = (p: number[], q: number[]) => [p[0], p[1], q[0], q[0], p[1], q[1]], top = [ring[2][0], ring[2][1], tip];
+    b.i.push(...quad(ring[0], ring[1]), ...quad(ring[1], ring[2]), ...top);
+    plain.push(...quad(ring[0], ring[2]), ...top);
   }
-  return b.geo();
+  // the same blades again with one bend less, for slower machines: keepGrass() picks which half is drawn
+  const full = b.i.length;
+  b.i.push(...plain);
+  const g = b.geo();
+  g.userData.blades = [[0, full], [full, plain.length]];
+  return g;
 }
 
 /** Goldenrod style stalks: thin stems topped with a spray of tiny petals. */
@@ -179,16 +185,20 @@ export function shuffle<T>(a: T[], r: () => number): T[] {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-const grassTiles: THREE.InstancedMesh[] = [];
-let grassKept = 1;
+const grassTiles: { m: THREE.InstancedMesh; full: number }[] = [];
+let grassKept = 1, plainBlades = false;
+const shape = (g: THREE.BufferGeometry) => { const b = g.userData.blades?.[plainBlades ? 1 : 0]; if (b) g.setDrawRange(b[0], b[1]); };
 /** Marks grass that slower machines may draw less of. */
 export function tagged(g: THREE.Group) {
   const tiles = g.children as THREE.InstancedMesh[];
-  tiles.forEach((m) => { m.count = Math.ceil(m.count * grassKept); });
-  grassTiles.push(...tiles);
+  for (const m of tiles) { grassTiles.push({ m, full: m.count }); m.count = Math.ceil(m.count * grassKept); m.renderOrder = 1; shape(m.geometry); }
   return g;
 }
-export const thinGrass = (keep: number) => { grassKept *= keep; grassTiles.forEach((m) => { m.count = Math.ceil(m.count * keep); }); };
+/** Sets the share of grass that is drawn, 0 to 1, and whether its blades are simplified. */
+export const keepGrass = (keep: number, plain: boolean) => {
+  grassKept = keep; plainBlades = plain;
+  for (const { m, full } of grassTiles) { m.count = Math.ceil(full * keep); shape(m.geometry); }
+};
 export const forgetGrass = () => { grassTiles.length = 0; };
 
 // normals are authored for soft shading over whole clumps, so back faces must not flip them

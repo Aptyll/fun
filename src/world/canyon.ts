@@ -107,8 +107,8 @@ export function buildCanyon(A: Assets, plan: CanyonPlan): THREE.Group {
     put(i % 2 ? 'crag0' : 'crag2', place(a[0] - nx * 4.4, -8.5 - r() * 2.5, a[1] - nz * 4.4, Math.atan2(nx, nz) + (r() - 0.5) * 0.3, 0.9), 0.95);
   }
 
-  for (const [n, list] of Object.entries(bag)) root.add(instanced(K.geo[n], K.mat, list, { cell: 45, cast: false }));
+  for (const [n, list] of Object.entries(bag)) root.add(instanced(K.geo[n], K.mat, list, { cell: 45, cast: false, order: 4 }));
   const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), { open: true });
-  plan.trees.forEach((g, i) => root.add(instanced(g, mat, trees[i], { cell: 60, cast: false })));
+  plan.trees.forEach((g, i) => root.add(instanced(g, mat, trees[i], { cell: 60, cast: false, order: 4 })));
   return root;
 }

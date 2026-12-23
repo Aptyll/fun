@@ -88,6 +88,12 @@ vec3 windOffset(vec3 wp, float amt, float phase){
   return vec3(-1.0, -0.12, 0.45) * amt * (gust*1.3*(1.0+uWind.x) + uWind.x*0.7 + s*0.35 + f*(0.3+gust+uWind.x*0.8));
 }`;
 
+/** three works out every lamp for every pixel, near or not. A lamp out of reach adds nothing, so its share of the work is skipped. */
+const SKIP_DARK = (() => {
+  const src = THREE.ShaderChunk.lights_fragment_begin, call = 'RE_Direct( directLight,', at = src.indexOf(call, src.indexOf('getPointLightInfo('));
+  return at < 0 ? src : `${src.slice(0, at)}if ( directLight.visible ) ${src.slice(at)}`;
+})();
+
 /** Adds drifting canopy shade, wind, translucency and a painter's rim light to a standard material. */
 export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOptions = {}): T {
   mat.onBeforeCompile = (sh) => {
@@ -164,7 +170,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, o: PatchOpti
           wetUp = up*uWet; wetPool = pool;`}
         }`}
         #include <lights_physical_fragment>`)
-      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(
+      .replace('#include <lights_fragment_begin>', SKIP_DARK.replace(
         'getDirectionalLightInfo( directionalLight, directLight );',
         `getDirectionalLightInfo( directionalLight, directLight );
         {

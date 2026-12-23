@@ -27,7 +27,7 @@ export interface DropOptions {
 interface Lying { item: Item; beam: LootDrop; model: THREE.Object3D; label: HTMLElement; from: THREE.Vector3; born: number; turn: number; full: boolean }
 
 const CSS = `
-.loot { position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap; font: 500 15px/1.25 Georgia, serif; letter-spacing: .02em; text-shadow: 0 1px 2px #000, 0 0 8px #000c;
+.loot { position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap; font: 500 16px/1.25 var(--text, Georgia, serif); letter-spacing: .02em; text-shadow: 0 1px 2px #000, 0 0 8px #000c;
   padding: 2px 9px 3px; background: #150d14b0; border-radius: 3px; opacity: 0; transition: opacity .18s; will-change: transform; }
 .loot small { display: block; font-size: 12px; opacity: .8; color: #f3dfc6; text-align: center; }
 .loot.took { background: none; transition: opacity .5s; }
