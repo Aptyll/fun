@@ -1,4 +1,4 @@
-import { type Choice, FOLLOWS, TOUCHES } from './choices';
+import { type Choice, FOLLOWS, HEART1, HEART2, HEART3, HEART4, HEART5, TOUCHES } from './choices';
 import type { Role } from './forms';
 
 // The steps that all abilities share, and those of the Heart. The rules are in forms.ts, the reasons in docs/ABILITIES.md.
@@ -9,7 +9,7 @@ export type Place = Role | 'heart';
 export type StepId = 'shape' | 'touch' | 'follow' | 'mastery' | `heart${1 | 2 | 3 | 4 | 5}`;
 export interface StepInfo { id: StepId; /** What the player is asked. */ ask: string; /** The level from which it can be lit. */ level: number; options: Choice[] }
 
-/** Touches are finished except for how an enemy who carries one looks. Players get them once that can be seen; until then `?touches` offers them. */
+/** Touches, follow-ups and the Heart work, but a player can't yet see which enemy carries what, or that a passive is waiting to be used. They are offered once that shows; until then `?touches` offers them. */
 const SEEN = new URLSearchParams(location.search).has('touches');
 
 /** The two shapes belong to each ability and are filled in from there. */
@@ -24,9 +24,9 @@ export const SHARED: StepInfo[] = [
   ] },
 ];
 export const HEART: StepInfo[] = [
-  { id: 'heart1', ask: 'What gives you strength?', level: 4, options: [] },
-  { id: 'heart2', ask: 'How do you stand your ground?', level: 9, options: [] },
-  { id: 'heart3', ask: 'What do you do when it gets close?', level: 14, options: [] },
-  { id: 'heart4', ask: 'What becomes of a touch?', level: 19, options: [] },
-  { id: 'heart5', ask: 'What are you at your best?', level: 25, options: [] },
+  { id: 'heart1', ask: 'What feeds you?', level: 4, options: SEEN ? HEART1 : [] },
+  { id: 'heart2', ask: 'Where do you stand?', level: 9, options: SEEN ? HEART2 : [] },
+  { id: 'heart3', ask: 'What if it goes wrong?', level: 14, options: SEEN ? HEART3 : [] },
+  { id: 'heart4', ask: 'How do touches behave?', level: 19, options: SEEN ? HEART4 : [] },
+  { id: 'heart5', ask: 'What do follow-ups give you?', level: 25, options: SEEN ? HEART5 : [] },
 ];
