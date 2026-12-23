@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { sounds } from '../audio/sounds';
 import type { Hit } from '../game/combat';
 import type { Model } from './body';
 import { type Arena, clearWay, damp, ease, Enemy, type Nature, type Rank } from './enemy';
@@ -61,11 +60,9 @@ export class Galewing extends Enemy {
         if (this.spring <= 0 && this.path(to)) {
           if (!this.arena.turn(this, [PASS])) { this.wait = 0.15; break; }
           this.warning = warnings.start({ shape: 'lane', length: this.far, width: WIDE }, this.pos, facing, PASS);
-          sounds.play('chest.creak', { at: this.pos, pitch: 3 });
           this.go('tuck');
         } else if (this.arena.turn(this, [LIFT])) {
           this.warning = warnings.start({ shape: 'fan', radius: WIND, arc: OPEN }, this.pos, facing, LIFT);
-          sounds.play('swing.light', { at: this.pos, pitch: -8 });
           this.go('lift');
         } else this.wait = 0.15;
         break;
@@ -80,7 +77,7 @@ export class Galewing extends Enemy {
       case 'tuck':
         if (this.age < AIM) { this.path(to, true); if (this.warning) { this.warning.at.copy(this.pos); this.warning.heading = Math.atan2(this.way.x, this.way.z); } }
         this.face = Math.atan2(this.way.x, this.way.z);
-        if (this.age > TUCK) { this.from.copy(this.pos); this.dealt = false; this.go('swoop'); sounds.play('swing.spin', { at: this.pos, pitch: -3 }); }
+        if (this.age > TUCK) { this.from.copy(this.pos); this.dealt = false; this.go('swoop'); }
         break;
       case 'swoop': {
         const k = Math.min(1, this.age / SWOOP), e = k * (1.5 - 0.5 * k * k);
@@ -90,7 +87,7 @@ export class Galewing extends Enemy {
           this.dealt = true;
           this.arena.fight.strike(hero, { from: this, kind: 'swoop', damage: this.damage, push: 8, power: 1.6 });
         }
-        if (k === 1) { this.warning = null; this.arena.fx.billow(this.pos, 1, 10); sounds.play('land', { at: this.pos, pitch: -2 }); this.go('rundown'); }
+        if (k === 1) { this.warning = null; this.arena.fx.billow(this.pos, 1, 10); this.go('rundown'); }
         break;
       }
       case 'rundown': // the moment to strike
@@ -119,7 +116,6 @@ export class Galewing extends Enemy {
   private gust() {
     const { fx, rnd } = this.arena;
     this.blow('gust', 21, 1, 0.4);
-    sounds.play('wave', { at: this.pos, pitch: -6 });
     this.arena.gusts.blow(this.pos, this.heading, WIND, OPEN);
     for (let i = 0; i < 16; i++) {
       const a = this.heading + (rnd() - 0.5) * 2 * OPEN, r = rnd() * WIND * 0.6, s = 9 + rnd() * 8, sx = Math.sin(a), sz = Math.cos(a);
