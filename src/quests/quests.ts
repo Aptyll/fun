@@ -5,19 +5,33 @@ import type { Hero } from '../hero/hero';
 import type { Input } from '../input/input';
 import type { Pipeline } from '../render/pipeline';
 import { Talk } from '../ui/talk';
+import { letItRun } from './water';
 import type { World } from '../world/world';
+import type { CombatFx } from '../world/combatfx';
+import { ringTheBell } from './bell';
+import { oneMoreFlight } from './flight';
+import { sendTheLight } from './glass';
 import { QuestLog } from './log';
+import type { Parts } from './parts';
 import { lightTheRoad } from './road';
 import { Sparks } from './sparks';
 
 /** What a quest may touch while its map is the one being played. */
-export interface Here { world: World; hero: Hero; fight: Combat; log: QuestLog; sparks: Sparks; talk: Talk }
+export interface Here {
+  world: World; hero: Hero; fight: Combat; log: QuestLog; sparks: Sparks; talk: Talk;
+  /** For things a quest builds itself: the renderer, the layer light is drawn in, and the effects of blows. */
+  pipe: Pipeline; fx: THREE.Scene; combat: CombatFx;
+}
 
 /** A quest with its characters, running on one map. */
-export interface Errand { folk: Folk[]; update(dt: number, t: number): void; dispose(): void }
+export interface Errand {
+  folk: Folk[];
+  /** Models still on their way. */
+  parts?: Parts;
+  update(dt: number, t: number): void; dispose(): void }
 
 /** Quests by map id. Each one sets itself up from saved progress every time the hero arrives. */
-const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [lightTheRoad] };
+const ERRANDS: Record<string, ((here: Here) => Errand)[]> = { autumn: [lightTheRoad], bellfrost: [ringTheBell], moonwater: [letItRun], reach: [oneMoreFlight], glasswood: [sendTheLight] };
 
 /** The friendly side of a map: who is there, what they say and what they ask for. */
 export class Quests {
@@ -26,7 +40,7 @@ export class Quests {
   private errands: Errand[] = [];
   private sparks?: Sparks;
 
-  constructor(private pipe: Pipeline, private fx: THREE.Scene, private hero: Hero, private fight: Combat, input: Input, view: HTMLCanvasElement, camera: THREE.Camera) {
+  constructor(private pipe: Pipeline, private fx: THREE.Scene, private hero: Hero, private fight: Combat, private combat: CombatFx, input: Input, view: HTMLCanvasElement, camera: THREE.Camera) {
     this.talk = new Talk(input, view, camera, hero);
   }
 
@@ -35,9 +49,9 @@ export class Quests {
     this.leave();
     const make = ERRANDS[world.map.id];
     if (!make) return;
-    const { hero, fight, log, talk } = this, sparks = (this.sparks = new Sparks(this.pipe));
+    const { hero, fight, log, talk, pipe, fx, combat } = this, sparks = (this.sparks = new Sparks(this.pipe));
     this.fx.add(sparks.group);
-    this.errands = make.map((m) => m({ world, hero, fight, log, sparks, talk }));
+    this.errands = make.map((m) => m({ world, hero, fight, log, sparks, talk, pipe, fx, combat }));
   }
 
   /** Call before the old map is freed. */
@@ -50,7 +64,7 @@ export class Quests {
   }
 
   /** Resolves once everyone on this map stands in the world. They come by themselves; tests wait for it. */
-  async everyone() { await Promise.all(this.errands.flatMap((e) => e.folk).map((f) => f.arrive())); }
+  async everyone() { await Promise.all(this.errands.flatMap((e) => [...e.folk, ...(e.parts ? [e.parts] : [])]).map((f) => f.arrive())); }
 
   update(dt: number, t: number) { for (const e of this.errands) e.update(dt, t); }
 }

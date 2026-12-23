@@ -180,7 +180,7 @@ async function start() {
   input.on('skill2', () => strike('leap'));
   input.on('skill3', () => strike('wave'));
   skills.follow(input);
-  const quests = preview ? null : new Quests(pipe, fx, hero, fight, input, canvas, camera);
+  const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera);
   quests?.enter(world);
   canvas.addEventListener('pointerdown', () => { document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; });
   const fps = document.querySelector<HTMLElement>('#fps')!;
@@ -221,7 +221,7 @@ async function start() {
     world.update(dt, t, hero.pos);
     shine(world.sky.live);
     aim();
-    quests?.talk.update();
+    quests?.talk.update(dt);
     quality.clock.start();
     pipe.render(scene, fx, camera, look);
     quality.clock.stop();

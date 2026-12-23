@@ -5,6 +5,7 @@ import { dusty } from '../../world/paving';
 import { Tracks } from '../../world/tracks';
 import { GROUND_COLOR, type GroundPaint, type Rect } from '../../world/terrain';
 import type { MapDef } from '../map';
+import { buildBell } from './bell';
 import { FIND_POOLS, FINDS } from './finds';
 import { buildLake, ICE_LOOK } from './ice';
 import { BELL, CABIN, CRAGS, LAMPS, LAYOUT, ROADS, SUN_POOLS } from './plan';
@@ -31,6 +32,9 @@ const TRACKED = 'uniform sampler2D uTracks; uniform vec4 uTrackRect; float trod 
 /** Warm stone looks out of place under a blue sky; this cools it without greying it out. */
 const cool = (keep: number) => `diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3,0.5,0.2))), diffuseColor.rgb, ${keep.toFixed(2)})*vec3(0.80,0.88,1.05);`;
 let tracks: Tracks | undefined;
+
+/** Leaves a footprint, for anyone but the hero, whose steps are followed below. */
+export const print = (x: number, z: number, heading: number) => tracks?.stamp(x, z, heading, 0.17, 0.10, 0.8);
 
 /** A mountain pass at first light: rose gold on cobalt snow, a frozen lake, and the great bell that guides travellers in. */
 export const bellfrost: MapDef = {
@@ -83,7 +87,7 @@ export const bellfrost: MapDef = {
   build(A) {
     tracks?.dispose();
     tracks = new Tracks(BOUNDS);
-    return [buildLake(A), ...buildProps(A), buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [farPine(3, 0.6), farPine(8, 0.4), farPine(14, 0.75)] })];
+    return [buildLake(A), ...buildProps(A), buildBell(A), buildCanyon(A, { crags: CRAGS, roads: ROADS, trees: [farPine(3, 0.6), farPine(8, 0.4), farPine(14, 0.75)] })];
   },
   air: (_, pipe) => buildWeather(pipe),
   live(_, hero) { tracks?.walk(hero); },
