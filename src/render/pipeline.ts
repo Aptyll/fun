@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Mood } from '../maps/map';
+import { gather } from '../world/herd';
 import { U } from './material';
 
 const FS_VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -271,6 +272,7 @@ export class Pipeline {
 
   render(scene: THREE.Scene, fx: THREE.Scene, cam: THREE.PerspectiveCamera, focus: THREE.Vector3) {
     const r = this.renderer, { width: w, height: h } = this.world;
+    gather(cam, h);
     r.autoClear = true;
     r.setRenderTarget(this.world);
     r.render(scene, cam);

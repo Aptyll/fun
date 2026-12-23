@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { patch } from '../render/material';
 import type { Assets } from './assets';
+import { type Herd, lighten, rejoin } from './herd';
 import { rng, smooth } from './layout';
 
 export const col = (h: string) => new THREE.Color(h);
@@ -152,13 +153,13 @@ export function tuft(seed: number, blades: number, h: number, w: number, spread:
     const tip = b.v(new THREE.Vector3(ox + Math.cos(la) * lean * hh * 1.9, hh * 0.98, oz + Math.sin(la) * lean * hh * 1.9), n, white, 1, ph);
     const quad = (p: number[], q: number[]) => [p[0], p[1], q[0], q[0], p[1], q[1]], top = [ring[2][0], ring[2][1], tip];
     b.i.push(...quad(ring[0], ring[1]), ...quad(ring[1], ring[2]), ...top);
-    plain.push(...quad(ring[0], ring[2]), ...top);
+    // the same blade with one bend instead of two: placed and widened so that it covers what the full one covers
+    const u = 0.55, bow = lean * hh * 1.9 * (u * u - 0.04), mx = ox + Math.cos(la) * bow, mz = oz + Math.sin(la) * bow, mc = root.clone().lerp(white, u);
+    const mid = [-0.4, 0.4].map((q) => b.v(new THREE.Vector3(mx + sx * q, hh * u, mz + sz * q), n, mc, u, ph));
+    plain.push(...quad(ring[0], mid), mid[0], mid[1], tip);
   }
-  // the same blades again with one bend less, for slower machines: keepGrass() picks which half is drawn
-  const full = b.i.length;
-  b.i.push(...plain);
   const g = b.geo();
-  g.userData.blades = [[0, full], [full, plain.length]];
+  lighten(g, [{ geo: rejoin(g, new THREE.Uint16BufferAttribute(plain, 1)), off: 0.008 }]);
   return g;
 }
 
@@ -180,26 +181,28 @@ export function flower(seed: number): THREE.BufferGeometry {
   return b.geo();
 }
 
-/** Random order lets slower machines draw a fraction of each tile without visible gaps. */
+/** Random order lets slower machines draw a fraction of each patch without visible gaps. */
 export function shuffle<T>(a: T[], r: () => number): T[] {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-const grassTiles: { m: THREE.InstancedMesh; full: number }[] = [];
+const grass: Herd[] = [];
 let grassKept = 1, plainBlades = false;
-const shape = (g: THREE.BufferGeometry) => { const b = g.userData.blades?.[plainBlades ? 1 : 0]; if (b) g.setDrawRange(b[0], b[1]); };
 /** Marks grass that slower machines may draw less of. */
 export function tagged(g: THREE.Group) {
-  const tiles = g.children as THREE.InstancedMesh[];
-  for (const m of tiles) { grassTiles.push({ m, full: m.count }); m.count = Math.ceil(m.count * grassKept); m.renderOrder = 1; shape(m.geometry); }
+  const herd = g.userData.herd as Herd | undefined;
+  if (!herd) return g;
+  grass.push(herd);
+  herd.thin(grassKept, plainBlades);
+  for (const m of herd.meshes) m.renderOrder = 1;
   return g;
 }
-/** Sets the share of grass that is drawn, 0 to 1, and whether its blades are simplified. */
+/** Sets the share of grass that is drawn, 0 to 1, and whether its blades are always the simple ones. */
 export const keepGrass = (keep: number, plain: boolean) => {
   grassKept = keep; plainBlades = plain;
-  for (const { m, full } of grassTiles) { m.count = Math.ceil(full * keep); shape(m.geometry); }
+  for (const h of grass) h.thin(keep, plain);
 };
-export const forgetGrass = () => { grassTiles.length = 0; };
+export const forgetGrass = () => { grass.length = 0; };
 
 // normals are authored for soft shading over whole clumps, so back faces must not flip them
 /** `map` replaces how the texture is read; `tint` runs once the vertex paint has been applied. */
