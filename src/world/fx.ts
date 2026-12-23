@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { U } from '../render/material';
+import { PAINT, PAINT_GLSL } from './paint';
 import type { Pipeline } from '../render/pipeline';
 import { heightAt, rng, TELEPORTER } from './layout';
 import type { SunPool } from './light';
@@ -20,6 +21,13 @@ export function additive(pipe: Pipeline, vert: string, frag: string, extra: Reco
     transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
   });
+}
+
+/** Painted fire and the like: rgb is light, alpha hides what is behind, so the colour holds on sunlit ground. `burn`, `play` and `loop` come from paint.ts. */
+export function painted(pipe: Pipeline, vert: string, frag: string, extra: Record<string, THREE.IUniform> = {}) {
+  const m = additive(pipe, vert, PAINT_GLSL + frag, { uPaint: PAINT, ...extra });
+  m.blendDst = THREE.OneMinusSrcAlphaFactor;
+  return m;
 }
 
 const UVV = /* glsl */ `varying vec2 vUv; varying vec3 vP; void main(){ vUv=uv; vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;

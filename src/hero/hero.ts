@@ -8,7 +8,7 @@ import { settings } from '../game/settings';
 import { HERO_BASE, Stats } from '../game/stats';
 import { AIRBORNE, type Attack, ATTACKS, LEAP, TEMPO, WAIT } from './attacks';
 import { Cloth, type Capsule } from './cloth';
-import { EmberWave, Impact, SpiritFire, struckFlash } from './effects';
+import { EmberWave, SpiritFire, struckFlash } from './effects';
 import { SwordTrail } from '../world/combatfx';
 import { FormPlay } from './formplay';
 import { Forms } from './forms';
@@ -46,7 +46,6 @@ export class Hero implements Fighter {
   readonly worn: Worn;
   private solids: Record<string, Capsule & { from: [string, number, number, number]; to: [string, number, number, number] }> = {};
   private trail: SwordTrail;
-  private impact: Impact;
   private fire: SpiritFire;
   private eyes: THREE.Vector3[];
 
@@ -128,11 +127,10 @@ export class Hero implements Fighter {
     for (const { cloth } of Object.values(sheets)) this.root.add(cloth.mesh);
     this.worn = new Worn(pipe, this.root, this.rig, { plates, sheets }, { body: skinned, sheet, treat: (m) => { struckFlash(m, this.struck); } });
     this.trail = new SwordTrail(pipe);
-    this.impact = new Impact(pipe);
     this.fire = new SpiritFire(pipe);
-    this.waves = new EmberWave(pipe);
+    this.waves = new EmberWave(pipe, this.combat.fx);
     this.eyes = A.rig.eyes.map((e) => new THREE.Vector3(...e));
-    this.effects.add(this.trail.mesh, this.impact.group, this.fire.group, this.waves.mesh, this.worn.halo);
+    this.effects.add(this.trail.mesh, this.fire.group, this.waves.mesh, this.worn.halo);
     this.play = new FormPlay(pipe, this, combat, this.forms, {
       cut: (move, target, how) => this.cut(move, target, how),
       hasten: (seconds) => { for (const m of ['whirl', 'leap', 'wave'] as const) if (this.again[m]) this.again[m] -= seconds; },
@@ -210,7 +208,6 @@ export class Hero implements Fighter {
     this.fade = 1;
     this.legs = 1;
     this.fresh = true;
-    this.impact.clear();
     this.fire.clear();
   }
 
@@ -368,7 +365,7 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
       if (M.impact && this.moveT >= M.impact && was < M.impact) {
         const at = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(1.75).add(this.pos);
         at.y = Hero.floor(at.x, at.z);
-        this.impact.fire(at, t, this.move === 'leap' ? this.play.landed(at, t) : 1);
+        this.combat.fx.slam(at, this.move === 'leap' ? 1.15 * this.play.landed(at, t) : 0.85);
       }
     } else { this.legs = 1; out.set(base); }
 
@@ -436,7 +433,6 @@ const Q = this.queued, cut = Q?.move === 'roll' && M && !M.hold && !this.airborn
       c.skin();
     }
     this.trail.update(t);
-    this.impact.update(t);
     this.burn(dt, t);
     this.fresh = false;
   }

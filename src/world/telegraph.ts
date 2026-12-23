@@ -51,7 +51,7 @@ void main(){
 }`;
 
 const FRAG = /* glsl */ `
-uniform sampler2D tDepth, uNoise; uniform vec2 uRes, uNF; uniform float uTime; uniform vec3 uColor; uniform float uMarks;
+uniform sampler2D tDepth, uNoise; uniform vec2 uRes, uNF; uniform float uTime; uniform vec3 uColor; uniform float uMarks, uOver;
 varying vec3 vView, vWorld; flat varying vec4 vAt, vSize, vTime;
 void main(){
   float n = uNF.x, f = uNF.y, z = n*f/(f - texture2D(tDepth, gl_FragCoord.xy/uRes).r*(f-n));
@@ -92,11 +92,15 @@ void main(){
   float stripe = smoothstep(0.42, 0.50, abs(fract((p.x + p.z)*0.9) - 0.5)*2.0)*smoothstep(0.98, 0.90, abs(fract((p.x + p.z)*0.9) - 0.5)*2.0);
   float white = uMarks*max(in_*smoothstep(0.17 + px, 0.11, d), 0.55*stripe*in_*(kind == 3 ? 0.0 : 1.0)*(0.35 + 0.65*step(0.0, e)));
   col = mix(col, vec3(1.1), white); a = mix(a, 0.95, white);
-  gl_FragColor = vec4(col*on, clamp(a, 0.0, 0.8)*on);
+  if (uOver > 0.5) { // drawn again above fire and smoke: only the outline and the moving edge, so where and when stay readable in any brawl
+    float edge = kind == 3 ? in_*smoothstep(0.16 + px, 0.08, d) : max(line, lip*0.55);
+    col = mix(uColor*2.4, vec3(1.1), uMarks*in_*smoothstep(0.17 + px, 0.11, d)); a = min(0.92, edge + rim*0.35); col *= edge*0.9;
+  }
+  gl_FragColor = vec4(col*on, clamp(a, 0.0, uOver > 0.5 ? 0.92 : 0.8)*on);
 }`;
 
 export class Telegraphs {
-  readonly mesh: THREE.Mesh;
+  readonly mesh = new THREE.Group();
   private live: Live[] = [];
   private time = 0;
   private data: Record<'aAt' | 'aSize' | 'aTime', THREE.InstancedBufferAttribute>;
@@ -110,13 +114,16 @@ export class Telegraphs {
     this.geo.setAttribute('position', cube.getAttribute('position'));
     this.data = { aAt: row(), aSize: row(), aTime: row() };
     for (const [n, a] of Object.entries(this.data)) this.geo.setAttribute(n, a);
-    this.mesh = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({
-      uniforms: { ...pipe.soft, uMarks, uTime: U.uTime, uNoise: U.uNoise, uColor: { value: HOSTILE } }, vertexShader: VERT, fragmentShader: FRAG,
-      transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.BackSide, // back faces: still drawn with the camera inside the box
-      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
-    }));
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -3; // under every other effect
+    for (const over of [0, 1]) {
+      const m = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({
+        uniforms: { ...pipe.soft, uMarks, uOver: { value: over }, uTime: U.uTime, uNoise: U.uNoise, uColor: { value: HOSTILE } }, vertexShader: VERT, fragmentShader: FRAG,
+        transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.BackSide, // back faces: still drawn with the camera inside the box
+        blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
+      }));
+      m.frustumCulled = false;
+      m.renderOrder = over ? 8 : -3; // under every other effect, and its outline over them
+      this.mesh.add(m);
+    }
     this.mesh.visible = false;
     fx.add(this.mesh);
   }

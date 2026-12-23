@@ -85,7 +85,7 @@ export class Combat {
   private hold = 0;
   private slow = 0;
 
-  constructor(private fx: CombatFx) {}
+  constructor(readonly fx: CombatFx) {}
 
   add(f: Fighter) { this.fighters.add(f); }
   remove(f: Fighter) { this.fighters.delete(f); }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { additive } from '../world/fx';
+import type { CombatFx } from '../world/combatfx';
+import { additive, painted } from '../world/fx';
 import type { Pipeline } from '../render/pipeline';
 import { floorAt } from '../game/ground';
 
@@ -14,48 +15,6 @@ export function struckFlash(m: THREE.Material, flash = { value: 0 }) {
   };
   m.customProgramCacheKey = () => `struck${key.call(m)}`;
   return flash;
-}
-
-/** Ground burst for the slam: a hot ring, radial cracks and sparks thrown upward. */
-export class Impact {
-  readonly group = new THREE.Group();
-  private age = { value: 9 };
-  private start = -99;
-
-  constructor(pipe: Pipeline) {
-    const disc = new THREE.Mesh(new THREE.PlaneGeometry(5, 5).rotateX(-Math.PI / 2), additive(pipe,
-      /* glsl */ `varying vec2 vP; void main(){ vP=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      /* glsl */ `varying vec2 vP; uniform float uAge; void main(){
-        float r=length(vP), a=atan(vP.y,vP.x), t=uAge/0.55; if(t>1.0) discard;
-        float R=2.1*(1.0-pow(1.0-t,3.0)), ring=exp(-pow((r-R)/(0.05+0.16*t),2.0));
-        float n=texture2D(uNoise, vec2(a*0.31, 0.3)).r, m=texture2D(uNoise, vP*0.35).g;
-        float crack=smoothstep(0.10,0.0,abs(fract(a*1.4324+n*2.2+m*0.5)-0.5))*smoothstep(1.7,0.2,r)*smoothstep(0.05,0.2,r);
-        float hot=exp(-r*r*5.0)*pow(1.0-t,4.0)*2.2;
-        gl_FragColor=vec4((vec3(1.0,0.38,0.10)*(ring*0.9*(1.0-t)*(0.5+n) + crack*1.5*pow(1.0-t,1.5)) + vec3(1.0,0.65,0.3)*hot)*softDepth(0.10),1.0); }`, { uAge: this.age }));
-    disc.position.y = 0.14;
-    const N = 46, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1);
-    g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.instanceCount = N;
-    g.setAttribute('aR', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: N * 4 }, (_, i) => (Math.sin(i * 127.1 + 3.7) * 43758.5453) % 1).map(Math.abs)), 4));
-    const sparks = new THREE.Mesh(g, additive(pipe,
-      /* glsl */ `attribute vec4 aR; uniform float uAge; varying float vA; varying vec2 vQ; void main(){ vQ=position.xy; float life=0.35+aR.w*0.45, t=uAge; vA=max(0.,1.-t/life);
-        float a=aR.x*6.283; vec3 v=vec3(cos(a)*(1.2+aR.y*3.2), 2.2+aR.z*4.2, sin(a)*(1.2+aR.y*3.2));
-        vec3 p=v*t*exp(-t*0.9)-vec3(0.,6.5,0.)*t*t; p.y=max(p.y,0.05); vec3 w=v-vec3(0.,13.,0.)*t;
-        vec4 c=modelViewMatrix*vec4(p,1.); vec2 d=normalize((modelViewMatrix*vec4(w,0.)).xy+1e-4);
-        c.xy+=(d*position.y*(0.10+0.16*aR.y)+vec2(-d.y,d.x)*position.x*0.035)*step(0.001,vA); gl_Position=projectionMatrix*c; }`,
-      /* glsl */ `varying float vA; varying vec2 vQ; void main(){ float k=(1.0-abs(vQ.x)*2.0)*(1.0-abs(vQ.y)*2.0); gl_FragColor=vec4(mix(vec3(1.0,0.25,0.05),vec3(1.0,0.75,0.4),vA)*k*vA*5.0*softDepth(0.05),1.0); }`, { uAge: this.age }));
-    disc.frustumCulled = sparks.frustumCulled = false;
-    this.group.add(disc, sparks);
-    this.group.visible = false;
-  }
-
-  clear() { this.start = -99; }
-
-  fire(at: THREE.Vector3, t: number, size = 1) { this.group.position.copy(at); this.group.scale.setScalar(size); this.start = t; }
-
-  update(t: number) {
-    this.age.value = t - this.start;
-    this.group.visible = this.age.value >= 0 && this.age.value < 0.85;
-  }
 }
 
 const EMBERS = 320;
@@ -116,29 +75,48 @@ export class SpiritFire {
   clear() { this.at.array.fill(-99); this.at.needsUpdate = true; this.owed = []; this.seed = 1; }
 }
 
-const WAVES = 6, WAVE_SPEED = 15, WAVE_RANGE = 9;
+const WAVES = 6, WAVE_SPEED = 15, WAVE_RANGE = 9, TONGUES = 11, FIRE = new THREE.Vector3(1.0, 0.25, 0.03);
 export interface Wave { at: THREE.Vector3; drift: THREE.Vector3; met: Set<unknown> }
 
-/** Crescents of ember light that race over the ground from a cut. */
+/** Crescents of fire that race over the ground from a cut: a burning edge with flames standing on it. They leave small fires and soot behind. */
 export class EmberWave {
-  readonly mesh: THREE.Mesh;
-  private live: (Wave & { heading: number; gone: number; range: number; returns: boolean; back: number })[] = []; // back: metres flown since it turned round, or -1
-  private put = new THREE.InstancedBufferAttribute(new Float32Array(WAVES * 4), 4).setUsage(THREE.DynamicDrawUsage); // position, heading
-  private fade = new THREE.InstancedBufferAttribute(new Float32Array(WAVES * 2), 2).setUsage(THREE.DynamicDrawUsage); // strength, size
+  readonly mesh = new THREE.Group();
+  private shapes: THREE.InstancedBufferGeometry[] = [];
+  private live: (Wave & { dropped: number; heading: number; gone: number; range: number; returns: boolean; back: number })[] = []; // back: metres flown since it turned round, or -1
+  private rows: { put: THREE.InstancedBufferAttribute; fade: THREE.InstancedBufferAttribute }[]; // position, heading; strength, size
 
-  constructor(pipe: Pipeline) {
-    const q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry();
-    g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.setAttribute('aPut', this.put); g.setAttribute('aFade', this.fade);
-    this.mesh = new THREE.Mesh(g, additive(pipe,
-      /* glsl */ `attribute vec4 aPut; attribute vec2 aFade; varying vec2 vQ; varying float vK, vS; void main(){ vQ=position.xy*2.0; vK=aFade.x; vS=aPut.w*7.0;
-        vec3 l=vec3(position.x*3.1*aFade.y, 0.0, position.y*2.7*aFade.y-0.5); l.y=0.30+0.45*(1.0-vQ.x*vQ.x); float c=cos(aPut.w), s=sin(aPut.w);
-        gl_Position=projectionMatrix*viewMatrix*vec4(aPut.xyz+vec3(l.x*c+l.z*s, l.y, -l.x*s+l.z*c),1.); }`,
-      /* glsl */ `varying vec2 vQ; varying float vK, vS; void main(){
-        float front=0.80-0.85*vQ.x*vQ.x, d=front-vQ.y, side=smoothstep(1.0,0.55,abs(vQ.x)); // d: distance behind the leading edge
-        float n=texture2D(uNoise, vec2(vQ.x*0.45+vS, vQ.y*0.12+uTime*0.9)).r, m=texture2D(uNoise, vec2(vQ.x*1.1, vQ.y*0.2+uTime*1.6)).g;
-        float edge=exp(-pow(d/0.055,2.0)), body=smoothstep(-0.02,0.06,d)*exp(-max(d,0.0)*2.6)*smoothstep(0.25,0.75,n*0.6+m*0.5+0.25*exp(-d*4.0));
-        gl_FragColor=vec4((vec3(1.0,0.72,0.34)*edge*2.6+mix(vec3(1.0,0.13,0.02),vec3(1.0,0.42,0.09),exp(-max(d,0.0)*4.0))*body*2.3)*side*vK*softDepth(0.12),1.0); }`));
-    this.mesh.frustumCulled = false;
+  constructor(pipe: Pipeline, private fx: CombatFx) {
+    const q = new THREE.PlaneGeometry(1, 1), tint = { uTint: { value: FIRE } };
+    const layer = (per: number, mat: THREE.Material) => {
+      const g = new THREE.InstancedBufferGeometry(), put = new THREE.InstancedBufferAttribute(new Float32Array(WAVES * 4), 4, false, per), fade = new THREE.InstancedBufferAttribute(new Float32Array(WAVES * 2), 2, false, per);
+      put.setUsage(THREE.DynamicDrawUsage); fade.setUsage(THREE.DynamicDrawUsage);
+      g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.setAttribute('aPut', put); g.setAttribute('aFade', fade);
+      const m = new THREE.Mesh(g, mat);
+      m.frustumCulled = false;
+      m.renderOrder = per > 1 ? 2 : 1;
+      this.mesh.add(m);
+      this.shapes.push(g);
+      return { put, fade };
+    };
+    this.rows = [
+      layer(1, painted(pipe,
+        /* glsl */ `attribute vec4 aPut; attribute vec2 aFade; varying vec2 vQ; varying float vK, vS; void main(){ vQ=position.xy*2.0; vK=aFade.x; vS=aPut.w*7.0;
+          vec3 l=vec3(position.x*3.1*aFade.y, 0.0, position.y*2.7*aFade.y-0.5); l.y=0.20+0.35*(1.0-vQ.x*vQ.x); float c=cos(aPut.w), s=sin(aPut.w);
+          gl_Position=projectionMatrix*viewMatrix*vec4(aPut.xyz+vec3(l.x*c+l.z*s, l.y, -l.x*s+l.z*c),1.); }`,
+        /* glsl */ `varying vec2 vQ; varying float vK, vS; uniform vec3 uTint; void main(){
+          float n=texture2D(uNoise, vec2(vQ.x*0.55+vS, vQ.y*0.14+uTime*0.9)).r, m=texture2D(uNoise, vec2(vQ.x*1.3, vQ.y*0.22+uTime*1.5)).g;
+          float front=0.82-0.85*vQ.x*vQ.x, d=front-vQ.y, side=smoothstep(1.0,0.62,abs(vQ.x)+(n-0.5)*0.3); // d: distance behind the leading edge
+          float tail=0.95-0.65*abs(vQ.x), k=clamp(1.0-d/tail,0.0,1.0), a=smoothstep(0.0,0.03,d)*smoothstep(0.02,0.16,k-(1.0-n)*0.42-(m-0.5)*0.35+0.12*k);
+          float h=0.20+0.42*k*k+0.40*exp(-d*15.0)+(m-0.5)*0.45*(1.0-k*0.6); h=mix(h,floor(h*7.0+0.5)/7.0,0.45);
+          gl_FragColor=vec4(burn(h,uTint),0.80)*a*side*vK*softDepth(0.12); }`, tint)),
+      layer(TONGUES, painted(pipe,
+        /* glsl */ `attribute vec4 aPut; attribute vec2 aFade; varying vec2 vQ; varying float vK, vS; uniform float uTime; void main(){ float i=float(gl_InstanceID % ${TONGUES}), x=(i/${TONGUES - 1}.0)*1.72-0.86, h=fract(sin(i*12.9+aPut.w)*43758.5);
+          vQ=position.xy+0.5; vK=aFade.x; vS=h; float s=(1.25-0.75*x*x)*(0.8+0.4*h)*aFade.y*(0.4+0.6*vK), c=cos(aPut.w), n=sin(aPut.w);
+          vec3 l=vec3(x*1.55*aFade.y, 0.06, (0.66-0.85*x*x)*1.35*aFade.y-0.5+0.12*sin(uTime*19.0+h*40.0)); vec4 v=viewMatrix*vec4(aPut.xyz+vec3(l.x*c+l.z*n, l.y, -l.x*n+l.z*c),1.0);
+          vec2 back=(viewMatrix*vec4(-n,0.0,-c,0.0)).xy; v.xy+=vec2(position.x*0.95, position.y+0.36)*s + back*vQ.y*vQ.y*0.75*s; gl_Position=projectionMatrix*v; }`, // flames lean back in the wind of their own speed
+        /* glsl */ `varying vec2 vQ; varying float vK, vS; uniform vec3 uTint; void main(){ vec3 d=tongue(uTime*1.9+vS*5.0, vS>0.5?vQ:vec2(1.0-vQ.x,vQ.y));
+          float a=smoothstep(0.55-0.5*vK,0.8-0.5*vK,d.g); gl_FragColor=vec4(burn(d.r+0.12*a,uTint)*(0.75+0.5*d.b),0.85)*a*softDepth(0.12); }`, tint)),
+    ];
     this.mesh.visible = false;
   }
 
@@ -146,7 +124,7 @@ export class EmberWave {
   send(from: THREE.Vector3, heading: number, reach: number, met = new Set<unknown>(), returns = false) {
     if (this.live.length === WAVES) this.live.shift();
     const drift = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
-    this.live.push({ at: from.clone().addScaledVector(drift, 1.0), drift: drift.multiplyScalar(WAVE_SPEED * 0.2), heading, gone: 0, range: WAVE_RANGE * reach, met, returns, back: -1 });
+    this.live.push({ at: from.clone().addScaledVector(drift, 1.0), drift: drift.multiplyScalar(WAVE_SPEED * 0.2), heading, gone: 0, dropped: 0, range: WAVE_RANGE * reach, met, returns, back: -1 });
   }
 
   /** Moves every wave and returns those still burning. `home` is where returning waves go. */
@@ -164,11 +142,17 @@ export class EmberWave {
       w.gone += WAVE_SPEED * dt;
       w.at.x += Math.sin(w.heading) * WAVE_SPEED * dt; w.at.z += Math.cos(w.heading) * WAVE_SPEED * dt;
       w.at.y = floorAt(w.at.x, w.at.z);
-      this.put.setXYZW(i, w.at.x, w.at.y, w.at.z, w.heading);
-      this.fade.setXY(i, Math.min(1, (w.range - w.gone) / 2.5, w.back < 0 ? 1 : 0.25 + w.back / 2), 0.7 + 0.3 * Math.min(1, w.gone / 2.5));
+      const k = Math.min(1, (w.range - w.gone) / 2.5, w.back < 0 ? 1 : 0.25 + w.back / 2), size = 0.7 + 0.3 * Math.min(1, w.gone / 2.5);
+      for (const { put, fade } of this.rows) { put.setXYZW(i, w.at.x, w.at.y, w.at.z, w.heading); fade.setXY(i, k, size); }
+      if (w.gone - w.dropped > 0.6) { // small fires in its wake, soot under every fourth
+        const n = Math.round(w.gone / 0.6), side = ((n * 0.618) % 1) * 1.9 - 0.95, x = w.at.x + Math.cos(w.heading) * side, z = w.at.z - Math.sin(w.heading) * side;
+        w.dropped = w.gone;
+        this.fx.flame(new THREE.Vector3(x, floorAt(x, z) + 0.03, z), 0.75 + 0.65 * k * ((n * 0.37) % 1), 0.45 + 0.35 * ((n * 0.71) % 1));
+        if (n % 3 === 1) this.fx.scorch(w.at, 1.15, 0, 2.6);
+      }
     });
-    this.put.needsUpdate = this.fade.needsUpdate = true;
-    (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = this.live.length;
+    for (const { put, fade } of this.rows) put.needsUpdate = fade.needsUpdate = true;
+    this.shapes.forEach((g, i) => { g.instanceCount = this.live.length * (i ? TONGUES : 1); });
     this.mesh.visible = this.live.length > 0;
     return this.live;
   }
