@@ -74,7 +74,6 @@ const PLACES = {
 };
 const AUTUMN = {
   key: { x: 2.6, z: -1.2, h: 2.0, fx: 3.6, fz: -0.6, zoom: 1.12 },
-  asleep: { x: 2.6, z: -1.2, h: 2.0, fx: 3.6, fz: -0.6, zoom: 1.12, awake: 0 }, // key, as a new game opens: the teleporter still sleeps
   portal: { x: 5.4, z: -1.4, h: 0.6, fx: 8.2, fz: -3.4, zoom: 0.62 },
   hero: { x: -1.2, z: 1.0, h: 0.7, zoom: 0.4 },
   run: { x: -14, z: 4.6, h: 1.7, run: 0.62, zoom: 0.62 },
@@ -113,7 +112,6 @@ await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still${['map', 'time',
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
 for (const n of names.length ? names : Object.keys(SHOTS).filter((n) => !/\d$/.test(n))) {
   const [info, data] = await page.evaluate((o) => {
-    window.fun.world.awake = o.awake ?? 1;
     const i = window.fun.shot(o);
     return [i, document.querySelector('#view').toDataURL('image/jpeg', 0.93)];
   }, SHOTS[n]);

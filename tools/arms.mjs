@@ -14,12 +14,13 @@ await page.goto(`${flags.url ?? 'http://localhost:5173/'}?still`);
 await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 90000 });
 for (const kind of kinds.length ? kinds : ['greatsword']) {
   const data = await page.evaluate(async ({ kind, cell }) => {
-    const { fun } = window, { hero, combat, scene, THREE } = fun, art = await import('/src/items/art.ts'), held = await art.loadBlades(); await art.loadWear();
-    const c = document.createElement('canvas'), g = c.getContext('2d'), view = document.querySelector('#view'), own = [hero.sword.geometry, hero.sword.material];
-    c.width = cell * 4;     const kit = held.geo[`${kind}-common`] ? held : null; // only blades are held
-    c.height = cell * (kit ? 3 : 1);
-    ['common', 'magic', 'rare', 'legendary'].forEach((r, i) => {
-      const id = `${kind}-${r}`;
+    const { fun } = window, { hero, combat, scene, THREE } = fun, art = await import('/src/items/art.ts'), own = [hero.sword.geometry, hero.sword.material], marks = ['common', 'magic', 'rare', 'legendary'];
+    const kits = await Promise.all(marks.map((r) => art.loadLook(`${kind}-${r}`))), blade = ['greatsword', 'cleaver', 'longblade', 'millblade', 'icebreaker', 'heronblade', 'duneblade', 'shardblade'].includes(kind); // only blades are held
+    const c = document.createElement('canvas'), g = c.getContext('2d'), view = document.querySelector('#view');
+    c.width = cell * 4; c.height = cell * (blade ? 3 : 1);
+    marks.forEach((r, i) => {
+      const id = `${kind}-${r}`, kit = blade && kits[i];
+      if (!kits[i].geo[id]) return; // what is made in one place has no common one
       if (kit) [hero.sword.geometry, hero.sword.material] = [kit.geo[id], kit.mat];
       const cellAt = (row) => g.drawImage(view, i * cell, row * cell, cell, cell);
       if (kit) fun.shot({ t: (window.__t ?? 30) + 4, x: -7, z: 2, h: 0.9, zoom: 0.2, acts: [[0, 'attack']], after: 1.2 }); if (kit) cellAt(0);

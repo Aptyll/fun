@@ -4,7 +4,7 @@ export default {
   'every legendary item carries the power of its own look, and rare ones never do': () => {
     const { loot, hero } = fun, seen = {};
     for (let n = 0; n < 160; n++) for (const rarity of ['legendary', 'rare']) {
-      const i = loot.loot.drop(hero.pos, { rarity });
+      const i = loot.loot.drop(hero.pos, { rarity, make: null }); // gear made in one place has its own check
       if (!i.power) return `A ${rarity} ${i.kind} has no power`;
       (seen[`${rarity} ${i.kind}`] ??= new Set()).add(i.power);
     }
@@ -33,7 +33,7 @@ export default {
     const scene = (kind, run) => {
       loot.leave(); gear.reset();
       const slot = { greatsword: 'blade', cleaver: 'blade', longblade: 'blade', cloak: 'cloak', mail: 'mail' }[kind] ?? 'keepsake';
-      let item; do { item = loot.loot.drop(hero.pos, { rarity: 'legendary', slot }); } while (item.kind !== kind);
+      let item; do { item = loot.loot.drop(hero.pos, { rarity: 'legendary', slot, make: null }); } while (item.kind !== kind);
       loot.leave(); gear.reset(); gear.take(item);
       hero.place(spawn.x, spawn.z, 0); hero.health.heal(1e6); hero.act('roll'); step(1.2); hero.place(spawn.x, spawn.z, 0);
       legends.clear(); blows = [];

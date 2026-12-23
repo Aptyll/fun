@@ -24,7 +24,7 @@ export interface Tailor {
 }
 
 const HIDES: Record<WornSlot, string[]> = { cloak: ['cape'], mail: ['plates', 'tailL', 'tailR', 'tabard'], charm: [] };
-const KINDS: Record<string, WornSlot> = { cloak: 'cloak', mail: 'mail', lantern: 'charm', acorn: 'charm', leaf: 'charm' };
+const KINDS: Record<string, WornSlot> = { cloak: 'cloak', mail: 'mail', lantern: 'charm', acorn: 'charm', leaf: 'charm', driftcloak: 'cloak', geodemail: 'mail', weathervane: 'charm', moonshell: 'charm', hourglass: 'charm' };
 /** How brightly a lantern of each rarity burns. */
 const FLAME: Record<string, number> = { common: 0.55, magic: 0.8, rare: 1.05, legendary: 1.5 };
 const KEEP = 6; // looks kept in memory after they come off
