@@ -22,8 +22,8 @@ console.log(await page.evaluate(async ({ asleep, minutes }) => {
       (chores[id] ??= new Set()).add(life.i);
       if (life.working) { stood[id] = 0; } else {
         p.x = v.pos.x; p.z = v.pos.z; glide(p, 0, 0, 0.12);
-        const c = life.chore, inside = Math.hypot(p.x - v.pos.x, p.z - v.pos.z);
-        if (inside > 0.12 && c && Math.hypot(c.at.x - v.pos.x, c.at.z - v.pos.z) > 1.2 && (stood[id + 'in'] = (stood[id + 'in'] ?? 0) + 1) > 8) said.add(`${id} walks through something at ${v.pos.x.toFixed(1)}, ${v.pos.z.toFixed(1)} on the way to chore ${life.i}`);
+        const c = life.chore, inside = Math.hypot(p.x - v.pos.x, p.z - v.pos.z); // stepping over the bench they sat on is fine
+        if (inside > 0.12 && c && !life.day.some((o) => o.be === 'sit' && Math.hypot(o.at.x - v.pos.x, o.at.z - v.pos.z) < 0.9) && Math.hypot(c.at.x - v.pos.x, c.at.z - v.pos.z) > 1.2 && (stood[id + 'in'] = (stood[id + 'in'] ?? 0) + 1) > 8) said.add(`${id} walks through something at ${v.pos.x.toFixed(1)}, ${v.pos.z.toFixed(1)} on the way to chore ${life.i}`);
         if ((stood[id] = (stood[id] ?? 0) + 0.2) > 45) said.add(`${id} never gets to chore ${life.i}`);
       }
       for (const other of ids) if (other > id && folk.people[other].visible && life.working && folk.lives[other].working && v.pos.distanceTo(folk.people[other].pos) < 0.45) said.add(`${id} (${life.i}) and ${other} (${folk.lives[other].i}) are in the same place`);
