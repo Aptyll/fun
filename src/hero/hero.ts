@@ -110,8 +110,6 @@ export class Hero implements Fighter {
     combat.add(this);
     combat.on('hit', (h) => { if (h.from === this && h.target.side === 'enemy' && !h.echo && !this.down) { this.health.heal(this.stats.now.healthOnHit); this.energy.landed(h.kind); } });
     combat.on('death', (h) => { if (h.target.side === 'enemy' && !this.down) this.health.heal(this.stats.now.healthOnKill); });
-    // ranks: every blow an ability deals itself, also its fire and what a class sends out, but not what gear adds to it
-    combat.on('before', ({ blow }) => { if (blow.from === this && (!blow.echo || blow.lingering || blow.kind === 'roll')) blow.damage *= this.forms.might(blow.kind as Move); });
     combat.on('evade', ({ target }) => { if (target === this && this.move === 'roll' && !this.slipped) { this.slipped = true; combat.slip(this); } });
     this.struck = struckFlash(A.hero.mat);
     this.stats.watch(() => this.health.resize(this.stats.now.health));
@@ -231,7 +229,7 @@ export class Hero implements Fighter {
   /** Seconds until a move may start again; zero or less when it may. */
   private left(m: Move) { return m === 'leap' && this.play.encore ? 0 : (this.again[m] ?? 0) - this.clock; }
 
-  private wait(m: Move) { return (m === 'roll' ? this.stats.now.dodgeWait : (WAIT[m] ?? 0) / Math.max(0.1, this.stats.now.haste)) / this.forms.quick(m); }
+  private wait(m: Move) { return m === 'roll' ? this.stats.now.dodgeWait : (WAIT[m] ?? 0) / Math.max(0.1, this.stats.now.haste); }
 
   /**
    * Ask for a move. It starts now, or as soon as the current one can be cut short.

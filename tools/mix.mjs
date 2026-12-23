@@ -5,12 +5,9 @@
 // Each scene gives NAME.f32 (32 bit, 48 kHz, 12 channels: pairs of mix, music, ambience, effects, interface, and the watched sounds alone), NAME.json (what was played) and NAME.wav.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { createServer } from 'vite';
-
-const { chromium } = createRequire(import.meta.url)('playwright');
-const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const only = process.argv.slice(2).filter((a) => !a.startsWith('--')), out = flags.out ?? 'shots/mix';
+import { flags, names, openBrowser, openGame } from './lib/game.mjs';
+const only = names, out = flags.out ?? 'shots/mix';
 mkdirSync(out, { recursive: true });
 
 /** `from` is where in Amber Road the scene begins. `map` is where it plays, `hunt` goes from fight to fight there. `walk` is a list of places, `script` a list of [second, what, value]. */
@@ -30,15 +27,11 @@ const SCENES = {
 
 const server = await createServer({ server: { port: 5198 }, logLevel: 'error' });
 await server.listen();
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await openBrowser();
 
 const queue = Object.entries(SCENES).filter(([name]) => !only.length || only.includes(name)).sort((a, b) => b[1].seconds - a[1].seconds);
 const record = async ([name, scene]) => {
-  const page = await browser.newPage({ viewport: { width: 64, height: 40 }, acceptDownloads: true });
-  page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 600)); });
-  page.on('pageerror', (e) => { console.log('[pageerror]', e.stack); process.exitCode = 1; });
-  await page.goto(`${server.resolvedUrls.local[0]}?still&soft`, { waitUntil: 'commit' });
-  await page.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: 300000 });
+  const page = await openGame(browser, 'still&soft', { width: 64, height: 40, url: server.resolvedUrls.local[0], onError: () => { process.exitCode = 1; } });
   const got = page.waitForEvent('download', { timeout: 900000 });
   const log = await page.evaluate(async ({ scene, name, watch }) => {
     const RATE = 48000, FPS = 60, { fun, places } = window, { hero, enemies, fight, warnings, combat, THREE } = fun;

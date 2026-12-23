@@ -43,6 +43,13 @@ export default {
     }
     return wrong[0];
   }),
+  'the answer stands above every long description': () => withBag(12, ({ root, slots }) => {
+    for (const b of slots()) {
+      b.focus();
+      const parts = [...root.querySelector('.card').children], says = parts.findIndex((e) => e.matches('.says')), long = parts.findIndex((e) => e.matches('.power, .kit, .down, .lore'));
+      if (says < 0 || (long >= 0 && long < says)) return `On "${b.ariaLabel}" the comparison is missing or below a description, which pushes it out of a low window`;
+    }
+  }),
   'clearing out offers only plain items, and keeps them all until confirmed': () => withBag(12, ({ gear, screen, button, root }) => {
     const before = gear.bag.length;
     button('Clear out').click();

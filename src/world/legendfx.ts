@@ -1,9 +1,9 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import type { Pipeline } from '../render/pipeline';
+import { CardBatch } from './cards';
 import { painted } from './fx';
 
-// Pictures for the powers of legendary gear. Everything is a flat card in one shared buffer, filled again each frame by
-// src/loot/legends.ts, so all of it together is a single draw call, and none at all while nothing is happening.
+// Pictures for the powers of legendary gear. All of them are cards in one batch, filled again each frame by src/loot/legends.ts.
 
 export const enum Card { Sun, Pool, Ring, Swallow, Leaf, Line, Lamp, Shell }
 const MOST = 240;
@@ -16,41 +16,11 @@ export interface CardLook {
   /** Leaf: how far it has turned. Swallow: wing beat. */ turn?: number;
 }
 
-export class LegendFx {
-  readonly mesh: THREE.Mesh;
-  private n = 0;
-  private geo = new THREE.InstancedBufferGeometry();
-  private rows: THREE.InstancedBufferAttribute[] = [];
+export class LegendFx extends CardBatch {
+  constructor(pipe: Pipeline) { super(MOST, painted(pipe, VERT, FRAG)); }
 
-  constructor(pipe: Pipeline) {
-    const q = new THREE.PlaneGeometry(1, 1);
-    this.geo.index = q.index;
-    this.geo.setAttribute('position', q.getAttribute('position'));
-    for (const name of ['aAt', 'aTo', 'aK']) { // place and size; other end and kind; strength, part, seed, turn
-      const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
-      this.geo.setAttribute(name, a);
-      this.rows.push(a);
-    }
-    this.mesh = new THREE.Mesh(this.geo, painted(pipe, VERT, FRAG));
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 3;
-    this.mesh.visible = false;
-  }
-
-  begin() { this.n = 0; }
-
-  put(kind: Card, at: THREE.Vector3, size: number, o: CardLook = {}) {
-    if (this.n === MOST) return;
-    const i = this.n++, [a, b, c] = this.rows, to = o.to ?? at;
-    a.setXYZW(i, at.x, at.y, at.z, size);
-    b.setXYZW(i, to.x, to.y, to.z, kind);
-    c.setXYZW(i, o.strength ?? 1, o.part ?? 0, o.seed ?? 0, o.turn ?? 0);
-  }
-
-  end() {
-    this.mesh.visible = this.n > 0;
-    this.geo.instanceCount = this.n;
-    if (this.n) for (const a of this.rows) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; }
+  put(kind: Card, at: THREE.Vector3, size: number, { to = at, strength = 1, part = 0, seed = 0, turn = 0 }: CardLook = {}) {
+    this.row(kind, at, size, to.x, to.y, to.z, strength, part, seed, turn);
   }
 }
 

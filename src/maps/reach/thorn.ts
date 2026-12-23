@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { patch } from '../../render/material';
 import type { Assets } from '../../world/assets';
-import { Builder, canopy, col, leaf, leafMaterial, type Pad, type Palette, UP } from '../../world/foliage';
+import { Builder, canopy, col, crowns, leaf, leafMaterial, type Pad, type Palette, UP } from '../../world/foliage';
 import { block, edgeDist, heightAt, pathDist, rng } from '../../world/layout';
 import { instanced, place, type Placement } from '../../world/scatter';
 import { ARENA, poolDepth } from './plan';
 
 /** Umbrella thorns in violet flower, the cool accent among so much gold: x, z, turn, size. They stand where the eye rests beside the road, never between the camera and a fight. */
-export const THORNS: [number, number, number, number][] = [
+const THORNS: [number, number, number, number][] = [
   [0.2, 11.0, 0.4, 1.0], [-1.6, -10.4, 2.2, 0.9], [-21.8, 13.0, 1.4, 1.05], [-37.6, -1.8, 3.6, 1.0], [-34.6, -21.2, 5.2, 0.95],
   [-54.0, -12.0, 0.9, 1.05], [-28.6, 17.6, 2.9, 0.9],
 ];
@@ -22,12 +22,7 @@ export function buildThorns(A: Assets): THREE.Group {
   const at: Placement[] = THORNS.map(([x, z, ry, s]) => ({ m: place(x, heightAt(x, z) - 0.05, z, ry, s) }));
   root.add(instanced(K.geo.thorn, K.mat, at, { cell: 24 }));
   for (const [x, z, , s] of THORNS) block(x, z, 0.55 * s);
-  const crown = canopy(PADS, FLOWER, 41, 40, 0.5), group = instanced(crown, leafMaterial(A, { translucent: 0.42, lit: 0.22, late: 'outgoingLight += diffuseColor.rgb * uThrough * 0.10;' }), at, { cell: 24 });
-  for (const m of group.children) {
-    m.onBeforeShadow = () => crown.setDrawRange(0, crown.userData.shadowCount);
-    m.onAfterShadow = () => crown.setDrawRange(0, Infinity);
-  }
-  root.add(group);
+  root.add(crowns(canopy(PADS, FLOWER, 41, 40, 0.5), leafMaterial(A, { translucent: 0.42, lit: 0.22, late: 'outgoingLight += diffuseColor.rgb * uThrough * 0.10;' }), at));
 
   // fallen petals: thick under each crown, then a tail blown downwind
   const b = new Builder(), petals: Placement[] = [];

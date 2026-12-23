@@ -32,7 +32,11 @@ const LINES = {
     'When you meet Tallow, be strong. Then be kind. In that order, if you must have an order.',
   ],
   thanks: ['Hold still. There. I’ve put a little of that daylight in your blade.'],
-  after: ['Still warm. Go on, little ember. The light is ahead of you now.'],
+  after: [
+    ['Still warm. Go on, little ember. The light is ahead of you now.'],
+    ['Do you hear the glasses? All three, ringing true. I had thought it was my ears that had gone flat…'],
+    ['I’ve started a new lamp. Small. Would you say it leans? No, don’t tell me…'],
+  ],
 };
 
 /** The three glasses, what the last one must point at, and how many pushes each is off at first: few, because looking at the light is the fun and pushing is not. */
@@ -102,7 +106,7 @@ export function sendTheLight({ world, hero, fight, log, sparks, talk, pipe, fx }
         talk.say(umber, LINES.thanks, 'You strike 15% harder');
       } };
       if (p.step === Step.Unasked) return { lines: LINES.ask, then: () => step(Step.Asked) };
-      return { lines: p.step === Step.Asked ? LINES.going : LINES.after };
+      return { lines: p.step === Step.Asked ? LINES.going : umber.next(LINES.after) };
     },
   });
 

@@ -61,7 +61,7 @@ export const WHEEL = { u: -20, v: -5.2, axle: 2.6 }, turning = { value: 0 };
 /** The round gate at the head of the upper stairs. */
 export const GATE = { u: -34, v: -11.1 };
 export const URNS: P2[] = [[-40.4, -5.2], [-27.6, -5.2], [-40.4, 5.4], [2.6, -6.4], [-16.7, 2.9]];
-export const bridgeRise = (du: number) => 0.8 * (1 - Math.min(1, Math.abs(du) / 3.3) ** 2);
+const bridgeRise = (du: number) => 0.8 * (1 - Math.min(1, Math.abs(du) / 3.3) ** 2);
 
 /** True on stairs and the bridge, where nothing should grow. */
 export const built = (u: number, v: number) =>
