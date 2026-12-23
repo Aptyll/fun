@@ -19,9 +19,14 @@ import { World } from './world/world';
 import { CombatFx } from './world/combatfx';
 import { Enemies } from './enemies/enemies';
 import { WorldEvents } from './events/events';
+import { quiet } from './events/quiet';
 import { Telegraphs } from './world/telegraph';
 import { showBench } from './dev/bench';
 import { FxPreview } from './dev/fxpreview';
+import { Life } from './villagers/life';
+import { PEOPLE } from './villagers/people';
+import { GESTURES } from './villagers/poses';
+import { Villager } from './villagers/villager';
 import { stills } from './dev/stills';
 import { ActionSounds, propSounds } from './audio/action';
 import { menuSounds } from './audio/menu';
@@ -222,11 +227,12 @@ async function start() {
   for (const [slot, move] of SKILLS) input.on(slot, () => strike(move()));
   hud.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, combat, input, canvas, camera, { forge: () => screen.toggle(true), market: (name) => loot.counter.market(name), store: () => loot.counter.store(), gain: (n) => loot.gear.gain(n) });
+  world.village?.recall();
   if (quests) quests.talk.danger = () => enemies.heat > 0 || !!boss.now?.fighting;
   quests?.enter(world);
   social.begin({ hero, camera, view: canvas, input, talk: quests?.talk, keep });
   const together = setupParty({ hero, input, enemies, boss: () => boss.now, taken: () => !!quests?.talk.taken, keep, before: document.querySelector('#hint')! }), { party } = together;
-  const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), warm: () => pipe.warm(scene, fx, camera), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, asked: query.get('event') });
+  const events = new WorldEvents({ pipe, scene, glow: fx, hero, fight, warnings, enemies, boss, camera, world: () => world, folk: () => quests?.folk ?? [], embers: (n) => loot.gear.gain(n), warm: () => pipe.warm(scene, fx, camera), gift: (at, from, best) => { loot.loot.drop(at, { from, best, level: 1 + tier(), exact: true }); }, quiet: () => !!quests && quiet(), asked: query.get('event') });
   // the map of this land: the land itself from above, under mist where the hero has not been
   const explored = new Explored(keep);
   explored.enter(world.map);
@@ -415,6 +421,7 @@ async function start() {
         tier,
         tracker,
         U,
+        villagers: { Villager, PEOPLE, Life, GESTURES },
         villages,
         walk,
         warnings,
