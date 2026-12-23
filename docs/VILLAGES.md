@@ -17,6 +17,7 @@ village: {
 
 - Put what glows in the village (windows, lanterns, open doors) in a kit or material with the option `hearth: true`. It is dark until the light comes. Everything else needs nothing: sun, sky, colour and mist follow the light for each spot by themselves.
 - `map.lamps` and `map.lanterns` follow too, both the real lights and the baked ones.
+- `hour` is the time of day over a sleeping village, `dusk` if left out. Time stands still there until the lamp is lit and then runs on from it, so every village wakes into an evening and the night follows.
 - `asleep` changes the dusk. Keep it clear and blue, never black.
 - `waits: 'oswin'` on a home keeps its windows dark until that person is found (at most four at a time).
 - `mark: { shape }` gives a home its own sign, which the lamp throws onto the mist behind it. `shape` is an SVG path in a square of 100 by 100. Keep it bold: gaps thinner than 8 disappear. It stands 2.5 m behind the house, seen from the lamp, or at `at`. Leave 7 m of open ground there. A home that waits for somebody shows none. `signs` in the cues gives some their own second, so they can open one after another; `power` makes one fainter, `pale` turns it to moonlight, for a house where nobody lives yet. The beam from the lamp needs the straight way to the sign open: 5.5 m high at the lamp, 2.6 m at the back of the house.

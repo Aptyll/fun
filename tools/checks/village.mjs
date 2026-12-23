@@ -15,6 +15,8 @@ export default {
     if (!(U.uAsleepSun.value.r < 0.6) || !(U.uMurk.value > 0.3)) return 'A sleeping village looks like any other place';
     for (let i = 0; i < 60; i++) v.update(0.1, i / 10);
     if (v.lit || told.length) return 'It woke although nobody lit the lamp';
+    const { sky } = places.world;
+    if (sky.share('dusk') !== 1) return 'A sleeping village is not kept at dusk';
     v.relight();
     let last = v.radius, alone = false;
     for (let i = 0; i < v.cues.end * 30 + 60; i++) {
@@ -26,6 +28,9 @@ export default {
     if (!alone) return 'No moment with only one lit window';
     if (told.join() !== 'lit,awake') return 'It told: ' + told.join();
     if (homes.some((h) => v.wokenAt(h.x, h.z) < 1)) return 'The light never came to a house';
+    if (sky.keeps || sky.share('dusk') < 0.99) return 'It did not wake into the evening';
+    sky.advance(150);
+    if (!(sky.share('night') > 0.3)) return 'No night follows the evening';
     if (U.uMurk.value > 0) return 'Mist stayed in a woken village';
   }),
   'skipping, or jumping about in time, ends in the same village': inVillage(async (v) => {
