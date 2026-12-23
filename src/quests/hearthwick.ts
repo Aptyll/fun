@@ -3,7 +3,6 @@ import { sounds } from '../audio/sounds';
 import { PLACE as YARD } from '../boss/tuning';
 import { BARNABY } from '../folk/barnaby';
 import { Folk } from '../folk/folk';
-import { NELL } from '../folk/nell';
 import { floorAt } from '../game/ground';
 import { ROUTE } from '../maps';
 import { U } from '../render/material';
@@ -12,8 +11,10 @@ import { lampHead } from '../world/dress';
 import type { Combat } from '../game/combat';
 import type { Hero } from '../hero/hero';
 import { found } from '../props/found';
-import { barnaby as barnabySays, CALLS, LAMP, nell as nellSays, NELL_AFTER, PASSING, SEEN } from '../story/firsthour';
+import { barnaby as barnabySays, CALLS, LAMP, CORIN, LINDEN, nell as nellSays, NELL_AFTER, PASSING, SEEN } from '../story/firsthour';
 import type { Quest } from '../talk/conversation';
+import { PEOPLE } from '../villagers/people';
+import { Villager } from '../villagers/villager';
 import { giveGains } from './gains';
 import type { QuestLog } from './log';
 import type { Errand, Here } from './quests';
@@ -41,7 +42,7 @@ const lampTask = (log: QuestLog): Quest => {
   return { ...LAMP, reward: '20 health', get taken() { return p.step >= Tale.Asked; }, get done() { return villageLit(HEARTHWICK); }, accept() { if (p.step < Tale.Asked) { p.step = Tale.Asked; log.save(); } }, finish() {} };
 };
 /** Someone who wants the hero to come nearer calls out once, and never while an enemy is about. */
-const caller = ({ hero, fight, talk }: Here, who: Folk, line: string, silent: () => boolean) => {
+const caller = ({ hero, fight, talk }: Here, who: Folk | Villager, line: string, silent: () => boolean) => {
   let called = false;
   return () => {
     if (called || !who.here || talk.with || Math.hypot(hero.pos.x - who.pos.x, hero.pos.z - who.pos.z) > HAIL || hunted(fight, hero)) return;
@@ -108,11 +109,27 @@ export function theGreatLamp(here: Here): Errand {
   const { world, hero, log, sparks, talk } = here, { memory } = talk;
   const village = world.village!, stands = village.def.stands ?? {}, p = log.of(HEARTHWICK), glass = village.lamp, foot = new THREE.Vector3(glass.x, floorAt(glass.x, glass.z), glass.z), chest = new THREE.Vector3();
   const lit = () => villageLit(HEARTHWICK), to = (s: Tale) => { if (p.step < s) { p.step = s; log.save(); } };
-  const nell = new Folk(NELL, ...(stands.nell ?? [glass.x + 3, glass.z + 1.5, -2])), folk = [nell];
+  const nell = new Villager(PEOPLE.nell, ...(stands.nell ?? [glass.x + 3, glass.z + 1.5, -2])), folk: (Folk | Villager)[] = [nell];
+  nell.mood(lit() ? 'glad' : 'worried');
+  void nell.arrive();
+  /** Those who come home with the light and have something to say. `walk`: the first time, along the way they were lost on. */
+  const homecomers = (walk: boolean) => {
+    for (const [id, from, run, says] of [['posy', [0.6, 25], true, inTurn(PASSING.posy)], ['corin', [8.4, -24], false, () => CORIN], ['linden', null, false, () => LINDEN]] as const) {
+      const at = stands[id];
+      if (!at) continue;
+      const who = new Villager(PEOPLE[id], ...at);
+      if (walk && from) who.place(from[0], from[1]).walkTo(at[0], at[1], { run, heading: at[2] });
+      who.mood(id === 'posy' ? 'glad' : 'plain');
+      void who.arrive();
+      world.solid.add(who.root);
+      folk.push(who);
+      talk.add({ who, news: () => false, begin: says });
+    }
+  };
   let gone = false, flare = false, answer = 0, home = lit(); // `home`: everyone has arrived. `answer`: seconds left of Nell's words about the wick
   if (home) {
     village.settle();
-    nell.flame = 1;
+    homecomers(false);
     if (stands.barnaby) {
       const barnaby = new Folk(BARNABY, ...stands.barnaby);
       barnaby.flame = 1;
@@ -121,7 +138,7 @@ export function theGreatLamp(here: Here): Errand {
     }
   } else {
     village.on('lit', () => { if (gone) return; flare = true; giveGains(hero.stats, log); hero.health.heal(hero.health.max); });
-    village.on('awake', () => { if (gone) return; home = true; nell.cheer(); talk.call({ pos: foot, def: { name: 'Their light stays with you', height: 2.3 } }, 'Your health grows by 20.', 6); });
+    village.on('awake', () => { if (gone) return; home = true; nell.mood('glad'); nell.gesture('heart'); homecomers(true); talk.call({ pos: foot, def: { name: 'Their light stays with you', height: 2.3 } }, 'Your health grows by 20.', 6); });
   }
   for (const f of folk) world.solid.add(f.root);
 
@@ -153,9 +170,8 @@ export function theGreatLamp(here: Here): Errand {
       if (home && memory.has('nell.oswin')) to(Tale.Onward);
       if (lit() && !village.lit) sparks.pour(chest.copy(hero.pos).setY(hero.pos.y + 1.1), glass, dt, t, 90); // until it catches
       if (flare) { flare = false; sparks.burst(glass, t, 40, 2.4); }
-      if (village.lit) nell.flame += (1 - nell.flame) * (1 - Math.exp(-2.5 * dt));
       nell.hail = news();
-      for (const f of folk) { f.speaking = talk.with === f; f.update(dt, t, hero.pos); }
+      for (const f of folk) { f.speaking = talk.with === f; if (f instanceof Villager) f.update(dt, hero.pos); else f.update(dt, t, hero.pos); }
       const goal = talk.with ? null : lit() ? (home && !memory.has('nell.oswin') ? nell.pos : null) : hasWick() ? foot : memory.has('nell.met') ? null : nell.pos;
       sparks.lead(hero.pos, goal, dt, t);
     },

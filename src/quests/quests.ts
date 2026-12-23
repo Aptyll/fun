@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { Combat } from '../game/combat';
 import type { Folk } from '../folk/folk';
+import type { Villager } from '../villagers/villager';
 import type { Hero } from '../hero/hero';
 import type { Input } from '../input/input';
 import type { Pipeline } from '../render/pipeline';
@@ -34,7 +35,7 @@ export interface Here {
 
 /** A quest with its characters, running on one map. */
 export interface Errand {
-  folk: Folk[];
+  folk: (Folk | Villager)[];
   /** Models still on their way. */
   parts?: Parts;
   /** True during a moment that nothing on screen should talk over. */
