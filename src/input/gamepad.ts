@@ -8,7 +8,7 @@ import { PadMenu } from './padmenu';
 import { Rumble } from './rumble';
 
 const PLAY = ['attack', 'dodge', 'skill1', 'skill2', 'skill3', 'interact'] as const satisfies readonly Action[];
-const MENU = ['pause', 'inventory', 'map'] as const satisfies readonly Action[];
+const MENU = ['pause', 'inventory', 'map', 'forms'] as const satisfies readonly Action[];
 const HINT = 12000; // ms the start line shows again when a controller is picked up
 
 /** Plays the game with a controller: a source for the shared input, plus menus, vibration and button hints. */
