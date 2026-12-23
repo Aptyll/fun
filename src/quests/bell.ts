@@ -43,7 +43,7 @@ const LINES = {
 /** Where each of the lost comes from, the way they take to the bell, and where they end up by the cabin. */
 const LOST: { shape: 0 | 1 | 2; tint: string; from: P2; way: P2[]; bell: P2; home: P2; call: string }[] = [
   { shape: 1, tint: '#c9d2ee', from: [13.4, 9.4], way: [[16.0, 4.6], [17.0, -0.8], [20.4, -1.8]], bell: [23.4, 0.2], home: [-18.2, -3.4], call: 'A bell! Is that a bell?' },
-  { shape: 0, tint: '#f0c8a8', from: [4.6, 12.6], way: [[9.6, 11.4], [13.4, 8.8], [16.0, 4.4], [17.0, -0.8], [20.6, -2.2]], bell: [25.0, 1.2], home: [-17.4, -2.2], call: 'This way! Hold hands!' },
+  { shape: 0, tint: '#f0c8a8', from: [4.6, 12.6], way: [[9.6, 11.4], [13.4, 8.8], [16.0, 4.4], [17.0, -0.8], [20.6, -2.2]], bell: [25.0, 1.2], home: [-17.0, -3.0], call: 'This way! Hold hands!' },
   { shape: 2, tint: '#ffd9a0', from: [3.6, 13.4], way: [[8.8, 12.0], [13.0, 9.2], [15.8, 4.8], [16.8, -0.4], [20.4, -1.6]], bell: [26.0, 0.8], home: [-13.4, -2.4], call: 'Ring it again! Ring it again!' },
   { shape: 0, tint: '#b8c8c0', from: [-2.6, 5.4], way: [[3.0, 2.6], [10.4, 0.6], [15.0, -0.6], [20.0, -2.6]], bell: [27.8, 1.0], home: [-12.8, -1.2], call: 'I can hear home.' },
 ];
