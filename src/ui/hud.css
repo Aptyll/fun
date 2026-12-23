@@ -55,7 +55,7 @@
 
 /* lines of text stay clear of it, and readable over bright leaves */
 :is(#hint, #newability)::before { content: ''; position: absolute; z-index: -1; inset: -7px -46px; background: radial-gradient(closest-side, #150c14d0, #150c1490 55%, #150c1400); }
-#hint, #newability { bottom: calc(var(--hud, 150px) + 6px) !important; }
+#hint, #newability { bottom: calc((var(--hud, 150px) + 6px) / var(--text-size, 1)) !important; }
 #hint { bottom: calc((var(--hud, 150px) + 6px) / var(--text-size, 1)) !important; }
 #caption, #says { bottom: max(13%, calc((var(--hud, 150px) + 44px) / var(--text-size, 1))) !important; }
 body:has(#gear:not([hidden])) #hud { opacity: 0; transition: opacity .15s; } /* the fight waits, and the gear screen would cut it in half */

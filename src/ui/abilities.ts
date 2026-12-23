@@ -1,86 +1,227 @@
+import './theme';
+import css from './abilities.css?inline'; // as text, because a strict host allows no style files
 import { sounds } from '../audio/sounds';
-import { played } from '../game/clock';
-import { CAP } from '../game/levels';
-import type { Forms } from '../hero/forms';
-import type { Place } from '../hero/paths';
+import type { Ability, AbilityInfo, FormId, Forms } from '../hero/forms';
+import { keyName, keys } from '../input/bindings';
+import { drawButton, nameOf, onButtons } from '../input/hints';
+import type { Action } from '../input/input';
+import type { Family } from '../input/pad';
+import type { Demonstration } from '../practice';
+import { sparksBy } from '../game/levels';
+import { mouse, type Slot, slots } from './hud';
 import { busy, close, isOpen, open } from './screens';
 
-const CSS = `
-[data-screen='abilities'] .ui-panel { width: min(100%, 1260px); }
-[data-screen='abilities'] .ways { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 6px 16px; margin: 0 0 18px; }
-[data-screen='abilities'] .ways h3 { margin: 0; font: 400 25px/1.1 var(--display); color: var(--ink-soft); }
-[data-screen='abilities'] .gives { margin: -12px 0 14px; text-align: center; font-size: 16px; color: var(--ink-soft); }
-[data-screen='abilities'] .gives:empty { display: none; }
-[data-screen='abilities'] .ways h3.set { color: var(--gold); }
-[data-screen='abilities'] .ui-choices { gap: 8px; align-items: stretch; }
-[data-screen='abilities'] .ui-choices .ui-item { flex: 1 1 0; padding: 6px 20px 8px; }
-[data-screen='abilities'] .ui-choices .ui-item b { display: block; font-weight: 500; }
-[data-screen='abilities'] .ui-choices .ui-item span { display: block; color: var(--ink-soft); font-size: 16px; line-height: 1.25; text-wrap: balance; }
-[data-screen='abilities'] .ui-choices .ui-item:focus-visible span { color: #4a2a22; }
-[data-screen='abilities'] .ui-item[aria-disabled='true'] { opacity: .5; }
-[data-screen='abilities'] .ways [hidden] { display: none; }
-[data-screen='abilities'] .state { margin: -8px 0 20px; text-align: center; color: var(--ink-soft); }
-[data-screen='abilities'] .state.free { color: var(--gold); }
-[data-screen='abilities'] .way { width: 220px; height: 6px; margin: 8px auto 0; clip-path: var(--point); background: linear-gradient(90deg, #b8713a, #f0c878 var(--v), #4d3a44 var(--v)); }
-#newability { position: fixed; left: 50%; bottom: 62px; transform: translateX(-50%); color: var(--gold); font: 500 18px/1.2 var(--text); text-shadow: 0 1px 5px #1b1320, 0 0 2px #1b1320; pointer-events: none; opacity: 0; transition: opacity .5s; }
-#newability.on { opacity: 1; }
-body:has(#newability.on) #hint { opacity: 0 !important; } /* both use the same line */
-[data-title] #newability { opacity: 0; }`;
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 
-/** The screen where the player places sparks and makes the choices they open, and the line that says one is waiting. A plain list until the practice yard takes its place. */
+type State = 'taken' | 'open' | 'later';
+interface Step { state: State; says: string; options: { id: FormId; name: string; does: string }[] }
+
+/**
+ * Where the player shapes the abilities. The hero shows what is pointed at, the bar below him is the one from the fight, and on the right runs the
+ * path of one ability. See docs/ABILITY_SCREEN.md.
+ */
 export class AbilityScreen {
-  private root = document.createElement('section');
-  private note = document.createElement('div');
+  private root = el('section');
+  private note = el('div');
   private line = '';
+  private at: AbilityInfo;
+  private tiles = new Map<Ability, HTMLButtonElement>();
+  private path: HTMLElement; private head: HTMLElement; private undo: HTMLButtonElement;
+  private looked: string | undefined; // the choice being pointed at
+  private slots: Slot[];
+  private undoing: Record<string, FormId | undefined>[] = [];
 
-  constructor(private forms: Forms) {
-    const style = document.createElement('style');
-    style.textContent = CSS;
+  constructor(private forms: Forms, private stage: Demonstration) {
+    const style = el('style');
+    style.textContent = css;
     document.head.append(style);
     const { root, note } = this;
+    this.at = forms.list[0];
+    this.slots = slots(forms.list);
     root.dataset.screen = 'abilities';
-    root.className = 'ui-dim';
     root.setAttribute('aria-label', 'Abilities');
-    root.innerHTML = `<div class="ui-panel"><h2 class="ui-heading">Abilities</h2><div class="state"><div class="words" role="status"></div><div class="way"></div></div><div class="gives"></div>
-      <div class="ways"></div>
-      <div class="ui-list"><button class="ui-item" data-back>Back</button></div></div>`;
-    root.querySelector<HTMLElement>('[data-back]')!.onclick = () => close(root);
-    root.querySelector<HTMLElement>('.ways')!.onclick = (e) => {
-      const { place, choice, back } = (e.target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
-      if (place && !(back ? forms.back(place as Place) : choice!.startsWith('put.') ? forms.put(choice!.slice(4) as never) : forms.take(place as Place, choice!))) sounds.play('ui.deny');
-    };
+    root.innerHTML = `<div class="head"><h2>Abilities</h2><p role="status"></p></div><div class="bar" role="tablist"></div>
+      <div class="path"><div class="steps"></div><div class="foot"><button class="ui-item ui-small" data-undo hidden>Undo</button><button class="ui-item ui-small" data-back>Back</button></div></div>`;
+    this.head = root.querySelector('.head')!; this.path = root.querySelector('.steps')!; this.undo = root.querySelector('[data-undo]')!;
+    root.querySelector<HTMLElement>('[data-back]')!.onclick = () => this.close();
+    this.undo.onclick = () => this.takeBack();
+    const bar = root.querySelector('.bar')!;
+    forms.list.forEach((a) => {
+      const t = el('button', `tile${a.role === 'dodge' ? ' last' : ''}`, `<img alt="" src="${import.meta.env.BASE_URL}hud/${this.slot(a).icon}.webp"><div class="when"></div><i class="spark"></i><div class="key"></div>`);
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-label', a.name);
+      t.dataset.move = a.move;
+      t.addEventListener('focus', () => this.look(a));
+      t.onclick = (e) => { this.look(a); if (!e.detail) this.enter(); }; // pressed with a key or a controller, which go on to the choices
+      this.tiles.set(a.move, t);
+      bar.append(t);
+    });
+    root.addEventListener('keydown', (e) => this.key(e));
+    root.addEventListener('padstep', (e) => { const [x, y] = (e as CustomEvent<[number, number]>).detail; if (this.step(x, y)) e.preventDefault(); });
+    root.addEventListener('pointerleave', () => this.point());
+    onButtons((f) => this.label(f)); // also runs after a change of keys
     note.id = 'newability';
     document.body.append(note);
-    forms.watch(() => this.show());
-    this.show();
+    forms.watch(() => { this.say(); if (isOpen(root)) this.draw(); });
+    this.say();
   }
 
-  toggle() { if (isOpen(this.root)) close(this.root); else if (!busy()) this.open(); }
+  toggle() { if (isOpen(this.root)) this.close(); else if (!busy()) this.open(); }
 
-  open() { this.show(); open(this.root); }
+  open() {
+    const { forms, root } = this;
+    this.undoing = [];
+    this.looked = undefined;
+    this.at = forms.list.find((a) => this.waits(a)) ?? this.at; // straight to where there is something to do
+    this.stage.enter();
+    this.draw();
+    open(root, { back: () => this.close() });
+    this.tiles.get(this.at.move)!.focus({ preventScroll: true });
+    this.play();
+  }
 
-  private show() {
-    const { forms, root } = this, { sparks, experience: xp, level } = forms, places: [Place, string][] = [...forms.list.map((a): [Place, string] => [a.role, a.name]), ['heart', 'Heart']];
-    const waits = places.some(([p]) => forms.waits(p)), held = document.activeElement as HTMLElement | null, { place: was, choice: at } = held?.dataset ?? {};
-    root.querySelector('.ways')!.innerHTML = places.map(([place, name]) => {
-      const steps = forms.path(place).filter((s) => s.state !== 'later'), two = place === 'heart' ? [] : forms.known(place), button = (id: string, on: boolean, off: boolean, name: string, does = '') => `<button class="ui-item" data-place="${place}" data-choice="${id}" aria-pressed="${on}" aria-disabled="${off}"><b>${name}</b><span>${does}</span></button>`;
-      const rows = [...(two.length > 1 ? [two.map((a) => button(`put.${a.move}`, forms.list.includes(a), false, a.name, a.does)).join('')] : []), ...steps.map((s) => s.options.map((o) => button(o.id, s.taken === o.id, s.state === 'spark', o.name, o.does)).join(''))];
-      return rows.map((r, i) => `<h3 class="${steps[0]?.taken ? 'set' : ''}">${i ? '' : name}</h3><div class="ui-choices" role="group" aria-label="${name}">${r}</div>`).join('') + (forms.lit(place) ? `<h3></h3><button class="ui-item ui-small" data-place="${place}" data-back="1">Take the last spark back</button>` : '');
-    }).join('');
-    if (was) root.querySelector<HTMLElement>(`[data-place="${was}"][data-choice="${at}"]`)?.focus();
-    const words = root.querySelector('.words')!, way = root.querySelector<HTMLElement>('.way')!, time = played();
-    words.textContent = waits ? (sparks > 1 ? `${sparks} sparks to place` : sparks ? 'One spark to place' : 'A choice to make') : xp ? `Level ${level}. Beat enemies to reach the next` : `Level ${CAP}, the highest there is`;
-    words.parentElement!.classList.toggle('free', waits);
-    way.hidden = waits || !xp;
-    way.style.setProperty('--v', `${Math.round((xp ? xp.have / xp.need : 1) * 100)}%`);
-    root.querySelector('.gives')!.textContent = ['Change your choices whenever you like.', time ? `Played: ${time}.` : ''].filter(Boolean).join(' ');
-    const { fresh, offered } = forms, line = fresh ? `skill${forms.list.findIndex((a) => a.move === fresh) + 1}|New ability: ${forms.list.find((a) => a.move === fresh)!.name}` : offered ? `forms|New ability: ${offered.name}` : waits ? 'forms|A spark to place' : '';
-    if (offered && isOpen(root)) forms.tried(offered.move);
-    if (line && line !== this.line) { // one thing at a time, and the ability first
-      const [use, words] = line.split('|');
-      this.note.innerHTML = `${words} &nbsp;<span class="ui-key"><button-hint for="${use}"></button-hint></span>`;
-      this.line = line;
+  private close() { close(this.root); this.stage.leave(); }
+
+  private slot(a: AbilityInfo) { return this.slots[this.forms.list.indexOf(a)]; }
+  private use(a: AbilityInfo): Action { return this.slot(a).use; }
+
+  /** Goes from the bar to the choices: to the one that can be made now, else to what is his, else to the first. */
+  private enter() { (this.path.querySelector<HTMLElement>('.step.open .card') ?? this.path.querySelector<HTMLElement>('.card[aria-pressed=true]') ?? this.path.querySelector<HTMLElement>('.card'))?.focus(); }
+
+  /** Arrows and stick: along the bar, up or on past its end to the choices, up and down among those, and left back to the bar. False when it is none of these. */
+  private step(x: number, y: number) {
+    const at = document.activeElement as HTMLElement | null, tiles = [...this.tiles.values()], i = tiles.indexOf(at as HTMLButtonElement);
+    if (i >= 0) {
+      if (y < 0 || (x > 0 && i === tiles.length - 1)) this.enter(); else tiles[i + x]?.focus();
+      return true;
     }
-    this.note.classList.toggle('on', !!line);
+    if (x < 0 && at?.closest('.card, [data-undo]')) { this.tiles.get(this.at.move)!.focus(); return true; }
+    if (x > 0 && at?.closest('.card')) return true;
+    if (y > 0 && !this.undo.hidden && at && at === [...this.path.querySelectorAll('.card')].at(-1)) { this.undo.focus(); return true; } // Back is nearer for a controller, which goes by distance
+    return false;
+  }
+
+  /** The same key that uses an ability in a fight finds it here. */
+  private key(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const way = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.code];
+    if (way) { if (this.step(...way)) e.preventDefault(); return; }
+    if (e.repeat || /^(Enter|Space|Tab|Escape)/.test(e.code)) return;
+    const a = this.forms.list.find((o) => keys.of(this.use(o)).includes(e.code));
+    if (!a) return;
+    e.preventDefault();
+    this.tiles.get(a.move)!.focus();
+  }
+
+  private label(family: Family | null) {
+    for (const a of this.forms.list) {
+      const key = this.tiles.get(a.move)!.querySelector<HTMLElement>('.key')!, use = this.use(a), name = family && nameOf(use, family), code = keys.of(use)[0] ?? '';
+      key.classList.toggle('pad', !!name);
+      if (name) key.innerHTML = drawButton(name); else if (/^Mouse[02]$/.test(code)) key.innerHTML = mouse(code); else key.textContent = keyName(code);
+      key.hidden = !name && !code;
+    }
+  }
+
+  // --- what an ability can become
+
+  private steps(a: AbilityInfo): Step[] {
+    const { forms } = this, [shape] = forms.path(a.role), state: State = shape.state === 'spark' ? 'later' : shape.state;
+    let next = Math.max(forms.level, shape.level, forms.levelOf(a.move)); // when a spark for it can be had
+    while (next < 99 && sparksBy(next) <= sparksBy(forms.level)) next++;
+    return [{ state, says: state === 'taken' ? 'Yours. Swap any time' : state === 'open' ? 'Choose one' : `Level ${next}`, options: a.forms }];
+  }
+  private waits(a: AbilityInfo) { return this.steps(a).some((s) => s.state === 'open'); }
+  private get picked() { return Object.fromEntries(this.forms.list.flatMap((a) => { const f = this.forms.of(a.move); return f ? [[a.move, f]] : []; })) as Partial<Record<Ability, FormId>>; }
+
+  // --- looking
+
+  private look(a: AbilityInfo) {
+    if (a === this.at) { this.point(); return; }
+    this.at = a;
+    this.looked = undefined;
+    this.draw();
+    this.play();
+  }
+
+  /** The hero tries on what is pointed at, and goes back to what is his when nothing is. */
+  private point(id?: FormId) {
+    if (id === this.looked) return;
+    const was = this.looked ?? this.forms.of(this.at.move);
+    this.looked = id;
+    for (const c of this.path.querySelectorAll<HTMLElement>('.card')) c.classList.toggle('shown', c.dataset.form === id);
+    if ((id ?? this.forms.of(this.at.move)) !== was) this.play();
+  }
+
+  private play() {
+    const { at, looked } = this;
+    this.stage.show(at, { ...this.picked, ...(looked ? { [at.move]: looked } : {}) }, looked);
+  }
+
+  // --- choosing
+
+  private take(id: FormId) {
+    const { forms, at } = this, before = forms.of(at.move);
+    if (before === id) return; // it is his already; Undo is what lets go
+    if (!forms.pick(id)) { sounds.play('ui.deny'); return; }
+    this.undoing.push({ [at.move]: before });
+    this.draw();
+    this.path.querySelector<HTMLElement>(`[data-form="${id}"]`)?.classList.add('took');
+  }
+
+  private takeBack() {
+    const last = this.undoing.pop(), { forms } = this;
+    if (!last) return;
+    const [move, before] = Object.entries(last)[0] as [Ability, FormId | undefined], now = forms.of(move);
+    if (before) forms.pick(before); else if (now) forms.pick(now);
+    this.at = forms.list.find((a) => a.move === move)!;
+    this.looked = undefined;
+    this.draw();
+    this.play();
+    if (this.undo.hidden) this.tiles.get(move)!.focus();
+  }
+
+  // --- drawing
+
+  private draw() {
+    const { forms, at, path } = this, held = (document.activeElement as HTMLElement | null)?.dataset.form, n = forms.list.filter((a) => this.waits(a)).length ? forms.spare : 0;
+    this.head.classList.toggle('waits', n > 0);
+    this.head.querySelector('p')!.innerHTML = n ? `<i class="spark"></i> ${n > 1 ? `${n} choices to make` : 'A choice to make'}` : '';
+    for (const [move, t] of this.tiles) {
+      const a = forms.list.find((o) => o.move === move)!, known = forms.knows(move);
+      t.classList.toggle('later', !known);
+      t.setAttribute('aria-selected', `${a === at}`);
+      t.querySelector<HTMLElement>('.spark')!.hidden = !this.waits(a);
+      t.querySelector('.when')!.innerHTML = known ? '' : `Level<b>${forms.levelOf(move)}</b>`;
+    }
+    const { cost, wait } = this.stage.facts(at.move);
+    path.replaceChildren(el('h3', '', at.name), el('p', 'does', this.slot(at).does), el('p', 'cost', `${cost ? `${cost} energy` : 'No energy'}, ready after ${+wait.toFixed(1)} s`), ...this.steps(at).map((s) => {
+      const box = el('div', `step ${s.state}`, `<h4>${s.says}</h4>`);
+      for (const o of s.options) {
+        const c = el('button', `card${o.id === this.looked ? ' shown' : ''}`, `<b>${o.name}</b><span>${o.does}</span>`);
+        c.dataset.form = o.id;
+        c.setAttribute('aria-pressed', `${forms.has(o.id)}`);
+        c.addEventListener('focus', () => this.point(o.id));
+        c.addEventListener('pointerenter', () => this.point(o.id));
+        c.addEventListener('pointerleave', () => { if (document.activeElement !== c) this.point(); });
+        c.onclick = () => this.take(o.id);
+        box.append(c);
+      }
+      return box;
+    }));
+    if (held) path.querySelector<HTMLElement>(`[data-form="${held}"]`)?.focus({ preventScroll: true });
+    this.undo.hidden = !this.undoing.length;
+  }
+
+  /** The line during play that says something new has come: large for a moment, then a line that stays until it is dealt with. */
+  private say() {
+    const { forms, note } = this, { fresh, spare } = forms, a = forms.list.find((o) => o.move === fresh), line = a ? a.move : spare ? `grow${spare}` : ''; // one thing at a time, and the ability first
+    if (line && line !== this.line) {
+      note.innerHTML = `${a ? `<img alt="" src="${import.meta.env.BASE_URL}hud/${this.slot(a).icon}.webp">` : '<i class="spark"></i>'}<span>${a ? `New ability: ${a.name}` : 'Choose how an ability grows'}</span> <span class="ui-key"><button-hint for="${a ? this.use(a) : 'forms'}"></button-hint></span>`;
+      note.classList.remove('news');
+      void note.offsetWidth; // so that it starts over
+      note.classList.add('news');
+    }
+    this.line = line;
+    note.classList.toggle('on', !!line);
   }
 }

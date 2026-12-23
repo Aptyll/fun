@@ -195,7 +195,7 @@ export class Forms {
 
   // --- by the id of a shape alone, for tools and until the ability screen asks for steps
 
-  get spare() { return this.carried.some((a) => this.path(a.role)[0].state === 'open') ? this.sparks : 0; }
+  get spare() { return Math.min(this.sparks, this.carried.filter((a) => this.path(a.role)[0].state === 'open').length); }
   of(move: Ability) { return this.choice(move, 'shape') as FormId | undefined; }
   /** Gives an ability this shape. One it has already is let go. */
   pick(id: FormId) {
