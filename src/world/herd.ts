@@ -107,6 +107,11 @@ export class Herd {
       m.count = 0;
       return m;
     });
+    // until the first frame every copy is in place, so that code which looks through a new map finds them all (the water mirror does)
+    const [whole] = this.meshes;
+    whole.instanceMatrix.array.set(this.mats);
+    if (this.tints) whole.instanceColor!.array.set(this.tints);
+    whole.count = n;
     herds.add(this);
     this.meshes[0].addEventListener('dispose', () => herds.delete(this));
   }

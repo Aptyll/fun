@@ -19,6 +19,7 @@ export const settled = <T extends THREE.Object3D>(o: T): T => { still.add(o); re
 const unseen = new WeakSet<THREE.Object3D>();
 /** Marks still scenery that is drawn into the sun map and nowhere else. It stays invisible, so the picture never pays for it. */
 export const castOnly = <T extends THREE.Mesh>(o: T): T => { unseen.add(o); o.visible = false; o.castShadow = true; return settled(o); };
+export const isCastOnly = (o: THREE.Object3D) => unseen.has(o);
 
 interface Sheet { map: THREE.WebGLRenderTarget; dir: THREE.Vector3; at: THREE.Vector3 }
 
