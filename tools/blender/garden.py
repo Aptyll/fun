@@ -7,6 +7,9 @@ import random
 from kit import *
 
 R = random.Random(9)
+STONE = dict(dark="#6c7883", mid="#98a4a8", light="#c2cbc6", edge="#eaf0e4", cavity="#1c2436", top="#4d6b4c", crisp_top=True,
+             wear=0.8, wear_r=0.035, bump=0.5, ao_dist=0.55, cracks=0.6, rough=0.8, strokes=0.6, pits=0.6, island=0.2,
+             chips=0.4, chip_col="#b0b9b5", runs=0.5, run_col="#33463f", lichen=0.4, lichen_col="#b9c8a4")
 
 
 def courses(w, d, z0, z1, seed, row=0.5, x=0.0, y=0.0, mat="moon", per=None, bulge=0.04):
@@ -177,10 +180,7 @@ def pieces():
 
 def build():
     reset()
-    stone = dict(dark="#6c7883", mid="#98a4a8", light="#c2cbc6", edge="#eaf0e4", cavity="#1c2436", top="#4d6b4c", crisp_top=True,
-                 wear=0.8, wear_r=0.035, bump=0.5, ao_dist=0.55, cracks=0.6, rough=0.8, strokes=0.6, pits=0.6, island=0.2,
-                 chips=0.4, chip_col="#b0b9b5", runs=0.5, run_col="#33463f", lichen=0.4, lichen_col="#b9c8a4")
-    paint("moon", **stone)
+    paint("moon", **STONE)
     paint("gloom", dark="#10151f", mid="#161d2a", light="#1c2433", cavity="#0a0e16", wear=0, bump=0.1)
     paint("wood", dark="#45404a", mid="#6d666a", light="#978f88", edge="#c6beb0", cavity="#1a1a28", top="#506a4a", crisp_top=True,
           wear=0.7, wear_r=0.03, bump=0.6, ao_dist=0.3, scale=1.8, streak=(1, 1, 0.2), rough=0.9)

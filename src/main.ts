@@ -32,9 +32,10 @@ import { type Find, Props } from './props/props';
 import { read, takeTurn, write } from './game/save';
 import { found } from './props/found';
 import { Fall } from './game/fall';
-import { onSetting } from './game/settings';
+import { onSetting, set, settings } from './game/settings';
 import { Hero } from './hero/hero';
 import type { Move } from './hero/moves';
+import { buttons, keys } from './input/bindings';
 import { Desktop } from './input/desktop';
 import { GamepadSource } from './input/gamepad';
 import { Input } from './input/input';
@@ -142,7 +143,7 @@ async function start() {
   hero.place(spawn.x, spawn.z, spawn.heading);
   scene.add(hero.root);
   const healthBar = new HealthBar(hero.health, document.querySelector('#hint')!), caption = new Caption();
-  const skills = new SkillRow(hero, [{ move: 'whirl', key: 'Q' }, { move: 'leap', key: 'E' }, { move: 'wave', key: 'R' }], document.querySelector('#health')!);
+  const skills = new SkillRow(hero, [{ move: 'whirl' }, { move: 'leap' }, { move: 'wave' }], document.querySelector('#health')!);
   let home = spawn; // where the hero comes back after falling
   const fall = new Fall(fight, hero, () => {
     hero.place(home.x, home.z, home.heading);
@@ -167,32 +168,31 @@ async function start() {
   const gamepad = new GamepadSource(input);
   gamepad.rumble.listen(fight);
   input.add(gamepad);
-  input.add(new Desktop(input, canvas, camera));
+  input.add(new Desktop(input, canvas, camera, fight.fighters));
   onScreens(() => { input.paused = busy(); });
   input.on('pause', back);
   const loot = setupLoot({ A, pipe, scene, glow: fx, camera, fight, combat, hero, input, keep }), { screen } = loot;
   const preview = previewFx ? new FxPreview(A, scene, combat, fight, hero, loot.loot) : null;
   // attacks go where the device points; left alone, the hero picks what is in front. A dodge goes the way he is walking
   const strike = (m: Move | 'attack') => {
-    const at = input.spot(), way = input.aim;
+    const at = input.spot(m === 'attack' ? m : undefined), way = input.aim;
     if (at) hero.act(m, Math.atan2(at.x - hero.pos.x, at.z - hero.pos.z), Math.hypot(at.x - hero.pos.x, at.z - hero.pos.z));
     else hero.act(m, way ? Math.atan2(way.x, way.z) : undefined);
   };
   input.on('attack', () => strike('attack'));
   input.on('dodge', () => hero.act('roll'));
   fight.on('swing', ({ at }) => world.wildlife.startle(at.x, at.z, 7)); // no bird sits through a fight
-  input.on('skill1', () => strike('whirl'));
-  input.on('skill2', () => strike('leap'));
-  input.on('skill3', () => strike('wave'));
+  const SKILLS = [['skill1', 'whirl'], ['skill2', 'leap'], ['skill3', 'wave']] as const;
+  for (const [slot, move] of SKILLS) input.on(slot, () => strike(move));
   skills.follow(input);
   const quests = preview ? null : new Quests(pipe, fx, hero, fight, input, canvas, camera);
   quests?.enter(world);
-  canvas.addEventListener('pointerdown', () => { document.querySelector<HTMLElement>('#hint')!.style.opacity = '0'; });
+  canvas.addEventListener('pointerdown', () => { const hint = document.querySelector<HTMLElement>('#hint'); if (hint) hint.style.opacity = '0'; });
   const fps = document.querySelector<HTMLElement>('#fps')!;
   addEventListener('keydown', (e) => {
     if (busy()) return; // keys belong to the open screen
-    if (e.repeat) return;
-    if (e.code === 'KeyF') fps.hidden = !fps.hidden;
+    if (e.repeat || keys.use(e.code)) return; // a key the player chose does only that
+    if (e.code === 'F3') { e.preventDefault(); fps.hidden = !fps.hidden; }
     if (!query.has('debug')) return;
     if (e.code === 'KeyU') world.sky.nextHour(); // to try the light and weather
     if (e.code === 'KeyY') world.sky.nextWeather();
@@ -303,7 +303,7 @@ async function start() {
     if (!query.has('soft')) await refine(); // ?soft shows the first seconds of a visit, before full textures arrive
     Object.assign(window, {
       fun: {
-        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, loot, enemies, boss, preview, camera, sun, quality, U, tick,
+        THREE, renderer, scene, pipe, travel: (id: string) => travel(MAPS[id]).then(refine), get world() { return world; }, get props() { return props; }, hero, healthBar, skills, fall, input, quests, combat, warnings, fight, loot, enemies, boss, preview, camera, sun, quality, U, tick, mixer, sounds, keys, buttons, settings, set,
         /** Draws one frame looking at (x,z), leaving hero and effects as they are. Used by tools/fx.mjs. */
         frame(x: number, z: number, z1: number, t: number) { zoom = z1; focus.set(x, 0.8, z); tick(t); },
         /** Advances the live game by one frame, for filming: tools/film.mjs drives this instead of the clock. */
@@ -362,11 +362,11 @@ async function start() {
   let ambience: Ambience | null = null;
   mixer.onReady((ctx) => { ambience = new Ambience(ctx, mixer.out('ambience')); });
   gamepad.onPress = () => mixer.wake();
-  if (query.has('debug')) Object.assign(window, { fun: { THREE, loot, hero, fight, combat, get props() { return props; }, mixer, music, sounds, action, input, quests, get world() { return world; }, get map() { return world.map.id; } } });
+  if (query.has('debug')) Object.assign(window, { fun: { THREE, loot, hero, fight, combat, fall, warnings, boss, get props() { return props; }, mixer, music, sounds, action, input, quests, get world() { return world; }, get map() { return world.map.id; } } });
   focus.set(hero.pos.x, 0.8, hero.pos.z);
   hero.pos.y = Hero.floor(hero.pos.x, hero.pos.z);
   const hint = document.querySelector<HTMLElement>('#hint')!;
-  if (preview) hint.textContent = 'Plays by itself. Take over any time: right click attacks, 5 drops one of each rarity, WASD or click to walk.';
+  if (preview) hint.textContent = 'Plays by itself. Take over any time: click to walk or attack, 5 drops one of each rarity.';
   /** Runs once the player has control. Anything that greets a new game belongs here, not at load time. */
   const begin = () => {
     loot.loot.resume();
@@ -377,7 +377,7 @@ async function start() {
   let title: Title | null = null;
   if (preview || query.has('map') || query.has('play')) begin();
   else {
-    title = new Title(begin);
+    title = new Title(begin, input);
     hero.place(Title.hero.x, Title.hero.z, Title.hero.heading);
     focus.set(hero.pos.x, 0.8, hero.pos.z);
   }
@@ -399,6 +399,7 @@ async function start() {
     portal(held);
     input.update(hero.pos);
     if (input.isHeld('attack', 260)) strike('attack');
+    for (const [slot, move] of SKILLS) if (input.isHeld(slot, 260) && hero.ready(move)) strike(move);
     hero.update(dt, t, preview?.steer(input.move) ?? input.move, input.aim ? Math.atan2(input.aim.x, input.aim.z) : undefined);
     if (!busy()) enemies.update(held, t - waited); // nobody attacks a hero who cannot answer, as on the title screen
     music.fight(enemies.heat);

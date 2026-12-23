@@ -74,8 +74,8 @@ async function playLive() {
       await page.keyboard.down('KeyD');
       await until('Holding D did not move the hero', (x) => fun.hero.pos.x > x + 0.3, x).finally(() => page.keyboard.up('KeyD'));
     });
-    await check('1 swings the sword', async () => {
-      await page.keyboard.press('Digit1');
+    await check('F swings the sword', async () => {
+      await page.keyboard.press('KeyF');
       await until('No attack began', () => fun.hero.doing === 'slash');
     });
     const maps = await page.evaluate(() => Object.keys(places.MAPS).length);
