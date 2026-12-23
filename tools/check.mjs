@@ -1,6 +1,7 @@
 // Plays the built game in a browser and fails when something a player would notice is broken.
 // Usage: npm run build && npm run check        Pictures of every map land in shots/check/.
 //        npm run check -- rules   runs only some parts: live, maps, rules, visits.
+//        On GitHub it runs on every pull request, and once more in the merge line (tools/merge-line.mjs) with everyone who waits.
 // To cover a new feature, add a file to tools/checks/ (combat.mjs is an example). It needs no change here.
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';

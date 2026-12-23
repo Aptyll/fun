@@ -102,7 +102,7 @@ function install() {
           if (threat.w.size.shape === 'lane') aside.set(Math.cos(threat.w.heading), 0, -Math.sin(threat.w.heading)).multiplyScalar(Math.sign(aside.x * Math.cos(threat.w.heading) - aside.z * Math.sin(threat.w.heading)) || 1);
           if (threat.ring) { if (t < threat.plan.roll) return want; aside.negate(); }
           want.copy(aside.normalize());
-          if (t >= threat.plan.roll) hero.act('roll');
+          if (t >= threat.plan.roll) hero.act(hero.ready('guard') === 1 && Math.random() < P.skills ? 'guard' : 'roll');
           return want;
         }
         // mist underfoot
@@ -117,7 +117,7 @@ function install() {
         if (foe !== mark) { mark = foe; noticed = t + Math.max(0.1, normal(P.react)) * (foes.length > 1 ? 0.7 : 1.3); } // it takes a moment to turn to someone new
         if (t < noticed) return want;
         const aim = angle + normal([0, P.aim]);
-        for (const [m, close] of [['whirl', 2.4], ['leap', 6], ['wave', 7]]) if (d < close && hero.ready(m) === 1 && Math.random() < P.skills * dt) { hero.act(m, aim, d); return want; }
+        for (const [m, close] of [['whirl', 2.4], ['leap', 6], ['wave', 7], ['star', 9]]) if (d < close && hero.ready(m) === 1 && Math.random() < P.skills * dt) { hero.act(m, aim, d); return want; }
         if (d > 2.0) want.copy(to); else if (!hero.queued) hero.act('attack', aim);
         return want;
       },
@@ -151,7 +151,7 @@ function install() {
     for (const item of [...loot.gear.bag]) loot.gear.melt(item);
   }
 
-  const FORMS = ['sweep', 'unbroken', 'hearth', 'twice', 'fan', 'homing', 'charge', 'escape'];
+  const FORMS = ['sweep', 'unbroken', 'hearth', 'twice', 'fan', 'homing', 'charge', 'escape', 'mend', 'carry', 'shower', 'draw'];
   const still = new THREE.Vector3(), fresh = () => ({ seconds: 0, lost: 0, low: 1, falls: 0, dodged: 0, beaten: 0, by: {} });
   function step(want) {
     const dt = fight.pace(1 / 60);
