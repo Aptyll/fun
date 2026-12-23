@@ -155,7 +155,8 @@ async function start() {
   const enter = () => { reflect(world.map); scene.add(world.solid); fx.add(world.glow); };
   enter();
   canvas.addEventListener('webglcontextrestored', () => reflect(world.map)); // baked on the graphics card, so it goes when the card is taken away
-  void Enemies.fetch(world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
+  const beginning = still ? undefined : world.map.spawn; // pictures and tests want every enemy at once
+  void Enemies.fetch(beginning ? Enemies.close(world.map.encounters, beginning) : world.map.encounters).catch(() => {}); // download alongside the rest; a failure shows up in enemies.enter
   if (still || query.has('debug')) Object.assign(window, { places: { MAPS, layout, sun, get world() { return world; } } }); // tools/check.mjs walks the maps through this
   const A = await loadAssets(world.map.skin), combat = new CombatFx(pipe, fx), warnings = new Telegraphs(pipe, fx), fight = new Combat(combat), hero = new Hero(A, pipe, fight), { spawn } = world.map;
   hero.place(spawn.x, spawn.z, spawn.heading);
@@ -184,7 +185,7 @@ async function start() {
   const enemies = new Enemies(pipe, scene, fx, hero, fight, combat, warnings, camera);
   if (still) enemies.luck = () => 1;
   enemies.onBeaten = ({ opens }) => { if (opens) props?.unseal(opens); };
-  if (!previewFx) await enemies.enter(world.map.encounters, tier());
+  if (!previewFx) await enemies.enter(world.map.encounters, tier(), beginning);
   const boss = new BossFights({ A, pipe, scene, glow: fx, hero, fight, fx: combat, warnings, owe: (rarities, level) => loot.loot.owe(rarities.map((rarity, i) => ({ rarity, level, piece: i === rarities.indexOf('rare') /* the first rare one belongs to the map's set */ }))), opened: (id) => props?.unseal(id), warm: () => pipe.warm(scene, fx, camera) });
   // --- the ending: it follows the last fight, and waits by the great lamp for a player who left before it
   let lamp: GreatLamp | null = null, owed = false;
@@ -461,6 +462,7 @@ async function start() {
     boss,
     bossEvents,
     combat,
+    enemies,
     fall,
     fight,
     hero,
@@ -564,7 +566,7 @@ async function start() {
   };
   await pipe.warm(scene, fx, camera);
   if (!preview) caption.arrive(world.map.name);
-  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void refine().finally(() => quality.settling(false)).then(() => { void loadAtlas(); return prefetch(after(world.map).skin); }); });
+  requestAnimationFrame((n) => { last = n; loop(n); loading.lift(); quality.settling(true); void enemies.follow().then(async (more) => { if (more) await pipe.warm(scene, fx, camera); }); void refine().finally(() => quality.settling(false)).then(() => { void loadAtlas(); return prefetch(after(world.map).skin); }); });
 }
 
 start().catch((e) => {

@@ -54,6 +54,7 @@ export interface Spot { kind: Kind; x: number; z: number; /** Stronger, with a p
 
 const APART = 0.42; // seconds between two blows, long enough to dodge one and see the next
 const FORGET = 21; // metres from the fight at which enemies give up the chase
+const CLOSE = 20; // metres from where the hero starts: these fights must stand before the game begins
 const REST = 240; // seconds until a beaten fight fills again, once the hero is far away
 const PACK = 4; // from so many enemies on, a fight may bring forth an elite that is not planned
 const CHANCE = { first: 0.3, again: 0.65 }; // of that, on the first visit and when the place has filled again
@@ -64,6 +65,9 @@ interface Fight { plan: Encounter; level: number; /** Its level on the first vis
 /** All enemies of the current map: places them, wakes them in waves and shares out turns to attack. */
 export class Enemies {
   private fights: Fight[] = [];
+  /** Fights further off, whose models still have to come. See `follow`. */
+  private waiting: { plan: Encounter; level: number }[] = [];
+  private shown = true;
   private models: Partial<Record<Kind, Model>> = {};
   private all: Enemy[] = [];
   private standing: Enemy[] = [];
@@ -103,21 +107,43 @@ export class Enemies {
     return Object.fromEntries(await Promise.all(kinds.map(async (k) => [k, await loadModel(k)] as const)));
   }
 
-  /** Loads and places the enemies of a map. Call after the world is built, since props decide where they can walk. */
-  async enter(plans: Encounter[] = [], extra = 0) {
+  /** The fights a hero who starts at `from` can reach at once. The kinds that only stand further off are downloaded during play, so the game begins sooner. */
+  static close(plans: Encounter[] = [], from: { x: number; z: number }) { return plans.filter((p) => Math.hypot(p.at[0] - from.x, p.at[1] - from.z) < CLOSE); }
+
+  /** Loads and places the enemies of a map. Call after the world is built, since props decide where they can walk. With `from`, call `follow` once the game runs. */
+  async enter(plans: Encounter[] = [], extra = 0, from?: { x: number; z: number }) {
     this.clear();
-    this.models = { ...this.models, ...(await Enemies.fetch(plans)) };
-    this.fights = plans.map((plan) => this.fill(plan, (plan.level ?? 1) + extra));
+    this.models = { ...this.models, ...(await Enemies.fetch(from ? Enemies.close(plans, from) : plans)) };
+    for (const plan of plans) {
+      const level = (plan.level ?? 1) + extra;
+      if (plan.waves.flat().every((s) => this.models[s.kind])) this.fights.push(this.fill(plan, level)); else this.waiting.push({ plan, level });
+    }
+  }
+
+  /** Brings the fights `enter` left out. True when there were any, and they are placed. */
+  async follow() {
+    const { waiting } = this;
+    if (!waiting.length) return false;
+    for (let pause = 4; ; pause = Math.min(60, pause * 2)) {
+      const models = await Enemies.fetch(waiting.map((w) => w.plan)).catch(() => null); // a lost connection: try again later
+      if (this.waiting !== waiting) return false; // the hero has gone to another map
+      if (models) { this.models = { ...this.models, ...models }; break; }
+      await new Promise((done) => setTimeout(done, pause * 1000));
+    }
+    this.waiting = [];
+    for (const { plan, level } of waiting) this.fights.push(this.fill(plan, level));
+    this.show(this.shown);
+    return true;
   }
 
   /** Scenes hide everyone for a while. */
-  show(on: boolean) { for (const e of this.all) e.body.root.visible = on; }
+  show(on: boolean) { this.shown = on; for (const e of this.all) e.body.root.visible = on; }
 
   clear() {
     for (const p of this.powers) p.dispose();
     for (const e of this.all) e.dispose();
     this.powers = []; this.light.clear(); this.names.clear();
-    this.due = []; this.all = []; this.standing = []; this.fights = [];
+    this.due = []; this.all = []; this.standing = []; this.fights = []; this.waiting = [];
     this.hazards.clear();
     this.heat = 0; this.lastTurn = -1e9;
     forget();

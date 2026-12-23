@@ -40,7 +40,7 @@ const browser = await chromium.launch({ channel: process.env.CHECK_BROWSER, args
 /** A page on its own copy of the server, with everything that went wrong in it collected in `errors`. */
 async function open(query, size) {
   const errors = [], sent = [];
-  const server = await serve(0, (path, status, bytes) => { sent.push({ path, bytes }); if (status === 404 && path !== '/favicon.ico') errors.push(`missing file ${path}`); });
+  const server = await serve(0, (path, status, bytes) => { sent.push({ path, bytes, at: Date.now() }); if (status === 404 && path !== '/favicon.ico') errors.push(`missing file ${path}`); });
   const page = await (await browser.newContext({ viewport: size })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(m.text().slice(0, 800)); });
@@ -59,8 +59,9 @@ async function playLive() {
   if (up) {
     // small shadows double the frame rate of software drawing; the maps part still draws them at full size
     await page.evaluate(() => { const { shadow } = places.sun; shadow.mapSize.set(256, 256); shadow.map?.dispose(); shadow.map = null; });
-    await check('download before play', () => {
-      const total = sent.reduce((n, s) => n + s.bytes, 0) / MB, largest = [...sent].sort((a, b) => b.bytes - a.bytes).slice(0, 3).map((s) => `${s.path.split('/').pop()} ${(s.bytes / MB).toFixed(1)}`).join(', ');
+    await check('download before play', async () => {
+      const lifted = await page.evaluate(() => performance.timeOrigin + performance.getEntriesByName('play')[0].startTime), before = sent.filter((s) => s.at <= lifted); // from then on it downloads during play
+      const total = before.reduce((n, s) => n + s.bytes, 0) / MB, largest = [...before].sort((a, b) => b.bytes - a.bytes).slice(0, 3).map((s) => `${s.path.split('/').pop()} ${(s.bytes / MB).toFixed(1)}`).join(', ');
       must(total <= LIMITS.firstVisit, `${total.toFixed(1)} MB, over the ${LIMITS.firstVisit} MB limit. Largest: ${largest}`);
       return `${total.toFixed(1)} of ${LIMITS.firstVisit} MB; largest: ${largest}`;
     });
@@ -76,6 +77,10 @@ async function playLive() {
       await page.waitForTimeout(1000); // nothing skips in the first moment
       for (let i = 0; i < 12 && await page.evaluate(() => fun.stage.on); i++) { await page.keyboard.press('Space'); await page.waitForTimeout(1500); }
       await until('The opening went on after pressing Space again and again', () => !fun.stage.on && !fun.input.paused, null, 20000);
+    });
+    await check('fights further off arrive during play', async () => {
+      await until('Some fights are still missing', () => !fun.enemies.waiting.length && fun.enemies.fights.length === places.world.map.encounters.length);
+      return page.evaluate(() => `${fun.enemies.fights.length} fights, ${fun.enemies.all.length} enemies`);
     });
     await check('D walks the hero to the right', async () => {
       const x = await page.evaluate(() => fun.hero.pos.x);
