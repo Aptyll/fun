@@ -1,4 +1,4 @@
-import { OPENING, PLACES } from '../story/lines';
+import { PLACES } from '../story/lines';
 import { busy } from './screens';
 
 const CSS = `
@@ -15,6 +15,8 @@ if (!new URLSearchParams(location.search).has('story')) {
 const shown = new Set(seen);
 /** Whether the hero has been to another place before, in this visit or an earlier one. */
 export const travelled = () => Object.keys(PLACES).some((p) => shown.has(p));
+/** The arrival line of a place, named by its map, has been shown: the hero was there. */
+export const visited = (place: string) => shown.has(place);
 
 /** Story lines low on the screen, one after another, while play goes on. Each group is shown once ever. */
 export class Caption {
@@ -31,9 +33,8 @@ export class Caption {
     document.body.append(this.view);
   }
 
-  /** Call with the map's name when the hero arrives, including at the start. */
+  /** Call with the map's name when the hero arrives. */
   arrive(map: string) {
-    this.once('opening', OPENING);
     if (PLACES[map]) this.once(map, [PLACES[map]]);
   }
 

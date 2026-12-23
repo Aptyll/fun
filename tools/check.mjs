@@ -69,6 +69,12 @@ async function playLive() {
       must(!left, `The "${left}" screen was still open after pressing Enter ${pages} times`);
       return `${pages} presses`;
     });
+    await check('two key presses skip the opening', async () => {
+      await until('No opening scene began', () => fun.stage.on && fun.input.paused, null, 20000);
+      await page.waitForTimeout(1000); // nothing skips in the first moment
+      for (let i = 0; i < 12 && await page.evaluate(() => fun.stage.on); i++) { await page.keyboard.press('Space'); await page.waitForTimeout(1500); }
+      await until('The opening went on after pressing Space again and again', () => !fun.stage.on && !fun.input.paused, null, 20000);
+    });
     await check('D walks the hero to the right', async () => {
       const x = await page.evaluate(() => fun.hero.pos.x);
       await page.keyboard.down('KeyD');
@@ -90,8 +96,10 @@ async function playLive() {
       await page.evaluate(() => { fun.quests.log.of('road').found.push(0); });
     });
     const early = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('music/first_light')).length);
-    if (maps > 1) await check('standing on the teleporter travels', async () => {
+    if (maps > 1) await check('the teleporter opens the map, and Enter travels', async () => {
       const from = await page.evaluate(() => { const [x, z] = places.layout.TELEPORTER; fun.hero.place(x, z, 0); places.world.charge = 0.9; return places.world.map.id; });
+      await until('The travel map did not open', () => document.querySelector('[data-screen="atlas"]')?.contains(document.activeElement));
+      await page.keyboard.press('Enter'); // the place it suggests
       await until('The hero stayed on the same map', (id) => places.world.map.id !== id && document.querySelector('#veil').classList.contains('gone'), from, 90000);
       return `${from} to ${await page.evaluate(() => places.world.map.id)}`;
     });

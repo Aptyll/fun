@@ -1,10 +1,10 @@
 import type { Encounter } from '../../enemies/enemies';
 import { PLAZA } from './plan';
 
-/** Fights along the road west, each asking a little more: one ambusher, a pack, one machine, both together, then waves in the plaza. */
+/** Fights along the road west, each asking a little more: one ambusher, a pack in two waves, one machine, both together, then waves in the plaza. */
 export const ENCOUNTERS: Encounter[] = [
   { at: [-9.4, 2.6], wake: 6.2, waves: [[{ kind: 'rustling', x: -9.8, z: 1.2 }]] },
-  { at: [-17.4, 5], wake: 7.5, waves: [[{ kind: 'rustling', x: -18.6, z: 2.6 }, { kind: 'rustling', x: -20.2, z: 6.4 }, { kind: 'rustling', x: -16.6, z: 7.6 }]] },
+  { at: [-17.4, 5], wake: 7.5, waves: [[{ kind: 'rustling', x: -18.6, z: 2.6 }, { kind: 'rustling', x: -20.2, z: 6.4 }, { kind: 'rustling', x: -16.6, z: 7.6 }], [{ kind: 'rustling', x: -22.6, z: 3.8 }, { kind: 'rustling', x: -13.8, z: 7.2 }]] },
   // side paths
   { at: [-4, 15.6], wake: 8, waves: [[{ kind: 'scrapjaw', x: -0.4, z: 16 }]] },
   { at: [-20, -12.6], wake: 7.5, level: 2, waves: [[{ kind: 'rustling', x: -20.6, z: -10.8 }, { kind: 'rustling', x: -18.2, z: -14.6 }], [{ kind: 'scrapjaw', x: -16.4, z: -12.2 }, { kind: 'rustling', x: -23.4, z: -13.8 }]] },
