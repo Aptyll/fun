@@ -49,6 +49,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Something that wavers without repeating soon, -1 to 1. */
 const drift = (t: number, k = 0) => sin(t * 0.73 + k) * 0.5 + sin(t * 1.31 + k * 2.3) * 0.3 + sin(t * 2.17 + k * 0.7) * 0.2;
 const spot = new THREE.Vector3(), here = new THREE.Vector3(), local = new THREE.Vector3(), tilt = new THREE.Matrix4(), lean = new THREE.Euler();
+const UP = new THREE.Vector3(0, 1, 0);
 const pA = new THREE.Vector3(), pB = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), sA = new THREE.Vector3(), sB = new THREE.Vector3();
 /** Moves `m` towards `to`, `k` from 0 to 1. */
 function blend(m: THREE.Matrix4, to: THREE.Matrix4, k: number) {
@@ -58,10 +59,10 @@ function blend(m: THREE.Matrix4, to: THREE.Matrix4, k: number) {
 /** Down on one knee with both arms wide. */
 const OPEN: Omit<Key, 't'> = { armL: [0.62, -0.18, 0.62], armR: [0.62, -0.18, 0.62], wristL: [-0.3, 0, 0], wristR: [-0.3, 0, 0], elbow: [0.3, 0.3], spine: [0.10, 0, 0] };
 const NEAR = 14, FAR = 30; // metres from whoever watches: beyond the first they are posed every other frame, beyond the second not at all
-const ON_FACE: Place[] = ['mouth', 'eye', 'brow'];
+const ON_FACE: Place[] = ['mouth', 'eye', 'brow', 'ear'];
 
-/** How something is carried: between both hands, hanging from the right one, under the left arm, or pointing straight ahead from both hands. */
-export type Carry = 'both' | 'hang' | 'under' | 'along';
+/** How something is carried: between both hands, hanging from the right one, under the left arm, pointing straight ahead from both hands, or standing on the ground with both hands at its stick. */
+export type Carry = 'both' | 'hang' | 'under' | 'along' | 'broom';
 
 interface Playing { move: Move; name: Gesture; t: number }
 /** A gesture under way. `done` resolves when it is over, and at once if another one takes its place. */
@@ -92,10 +93,10 @@ export class Villager {
   private way: { x: number; z: number }[] = [];
   private running = false; private led = false;
   private want: number;
-  /** How far each foot is from under the body, forward, in leg lengths; `home` runs from 0 to 1 while it steps back there. */
-  private feet = { footL: { z: 0, from: 0, down: true, home: 1 }, footR: { z: 0, from: 0, down: true, home: 1 } };
+  /** How far each foot is from under the body, forward, in leg lengths; `since` is the moment of the stride it left the ground, `home` runs from 0 to 1 while it steps back. */
+  private feet = { footL: { z: 0, from: 0, since: 0, down: true, home: 1 }, footR: { z: 0, from: 0, since: 0, down: true, home: 1 } };
   private lastX = NaN; private lastZ = 0;
-  private v = 0; private phase = 0; private stir = 0; private lastTurn = 0;
+  private v = 0; private phase = 0; private stir = 0; private gait = 0; private lastTurn = 0; private still = true;
   // doing
   private seat = 0.3; // metres: how high what they sit on is
   private stance: Stance = 'stand'; private wasStance: Stance = 'stand'; private settled = 1;
@@ -352,11 +353,12 @@ export class Villager {
     const depth = b.data.height * 0.15;
     const at: Record<Place, () => [number, number, number]> = {
       mouth: () => b.spot(`mouth${n}`, s * p * 0.25, -p * 1.05, p * 0.75, side),
-      eye: () => b.spot(`eye${n}`, s * p * 0.30, -p * 1.15, r + p * 0.55, side),
+      eye: () => b.spot(`eye${n}`, s * p * 0.30, -p * 0.55, r + p * 0.55, side),
       brow: () => b.spot(`brow${n}`, s * p * 0.5, -p * 0.4, r + p * 0.6, side),
+      ear: () => b.spot('head', s * b.joints.eyeL.rest.x * 2.3, b.joints.eyeL.rest.y - b.joints.head.rest.y - p * 0.8, p * 0.4, side),
       heart: () => b.spot('chest', s * p * 1.1, (b.joints.armL.rest.y - chest) * 0.35, depth + p * 0.5, side),
       belly: () => b.spot('spine', s * p * 1.6, 0, depth * 1.2 + p * 0.5, side),
-      lap: () => b.spot('hips', s * b.joints.thighL.rest.x * 1.1, p * 1.1, b.leg * 0.55, side),
+      lap: () => b.spot('hips', s * b.joints.thighL.rest.x * 1.1, p * 1.1, max(b.leg * 0.55, b.belly * 0.85 + p * 0.5), side),
       hip: () => b.spot('hips', s * (b.joints.thighL.rest.x + depth * 0.75), arm * 0.12, 0.02, side),
     };
     const v = at[place]();
@@ -411,6 +413,7 @@ export class Villager {
 
     const sat = this.stance === 'sit' ? into : this.wasStance === 'sit' ? 1 - into : 0;
     if (sat > 0) this.settle(p, sat);
+    for (const [low, w] of [[this.wasStance, 1 - into], [this.stance, into]] as const) if (w > 0 && (low === 'kneel' || low === 'kneelboth')) this.kneel(p, w, low === 'kneelboth');
 
     this.walk(p, dt);
 
@@ -466,7 +469,7 @@ export class Villager {
     f.jaw = max(F.jaw * (1 - this.talk * 0.6), this.talk * this.jaw * 0.85);
 
     this.root.updateWorldMatrix(true, false);
-    b.solve(p, f, this.root.matrixWorld);
+    b.solve(p, f, this.root.matrixWorld, dt);
     for (const x of this.things) {
       // the bone is already in the world; what hangs on it is a child of the root like the skin
       const { o, bone, at: off } = x;
@@ -506,8 +509,27 @@ export class Villager {
       const x = (local.x + here.x) / 2;
       return out.makeRotationX(clamp((local.y - here.y) * 1.5, -0.3, 0.3)).setPosition(x, (local.y + here.y) / 2 + palm * 0.2, local.z);
     }
+    if (how === 'broom') { // its straw where the line through both hands meets the ground
+      grip(handR, local); grip(handL, here).sub(local).normalize();
+      if (here.y < 0.8) here.multiplyScalar(0.6 / max(0.01, hypot(here.x, here.z))).setY(0.8); // never flatter than this
+      tilt.makeTranslation(local.x - (here.x * local.y) / here.y, 0, local.z - (here.z * local.y) / here.y);
+      return out.makeRotationFromQuaternion(qA.setFromUnitVectors(UP, here)).premultiply(tilt);
+    }
     grip(handL, local).add(grip(handR, here)).multiplyScalar(0.5);
     return out.makeRotationFromEuler(lean.set(chest.q.x * 0.6, 0, 0)).setPosition(local.x, local.y, local.z + palm * 0.4);
+  }
+
+  /** Knees and toes on the ground, not in it: how high hips and ankles are then depends on the body. */
+  private kneel(p: Pose, w: number, both: boolean) {
+    const b = this.body!, L = b.leg, thigh = L - b.shin, { footL, thighL, hips } = b.joints, tuck = 1.15;
+    const ankle = b.toe * sin(tuck) + footL.rest.y * cos(tuck), back = sqrt(max(0, b.shin ** 2 - (ankle - b.knee) ** 2));
+    p.hip[1] = mix(p.hip[1], (b.knee + thigh * 0.99 - thighL.rest.y) / L, w);
+    p.hip[2] = mix(p.hip[2], both ? -0.05 : 0.02, w);
+    for (const part of both ? (['footL', 'footR'] as const) : (['footR'] as const)) {
+      p[part][1] = mix(p[part][1], (ankle - footL.rest.y) / L, w);
+      p[part][2] = mix(p[part][2], (hips.rest.z - footL.rest.z - back) / L + 0.02, w);
+      p[part][3] = mix(p[part][3], tuck, w);
+    }
   }
 
   /** Hips on the seat, whatever its height; feet that don't reach the ground from there hang, and swing a little. */
@@ -515,20 +537,26 @@ export class Villager {
     const b = this.body!, L = b.leg, hips = b.joints.hips.rest.y, bottom = b.data.height * 0.055, over = Math.max(0, this.seat - b.shin * 1.05) / L;
     p.hip[1] = mix(p.hip[1], (this.seat + bottom - hips) / L, w);
     const loose = min(1, over * 6);
+    const edge = (w * loose * max(0, 0.24 - (L - b.shin))) / L; // whoever has short legs sits further forward, so that they hang over it
     if (this.m.skirt) { p.footL[2] = mix(p.footL[2], 0.40, w); p.footR[2] = mix(p.footR[2], 0.36, w); }
     p.footL[1] = mix(p.footL[1], over, w); p.footR[1] = mix(p.footR[1], over, w);
-    p.footL[2] += loose * w * 0.16 * sin(this.t * 3.1); p.footR[2] += loose * w * 0.16 * sin(this.t * 3.1 + 2.6);
+    p.hip[2] += edge;
+    p.footL[2] += edge + loose * w * 0.16 * sin(this.t * 3.1); p.footR[2] += edge + loose * w * 0.16 * sin(this.t * 3.1 + 2.6);
     p.footL[3] = mix(p.footL[3], 0.25 * loose, w); p.footR[3] = mix(p.footR[3], 0.25 * loose, w);
   }
 
   /** Legs, hips and swinging arms. A planted foot goes back exactly as far as the body went forward, so feet never slide, not even while braking. */
   private walk(p: Pose, dt: number) {
-    const b = this.body!, { m, v } = this, L = b.leg, pace = v / sqrt(9.8 * L), run = soft((pace - 0.75) / 0.5), w = soft(v / 0.45), stir = this.stir;
+    const b = this.body!, { m, v } = this, L = b.leg, pace = v / sqrt(9.8 * L), run = soft((pace - 0.75) / 0.5), stir = this.stir;
     const moved = this.lastX === this.lastX ? hypot(this.pos.x - this.lastX, this.pos.z - this.lastZ) : 0, gone = moved < 0.8 ? moved : 0, feet = this.feet;
     this.lastX = this.pos.x; this.lastZ = this.pos.z;
+    const w = (this.gait = dt ? damp(this.gait, soft(v / 0.45), 14, dt) : soft(v / 0.45)); // the body gets into its walk, however fast it sets off
     if (w < 0.01 && stir < 0.01 && gone === 0 && !feet.footL.z && !feet.footR.z) return;
-    // a foot stays down no longer than the leg can reach
-    const stride = L * (1.0 + 1.75 * min(pace, 1.6)) * m.stride, duty = min(mix(0.62, 0.36, run), (mix(2, 1.05, run) * L) / stride), half = (stride * duty) / 2 / L;
+    // a foot lands no further ahead than the leg can reach, or it would hang in the air first: short legs take more steps instead
+    // setting off, one foot leaves the ground first and the other carries: never both, and never from the middle of a step
+    if (gone > 0 && this.still && !feet.footL.z && !feet.footR.z && stir < 0.05) this.phase = 0.62;
+    this.still = gone === 0;
+    const stride = L * min((1.0 + 1.75 * min(pace, 1.6)) * m.stride, mix(1.48, 3.4, run)), duty = min(mix(0.62, 0.36, run), (mix(0.94, 1.05, run) * L) / stride), half = (stride * duty) / 2 / L;
     this.phase += gone > 0 || w > 0.01 ? gone / stride : dt * 1.7 * stir;
     const a = this.phase * TAU, roll = sin(a - 0.5), kid = 0.20 / max(L, 0.25);
     for (const [part, off] of [['footL', 0], ['footR', 0.5]] as const) {
@@ -540,8 +568,8 @@ export class Villager {
         f.down = true; f.z -= gone / L;
         pitch = mix(-0.24, -0.08, run) * (1 - soft(k / 0.2)) + mix(0.55, 0.85, run) * soft((k - 0.55) / 0.45);
       } else {
-        const s = (q - duty) / (1 - duty);
-        if (f.down) { f.down = false; f.from = f.z; }
+        if (f.down) { f.down = false; f.from = f.z; f.since = q; }
+        const s = clamp((q - f.since) / (1 - f.since), 0, 1);
         // swings through, reaches a little too far, and is already going back when it lands
         const back = -min((2 * half * (1 - duty)) / duty, 1.6 * half);
         if (gone > 0) f.z = f.from * (2 * s ** 3 - 3 * s * s + 1) + half * (3 * s * s - 2 * s ** 3) + back * (2 * s ** 3 - 3 * s * s + s);
@@ -561,7 +589,7 @@ export class Villager {
     }
     const bob = cos(a * 2 - mix(0.2, 1.4, run)), swing = cos(a);
     p.hip[0] = mix(p.hip[0], roll * (0.03 + m.sway * 0.9), max(w, stir * 0.6));
-    p.hip[1] = mix(p.hip[1], -0.05 + m.bounce * (mix(0.022, 0.07, run) * -bob) - 0.05 * run, w);
+    p.hip[1] = mix(p.hip[1], mix(-0.042, -0.10, run) - mix(0.028, 0.07 * m.bounce, run) * bob - 0.006 * m.bounce * (1 - run) * bob, w); // walking, the leg that carries is almost straight as the body passes over it
     p.hipR[0] = mix(p.hipR[0], 0.02 + 0.10 * run, w); p.hipR[1] += -0.14 * swing * w; p.hipR[2] = mix(p.hipR[2], -roll * m.sway * 0.8, max(w, stir * 0.6));
     p.spine[0] += w * (0.03 + 0.12 * run); p.spine[1] += 0.24 * swing * w; p.spine[2] += w * roll * m.sway * 0.35;
     p.head[0] -= w * 0.10 * run; p.head[1] -= 0.10 * swing * w; p.head[2] += w * roll * m.sway * 0.4;
@@ -570,7 +598,7 @@ export class Villager {
     for (const [part, s] of [['armL', 1], ['armR', -1]] as const) {
       const o = p[part], c = -swing * s, held = m.hands?.[part] ? 0.35 : 1;
       o[0] = mix(o[0], mix(0.26, 0.24, run), w * held);
-      o[1] = mix(o[1], mix(-0.90, -0.52, run) + abs(c) * 0.05 + max(0, c) * 0.14 * run, w * held);
+      o[1] = mix(o[1], mix(-0.95, -0.52, run) + abs(c) * mix(0.02, 0.05, run) + max(0, c) * mix(0.07, 0.14, run), w * held);
       o[2] = mix(o[2], mix(0.08, 0.22, run) + c * mix(0.26, 0.44, run) + kid * 0.02, w * held);
       p[part === 'armL' ? 'wristL' : 'wristR'][0] -= w * held * 0.15;
     }

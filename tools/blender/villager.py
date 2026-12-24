@@ -234,6 +234,7 @@ class Villager:
         if "--grey" in sys.argv:
             return self
         body = group("body", self.still)
+        unweb(body)
         parts = [body] + [group(n, obs) for n, obs in self.apart.items() if obs]
         print(self.name, sum(len(p.vertices) - 2 for o in parts for p in o.data.polygons), "tris", len(body.data.vertices), "verts")
         if prev:
@@ -270,6 +271,23 @@ class Villager:
         self.write()
         bake(self.name, parts, res, spp=8, emissive=False, draft=draft, attributes=True, settle=back, closer=self.closer)
         smaller_relief(os.path.join(kit.OUT, self.name + ".glb"), res * 3 // 4)
+
+
+def unweb(body):
+    """Trouser legs that touch are one skin once they are smoothed together, and it would stretch between them at every step. This cuts them apart."""
+    names, sides = [g.name for g in body.vertex_groups], []
+    for v in body.data.vertices:
+        share = {"L": 0.0, "R": 0.0}
+        for g in v.groups:
+            if names[g.group][:-1] in ("thigh", "shin", "foot"):
+                share[names[g.group][-1]] += g.weight
+        sides.append(next((n for n, w in share.items() if w > 0.65), ""))
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if {"L", "R"} <= {sides[v.index] for v in f.verts}], context="FACES_ONLY")
+    bm.to_mesh(body.data)
+    bm.free()
 
 
 def smaller_relief(path, wide):

@@ -65,7 +65,7 @@ export function theRoadHome(here: Here): Errand {
   world.lit.forEach((l, i) => { if (i === own) return; const on = all || before.found.includes(i); l.value = on ? 1.6 : 1; world.flame[i].value = on ? 1 : 0.06; });
   if (lit) return { folk: [], update() {}, dispose() {} }; // he has gone home, to the square
 
-  const barnaby = new Folk(BARNABY, -4.4, -2.2, 0.6), way = new THREE.Vector3();
+  const barnaby = new Folk(BARNABY, -4.4, -2.2, 1.3), way = new THREE.Vector3();
   if (before.step >= 2) barnaby.flame = 1;
   const { memory } = talk, story = barnabySays(hasWick), hail = caller(here, barnaby, CALLS.barnaby, () => memory.has('barnaby.met'));
 

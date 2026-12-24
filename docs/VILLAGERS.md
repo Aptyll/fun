@@ -43,7 +43,7 @@ nell.update(dt, hero.pos);        // every frame; scenes leave the hero out
 | `be('stand' \| 'sit' \| 'kneel', seat)` | The body. `seat` is its height in metres; a child's feet hang and swing |
 | `work(name)` | The hands, for as long as it takes, also while walking or sitting: `WORKS` in `poses.ts`. `onStrike` hears each blow or stitch |
 | `embrace(other)`, `release()` | Face to face, `Villager.closeness(a, b)` apart. The taller kneels to a child and opens both arms; from up to 3 m away the smaller one comes the last steps alone |
-| `carry(await thing('duck'), 'under' \| 'both' \| 'hang')`, `drop(object)` | Something carried, upright whatever the hands do: a duck, a lantern, a basket from `things.ts`. Called again it moves to the new place without a jump |
+| `carry(await thing('duck'), 'under' \| 'both' \| 'hang')`, `drop(object)` | Something carried, upright whatever the hands do: a duck, a lantern, a basket from `things.ts`. A `letter`, `broom`, `bowl` and `cord` are made in code there and cost no download; `'broom'` is a hold of its own. Called again it moves to the new place without a jump |
 | `new Pair(first, second, await thing('rib'))` | Two people with something long between them, from `pair.ts`. Send the first; the second follows in the same steps |
 | `hold(object, joint, at)` | Something fixed to one joint |
 | `aside` | Where they look while a talk makes them sad |
@@ -81,4 +81,5 @@ What people hold upright, such as lanterns and crooks, is in `lights.py`. The tr
 - Skin is never one colour: nose, cheeks, ears and knuckles are redder, the eye sockets darker.
 - A scarf in the colour of its wearer's skin looks like bare skin from the play camera.
 - `Villager` finds the face by itself (`likeness`), so talk windows need no numbers.
-- `tools/checks/villagers.mjs` checks that they walk without sliding, arrive, and can do every gesture.
+- `tools/checks/villagers.mjs` checks that they walk without sliding, arrive, and can do every gesture; that they walk upright, kneel on the ground, and no elbow snaps round.
+- `src/villagers/body.ts` measures each model when it loads (toes, knees, belly) and keeps poses out of it: a kneeling toe rests on the ground, and hands go round a belly. So write a pose for a slim person and look at Moss.
