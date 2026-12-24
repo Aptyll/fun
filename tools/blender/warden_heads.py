@@ -9,7 +9,7 @@ import warden as W
 
 SIZE, MID = 0.262, np.array((0, 0.018, 1.958))  # head height, and where the line of the eyes lies in the body
 EX, EY, ER = 0.134, -0.300, 0.060  # the left eye: how far out, how deep, how big
-UP, LOW, WIDE, SLANT = 13.5, 14.5, 51.0, 3.5
+UP, LOW, WIDE, SLANT = 15.0, 14.5, 51.0, 3.5
 
 
 def plane(n, p):
@@ -48,7 +48,7 @@ MOUTH, MW = -0.292, 0.130
 
 
 def seam(x):
-    return MOUTH + 0.003 * np.minimum(np.abs(x) / MW, 1.2) ** 2 - 0.005 * np.exp(-(x / 0.018) ** 2)
+    return MOUTH + 0.0085 * np.minimum(np.abs(x) / MW, 1.2) ** 2 - 0.005 * np.exp(-(x / 0.018) ** 2)
 
 
 def face_field():
@@ -206,7 +206,7 @@ def hair(under=False):
     def mass(p):  # combed back: grooves run from the brow over the crown, each with one hard side
         x, y, z = p[:, 0], p[:, 1], p[:, 2]
         top = np.clip((z - 0.20 + 0.25 * np.clip(y, 0, 1)) / 0.12, 0, 1) * np.clip((0.27 - np.abs(x)) / 0.08, 0, 1)
-        thick = 0.028 + top * (0.050 + 0.030 * np.exp(-((y + 0.22) / 0.14) ** 2))
+        thick = 0.028 + top * (0.066 + 0.036 * np.exp(-((y + 0.22) / 0.14) ** 2))
         root = S2(np.clip(-hairline(p) / 0.17, 0, 1)) ** 0.8
         thick = 0.004 + (thick - 0.004) * root
         a = np.arctan2(x + (0.03 + 0.16 * np.clip(y, -0.4, 0.4)) * top, z + 0.10)
@@ -216,9 +216,10 @@ def hair(under=False):
         fine = np.where(t2 < 0.65, t2 / 0.65, (1 - t2) / 0.35) - 0.5
         d = skull(p) - thick - groove * (0.006 + 0.036 * top) * (0.35 + 0.65 * root) - fine * 0.003
         return smax(0.006, d, (hairline(p) - 0.020 * (groove + 0.2) * top) * 0.8)
-    out = [clay(lambda p: np.maximum(mass(p), -(skull(p) + 0.035)), (-0.42, -0.54, -0.44), (0.42, 0.56, 0.62), 0.0095, "hair", 4200, smooth=1)]
     if under:  # pressed flat by the hood
         out = [clay(lambda p: smax(0.010, smax(0.010, skull(p) - 0.022, hairline(p) * 0.8), -(skull(p) + 0.03)), (-0.42, -0.54, -0.44), (0.42, 0.56, 0.62), 0.012, "hair", 1500, smooth=2)]
+    else:
+        out = [clay(lambda p: np.maximum(mass(p), -(skull(p) + 0.035)), (-0.42, -0.54, -0.44), (0.42, 0.56, 0.62), 0.0095, "hair", 4200, smooth=1)]
     # longer blades over the mass give it an outline: they rise from the brow and end sharp behind the crown
     f = lambda p: skull(p) - 0.045 * np.clip((p[:, 2] - 0.10) / 0.2, 0, 1)
     for i, (u, y0, long, wide) in enumerate(((-0.42, -0.27, 0.92, 0.062), (0.02, -0.25, 0.98, 0.066), (0.46, -0.27, 0.90, 0.060), (-0.20, 0.02, 0.76, 0.052), (0.26, 0.04, 0.74, 0.050)) if not under else ()):
@@ -231,9 +232,11 @@ def hair(under=False):
             h = -0.030 + 0.058 * math.sin(math.pi * min(1, 0.02 + t) ** 0.9) + 0.075 * max(0, t - 0.70)
             pts.append(tuple(on_head(f, a, c, h)))
         out.append(lock(pts, wide, 0.015, "hair", (0, 0.05, 0.05), sub=3, sides=6, root=0.35, belly=0.40))
+    if not under:  # one lock out of line
+        out.append(lock([(0.055, -0.335, 0.350), (0.105, -0.425, 0.385), (0.158, -0.462, 0.330), (0.190, -0.448, 0.245), (0.200, -0.405, 0.165)], 0.034, 0.014, "hair", (0, -0.1, 0.1), sub=4, sides=6, root=0.6, belly=0.35))
     for s in (1, -1):  # brows, low and straight
         d = face_only()
-        P = [(0.044, 0.074), (0.090, 0.086), (0.140, 0.096), (0.190, 0.095), (0.234, 0.074)]
+        P = [(0.046, 0.086), (0.090, 0.093), (0.140, 0.096), (0.190, 0.095), (0.234, 0.074)]
         pts = [tuple(on_head(d, (s * x, -0.7, z), (s * x * 0.9, 0.1, z), 0.003)) for x, z in P]
         out.append(lock(pts, 0.0150, 0.0075, "brow", (0, 0.1, 0.05), sub=3, sides=6, root=0.75, belly=0.35))
     return [put(o) for o in out]
@@ -251,7 +254,7 @@ def face_only():
 def mats():
     L = lambda x, y, z: tuple(MID + np.array((x, y, z)) * SIZE)
     R = lambda *r: tuple(np.array(r) * SIZE)
-    blush = [(L(s * 0.19, -0.33, -0.12), R(0.12, 0.14, 0.11), "#c0604a", 0.45) for s in (1, -1)] + [(L(0, -0.49, -0.15), R(0.07, 0.10, 0.07), "#c0604a", 0.40), (L(0, -0.40, -0.293), R(0.115, 0.07, 0.036), "#a5524c", 0.72),
+    blush = [(L(s * 0.19, -0.33, -0.12), R(0.12, 0.14, 0.11), "#c0604a", 0.45) for s in (1, -1)] + [(L(0, -0.49, -0.15), R(0.07, 0.10, 0.07), "#c0604a", 0.40), (L(0, -0.40, -0.298), R(0.115, 0.07, 0.031), "#a5524c", 0.72),
              (L(0, -0.36, -0.42), R(0.24, 0.20, 0.15), "#8b6a68", 0.30)] + [(L(s * EX, -0.36, 0.0), R(0.115, 0.10, 0.070), "#7a4038", 0.42) for s in (1, -1)]
     oil("skin", "#8a4f45", "#c58a6c", "#e9bd96", edge="#f3cfa8", deep="#53252a", rough=0.78, cuts=(0.42, 0.70), brush=0.13, size=2.4, soft=0.10, wear=0.12, wear_r=0.003, ao_dist=0.022, ao=0.65, bump=0.02, tint=blush, key=(-0.42, -0.58, 0.70))
     oil("hair", "#2a1217", "#4d2220", "#86402a", edge="#b8683a", deep="#16090d", rough=0.88, cuts=(0.46, 0.76), brush=0.24, size=2.2, grain=(2, 0.6, 2), wear=0.55, wear_r=0.003, ao_dist=0.03, bump=0.05)

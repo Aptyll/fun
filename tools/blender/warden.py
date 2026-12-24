@@ -43,11 +43,11 @@ def at(z, th, grow=0.0):
 
 
 def mats():
-    oil("steel", "#39415a", "#66718f", "#a3aecb", edge="#e6ecfb", deep="#171523", rough=0.46, metal=0.50, cuts=(0.40, 0.74), brush=0.20, size=1.2, wear=0.85, wear_r=0.0035, soft=0.06, ao_dist=0.05, rise=(0.0, 2.1, 0.22))
+    oil("steel", "#39415a", "#66718f", "#a3aecb", edge="#e6ecfb", deep="#171523", rough=0.46, metal=0.50, cuts=(0.40, 0.74), brush=0.20, size=1.2, wear=0.85, wear_r=0.0035, soft=0.06, ao_dist=0.05, rise=(0.0, 1.9, 0.38))
     oil("dark", "#262a3c", "#3d4560", "#667193", edge="#aab5d4", deep="#12111b", rough=0.52, metal=0.45, cuts=(0.42, 0.78), brush=0.20, size=1.2, wear=0.8, wear_r=0.003, soft=0.06, ao_dist=0.05)
     oil("suit", "#2b2431", "#43394a", "#62566a", edge="#83768c", deep="#15101a", rough=0.86, cuts=(0.42, 0.76), brush=0.30, size=1.4, wear=0.25, bump=0.10, soft=0.10)
     oil("leather", "#38252a", "#5a3d3d", "#85604f", edge="#b48c6c", deep="#180e13", rough=0.80, cuts=(0.40, 0.74), brush=0.30, size=1.6, wear=0.6, wear_r=0.004, bump=0.10)
-    oil("crimson", "#4e0d1d", "#7f1a28", "#a82c30", edge="#cf5a45", deep="#2a0815", rough=0.92, cuts=(0.42, 0.74), brush=0.28, size=0.9, grain=(1.5, 1.5, 0.45), wear=0.45, wear_r=0.006, soft=0.12, ao_dist=0.12, rise=(0.35, 1.9, 0.22))
+    oil("crimson", "#4e0d1d", "#7f1a28", "#a82c30", edge="#cf5a45", deep="#2a0815", rough=0.92, cuts=(0.42, 0.74), brush=0.28, size=0.9, grain=(1.5, 1.5, 0.45), wear=0.45, wear_r=0.006, soft=0.12, ao_dist=0.12, rise=(0.35, 1.8, 0.42))
     oil("lining", "#2c1224", "#4a1f35", "#6d3044", edge="#8b4454", deep="#170a14", rough=0.94, cuts=(0.42, 0.78), brush=0.25, size=0.9, grain=(1.5, 1.5, 0.45), wear=0.2, soft=0.12, ao_dist=0.12)
     oil("gold", "#7a4b24", "#bd8640", "#ecc472", edge="#fff0c4", deep="#33171a", rough=0.42, metal=0.70, cuts=(0.38, 0.72), brush=0.2, size=2, wear=0.7, wear_r=0.003, ao_dist=0.03)
     oil("ember", "#ff8a26", "#ffa840", "#ffd384", deep="#ff7a1c", rough=0.6, brush=0, wear=0, ao=0, emit="#ff9a30")
@@ -100,7 +100,7 @@ def suit():
         fs.append(limb((x * 0.040, 0.034, 1.815), (x * 0.165, 0.022, 1.742), 0.040, 0.044))
     for n in "LR":
         a, e, h = AT["arm" + n], AT["fore" + n], AT["hand" + n]
-        fs.append(blend(0.03, limb(a, a.lerp(e, 0.45), 0.072, 0.066), limb(a.lerp(e, 0.4), e, 0.066, 0.049), limb(e, e.lerp(h, 0.30), 0.050, 0.056), limb(e.lerp(h, 0.30), h, 0.056, 0.032)))
+        fs.append(blend(0.03, limb(a, a.lerp(e, 0.45), 0.072, 0.066), limb(a.lerp(e, 0.4), e, 0.066, 0.049), limb(e, e.lerp(h, 0.30), 0.048, 0.049), limb(e.lerp(h, 0.30), h, 0.049, 0.030)))
     f = blend(0.045, *fs)
     # folds only where cloth really gathers: waist and elbow
     f = ripple(f, 0.0035, lambda p: np.sin(p[:, 2] * 210 + 9 * np.abs(p[:, 0])) * np.exp(-((np.abs(p[:, 0]) - 0.42) / 0.035) ** 2))
@@ -155,10 +155,8 @@ def breast():
     c = (0, 0.05, 1.53)
     out = [forged(P, "steel", 0.010, 0.0022, 1, 1, c, 16)]
     out += rimmed(P, "TB", 0.0032, "gold", c)
-    # light runs from the collar down both sides of the keel and meets at its foot
-    for s in (0, 1):
-        m = lambda u: 1 - u if s else u
-        out += inlay(P, [(m(0.330), 0.13), (m(0.372), 0.50), (m(0.452), 0.80)], 0.0075, away=c, taper=1)
+    # the one light he carries: down the keel of the breastplate
+    out += inlay(P, [(0.5, 0.10), (0.5, 0.50), (0.5, 0.93)], 0.0080, away=c, taper=1)
     # raised second plate over the heart line, a shade darker
     # back: one spine, two blades
     tb = [92, 116, 142, 166, 180, 194, 218, 244, 268]
@@ -203,23 +201,22 @@ def pauldron(s):
     n = "L" if s > 0 else "R"
     c = np.array(AT["pad" + n]) * np.array((s, 1, 1))
 
-    def folded(R, bulge, k):
+    def folded(R, bulge, k, crest=()):
         P = []
         for r, e in R:  # r: ridge (x, z); e: front rim (x, y, z)
             m = np.array(((r[0] * 0.5 + e[0] * 0.5), e[1] * 0.56, (r[1] * 0.54 + e[2] * 0.46))) + np.array((0.35, 0, 1)) * bulge * abs(e[1]) / 0.12
             row = [e, m, (r[0], 0.0, r[1]), m * (1, -1, 1), np.array(e) * (1, -1, 1)]
             P.append([(np.array(q) + (0, 0.012, 0) - c) * k + c for q in row])
         P = np.array(P)
-        return smooth(P if s > 0 else flip(P), 4, 3, (2,))
+        return smooth(P if s > 0 else flip(P), 4, 3, (2,), crest)
     a = (s * 0.20, 0.012, 1.62)
     own = lambda w: (lambda q: {"pad" + n: 1 - w, "arm" + n: w})
     if s > 0:
-        P = folded([((0.150, 1.782), (0.150, -0.092, 1.742)), ((0.225, 1.796), (0.225, -0.106, 1.728)), ((0.288, 1.760), (0.280, -0.096, 1.696)), ((0.318, 1.690), (0.308, -0.070, 1.650)), ((0.326, 1.628), (0.322, -0.036, 1.622))], 0.012, 1.0)
+        P = folded([((0.150, 1.776), (0.150, -0.092, 1.736)), ((0.225, 1.782), (0.225, -0.104, 1.718)), ((0.284, 1.738), (0.276, -0.094, 1.684)), ((0.314, 1.672), (0.308, -0.070, 1.650)), ((0.326, 1.628), (0.322, -0.036, 1.622))], 0.012, 1.0)
         return skin([forged(P, "dark", 0.008, 0.0022, 1, 1, a, 16)] + rimmed(P, "LRB", 0.0028, "gold", a), own(0.15), ORDER)
-    P = folded([((0.126, 1.842), (0.132, -0.094, 1.782)), ((0.158, 1.820), (0.154, -0.130, 1.750)), ((0.232, 1.838), (0.232, -0.150, 1.728)), ((0.318, 1.822), (0.312, -0.132, 1.690)), ((0.388, 1.752), (0.366, -0.082, 1.652)), ((0.418, 1.640), (0.412, -0.006, 1.634))], 0.014, 1.0)
+    P = folded([((0.126, 1.842), (0.132, -0.094, 1.782)), ((0.158, 1.820), (0.154, -0.130, 1.750)), ((0.232, 1.846), (0.232, -0.150, 1.728)), ((0.338, 1.886), (0.316, -0.130, 1.690)), ((0.398, 1.770), (0.370, -0.082, 1.652)), ((0.418, 1.640), (0.412, -0.006, 1.634))], 0.014, 1.09, (3,))
     top = [forged(P, "steel", 0.011, 0.0028, 1, 1, a, 16)] + rimmed(P, "LRTB", 0.0036, "gold", a)
-    for u, w in ((0.30, 0.38), (0.70, 0.62)):
-        top += inlay(P, [(u, 0.42), (w, 0.90)], 0.0080, away=a, taper=1)
+    top.append(tube(on(P, walk([(0.06, 0.6), (0.94, 0.6)], 0.04), 0.0, away=a), 0.0034, "gold", 5, subdiv=1))  # its crest
     skin(top, own(0.10), ORDER)
     low = folded([((0.300, 1.700), (0.292, -0.108, 1.650)), ((0.366, 1.668), (0.338, -0.100, 1.612)), ((0.398, 1.600), (0.372, -0.066, 1.560)), ((0.412, 1.520), (0.408, -0.006, 1.515))], 0.010, 1.0)
     b = AT["arm" + n].lerp(AT["fore" + n], 0.3)
@@ -235,7 +232,6 @@ def vambrace(s):
     m = E.lerp(W, 0.5)
     G = smooth(G, 5, 3, (2,))
     out = [forged(G, "steel", 0.008, 0.0022, 1, 1, m, 16)] + rimmed(G, "TB", 0.0028, "gold", m)
-    out += inlay(G, [(0.385, 0.20), (0.385, 0.62), (0.45, 0.88)], 0.0070, away=m, taper=1)
     U = wrap(E, W, [(0.16, 0.062), (0.58, 0.056), (0.92, 0.041)], [100, 140, 180, 220, 260], o)
     out += [forged(smooth(U, 3, 3), "dark", 0.006, 0.0018, 1, 1, m, 16)]
     C = wrap(E, W, [(0.86, 0.046), (1.00, 0.050)], [-180, -135, -90, -45, 0, 45, 90, 135, 180], o)  # flared cuff
@@ -252,7 +248,6 @@ def leg(s):
     G = wrap(T, K, [(0.18, 0.103), (0.42, 0.102), (0.66, 0.090), (0.86, 0.074)], [-82, -42, 0, 42, 82], (s * 0.55, -1, 0), {0: (0.13, -0.05, -0.002), 1: (0.04, 0, 0), 2: (-0.03, 0.04, 0.012), 3: (0.02, 0, 0), 4: (0.08, -0.05, -0.002)})
     G = smooth(G, 5, 3, (2,))
     p = [forged(G, "steel", 0.008, 0.0022, 1, 1, m, 16)] + rimmed(G, "B", 0.0028, "gold", m)
-    p += inlay(G, [(0.40, 0.42), (0.40, 0.72), (0.46, 0.92)], 0.0070, away=m, taper=1)
     out += skin(p, "thigh" + n, ORDER)
     # knee: a small pointed cop with a wing outside
     k0, k1 = K + Vector((0, 0.004, 0.10)), K + Vector((0, 0.004, -0.10))
@@ -265,7 +260,6 @@ def leg(s):
     G = wrap(K, F, [(0.15, 0.066), (0.34, 0.066), (0.66, 0.052), (0.90, 0.048)], [-104, -56, 0, 56, 104], (0, -1, 0), {2: (-0.03, 0.05, 0.016)})
     G = smooth(G, 5, 3, (2,))
     p = [forged(G, "steel", 0.008, 0.0022, 1, 1, m, 16)] + rimmed(G, "TB", 0.0028, "gold", m)
-    p += inlay(G, [(0.36 if s > 0 else 0.64, 0.14), (0.36 if s > 0 else 0.64, 0.60), (0.44 if s > 0 else 0.56, 0.90)], 0.0070, away=m, taper=1)
     B = wrap(K, F, [(0.12, 0.062), (0.30, 0.082), (0.62, 0.058), (0.90, 0.044)], [98, 138, 180, 222, 262], (0, -1, 0))
     p += [forged(smooth(B, 4, 3), "dark", 0.007, 0.002, 1, 1, m, 16)]
     out += skin(p, "shin" + n, ORDER)
@@ -312,8 +306,8 @@ def belt():
 # ------------------------------------------------------------------ cloth
 
 # how the cape lies in front, over his left arm and down his back: along the cloth, out from the neck, height
-FRONT = [(0.00, 0.108, 1.768), (0.07, 0.146, 1.712), (0.16, 0.178, 1.628), (0.26, 0.186, 1.530), (0.40, 0.176, 1.390), (1.50, 0.176, 0.290)]
-SIDE = [(0.00, 0.104, 1.806), (0.10, 0.204, 1.818), (0.19, 0.292, 1.796), (0.25, 0.334, 1.748), (0.34, 0.358, 1.662), (0.55, 0.392, 1.455), (1.50, 0.42, 0.500)]
+FRONT = [(0.00, 0.108, 1.768), (0.07, 0.154, 1.712), (0.16, 0.196, 1.628), (0.26, 0.208, 1.530), (0.40, 0.196, 1.390), (1.50, 0.176, 0.290)]
+SIDE = [(0.00, 0.104, 1.806), (0.10, 0.200, 1.804), (0.19, 0.288, 1.764), (0.25, 0.328, 1.712), (0.34, 0.352, 1.628), (0.55, 0.388, 1.424), (1.50, 0.42, 0.500)]
 BACK = [(0.00, 0.100, 1.800), (0.08, 0.144, 1.734), (0.20, 0.166, 1.616), (0.50, 0.158, 1.316), (0.80, 0.196, 1.018), (1.50, 0.330, 0.330)]
 LONG = 1.50
 
@@ -330,19 +324,20 @@ def cape_rest(u, v):
     wide = 1 + 0.25 * abs(s) * (1 - side)
     x, y = r * s * wide, 0.018 - r * c
     if c < 0:  # behind him it gathers and drifts to the left
-        x += -c * 0.10 * v ** 1.5
+        k = min(1.0, v / 0.30)
+        x += (-c) ** 0.7 * (0.19 * k * k * (3 - 2 * k) + 0.05 * v)  # drawn over to the left, clear of his waist
     return Vector((x, y, z))
 
 
 def cape():
     def cut(u):  # short across the breast, to the elbow over the arm, then one long sweep to the left heel, rising again to the right hip
-        return float(np.interp(u, [0, 0.10, 0.22, 0.36, 0.47, 0.55, 0.70, 0.76, 0.86, 1.0], [0.045, 0.110, 0.190, 0.270, 0.335, 0.420, 0.880, 1.0, 0.800, 0.46]))
+        return float(np.interp(u, [0, 0.10, 0.22, 0.36, 0.47, 0.55, 0.70, 0.76, 0.86, 1.0], [0.045, 0.110, 0.190, 0.270, 0.335, 0.430, 0.900, 1.0, 0.740, 0.36]))
 
     def fold(u, v):  # few, long, with one hard side
         w = max(0.0, 1 - u / 0.42)
-        q = (u * 6.4 - 8 * v * w * w * (3 - 2 * w) + 0.16 * math.sin(v * 2.2) + 0.3) % 1.0  # over the breast they run out from the clasp
+        q = (u * 5.6 - 8 * v * w * w * (3 - 2 * w) + 0.16 * math.sin(v * 2.2) + 0.3) % 1.0  # over the breast they run out from the clasp
         k = min(1.0, max(0.0, (v - 0.02) / 0.22)) * min(1, u / 0.10) * min(1, (1 - u) / 0.06)
-        return 0.034 * k * ((q / 0.74 if q < 0.74 else (1 - q) / 0.26) - 0.35)
+        return 0.050 * k * ((q / 0.84 if q < 0.84 else (1 - q) / 0.16) - 0.35)
     ob, info = sheet(cape_rest, 13, 12, cut, 0.010, "lining", "gold", "crimson", 104, 22, side=0.008, edge=0.012, fold=fold)
     CLOTH["cape"] = dict(bone="chest", **info)
     # the cord it hangs from, and the clasp on his right
@@ -440,7 +435,7 @@ def build(head="face"):
 
 def rig_data():
     g = lambda p: [round(p[0], 4), round(p[2], 4), round(-p[1], 4)]
-    return dict(grip=GRIP, eyes=[g(e) for e in EYES], bones=[dict(name=k, parent=p, at=g(AT[k] - (AT[p] if p else Vector()))) for k, (p, _) in RIG.items()],
+    return dict(grip=GRIP, breast=1.20, face=True, eyes=[g(e) for e in EYES], bones=[dict(name=k, parent=p, at=g(AT[k] - (AT[p] if p else Vector()))) for k, (p, _) in RIG.items()],
                 cloth={k: dict(c, rest=[x for p in c["rest"] for x in g(p)]) for k, c in CLOTH.items()})
 
 

@@ -89,6 +89,7 @@ export class Hero implements Fighter {
   private trail: SwordTrail;
   private fire: SpiritFire;
   private eyes: Eyes;
+  private face = false; // a human face instead of darkness
 
   private phase = 0;
   private turn = 0;
@@ -151,6 +152,7 @@ export class Hero implements Fighter {
     this.struck = struckFlash(A.hero.mat);
     this.stats.watch(() => this.health.resize(this.stats.now.health));
     this.rig = new Rig(A.rig, SCALE);
+    this.face = !!A.rig.face;
     this.feet = new Feet([this.rig.joints.footL.rest, this.rig.joints.footR.rest], SCALE);
     const skinned = (src: THREE.BufferGeometry, mat: THREE.Material) => {
       const g = new THREE.BufferGeometry();
@@ -683,9 +685,9 @@ export class Hero implements Fighter {
     const heat = Math.min(1, this.alert * 0.65 + this.swing * 0.6), p = new THREE.Vector3(), drift = this.vel.clone().multiplyScalar(0.25), hot = this.alert;
     const { fire, rig } = this;
     const lids = this.lids * (this.staged ? 1 : Math.max(blink(t), hot)); // no blinking in a fight, and in a scene only when it says so
-    this.eyes.set(lids, this.gaze.x, this.gaze.y, this.gentle, this.gentle && Math.asin(THREE.MathUtils.clamp(-p.setFromMatrixColumn(rig.joints.head.bone.matrixWorld, 2).normalize().y, 0, 1)));
+    if (!this.face) this.eyes.set(lids, this.gaze.x, this.gaze.y, this.gentle, this.gentle && Math.asin(THREE.MathUtils.clamp(-p.setFromMatrixColumn(rig.joints.head.bone.matrixWorld, 2).normalize().y, 0, 1)));
     for (const i of [0, 1]) { const e = this.eyes.at(i, p); fire.setEye(i, rig.point('head', p, e.x, e.y, e.z)); }
-    fire.update(heat, this.life, lids);
+    fire.update(heat, this.life * (this.face ? 0.12 : 1), lids);
     U.uLife.value = this.life;
     fire.shed(0, (4 + 44 * hot) * this.life, dt, t, rig.point('head', p, 0, 0.2, 0.05), 0.17, drift);
     fire.shed(1, 24 * hot, dt, t, rig.point('padL', p, 0.05, 0.12, 0), 0.13, drift);

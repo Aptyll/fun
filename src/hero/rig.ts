@@ -6,6 +6,10 @@ export interface RigData {
   grip: number;
   /** How far a long robe stands out from the middle of the legs. Left out: no robe. */
   robe?: number;
+  /** How high the poses in moves.ts think the breast is. A taller body holds its hands a little higher than that. Left out: where this body's own is. */
+  breast?: number;
+  /** Eyes in a human face: they lie under real lids, and shine only faintly. */
+  face?: boolean;
   eyes: [number, number, number][];
   bones: { name: string; parent: string | null; at: [number, number, number] }[];
   cloth: Record<string, { bone: string; cols: number; rows: number; rest: number[] }>;
@@ -47,6 +51,7 @@ export class Rig {
   private tail: { p: THREE.Vector3; prev: THREE.Vector3; len: number }[] = [];
   private grip: number;
   private order: Joint[] = [];
+  private from = V(); // where the breast is in the poses' own measure
 
   constructor(data: RigData, public scale: number) {
     this.grip = data.grip;
@@ -58,6 +63,8 @@ export class Rig {
       bone.matrixAutoUpdate = bone.matrixWorldAutoUpdate = false;
       this.order.push((this.joints[name] = { at: V(...at), rest, pos: rest.clone(), q: new THREE.Quaternion(), bone }));
     }
+    this.from.copy(this.joints.chest.rest);
+    this.from.y = data.breast ?? this.from.y;
     this.skeleton = new THREE.Skeleton(this.order.map((j) => j.bone), this.order.map((j) => new THREE.Matrix4().makeTranslation(-j.rest.x, -j.rest.y, -j.rest.z)));
   }
 
@@ -120,7 +127,7 @@ export class Rig {
     this.place('neck', 'chest', chest.q.clone().slerp(look, 0.4));
     const head = this.place('head', 'neck', look);
     // --- sword
-    const toChest = (o: number, out: THREE.Vector3) => read(p, o === AT.grip ? 'grip' : 'free', out).sub(chest.rest).applyQuaternion(chest.q).add(chest.pos);
+    const toChest = (o: number, out: THREE.Vector3) => read(p, o === AT.grip ? 'grip' : 'free', out).sub(this.from).applyQuaternion(chest.q).add(chest.pos);
     const grip = toChest(AT.grip, V()), blade = read(p, 'blade', V()).normalize().applyQuaternion(chest.q), flat = read(p, 'flat', V()).applyQuaternion(chest.q);
     if (FULL) {
       const most = max(0.05, min(1, (grip.y - 0.04) / FULL)), y = max(-most, min(most, blade.y));
