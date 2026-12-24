@@ -9,7 +9,7 @@ import warden as W
 
 SIZE, MID = 0.262, np.array((0, 0.018, 1.958))  # head height, and where the line of the eyes lies in the body
 EX, EY, ER = 0.134, -0.300, 0.060  # the left eye: how far out, how deep, how big
-UP, LOW, WIDE, SLANT = 15.0, 14.5, 51.0, 3.5
+UP, LOW, WIDE, SLANT = 15.0, 14.5, 51.0, 6.5
 
 
 def plane(n, p):
@@ -236,7 +236,7 @@ def hair(under=False):
         out.append(lock([(0.055, -0.335, 0.350), (0.105, -0.425, 0.385), (0.158, -0.462, 0.330), (0.190, -0.448, 0.245), (0.200, -0.405, 0.165)], 0.034, 0.014, "hair", (0, -0.1, 0.1), sub=4, sides=6, root=0.6, belly=0.35))
     for s in (1, -1):  # brows, low and straight
         d = face_only()
-        P = [(0.046, 0.086), (0.090, 0.093), (0.140, 0.096), (0.190, 0.095), (0.234, 0.074)]
+        P = [(0.046, 0.082), (0.090, 0.095), (0.140, 0.107), (0.190, 0.108), (0.236, 0.088)]
         pts = [tuple(on_head(d, (s * x, -0.7, z), (s * x * 0.9, 0.1, z), 0.003)) for x, z in P]
         out.append(lock(pts, 0.0150, 0.0075, "brow", (0, 0.1, 0.05), sub=3, sides=6, root=0.75, belly=0.35))
     return [put(o) for o in out]
@@ -254,17 +254,17 @@ def face_only():
 def mats():
     L = lambda x, y, z: tuple(MID + np.array((x, y, z)) * SIZE)
     R = lambda *r: tuple(np.array(r) * SIZE)
-    blush = [(L(s * 0.19, -0.33, -0.12), R(0.12, 0.14, 0.11), "#c0604a", 0.45) for s in (1, -1)] + [(L(0, -0.49, -0.15), R(0.07, 0.10, 0.07), "#c0604a", 0.40), (L(0, -0.40, -0.298), R(0.115, 0.07, 0.031), "#a5524c", 0.72),
-             (L(0, -0.36, -0.42), R(0.24, 0.20, 0.15), "#8b6a68", 0.30)] + [(L(s * EX, -0.36, 0.0), R(0.115, 0.10, 0.070), "#7a4038", 0.42) for s in (1, -1)]
-    oil("skin", "#8a4f45", "#c58a6c", "#e9bd96", edge="#f3cfa8", deep="#53252a", rough=0.78, cuts=(0.42, 0.70), brush=0.13, size=2.4, soft=0.10, wear=0.12, wear_r=0.003, ao_dist=0.022, ao=0.65, bump=0.02, tint=blush, key=(-0.42, -0.58, 0.70))
+    blush = [(L(s * 0.19, -0.33, -0.12), R(0.12, 0.14, 0.11), "#c0604a", 0.45) for s in (1, -1)] + [(L(0, -0.49, -0.15), R(0.07, 0.10, 0.07), "#c0604a", 0.40), (L(0, -0.40, -0.298), R(0.120, 0.07, 0.027), "#a5524c", 0.55),
+             (L(0, -0.36, -0.42), R(0.24, 0.20, 0.15), "#9a6a58", 0.12)] + [(L(s * EX, -0.36, 0.0), R(0.115, 0.10, 0.070), "#7a4038", 0.42) for s in (1, -1)]
+    oil("skin", "#a86a58", "#c98f71", "#e6b992", edge="#f0cba4", deep="#74403a", rough=0.82, cuts=(0.36, 0.68), brush=0.10, size=2.4, soft=0.18, wear=0.12, wear_r=0.003, ao_dist=0.022, ao=0.65, bump=0.02, tint=blush, key=(-0.42, -0.58, 0.70))
     oil("hair", "#2a1217", "#4d2220", "#86402a", edge="#b8683a", deep="#16090d", rough=0.88, cuts=(0.46, 0.76), brush=0.24, size=2.2, grain=(2, 0.6, 2), wear=0.55, wear_r=0.003, ao_dist=0.03, bump=0.05)
     oil("brow", "#24110f", "#3a1c18", "#55291f", deep="#1c0c0c", rough=0.8, brush=0.2, size=3, wear=0, ao=0.3)
     oil("white", "#b9a6a0", "#d5c8bf", "#e6dcd2", deep="#5a3a3c", rough=0.45, brush=0.03, size=3, wear=0, ao_dist=0.012, ao=0.8)
     oil("iris", "#b8701e", "#dc962e", "#f8c65a", deep="#6a3412", rough=0.35, brush=0.10, size=8, wear=0, ao_dist=0.008, ao=0.7, emit="#5a3208")
     oil("limbus", "#3a1c12", "#4a2614", "#5a3018", rough=0.4, brush=0, wear=0, ao=0)
     oil("pupil", "#0e0709", "#120a0c", "#180e10", rough=0.3, brush=0, wear=0, ao=0)
-    night = [(L(0, -0.30, 0.22), R(0.55, 0.60, 0.46), "#3a1c22", 0.80)]  # what the hood's shade leaves of it: mouth and chin
-    oil("shaded", "#6a3a36", "#a06c56", "#cf9f7c", edge="#dcae88", deep="#3a181d", rough=0.8, cuts=(0.42, 0.70), brush=0.13, size=2.4, soft=0.10, wear=0.1, wear_r=0.003, ao_dist=0.022, ao=0.65, bump=0.02, tint=blush + night, key=(-0.42, -0.58, 0.70))
+    night = [(L(0, -0.30, 0.22), R(0.55, 0.60, 0.46), "#4a262a", 0.70)]  # what the hood's shade leaves of it: mouth and chin
+    oil("shaded", "#8a5648", "#ad7760", "#cf9f7c", edge="#dcae88", deep="#532b2a", rough=0.82, cuts=(0.36, 0.68), brush=0.10, size=2.4, soft=0.18, wear=0.1, wear_r=0.003, ao_dist=0.022, ao=0.65, bump=0.02, tint=blush + night, key=(-0.42, -0.58, 0.70))
 
 
 def scarf():

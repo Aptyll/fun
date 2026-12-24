@@ -43,7 +43,7 @@ def at(z, th, grow=0.0):
 
 
 def mats():
-    oil("steel", "#39415a", "#66718f", "#a3aecb", edge="#e6ecfb", deep="#171523", rough=0.46, metal=0.50, cuts=(0.40, 0.74), brush=0.20, size=1.2, wear=0.85, wear_r=0.0035, soft=0.06, ao_dist=0.05, rise=(0.0, 1.9, 0.38))
+    oil("steel", "#343c54", "#5b6682", "#8b96b3", edge="#c4cde3", deep="#171523", rough=0.46, metal=0.50, cuts=(0.40, 0.74), brush=0.20, size=1.2, wear=0.85, wear_r=0.0035, soft=0.06, ao_dist=0.05, rise=(0.0, 1.9, 0.38))
     oil("dark", "#262a3c", "#3d4560", "#667193", edge="#aab5d4", deep="#12111b", rough=0.52, metal=0.45, cuts=(0.42, 0.78), brush=0.20, size=1.2, wear=0.8, wear_r=0.003, soft=0.06, ao_dist=0.05)
     oil("suit", "#2b2431", "#43394a", "#62566a", edge="#83768c", deep="#15101a", rough=0.86, cuts=(0.42, 0.76), brush=0.30, size=1.4, wear=0.25, bump=0.10, soft=0.10)
     oil("leather", "#38252a", "#5a3d3d", "#85604f", edge="#b48c6c", deep="#180e13", rough=0.80, cuts=(0.40, 0.74), brush=0.30, size=1.6, wear=0.6, wear_r=0.004, bump=0.10)
@@ -97,7 +97,7 @@ def suit():
     """A close dark suit of quilted leather: neck, trunk and arms in one."""
     fs = [column(TORSO), limb((-0.15, 0.014, 1.705), (0.15, 0.014, 1.705), 0.060, 0.060)]
     for x in (1, -1):  # the muscle that rises from shoulder to neck
-        fs.append(limb((x * 0.040, 0.034, 1.815), (x * 0.165, 0.022, 1.742), 0.040, 0.044))
+        fs.append(limb((x * 0.034, 0.034, 1.795), (x * 0.165, 0.022, 1.740), 0.030, 0.042))
     for n in "LR":
         a, e, h = AT["arm" + n], AT["fore" + n], AT["hand" + n]
         fs.append(blend(0.03, limb(a, a.lerp(e, 0.45), 0.072, 0.066), limb(a.lerp(e, 0.4), e, 0.066, 0.049), limb(e, e.lerp(h, 0.30), 0.048, 0.049), limb(e.lerp(h, 0.30), h, 0.049, 0.030)))
@@ -290,7 +290,7 @@ def belt():
     skin(out, "hips", ORDER)
     for s in (1, -1):  # hip plates, long and pointed, over the outside of the thigh
         G = []
-        for z, half, g in ((1.150, 26, 0.022), (1.085, 26, 0.030), (1.020, 19, 0.040), (0.955, 6, 0.044)):
+        for z, half, g in ((1.150, 26, 0.026), (1.085, 26, 0.045), (1.020, 19, 0.058), (0.955, 6, 0.060)):
             G.append([at(max(z, 1.06), 64 + half * c, g + (0.012 if c == 0 else 0)) * np.array((1, 1, 0)) + np.array((0, 0, z - (0.020 if c == 0 else 0) * (z < 1.0) - (0.006 * abs(c)))) for c in (-1, -0.5, 0, 0.5, 1)])
         G = np.array(G)
         if s < 0:
@@ -440,8 +440,9 @@ def rig_data():
 
 
 if __name__ == "__main__":
+    import warden as W  # the same module the heads write their eyes into, not this second copy of it
     draft, _ = args()
     head = next((a.split("=")[1] for a in sys.argv if a.startswith("--head=")), "face")
-    o = build(head)
-    bake("warden-" + head, o, 2048, spp=10, emissive=True, margin=0.002, draft=draft, attributes=True, closer={"skin": 2.2, "hair": 1.3, "iris": 2.0})
-    json.dump(rig_data(), open(os.path.join(OUT, f"warden-{head}.json"), "w"))
+    o = W.build(head)
+    bake("warden-" + head, o, 2048, spp=10, emissive=True, margin=0.002, draft=draft, attributes=True, closer={"skin": 2.2, "shaded": 2.2, "hair": 1.3, "iris": 2.0})
+    json.dump(W.rig_data(), open(os.path.join(OUT, f"warden-{head}.json"), "w"))

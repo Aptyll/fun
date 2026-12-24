@@ -1,5 +1,5 @@
 // Contact sheets of the hero's animations: one row of frames per move, saved to shots/moves-<name>.jpg.
-// Usage: node tools/moves.mjs [--cell=360] [--zoom=0.2] [--low=25] [--h=1.2] [--studio] [--class=sage] [--wear=cloak-rare,mail-rare] [--blade=cleaver-rare] [name ...]   (needs playwright and a running `npm run dev`)
+// Usage: node tools/moves.mjs [--cell=360] [--zoom=0.2] [--low=25] [--h=1.2] [--studio] [--class=sage] [--hero=warden-face] [--wear=cloak-rare,mail-rare] [--blade=cleaver-rare] [name ...]   (needs playwright and a running `npm run dev`)
 import { flags, names, openBrowser, openGame, savePicture } from './lib/game.mjs';
 
 const span = (a, b, n) => Array.from({ length: n }, (_, i) => +(a + ((b - a) * i) / (n - 1)).toFixed(3));
@@ -43,7 +43,7 @@ const SETS = {
 };
 const cell = +(flags.cell ?? 360), out = flags.out ?? 'shots';
 const browser = await openBrowser();
-const page = await openGame(browser, `still${flags.class ? `&class=${flags.class}` : ''}`, { width: cell, height: cell });
+const page = await openGame(browser, `still${flags.class ? `&class=${flags.class}` : ''}${flags.hero ? `&hero=${flags.hero}` : ''}`, { width: cell, height: cell });
 await page.evaluate(() => window.fun.hero.forms.fill({ earned: 1e9 })); // knows every ability
 if ('studio' in flags) await page.evaluate(() => { // bare floor, for judging poses quickly
   const { scene, hero, THREE } = window.fun;
