@@ -133,6 +133,12 @@ def done(bm, mat, bevel, lines=(), crease=9):
             e.smooth = False
     bm.to_mesh(me)
     bm.free()
+    # how high each point lies within its own form (1 bottom, 2 top; 0 means "not told"), so the brush can lighten every plane toward its top
+    z = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", z)
+    z = z[2::3]
+    a = me.attributes.new("height_in", "FLOAT", "POINT")
+    a.data.foreach_set("value", 1 + (z - z.min()) / max(z.max() - z.min(), 1e-5))
     return ob
 
 

@@ -60,7 +60,10 @@ await page.evaluate(async ({ x, z }) => {
     const o = cast[who];
     if (o instanceof Villager) { o.visible = true; o.place(x + dx, z + dz, rad(turn)); o.be('stand'); for (let i = 0; i < 90; i++) o.update(1 / 60); return; }
     o.visible = true; o.rotation.y = rad(turn);
-    if (who === 'newJaw') { pose(o, as); ground(o, x + dx, z + dz); } else o.position.set(x + dx, floor(x + dx, z + dz), z + dz);
+    if (who === 'newJaw') {
+      for (const n of ['hand_r', 'jaw']) { const m = o.getObjectByName(n); m.material = m.userData.own ??= m.material.clone(); patch(m.material, { hero: true }); m.material.emissiveIntensity = as === 'bite' ? 3.2 : 0.12; } // the shear lights up only for its strike
+      pose(o, as); ground(o, x + dx, z + dz);
+    } else o.position.set(x + dx, floor(x + dx, z + dz), z + dz);
   };
   const clear = () => { for (const o of Object.values(cast)) o.visible = false; hero.root.visible = false; };
   const heroAt = (dx, dz, turn) => { hero.root.visible = true; hero.place(x + dx, z + dz, rad(turn)); for (let i = 0; i < 30; i++) hero.update(1 / 60, clock, new THREE.Vector3()); };
