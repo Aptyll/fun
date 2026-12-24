@@ -55,6 +55,34 @@ export function openBody(model: string) {
   return p;
 }
 
+/** How far the skin that follows one bone reaches forward of `z`, between two heights. */
+function front(geo: THREE.BufferGeometry, bone: number, low: number, high: number, z: number) {
+  const at = geo.getAttribute('position'), who = geo.getAttribute('skinIndex'), share = geo.getAttribute('skinWeight');
+  let far = 0;
+  for (let i = 0; i < at.count; i++) {
+    const y = at.getY(i);
+    if (y < low || y > high) continue;
+    for (let k = 0; k < 4; k++) if (who.getComponent(i, k) === bone && share.getComponent(i, k) > 0.4) far = Math.max(far, at.getZ(i) - z);
+  }
+  return far;
+}
+
+const SLICES = 8;
+/** See `Body.trunk`. */
+function trunk(geo: THREE.BufferGeometry, bones: number[], low: number, high: number) {
+  const at = geo.getAttribute('position'), who = geo.getAttribute('skinIndex'), share = geo.getAttribute('skinWeight'), all = Array.from({ length: SLICES }, () => ({ wide: 0, deep: 0 }));
+  for (let i = 0; i < at.count; i++) {
+    const k = Math.floor(((at.getY(i) - low) / (high - low)) * SLICES);
+    let own = 0;
+    for (let j = 0; j < 4; j++) if (bones.includes(who.getComponent(i, j))) own += share.getComponent(i, j);
+    if (k < 0 || k >= SLICES || own < 0.9) continue;
+    const x = Math.abs(at.getX(i)), z = at.getZ(i);
+    if (z > -0.02) all[k].wide = Math.max(all[k].wide, x); // not what they carry on their backs
+    if (x < 0.08) all[k].deep = Math.max(all[k].deep, z);
+  }
+  return all;
+}
+
 /** How open the lids are in a calm face: see `plain` in moods.ts. */
 const REST = { lid: 0.76, low: 0.74 };
 const SIDES = [['L', 1], ['R', -1]] as const;
@@ -70,9 +98,20 @@ export class Body {
   readonly arm: number; readonly leg: number; readonly shin: number;
   /** Where the hands should be in the world, instead of where the pose has them, and how much. */
   readonly reach = { L: { to: V(), share: 0 }, R: { to: V(), share: 0 } };
+  /** How far the toes reach in front of the ankle, and how thick the knee is in front of its joint: what somebody kneels on. */
+  readonly toe: number; readonly knee: number;
+  /** How far the belly stands out in front of the hips. */
+  readonly belly: number;
+  /** 0 for most people, more for whoever is wider than their shoulders: their elbows stay further out. */
+  private readonly stout: number;
+  /** How wide (to one side) and how deep (to the front) the trunk is, in slices from the hips to the shoulders: hands stay outside. */
+  private trunk: { wide: number; deep: number }[];
   /** How far the fingers of each hand are closed, 0 to 1. */
   readonly grip = { L: 0, R: 0 };
   private order: Joint[] = [];
+  /** Which way each elbow points, seen from the chest: it turns there in its own time. */
+  private elbows = { L: V(), R: V() };
+  private pushed = { L: 0, R: 0 };
   private inv = new THREE.Matrix4();
 
   constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly data: BodyData) {
@@ -90,6 +129,12 @@ export class Body {
     this.arm = J.foreL.at.length() + J.handL.at.length();
     this.leg = J.shinL.at.length() + J.footL.at.length();
     this.shin = J.footL.at.length();
+    const foot = J.footL.rest, knee = J.shinL.rest;
+    this.toe = front(geo, this.order.indexOf(J.footL), 0, foot.y, foot.z); // boots, and the ground under them, start at 0
+    this.knee = Math.min(front(geo, this.order.indexOf(J.shinL), knee.y - 0.05, knee.y + 0.02, knee.z), data.height * 0.06); // a skirt is no knee
+    this.belly = front(geo, this.order.indexOf(J.spine), J.hips.rest.y, J.chest.rest.y, J.hips.rest.z);
+    this.trunk = trunk(geo, [J.hips, J.spine, J.chest].map((j) => this.order.indexOf(j)), J.hips.rest.y, J.armL.rest.y);
+    this.stout = Math.min(0.6, Math.max(0, Math.max(...this.trunk.map((t) => t.wide)) - J.armL.rest.x) / this.arm * 2);
     this.mesh = new THREE.SkinnedMesh(geo, mat);
     this.mesh.bind(new THREE.Skeleton(this.order.map((j) => j.bone), this.order.map((j) => new THREE.Matrix4().makeTranslation(-j.rest.x, -j.rest.y, -j.rest.z))), new THREE.Matrix4());
     casts(this.mesh).receiveShadow = true;
@@ -133,8 +178,39 @@ export class Body {
     arm.q.copy(swung).multiply(q1.setFromAxisAngle(rest, 0.5 * Math.sin(2 * Math.atan2(turn.x * rest.x + turn.y * rest.y + turn.z * rest.z, turn.w))));
   }
 
-  /** Works out every bone in the body's own space, then places them in the world with `world`. */
-  solve(p: Pose, f: Face, world: THREE.Matrix4) {
+  /** Moves a hand that a pose would put inside this body out to the front of it: poses don't know who has a belly. It does so in its own time, because a hand on its way up passes edges, such as that of a cape. */
+  private clear(n: 'L' | 'R', goal: THREE.Vector3, chest: THREE.Quaternion, share: number, dt: number) {
+    const need = this.inside(goal) * share;
+    this.pushed[n] = dt ? this.pushed[n] + (need - this.pushed[n]) * (1 - Math.exp(-14 * dt)) : need;
+    goal.add(a2.set(0, 0, this.pushed[n]).applyQuaternion(chest));
+  }
+
+  /** How far forward a hand at `goal` would have to go to be out of this body. */
+  private inside(goal: THREE.Vector3) {
+    const { hips, chest, armL } = this.joints, p = a1.copy(goal).sub(chest.pos).applyQuaternion(q1.copy(chest.q).invert()).add(chest.rest), at = ((p.y - hips.rest.y) / (armL.rest.y - hips.rest.y)) * SLICES - 0.5;
+    if (at < -1 || at > SLICES || p.z < 0) return 0;
+    const i = Math.min(SLICES - 1, Math.max(0, Math.floor(at))), k = Math.min(1, Math.max(0, at - i)), a = this.trunk[i], b = this.trunk[Math.min(SLICES - 1, i + 1)], room = this.data.palm * 0.5;
+    const across = p.x / (a.wide + (b.wide - a.wide) * k + room);
+    if (Math.abs(across) >= 1) return 0;
+    return Math.max(0, (a.deep + (b.deep - a.deep) * k + room) * Math.sqrt(1 - across * across) - p.z);
+  }
+
+  /** An arm that swings up past its own elbow would turn it round within one frame. This lets the elbow follow, `dt` seconds at a time; 0 puts it there at once. */
+  private elbow(n: 'L' | 'R', arm: Joint, goal: THREE.Vector3, pole: THREE.Vector3, chest: THREE.Quaternion, dt: number) {
+    const kept = this.elbows[n], dir = a1.copy(goal).sub(arm.pos).applyQuaternion(q1.copy(chest).invert()).normalize(), out = a2.copy(pole).applyQuaternion(q1);
+    out.addScaledVector(dir, -out.dot(dir)).normalize();
+    kept.addScaledVector(dir, -kept.dot(dir));
+    if (dt && kept.lengthSq() > 0.01) {
+      kept.normalize();
+      // round the line from shoulder to hand, and never faster than an arm can
+      const angle = Math.atan2(a3.crossVectors(kept, out).dot(dir), kept.dot(out)), most = 12 * dt;
+      kept.applyAxisAngle(dir, Math.max(-most, Math.min(most, angle * (1 - Math.exp(-16 * dt)))));
+    } else kept.copy(out);
+    pole.copy(kept).applyQuaternion(chest);
+  }
+
+  /** Works out every bone in the body's own space, then places them in the world with `world`. `dt` is how long ago the last pose was, 0 for a new start. */
+  solve(p: Pose, f: Face, world: THREE.Matrix4, dt = 0) {
     const J = this.joints, { hips, chest, head } = J, turn = (v: ArrayLike<number>, k = 1) => q1.setFromEuler(e1.set(v[0] * k, v[1] * k, v[2] * k));
     hips.pos.copy(hips.rest).add(a1.set(p.hip[0], p.hip[1], p.hip[2]).multiplyScalar(this.leg));
     hips.q.copy(turn(p.hipR));
@@ -148,10 +224,12 @@ export class Body {
     for (const [n, s] of SIDES) {
       const arm = this.hang(`arm${n}`, chest.q), want = p[`arm${n}`], hand = J[`hand${n}`], goal = a6.set(want[0] * s, want[1], want[2]).multiplyScalar(this.arm).applyQuaternion(chest.q).add(arm.pos), { to, share } = this.reach[n];
       const ride = p.ride[s > 0 ? 0 : 1];
+      this.clear(n, goal, chest.q, 1 - ride, dt);
       if (ride > 0) goal.lerp(a7.set(want[0] * s, want[1], want[2]).multiplyScalar(this.arm).add(arm.rest).sub(head.rest).applyQuaternion(head.q).add(head.pos), ride);
       if (share > 0) goal.lerp(a7.copy(to).applyMatrix4(this.inv), share);
       // elbows hang down, out and a little back; `elbow` lifts them outwards
-      const lift = p.elbow[s > 0 ? 0 : 1], pole = a8.set(s * (0.35 + lift), -0.75 + lift * 0.6, -0.55).applyQuaternion(chest.q).normalize();
+      const lift = Math.max(p.elbow[s > 0 ? 0 : 1], this.stout), pole = a8.set(s * (0.35 + lift), -0.75 + lift * 0.6, -0.55).applyQuaternion(chest.q).normalize();
+      this.elbow(n, arm, goal, pole, chest.q, dt);
       this.bend(`arm${n}`, `fore${n}`, `hand${n}`, goal, pole, BACK);
       this.untwist(arm, J[`fore${n}`], chest.q);
       const w = p[`wrist${n}`];
@@ -160,7 +238,7 @@ export class Body {
       this.hang(`thigh${n}`, hips.q);
       const ft = p[`foot${n}`], foot = J[`foot${n}`], L = this.leg;
       a6.set(foot.rest.x + ft[0] * s * L, foot.rest.y + ft[1] * L, foot.rest.z + ft[2] * L);
-      this.bend(`thigh${n}`, `shin${n}`, `foot${n}`, a6, a8.set(s * (0.10 + p.knees[0]), 0, 1).applyQuaternion(hips.q), FWD);
+      this.bend(`thigh${n}`, `shin${n}`, `foot${n}`, a6, a8.set(s * (0.10 + p.knees[0]), p.knees[1], 1).applyQuaternion(hips.q), FWD);
       foot.q.setFromEuler(e1.set(ft[3], s * 0.12, 0)).premultiply(q1.setFromAxisAngle(a1.set(0, 1, 0), hips.q.y * 2 * 0.5));
 
       const { curl, shut } = this.data;

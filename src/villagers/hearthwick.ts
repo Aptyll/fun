@@ -52,15 +52,15 @@ const OUTSIDE: Chore[] = [
 type Hands = Pick<Chore, 'start' | 'end'>;
 const AWAKE: Record<Neighbour, (carry: (what: Thing, how: Carry) => Hands, hammers: Hands) => Chore[]> = {
   nell: (carry) => [
-    { at: by(loaf, 0.6, 4.4), long: 26, work: 'knead', does: ['wipe'] },
+    { at: by(loaf, 0.6, 4.4), long: 26, work: 'knead', ...carry('dough', 'both'), does: ['wipe'] },
     { at: by(loaf, -1.5, 5, 0), long: 9, watch: NORTH, mood: 'worried', does: ['heart'] },
     { at: facing(-1.2, -7.9, LAMP), long: 12, work: 'basket', ...carry('basket', 'both'), mood: 'glad', does: ['nod'] },
-    { at: log(0), long: 24, be: 'sit', seat: LOG, work: 'twist', does: ['nod', 'sigh'] },
+    { at: log(0), long: 24, be: 'sit', seat: LOG, work: 'twist', ...carry('cord', 'both'), does: ['nod', 'sigh'] },
   ],
-  corin: () => [
+  corin: (carry) => [
     { at: facing(-3, -2.4, LAMP), long: 14, watch: UP, does: ['up', 'hips'] },
     ...LANTERNS.slice(0, 3).map(([x, z]): Chore => ({ at: facing(x * 0.72, z + 1.1, { x, z }), long: 8, watch: { x, y: 2.3, z }, does: ['up', 'nod'] })),
-    { at: bench(1, 1), long: 30, be: 'sit', seat: BENCH, work: 'twist', mood: 'glad' },
+    { at: bench(1, 1), long: 30, be: 'sit', seat: BENCH, work: 'twist', ...carry('cord', 'both'), mood: 'glad' },
     { at: by(foxes, 0.9, 4.4, 0), long: 10, watch: UP, does: ['hips'] },
   ],
   posy: (carry) => [
@@ -69,29 +69,29 @@ const AWAKE: Record<Neighbour, (carry: (what: Thing, how: Carry) => Hands, hamme
     { at: bench(1, -1), long: 26, be: 'sit', seat: BENCH, work: 'clutch', ...carry('duck', 'both'), mood: 'glad' },
     { at: by(STALLS[1], 0.7, 1.6), long: 12, does: ['think', 'point', 'up'] },
   ],
-  linden: () => [
+  linden: (carry) => [
     { at: HIS_PLACE, long: 40, be: 'sit', seat: BENCH, mood: 'glad', does: ['nod', 'sigh'] },
-    { at: by(POSTBOX, 0, 0.9), long: 16, work: 'read', does: ['shrug'] },
+    { at: by(POSTBOX, 0, 0.9), long: 16, work: 'read', ...carry('letter', 'both'), does: ['shrug'] },
     { at: by(loaf, -0.5, 4.6), long: 6, does: ['give', 'bow'] },
     { at: by(kettle, 0.2, 5.2), long: 6, does: ['give', 'nod'] },
-    { at: bench(0, 1), long: 22, be: 'sit', seat: BENCH, work: 'read', does: ['think', 'sigh'] },
+    { at: bench(0, 1), long: 22, be: 'sit', seat: BENCH, work: 'read', ...carry('letter', 'both'), does: ['think', 'sigh'] },
     { at: by(hare, 0.6, 4.4, 0), long: 8, watch: SOUTH, does: ['wave'] },
   ],
-  orla: (_, hammers) => [
+  orla: (carry, hammers) => [
     { at: { ...KEEPERS.smith }, long: 34, work: 'hammer', does: ['wipe'], ...hammers },
     { at: by(FORGE, -0.5, 1.7), long: 12, work: 'warm' },
     { at: { ...KEEPERS.smith }, long: 26, work: 'hammer', does: ['hips'], ...hammers },
-    { at: bench(3, 1), long: 18, be: 'sit', seat: BENCH, work: 'twist' },
+    { at: bench(3, 1), long: 18, be: 'sit', seat: BENCH, work: 'twist', ...carry('cord', 'both') },
   ],
-  pim: () => [
+  pim: (carry) => [
     { at: { ...KEEPERS.trader }, long: 60, does: ['beckon', 'wave', 'think', 'nod'], mood: 'glad' },
-    { at: { ...KEEPERS.trader }, long: 9, work: 'sew', does: ['think'] },
+    { at: { ...KEEPERS.trader }, long: 9, work: 'twist', ...carry('cord', 'both'), does: ['think'] },
   ],
-  hale: () => [
+  hale: (carry) => [
     { at: DRUM, long: 30, work: 'crank', does: ['wipe'] },
     { at: BOX, long: 12, work: 'warm', does: ['nod'] },
     { at: RING, long: 20, work: 'feed', watch: { x: PERCH.x, y: SEAT + 0.6, z: PERCH.z } },
-    { at: place(1, 3), long: 22, be: 'sit', seat: BENCH, work: 'twist', does: ['nod'] },
+    { at: place(1, 3), long: 22, be: 'sit', seat: BENCH, work: 'twist', ...carry('cord', 'both'), does: ['nod'] },
   ],
   // she has her seat in the ribs, and no reason to come down
   nib: (carry) => [
@@ -100,14 +100,14 @@ const AWAKE: Record<Neighbour, (carry: (what: Thing, how: Carry) => Hands, hamme
     { at: PERCH, long: 34, ...UP_THERE, work: 'sew', ...carry('needle', 'along'), does: ['think'] },
   ],
   moss: (carry) => [
-    { at: { ...KEEPERS.innkeeper }, long: 40, work: 'stir', does: ['nod', 'beckon'], mood: 'glad' },
-    { at: by(kettle, -0.9, 4.9, 0), long: 16, work: 'sweep' },
+    { at: { ...KEEPERS.innkeeper }, long: 40, work: 'stir', ...carry('bowl', 'both'), does: ['nod', 'beckon'], mood: 'glad' },
+    { at: by(kettle, -0.9, 4.9, 0), long: 16, work: 'sweep', ...carry('broom', 'broom') },
     { at: facing(-7.6, 0.6, LAMP), long: 10, work: 'basket', ...carry('basket', 'both'), mood: 'glad' },
   ],
-  wenna: () => [
-    { at: by(keep, 2.1, 3.5, 0), long: 30, work: 'read', does: ['think', 'nod'] },
-    { at: bench(2, 1), long: 34, be: 'sit', seat: BENCH, work: 'sew', does: ['nod'] },
-    { at: by(keep, -1.2, 4.2, 0), long: 10, work: 'sweep' },
+  wenna: (carry) => [
+    { at: by(keep, 2.1, 3.5, 0), long: 30, work: 'read', ...carry('letter', 'both'), does: ['think', 'nod'] },
+    { at: bench(2, 1), long: 34, be: 'sit', seat: BENCH, work: 'twist', ...carry('cord', 'both'), does: ['nod'] },
+    { at: by(keep, -1.2, 4.2, 0), long: 10, work: 'sweep', ...carry('broom', 'broom') },
   ],
   bean: () => [
     { at: by(keep, 0.9, 4.6, 0), long: 10, does: ['point', 'up', 'shrug'] },
@@ -122,11 +122,11 @@ const AWAKE: Record<Neighbour, (carry: (what: Thing, how: Carry) => Hands, hamme
 };
 /** While the village sleeps there is only Nell, her small fire, and the places she goes to look. Until somebody has spoken to her she never leaves her dough: it is what a stranger hears in the mist. */
 const KNEADS: Chore = { at: by(TROUGH, 0, -0.52, 0), long: 44, work: 'knead', mood: 'sad' };
-const ASLEEP: Chore[] = [
+const ASLEEP = (carry: (what: Thing, how: Carry) => Hands): Chore[] => [
   KNEADS,
   { at: log(0), long: 34, be: 'sit', seat: LOG, work: 'warm', mood: 'worried', does: ['sigh'] },
   { at: facing(1.4, 7.8, SOUTH), long: 11, watch: SOUTH, mood: 'worried', does: ['heart', 'up'] },
-  { at: log(0), long: 22, be: 'sit', seat: LOG, work: 'twist', mood: 'sad' },
+  { at: log(0), long: 22, be: 'sit', seat: LOG, work: 'twist', ...carry('cord', 'both'), mood: 'sad' },
   { at: facing(2.4, -8.3, LAMP), long: 9, mood: 'sad', does: ['sigh', 'heart'] },
 ];
 
@@ -315,7 +315,7 @@ export class HearthwickFolk {
     const { nell } = this.people, life = this.lives.nell;
     if (!this.lent.has('nell')) {
       if (nell.speaking) { this.spoken = true; nell.hushed = false; }
-      else if (this.spoken && life.chore === KNEADS) { this.spoken = false; life.change([...ASLEEP]); } // once she has somebody to hope with, she goes and looks
+      else if (this.spoken && life.chore === KNEADS) { this.spoken = false; life.change(ASLEEP((what, how) => this.carry('nell', what, how))); } // once she has somebody to hope with, she goes and looks
     }
     const b = this.board;
     if (!b) return;

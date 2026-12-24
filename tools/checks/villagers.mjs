@@ -42,6 +42,30 @@ export default {
     end();
     return wrong.join('; ');
   },
+  'villagers walk upright, kneel on the ground instead of in it, and their elbows never snap round': async () => {
+    const { THREE, cast, at, run, end } = await people(), wrong = [];
+    for (const [id, v] of Object.entries(cast)) {
+      const { x, z } = v.pos, L = v.body.leg, bent = () => at(v, 'thighL').distanceTo(at(v, 'footL')) / L;
+      v.walkTo(x, z + 6);
+      run(v, 1);
+      let straight = 0;
+      run(v, 1.6, () => { if (v.feet.footL.down) straight = Math.max(straight, bent()); });
+      if (straight < 0.965) wrong.push(`${id} walks with knees bent: ${straight.toFixed(3)} of a straight leg`);
+      v.place(x, z, 0); v.be('kneel');
+      run(v, 1.2);
+      const toes = new THREE.Vector3(0, -v.body.joints.footR.rest.y, v.body.toe), low = v.body.point('footR', new THREE.Vector3(), 0, toes.y, toes.z).y - v.pos.y, knee = at(v, 'shinR').y - v.pos.y;
+      if (low < -0.03 || low > 0.05) wrong.push(`${id} kneels with the toes ${(low * 100).toFixed(0)} cm from the ground`);
+      if (knee < 0.02) wrong.push(`${id} kneels with a knee in the ground`);
+      v.be('stand'); run(v, 1);
+      v.gesture('cheer');
+      let turned = 0, last = at(v, 'foreR');
+      run(v, 0.6, () => { const now = at(v, 'foreR'); turned = Math.max(turned, now.distanceTo(last)); last = now; });
+      if (turned > v.body.arm * 0.25) wrong.push(`${id}'s elbow jumps ${(turned * 100).toFixed(0)} cm in one frame`);
+      v.place(x, z, 0);
+    }
+    end();
+    return wrong.join('; ');
+  },
   'a father and his daughter can hold each other': async () => {
     const { Villager, cast: { corin, posy }, at, run, end } = await people(), wrong = [], { x, z } = corin.pos;
     corin.place(x, z, 1.2); posy.place(x, z + 2, Math.PI); // she comes the last steps alone, and he turns to her
