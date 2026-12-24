@@ -228,7 +228,7 @@ class Villager:
 
     closer = None  # which paints get more of the picture: see bake() in kit.py
 
-    def finish(self, res=1536, look=None, fov=24):
+    def finish(self, res=1536, look=None, fov=24, emissive=False):
         """Bakes it, or renders it with --preview=FILE [--turn=DEGREES] [--rise=METRES] [--face] [--open=0..1]."""
         draft, prev = args()
         if "--grey" in sys.argv:
@@ -268,7 +268,7 @@ class Villager:
             im.pack()
         os.makedirs(kit.OUT, exist_ok=True)
         self.write()
-        bake(self.name, parts, res, spp=8, emissive=False, draft=draft, attributes=True, settle=back, closer=self.closer)
+        bake(self.name, parts, res, spp=8, emissive=emissive, draft=draft, attributes=True, settle=back, closer=self.closer)
         smaller_relief(os.path.join(kit.OUT, self.name + ".glb"), res * 3 // 4)
 
 
