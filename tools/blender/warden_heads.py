@@ -48,7 +48,7 @@ MOUTH, MW = -0.292, 0.130
 
 
 def seam(x):
-    return MOUTH + 0.0085 * np.minimum(np.abs(x) / MW, 1.2) ** 2 - 0.005 * np.exp(-(x / 0.018) ** 2)
+    return MOUTH + 0.0045 * np.minimum(np.abs(x) / MW, 1.2) ** 2 - 0.005 * np.exp(-(x / 0.018) ** 2)
 
 
 def face_field():
@@ -90,16 +90,16 @@ def face_field():
     d = blend(0.024, d, ball((0, -0.474, -0.150), (0.032, 0.032, 0.028)), both(ball((0.044, -0.415, -0.162), (0.024, 0.046, 0.026))))
     d = carve(0.012, d, both(ball((0.026, -0.440, -0.194), (0.012, 0.022, 0.010))))
     # lips: planes too, the upper one in shade, the lower one catching light
-    up = both(limb((0.016, -0.394, MOUTH + 0.017), (MW * 0.95, -0.346, MOUTH + 0.003), 0.0165, 0.006))
-    lo = both(limb((0.0, -0.390, MOUTH - 0.021), (MW * 0.84, -0.346, MOUTH - 0.008), 0.0225, 0.008))
+    up = both(limb((0.018, -0.397, MOUTH + 0.019), (MW * 0.95, -0.348, MOUTH + 0.004), 0.0200, 0.0075))
+    lo = both(limb((0.0, -0.394, MOUTH - 0.025), (MW * 0.86, -0.348, MOUTH - 0.010), 0.0275, 0.010))
     d = blend(0.012, d, up)
     d = blend(0.012, d, lo)
-    d = carve(0.022, d, ball((0, -0.418, MOUTH - 0.062), (0.060, 0.022, 0.014)), limb((0, -0.418, MOUTH + 0.050), (0, -0.426, MOUTH + 0.085), 0.008, 0.007))
+    d = carve(0.022, d, ball((0, -0.418, MOUTH - 0.070), (0.066, 0.024, 0.015)), limb((0, -0.418, MOUTH + 0.050), (0, -0.426, MOUTH + 0.085), 0.008, 0.007))
     d = carve(0.008, d, chain([(x, -0.409 + 0.36 * abs(x) ** 1.35, float(seam(np.array(x)))) for x in np.linspace(-MW * 0.98, MW * 0.98, 15)], 0.0075))
     d = carve(0.016, d, both(ball((MW * 1.05, -0.366, MOUTH + 0.002), (0.012, 0.012, 0.010))))
     # neck: two tendons and the hollow between them
     neck = blend(0.05, limb((0, 0.055, -0.30), (0, 0.040, -1.0), 0.205, 0.225), both(limb((0.200, 0.040, -0.230), (0.050, -0.170, -0.93), 0.040, 0.034)), ball((0, -0.150, -0.68), (0.040, 0.045, 0.060)))
-    d = blend(0.030, d, neck)
+    d = blend(0.014, d, neck)  # a clear edge under the jaw
     d = blend(0.012, d, both(ear()))
 
     def f(p):
@@ -175,6 +175,12 @@ def eyeballs(glow=False):
         ob = kit._finish(bm, "eyeball", None, 0, 0)
         for m in names:
             ob.data.materials.append(MATS[m])
+        g = bmesh.new()  # one small light, up toward the sun that he is painted by
+        bmesh.ops.create_circle(g, cap_ends=True, segments=8, radius=0.0048)
+        g.transform(Matrix.Rotation(math.radians(-8), 4, "Z") @ Matrix.Rotation(math.radians(-10), 4, "X") @ Matrix.Translation((0, -ER * 1.052, 0)) @ Matrix.Rotation(math.radians(90), 4, "X"))
+        spark = kit._finish(g, "glint", "glint", 0, 0)
+        spark.data.transform(Matrix.Translation((s * EX, EY, 0)))
+        out.append(put(spark))
         ob.data.transform(Matrix.Translation((s * EX, EY, 0)))
         out.append(put(ob))
     return out
@@ -254,17 +260,21 @@ def face_only():
 def mats():
     L = lambda x, y, z: tuple(MID + np.array((x, y, z)) * SIZE)
     R = lambda *r: tuple(np.array(r) * SIZE)
-    blush = [(L(s * 0.19, -0.33, -0.12), R(0.12, 0.14, 0.11), "#c0604a", 0.45) for s in (1, -1)] + [(L(0, -0.49, -0.15), R(0.07, 0.10, 0.07), "#c0604a", 0.40), (L(0, -0.40, -0.298), R(0.120, 0.07, 0.027), "#a5524c", 0.55),
-             (L(0, -0.36, -0.42), R(0.24, 0.20, 0.15), "#9a6a58", 0.12)] + [(L(s * EX, -0.36, 0.0), R(0.115, 0.10, 0.070), "#7a4038", 0.42) for s in (1, -1)]
-    oil("skin", "#a86a58", "#c98f71", "#e6b992", edge="#f0cba4", deep="#74403a", rough=0.82, cuts=(0.36, 0.68), brush=0.10, size=2.4, soft=0.18, wear=0.12, wear_r=0.003, ao_dist=0.022, ao=0.65, bump=0.02, tint=blush, key=(-0.42, -0.58, 0.70))
-    oil("hair", "#2a1217", "#4d2220", "#86402a", edge="#b8683a", deep="#16090d", rough=0.88, cuts=(0.46, 0.76), brush=0.24, size=2.2, grain=(2, 0.6, 2), wear=0.55, wear_r=0.003, ao_dist=0.03, bump=0.05)
+    pair = lambda x, y, z, rad, *c: [(L(q * x, y, z), R(*rad), *c) for q in (1, -1)]
+    blush = pair(0.20, -0.30, -0.10, (0.15, 0.18, 0.13), "#cb8164", 0.45) + [(L(0, -0.48, -0.13), R(0.08, 0.12, 0.10), "#cb8164", 0.40), (L(0, -0.34, 0.20), R(0.30, 0.22, 0.15), "#ecc7a2", 0.45),
+             (L(0, -0.30, -0.44), R(0.34, 0.34, 0.20), "#a08073", 0.42), (L(0, -0.44, -0.225), R(0.10, 0.08, 0.040), "#a08073", 0.25),  # jaw and lip a little cooler, where a beard would stand
+             (L(0, -0.02, -0.82), R(0.50, 0.50, 0.36), "#9a6652", 0.62, 0.8)] + pair(EX, -0.36, 0.012, (0.115, 0.10, 0.060), "#a5674f", 0.35)
+    blush += [(L(0, -0.40, MOUTH - 0.070), R(0.085, 0.07, 0.022), "#96604f", 0.45), (L(0, -0.40, MOUTH - 0.024), R(0.112, 0.09, 0.031), "#c4735f", 0.80, 0.75), (L(0, -0.40, MOUTH + 0.018), R(0.130, 0.09, 0.026), "#96493f", 0.80, 0.75)]
+    oil("skin", "#b9806a", "#cb9577", "#dfb08c", edge="#ecc6a0", deep="#8d5649", rough=0.88, cuts=(0.36, 0.68), brush=0.10, size=2.4, soft=0.18, wear=0.12, wear_r=0.003, ao_dist=0.018, ao=0.45, bump=0.02, tint=blush, key=(-0.42, -0.58, 0.70))
+    oil("hair", "#2c1416", "#47211d", "#6c3324", edge="#8f4d2e", deep="#16090d", rough=1.0, cuts=(0.46, 0.76), brush=0.24, size=2.2, grain=(2, 0.6, 2), wear=0.45, wear_r=0.003, ao_dist=0.04, bump=0.05, rise=(1.93, 2.09, 0.40))
     oil("brow", "#24110f", "#3a1c18", "#55291f", deep="#1c0c0c", rough=0.8, brush=0.2, size=3, wear=0, ao=0.3)
-    oil("white", "#b9a6a0", "#d5c8bf", "#e6dcd2", deep="#5a3a3c", rough=0.45, brush=0.03, size=3, wear=0, ao_dist=0.012, ao=0.8)
-    oil("iris", "#b8701e", "#dc962e", "#f8c65a", deep="#6a3412", rough=0.35, brush=0.10, size=8, wear=0, ao_dist=0.008, ao=0.7, emit="#5a3208")
-    oil("limbus", "#3a1c12", "#4a2614", "#5a3018", rough=0.4, brush=0, wear=0, ao=0)
+    oil("white", "#91837f", "#b9aea8", "#cac0b9", deep="#5a3a3c", rough=0.45, brush=0.03, size=3, wear=0, ao_dist=0.012, ao=0.8)
+    oil("iris", "#4a220f", "#743c16", "#a5652a", deep="#2c130a", rough=0.40, brush=0.10, size=8, wear=0, ao_dist=0.014, ao=0.9)
+    oil("glint", "#fff4e0", "#fff4e0", "#fff4e0", rough=0.5, brush=0, wear=0, ao=0, emit="#6a6258")
+    oil("limbus", "#241009", "#30170c", "#3c1e10", rough=0.4, brush=0, wear=0, ao=0)
     oil("pupil", "#0e0709", "#120a0c", "#180e10", rough=0.3, brush=0, wear=0, ao=0)
     night = [(L(0, -0.30, 0.22), R(0.55, 0.60, 0.46), "#4a262a", 0.70)]  # what the hood's shade leaves of it: mouth and chin
-    oil("shaded", "#8a5648", "#ad7760", "#cf9f7c", edge="#dcae88", deep="#532b2a", rough=0.82, cuts=(0.36, 0.68), brush=0.10, size=2.4, soft=0.18, wear=0.1, wear_r=0.003, ao_dist=0.022, ao=0.65, bump=0.02, tint=blush + night, key=(-0.42, -0.58, 0.70))
+    oil("shaded", "#99665a", "#b17e66", "#cb9b7a", edge="#dcae88", deep="#6a3d38", rough=0.88, cuts=(0.36, 0.68), brush=0.10, size=2.4, soft=0.18, wear=0.1, wear_r=0.003, ao_dist=0.018, ao=0.45, bump=0.02, tint=blush + night, key=(-0.42, -0.58, 0.70))
 
 
 def scarf():

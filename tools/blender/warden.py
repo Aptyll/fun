@@ -43,7 +43,9 @@ def at(z, th, grow=0.0):
 
 
 def mats():
-    oil("steel", "#343c54", "#5b6682", "#8b96b3", edge="#c4cde3", deep="#171523", rough=0.46, metal=0.50, cuts=(0.40, 0.74), brush=0.20, size=1.2, wear=0.85, wear_r=0.0035, soft=0.06, ao_dist=0.05, rise=(0.0, 1.9, 0.38))
+    oil("steel", "#283046", "#465069", "#6a7592", edge="#b9c3db", deep="#171523", rough=0.46, metal=0.50, cuts=(0.40, 0.74), brush=0.20, size=1.2, wear=0.85, wear_r=0.0035, soft=0.06, ao_dist=0.05, rise=(0.0, 1.9, 0.38))
+    oil("shin", "#38425b", "#5f6a87", "#8c97b3", edge="#c4cde3", deep="#171523", rough=0.55, metal=0.40, cuts=(0.38, 0.72), brush=0.20, size=1.2, wear=0.85, wear_r=0.0035, soft=0.06, ao_dist=0.05)
+    oil("thigh", "#393641", "#575360", "#7a7580", edge="#a59fa6", deep="#19151d", rough=0.84, metal=0.10, cuts=(0.40, 0.74), brush=0.24, size=1.3, wear=0.6, wear_r=0.0035, soft=0.10, ao_dist=0.05)
     oil("dark", "#262a3c", "#3d4560", "#667193", edge="#aab5d4", deep="#12111b", rough=0.52, metal=0.45, cuts=(0.42, 0.78), brush=0.20, size=1.2, wear=0.8, wear_r=0.003, soft=0.06, ao_dist=0.05)
     oil("suit", "#2b2431", "#43394a", "#62566a", edge="#83768c", deep="#15101a", rough=0.86, cuts=(0.42, 0.76), brush=0.30, size=1.4, wear=0.25, bump=0.10, soft=0.10)
     oil("leather", "#38252a", "#5a3d3d", "#85604f", edge="#b48c6c", deep="#180e13", rough=0.80, cuts=(0.40, 0.74), brush=0.30, size=1.6, wear=0.6, wear_r=0.004, bump=0.10)
@@ -51,7 +53,7 @@ def mats():
     oil("lining", "#2c1224", "#4a1f35", "#6d3044", edge="#8b4454", deep="#170a14", rough=0.94, cuts=(0.42, 0.78), brush=0.25, size=0.9, grain=(1.5, 1.5, 0.45), wear=0.2, soft=0.12, ao_dist=0.12)
     oil("gold", "#7a4b24", "#bd8640", "#ecc472", edge="#fff0c4", deep="#33171a", rough=0.42, metal=0.70, cuts=(0.38, 0.72), brush=0.2, size=2, wear=0.7, wear_r=0.003, ao_dist=0.03)
     oil("ember", "#ff8a26", "#ffa840", "#ffd384", deep="#ff7a1c", rough=0.6, brush=0, wear=0, ao=0, emit="#ff9a30")
-    oil("blade", "#4d566f", "#8792ae", "#c2cce2", edge="#f6f9ff", deep="#1c1a28", rough=0.34, metal=0.65, cuts=(0.38, 0.66), brush=0.22, size=0.9, grain=(1.6, 1, 0.4), wear=0.9, wear_r=0.004, soft=0.08, ao_dist=0.03)
+    oil("blade", "#363e55", "#5d6884", "#8a95b2", edge="#dbe3f4", deep="#1c1a28", rough=0.34, metal=0.65, cuts=(0.38, 0.66), brush=0.22, size=0.9, grain=(1.6, 1, 0.4), wear=0.9, wear_r=0.004, soft=0.08, ao_dist=0.03)
     MATS["char"] = MATS["leather"]  # gloves
 
 
@@ -247,19 +249,19 @@ def leg(s):
     m = T.lerp(K, 0.5)
     G = wrap(T, K, [(0.18, 0.103), (0.42, 0.102), (0.66, 0.090), (0.86, 0.074)], [-82, -42, 0, 42, 82], (s * 0.55, -1, 0), {0: (0.13, -0.05, -0.002), 1: (0.04, 0, 0), 2: (-0.03, 0.04, 0.012), 3: (0.02, 0, 0), 4: (0.08, -0.05, -0.002)})
     G = smooth(G, 5, 3, (2,))
-    p = [forged(G, "steel", 0.008, 0.0022, 1, 1, m, 16)] + rimmed(G, "B", 0.0028, "gold", m)
+    p = [forged(G, "thigh", 0.008, 0.0022, 1, 1, m, 16)] + rimmed(G, "B", 0.0028, "gold", m)
     out += skin(p, "thigh" + n, ORDER)
     # knee: a small pointed cop with a wing outside
     k0, k1 = K + Vector((0, 0.004, 0.10)), K + Vector((0, 0.004, -0.10))
     G = wrap(k0, k1, [(0.18, 0.060), (0.50, 0.074), (0.84, 0.062)], [-88, -44, 0, 44, 88], (0, -1, 0), {0: (0.18, -0.18, 0.0), 2: (-0.22, 0.16, 0.022), 4: (0.18, -0.18, 0.0)})
     G = smooth(G, 4, 3, (2,))
-    p = [forged(G, "steel", 0.008, 0.0022, 1, 1, K, 18)] + rimmed(G, "TB", 0.0026, "gold", K)
+    p = [forged(G, "shin", 0.008, 0.0022, 1, 1, K, 18)] + rimmed(G, "TB", 0.0026, "gold", K)
     out += skin(p, {"L": lambda q: {"shinL": 0.55, "thighL": 0.45}, "R": lambda q: {"shinR": 0.55, "thighR": 0.45}}[n], ORDER)
     # greave: a shin like a keel, calf closed behind
     m = K.lerp(F, 0.5)
     G = wrap(K, F, [(0.15, 0.066), (0.34, 0.066), (0.66, 0.052), (0.90, 0.048)], [-104, -56, 0, 56, 104], (0, -1, 0), {2: (-0.03, 0.05, 0.016)})
     G = smooth(G, 5, 3, (2,))
-    p = [forged(G, "steel", 0.008, 0.0022, 1, 1, m, 16)] + rimmed(G, "TB", 0.0028, "gold", m)
+    p = [forged(G, "shin", 0.008, 0.0022, 1, 1, m, 16)] + rimmed(G, "TB", 0.0028, "gold", m)
     B = wrap(K, F, [(0.12, 0.062), (0.30, 0.082), (0.62, 0.058), (0.90, 0.044)], [98, 138, 180, 222, 262], (0, -1, 0))
     p += [forged(smooth(B, 4, 3), "dark", 0.007, 0.002, 1, 1, m, 16)]
     out += skin(p, "shin" + n, ORDER)

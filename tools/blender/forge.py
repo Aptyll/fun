@@ -188,11 +188,11 @@ def oil(name, shade, base, light, edge=None, deep="#241a26", rough=0.8, metal=0.
     if vary:
         q = g.rng(g.noise(co, 3.0 * size, 2), 0.35, 0.65, -vary, vary)
         col = g.n("ShaderNodeHueSaturation", {"Hue": g.m("ADD", 0.5, g.m("MULTIPLY", q, 0.10)), "Value": g.m("ADD", 1.0, q), "Color": col}).outputs[0]
-    for c, r, colour, amount in tint or ():
+    for c, r, colour, amount, *full in tint or ():  # full: how far out it is at full strength; close to 1 is a clear edge
         d = g.n("ShaderNodeVectorMath", {0: co, 1: tuple(c)}, operation="SUBTRACT").outputs[0]
         d = g.n("ShaderNodeVectorMath", {0: g.scale(d, tuple(1 / x for x in (r if hasattr(r, "__len__") else (r,) * 3)))}, operation="LENGTH").outputs[1]
-        d = g.m("ADD", d, g.m("MULTIPLY", g.m("SUBTRACT", stroke, 0.5), 0.35))
-        col = g.mix(g.m("MULTIPLY", g.rng(d, 1.0, 0.25), amount), col, srgb(colour))
+        d = g.m("ADD", d, g.m("MULTIPLY", g.m("SUBTRACT", stroke, 0.5), 0.10 if full else 0.35))
+        col = g.mix(g.m("MULTIPLY", g.rng(d, 1.0, full[0] if full else 0.25), amount), col, srgb(colour))
     near = g.n("ShaderNodeAmbientOcclusion", {"Distance": wear_r * 1.8}, samples=6).outputs["AO"]
     bd = g.n("ShaderNodeVectorMath", {0: bev, 1: geo.outputs["Normal"]}, operation="DOT_PRODUCT").outputs[1]
     ed = g.m("MULTIPLY", g.rng(bd, 0.992, 0.90), g.rng(near, 0.70, 0.95))
