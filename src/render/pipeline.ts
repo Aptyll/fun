@@ -39,7 +39,7 @@ void main(){
 /** Joins colour, occlusion and layered chasm mist. */
 const AIR = /* glsl */ `
 varying vec2 vUv; ${RECON}
-uniform vec4 uStage; uniform float uFeet; uniform sampler2D tColor, tAO, uNoise; uniform float uTime; uniform vec3 uCam; uniform vec2 uAOTexel;
+uniform vec4 uStage, uBlow; uniform vec3 uBlowCol; uniform float uFeet; uniform sampler2D tColor, tAO, uNoise; uniform float uTime; uniform vec3 uCam; uniform vec2 uAOTexel;
 uniform vec4 uGlow[4]; uniform vec3 uGlowCol[4]; uniform float uAOOn, uMistOn; uniform sampler2D tMist;
 uniform vec3 uDeep, uPale, uWarm, uHaze; uniform float uRelief; uniform vec2 uSunSide; uniform vec4 uBanks[3]; uniform float uFog;
 float inscatter(vec3 ro, vec3 rd, vec3 c, float t){ // light scattered along the view ray from a point
@@ -149,6 +149,18 @@ void main(){
     col = mix(col, dot(col, vec3(0.30, 0.55, 0.15))*vec3(0.80, 0.74, 1.04), low*warm*mix(0.50, 0.12, smoothstep(0.70, 0.95, rich))*min(uStage.w*2.5, 1.0)); // gold leaves stay gold
     col *= 1.0 - 0.16*low*warm*min(uStage.w*2.5, 1.0);
   }
+  if (uBlow.w > 0.0 && d < 1.0) {
+    // one strong blow rules the picture for a moment: it lights whatever faces it, and all it does not reach sinks into shade
+    vec3 dx1 = viewPos(vUv+vec2(uTexel.x,0.))-vp.xyz, dx2 = vp.xyz-viewPos(vUv-vec2(uTexel.x,0.)), dy1 = viewPos(vUv+vec2(0.,uTexel.y))-vp.xyz, dy2 = vp.xyz-viewPos(vUv-vec2(0.,uTexel.y));
+    vec3 N = mat3(uInvView)*normalize(cross(abs(dx1.z)<abs(dx2.z)?dx1:dx2, abs(dy1.z)<abs(dy2.z)?dy1:dy2));
+    vec3 to = uBlow.xyz - wp; float far = length(to), near = 1.0/(1.0 + far*far*0.09)*(1.0 - smoothstep(4.5, 8.0, far));
+    float face = 0.5 + 0.5*max(0.0, dot(N, to/max(far, 1e-3))), body = smoothstep(0.3, 1.1, wp.y - uBlow.y + 0.7);
+    col *= mix(vec3(1.0), vec3(0.34, 0.31, 0.48), uBlow.w*smoothstep(0.30, 0.90, 1.0 - near));
+    // what is bright already gains less, so pale bodies keep their shape
+    float most = max(col.r, max(col.g, col.b));
+    col *= 1.0 - 0.45*uBlow.w*body*smoothstep(0.35, 1.3, most);
+    col += (mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.45) + 0.03)*uBlowCol*uBlow.w*near*face*mix(8.0, 1.8, body)/(1.0 + most*most*14.0);
+  }
   for (int i=0;i<4;i++) if (uGlow[i].w > 0.0) col += uGlowCol[i]*uGlow[i].w*(1.0+uFog*1.5)*inscatter(uCam, rd, uGlow[i].xyz, min(t, 90.0));
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -217,6 +229,9 @@ export class Pipeline {
   lean = false;
   /** Where a fight is: x, z, how far its light reaches in metres, and how far the rest steps back, 0 to 1. See src/sky/limelight.ts. */
   readonly stage = new THREE.Vector4(0, 0, 9, 0);
+  /** The light of one strong blow: where it is, and how much of the picture it rules, 0 to 1. */
+  readonly blow = new THREE.Vector4();
+  readonly blowColor = new THREE.Color();
   /** How high the ground of that fight lies. */
   readonly feet = { value: 0 };
   /** Soft focus, for story scenes. */
@@ -244,7 +259,7 @@ export class Pipeline {
       uAOTexel: { value: new THREE.Vector2() },
       uDeep: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uWarm: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() },
       uRelief: { value: 0 }, uSunSide: { value: new THREE.Vector2() }, uBanks: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uFog: U.uFog, uMistOn: { value: 0 }, tMist: { value: null },
-      uGlow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uGlowCol: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uStage: { value: this.stage }, uFeet: this.feet,
+      uGlow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uGlowCol: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uStage: { value: this.stage }, uFeet: this.feet, uBlow: { value: this.blow }, uBlowCol: { value: this.blowColor },
     });
     this.mDown = pass(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
     this.mCover = pass(COVER, { tMist: { value: null }, uTexel: { value: new THREE.Vector2() } });

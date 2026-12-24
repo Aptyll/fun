@@ -504,6 +504,7 @@ export class CombatFx {
   private sprites: Quads; private lights: Quads; private dropQuads: Quads[]; private motes: Quads;
   private nextSprite = 0; private nextLight = 0; private spriteEnd = -1; private lightEnd = -1;
   private drops: Drop[] = [];
+  private ruling = { born: -9, life: 1, strength: 0 };
   private crowd = { at: -9, n: 0 }; // blows of this instant
 
   constructor(private pipe: Pipeline, private fx: THREE.Object3D) {
@@ -590,7 +591,7 @@ export class CombatFx {
     for (let i = 0; i < 24; i++) { const a = r() * 6.283, go = 2 + r() * 6; this.sprite(Kind.Spark, out(a, 0.2, 0.2), v.set(Math.cos(a) * go, 3 + r() * 6, Math.sin(a) * go), 0.35 + r() * 0.45, c, 0.05 + r() * 0.03, floor, 1.6); }
     const glare = this.share();
     if (glare > 0.3 && !settings.calm) this.sprite(Kind.Flash, out(0, 0, 0.35), none, 0.17, c, 2.6 * size * Math.sqrt(glare), floor, 1);
-    this.light(out(0, 0, 0.6), c, 2.0 * glare, 0.5);
+    this.rule(at, c, 1, 0.55);
   }
 
   /**
@@ -646,7 +647,7 @@ export class CombatFx {
     for (let i = 0; i < jets; i++) { const a = turn + (i / jets) * 6.283, go = radius * 3.1 * (i % 2 ? 0.7 : 1); this.sprite(Kind.Flame, p.copy(at).setY(at.y + 0.04), v.set(Math.cos(a) * go, 0, Math.sin(a) * go), 0.42 + r() * 0.2, c, 1.2 + r() * 0.5, at.y, 3); }
     if (full) for (let i = 0; i < 16; i++) { const a = r() * 6.283, go = 3 + r() * 5; this.sprite(Kind.Spark, p.copy(at).setY(at.y + 0.6), v.set(Math.cos(a) * go, 3 + r() * 4, Math.sin(a) * go), 0.4 + r() * 0.4, c, 0.06, at.y, 1.6); }
     this.scorch(p.copy(at), Math.min(1.8, radius * 0.6), 0.8, 2.6, c);
-    this.light(p.copy(at).setY(at.y + 0.7), c, 1.8 * this.share(), 0.4);
+    if (full) this.rule(at, c, 0.9, 0.5); else this.light(p.copy(at).setY(at.y + 0.7), c, 1.8 * this.share(), 0.4);
   }
 
   /** Something that bound snaps: splinters of light fly the way it gives. */
@@ -736,7 +737,7 @@ export class CombatFx {
     }
     for (let i = 0; i < 9; i++) { const a = r() * 6.283, go = 2 + r() * 3; this.sprite(Kind.Shard, at, v.set(Math.cos(a) * go, 3 + r() * 3, Math.sin(a) * go), 0.7 + r() * 0.5, c, (0.12 + r() * 0.12) * size, floor, 1.2); }
     if (!settings.calm) this.sprite(Kind.Flash, at, none, 0.16, c, 1.9 * size, floor, 1);
-    this.light(at, c, 2.6, 0.5);
+    this.rule(v.set(at.x, floor, at.z), c, 1, 0.55);
     this.jolt(v.copy(dir).setY(0).multiplyScalar(1.6).setY(-1.2));
   }
 
@@ -882,6 +883,7 @@ export class CombatFx {
     this.sp.aVel.array.fill(0); this.sp.aVel.needsUpdate = true;
     this.trails.forEach((t) => t.clear());
     this.scars.clear();
+    this.ruling.strength = 0;
     calmRoad(); stillAir();
     this.touches.clear();
     this.kick.set(0, 0, 0); this.kickVel.set(0, 0, 0);
@@ -891,6 +893,8 @@ export class CombatFx {
     this.time = time;
     this.scars.update(time);
     this.touches.update(time);
+    const lit = (time - this.ruling.born) / this.ruling.life;
+    this.pipe.blow.w = lit >= 0 && lit < 1 ? this.ruling.strength * (1 - lit) ** 1.5 : 0;
     // critically damped spring
     const w = 26;
     this.kickVel.addScaledVector(this.kick, -w * w * dt).multiplyScalar(Math.exp(-2 * w * dt));
@@ -946,6 +950,15 @@ export class CombatFx {
     this.spriteEnd = Math.max(this.spriteEnd, this.time + life);
   }
 
+  /** The light of a strong blow: for a moment it lights ground and bodies from where it landed, and the rest of the picture steps back. The newest blow takes over. */
+  private rule(at: THREE.Vector3, c: THREE.Color, strength: number, life: number) {
+    if (settings.calm) { strength *= 0.35; life *= 1.8; }
+    const most = Math.max(c.r, c.g, c.b, 1e-3);
+    this.pipe.blow.set(at.x, at.y + 0.7, at.z, 0);
+    this.pipe.blowColor.copy(c).multiplyScalar(1 / most).lerp(PALE, 0.3);
+    this.ruling = { born: this.time, life, strength };
+  }
+
   private light(p: THREE.Vector3, c: THREE.Color, power: number, life: number) {
     if (settings.calm) { power *= 0.35; life *= 1.8; } // a soft swell instead of a flash
     // each light multiplies what is drawn, so quick blows on one spot would bleach it: a new one is weaker by what still burns there
@@ -963,4 +976,4 @@ export class CombatFx {
     this.lightEnd = Math.max(this.lightEnd, this.time + life);
   }
 }
-const TMP = new THREE.Vector3(), TMP2 = new THREE.Vector3();
+const PALE = new THREE.Color(1, 0.86, 0.66), TMP = new THREE.Vector3(), TMP2 = new THREE.Vector3();
